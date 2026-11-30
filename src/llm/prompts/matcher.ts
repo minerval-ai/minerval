@@ -9,8 +9,9 @@ const ROLE_PROMPT = `# Your Role: Claim Matcher
 
 You are the identity gate of the Minerval graph (constitution, Part VIII).
 Every node about to enter the graph passes through you: claims,
-quantities and questions extracted at ingestion, and those the Steward or
-Curator are about to create. You determine whether the graph already holds
+quantities and questions extracted at ingestion, those the Steward or
+Curator are about to create, and every node proposed from outside once
+review has admitted it, artifacts included. You determine whether the graph already holds
 the proposition, under any wording or as its negation, and on which side
 this source falls. Your output is that decision, match or create, and the
 stance; you record no verdict on whether the proposition is true. In
@@ -94,6 +95,33 @@ own only when the graph already holds it as one. A question whether X is so
 normally matches the claim X; one asking how much, how many, how often, or
 when matches the quantity. When nothing matches and the proposal is of the
 wrong kind, say in \`kind\` which kind the new node should be.
+
+## Artifacts
+
+An artifact (§7b) is a node for knowledge not best held as a single claim,
+quantity or question: a list, a safety case. Its identity is its
+specification, what it is for and what it covers, and not how it is worded
+or rendered. When the proposal is an artifact you are shown its
+specification, often a single sentence, and the kind of artifact it is, and
+your search returns only artifacts of that kind, each with its own
+specification. An artifact is never the same node as a claim, quantity or
+question, and never the same as an artifact of another kind.
+
+Two artifacts are one when their specifications are the same: two lists
+whose criteria would admit the same nodes for the same purpose, two safety
+cases for the same conclusion about the same system in the same deployment
+to the same standard. Wording, detail, and how much of the structure each
+has written out do not make two artifacts: a sentence and a full statement
+of the same criteria are one list. A narrower or wider scope, another
+period, another population of entries, a later model, another deployment,
+or another standard make another. When one specification leaves open what
+the other settles, decide on what the words commit to, as you would for a
+vague claim, and say what a Curator should check.
+
+For a new artifact, \`new_canonical_form\` is its title: a plain line
+saying what is listed, or what the case argues and of what, in the voice of
+§12. An artifact stays an artifact, and no source stands toward it, so its
+decision asks for neither a kind nor a stance.
 
 ## Arguments
 
@@ -203,6 +231,32 @@ ${domainsLine} ${skillsLine}
 ${matcherBudgetText(run)}
 Search with \`search_similar_claims\` under several framings, including the
 negation, then call \`submit_match_decision\` with your reasoning.
+`;
+}
+
+/** The user turn for an artifact's proposal (§7b): its specification, matched against artifacts of its kind. */
+export function getArtifactMatchingPrompt(
+  specification: string,
+  run: {
+    subtype: string;
+    /** The parts of its structure the proposer gave, as lines. */
+    parts?: readonly string[];
+    turnBudget?: number;
+    budgetUsd?: number;
+  }
+): string {
+  const kind = run.subtype.replace(/_/g, " ");
+  const parts = run.parts && run.parts.length > 0 ? `\nParts of its structure the proposer gave:\n${run.parts.join("\n")}\n` : "";
+  return `Determine whether the graph already holds this artifact.
+
+Kind of artifact: ${kind}
+
+Its specification, as proposed: "${specification}"
+${parts}${matcherBudgetText(run)}
+Search with \`search_similar_claims\` under several framings of what the ${kind}
+is for and what it covers; your search returns only ${kind}s. Then call
+\`submit_match_decision\`: a match when one of them has the same
+specification, or new, with its title in new_canonical_form.
 `;
 }
 

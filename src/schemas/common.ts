@@ -241,9 +241,10 @@ export const CLAIM_ID_REQUIRED_MESSAGE =
   "claim_id is required: every contribution type but propose_request is about an existing node";
 
 // Intake types (#157): suggestions that would mint NEW graph content. They are
-// created internally by POST /claims/propose and POST /sources (never through
-// the /contributions body, which requires a target claim) and have a null
-// claim_id until review accepts and materializes them.
+// created internally by POST /claims/propose, POST /claims/propose-artifact
+// and POST /sources (never through the /contributions body, which requires a
+// target claim) and have a null claim_id until review accepts and
+// materializes them.
 export const intakeContributionTypeEnum = z.enum([
   "propose_claim",
   // A question proposed directly (constitution §7a): materialized like a
@@ -254,17 +255,27 @@ export const intakeContributionTypeEnum = z.enum([
   // in what population and unit, as an extracted quantity's does; the
   // Steward records the structured definition on its first pass.
   "propose_quantity",
+  // An artifact proposed by its specification (§7b): its words in
+  // proposed_canonical_form, its subtype and any parts of its suggested
+  // structure in proposed_artifact. Materialized through the Matcher, which
+  // matches it against the artifacts the graph holds, never against a claim,
+  // a quantity or a question.
+  "propose_artifact",
   "propose_source",
 ]);
 
-/** The intake type that proposes a node of each kind (§2, §7a). */
+/**
+ * The intake type that proposes a node of each kind told apart by its
+ * wording (§2, §7a). The Matcher may move a proposal among these. An
+ * artifact is proposed with propose_artifact, and stays an artifact.
+ */
 export const PROPOSAL_TYPE_FOR_KIND = {
   claim: "propose_claim",
   question: "propose_question",
   quantity: "propose_quantity",
 } as const satisfies Record<TextNodeKind, string>;
 
-/** The kind a node proposal proposes; null for any other contribution type. An artifact is proposed by its specification (proposeList), never as a contribution's wording. */
+/** The kind a text-node proposal proposes; null for any other contribution type, propose_artifact included. */
 export function proposedNodeKind(type: string): TextNodeKind | null {
   const hit = (Object.entries(PROPOSAL_TYPE_FOR_KIND) as Array<[TextNodeKind, string]>).find(([, t]) => t === type);
   return hit ? hit[0] : null;

@@ -24,7 +24,13 @@ import { budgetJobs, grants, type Grant } from "../db/schema.js";
 import { owlsToMicroUsd, microUsdToOwls } from "./owl.js";
 import { withOwlBalanceLock } from "./owl-ledger-service.js";
 import type { PlanItemLedger } from "./action-service.js";
-import { TEXT_NODE_KINDS, type NodeKind } from "../schemas/kinds.js";
+import {
+  ARTIFACT_SUBTYPES,
+  NODE_KINDS,
+  proposedArtifactSchema,
+  type ArtifactSubtype,
+  type NodeKind,
+} from "../schemas/kinds.js";
 import { refundUnspentBudget } from "./budget-job-service.js";
 import { grantEscrowBreakdown, grantEscrowBreakdowns } from "./regrant-service.js";
 import { mergedAliasRefusal } from "./claim-alias-service.js";
@@ -101,12 +107,14 @@ export interface PlanItem {
    *                 follow. Funded from the mandate's escrow and day like
    *                 an ingest item; consumed by the first sweep of the
    *                 partition that finishes after the item opened its row.
-   * propose       — a claim, quantity or question the graph does not hold
-   *                 (#656): `kind` and `text`, filed once the mandate is
-   *                 live as a contribution through the Contribution Reviewer
-   *                 (§19), its review paid from the escrow. The Matcher
-   *                 settles its kind and wording, or lands it on a node the
-   *                 graph already holds. `ref` names it so other items
+   * propose       — a node the graph does not hold (#656): `kind` and
+   *                 `text`, filed once the mandate is live as a contribution
+   *                 through the Contribution Reviewer (§19), its review paid
+   *                 from the escrow. The Matcher settles its kind and
+   *                 wording, or lands it on a node the graph already holds.
+   *                 An artifact (§7b) is proposed the same way, with
+   *                 `artifact_subtype` and its specification in `text`,
+   *                 and stays an artifact. `ref` names it so other items
    *                 (`claim_ref`) and the mandate's scope (`scope_ref`) can
    *                 bind to the node it becomes.
    */
@@ -128,8 +136,12 @@ export interface PlanItem {
   claim_ref?: string;
   /** propose only: a label for the proposal, unique in the plan. */
   ref?: string;
-  /** propose only: the kind proposed; the Matcher settles the node's kind. */
+  /** propose only: the kind proposed; the Matcher settles the node's kind, except that an artifact stays one. */
   kind?: NodeKind;
+  /** propose only, for an artifact: which kind of artifact (§7b). */
+  artifact_subtype?: ArtifactSubtype;
+  /** propose only, for an artifact, optional: parts of its kind's suggested structure (proposedArtifactSchema). */
+  artifact_parts?: Record<string, unknown>;
   /** propose only: the wording proposed. */
   text?: string;
   /**
@@ -209,9 +221,9 @@ export const PLAN_KIND_RULES =
   "What each kind needs to become a priced ledger row (the tool result " +
   "and grant_overview report each item's standing as open, running, " +
   "done, cancelled, waiting, or blocked, with the reason): " +
-  "propose: a claim, quantity or question the graph does not hold in any " +
-  "wording (search first): kind, text (the wording, neutral; a quantity's " +
-  "says what is measured, in which population and unit) and a rationale " +
+  "propose: a node the graph does not hold in any wording (search first): " +
+  "kind, text (the wording, neutral; a quantity's says what is measured, in " +
+  "which population and unit) and a rationale " +
   "saying why the graph needs the node, in at least " +
   `${PROPOSAL_RATIONALE_MIN_CHARS} characters, since it is filed with the ` +
   "proposal as the mandate's public record. Nothing is filed until the mandate is live; " +
@@ -221,7 +233,14 @@ export const PLAN_KIND_RULES =
   "item waits while the review is pending, and is done when the proposal " +
   "is accepted: the Matcher settles the node's kind and canonical wording, " +
   "or lands it on a node the graph already holds under other words, and " +
-  "the result names the node either way. A rejected proposal reads " +
+  "the result names the node either way. An artifact (a list, a safety " +
+  "case: knowledge not best held as one claim, quantity or question) is " +
+  "proposed the same way, with kind artifact, artifact_subtype list or " +
+  "safety_case, and in text its specification: what it is for and what it " +
+  "covers, which may be one sentence. Give artifact_parts where you have " +
+  "them; its Steward writes out the rest. The Matcher lands it on an " +
+  "artifact the graph holds with the same specification, or it is minted, " +
+  "and it stays an artifact. A rejected proposal reads " +
   "blocked with the Reviewer's reasons; reword it in a new item or drop " +
   "what depended on it. Give the item a ref and other items may name it " +
   "as claim_ref in place of claim_id (and the mandate as scope_ref): they " +
@@ -233,7 +252,7 @@ export const PLAN_KIND_RULES =
   "other. Give the propose item assess: false to propose a node without " +
   "assessing it (another mandate or the graph's own allocation may). " +
   "assess/reassess/deepen: an active node of any kind (claim, quantity, " +
-  "or question; claim_id is the node's id, or claim_ref a proposal's ref). The item is a standing " +
+  "question, or artifact; claim_id is the node's id, or claim_ref a proposal's ref). The item is a standing " +
   "order for one Steward pass: your mandate commissions it whole, like a " +
   "commission you make yourself, at budget_owls or, naming none, the " +
   "pass's current estimate on its tier (cost_sheet), on the variant you " +
@@ -267,7 +286,7 @@ export const PLAN_KIND_RULES =
   "stays finished, whoever paid for it; add another item for another " +
   "pass. The pass records the kind's assessment: a " +
   "claim's verdict, a quantity's estimate, a question's standing and best " +
-  "answer. assess on a node that already carries one reads done: reassess " +
+  "answer, an artifact's fidelity. assess on a node that already carries one reads done: reassess " +
   "is the ask for a fresh pass. deepen also releases the node's deferred " +
   "children into the queue (a claim's subclaims, a question's " +
   "subquestions, candidate answers and presuppositions) and orders a " +
@@ -362,8 +381,23 @@ export const PLAN_ITEM_SCHEMA = {
     },
     kind: {
       type: "string",
-      enum: [...TEXT_NODE_KINDS],
-      description: "Required for propose: the kind you propose. The Matcher settles the node's kind.",
+      enum: [...NODE_KINDS],
+      description:
+        "Required for propose: the kind you propose. The Matcher settles the kind of a claim, quantity or question; " +
+        "an artifact stays an artifact.",
+    },
+    artifact_subtype: {
+      type: "string",
+      enum: [...ARTIFACT_SUBTYPES],
+      description: "Required for propose with kind artifact: which kind of artifact, a list or a safety case.",
+    },
+    artifact_parts: {
+      type: "object",
+      additionalProperties: true,
+      description:
+        "propose with kind artifact, optional: parts of the artifact's suggested structure, where you have them; its Steward " +
+        "writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering and entry_kinds optional. " +
+        "A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, standard and standard_of together.",
     },
     assess: {
       type: "boolean",
@@ -374,7 +408,9 @@ export const PLAN_ITEM_SCHEMA = {
     text: {
       type: "string",
       maxLength: PROPOSAL_TEXT_MAX_CHARS,
-      description: "Required for propose: the wording you propose, neutral, presupposing no more than it must.",
+      description:
+        "Required for propose: the wording you propose, neutral, presupposing no more than it must. For an artifact, its " +
+        "specification: what it is for and what it covers, which may be one sentence.",
     },
     partition: {
       type: "string",
@@ -503,13 +539,28 @@ export function validatePlanItems(
       return `${item.action} item needs a rationale`;
     }
     if (item.action === "propose") {
-      if (!(TEXT_NODE_KINDS as readonly unknown[]).includes(item.kind)) {
-        return `propose item needs a kind: ${TEXT_NODE_KINDS.join(", ")} (got: ${String(item.kind ?? "none")})`;
+      if (!(NODE_KINDS as readonly unknown[]).includes(item.kind)) {
+        return `propose item needs a kind: ${NODE_KINDS.join(", ")} (got: ${String(item.kind ?? "none")})`;
       }
       const text = typeof item.text === "string" ? item.text.trim() : "";
-      if (!text) return "propose item needs text: the wording you propose";
+      if (!text) return "propose item needs text: the wording you propose, or an artifact's specification";
       if (text.length > PROPOSAL_TEXT_MAX_CHARS) {
-        return `a propose item's text is over ${PROPOSAL_TEXT_MAX_CHARS} characters: a claim, question or quantity, not an essay`;
+        return `a propose item's text is over ${PROPOSAL_TEXT_MAX_CHARS} characters: a node's wording or an artifact's specification, not an essay`;
+      }
+      if (item.kind === "artifact") {
+        const parsed = proposedArtifactSchema.safeParse({
+          subtype: item.artifact_subtype,
+          ...(item.artifact_parts != null ? { parts: item.artifact_parts } : {}),
+        });
+        if (!parsed.success) {
+          return (
+            `a propose item for an artifact needs artifact_subtype (${ARTIFACT_SUBTYPES.join(" or ")}), and artifact_parts, ` +
+            `where given, in that kind's shape: ` +
+            parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ")
+          );
+        }
+      } else if (item.artifact_subtype !== undefined || item.artifact_parts !== undefined) {
+        return "artifact_subtype and artifact_parts belong to a propose item for an artifact (kind artifact)";
       }
       if (item.rationale.trim().length < PROPOSAL_RATIONALE_MIN_CHARS) {
         return (
@@ -681,6 +732,9 @@ export function normalizePlanItems(items: readonly PlanItem[], stamp?: PlanItemS
         ? {
             kind: it.kind,
             text: String(it.text).trim(),
+            // An artifact's kind of artifact and any parts it gave (§7b).
+            ...(it.kind === "artifact" && it.artifact_subtype ? { artifact_subtype: it.artifact_subtype } : {}),
+            ...(it.kind === "artifact" && it.artifact_parts ? { artifact_parts: it.artifact_parts } : {}),
             ...(it.ref ? { ref: it.ref } : {}),
             ...(it.assess === false ? { assess: false } : {}),
           }

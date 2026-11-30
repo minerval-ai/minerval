@@ -537,14 +537,12 @@ read of a claim, use a card.
   this is the read for which premises and which sources),
   `get_claim_events`, `propose_claim` (a claim, a question or a quantity by
   its optional `kind`, reviewed by the Contribution Reviewer before anything
-  enters the graph), `propose_list` (a list by its specification, constitution
-  §7b: its Steward finds the entries and judges the list's fidelity; a list
-  whose specification reads very close to one the graph holds is shown back
-  instead of minted, unless `confirm_new`), `propose_safety_case` (a safety
-  case by its specification: the system, the deployment, the claim it argues
-  for, the standard and whose it is; its Steward builds the structure and
-  judges whether the case establishes its conclusion to that standard, which
-  is not the conclusion's own assessment).
+  enters the graph), `propose_artifact` (a list or a safety case by its
+  specification, constitution §7b, which may be one sentence, with the parts
+  of its structure where the caller has them; reviewed like any proposal,
+  and matched by the Matcher against artifacts of its kind before one is
+  minted; its Steward writes out the rest, see
+  [artifacts.md](artifacts.md)).
 - **Funding:** `order_assessment`, `fund_claim_assessment` (commission a
   claim's next assessment whole, at a budget you choose; what it does not
   spend comes back),

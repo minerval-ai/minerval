@@ -5860,6 +5860,12 @@ export const contributions = pgTable(
     // proposer chose to propose without assessing: the node then waits for
     // the graph's own allocation like any other.
     assessOnAccept: boolean("assess_on_accept").notNull().default(true),
+    // 'propose_artifact' intake: which kind of artifact (its subtype) and
+    // any parts of its suggested structure the proposer gave
+    // (proposedArtifactSchema in src/schemas/kinds.ts). The specification's
+    // words ride in proposed_canonical_form, as a proposed node's wording
+    // does. Null for every other type.
+    proposedArtifact: jsonb("proposed_artifact"),
     // 'propose_source' intake (#157): the stored document awaiting review. A
     // source row is inert until extraction runs — it appears in no read path
     // except through claim instances — so storing the submission verbatim
@@ -7699,6 +7705,12 @@ export const artifactSpecs = pgTable("artifact_specs", {
     .references(() => claims.id, { onDelete: "cascade" }),
   // ARTIFACT_SUBTYPES in src/schemas/kinds.ts.
   subtype: text("subtype").notNull().default("list"),
+  // The specification in words: what the artifact is for and what it
+  // covers (§7b). Every artifact has one, and it may be a single sentence.
+  // The parts below are the suggested structure for its subtype, which its
+  // Steward writes out from these words where the proposer did not; until
+  // then they are null. Identity is matched on these words and the parts.
+  statement: text("statement").notNull(),
   // A list: what it is for, the question a reader brings to it.
   purpose: text("purpose"),
   // A list: what qualifies an entry, stated so that a node can be checked against it.
@@ -7736,15 +7748,23 @@ export const artifactSpecs = pgTable("artifact_specs", {
 }, (table) => [
   originCheck("ck_artifact_specs_origin", table.origin),
   check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'safety_case')`),
+  // A specification may be its words alone (§7b): the parts of its subtype's
+  // suggested structure are written by its Steward, or given by the
+  // proposer. What is required is that a structure, once written, is whole:
+  // a list's criteria come with its purpose, a case's system with its
+  // deployment and standard. A case's conclusion and framework are set once
+  // and may be set before the rest.
   check(
     "ck_artifact_specs_list",
-    sql`${table.subtype} <> 'list' OR (${table.purpose} IS NOT NULL AND ${table.inclusion} IS NOT NULL)`
+    sql`${table.subtype} <> 'list' OR ((${table.purpose} IS NULL) = (${table.inclusion} IS NULL))`
   ),
   check(
     "ck_artifact_specs_safety_case",
-    sql`${table.subtype} <> 'safety_case' OR (${table.system} IS NOT NULL AND ${table.deployment} IS NOT NULL
-          AND ${table.conclusionClaimId} IS NOT NULL AND ${table.standard} IS NOT NULL AND ${table.standardOf} IS NOT NULL
-          AND ${table.framework} IN ('assurance_2_cae', 'none'))`
+    sql`${table.subtype} <> 'safety_case' OR (
+          (${table.system} IS NULL) = (${table.deployment} IS NULL)
+          AND (${table.system} IS NULL) = (${table.standard} IS NULL)
+          AND (${table.system} IS NULL) = (${table.standardOf} IS NULL)
+          AND (${table.framework} IS NULL OR ${table.framework} IN ('assurance_2_cae', 'none')))`
   ),
   primaryKey({ columns: [table.claimId, table.sensitivityLabel, table.origin] }),
 ]);

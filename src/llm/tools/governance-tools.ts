@@ -461,6 +461,10 @@ async function getContributionDetails(
       review_status: contribution.reviewStatus,
       submitted_at: contribution.submittedAt.toISOString(),
       proposed_canonical_form: contribution.proposedCanonicalForm,
+      // A propose_artifact (§7b): the kind of artifact and any parts of its
+      // structure the proposer gave. Its specification's words are
+      // proposed_canonical_form.
+      ...(contribution.proposedArtifact ? { proposed_artifact: contribution.proposedArtifact } : {}),
       merge_target_claim_id: contribution.mergeTargetClaimId,
       // One of the node's arguments, when the contribution is about it
       // (#541); get_argument opens it.

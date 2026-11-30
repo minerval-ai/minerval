@@ -13,6 +13,7 @@ import {
   GRANTMAKER_CONTRIBUTION_TYPES,
   submitGrantContribution,
 } from "../../services/contribution-service.js";
+import { ARTIFACT_SUBTYPES } from "../../schemas/kinds.js";
 
 type Tool = Anthropic.Tool;
 
@@ -26,12 +27,14 @@ export function getGrantContributionToolDefinition(): Tool {
       "node, an instance or an estimate from a source, an argument, an " +
       "answer to a question, a request, a structural proposal (two nodes " +
       "that are one, one node that is two, a better canonical wording), or " +
-      "a claim, question or quantity the graph does not hold yet. It is reviewed like anyone's and shown as from " +
+      "a node the graph does not hold yet: a claim, question or quantity, or an artifact (a list or a safety " +
+      "case, proposed by its specification). It is reviewed like anyone's and shown as from " +
       "\"a funded mandate\"; the review is paid from the escrow (cost_sheet " +
       "lists what one costs), and the node's Steward decides what an " +
-      "accepted contribution changes. A proposed claim, question or quantity " +
-      "enters through the Matcher, which settles its kind and wording and " +
-      "lands it on an existing node if one already says it; once it is a " +
+      "accepted contribution changes. A proposed node enters through the " +
+      "Matcher, which settles a claim's, question's or quantity's kind and " +
+      "wording and lands it on an existing node if one already says it, and " +
+      "lands an artifact on one the graph holds with the same specification; once it is a " +
       "node, plan passes on it as on any other. To plan passes on it now, " +
       "before it is reviewed, put it in the plan as a propose item instead: " +
       "that files this same contribution, once, and the items that name its " +
@@ -43,7 +46,7 @@ export function getGrantContributionToolDefinition(): Tool {
         claim_id: {
           type: "string",
           description:
-            "The node it bears on. Omit for propose_claim, propose_question and propose_quantity, and for a " +
+            "The node it bears on. Omit for propose_claim, propose_question, propose_quantity and propose_artifact, and for a " +
             "propose_request that bears on several nodes, on sources, or on something the " +
             "graph does not hold yet (say what in content).",
         },
@@ -51,9 +54,24 @@ export function getGrantContributionToolDefinition(): Tool {
           type: "string",
           maxLength: 2000,
           description:
-            "propose_claim, propose_question, propose_quantity and propose_edit only: the wording " +
+            "propose_claim, propose_question, propose_quantity, propose_artifact and propose_edit only: the wording " +
             "you propose, neutral, presupposing no more than it must. A quantity's wording says " +
-            "what is measured, in which population and under which conditions, and in what unit.",
+            "what is measured, in which population and under which conditions, and in what unit. An " +
+            "artifact's is its specification: what it is for and what it covers, which may be one sentence.",
+        },
+        artifact_subtype: {
+          type: "string",
+          enum: [...ARTIFACT_SUBTYPES],
+          description: "propose_artifact only, required: which kind of artifact, a list or a safety case.",
+        },
+        artifact_parts: {
+          type: "object",
+          additionalProperties: true,
+          description:
+            "propose_artifact only, optional: parts of the artifact's suggested structure, where you have them; its " +
+            "Steward writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering and " +
+            "entry_kinds optional. A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, " +
+            "standard and standard_of together.",
         },
         merge_target_claim_id: {
           type: "string",
@@ -75,7 +93,7 @@ export function getGrantContributionToolDefinition(): Tool {
           description:
             "For the Reviewer and, once it is accepted, the node's Steward, who " +
             "receives it as filed with the evidence: what you found and what it " +
-            "rests on, with locators. For propose_claim, propose_question and propose_quantity, why the " +
+            "rests on, with locators. For propose_claim, propose_question, propose_quantity and propose_artifact, why the " +
             "graph needs the node: that stays on the mandate's public record of " +
             "the contribution and never enters the graph or reaches the Steward " +
             "(the Reviewer judges the wording alone). An argument for the node, " +

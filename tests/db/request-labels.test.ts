@@ -1797,23 +1797,11 @@ describe("every route that writes, driven against a private target", () => {
     "POST /claims/propose": async () => () =>
       post(both, "/claims/propose", { claim: `The first partner renewed ${randomUUID()}`, label: A }),
     // The conclusion it argues for is a claim at the same private label.
-    "POST /claims/propose-case": async () => () =>
-      post(both, "/claims/propose-case", {
-        title: `The first partner's deployment ${randomUUID()}`,
-        system: "The first partner's model, as delivered in October",
-        deployment: "Internal use by the first partner's staff",
-        conclusion_claim_id: claimAt[A],
-        standard: "The standard the partner's own policy requires",
-        standard_of: "The first partner",
-        confirm_new: true,
-        label: A,
-      }),
-    "POST /claims/propose-list": async () => () =>
-      post(both, "/claims/propose-list", {
-        title: `The first partner's renewals ${randomUUID()}`,
-        purpose: "Which renewals the first partner made.",
-        inclusion: "A claim that the first partner renewed a named contract.",
-        confirm_new: true,
+    "POST /claims/propose-artifact": async () => () =>
+      post(both, "/claims/propose-artifact", {
+        specification: `That the first partner's model is safe in its staff's internal use ${randomUUID()}`,
+        subtype: "safety_case",
+        parts: { conclusion_claim_id: claimAt[A] },
         label: A,
       }),
     "POST /sources": async () => () =>
@@ -1873,8 +1861,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /assistant/conversations/:id/held/:action_id",
     "DELETE /pages/:id",
     "POST /claims/propose",
-    "POST /claims/propose-list",
-    "POST /claims/propose-case",
+    "POST /claims/propose-artifact",
     "POST /sources",
     "POST /grants",
     "POST /grant-conversations",
