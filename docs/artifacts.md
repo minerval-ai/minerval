@@ -34,12 +34,12 @@ its specification, never a similarity threshold.
 The graph's own agents do not create artifacts today. A Steward's or the
 Curator's minting is for claims, quantities and questions.
 
-## A specification may be one sentence
+## The specification and its parts
 
 Every artifact's specification is held in words
-(`artifact_specs.statement`): what it is for and what it covers. A list's
-"Every randomized trial of rent control that reports effects on housing
-supply" is a specification. The parts of a kind's suggested structure (a
+(`artifact_specs.statement`): what it is for and what it covers; for a list,
+for example, "Every randomized trial of rent control that reports effects on
+housing supply". The parts of a kind's suggested structure (a
 list's purpose, criteria, exclusions, ordering and entry kinds; a case's
 system, deployment, standard and whose it is, the claim it argues for, the
 framework, what it leaves out) are optional on a proposal. The proposer may

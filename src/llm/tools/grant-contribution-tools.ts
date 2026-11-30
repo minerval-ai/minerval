@@ -57,7 +57,7 @@ export function getGrantContributionToolDefinition(): Tool {
             "propose_claim, propose_question, propose_quantity, propose_artifact and propose_edit only: the wording " +
             "you propose, neutral, presupposing no more than it must. A quantity's wording says " +
             "what is measured, in which population and under which conditions, and in what unit. An " +
-            "artifact's is its specification: what it is for and what it covers, which may be one sentence.",
+            "artifact's is its specification: what it is for and what it covers.",
         },
         artifact_subtype: {
           type: "string",

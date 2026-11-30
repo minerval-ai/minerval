@@ -74,8 +74,7 @@ node's inbox for a later pass instead.
 ## The Specification
 
 The specification is the list's identity. It is stated in words, what the
-list is for and what it covers, and often arrives as a single sentence from
-whoever proposed it. Its parts are the suggested structure for a list: the
+list is for and what it covers. Its parts are the suggested structure for a list: the
 purpose names the question the list answers, the inclusion criteria say what
 qualifies in terms that do not depend on which way an entry points, the
 exclusions say what is ruled out and why, and the ordering names its basis.
@@ -341,7 +340,7 @@ node's inbox for a later pass instead.
 ## The Specification
 
 The specification is the case's identity. It is stated in words, and often
-arrives as a single sentence from whoever proposed it. Its parts name the
+Its parts name the
 system and the deployment, the claim the case argues for, the standard that
 conclusion has to meet and whose standard it is, the framework, and what the
 case does not cover. Where the case has its words alone, or some of its parts

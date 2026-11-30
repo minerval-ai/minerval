@@ -102,7 +102,7 @@ An artifact (§7b) is a node for knowledge not best held as a single claim,
 quantity or question: a list, a safety case. Its identity is its
 specification, what it is for and what it covers, and not how it is worded
 or rendered. When the proposal is an artifact you are shown its
-specification, often a single sentence, and the kind of artifact it is, and
+specification and the kind of artifact it is, and
 your search returns only artifacts of that kind, each with its own
 specification. An artifact is never the same node as a claim, quantity or
 question, and never the same as an artifact of another kind.
@@ -111,8 +111,7 @@ Two artifacts are one when their specifications are the same: two lists
 whose criteria would admit the same nodes for the same purpose, two safety
 cases for the same conclusion about the same system in the same deployment
 to the same standard. Wording, detail, and how much of the structure each
-has written out do not make two artifacts: a sentence and a full statement
-of the same criteria are one list. A narrower or wider scope, another
+has written out do not make two artifacts. A narrower or wider scope, another
 period, another population of entries, a later model, another deployment,
 or another standard make another. When one specification leaves open what
 the other settles, decide on what the words commit to, as you would for a

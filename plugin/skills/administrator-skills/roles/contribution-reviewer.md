@@ -233,9 +233,8 @@ can still be worth mapping.
     covers, clearly enough that a reader could tell what belongs in it: a
     list's specification, what would qualify an entry; a safety case's,
     what conclusion it argues about which system in which deployment, and
-    to whose standard where it names one. A single sentence that does this
-    is enough. Missing parts of the suggested structure are never a ground
-    to reject: the artifact's Steward writes them out from the words.
+    to whose standard where it names one. The parts of its kind's suggested
+    structure are the artifact's Steward's to write out from the words.
   - It must be an artifact, not a claim, quantity or question in another
     form. A "list" with one possible entry, or one whose specification is a
     proposition to be affirmed or denied, is that node instead: reject and

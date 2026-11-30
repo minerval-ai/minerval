@@ -1931,15 +1931,14 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   // proposal is stored as a pending contribution, the Contribution Reviewer
   // decides whether to admit it, and on acceptance the Matcher decides
   // whether the graph already holds an artifact with the same specification
-  // before one is minted (intake-service.ts). The specification may be a
-  // single sentence; the parts of its kind's suggested structure are the
-  // proposer's to give or its Steward's to write.
+  // before one is minted (intake-service.ts). The parts of its kind's
+  // suggested structure are the proposer's to give or its Steward's to write.
   app.post("/propose-artifact", {
     schema: {
       tags: ["claims"],
       summary:
         "Propose an artifact: a list or a safety case, a node for knowledge not best held as a single claim, quantity or question. " +
-        "It is proposed by its specification, what it is for and what it covers, which may be one sentence; give the parts of its " +
+        "It is proposed by its specification, what it is for and what it covers; give the parts of its " +
         "structure too where you have them, and its Steward writes out the rest. The proposal is reviewed like any node's, and on " +
         "acceptance the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted. By " +
         "default its first pass runs as soon as review accepts it, paid by this proposal's charge (up to the claim_proposal cap; the " +

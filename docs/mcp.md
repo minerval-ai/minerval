@@ -538,7 +538,7 @@ read of a claim, use a card.
   `get_claim_events`, `propose_claim` (a claim, a question or a quantity by
   its optional `kind`, reviewed by the Contribution Reviewer before anything
   enters the graph), `propose_artifact` (a list or a safety case by its
-  specification, constitution §7b, which may be one sentence, with the parts
+  specification, constitution §7b, with the parts
   of its structure where the caller has them; reviewed like any proposal,
   and matched by the Matcher against artifacts of its kind before one is
   minted; its Steward writes out the rest, see

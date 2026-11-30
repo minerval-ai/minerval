@@ -5,7 +5,7 @@
  *
  * A list is a claims row of kind 'artifact' with:
  *   - its specification in artifact_specs: its words (what the list is for
- *     and what it covers, perhaps a single sentence), and the parts its
+ *     and what it covers), and the parts its
  *     Steward writes out from them (what it is for, what qualifies an
  *     entry, what is excluded, how entries are ordered). The specification
  *     is the list's identity: a list with other criteria is another list.
@@ -90,7 +90,7 @@ export function listSpecLines(spec: Partial<ListSpecInput> | null | undefined): 
 
 /**
  * Write a list's specification: its words, and its parts where they are
- * written. A list proposed in a sentence has its words alone until its
+ * written. A list proposed without its parts has its words alone until its
  * Steward writes the parts out (restateListSpec).
  */
 export async function writeListSpec(
