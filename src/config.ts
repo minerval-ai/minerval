@@ -1666,14 +1666,16 @@ const configSchema = z.object({
   // a file of the list an administrator uploads.
   releasesCheck: z.enum(["daily", "never"]).default("daily"),
   // Where the list is read from: the public graph's API. Read unsigned,
-  // with no key and nothing that says who asks or what they run.
+  // with no key and nothing that says who asks or what they run. The API
+  // is at api.claimgraph.io, not api.minerval.ai, which serves nothing
+  // (docs/infrastructure.md, "The API hostname stays api.claimgraph.io").
   releasesUrl: z
     .string()
     .trim()
     .refine((url) => /^https?:\/\/[^\s]+$/.test(url), {
-      message: 'RELEASES_URL must be an http or https address, for example "https://api.minerval.ai".',
+      message: 'RELEASES_URL must be an http or https address, for example "https://api.claimgraph.io".',
     })
-    .default("https://api.minerval.ai"),
+    .default("https://api.claimgraph.io"),
   // One model call (src/llm/providers/*): how long it may take before the
   // client gives it up, the same for a long-run model's call, and how many
   // times a call that failed is made again. A caller is waiting on each
