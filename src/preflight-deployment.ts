@@ -42,7 +42,7 @@ import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import { grantsSetBySettings, settingsThatDisagree, type Config } from "./config.js";
 import { rawQuery } from "./db/client.js";
 import { withSystemClearance } from "./db/clearance.js";
-import { baseLabel, byLayerThenName } from "./labels.js";
+import { baseLabel, byLayerThenName, isWorkableLabel } from "./labels.js";
 import { unpricedConfiguredModels } from "./llm/pricing.js";
 import { CREDENTIAL_KEY_ENV, credentialKeys, keyIsHere } from "./services/connection-credential.js";
 import { checkSandbox, type SandboxCheck } from "./services/sandbox-client.js";
@@ -685,7 +685,7 @@ async function readDeploymentTables(config: Config): Promise<DeploymentTables> {
             (SELECT count(*) FROM file_sets WHERE enabled)::int AS file_sets`,
     [config.publicActsBy]
   );
-  const labels = await rawQuery<{ label: string; material: boolean; held: boolean; general: boolean }>(
+  const labelRows = await rawQuery<{ label: string; material: boolean; held: boolean; general: boolean }>(
     // What a General mandate pays for is upkeep: curation, audits and
     // fresh passes on nodes and judgments. So the question is whether the
     // label holds nodes or judgments of its own. A label that holds only
@@ -709,6 +709,10 @@ async function readDeploymentTables(config: Config): Promise<DeploymentTables> {
        FROM labels l`,
     [GENERAL_SEED_KEY, baseLabel()]
   );
+  // Only the labels work is filed at. Once the bottom layers are split, the
+  // two anyone reads are written by the mirror and the gate to outside, and
+  // a General mandate cannot be set up at either, so neither wants one.
+  const labels = labelRows.filter((l) => isWorkableLabel(l.label));
   // The key's id alone, never the sealed credential: whether it could be
   // opened is a question of which keys are set.
   const connections = await rawQuery<{ label: string; credential_env: string | null; credential_key_id: string | null }>(
