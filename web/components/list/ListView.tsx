@@ -64,16 +64,34 @@ function EntryMark({ e }: { e: ListEntry }) {
   );
 }
 
-function Spec({ list }: { list: ListDetail }) {
+function Spec({ list, title }: { list: ListDetail; title: string }) {
   const spec = list.spec;
   if (!spec) return null;
+  // The specification's words, unless they are the title above (a list
+  // made before it had words of its own takes its title as them).
+  const words = spec.statement && spec.statement.trim() !== title.trim() ? spec.statement : null;
   return (
     <section id="criteria" className={styles.spec} aria-label="What the list is">
       <dl>
-        <dt>For</dt>
-        <dd>{spec.purpose}</dd>
-        <dt>Includes</dt>
-        <dd>{spec.inclusion}</dd>
+        {words && (
+          <>
+            <dt>Specification</dt>
+            <dd>{words}</dd>
+          </>
+        )}
+        {spec.purpose && spec.inclusion ? (
+          <>
+            <dt>For</dt>
+            <dd>{spec.purpose}</dd>
+            <dt>Includes</dt>
+            <dd>{spec.inclusion}</dd>
+          </>
+        ) : (
+          <>
+            <dt>Criteria</dt>
+            <dd className={styles.unwritten}>Not yet written out from the specification.</dd>
+          </>
+        )}
         {spec.exclusion && (
           <>
             <dt>Excludes</dt>
@@ -185,7 +203,7 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
         title={claim.text}
       />
 
-      <Spec list={list} />
+      <Spec list={list} title={claim.text} />
 
       <div className="claim-assess">
         <span className="verdict-pair">

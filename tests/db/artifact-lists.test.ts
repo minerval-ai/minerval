@@ -11,11 +11,11 @@ import { seedClaim } from "./helpers.js";
 import {
   addListEntry,
   getListDetail,
-  proposeList,
   recordListAssessment,
   removeListEntry,
   restateListSpec,
 } from "../../src/services/artifact-service.js";
+import { mintArtifact } from "../../src/services/artifact-mint.js";
 import { markQuestion } from "../../src/services/question-service.js";
 
 const SPEC = {
@@ -25,10 +25,17 @@ const SPEC = {
   entry_kinds: ["claim" as const],
 };
 
-async function seedList(): Promise<string> {
-  const { id } = await proposeList({ title: `Hypotheses of origin ${Math.random()}`, spec: SPEC, createdBy: "dbtest", confirmNew: true });
-  expect(id).toBeTruthy();
-  return id!;
+const WORDS = "Every place seriously proposed as where the 1918 pandemic began.";
+
+async function seedList(parts: typeof SPEC | null = SPEC): Promise<string> {
+  const { id } = await mintArtifact({
+    title: `Hypotheses of origin ${Math.random()}`,
+    statement: WORDS,
+    proposed: { subtype: "list", ...(parts ? { parts } : {}) },
+    createdBy: "dbtest",
+    pipelineEpoch: "dbtest",
+  });
+  return id;
 }
 
 async function assess(claimId: string, status: string): Promise<void> {
@@ -46,16 +53,39 @@ describe("lists", () => {
     const [row] = await rawQuery<{ kind: string; steward_state: string }>(`SELECT kind, steward_state FROM claims WHERE id = $1`, [list]);
     expect(row!.kind).toBe("artifact");
     const detail = await getListDetail(list);
-    expect(detail.spec).toMatchObject({ subtype: "list", purpose: SPEC.purpose, inclusion: SPEC.inclusion, entry_kinds: ["claim"] });
+    expect(detail.spec).toMatchObject({
+      subtype: "list",
+      statement: WORDS,
+      purpose: SPEC.purpose,
+      inclusion: SPEC.inclusion,
+      entry_kinds: ["claim"],
+    });
     expect(detail.fidelity).toBeNull();
     expect(detail.stale).toBeNull();
     expect(detail.entries).toEqual([]);
   });
 
-  it("refuses a proposal without criteria", async () => {
+  it("may be made from its words alone, its Steward writing the parts out whole", async () => {
+    const list = await seedList(null);
+    expect((await getListDetail(list)).spec).toMatchObject({ subtype: "list", statement: WORDS, purpose: null, inclusion: null });
+    // Parts, where they are written, come whole: from the proposer, and from the Steward.
     await expect(
-      proposeList({ title: "Things", spec: { purpose: "x", inclusion: "" } as never, createdBy: "dbtest" })
+      mintArtifact({
+        title: "Things",
+        statement: "Things.",
+        proposed: { subtype: "list", parts: { purpose: "x", inclusion: "" } as never },
+        createdBy: "dbtest",
+        pipelineEpoch: "dbtest",
+      })
     ).rejects.toThrow(/inclusion/);
+    await expect(
+      restateListSpec({ claimId: list, spec: { purpose: "x", inclusion: "" } as never, createdBy: "dbtest" })
+    ).rejects.toThrow(/inclusion/);
+    await expect(
+      rawQuery(`UPDATE artifact_specs SET purpose = 'only a purpose' WHERE claim_id = $1`, [list])
+    ).rejects.toThrow(/ck_artifact_specs_list/);
+    await restateListSpec({ claimId: list, spec: SPEC, createdBy: "dbtest" });
+    expect((await getListDetail(list)).spec).toMatchObject({ statement: WORDS, purpose: SPEC.purpose, inclusion: SPEC.inclusion });
   });
 
   it("draws on entries through draws_on edges, held to the specification's kinds", async () => {

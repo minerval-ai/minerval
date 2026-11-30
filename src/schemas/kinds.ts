@@ -16,10 +16,14 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 export const nodeKindEnum = z.enum(NODE_KINDS);
 
 /**
- * The kinds a node is minted as from text, by the Matcher, a Steward's new
- * subclaim, or the Curator's change of kind: everything but an artifact. An
- * artifact is made from a specification (§7b), never from a sentence, so it
- * is proposed through proposeList (artifact-service.ts) and nowhere else.
+ * The kinds one node can be told apart from another of by its wording
+ * alone, and so the kinds the Matcher may move a proposal between, a
+ * Steward mints as a subclaim, and the Curator changes a node to. An
+ * artifact is the fourth kind, and is none of these: its identity is its
+ * specification (§7b), what it is for and what it covers, which may be
+ * stated in a sentence. It is proposed through the same review (intake
+ * type propose_artifact) and matched by the same Matcher, against other
+ * artifacts only.
  */
 export const TEXT_NODE_KINDS = ["claim", "quantity", "question"] as const;
 export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
@@ -30,8 +34,11 @@ export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
 
 /**
  * The kinds of artifact with a suggested structure the code knows (§7b):
- * lists (#845) and safety cases (#1211). Models are planned. Most artifacts
- * need no named kind.
+ * lists (#845) and safety cases (#1211). Models are planned. §7b allows an
+ * artifact of no recurring kind, but the code does not hold one yet: each
+ * kind here has the content its Steward keeps (a list's entries, a case's
+ * structure) and the tools to keep it, and an artifact of no kind would
+ * need both before one could be proposed.
  */
 export const ARTIFACT_SUBTYPES = ["list", "safety_case"] as const;
 export type ArtifactSubtype = (typeof ARTIFACT_SUBTYPES)[number];
@@ -47,6 +54,12 @@ export type ArtifactFidelity = (typeof ARTIFACT_FIDELITIES)[number];
 /** The edge from an artifact to a node it draws on. Propagation follows it; it is not decomposition (§6), and nothing reads it as support. */
 export const DRAWS_ON = "draws_on" as const;
 
+/**
+ * A list's specification written out in the parts of its suggested
+ * structure: what it is for, what qualifies, what is excluded, how entries
+ * are ordered. Its Steward writes these from the specification's words, or
+ * the proposer gives them; either way they come whole.
+ */
 export const listSpecSchema = z
   .object({
     purpose: z.string().trim().min(1),
@@ -113,6 +126,41 @@ export const caseSpecSchema = z
   })
   .strict();
 export type CaseSpecInput = z.infer<typeof caseSpecSchema>;
+
+/**
+ * The parts of a case's specification a proposer may give beside its
+ * words, each optional: the claim it argues for, the framework, and the
+ * system, deployment and standard, which come together or not at all. The
+ * Steward writes whatever is not given.
+ */
+export const caseSpecPartsSchema = z
+  .object({
+    system: z.string().trim().min(1).optional(),
+    deployment: z.string().trim().min(1).optional(),
+    standard: z.string().trim().min(1).optional(),
+    standard_of: z.string().trim().min(1).optional(),
+    conclusion_claim_id: z.string().uuid().optional(),
+    framework: z.enum(CASE_FRAMEWORKS).optional(),
+    not_covered: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .refine(
+    (p) => new Set([p.system, p.deployment, p.standard, p.standard_of].map((v) => v === undefined)).size === 1,
+    { message: "system, deployment, standard and standard_of come together, or are left for the case's Steward to write" }
+  );
+export type CaseSpecParts = z.infer<typeof caseSpecPartsSchema>;
+
+/**
+ * What a propose_artifact proposal carries beside the specification's words
+ * (which ride in proposed_canonical_form): which kind of artifact it is, and
+ * any parts of that kind's suggested structure the proposer chose to give.
+ * Stored on the contribution while it waits for review.
+ */
+export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
+  z.object({ subtype: z.literal("list"), parts: listSpecSchema.optional() }).strict(),
+  z.object({ subtype: z.literal("safety_case"), parts: caseSpecPartsSchema.optional() }).strict(),
+]);
+export type ProposedArtifact = z.infer<typeof proposedArtifactSchema>;
 
 export const leftOutSchema = z
   .array(z.object({ node_id: z.string().uuid(), reason: z.string().trim().min(1) }).strict())

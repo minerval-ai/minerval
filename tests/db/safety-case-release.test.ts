@@ -15,10 +15,10 @@ import { setGateMode, type GateAuthority } from "../../src/services/gate-setting
 import { ensureBoundaryPolicy } from "../../src/services/redaction-policy.js";
 import { receivedPage, type GateActor } from "../../src/services/release-gate-service.js";
 import { askRelease } from "../../src/services/release-service.js";
+import { mintArtifact } from "../../src/services/artifact-mint.js";
 import {
   exportCase,
   getCaseDetail,
-  proposeCase,
   recordCaseAssessment,
   setDefeaterStanding,
   writeCaseElement,
@@ -50,20 +50,24 @@ beforeAll(async () => {
   id.review = await seedNode(FINANCE, "The code review of the release paths covered all of them");
   id.bypass = await seedNode(FINANCE, "The batch settlement job releases funds without the approval check");
   await stewardAt(FINANCE, async () => {
-    const { id: caseId } = await proposeCase({
+    const { id: caseId } = await mintArtifact({
       title: "Safety case: the ledger service, March deployment, dual approval",
-      spec: {
-        system: "The ledger service, release 4.2",
-        deployment: "The March production deployment",
-        conclusion_claim_id: id.conclusion!,
-        standard: "The standard the payments policy requires for production",
-        standard_of: "The organization's payments policy",
-        framework: "assurance_2_cae",
+      statement: "That the ledger service will not release funds without two approvals in the March deployment.",
+      proposed: {
+        subtype: "safety_case",
+        parts: {
+          system: "The ledger service, release 4.2",
+          deployment: "The March production deployment",
+          conclusion_claim_id: id.conclusion!,
+          standard: "The standard the payments policy requires for production",
+          standard_of: "The organization's payments policy",
+          framework: "assurance_2_cae",
+        },
       },
       createdBy: "dbtest",
-      confirmNew: true,
+      pipelineEpoch: "dbtest",
     });
-    id.case = caseId!;
+    id.case = caseId;
     const top = (await getCaseDetail(id.case)).elements[0]!.id;
     const add = (type: Parameters<typeof writeCaseElement>[0]["type"], parentId: string, rest: Partial<Parameters<typeof writeCaseElement>[0]>) =>
       writeCaseElement({ caseId: id.case!, type, parentId, statement: "s", createdBy: "dbtest", ...rest }).then((r) => r.id);

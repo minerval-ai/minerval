@@ -13,17 +13,15 @@ import {
 } from "../services/judgment-inputs-service.js";
 import { getClaimEvents } from "../services/claim-events-service.js";
 import { hybridSearch } from "../services/search-service.js";
-import { CASE_FRAMEWORKS, NODE_KINDS, type CaseFramework, type NodeKind } from "../schemas/kinds.js";
+import { ARTIFACT_SUBTYPES, NODE_KINDS, proposedArtifactSchema, type NodeKind } from "../schemas/kinds.js";
 import { membersOnly } from "../permissions.js";
 import { COVERAGE_DESCRIPTION, COVERAGE_EVIDENCE, READER_COVERAGE_EVIDENCE, coverage, summarizeCoverage } from "../services/coverage-service.js";
 import { getClaimTree, getSubclaimCount, getClaimDependents, getTransitiveDependents, listClaimDependents } from "../services/tree-service.js";
 import { listRelatedClaims } from "../services/claim-link-service.js";
 import { getQuantityDetail, getThresholdOf } from "../services/quantity-service.js";
 import { getQuestionDetail } from "../services/question-service.js";
-import { proposeList } from "../services/artifact-service.js";
-import { exportCase, getArtifactDetail, proposeCase } from "../services/safety-case-service.js";
+import { conclusionOf, exportCase, getArtifactDetail } from "../services/safety-case-service.js";
 import { KindError } from "../services/node-kind.js";
-import { loadConfig } from "../config.js";
 import { JUDGMENTS_IN_FORCE_DESCRIPTION, nodeVersions, severalInForceNote } from "../services/judgment-version-service.js";
 import { listRequests } from "../services/request-service.js";
 import { REQUEST_SCHEMA } from "./requests.js";
@@ -39,7 +37,7 @@ import {
   getEvaluationStateForClaim,
   getRetiredArgumentsForClaim,
 } from "../services/argument-service.js";
-import { createClaimProposal } from "../services/intake-service.js";
+import { createArtifactProposal, createClaimProposal } from "../services/intake-service.js";
 import { assembleClaimCitation } from "../services/citation-service.js";
 import { assembleClaimNanopub } from "../services/nanopub-service.js";
 import { assembleClaimScasp } from "../services/scasp-service.js";
@@ -1927,206 +1925,77 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  // POST /claims/propose-list — propose a list (constitution §7b, #845).
-  // A list is an artifact: a node made from nodes the graph holds, under a
-  // specification that is its identity. It is proposed by its specification,
-  // never by a sentence, so it does not go through the Matcher; the identity
-  // gate is the nearest lists by specification, shown before anything is
-  // minted when one reads very close. Its Steward's first pass judges
-  // whether the specification can be checked against (§7b's bar); a list
-  // that cannot is recorded ill_specified, on its page.
-  app.post("/propose-list", {
+  // POST /claims/propose-artifact — propose an artifact (constitution §7b):
+  // a list or a safety case, by its specification. An artifact is a node,
+  // and enters the graph as every node from outside does (Part VIII): the
+  // proposal is stored as a pending contribution, the Contribution Reviewer
+  // decides whether to admit it, and on acceptance the Matcher decides
+  // whether the graph already holds an artifact with the same specification
+  // before one is minted (intake-service.ts). The specification may be a
+  // single sentence; the parts of its kind's suggested structure are the
+  // proposer's to give or its Steward's to write.
+  app.post("/propose-artifact", {
     schema: {
       tags: ["claims"],
       summary:
-        "Propose a list: a node made from claims, quantities and questions the graph holds, under criteria a reader can check. " +
-        "Its Steward finds the entries, says why each qualifies and what was left out, and judges the list's fidelity, not its truth. " +
-        "Returns the near lists by specification; when one reads very close nothing is minted unless confirm_new says the criteria differ.",
+        "Propose an artifact: a list or a safety case, a node for knowledge not best held as a single claim, quantity or question. " +
+        "It is proposed by its specification, what it is for and what it covers, which may be one sentence; give the parts of its " +
+        "structure too where you have them, and its Steward writes out the rest. The proposal is reviewed like any node's, and on " +
+        "acceptance the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted. By " +
+        "default its first pass runs as soon as review accepts it, paid by this proposal's charge (up to the claim_proposal cap; the " +
+        "unused part settles back); assess: false proposes it without assessing and charges nothing.",
       body: {
         type: "object",
-        required: ["title", "purpose", "inclusion"],
+        required: ["specification", "subtype"],
         properties: {
-          title: { type: "string", minLength: 1, maxLength: 300, description: "What is listed, in a line." },
-          purpose: { type: "string", minLength: 1, maxLength: 2000, description: "What the list is for: the question a reader brings to it." },
-          inclusion: {
+          specification: {
             type: "string",
             minLength: 1,
-            maxLength: 4000,
-            description: "What qualifies an entry, stated so that a node can be checked against it whichever way it points.",
-          },
-          exclusion: { type: "string", maxLength: 4000, description: "What is ruled out even where it would otherwise qualify." },
-          ordering: { type: "string", maxLength: 1000, description: "The basis of the order: date, size, a named measure. Never which way an entry points." },
-          entry_kinds: {
-            type: "array",
-            items: { type: "string", enum: ["claim", "quantity", "question"] },
-            description: "Which kinds of node may be entries; omit for any.",
-          },
-          confirm_new: {
-            type: "boolean",
-            default: false,
-            description: "Mint the list even though a list with a very close specification exists, because the criteria differ.",
-          },
-        },
-      },
-      response: {
-        200: {
-          type: "object",
-          properties: {
-            created: { type: "boolean" },
-            similar: { type: "array", items: { type: "object", additionalProperties: true } },
-            message: { type: "string" },
-          },
-        },
-        201: {
-          type: "object",
-          properties: {
-            created: { type: "boolean" },
-            claim: claimSchema,
-            page_url: { type: "string" },
-            similar: { type: "array", items: { type: "object", additionalProperties: true } },
-          },
-        },
-        400: errorEnvelopeSchema,
-        402: errorEnvelopeSchema,
-        403: errorEnvelopeSchema,
-        429: errorEnvelopeSchema,
-      },
-    },
-    // Proposing a list commands a full Steward pass on it, as proposing a
-    // claim does, and is capped and charged the same (src/services/owl.ts).
-    preHandler: [app.authenticate, app.requireAgenticQuota("claim_proposal")],
-    handler: async (request, reply) => {
-      const body = request.body as {
-        title: string;
-        purpose: string;
-        inclusion: string;
-        exclusion?: string;
-        ordering?: string;
-        entry_kinds?: Array<"claim" | "quantity" | "question">;
-        confirm_new?: boolean;
-      };
-      const auth = request.auth;
-      const direct = isDirectService(auth);
-      if (!direct) {
-        // Priced: the owl charge bounds proposals, so no hourly count.
-        const contributor = await gateContributor(request, reply, { priced: true });
-        if (!contributor) return;
-      }
-      const charge = direct ? null : await chargeAgenticOp(auth, "claim_proposal");
-      if (charge && !charge.allowed) return app.sendQuotaDenial(reply, charge);
-      let result: Awaited<ReturnType<typeof proposeList>>;
-      try {
-        result = await proposeList({
-          title: body.title,
-          spec: {
-            purpose: body.purpose,
-            inclusion: body.inclusion,
-            exclusion: body.exclusion?.trim() || null,
-            ordering: body.ordering?.trim() || null,
-            ...(body.entry_kinds?.length ? { entry_kinds: body.entry_kinds } : {}),
-          },
-          createdBy: direct ? "service" : "user",
-          confirmNew: body.confirm_new === true,
-        });
-      } catch (err) {
-        if (charge) await refundAgenticOp(auth, "claim_proposal").catch(() => {});
-        if (err instanceof KindError) {
-          return reply.code(400).send({ error: { code: "INVALID_LIST", message: err.message } });
-        }
-        throw err;
-      }
-      if (!result.id) {
-        // Nothing was minted: the proposer pays nothing for being shown the near lists.
-        if (charge) await refundAgenticOp(auth, "claim_proposal").catch(() => {});
-        return reply.code(200).send({
-          created: false,
-          similar: result.similar,
-          message:
-            "A list with a very close specification already exists. If its criteria are the ones you mean, use it; " +
-            "if yours differ, say how in the specification and propose again with confirm_new.",
-        });
-      }
-      const claim = await getClaimById(result.id);
-      return reply.code(201).send({
-        created: true,
-        claim: formatClaim(claim!),
-        page_url: `${loadConfig().publicWebBaseUrl.replace(/\/$/, "")}/claims/${result.id}`,
-        similar: result.similar,
-      });
-    },
-  });
-
-  // POST /claims/propose-case — propose a safety case (constitution §7b,
-  // #1211). A safety case is an artifact that argues one conclusion about
-  // one system in one deployment, to a stated standard. Like a list it is
-  // proposed by its specification, so it does not go through the Matcher;
-  // the conclusion it argues for does, as a claim proposed first. Its
-  // Steward builds the structure from what the graph holds and judges the
-  // case: its burden and its verdict are the case's own, and change nothing
-  // in the assessment of any node it draws on.
-  app.post("/propose-case", {
-    schema: {
-      tags: ["claims"],
-      summary:
-        "Propose a safety case: a node that argues one conclusion about one system in one deployment, to a stated standard. " +
-        "Its Steward builds the case from what the graph holds, records the doubts against it and where each stands, and judges " +
-        "whether the case establishes its conclusion to that standard. The conclusion is a claim the graph already holds, with its own assessment. " +
-        "Returns the near cases by specification; when one reads very close nothing is minted unless confirm_new says it is another case.",
-      body: {
-        type: "object",
-        required: ["title", "system", "deployment", "conclusion_claim_id", "standard", "standard_of"],
-        properties: {
-          title: { type: "string", minLength: 1, maxLength: 300, description: "What the case argues, and of what, in a line." },
-          system: {
-            type: "string",
-            minLength: 1,
+            // As a proposed node's wording, at every door (grant-service.ts PROPOSAL_TEXT_MAX_CHARS).
             maxLength: 2000,
-            description: "The system the case is about, named specifically enough that a later model is plainly another case.",
-          },
-          deployment: {
-            type: "string",
-            minLength: 1,
-            maxLength: 4000,
-            description: "The deployment the case is about: who uses the system, for what, under which controls.",
-          },
-          conclusion_claim_id: {
-            type: "string",
-            format: "uuid",
-            description: "The claim the case argues for. Propose it as a claim first where the graph does not hold it.",
-          },
-          standard: { type: "string", minLength: 1, maxLength: 4000, description: "The standard the conclusion has to meet." },
-          standard_of: { type: "string", minLength: 1, maxLength: 1000, description: "Whose standard it is, and where it is written." },
-          framework: {
-            type: "string",
-            enum: [...CASE_FRAMEWORKS],
-            default: "assurance_2_cae",
             description:
-              "The framework the case follows: assurance_2_cae (Assurance 2.0 in Claims, Arguments, Evidence form, whose form is then checked), or none.",
+              "What the artifact is for and what it covers, in words a reader could check a candidate against. For a list, what " +
+              "qualifies an entry; for a safety case, the conclusion it argues about which system in which deployment, to whose standard.",
           },
-          not_covered: { type: "string", maxLength: 4000, description: "What the case does not cover." },
-          confirm_new: {
+          subtype: {
+            type: "string",
+            enum: [...ARTIFACT_SUBTYPES],
+            description: "Which kind of artifact: list, or safety_case.",
+          },
+          parts: {
+            type: "object",
+            additionalProperties: true,
+            description:
+              "Optional. Parts of the kind's suggested structure, where you have them; the Steward writes what you leave out. " +
+              "A list: purpose and inclusion together, with exclusion, ordering and entry_kinds (claim, quantity, question) optional. " +
+              "A safety case: conclusion_claim_id (a claim the graph holds), framework (assurance_2_cae or none), not_covered, and " +
+              "system, deployment, standard and standard_of, which come together.",
+          },
+          assess: {
             type: "boolean",
-            default: false,
-            description: "Mint the case even though one with a very close specification exists, because it is another case.",
+            default: true,
+            description:
+              "Assess the artifact as soon as review accepts it (the default): its first Steward pass runs at once, paid by this " +
+              "proposal's charge. false proposes it without assessing: nothing is charged, the proposal counts against the hourly " +
+              "limit on free contributions, and the artifact waits for the graph's own allocation or an order (order_assessment).",
           },
         },
       },
       response: {
-        200: {
+        202: {
           type: "object",
           properties: {
-            created: { type: "boolean" },
-            similar: { type: "array", items: { type: "object", additionalProperties: true } },
+            contribution: {
+              type: "object",
+              properties: {
+                id: { type: "string", format: "uuid" },
+                contribution_type: { type: "string" },
+                review_status: { type: "string" },
+                submitted_at: { type: "string", format: "date-time" },
+              },
+            },
+            assess_on_accept: { type: "boolean" },
             message: { type: "string" },
-          },
-        },
-        201: {
-          type: "object",
-          properties: {
-            created: { type: "boolean" },
-            claim: claimSchema,
-            page_url: { type: "string" },
-            similar: { type: "array", items: { type: "object", additionalProperties: true } },
           },
         },
         400: errorEnvelopeSchema,
@@ -2135,70 +2004,83 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         429: errorEnvelopeSchema,
       },
     },
-    // Proposing a case commands a full Steward pass on it, as proposing a
-    // claim or a list does, and is capped and charged the same (src/services/owl.ts).
-    preHandler: [app.authenticate, app.requireAgenticQuota("claim_proposal")],
+    // As POST /claims/propose: an artifact proposed to be assessed commands
+    // a full Steward pass, capped at the claim_proposal cap; one proposed
+    // without assessing commands none and is not priced.
+    preHandler: [
+      app.authenticate,
+      async (request, reply) => {
+        if ((request.body as { assess?: unknown } | undefined)?.assess === false) return;
+        return proposalQuota(request, reply);
+      },
+    ],
     handler: async (request, reply) => {
-      const body = request.body as {
-        title: string;
-        system: string;
-        deployment: string;
-        conclusion_claim_id: string;
-        standard: string;
-        standard_of: string;
-        framework?: CaseFramework;
-        not_covered?: string;
-        confirm_new?: boolean;
-      };
-      const auth = request.auth;
-      const direct = isDirectService(auth);
-      if (!direct) {
-        // Priced: the owl charge bounds proposals, so no hourly count.
-        const contributor = await gateContributor(request, reply, { priced: true });
-        if (!contributor) return;
+      const body = request.body as { specification: string; subtype: string; parts?: unknown; assess?: boolean };
+      const assess = body.assess !== false;
+      const specification = body.specification.trim();
+      if (!specification) {
+        return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: "Give the artifact's specification: what it is for and what it covers." } });
       }
-      const charge = direct ? null : await chargeAgenticOp(auth, "claim_proposal");
-      if (charge && !charge.allowed) return app.sendQuotaDenial(reply, charge);
-      let result: Awaited<ReturnType<typeof proposeCase>>;
-      try {
-        result = await proposeCase({
-          title: body.title,
-          spec: {
-            system: body.system,
-            deployment: body.deployment,
-            conclusion_claim_id: body.conclusion_claim_id,
-            standard: body.standard,
-            standard_of: body.standard_of,
-            framework: body.framework ?? "assurance_2_cae",
-            not_covered: body.not_covered?.trim() || null,
+      const parsed = proposedArtifactSchema.safeParse({ subtype: body.subtype, ...(body.parts != null ? { parts: body.parts } : {}) });
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_ARTIFACT",
+            message:
+              `parts are not in the shape of a ${String(body.subtype).replace(/_/g, " ")}'s structure: ` +
+              parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; "),
           },
-          createdBy: direct ? "service" : "user",
-          confirmNew: body.confirm_new === true,
         });
+      }
+      const proposed = parsed.data;
+      // A case argues for a claim the graph holds: one named here must be
+      // one, or the accept would have nothing to place.
+      if (proposed.subtype === "safety_case" && proposed.parts?.conclusion_claim_id) {
+        try {
+          await conclusionOf(proposed.parts.conclusion_claim_id);
+        } catch (err) {
+          if (err instanceof KindError) return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: err.message } });
+          throw err;
+        }
+      }
+      const auth = request.auth;
+      // Governed intake (Part VIII): the proposal is a suggestion, not a
+      // write, as POST /claims/propose's is.
+      const contributor = await gateContributor(request, reply, { priced: assess });
+      if (!contributor) return;
+      const charge = assess ? await chargeAgenticOp(auth, "claim_proposal") : null;
+      if (charge && !charge.allowed) return app.sendQuotaDenial(reply, charge);
+      let contribution;
+      try {
+        contribution = await createArtifactProposal({
+          specification,
+          proposed,
+          contributorId: contributor.id,
+          assessOnAccept: assess,
+        });
+        // Linked so a rejection refunds it and the first pass settles it.
+        if (charge?.entryId) await attachChargeContribution(charge.entryId, contribution.id);
       } catch (err) {
         if (charge) await refundAgenticOp(auth, "claim_proposal").catch(() => {});
-        if (err instanceof KindError) {
-          return reply.code(400).send({ error: { code: "INVALID_CASE", message: err.message } });
-        }
         throw err;
       }
-      if (!result.id) {
-        // Nothing was minted: the proposer pays nothing for being shown the near cases.
-        if (charge) await refundAgenticOp(auth, "claim_proposal").catch(() => {});
-        return reply.code(200).send({
-          created: false,
-          similar: result.similar,
-          message:
-            "A safety case with a very close specification already exists. If it is the case you mean, use it; " +
-            "if yours is about another system, deployment or standard, say so in the specification and propose again with confirm_new.",
-        });
-      }
-      const claim = await getClaimById(result.id);
-      return reply.code(201).send({
-        created: true,
-        claim: formatClaim(claim!),
-        page_url: `${loadConfig().publicWebBaseUrl.replace(/\/$/, "")}/claims/${result.id}`,
-        similar: result.similar,
+      return reply.code(202).send({
+        contribution: {
+          id: contribution.id,
+          contribution_type: contribution.contributionType,
+          review_status: contribution.reviewStatus,
+          submitted_at: contribution.submittedAt.toISOString(),
+        },
+        assess_on_accept: assess,
+        message:
+          "Proposal queued for review. If accepted, the Matcher lands it on an artifact the graph already holds with the same " +
+          "specification, or it is minted and handed to its Steward" +
+          (assess
+            ? ", whose first pass starts at once"
+            : "; it was proposed without assessing, so it waits for the graph's own allocation or an order") +
+          ". GET /contributions/" +
+          contribution.id +
+          " then returns became_claim_id and page_url.",
       });
     },
   });

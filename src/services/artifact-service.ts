@@ -4,10 +4,13 @@
  * safety-case-service.ts.
  *
  * A list is a claims row of kind 'artifact' with:
- *   - its specification in artifact_specs (what it is for, what qualifies
- *     an entry, what is excluded, how entries are ordered). The
- *     specification is the list's identity: a list with other criteria is
- *     another list.
+ *   - its specification in artifact_specs: its words (what the list is for
+ *     and what it covers, perhaps a single sentence), and the parts its
+ *     Steward writes out from them (what it is for, what qualifies an
+ *     entry, what is excluded, how entries are ordered). The specification
+ *     is the list's identity: a list with other criteria is another list.
+ *     A list is proposed like any node, through review and the Matcher
+ *     (intake-service.ts), and minted by artifact-mint.ts.
  *   - its entries as claim_relationships edges with relation_type
  *     'draws_on', the list the parent and each entry the child, the edge's
  *     reasoning saying why the entry qualifies. Propagation already follows
@@ -23,11 +26,8 @@
  * Staleness is not a fidelity the Steward records: it is read, here, from
  * what changed under the judgment since it was made.
  */
-import { generateEmbedding } from "./embedding-service.js";
 import { sameLabelOnly, writtenAtOwnLabel } from "../db/clearance.js";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
-import { claims } from "../db/schema.js";
-import { loadConfig } from "../config.js";
 import { currentLabel, getUsageContext } from "../llm/usage-context.js";
 import {
   ARTIFACT_FIDELITIES,
@@ -46,7 +46,6 @@ import { markSeveralInForce, recordMadeBeside } from "./judgment-version-service
 import { layered, lowerRowSql, oneDefinitionForQuantitySql, oneForKeySql, refuseWhereHeldBelow } from "./layer-service.js";
 import { publicGraphJudges, publicJudgmentMessage } from "./mirrored-node-service.js";
 import { KindError, lockNodeKind, requireKind } from "./node-kind.js";
-import { enqueueClaimPipeline } from "./queue-service.js";
 
 /** One specification for an artifact, for a read of artifact_specs aliased `alias`: the nearest layer's. */
 export function oneSpecForArtifactSql(alias: string): string {
@@ -68,117 +67,58 @@ export function parseListSpec(raw: unknown): ListSpecInput {
   return parsed.data;
 }
 
-/** The words a list's identity is matched on: its title and its specification. */
-export function specText(title: string, spec: ListSpecInput): string {
+/**
+ * The words an artifact's identity is matched on (§7b): its title, its
+ * specification's words, and whatever parts of its structure are written.
+ * The Matcher reads these beside each candidate's; the embedding of them is
+ * what its search retrieves by.
+ */
+export function artifactIdentityText(title: string, statement: string, parts: string[] = []): string {
+  return [title, statement, ...parts].map((t) => t.trim()).filter(Boolean).join("\n");
+}
+
+/** A list's parts, as lines for its identity text. */
+export function listSpecLines(spec: Partial<ListSpecInput> | null | undefined): string[] {
+  if (!spec) return [];
   return [
-    title,
-    `For: ${spec.purpose}`,
-    `Includes: ${spec.inclusion}`,
+    spec.purpose ? `For: ${spec.purpose}` : "",
+    spec.inclusion ? `Includes: ${spec.inclusion}` : "",
     spec.exclusion ? `Excludes: ${spec.exclusion}` : "",
     spec.entry_kinds?.length ? `Entries: ${spec.entry_kinds.join(", ")}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
-/** A list the graph already holds whose specification reads close to a proposed one. */
-export interface SimilarList {
-  id: string;
-  text: string;
-  inclusion: string;
-  similarity: number;
+  ].filter(Boolean);
 }
 
 /**
- * The identity gate for a list (§7b): the lists whose specifications read
- * closest to this one. Two lists with different criteria are two lists, so
- * a near one is shown to whoever proposes, never merged on its own: whether
- * the criteria are the same is a judgment, and the caller makes it.
+ * Write a list's specification: its words, and its parts where they are
+ * written. A list proposed in a sentence has its words alone until its
+ * Steward writes the parts out (restateListSpec).
  */
-export async function similarLists(embedding: number[], limit = 5): Promise<SimilarList[]> {
-  const rows = await rawQuery<SimilarList>(
-    `SELECT c.id, c.text, s.inclusion, (1 - (c.embedding <=> $1::vector))::float8 AS similarity
-       FROM claims c
-       JOIN artifact_specs s ON s.claim_id = c.id AND s.subtype = 'list'${oneSpecForArtifactSql("s")}
-      WHERE c.kind = 'artifact' AND c.state = 'active' AND c.embedding IS NOT NULL
-      ORDER BY c.embedding <=> $1::vector
-      LIMIT $2`,
-    [JSON.stringify(embedding), limit]
-  );
-  return rows;
-}
-
-/** How close a proposed list's specification must read to an existing one before the proposal is held for a look. */
-export const SAME_LIST_SIMILARITY = 0.93;
-
-/**
- * Propose a list: mint the node and its specification and hand it to its
- * Steward. Where a list whose specification reads very close already
- * exists, nothing is minted unless `confirmNew` says the criteria differ;
- * the near lists come back either way.
- */
-export async function proposeList(input: {
-  title: string;
-  spec: ListSpecInput;
-  createdBy: string;
-  importance?: number;
-  confirmNew?: boolean;
-}): Promise<{ id: string | null; similar: SimilarList[] }> {
-  const title = input.title.trim();
-  if (!title) throw new KindError("A list needs a title: what it lists, in a line.");
-  const spec = parseListSpec(input.spec);
-  let embedding: number[] | undefined;
-  try {
-    embedding = await generateEmbedding(specText(title, spec));
-  } catch {
-    // Continue without an embedding, as a new subclaim does; the gate then has nothing to compare.
-  }
-  const similar = embedding ? await similarLists(embedding) : [];
-  if (!input.confirmNew && similar.some((s) => s.similarity >= SAME_LIST_SIMILARITY)) {
-    return { id: null, similar };
-  }
-  const { stewardEnqueueMinImportance, pipelineEpoch } = loadConfig();
-  const importance = input.importance === undefined ? undefined : Math.min(1, Math.max(0, input.importance));
-  const gated = stewardEnqueueMinImportance > 0 && (importance ?? 0.5) < stewardEnqueueMinImportance;
-  const id = await withTransaction(async (tx) => {
-    const [created] = await tx.db
-      .insert(claims)
-      .values({
-        text: title,
-        kind: "artifact",
-        embedding: embedding ?? undefined,
-        ...(importance !== undefined ? { importance } : {}),
-        ...(gated ? { stewardState: "deferred" } : {}),
-        pipelineEpoch,
-        createdBy: input.createdBy,
-        sensitivityLabel: currentLabel(),
-      })
-      .returning({ id: claims.id });
-    await writeSpec(tx, created!.id, spec, input.createdBy);
-    return created!.id;
-  });
-  if (!gated) await enqueueClaimPipeline({ claimId: id, jobId: "steward" });
-  return { id, similar: similar.filter((s) => s.id !== id) };
-}
-
-async function writeSpec(tx: TxQuery, claimId: string, spec: ListSpecInput, createdBy: string): Promise<void> {
+export async function writeListSpec(
+  tx: TxQuery,
+  claimId: string,
+  statement: string,
+  spec: ListSpecInput | null,
+  createdBy: string
+): Promise<void> {
   writtenAtOwnLabel(
     await tx.query<{ claim_id: string }>(
       `INSERT INTO artifact_specs
-         (claim_id, subtype, purpose, inclusion, exclusion, ordering, entry_kinds, created_by, sensitivity_label)
-       VALUES ($1, 'list', $2, $3, $4, $5, $6::text[], $7, $8)
+         (claim_id, subtype, statement, purpose, inclusion, exclusion, ordering, entry_kinds, created_by, sensitivity_label)
+       VALUES ($1, 'list', $2, $3, $4, $5, $6, $7::text[], $8, $9)
        ON CONFLICT (claim_id, sensitivity_label, origin) DO UPDATE
-         SET purpose = EXCLUDED.purpose, inclusion = EXCLUDED.inclusion, exclusion = EXCLUDED.exclusion,
-             ordering = EXCLUDED.ordering, entry_kinds = EXCLUDED.entry_kinds, updated_at = now()
+         SET statement = EXCLUDED.statement, purpose = EXCLUDED.purpose, inclusion = EXCLUDED.inclusion,
+             exclusion = EXCLUDED.exclusion, ordering = EXCLUDED.ordering, entry_kinds = EXCLUDED.entry_kinds,
+             updated_at = now()
        ${sameLabelOnly("artifact_specs")}
        RETURNING claim_id`,
       [
         claimId,
-        spec.purpose,
-        spec.inclusion,
-        spec.exclusion ?? null,
-        spec.ordering ?? null,
-        spec.entry_kinds ?? [],
+        statement,
+        spec?.purpose ?? null,
+        spec?.inclusion ?? null,
+        spec?.exclusion ?? null,
+        spec?.ordering ?? null,
+        spec?.entry_kinds ?? [],
         createdBy,
         currentLabel(),
       ]
@@ -188,16 +128,29 @@ async function writeSpec(tx: TxQuery, claimId: string, spec: ListSpecInput, crea
 }
 
 /**
- * Restate a list's specification under the same identity: clearer words for
- * the same criteria. A change to what qualifies makes another list (§7b),
- * which the Steward says in its reasoning and the Curator splits.
+ * Restate a list's specification under the same identity: its parts
+ * written out from its words, or clearer words for the same criteria, and
+ * its words restated where `statement` is given. A change to what qualifies
+ * makes another list (§7b), which the Steward says in its reasoning and the
+ * Curator splits.
  */
-export async function restateListSpec(input: { claimId: string; spec: ListSpecInput; createdBy: string }): Promise<void> {
+export async function restateListSpec(input: {
+  claimId: string;
+  spec: ListSpecInput;
+  statement?: string | null;
+  createdBy: string;
+}): Promise<void> {
   const spec = parseListSpec(input.spec);
   await withTransaction(async (tx) => {
     await requireKind(tx, input.claimId, "artifact");
     await refuseWhereALayerBelowHoldsIt(tx, "artifact_specs", { claim_id: input.claimId }, "this list's specification");
-    await writeSpec(tx, input.claimId, spec, input.createdBy);
+    const [current] = await tx.query<{ statement: string }>(
+      `SELECT statement FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
+      [input.claimId]
+    );
+    const statement = input.statement?.trim() || current?.statement;
+    if (!statement) throw new KindError(`Node ${input.claimId} has no specification to restate.`);
+    await writeListSpec(tx, input.claimId, statement, spec, input.createdBy);
   });
 }
 
@@ -363,8 +316,11 @@ export async function recordListAssessment(input: {
 
 export interface ListSpecView {
   subtype: "list";
-  purpose: string;
-  inclusion: string;
+  /** The specification in words: what the list is for and what it covers. */
+  statement: string;
+  /** The parts below are null until they are written out from the words. */
+  purpose: string | null;
+  inclusion: string | null;
   exclusion: string | null;
   ordering: string | null;
   entry_kinds: string[];
@@ -424,7 +380,7 @@ export interface ListDetailView {
 
 export async function getListSpec(claimId: string): Promise<ListSpecView | null> {
   const [row] = await rawQuery<ListSpecView>(
-    `SELECT subtype, purpose, inclusion, exclusion, ordering, entry_kinds
+    `SELECT subtype, statement, purpose, inclusion, exclusion, ordering, entry_kinds
        FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
     [claimId]
   );

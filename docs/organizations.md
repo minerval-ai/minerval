@@ -172,7 +172,7 @@ nothing else.
 | `spend` | Spending or escrowing the organization's owls: opening a mandate with the public Grantmaker, approving its plan, funding and topping it up, adding to or withdrawing from a mandate, paying for a node's assessment or a request's work, asking a mandate for a fresh assessment, the paid reads (`match_claim`, `extract_claims`, `assess_text`), and the Assistant's own model calls while it acts as the organization | yes | yes |
 | `buy` | Buying owls for the organization, paid by the person through Stripe | yes | no |
 | `speak` | Putting words on the public record in the organization's name: contributions, stated views, appeals, raising an issue, challenging a prize claim | yes | yes |
-| `propose` | Proposing claims and lists, and submitting sources | yes | yes |
+| `propose` | Proposing claims and artifacts, and submitting sources | yes | yes |
 | `take_up` | Taking up a request, which commits the organization to the work, and declining one it took up | yes | yes |
 | `claim_prizes` | Filing a prize claim as the organization and completing the payee's steps; the prize is paid to the organization's owls | yes | no |
 | `publish` | Registering the publishing key, sending pages and mandates released at the gate, and proposing the nodes they cite | no | yes |

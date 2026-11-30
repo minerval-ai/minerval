@@ -31,10 +31,8 @@
  *
  * case-form.ts checks form; this file holds the invariants of storage.
  */
-import { generateEmbedding } from "./embedding-service.js";
 import { sameLabelOnly, writtenAtOwnLabel } from "../db/clearance.js";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
-import { claims } from "../db/schema.js";
 import { loadConfig } from "../config.js";
 import { currentLabel, getUsageContext } from "../llm/usage-context.js";
 import {
@@ -44,17 +42,17 @@ import {
   CASE_VERDICTS,
   DEFEATER_STANDINGS,
   DRAWS_ON,
-  caseSpecSchema,
   type ArtifactFidelity,
   type ArtifactSubtype,
   type CaseBlock,
+  type CaseFramework,
   type CaseElementType,
   type CaseSpecInput,
   type CaseVerdict,
   type DefeaterStanding,
   type NodeKind,
 } from "../schemas/kinds.js";
-import { oneSpecForArtifactSql, SAME_LIST_SIMILARITY } from "./artifact-service.js";
+import { oneSpecForArtifactSql } from "./artifact-service.js";
 import {
   CASE_EXPORT_FORMAT,
   checkCaseForm,
@@ -70,7 +68,6 @@ import { getJudgmentInputs, recordJudgmentInputs } from "./judgment-inputs-servi
 import { markSeveralInForce, recordMadeBeside } from "./judgment-version-service.js";
 import { publicGraphJudges, publicJudgmentMessage } from "./mirrored-node-service.js";
 import { KindError, requireKind } from "./node-kind.js";
-import { enqueueClaimPipeline } from "./queue-service.js";
 
 /** Which artifact a node is: its specification's subtype, or null for a node that is no artifact or has no specification. */
 export async function artifactSubtypeOf(claimId: string): Promise<ArtifactSubtype | null> {
@@ -81,63 +78,31 @@ export async function artifactSubtypeOf(claimId: string): Promise<ArtifactSubtyp
   return row?.subtype ?? null;
 }
 
-/** Parse a case's specification, with the refusal written for whoever sent it. */
-export function parseCaseSpec(raw: unknown): CaseSpecInput {
-  const parsed = caseSpecSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new KindError(
-      "A safety case's specification names the system, the deployment, the claim it argues for (conclusion_claim_id), " +
-        "the standard and whose standard it is (standard_of), and the framework: " +
-        parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ")
-    );
-  }
-  return parsed.data;
-}
-
-/** The words a case's identity is matched on: its title and its specification. */
-export function caseSpecText(title: string, spec: CaseSpecInput, conclusion: string): string {
+/** A case's parts, as lines for its identity text (artifactIdentityText). */
+export function caseSpecLines(spec: Partial<CaseSpecInput> | null | undefined, conclusion: string | null): string[] {
+  if (!spec) return conclusion ? [`Argues that: ${conclusion}`] : [];
   return [
-    title,
-    `System: ${spec.system}`,
-    `Deployment: ${spec.deployment}`,
-    `Argues that: ${conclusion}`,
-    `To the standard: ${spec.standard} (${spec.standard_of})`,
+    conclusion ? `Argues that: ${conclusion}` : "",
+    spec.system ? `System: ${spec.system}` : "",
+    spec.deployment ? `Deployment: ${spec.deployment}` : "",
+    spec.standard ? `To the standard: ${spec.standard}${spec.standard_of ? ` (${spec.standard_of})` : ""}` : "",
     spec.not_covered ? `Does not cover: ${spec.not_covered}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  ].filter(Boolean);
 }
 
-/** A case the graph already holds whose specification reads close to a proposed one. */
-export interface SimilarCase {
-  id: string;
-  text: string;
-  system: string;
-  deployment: string;
-  similarity: number;
-}
-
-/** The identity gate for a case (§7b): the cases whose specifications read closest. Shown to whoever proposes, never merged on its own. */
-export async function similarCases(embedding: number[], limit = 5): Promise<SimilarCase[]> {
-  return rawQuery<SimilarCase>(
-    `SELECT c.id, c.text, s.system, s.deployment, (1 - (c.embedding <=> $1::vector))::float8 AS similarity
-       FROM claims c
-       JOIN artifact_specs s ON s.claim_id = c.id AND s.subtype = 'safety_case'${oneSpecForArtifactSql("s")}
-      WHERE c.kind = 'artifact' AND c.state = 'active' AND c.embedding IS NOT NULL
-      ORDER BY c.embedding <=> $1::vector
-      LIMIT $2`,
-    [JSON.stringify(embedding), limit]
-  );
-}
-
-async function conclusionOf(claimId: string): Promise<{ id: string; text: string }> {
+/**
+ * The claim a case argues for: an active claim the graph holds. A case
+ * proposed in words may name none; its Steward finds or proposes the claim
+ * and sets it (restateCaseSpec).
+ */
+export async function conclusionOf(claimId: string): Promise<{ id: string; text: string }> {
   const [row] = await rawQuery<{ id: string; text: string; kind: NodeKind; state: string }>(
     `SELECT id, text, kind, state FROM claims WHERE id = $1`,
     [claimId]
   );
   if (!row || row.state !== "active") {
     throw new KindError(
-      `No active claim ${claimId}. A case argues for a claim the graph holds: propose the conclusion as a claim first, then name it here.`
+      `No active claim ${claimId}. A case argues for a claim the graph holds: find it with match_claim, or propose it there, and name it here.`
     );
   }
   if (row.kind !== "claim") {
@@ -146,121 +111,127 @@ async function conclusionOf(claimId: string): Promise<{ id: string; text: string
   return row;
 }
 
-/**
- * Propose a safety case: mint the node, its specification and its top
- * claim, and hand it to its Steward. Where a case whose specification
- * reads very close already exists, nothing is minted unless `confirmNew`
- * says it is another case; the near ones come back either way.
- */
-export async function proposeCase(input: {
-  title: string;
-  spec: CaseSpecInput;
-  createdBy: string;
-  importance?: number;
-  confirmNew?: boolean;
-}): Promise<{ id: string | null; similar: SimilarCase[] }> {
-  const title = input.title.trim();
-  if (!title) throw new KindError("A safety case needs a title: what it argues, of what, in a line.");
-  const spec = parseCaseSpec(input.spec);
-  const conclusion = await conclusionOf(spec.conclusion_claim_id);
-  let embedding: number[] | undefined;
-  try {
-    embedding = await generateEmbedding(caseSpecText(title, spec, conclusion.text));
-  } catch {
-    // Continue without an embedding, as a new list does; the gate then has nothing to compare.
-  }
-  const similar = embedding ? await similarCases(embedding) : [];
-  if (!input.confirmNew && similar.some((s) => s.similarity >= SAME_LIST_SIMILARITY)) {
-    return { id: null, similar };
-  }
-  const { stewardEnqueueMinImportance, pipelineEpoch } = loadConfig();
-  const importance = input.importance === undefined ? undefined : Math.min(1, Math.max(0, input.importance));
-  const gated = stewardEnqueueMinImportance > 0 && (importance ?? 0.5) < stewardEnqueueMinImportance;
-  const id = await withTransaction(async (tx) => {
-    const [created] = await tx.db
-      .insert(claims)
-      .values({
-        text: title,
-        kind: "artifact",
-        embedding: embedding ?? undefined,
-        ...(importance !== undefined ? { importance } : {}),
-        ...(gated ? { stewardState: "deferred" } : {}),
-        pipelineEpoch,
-        createdBy: input.createdBy,
-        sensitivityLabel: currentLabel(),
-      })
-      .returning({ id: claims.id });
-    await writeSpec(tx, created!.id, spec, input.createdBy);
-    // The top claim: the conclusion, as the graph holds it.
-    await tx.query(
-      `INSERT INTO case_elements (case_id, element_type, node_id, statement, created_by, sensitivity_label)
-       VALUES ($1, 'claim', $2, $3, $4, $5)`,
-      [created!.id, conclusion.id, "The conclusion the case argues for.", input.createdBy, currentLabel()]
-    );
-    await syncDrawsOn(tx, created!.id, input.createdBy);
-    return created!.id;
-  });
-  if (!gated) await enqueueClaimPipeline({ claimId: id, jobId: "steward" });
-  return { id, similar: similar.filter((s) => s.id !== id) };
+/** The parts of a case's specification as stored: each null until it is written. */
+export interface CaseSpecRow {
+  statement: string;
+  system: string | null;
+  deployment: string | null;
+  conclusion_claim_id: string | null;
+  standard: string | null;
+  standard_of: string | null;
+  framework: CaseFramework | null;
+  not_covered: string | null;
 }
 
-async function writeSpec(tx: TxQuery, claimId: string, spec: CaseSpecInput, createdBy: string): Promise<void> {
+/**
+ * Write a case's specification: its words, and its parts where they are
+ * written. Its top claim, the conclusion, is placed in the structure the
+ * first time the conclusion is named, and only then.
+ */
+export async function writeCaseSpec(tx: TxQuery, claimId: string, spec: CaseSpecRow, createdBy: string): Promise<void> {
   writtenAtOwnLabel(
     await tx.query<{ claim_id: string }>(
       `INSERT INTO artifact_specs
-         (claim_id, subtype, system, deployment, conclusion_claim_id, standard, standard_of, framework, not_covered,
-          created_by, sensitivity_label)
-       VALUES ($1, 'safety_case', $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         (claim_id, subtype, statement, system, deployment, conclusion_claim_id, standard, standard_of, framework,
+          not_covered, created_by, sensitivity_label)
+       VALUES ($1, 'safety_case', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (claim_id, sensitivity_label, origin) DO UPDATE
-         SET system = EXCLUDED.system, deployment = EXCLUDED.deployment, standard = EXCLUDED.standard,
-             standard_of = EXCLUDED.standard_of, not_covered = EXCLUDED.not_covered, updated_at = now()
+         SET statement = EXCLUDED.statement, system = EXCLUDED.system, deployment = EXCLUDED.deployment,
+             conclusion_claim_id = EXCLUDED.conclusion_claim_id, standard = EXCLUDED.standard,
+             standard_of = EXCLUDED.standard_of, framework = EXCLUDED.framework, not_covered = EXCLUDED.not_covered,
+             updated_at = now()
        ${sameLabelOnly("artifact_specs")}
        RETURNING claim_id`,
       [
         claimId,
+        spec.statement,
         spec.system,
         spec.deployment,
         spec.conclusion_claim_id,
         spec.standard,
         spec.standard_of,
         spec.framework,
-        spec.not_covered ?? null,
+        spec.not_covered,
         createdBy,
         currentLabel(),
       ]
     ),
     "this case's specification"
   );
+  if (spec.conclusion_claim_id) {
+    const [top] = await tx.query<{ id: string }>(
+      `SELECT id FROM case_elements WHERE case_id = $1 AND parent_id IS NULL AND element_type = 'claim' LIMIT 1`,
+      [claimId]
+    );
+    if (!top) {
+      await tx.query(
+        `INSERT INTO case_elements (case_id, element_type, node_id, statement, created_by, sensitivity_label)
+         VALUES ($1, 'claim', $2, $3, $4, $5)`,
+        [claimId, spec.conclusion_claim_id, "The conclusion the case argues for.", createdBy, currentLabel()]
+      );
+      await syncDrawsOn(tx, claimId, createdBy);
+    }
+  }
 }
 
-async function requireCase(tx: TxQuery, caseId: string): Promise<{ conclusion_claim_id: string; framework: string }> {
+async function requireCase(tx: TxQuery, caseId: string): Promise<CaseSpecRow> {
   await requireKind(tx, caseId, "artifact");
-  const [spec] = await tx.query<{ subtype: string; conclusion_claim_id: string; framework: string }>(
-    `SELECT subtype, conclusion_claim_id, framework FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
+  const [spec] = await tx.query<CaseSpecRow & { subtype: string }>(
+    `SELECT subtype, statement, system, deployment, conclusion_claim_id, standard, standard_of, framework, not_covered
+       FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
     [caseId]
   );
   if (!spec || spec.subtype !== "safety_case") throw new KindError(`Node ${caseId} is not a safety case.`);
-  return spec;
+  const { subtype: _subtype, ...row } = spec;
+  return row;
 }
 
 /**
- * Restate a case's specification under the same identity: clearer words
- * for the same system, deployment and standard. The conclusion and the
- * framework are not restated: a case for another conclusion is another
- * case (§7b), which the Steward says and the Curator splits.
+ * Restate a case's specification under the same identity: its parts
+ * written out from its words, or clearer words for the same system,
+ * deployment and standard, and its words restated where `statement` is
+ * given. The conclusion and the framework are set once, by whoever first
+ * names them (the proposer, or the Steward from the case's words), and are
+ * not restated after: a case for another conclusion is another case
+ * (§7b), which the Steward says and the Curator splits.
  */
 export async function restateCaseSpec(input: {
   claimId: string;
-  spec: Omit<CaseSpecInput, "conclusion_claim_id" | "framework">;
+  spec: {
+    system?: string | null;
+    deployment?: string | null;
+    standard?: string | null;
+    standard_of?: string | null;
+    not_covered?: string | null;
+    conclusion_claim_id?: string | null;
+    framework?: CaseFramework | null;
+  };
+  statement?: string | null;
   createdBy: string;
 }): Promise<void> {
+  const conclusion = input.spec.conclusion_claim_id ? await conclusionOf(input.spec.conclusion_claim_id) : null;
   await withTransaction(async (tx) => {
     const current = await requireCase(tx, input.claimId);
-    const spec = parseCaseSpec({
-      ...input.spec,
-      conclusion_claim_id: current.conclusion_claim_id,
-      framework: current.framework,
-    });
+    if (conclusion && current.conclusion_claim_id && conclusion.id !== current.conclusion_claim_id) {
+      throw new KindError(
+        "This case already argues for another claim, and its conclusion is its identity. A case for another conclusion is another case: say so with escalate_to_curator."
+      );
+    }
+    if (input.spec.framework && current.framework && input.spec.framework !== current.framework) {
+      throw new KindError(
+        `This case follows ${current.framework}, set when it was first specified; the framework is not restated. A case under another framework is another case.`
+      );
+    }
+    const [system, deployment, standard, standardOf] = [
+      input.spec.system,
+      input.spec.deployment,
+      input.spec.standard,
+      input.spec.standard_of,
+    ].map((v) => v?.trim() || null) as [string | null, string | null, string | null, string | null];
+    const given = [system, deployment, standard, standardOf].filter((v) => v !== null).length;
+    if (given !== 0 && given !== 4) {
+      throw new KindError("Write the system, the deployment, the standard and whose standard it is together.");
+    }
     const [own] = await tx.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM artifact_specs WHERE claim_id = $1 AND sensitivity_label = $2 AND origin = 'local'`,
       [input.claimId, currentLabel()]
@@ -271,7 +242,23 @@ export async function restateCaseSpec(input: {
           "change what another wrote. Say what should change to the case's Steward at that label."
       );
     }
-    await writeSpec(tx, input.claimId, spec, input.createdBy);
+    await writeCaseSpec(
+      tx,
+      input.claimId,
+      {
+        statement: input.statement?.trim() || current.statement,
+        system: given ? system : current.system,
+        deployment: given ? deployment : current.deployment,
+        standard: given ? standard : current.standard,
+        standard_of: given ? standardOf : current.standard_of,
+        // With the four parts, what the case leaves out is restated with
+        // them (omitted, it names nothing); alone, it is restated alone.
+        not_covered: given ? input.spec.not_covered?.trim() || null : input.spec.not_covered?.trim() || current.not_covered,
+        conclusion_claim_id: current.conclusion_claim_id ?? conclusion?.id ?? null,
+        framework: current.framework ?? input.spec.framework ?? null,
+      },
+      input.createdBy
+    );
   });
 }
 
@@ -522,18 +509,21 @@ export async function setDefeaterStanding(input: {
 
 export interface CaseSpecView {
   subtype: "safety_case";
-  system: string;
-  deployment: string;
-  conclusion_claim_id: string;
-  standard: string;
-  standard_of: string;
-  framework: string;
+  /** The specification in words: what the case argues, of what, to what standard. */
+  statement: string;
+  /** The parts below are null until they are written out from the words. */
+  system: string | null;
+  deployment: string | null;
+  conclusion_claim_id: string | null;
+  standard: string | null;
+  standard_of: string | null;
+  framework: string | null;
   not_covered: string | null;
 }
 
 export async function getCaseSpec(claimId: string): Promise<CaseSpecView | null> {
   const [row] = await rawQuery<CaseSpecView>(
-    `SELECT subtype, system, deployment, conclusion_claim_id, standard, standard_of, framework, not_covered
+    `SELECT subtype, statement, system, deployment, conclusion_claim_id, standard, standard_of, framework, not_covered
        FROM artifact_specs s WHERE claim_id = $1 AND subtype = 'safety_case'${oneSpecForArtifactSql("s")}`,
     [claimId]
   );
@@ -762,8 +752,18 @@ export async function recordCaseAssessment(input: {
   return withTransaction(async (tx) => {
     const spec = await requireCase(tx, input.claimId);
     if (input.verdict === "established") {
+      // A case proposed in words has its parts written by its Steward. Until
+      // the claim it argues for, the system, the deployment and the standard
+      // are written, there is nothing it could be established to.
+      if (!spec.conclusion_claim_id || !spec.system) {
+        throw new KindError(
+          "The case cannot be recorded as establishing its conclusion before its specification names the claim it argues " +
+            "for and the system, deployment and standard: write them with restate_case_spec, or record not_established " +
+            "(ill_specified, where the words do not settle them) with what would change it."
+        );
+      }
       const elements = (await readElements(input.claimId)).map(toExportElement);
-      const against = countsAgainst(elements, checkCaseForm(elements, spec.framework));
+      const against = countsAgainst(elements, checkCaseForm(elements, spec.framework ?? "none"));
       if (against.length > 0) {
         throw new KindError(
           `The case cannot be recorded as establishing its conclusion while its own structure holds what counts against it: ` +
@@ -827,7 +827,9 @@ export async function exportCase(claimId: string): Promise<CaseExport | null> {
   );
   if (!node || node.kind !== "artifact") return null;
   const detail = await getCaseDetail(node.id);
-  if (!detail.spec || !detail.conclusion) return null;
+  // A case whose parts are not written yet has nothing a CAE document could carry.
+  const spec = detail.spec;
+  if (!spec || !detail.conclusion || !spec.system || !spec.deployment || !spec.standard || !spec.standard_of) return null;
   const a = detail.assessment;
   return {
     format: CASE_EXPORT_FORMAT,
@@ -836,12 +838,12 @@ export async function exportCase(claimId: string): Promise<CaseExport | null> {
       id: node.id,
       title: node.text,
       page_url: pageUrl(node.id),
-      system: detail.spec.system,
-      deployment: detail.spec.deployment,
-      standard: detail.spec.standard,
-      standard_of: detail.spec.standard_of,
-      framework: detail.spec.framework,
-      not_covered: detail.spec.not_covered,
+      system: spec.system,
+      deployment: spec.deployment,
+      standard: spec.standard,
+      standard_of: spec.standard_of,
+      framework: spec.framework ?? "none",
+      not_covered: spec.not_covered,
       conclusion: detail.conclusion,
     },
     judgment: a

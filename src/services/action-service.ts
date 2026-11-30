@@ -60,7 +60,7 @@ import {
   reclaimAbandonedSweeps,
   type PartitionStatus,
 } from "./consistency-service.js";
-import { CLOSED_REQUEST_STATES, TEXT_NODE_KINDS, type TextNodeKind } from "../schemas/kinds.js";
+import { CLOSED_REQUEST_STATES, NODE_KINDS, type TextNodeKind } from "../schemas/kinds.js";
 import { PROPOSAL_TYPE_FOR_KIND } from "../schemas/common.js";
 import { mergedAliasRefusal } from "./claim-alias-service.js";
 import { ownWorkSql } from "./mirrored-node-service.js";
@@ -2544,7 +2544,10 @@ async function fileProposal(
   index: number,
   item: MaterializablePlanItem
 ): Promise<{ contributionId: string } | { problem: string }> {
-  const type = PROPOSAL_TYPE_FOR_KIND[item.kind as TextNodeKind];
+  // An artifact is proposed with its own intake type (§7b); every other
+  // kind with the type for that kind.
+  const isArtifact = item.kind === "artifact";
+  const type = isArtifact ? "propose_artifact" : PROPOSAL_TYPE_FOR_KIND[item.kind as TextNodeKind];
   const text = String(item.text ?? "").trim();
   // Lazy: contribution-service reaches queue-service, which imports this module.
   const { submitGrantContribution } = await import("./contribution-service.js");
@@ -2568,7 +2571,12 @@ async function fileProposal(
       // reservation for the review, the same public record.
       const filed = await submitGrantContribution({
         grantId,
-        input: { contribution_type: type, proposed_text: text, content: String(item.rationale ?? "") },
+        input: {
+          contribution_type: type,
+          proposed_text: text,
+          content: String(item.rationale ?? ""),
+          ...(isArtifact ? { artifact_subtype: item.artifact_subtype, artifact_parts: item.artifact_parts } : {}),
+        },
       });
       if (!filed.success || !filed.contribution_id) return { problem: filed.message };
       contributionId = filed.contribution_id;
@@ -2593,8 +2601,8 @@ async function materializeProposeItem(
 ): Promise<ProposalStanding> {
   // Accepted and bound: a done proposal stays done.
   if (item.claim_id && item.ledger?.status === "done") return { ledger: item.ledger, claimId: item.claim_id };
-  if (!(TEXT_NODE_KINDS as readonly unknown[]).includes(item.kind) || !String(item.text ?? "").trim()) {
-    return { ledger: blocked("a propose item needs a kind (claim, quantity, question) and text"), claimId: null };
+  if (!(NODE_KINDS as readonly unknown[]).includes(item.kind) || !String(item.text ?? "").trim()) {
+    return { ledger: blocked(`a propose item needs a kind (${NODE_KINDS.join(", ")}) and text`), claimId: null };
   }
   let contributionId = item.contribution_id ?? null;
   if (!contributionId) {

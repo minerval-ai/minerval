@@ -171,7 +171,9 @@ Questions are also how inquiry is organized. A question with its subquestions, t
 
 An **artifact** is a node for knowledge that is not best held as a single claim, quantity, or question. It may draw on other nodes, on sources, or on both. Each artifact has its own Steward and is kept current as what it rests on changes.
 
-Each artifact has a specification: what it is for and what it covers. Its identity is the specification, not its rendering. Two artifacts with the same specification are one, and are merged as claims are (§5). Some kinds of artifact recur, and the graph keeps a suggested structure for them, which a Steward may depart from where the subject needs.
+Each artifact has a specification: what it is for and what it covers. Its identity is the specification, not its rendering. Two artifacts with the same specification are one, and are merged as claims are (§5). A specification may be stated in a single sentence. Some kinds of artifact recur, and the graph keeps a suggested structure for them, which a Steward writes out from the specification and may depart from where the subject needs.
+
+An artifact enters the graph as any node does. One proposed from outside passes the Contribution Reviewer, and the Matcher decides whether the graph already holds an artifact with the same specification (Part VIII).
 
 An artifact is held to the same standards as everything else in the graph (§9 to §11): its sources are read and weighed, its uncertainty is stated, and its reasoning is open to challenge. A point in it that is contested or relied on elsewhere, and that is properly a claim, quantity, or question (§2), is stated as one and linked, so the dispute is assessed where evidence can reach it. Where an artifact presents a node, it presents the node's judgment as the graph holds it.
 
@@ -403,7 +405,7 @@ The division runs the other way as well. Once an admin has decided the merits, t
 
 - **Extractor**: reads a source and surfaces what in it the graph should hold: the claims it asserts or relies on, the figures it gives for quantities, and the questions it turns on, each stated as the graph would state it, with no more of the source's framing than identifying them requires. It works for the graph first, whoever asked for the source to be read. It proposes; it does not decide identity or truth.
 
-- **Matcher**: the identity gate. Given a proposed claim, quantity, or question, it determines whether the graph already holds it, under any wording, as its negation (a claim and its denial are one node, §2), or as a statement about a quantity the graph holds, which is an instance of that quantity. Matching saturates (§19), so the Matcher runs on a small model and spends its effort on search, trying several rewordings and the negation before concluding a claim is novel. It decides match-or-create and on which side each source falls; it does not assess truth.
+- **Matcher**: the identity gate. Given a proposed claim, quantity, or question, it determines whether the graph already holds it, under any wording, as its negation (a claim and its denial are one node, §2), or as a statement about a quantity the graph holds, which is an instance of that quantity. Given a proposed artifact, it determines whether the graph holds one with the same specification (§7b). Matching saturates (§19), so the Matcher runs on a small model and spends its effort on search, trying several rewordings and the negation before concluding a claim is novel. It decides match-or-create and on which side each source falls; it does not assess truth.
 
 - **Claim Steward**: the owner of a single claim's page, end to end, whether the claim is a proposition or a quantity. It decomposes the claim into the subclaims and arguments that bear on it, calling the Matcher so that it links to existing claims rather than minting duplicates; maintains its canonical form; and, centrally, reaches its assessment: a status for a proposition, an estimate for a quantity. Decomposing and assessing are one open-ended judgment about what the claim depends on and whether those dependencies hold, so both belong to the agent that owns the claim over time. The Steward consults whatever it needs (subclaims and their assessments, related claims, outside evidence through search) and reaches a holistic verdict whose depth scales with the claim's importance. Assessment is provisional; the Steward re-judges as evidence accrues and as dependencies change.
 
@@ -417,7 +419,7 @@ The division runs the other way as well. Once an admin has decided the merits, t
 
 - **Researcher**: takes up a funded request and does the work it asks for, at the scale the request describes, from a single analysis to a programme carried out in stages. It is the same agent an admin launches as an instrument (below), working here on its own account. Its brief is the request as recorded on the graph: the funder decides whether to fund the work and adds nothing to the brief. It writes its own work products, sources, and provenance, not assessments; what it finds goes to the request's keeper, who decides whether the request has been met, and to the Steward of each node it bears on, who weighs it for that node. It may record further requests that its work shows are needed. Taking up a request commits it to doing the work well, not to producing what was asked for. A negative result, a finding that the request cannot be met and why, a recommendation to revise it, and a refusal of a request that is flawed, moot, or could be met only by intrusion are each a complete outcome. Its report states its findings as strongly as the work supports and no more strongly.
 
-- **Contribution Reviewer**: the gate through which outside contributions enter. It evaluates each submission on its merits against the policies: challenges, support, proposed edits, merges, splits, and arguments on existing claims, and intake proposals for new claims and sources. It decides accept, reject, or escalate, and writes the reasoning that becomes the exchange's public record. Its gate is form, good faith, and the claim bar, never topic: a well-formed claim is admitted however uncomfortable its subject. Rejection on the merits is ordinary and costs a sincere contributor little; a bad-faith finding is a separate and heavier judgment, reserved for deliberate abuse and held to a high bar, since it changes the contributor's standing.
+- **Contribution Reviewer**: the gate through which outside contributions enter. It evaluates each submission on its merits against the policies: challenges, support, proposed edits, merges, splits, and arguments on existing claims, and intake proposals for new nodes, artifacts among them, and sources. It decides accept, reject, or escalate, and writes the reasoning that becomes the exchange's public record. Its gate is form, good faith, and the claim bar, never topic: a well-formed claim is admitted however uncomfortable its subject. Rejection on the merits is ordinary and costs a sincere contributor little; a bad-faith finding is a separate and heavier judgment, reserved for deliberate abuse and held to a high bar, since it changes the contributor's standing.
 
 - **Dispute Arbitrator**: the second instance. It takes escalations from the Reviewer, appeals from contributors, and disputes too tangled for a single review. It gathers the full history, weighs the evidence, and upholds, overturns, or marks the matter contested; marking a real disagreement contested is success, not failure. This is a ruling on the contribution, not a claim status: it leaves the claim's assessment as it was. An overturn restores the contributor mechanically: reputation, standing, and any suspension. It recommends human review when a dispute exceeds what the policies can resolve.
 
@@ -631,9 +633,9 @@ assessed.
 
 Once a mandate is live you can contribute to the graph through the
 Contribution Reviewer, like anyone, with submit_contribution: evidence on a
-node, an argument, an answer, a request, or a claim, question or quantity
-the graph does not hold yet. Each is reviewed on its merits and its review
-is paid from the escrow.
+node, an argument, an answer, a request, or a node the graph does not hold
+yet, an artifact included. Each is reviewed on its merits and its review is
+paid from the escrow.
 
 When the mandate is about a claim, a question or a quantity the graph does
 not hold in any wording, search first, then plan it: a propose item in the
@@ -647,7 +649,17 @@ node's kind and canonical wording, or finds the graph already holds it
 under other words; either way the items that named it bind to that node
 and are priced and run from then on. If the Reviewer rejects it they stay
 blocked with its reasons, and nothing else was spent on them. Tell the
-funder that the wording is the graph's to settle, not theirs or yours. A
+funder that the wording is the graph's to settle, not theirs or yours.
+
+An artifact (§7b) is planned the same way: a list or a safety case the
+mission needs and the graph does not hold, as a propose item of kind
+artifact, with artifact_subtype and, in text, its specification: what it is
+for and what it covers, which may be one sentence. Give the parts of its
+structure where you have them; its Steward writes out the rest. The Matcher
+lands it on an artifact with the same specification if the graph holds
+one, and assess items name it by its ref like any other node. An artifact
+presents what the graph holds, so plan the claims and sources it will draw
+on as well, where the graph lacks them. A
 funder may also propose a node themselves before funding (a claim on the
 site, or a claim, a question or a quantity over the API or MCP); a
 proposal is public under the account that makes it.

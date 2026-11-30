@@ -1,5 +1,5 @@
 import { rawQuery, searchableClaims } from "../db/client.js";
-import { oneDefinitionForQuantitySql, taggedWithSql } from "./layer-service.js";
+import { oneDefinitionForQuantitySql, oneForKeySql, taggedWithSql } from "./layer-service.js";
 import { markSeveralInForce } from "./judgment-version-service.js";
 
 /** Rows of a search, each saying how many judgments of its node are in force for the reader where that is more than one. */
@@ -318,13 +318,13 @@ async function keywordSearch(
  */
 export async function keywordClaimSearch(
   query: string,
-  options: { limit?: number; excludeId?: string } = {}
+  options: { limit?: number; excludeId?: string; excludeArtifacts?: boolean } = {}
 ): Promise<SearchResult[]> {
   const { limit = 20, excludeId } = options;
   const params: unknown[] = [query, limit];
-  let excludeClause = "";
+  let excludeClause = options.excludeArtifacts ? "AND c.kind <> 'artifact'" : "";
   if (excludeId) {
-    excludeClause = "AND c.id != $3";
+    excludeClause += " AND c.id != $3";
     params.push(excludeId);
   }
   const claimsTable = await searchableClaims();
@@ -361,15 +361,17 @@ export async function keywordClaimSearch(
  */
 export async function findSimilarClaims(
   embedding: number[],
-  options: { limit?: number; minSimilarity?: number; excludeId?: string } = {}
+  options: { limit?: number; minSimilarity?: number; excludeId?: string; excludeArtifacts?: boolean } = {}
 ): Promise<SearchResult[]> {
   const { limit = 20, minSimilarity = 0.85, excludeId } = options;
   const embeddingStr = `[${embedding.join(",")}]`;
 
   const params: unknown[] = [embeddingStr, minSimilarity, limit];
-  let excludeClause = "";
+  // An artifact is never the same node as a claim, quantity or question
+  // (§7b): the Matcher judging one of those is not shown artifacts.
+  let excludeClause = options.excludeArtifacts ? "AND c.kind <> 'artifact'" : "";
   if (excludeId) {
-    excludeClause = "AND c.id != $4";
+    excludeClause += " AND c.id != $4";
     params.push(excludeId);
   }
   const claimsTable = await searchableClaims();
@@ -401,4 +403,55 @@ export async function findSimilarClaims(
     assessment_status: r.assessment_status,
     assessment_confidence: r.assessment_confidence,
   })));
+}
+
+/** An artifact a search for the Matcher returned: its title and its specification's words. */
+export interface ArtifactSearchHit {
+  id: string;
+  text: string;
+  statement: string;
+  similarity_score: number;
+}
+
+/**
+ * The artifacts of one kind for the Matcher to judge an artifact's
+ * proposal against (§7b): by meaning when `embedding` is given, by the
+ * words of the title or the specification when `keywords` is. Retrieval,
+ * not decision: the Matcher decides whether any of them is the same.
+ */
+export async function searchArtifacts(input: {
+  subtype: string;
+  embedding?: number[] | null;
+  keywords?: string | null;
+  minSimilarity?: number;
+  limit?: number;
+}): Promise<ArtifactSearchHit[]> {
+  const claimsTable = await searchableClaims();
+  const limit = input.limit ?? 20;
+  if (input.embedding) {
+    return rawQuery<ArtifactSearchHit>(
+      `SELECT c.id, c.text, s.statement, (1 - (c.embedding <=> $1::vector))::float8 AS similarity_score
+         FROM ${claimsTable} c
+         JOIN artifact_specs s ON s.claim_id = c.id AND s.subtype = $2${oneForKeySql("artifact_specs", "s", ["claim_id"])}
+        WHERE c.kind = 'artifact' AND c.state = 'active' AND c.merged_into IS NULL AND c.embedding IS NOT NULL
+          AND 1 - (c.embedding <=> $1::vector) > $3
+        ORDER BY c.embedding <=> $1::vector
+        LIMIT $4`,
+      [`[${input.embedding.join(",")}]`, input.subtype, input.minSimilarity ?? 0, limit]
+    );
+  }
+  if (input.keywords?.trim()) {
+    return rawQuery<ArtifactSearchHit>(
+      `SELECT c.id, c.text, s.statement,
+              ts_rank(to_tsvector('english', c.text || ' ' || s.statement), websearch_to_tsquery('english', $1))::float8 AS similarity_score
+         FROM ${claimsTable} c
+         JOIN artifact_specs s ON s.claim_id = c.id AND s.subtype = $2${oneForKeySql("artifact_specs", "s", ["claim_id"])}
+        WHERE c.kind = 'artifact' AND c.state = 'active' AND c.merged_into IS NULL
+          AND to_tsvector('english', c.text || ' ' || s.statement) @@ websearch_to_tsquery('english', $1)
+        ORDER BY similarity_score DESC
+        LIMIT $3`,
+      [input.keywords.trim(), input.subtype, limit]
+    );
+  }
+  return [];
 }

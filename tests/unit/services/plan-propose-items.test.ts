@@ -19,7 +19,7 @@ import {
 import { validateMandate, type GrantMandate } from "../../../src/llm/agents/grantmaker.js";
 import { GRANTMAKER_CONTRIBUTION_TYPES } from "../../../src/services/contribution-service.js";
 import { PROPOSAL_TYPE_FOR_KIND, intakeContributionTypeEnum, proposedNodeKind } from "../../../src/schemas/common.js";
-import { TEXT_NODE_KINDS } from "../../../src/schemas/kinds.js";
+import { NODE_KINDS, TEXT_NODE_KINDS } from "../../../src/schemas/kinds.js";
 
 const WHY = "The graph holds this in no wording, and the mandate is about it.";
 const CLAIM_ID = "00000000-0000-4000-8000-000000000000";
@@ -33,10 +33,11 @@ const propose = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("propose plan items", () => {
-  it("is a plan kind the Grantmaker's tools offer, for every kind of node minted from text alike", () => {
+  it("is a plan kind the Grantmaker's tools offer, for every kind of node alike", () => {
     const props = PLAN_ITEM_SCHEMA.properties as Record<string, { enum?: string[] }>;
     expect(props.action!.enum).toContain("propose");
-    expect(props.kind!.enum).toEqual([...TEXT_NODE_KINDS]);
+    // An artifact is a node like any other (§7b), and is proposed the same way.
+    expect(props.kind!.enum).toEqual([...NODE_KINDS]);
     expect(PLAN_KIND_RULES).toContain("propose:");
     for (const kind of TEXT_NODE_KINDS) {
       expect(validatePlanItems(items(propose({ kind })))).toBeNull();
@@ -47,6 +48,22 @@ describe("propose plan items", () => {
       expect(proposedNodeKind(type)).toBe(kind);
     }
     expect(proposedNodeKind("propose_source")).toBeNull();
+    // An artifact has its own intake type, and the Matcher keeps it an artifact.
+    expect(validatePlanItems(items(propose({ kind: "artifact", artifact_subtype: "list" })))).toBeNull();
+    expect(intakeContributionTypeEnum.options).toContain("propose_artifact");
+    expect(GRANTMAKER_CONTRIBUTION_TYPES).toContain("propose_artifact");
+    expect(proposedNodeKind("propose_artifact")).toBeNull();
+  });
+
+  it("stores an artifact's kind and parts with the item, and no other item's", () => {
+    const [artifact, claim] = normalizePlanItems(
+      items(
+        propose({ kind: "artifact", artifact_subtype: "safety_case", artifact_parts: { framework: "none" } }),
+        propose({ kind: "claim", text: "Zoning limits supply." })
+      )
+    ) as unknown as Array<Record<string, unknown>>;
+    expect(artifact).toMatchObject({ kind: "artifact", artifact_subtype: "safety_case", artifact_parts: { framework: "none" } });
+    expect(claim!.artifact_subtype).toBeUndefined();
   });
 
   it("needs a kind, a wording, and a rationale long enough to be the proposal's public record", () => {

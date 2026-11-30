@@ -61,7 +61,7 @@ export const GUEST_TOOLS: ReadonlySet<string> = new Set([
 
 /** The kinds of held action a user can allow to run without a card. */
 export const HELD_KINDS = {
-  propose: "Propose claims, quantities, questions and lists",
+  propose: "Propose claims, quantities, questions and artifacts",
   submit: "Submit sources, contributions, appeals and challenges",
   assess: "Order and fund assessments of single nodes",
   fund: "Fund requests and mandates, and approve a mandate's plan",
@@ -81,12 +81,10 @@ export function isHeldKind(value: unknown): value is HeldKind {
 /** Every account tool that waits for the user, with the kind it belongs to. */
 export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   propose_claim: "propose",
-  // Spends the user's owls on a Steward pass and adds a node to the shared
-  // graph under their account, as propose_claim does.
-  propose_list: "propose",
-  // As propose_list: a Steward pass paid from the user's owls, and a node in
-  // the shared graph under their account.
-  propose_safety_case: "propose",
+  // As propose_claim: a proposal to the shared graph under the user's
+  // account, reviewed before anything enters it, and a Steward pass paid
+  // from their owls once it is admitted.
+  propose_artifact: "propose",
   submit_source: "submit",
   submit_contribution: "submit",
   submit_published_page: "submit",
@@ -223,8 +221,7 @@ export function alwaysAsks(tool: string, input: Record<string, unknown>): boolea
 /** What each held tool does, as its card says it to the user. */
 export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   propose_claim: "Propose a node to the graph",
-  propose_list: "Propose a list to the graph, with the criteria its entries must meet",
-  propose_safety_case: "Propose a safety case to the graph: the system, the deployment, the claim it argues for and the standard",
+  propose_artifact: "Propose an artifact to the graph, a list or a safety case, by what it is for and what it covers",
   submit_source: "Submit a source for the graph to read",
   submit_contribution: "Submit a contribution",
   submit_published_page: "Submit a page your deployment publishes, as a source on its node",
