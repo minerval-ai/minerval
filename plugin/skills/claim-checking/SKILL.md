@@ -350,7 +350,7 @@ support matters:
     it is a node, is a `submit_contribution` of its own.
   - **Missing list or safety case**: `propose_artifact`, with `subtype`
     `list` or `safety_case` and its specification: what it is for and what
-    it covers, which may be one sentence. Give the parts of its structure
+    it covers. Give the parts of its structure
     in `parts` where you have them; its Steward writes out the rest. It is
     reviewed and matched like any proposal, spends owls the same way, and
     lands on an artifact the graph already holds with the same

@@ -32,8 +32,7 @@ A case is a `claims` row of kind `artifact`, as a list is
 | What it draws on | `claim_relationships`, `relation_type = 'draws_on'` | One edge from the case to each node an element presents, kept beside the elements by the service |
 | Judgment | `artifact_assessments` | `fidelity`, as every artifact has, and `verdict` with `verdict_basis` and `would_change` |
 
-The specification is the case's identity. It is held in words, which may be
-one sentence, and in the parts above, which the proposer may give and the
+The specification is the case's identity. It is held in words and in the parts above, which the proposer may give and the
 Steward otherwise writes out from the words ([artifacts.md](artifacts.md)).
 The system, the deployment, the standard and whose it is are written
 together. A later model, another deployment or another conclusion is

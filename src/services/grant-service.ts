@@ -237,7 +237,7 @@ export const PLAN_KIND_RULES =
   "case: knowledge not best held as one claim, quantity or question) is " +
   "proposed the same way, with kind artifact, artifact_subtype list or " +
   "safety_case, and in text its specification: what it is for and what it " +
-  "covers, which may be one sentence. Give artifact_parts where you have " +
+  "covers. Give artifact_parts where you have " +
   "them; its Steward writes out the rest. The Matcher lands it on an " +
   "artifact the graph holds with the same specification, or it is minted, " +
   "and it stays an artifact. A rejected proposal reads " +
@@ -410,7 +410,7 @@ export const PLAN_ITEM_SCHEMA = {
       maxLength: PROPOSAL_TEXT_MAX_CHARS,
       description:
         "Required for propose: the wording you propose, neutral, presupposing no more than it must. For an artifact, its " +
-        "specification: what it is for and what it covers, which may be one sentence.",
+        "specification: what it is for and what it covers.",
     },
     partition: {
       type: "string",

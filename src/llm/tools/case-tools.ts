@@ -55,7 +55,7 @@ export function getCaseToolDefinitions(): Tool[] {
       name: "restate_case_spec",
       description:
         "Write this case's specification out in its parts, or restate it in clearer words, for the same system, " +
-        "deployment and standard (§7b). A case proposed in a sentence has its words alone: write the parts those words " +
+        "deployment and standard (§7b). A case proposed without its parts has its words alone: write the parts those words " +
         "commit to, no more. The specification is the case's identity. The claim it argues for and the framework are " +
         "set once: name them here where the specification does not yet (find or propose the conclusion with " +
         "match_claim first), and they are not restated after. A case for another conclusion is another case; say so " +

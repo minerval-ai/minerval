@@ -100,7 +100,7 @@ funder that the wording is the graph's to settle, not theirs or yours.
 An artifact (§7b) is planned the same way: a list or a safety case the
 mission needs and the graph does not hold, as a propose item of kind
 artifact, with artifact_subtype and, in text, its specification: what it is
-for and what it covers, which may be one sentence. Give the parts of its
+for and what it covers. Give the parts of its
 structure where you have them; its Steward writes out the rest. The Matcher
 lands it on an artifact with the same specification if the graph holds
 one, and assess items name it by its ref like any other node. An artifact

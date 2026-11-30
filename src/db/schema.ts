@@ -7706,7 +7706,7 @@ export const artifactSpecs = pgTable("artifact_specs", {
   // ARTIFACT_SUBTYPES in src/schemas/kinds.ts.
   subtype: text("subtype").notNull().default("list"),
   // The specification in words: what the artifact is for and what it
-  // covers (§7b). Every artifact has one, and it may be a single sentence.
+  // covers (§7b). Every artifact has one.
   // The parts below are the suggested structure for its subtype, which its
   // Steward writes out from these words where the proposer did not; until
   // then they are null. Identity is matched on these words and the parts.

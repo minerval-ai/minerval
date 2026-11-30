@@ -20,8 +20,7 @@ export const nodeKindEnum = z.enum(NODE_KINDS);
  * alone, and so the kinds the Matcher may move a proposal between, a
  * Steward mints as a subclaim, and the Curator changes a node to. An
  * artifact is the fourth kind, and is none of these: its identity is its
- * specification (§7b), what it is for and what it covers, which may be
- * stated in a sentence. It is proposed through the same review (intake
+ * specification (§7b), what it is for and what it covers. It is proposed through the same review (intake
  * type propose_artifact) and matched by the same Matcher, against other
  * artifacts only.
  */

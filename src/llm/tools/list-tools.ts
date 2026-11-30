@@ -59,7 +59,7 @@ export function getListToolDefinitions(): Tool[] {
       name: "restate_list_spec",
       description:
         "Write this list's specification out in its parts, or restate it in clearer words, keeping its criteria (§7b). " +
-        "A list proposed in a sentence has its words alone: write the purpose and criteria those words commit to, " +
+        "A list proposed without its parts has its words alone: write the purpose and criteria those words commit to, " +
         "no more. The specification is the list's identity: if the criteria themselves should change, that is " +
         "another list; say so with escalate_to_curator rather than change them here.",
       input_schema: {

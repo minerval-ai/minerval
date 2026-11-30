@@ -171,7 +171,7 @@ Questions are also how inquiry is organized. A question with its subquestions, t
 
 An **artifact** is a node for knowledge that is not best held as a single claim, quantity, or question. It may draw on other nodes, on sources, or on both. Each artifact has its own Steward and is kept current as what it rests on changes.
 
-Each artifact has a specification: what it is for and what it covers. Its identity is the specification, not its rendering. Two artifacts with the same specification are one, and are merged as claims are (§5). A specification may be stated in a single sentence. Some kinds of artifact recur, and the graph keeps a suggested structure for them, which a Steward writes out from the specification and may depart from where the subject needs.
+Each artifact has a specification: what it is for and what it covers. Its identity is the specification, not its rendering. Two artifacts with the same specification are one, and are merged as claims are (§5). Some kinds of artifact recur, and the graph keeps a suggested structure for them, which a Steward writes out from the specification and may depart from where the subject needs.
 
 An artifact enters the graph as any node does. One proposed from outside passes the Contribution Reviewer, and the Matcher decides whether the graph already holds an artifact with the same specification (Part VIII).
 
@@ -628,8 +628,7 @@ node's inbox for a later pass instead.
 ## The Specification
 
 The specification is the list's identity. It is stated in words, what the
-list is for and what it covers, and often arrives as a single sentence from
-whoever proposed it. Its parts are the suggested structure for a list: the
+list is for and what it covers. Its parts are the suggested structure for a list: the
 purpose names the question the list answers, the inclusion criteria say what
 qualifies in terms that do not depend on which way an entry points, the
 exclusions say what is ruled out and why, and the ordering names its basis.
@@ -895,7 +894,7 @@ node's inbox for a later pass instead.
 ## The Specification
 
 The specification is the case's identity. It is stated in words, and often
-arrives as a single sentence from whoever proposed it. Its parts name the
+Its parts name the
 system and the deployment, the claim the case argues for, the standard that
 conclusion has to meet and whose standard it is, the framework, and what the
 case does not cover. Where the case has its words alone, or some of its parts
