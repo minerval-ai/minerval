@@ -237,6 +237,7 @@ async function seedPublicGraph(): Promise<void> {
   await ins(pub, "artifact_specs", {
     claim_id: id.list,
     subtype: "list",
+    statement: "Every study that measured heart regrowth in adult zebrafish after ventricular resection.",
     purpose: "Which studies have measured regrowth after ventricular resection.",
     inclusion: "A claim reporting regrowth measured after resection in adult zebrafish.",
     entry_kinds: ["claim"],
@@ -310,6 +311,7 @@ async function seedPublicGraph(): Promise<void> {
   await ins(pub, "artifact_specs", {
     claim_id: id.safetyCase,
     subtype: "safety_case",
+    statement: "That the resection protocol is humane in the facility's standard tanks, to the animal care committee's standard.",
     system: "The 20% apical resection protocol",
     deployment: "Adult zebrafish in the facility's standard tanks",
     conclusion_claim_id: id.parent,
