@@ -35,13 +35,18 @@ Four things hold for every part.
   fixed list, or words a person wrote for the outside from a signed-in
   session. Words written at a label leave only through the gate. `tests/db/outward-acts.test.ts` tries to make something private
   cross by each route and fails.
-- **Nothing reads the live public graph in a way that follows the
-  deployment's attention.** What it needs to know of the public record
-  comes with the mirror, which it pulls whole ([mirror.md](mirror.md)). The
-  feed gained the public contribution record and requests for everyone who
-  mirrors. The only reads of the public graph are of the organization's own
-  account: its balance, its mandates, its conversations with the public
-  Grantmaker, its record as a publisher, and the reports it filed.
+- **No machinery reads the live public graph on behalf of private work.**
+  A lookup made because a run, an agent or a page here touched a node would
+  tell the public graph what the organization is attending to, and no one
+  would have chosen to say it. So what the deployment needs to know of the
+  public record comes with the mirror, which it pulls whole whatever is
+  being worked on ([mirror.md](mirror.md)). The feed gained the public
+  contribution record and requests for everyone who mirrors. Its other
+  reads of the public graph are of the organization's own account: its
+  balance, its mandates, its conversations with the public Grantmaker, its
+  record as a publisher, and the reports it filed. A person who chooses to
+  say something outside, from a signed-in session, is not this: that is an
+  outward act, and shows what they chose to show.
 
 Everything inside is mounted only where `READS=members`
 (`src/routes/outward.ts`). The public graph's additions are mounted
