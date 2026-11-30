@@ -124,7 +124,9 @@ describe("the run log's test of itself", () => {
   });
 
   it("writes the run through the writer the agents use: its two steps are there, chained, while it exists", async () => {
-    // Keep the run from being removed for the length of one look at it.
+    // Keep the run from being removed for the length of one look at it. The
+    // test's run is removed at its label, by the role held to a clearance,
+    // which may not make a table: the trigger makes it as its owner.
     const kept: Array<{ agent: string; steps: number; sealed: boolean; private: boolean; chained: number }> = [];
     await rawQuery(`
       CREATE FUNCTION preflight_test_keep() RETURNS trigger AS $$
@@ -137,7 +139,7 @@ describe("the run log's test of itself", () => {
                      WHERE s.run_id = OLD.id AND s.hash IS NOT NULL AND s.prev_hash IS NOT NULL) AS chained;
         END IF;
         RETURN OLD;
-      END $$ LANGUAGE plpgsql`);
+      END $$ LANGUAGE plpgsql SECURITY DEFINER`);
     await rawQuery(
       `CREATE TRIGGER preflight_test_keep BEFORE DELETE ON agent_runs FOR EACH ROW EXECUTE FUNCTION preflight_test_keep()`
     );
