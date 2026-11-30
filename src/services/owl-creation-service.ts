@@ -27,6 +27,7 @@
 import { loadConfig } from "../config.js";
 import { deploymentHoldsLabels, rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { withSystemClearance } from "../db/clearance.js";
+import { workableLabels } from "../labels.js";
 import { currentClearance, currentLabel } from "../llm/usage-context.js";
 import { membersOnly } from "../permissions.js";
 import { configuredModels, priceOrigin, ratesForModel, unpricedConfiguredModels } from "../llm/pricing.js";
@@ -273,7 +274,9 @@ export async function listStandingMandates(): Promise<StandingMandateView[]> {
   // Where the deployment holds material at more than one label, the labels
   // the reader reads: their own, so naming them to the reader shows nothing new.
   const held = await deploymentHoldsLabels();
-  const labels = held ? [...currentClearance()].sort() : [];
+  // Only those work is filed at: a General mandate cannot be set up at the
+  // two anyone reads once they are labels of their own.
+  const labels = held ? workableLabels([...currentClearance()]).sort() : [];
   for (const name of STANDING_MANDATE_NAMES) {
     const definition = definitions.find((d) => d.key === STANDING_MANDATE_KEYS[name])!;
     // Every one the reader reads, oldest first: one for each label an

@@ -145,8 +145,9 @@ export default async function BudgetPage({
   const creates = administers && createdHere;
   const byId = new Map(mandates.map((m) => [m.id, m]));
   const layers = layersOf(who.mine);
-  // No work is done at the public graph's label once it is a label of its own, so no General mandate is set up there.
-  const rows = generalRows(standing, labels, layers.base).filter((r) => isWorkableLabel(r.label, layers) || r.label !== layers.public_graph);
+  // No work is filed at the two labels anyone reads once they are labels of their own (the public graph's, which
+  // the mirror writes, and the published one, which the gate to outside writes), so no General mandate is set up there.
+  const rows = generalRows(standing, labels, layers.base).filter((r) => isWorkableLabel(r.label, layers));
 
   const tabs: Array<{ key: TabKey; label: string; count?: number }> = [
     { key: "overview", label: "Overview" },

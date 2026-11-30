@@ -185,10 +185,17 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
                   )}
                 </td>
                 <td>
-                  {isWorkableLabel(l.name, layers) || l.name !== layers.public_graph ? (
+                  {isWorkableLabel(l.name, layers) ? (
                     <UpkeepCell label={l.name} state={generalAt(l.name)} />
                   ) : (
-                    <span className="w-faint w-small" title="The public graph's material is kept up on the public graph">
+                    <span
+                      className="w-faint w-small"
+                      title={
+                        l.name === layers.public_graph
+                          ? "The public graph's material is kept up on the public graph"
+                          : "What gets here comes through the gate to outside; no work is filed here"
+                      }
+                    >
                       No work is done here
                     </span>
                   )}
