@@ -50,6 +50,7 @@ import {
 } from "../../src/labels.js";
 import { currentLabel, runAtLabel, runWithUsageContext } from "../../src/llm/usage-context.js";
 import { PUBLIC_STANDING } from "../../src/permissions.js";
+import { RUN_LOG_TEST_AGENT, runLogSelfTest } from "../../src/preflight.js";
 import { knownProviderNames } from "../../src/provider-labels.js";
 import { chooseLabel, decideRequestLabel } from "../../src/server/plugins/request-label.js";
 import { publicGraphJudges } from "../../src/services/mirrored-node-service.js";
@@ -478,6 +479,21 @@ describe("after the split", () => {
     } finally {
       setNoContextSessionForTests({ role: "owner", label: baseLabel() });
     }
+  });
+
+  it("the run log's test of itself reads back the run it wrote at the base label, and removes it", async () => {
+    // At start the preflight runs with nothing in context, which reads what
+    // anyone may read. Its test run is written at the base label, so it has
+    // to be read back and removed there, or every members-only deployment
+    // holds its agents' work after the split.
+    setNoContextSessionForTests(null);
+    try {
+      expect(await runLogSelfTest()).toEqual({ ok: true, steps: 2 });
+    } finally {
+      setNoContextSessionForTests({ role: "owner", label: baseLabel() });
+    }
+    const left = await every<{ n: number }>(`SELECT count(*)::int AS n FROM agent_runs WHERE agent = $1`, [RUN_LOG_TEST_AGENT]);
+    expect(left[0]!.n).toBe(0);
   });
 
   it("every member reads the base label and opens its sources, with or without a grant", async () => {
