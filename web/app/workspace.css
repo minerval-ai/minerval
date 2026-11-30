@@ -53,7 +53,10 @@
 
 /* ----- the shell ------------------------------------------------------ */
 
-body.w-body { background: var(--w-bg); }
+/* No masthead in the shell, so a page's sticky bar (the mandate's and the
+   account's section links, .acct-nav) sticks to the very top, not a
+   masthead's height down with the page showing through the gap above it. */
+body.w-body { background: var(--w-bg); --masthead-height: 0px; }
 .w-shell {
   display: flex;
   min-height: 100vh;
