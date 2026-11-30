@@ -1,5 +1,6 @@
 /**
- * Intake service (#157): user suggestions that would mint NEW graph content.
+ * Intake service (#157): user suggestions that would mint NEW graph content:
+ * a claim, quantity or question, an artifact (§7b), or a source.
  *
  * The constitution's governance principle is "suggestions, not writes": no
  * user-submitted content becomes part of the graph until it has passed
@@ -41,7 +42,15 @@ import { getOrCreateSource } from "./source-service.js";
 import { loadConfig } from "../config.js";
 import { createOrder } from "./order-service.js";
 import { rawQuery } from "../db/client.js";
-import type { NodeKind, TextNodeKind } from "../schemas/kinds.js";
+import {
+  proposedArtifactSchema,
+  type NodeKind,
+  type ProposedArtifact,
+  type TextNodeKind,
+} from "../schemas/kinds.js";
+import { artifactIdentityText, listSpecLines } from "./artifact-service.js";
+import { mintArtifact } from "./artifact-mint.js";
+import { caseSpecLines, conclusionOf } from "./safety-case-service.js";
 import { namedPerson } from "./named-person.js";
 
 /**
@@ -89,6 +98,7 @@ export type IntakeContributionType =
   | "propose_claim"
   | "propose_question"
   | "propose_quantity"
+  | "propose_artifact"
   | "propose_source";
 
 
@@ -139,6 +149,40 @@ export async function createClaimProposal(input: {
 }
 
 /**
+ * Store a proposed artifact (§7b) as a pending intake contribution and
+ * enqueue it for review. Writes nothing to the claims table: an artifact is
+ * a node like any other, and enters only once the Contribution Reviewer has
+ * admitted it and the Matcher has found the graph does not already hold it.
+ * The specification's words ride in proposed_canonical_form; its subtype
+ * and any parts of its structure the proposer gave, in proposed_artifact.
+ */
+export async function createArtifactProposal(input: {
+  specification: string;
+  proposed: ProposedArtifact;
+  contributorId: string;
+  assessOnAccept?: boolean;
+}) {
+  const proposed = proposedArtifactSchema.parse(input.proposed);
+  const db = getDb();
+  const [contribution] = await db
+    .insert(contributions)
+    .values({
+      claimId: null,
+      contributorId: input.contributorId,
+      namedPerson: namedPerson(),
+      contributionType: "propose_artifact",
+      content: "",
+      proposedCanonicalForm: input.specification.trim(),
+      proposedArtifact: proposed,
+      assessOnAccept: input.assessOnAccept ?? true,
+      sensitivityLabel: currentLabel(),
+    })
+    .returning();
+  await enqueueContribution({ contributionId: contribution!.id });
+  return contribution!;
+}
+
+/**
  * Store a user's submitted source as a pending intake contribution and
  * enqueue it for review. The source row itself is created immediately — it is
  * inert until extraction runs — but no extraction is enqueued.
@@ -178,6 +222,8 @@ export interface IntakeMaterializationResult {
   action:
     | "matched_existing_claim"
     | "created_claim"
+    | "matched_existing_artifact"
+    | "created_artifact"
     | "enqueued_extraction"
     | "already_materialized";
   claimId?: string;
@@ -214,6 +260,9 @@ export async function materializeAcceptedIntake(
 
   if (proposedNodeKind(contribution.contributionType)) {
     return materializeProposedClaim(contribution);
+  }
+  if (contribution.contributionType === "propose_artifact") {
+    return materializeProposedArtifact(contribution);
   }
 
   // Idempotency for propose_source: materialization runs before the review is
@@ -386,6 +435,117 @@ async function materializeProposedClaim(contribution: {
     canonicalText,
     ...(jobId ? { jobId } : {}),
   };
+}
+
+/**
+ * An accepted artifact proposal (§7b), materialized as a claim proposal is:
+ * the Matcher decides whether the graph already holds an artifact with the
+ * same specification, searching only artifacts of the proposal's kind. A
+ * match lands the proposal on that artifact and tells its Steward what was
+ * proposed; otherwise the artifact is minted under the Matcher's title,
+ * with the specification's words and whatever parts the proposer gave, and
+ * handed to its Steward, who writes out the rest on its first pass. A
+ * "new" decided on balance opens a curation request on each near-miss the
+ * Matcher names, as extraction does (#738): a duplicate artifact is merged
+ * like a duplicate claim (§5, §7b).
+ */
+async function materializeProposedArtifact(contribution: {
+  id: string;
+  claimId: string | null;
+  contributorId: string;
+  grantId?: string | null;
+  assessOnAccept?: boolean;
+  proposedCanonicalForm: string | null;
+  proposedArtifact?: unknown;
+}): Promise<IntakeMaterializationResult> {
+  if (contribution.claimId) {
+    return { action: "already_materialized", claimId: contribution.claimId };
+  }
+  const statement = contribution.proposedCanonicalForm?.trim();
+  if (!statement) throw new Error(`propose_artifact contribution ${contribution.id} has no specification`);
+  const parsed = proposedArtifactSchema.safeParse(contribution.proposedArtifact);
+  if (!parsed.success) {
+    throw new Error(`propose_artifact contribution ${contribution.id} has no valid subtype: ${parsed.error.message}`);
+  }
+  const proposed = parsed.data;
+  const conclusion =
+    proposed.subtype === "safety_case" && proposed.parts?.conclusion_claim_id
+      ? await conclusionOf(proposed.parts.conclusion_claim_id)
+      : null;
+  const parts =
+    proposed.subtype === "list" ? listSpecLines(proposed.parts) : caseSpecLines(proposed.parts, conclusion?.text ?? null);
+
+  const match = await matchClaim({
+    extractedText: statement,
+    proposedCanonical: statement,
+    kind: "artifact",
+    artifact: { subtype: proposed.subtype, parts },
+  });
+  if (match.outcome === "undecided") {
+    throw new Error(
+      `Matcher reached no identity verdict for propose_artifact contribution ${contribution.id} ` +
+        `(search budget exhausted); retry the accept`
+    );
+  }
+  const db = getDb();
+
+  if (match.is_match && match.matched_claim_id) {
+    await db.update(contributions).set({ claimId: match.matched_claim_id }).where(eq(contributions.id, contribution.id));
+    // Its Steward hears what was proposed, in case the words say something
+    // its specification should absorb in clearer form.
+    await enqueueSteward({
+      claimId: match.matched_claim_id,
+      trigger: "contribution_accepted",
+      context:
+        `An accepted propose_artifact contribution matched this ${proposed.subtype.replace(/_/g, " ")}. ` +
+        `Proposed specification: "${statement}"` +
+        (parts.length > 0 ? `\n${parts.join("\n")}` : ""),
+    });
+    if (assessesOnAccept(contribution)) await createProposalFundedOrder(contribution, match.matched_claim_id);
+    return { action: "matched_existing_artifact", claimId: match.matched_claim_id };
+  }
+
+  const title = firstLine(match.new_canonical_form) ?? firstLine(statement)!;
+  let embedding: number[] | undefined;
+  try {
+    embedding = await generateEmbedding(artifactIdentityText(title, statement, parts));
+  } catch {
+    // Proceed without an embedding, as a proposed claim does.
+  }
+  const { pipelineEpoch, proposedClaimImportancePrior } = loadConfig();
+  const { id } = await mintArtifact({
+    title,
+    statement,
+    proposed,
+    createdBy: "user",
+    embedding,
+    importance: proposedClaimImportancePrior,
+    pipelineEpoch,
+  });
+  await db.update(contributions).set({ claimId: id }).where(eq(contributions.id, contribution.id));
+
+  // A near-miss the Matcher could not rule out goes to the Curator (#738).
+  // Lazy: the worker module reaches the queue, which reaches this one.
+  const { requestNearMissCuration } = await import("../workers/url-extraction.js");
+  await requestNearMissCuration(id, match);
+
+  // As for a proposed claim: the paid proposal's first pass is an order on
+  // the express lane; without one, the pipeline onboards the node.
+  const ordered = assessesOnAccept(contribution) && (await createProposalFundedOrder(contribution, id));
+  let jobId: string | undefined;
+  if (!ordered) {
+    const job = await createJob("claim_pipeline", { claimId: id }, { userId: contribution.contributorId, apiKeyId: null });
+    jobId = job.id;
+    await enqueueClaimPipeline({ claimId: id, jobId });
+  }
+  return { action: "created_artifact", claimId: id, canonicalText: title, ...(jobId ? { jobId } : {}) };
+}
+
+/** A title is one line: the first of the words given, cut at a sentence's length. */
+function firstLine(text: string | null | undefined): string | null {
+  const line = text?.trim().split(/\n/)[0]?.trim();
+  if (!line) return null;
+  return line.length > 300 ? `${line.slice(0, 297).trimEnd()}…` : line;
 }
 
 async function materializeProposedSource(contribution: {

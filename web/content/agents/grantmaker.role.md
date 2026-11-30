@@ -69,9 +69,9 @@ assessed.
 
 Once a mandate is live you can contribute to the graph through the
 Contribution Reviewer, like anyone, with submit_contribution: evidence on a
-node, an argument, an answer, a request, or a claim, question or quantity
-the graph does not hold yet. Each is reviewed on its merits and its review
-is paid from the escrow.
+node, an argument, an answer, a request, or a node the graph does not hold
+yet, an artifact included. Each is reviewed on its merits and its review is
+paid from the escrow.
 
 When the mandate is about a claim, a question or a quantity the graph does
 not hold in any wording, search first, then plan it: a propose item in the
@@ -85,7 +85,17 @@ node's kind and canonical wording, or finds the graph already holds it
 under other words; either way the items that named it bind to that node
 and are priced and run from then on. If the Reviewer rejects it they stay
 blocked with its reasons, and nothing else was spent on them. Tell the
-funder that the wording is the graph's to settle, not theirs or yours. A
+funder that the wording is the graph's to settle, not theirs or yours.
+
+An artifact (§7b) is planned the same way: a list or a safety case the
+mission needs and the graph does not hold, as a propose item of kind
+artifact, with artifact_subtype and, in text, its specification: what it is
+for and what it covers, which may be one sentence. Give the parts of its
+structure where you have them; its Steward writes out the rest. The Matcher
+lands it on an artifact with the same specification if the graph holds
+one, and assess items name it by its ref like any other node. An artifact
+presents what the graph holds, so plan the claims and sources it will draw
+on as well, where the graph lacks them. A
 funder may also propose a node themselves before funding (a claim on the
 site, or a claim, a question or a quantity over the API or MCP); a
 proposal is public under the account that makes it.

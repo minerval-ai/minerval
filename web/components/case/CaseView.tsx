@@ -83,22 +83,41 @@ function NodeMark({ node, size = "sm" }: { node: CaseNodeRef; size?: "sm" | "lg"
   );
 }
 
-function Spec({ c }: { c: SafetyCaseDetail }) {
+function Spec({ c, title }: { c: SafetyCaseDetail; title: string }) {
   const spec = c.spec;
   if (!spec) return null;
+  // The specification's words, unless they are the title above (a case made
+  // before it had words of its own takes its title as them).
+  const words = spec.statement && spec.statement.trim() !== title.trim() ? spec.statement : null;
+  const notYet = <span className={styles.specOf}>Not yet written out from the specification.</span>;
   return (
     <section id="specification" className={styles.spec} aria-label="What the case is about">
       <dl>
-        <dt>System</dt>
-        <dd>{spec.system}</dd>
-        <dt>Deployment</dt>
-        <dd>{spec.deployment}</dd>
-        <dt>Standard</dt>
-        <dd>
-          {spec.standard} <span className={styles.specOf}>Standard of: {spec.standard_of}</span>
-        </dd>
+        {words && (
+          <>
+            <dt>Specification</dt>
+            <dd>{words}</dd>
+          </>
+        )}
+        {spec.system ? (
+          <>
+            <dt>System</dt>
+            <dd>{spec.system}</dd>
+            <dt>Deployment</dt>
+            <dd>{spec.deployment}</dd>
+            <dt>Standard</dt>
+            <dd>
+              {spec.standard} <span className={styles.specOf}>Standard of: {spec.standard_of}</span>
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>System and standard</dt>
+            <dd>{notYet}</dd>
+          </>
+        )}
         <dt>Framework</dt>
-        <dd>{frameworkWords(spec.framework)}</dd>
+        <dd>{spec.framework ? frameworkWords(spec.framework) : notYet}</dd>
         <dt>Does not cover</dt>
         <dd>{spec.not_covered ?? <span className={styles.specOf}>Nothing stated.</span>}</dd>
       </dl>
@@ -488,7 +507,7 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
         title={claim.text}
       />
 
-      <Spec c={c} />
+      <Spec c={c} title={claim.text} />
       <Judgments c={c} />
 
       <div className="claim-assess">

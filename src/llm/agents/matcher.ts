@@ -1,10 +1,10 @@
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
-import { getMatcherSystemPromptBlocks, getMatchingPrompt } from "../prompts/matcher.js";
+import { getArtifactMatchingPrompt, getMatcherSystemPromptBlocks, getMatchingPrompt } from "../prompts/matcher.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import { generateEmbedding } from "../../services/embedding-service.js";
-import { findSimilarClaims, keywordClaimSearch } from "../../services/search-service.js";
+import { findSimilarClaims, keywordClaimSearch, searchArtifacts } from "../../services/search-service.js";
 import { loadConfig } from "../../config.js";
 import { getUsageContext, runBudget, withAgent, withPassBudget, withSkills } from "../usage-context.js";
 import { executeGraphReadTool, getGraphReadToolDefinitions } from "../tools/graph-read-tools.js";
@@ -16,7 +16,7 @@ import {
   isMatchedInstanceStance,
   type MatchedInstanceStance,
 } from "../../schemas/common.js";
-import { TEXT_NODE_KINDS, type NodeKind } from "../../schemas/kinds.js";
+import { TEXT_NODE_KINDS, type ArtifactSubtype, type NodeKind } from "../../schemas/kinds.js";
 
 /**
  * How the Matcher's run ended (#419). `match` and `new` are verdicts the
@@ -88,6 +88,26 @@ const MATCH_DECISION_SCHEMA = {
 };
 
 /**
+ * The decision for an artifact's proposal (§7b): the same fields, less what
+ * does not apply. An artifact stays an artifact, and no source stands
+ * toward it, so neither kind nor stance is asked for.
+ */
+const ARTIFACT_MATCH_DECISION_SCHEMA = {
+  type: "object" as const,
+  properties: {
+    is_match: { type: "boolean", description: "Whether the graph already holds an artifact with the same specification." },
+    matched_claim_id: { type: ["string", "null"], description: "ID of the matching artifact if is_match is true, copied exactly from a search_similar_claims result" },
+    new_canonical_form: { type: ["string", "null"], description: "For a new artifact: its title, a plain line saying what is listed, or what the case argues and of what" },
+    confidence: MATCH_DECISION_SCHEMA.properties.confidence,
+    reasoning: MATCH_DECISION_SCHEMA.properties.reasoning,
+    alternative_matches: { type: "array", items: { type: "string" }, description: "IDs of other artifacts considered, each copied exactly from a search_similar_claims result" },
+    relationship_notes: { type: ["string", "null"], description: "How the near artifacts relate to this one: narrower, wider, another period or deployment, or possibly the same." },
+    curator_review: MATCH_DECISION_SCHEMA.properties.curator_review,
+  },
+  required: ["is_match", "confidence", "reasoning"],
+};
+
+/**
  * The similarity floor for the Matcher's search_similar_claims (#773). Low on
  * purpose: a counterpart or a rival framing can embed far from the claim it
  * matches (#25). The floor only trims noise; the Matcher's judgment decides.
@@ -147,8 +167,15 @@ async function matchClaimImpl(input: {
    * in some domains.
    */
   domains?: readonly string[];
-  /** The kind of node proposed (§2, §7a); claim when absent. */
+  /** The kind of node proposed (§2, §7a, §7b); claim when absent. */
   kind?: NodeKind;
+  /**
+   * For an artifact (kind 'artifact'): which kind of artifact, and the parts
+   * of its structure the proposer gave, as lines. `extractedText` and
+   * `proposedCanonical` are then its specification's words. Its search
+   * returns only artifacts of this kind; a claim's never returns one.
+   */
+  artifact?: { subtype: ArtifactSubtype; parts?: string[] };
   /**
    * The passage around the source text, when the caller has it (#721). The
    * stance recorded on the instance is the reading the author most
@@ -171,8 +198,17 @@ async function matchClaimImpl(input: {
     callerLeft === undefined ? ownMicroUsd : Math.min(ownMicroUsd, callerLeft)
   );
   const retryBudgetMicroUsd = Math.round(firstBudgetMicroUsd * MATCHER_RETRY_BUDGET_FRACTION);
+  const artifact = input.kind === "artifact" ? input.artifact ?? null : null;
+  if (input.kind === "artifact" && !artifact) throw new Error("Matching an artifact needs its subtype.");
   const promptFor = (turns: number, budgetMicroUsd: number) =>
-    getMatchingPrompt(input.extractedText, input.proposedCanonical, {
+    artifact
+      ? getArtifactMatchingPrompt(input.proposedCanonical, {
+          subtype: artifact.subtype,
+          parts: artifact.parts,
+          turnBudget: turns,
+          budgetUsd: budgetMicroUsd / 1_000_000,
+        })
+      : getMatchingPrompt(input.extractedText, input.proposedCanonical, {
       context: input.context ?? null,
       kind: input.kind ?? "claim",
       domains: input.domains ?? [],
@@ -184,8 +220,13 @@ async function matchClaimImpl(input: {
 
   const searchTool: Tool = {
     name: "search_similar_claims",
-    description:
-      "Search existing nodes (claims, quantities, questions). `query` is " +
+    description: artifact
+      ? `Search the graph's ${artifact.subtype.replace(/_/g, " ")}s, and nothing else. \`query\` is matched by ` +
+        "meaning against each one's title and specification; each hit carries its specification's words " +
+        "(statement). Results are retrieval for your judgment, not a decision: search several framings of " +
+        "what it is for and what it covers before concluding it is new. `keywords` adds a search on the " +
+        "words of titles and specifications."
+      : "Search existing nodes (claims, quantities, questions). `query` is " +
       "matched by meaning: results are ranked by similarity, scoring at " +
       `least ${SIMILAR_CLAIMS_FLOOR}, a low floor that only trims noise, as ` +
       "retrieval for your judgment, not a decision. A true match, " +
@@ -216,7 +257,7 @@ async function matchClaimImpl(input: {
   const submitTool: Tool = {
     name: "submit_match_decision",
     description: "Submit the final claim-identity decision once you have searched enough.",
-    input_schema: MATCH_DECISION_SCHEMA as Tool["input_schema"],
+    input_schema: (artifact ? ARTIFACT_MATCH_DECISION_SCHEMA : MATCH_DECISION_SCHEMA) as Tool["input_schema"],
   };
 
   let finalResult: MatchDecision | null = null;
@@ -237,6 +278,8 @@ async function matchClaimImpl(input: {
     kind?: NodeKind;
     /** How the hit was found when not by meaning alone (#725). */
     found_by?: "keywords";
+    /** An artifact's specification in words, which is its identity (§7b). */
+    statement?: string;
   };
   const searchLog: Array<{ query: string; results: SearchHit[] }> = [];
 
@@ -280,6 +323,8 @@ async function matchClaimImpl(input: {
         `any search_similar_claims call in this run; copy the id exactly from a search result`
       );
     }
+    // An artifact stays an artifact, and no source stands toward it.
+    if (artifact) return raw.kind == null || raw.kind === "artifact" ? null : "an artifact stays an artifact: leave kind null";
     if (!isMatchedInstanceStance(raw.instance_stance)) {
       return 'instance_stance must be "affirms", "denies", or "poses"';
     }
@@ -330,7 +375,13 @@ async function matchClaimImpl(input: {
     // The outcome is derived here, never trusted from the model: a match
     // without an id is not a match a caller can link to.
     const outcome: MatchOutcome = submitted.is_match && matched_claim_id ? "match" : "new";
-    finalResult = { ...submitted, matched_claim_id, alternative_matches, outcome };
+    finalResult = {
+      ...submitted,
+      matched_claim_id,
+      alternative_matches,
+      outcome,
+      ...(artifact ? { instance_stance: "affirms" as const, kind: null, direction_note: null } : {}),
+    };
     return finalResult;
   };
 
@@ -467,8 +518,52 @@ async function matchClaimImpl(input: {
         });
       }
     };
-    const searchOpts = { limit: config.matchingTopK, excludeId: input.excludeClaimId };
+    const searchOpts = { limit: config.matchingTopK, excludeId: input.excludeClaimId, excludeArtifacts: true };
     let note: string | undefined;
+    if (artifact) {
+      try {
+        let embedding: number[] | null = null;
+        try {
+          embedding = await generateEmbedding(query);
+        } catch (err) {
+          note =
+            `Search by meaning is unavailable (${err instanceof Error ? err.message : String(err)}); ` +
+            `these results are a search on the words of your query.`;
+        }
+        const found = [
+          ...(await searchArtifacts({
+            subtype: artifact.subtype,
+            embedding,
+            keywords: embedding ? null : query,
+            minSimilarity: SIMILAR_CLAIMS_FLOOR,
+            limit: config.matchingTopK,
+          })).map((r) => ({ ...r, foundBy: embedding ? undefined : ("keywords" as const) })),
+          ...(keywords
+            ? (await searchArtifacts({ subtype: artifact.subtype, keywords, limit: config.matchingTopK })).map((r) => ({
+                ...r,
+                foundBy: "keywords" as const,
+              }))
+            : []),
+        ];
+        for (const r of found) {
+          if (byId.has(r.id) || r.id === input.excludeClaimId) continue;
+          byId.set(r.id, {
+            id: r.id,
+            canonical_form: r.text,
+            statement: r.statement,
+            score: Number(r.similarity_score.toFixed(3)),
+            kind: "artifact",
+            ...(r.foundBy ? { found_by: r.foundBy } : {}),
+          });
+        }
+      } catch (err) {
+        return `Error searching: ${err instanceof Error ? err.message : String(err)}`;
+      }
+      const hits = [...byId.values()];
+      searchLog.push({ query: keywords ? `${query} [keywords: ${keywords}]` : query, results: hits });
+      for (const hit of hits) retrievedIds.add(hit.id);
+      return JSON.stringify({ query, ...(keywords ? { keywords } : {}), count: hits.length, results: hits, ...(note ? { note } : {}) });
+    }
     try {
       let embedding: number[] | null = null;
       try {

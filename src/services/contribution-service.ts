@@ -8,7 +8,7 @@ import { loadConfig } from "../config.js";
 import { enqueueContribution } from "./queue-service.js";
 import { currentLabel } from "../llm/usage-context.js";
 import { getRequest } from "./request-service.js";
-import { CLOSED_REQUEST_STATES } from "../schemas/kinds.js";
+import { ARTIFACT_SUBTYPES, CLOSED_REQUEST_STATES, proposedArtifactSchema, type ProposedArtifact } from "../schemas/kinds.js";
 import { grantCommittedMicroUsd } from "./regrant-service.js";
 import {
   contributions,
@@ -328,10 +328,10 @@ async function checkStructuralProposal(
   return { ok: true, mergeTarget: null, proposedText: null };
 }
 
-/** The proposals of a node the graph does not hold, one per kind (§2, §7a). */
-export const NODE_PROPOSAL_TYPES = ["propose_claim", "propose_question", "propose_quantity"] as const;
+/** The proposals of a node the graph does not hold, one per kind (§2, §7a, §7b). */
+export const NODE_PROPOSAL_TYPES = ["propose_claim", "propose_question", "propose_quantity", "propose_artifact"] as const;
 
-/** What a mandate's Grantmaker (and its lookouts) may submit: the same, structural proposals, and new claims, questions and quantities. */
+/** What a mandate's Grantmaker (and its lookouts) may submit: the same, structural proposals, and new nodes of every kind. */
 export const GRANTMAKER_CONTRIBUTION_TYPES = [
   ...MANDATE_CONTRIBUTION_TYPES,
   ...CURATION_CONTRIBUTION_TYPES,
@@ -369,9 +369,30 @@ export async function submitGrantContribution(input: {
   // does not hold yet (Part VIII, #724): with no node named, content says
   // what it bears on and the review settles it.
   const unanchoredRequest = type === "propose_request" && !claimId;
+  // An artifact is proposed by its specification (§7b): the words in
+  // proposed_text, and which kind of artifact in artifact_subtype, with any
+  // parts of its structure in artifact_parts.
+  let proposedArtifact: ProposedArtifact | null = null;
   if (intake) {
     if (!proposed) return { success: false, message: `${type} needs proposed_text: the wording you propose.` };
-    if (proposed.length > 2000) return { success: false, message: "proposed_text is too long: a claim, question or quantity, not an essay." };
+    if (proposed.length > 2000) {
+      return { success: false, message: "proposed_text is too long: a node's wording or an artifact's specification, not an essay." };
+    }
+    if (type === "propose_artifact") {
+      const parsed = proposedArtifactSchema.safeParse({
+        subtype: input.input.artifact_subtype,
+        ...(input.input.artifact_parts != null ? { parts: input.input.artifact_parts } : {}),
+      });
+      if (!parsed.success) {
+        return {
+          success: false,
+          message:
+            `propose_artifact needs artifact_subtype (${ARTIFACT_SUBTYPES.join(" or ")}), and artifact_parts, where given, ` +
+            `in that kind's shape: ${parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ")}`,
+        };
+      }
+      proposedArtifact = parsed.data;
+    }
   } else if (!unanchoredRequest) {
     const [node] = await rawQuery<{ id: string }>(`SELECT id FROM claims WHERE id::text = $1 AND state = 'active'`, [claimId]);
     if (!node) {
@@ -431,8 +452,8 @@ export async function submitGrantContribution(input: {
       `INSERT INTO contributions
          (claim_id, contributor_id, contribution_type, content, proposed_canonical_form,
           evidence_urls, grant_id, funded_by_job_id, merge_target_claim_id, argument_id, merge_target_argument_id,
-          sensitivity_label)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+          sensitivity_label, proposed_artifact)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb) RETURNING id`,
       [
         intake || unanchoredRequest ? null : claimId,
         grant.funder_user_id,
@@ -446,6 +467,7 @@ export async function submitGrantContribution(input: {
         argumentTarget.argumentId,
         argumentTarget.mergeTargetArgumentId,
         currentLabel(),
+        proposedArtifact ? JSON.stringify(proposedArtifact) : null,
       ]
     );
     return { success: true as const, id: row!.id, left: left - estimate };
@@ -713,6 +735,7 @@ export function formatContribution(c: {
   mergeTargetArgumentId?: string | null;
   aboutPublishedPageId?: string | null;
   proposedCanonicalForm: string | null;
+  proposedArtifact?: unknown;
   grantId?: string | null;
   namedPerson?: string | null;
 }) {
@@ -735,6 +758,8 @@ export function formatContribution(c: {
     // The published page on the node it was made through, where it was (docs/outward-acts.md).
     about_published_page_id: c.aboutPublishedPageId ?? null,
     proposed_canonical_form: c.proposedCanonicalForm,
+    // A propose_artifact's kind of artifact and the parts it gave (§7b).
+    ...(c.proposedArtifact ? { proposed_artifact: c.proposedArtifact } : {}),
     // The node's page on the public site: the claim contributed to, or, for
     // an accepted proposal, the claim, question or quantity it became (which
     // may still be under assessment). Null while a proposal is pending.
@@ -742,7 +767,7 @@ export function formatContribution(c: {
       ? `${loadConfig().publicWebBaseUrl.replace(/\/$/, "")}/claims/${c.claimId}`
       : null,
     // Set only for an accepted propose_claim / propose_question /
-    // propose_quantity: the node it became or landed on, so the contributor can follow it. (An accepted
+    // propose_quantity / propose_artifact: the node it became or landed on, so the contributor can follow it. (An accepted
     // propose_source mints its claims through extraction, not here.)
     became_claim_id:
       c.claimId && (NODE_PROPOSAL_TYPES as readonly string[]).includes(c.contributionType)

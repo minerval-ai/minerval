@@ -14,7 +14,7 @@ export const PERMISSION_WORDS: Record<OrganizationPermission, string> = {
   spend: "Spend or escrow the organization's owls: open and fund mandates, pay for assessments and requests' work.",
   buy: "Buy owls for the organization, paid by the person.",
   speak: "Put words on the public record in the organization's name: contributions, stated views, appeals, issues raised.",
-  propose: "Propose claims and lists, and submit sources, as the organization.",
+  propose: "Propose claims and artifacts, and submit sources, as the organization.",
   take_up: "Take up a request, committing the organization to its work, and decline one taken up.",
   claim_prizes: "File a prize claim as the organization; the prize is paid to the organization's owls. Not yet in force: the prize rules name natural persons until a new version allows organizations.",
   publish: "Register the deployment's signing key, and send pages and mandates released at its gate, under the organization.",

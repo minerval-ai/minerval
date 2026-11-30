@@ -58,12 +58,21 @@ export function getListToolDefinitions(): Tool[] {
     {
       name: "restate_list_spec",
       description:
-        "Restate this list's specification in clearer words, keeping its criteria (§7b). The " +
-        "specification is the list's identity: if the criteria themselves should change, that is " +
+        "Write this list's specification out in its parts, or restate it in clearer words, keeping its criteria (§7b). " +
+        "A list proposed in a sentence has its words alone: write the purpose and criteria those words commit to, " +
+        "no more. The specification is the list's identity: if the criteria themselves should change, that is " +
         "another list; say so with escalate_to_curator rather than change them here.",
       input_schema: {
         type: "object",
-        properties: { ...SPEC_PROPERTIES, reasoning: { type: "string", description: "Why the new words state the same criteria better." } },
+        properties: {
+          ...SPEC_PROPERTIES,
+          statement: {
+            type: "string",
+            description:
+              "Optional: the specification's words restated, what the list is for and what it covers. Omit to keep them as they are.",
+          },
+          reasoning: { type: "string", description: "Why these parts and words state the same criteria, or state them better." },
+        },
         required: ["purpose", "inclusion", "reasoning"],
       },
     },
@@ -194,6 +203,7 @@ async function executeListToolImpl(name: string, input: Record<string, unknown>,
           ordering: optStr(input.ordering) ?? null,
           ...(Array.isArray(input.entry_kinds) ? { entry_kinds: input.entry_kinds as never } : {}),
         },
+        statement: optStr(input.statement) ?? null,
         createdBy: "artifact_steward",
       });
       return ok("Restated the list's specification. Log the change with log_stewardship_decision.");

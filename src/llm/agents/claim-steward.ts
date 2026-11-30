@@ -390,7 +390,9 @@ Read the case with get_claim: its specification, the conclusion with the
 graph's own assessment of it, the structure with each node's current verdict,
 where the form fails, what counts against the case, and whether anything it
 draws on moved since it was judged. check_case_form gives the structure again
-with each element's id. Start from the conclusion: form your own view of what
+with each element's id. Where the specification has its words and not yet its
+parts, write them out first (restate_case_spec), naming the conclusion. Start
+from the conclusion: form your own view of what
 would have to be true, and what would have to have been looked for, before you
 rely on the structure already there or on what the developer published.`
       : kind === "artifact"
@@ -401,7 +403,8 @@ ${passNote}
 
 Read the list with get_claim: its specification, its entries with their
 current verdicts, what was left out, and whether anything it draws on moved
-since it was judged. Start from the specification: form your own view of what
+since it was judged. Where the specification has its words and not yet its
+parts, write them out first (restate_list_spec). Start from the specification: form your own view of what
 it admits before you rely on the entries already there.`
       : `You own this ${noun}: its structure and its assessment. Your role describes
 what that involves. How you go about this pass is your judgment.

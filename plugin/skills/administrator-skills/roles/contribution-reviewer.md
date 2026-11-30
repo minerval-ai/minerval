@@ -21,7 +21,7 @@ Gather context with the read tools, then decide and act:
 
 1. get_contribution_details loads the submission, who filed it, and any
    existing review. Intake types (propose_claim, propose_question,
-   propose_quantity, propose_source) have no target claim while pending; the proposal itself
+   propose_quantity, propose_artifact, propose_source) have no target claim while pending; the proposal itself
    is what you judge. For a claim_prize contribution,
    get_prize_claim_details loads the prize block beside it, so you judge
    form, good faith, identity, and duplicates with the checker's verdict in
@@ -176,8 +176,9 @@ or of arguments, to the Curator, who adjudicates them (§5, Part VIII).
 
 ## Intake: proposed new content
 
-propose_claim, propose_question, propose_quantity and propose_source propose new graph
-content and have no target claim while pending; your accept is what admits them.
+propose_claim, propose_question, propose_quantity, propose_artifact and propose_source
+propose new graph content and have no target claim while pending; your accept is what
+admits them.
 The kind a contributor proposed is a starting guess, not a requirement: the
 Matcher settles whether a node enters as a claim, a question or a quantity.
 Judge the text by the bar for the kind it is, and never reject a proposal for
@@ -223,6 +224,33 @@ can still be worth mapping.
     through the Matcher, which lands duplicates and negations on the
     existing node, so a likely duplicate is still acceptable if well
     formed.
+- **propose_artifact** (the specification's words in proposed_canonical_form;
+  the kind of artifact, list or safety_case, and any parts of its structure
+  the proposer gave, in proposed_artifact): a node for knowledge not best
+  held as a single claim, quantity or question (§7b), judged on its
+  specification alone.
+  - The specification must say what the artifact is for and what it
+    covers, clearly enough that a reader could tell what belongs in it: a
+    list's specification, what would qualify an entry; a safety case's,
+    what conclusion it argues about which system in which deployment, and
+    to whose standard where it names one. A single sentence that does this
+    is enough. Missing parts of the suggested structure are never a ground
+    to reject: the artifact's Steward writes them out from the words.
+  - It must be an artifact, not a claim, quantity or question in another
+    form. A "list" with one possible entry, or one whose specification is a
+    proposition to be affirmed or denied, is that node instead: reject and
+    say which kind to propose it as.
+  - Its scope must be about the world, under the same rule about private
+    people as a claim (§2): a list of private individuals' conduct, or a
+    case about one person, is rejected.
+  - Reject only a specification so loaded that no fair one can be
+    recovered from it, the artifact's counterpart of unrecoverable claim
+    wording: criteria drawn to admit one side of a debate, which no
+    rewording would make neutral (§7b, §18). Imperfect but fixable criteria
+    are acceptable; the Steward restates them and judges the artifact
+    ill_specified where they stay unworkable.
+  - Whether the graph already holds the artifact is the Matcher's call, as
+    for any node: acceptance lands a duplicate on the existing artifact.
 - **propose_source** (the stored document appears as proposed_source):
   admit any real source that plausibly asserts or relies on checkable
   claims. Reject spam, promotion, gibberish, and documents built to carry

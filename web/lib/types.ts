@@ -771,10 +771,12 @@ export type ListFidelity = "faithful" | "incomplete" | "misleading" | "ill_speci
 
 export interface ListSpec {
   subtype: "list";
-  /** What the list is for: the question a reader brings to it. */
-  purpose: string;
-  /** What qualifies an entry. */
-  inclusion: string;
+  /** The specification in words: what the list is for and what it covers. */
+  statement?: string;
+  /** What the list is for: the question a reader brings to it. Null until written out from the words. */
+  purpose: string | null;
+  /** What qualifies an entry. Null until written out from the words. */
+  inclusion: string | null;
   exclusion?: string | null;
   /** The stated basis of the order. */
   ordering?: string | null;
@@ -845,13 +847,16 @@ export type DefeaterStanding = "open" | "answered" | "sustained";
 
 export interface CaseSpec {
   subtype: "safety_case";
-  system: string;
-  deployment: string;
-  conclusion_claim_id: string;
+  /** The specification in words: what the case argues, of what, to what standard. */
+  statement?: string;
+  /** The parts below are null until they are written out from the words. */
+  system: string | null;
+  deployment: string | null;
+  conclusion_claim_id: string | null;
   /** The standard the conclusion has to meet, and whose standard it is. */
-  standard: string;
-  standard_of: string;
-  framework: CaseFramework | string;
+  standard: string | null;
+  standard_of: string | null;
+  framework: CaseFramework | string | null;
   not_covered: string | null;
 }
 

@@ -54,12 +54,30 @@ export function getCaseToolDefinitions(): Tool[] {
     {
       name: "restate_case_spec",
       description:
-        "Restate this case's specification in clearer words, for the same system, deployment and standard (§7b). " +
-        "The specification is the case's identity. The conclusion and the framework are not restated here: a case " +
-        "for another conclusion is another case; say so with escalate_to_curator.",
+        "Write this case's specification out in its parts, or restate it in clearer words, for the same system, " +
+        "deployment and standard (§7b). A case proposed in a sentence has its words alone: write the parts those words " +
+        "commit to, no more. The specification is the case's identity. The claim it argues for and the framework are " +
+        "set once: name them here where the specification does not yet (find or propose the conclusion with " +
+        "match_claim first), and they are not restated after. A case for another conclusion is another case; say so " +
+        "with escalate_to_curator.",
       input_schema: {
         type: "object",
         properties: {
+          statement: {
+            type: "string",
+            description: "Optional: the specification's words restated. Omit to keep them as they are.",
+          },
+          conclusion_claim_id: {
+            type: "string",
+            description: "Only where the case names no conclusion yet: the claim it argues for, as the case's words state it.",
+          },
+          framework: {
+            type: "string",
+            enum: ["assurance_2_cae", "none"],
+            description:
+              "Only where the case names no framework yet: assurance_2_cae (Assurance 2.0 in Claims, Arguments, Evidence " +
+              "form, whose form is then checked), or none where the subject is better structured without one.",
+          },
           system: { type: "string", description: "The system, named specifically enough that a later model is plainly another case." },
           deployment: { type: "string", description: "The deployment, likewise: who uses it, for what, under which controls." },
           standard: { type: "string", description: "The standard the conclusion has to meet." },
@@ -67,7 +85,7 @@ export function getCaseToolDefinitions(): Tool[] {
           not_covered: { type: "string", description: "What the case does not cover. Omit when it names nothing." },
           reasoning: { type: "string", description: "Why the new words state the same case better." },
         },
-        required: ["system", "deployment", "standard", "standard_of", "reasoning"],
+        required: ["reasoning"],
       },
     },
     {
@@ -233,15 +251,22 @@ async function executeCaseToolImpl(name: string, input: Record<string, unknown>,
   switch (name) {
     case "restate_case_spec": {
       if (!str(input.reasoning)) return refuse("Say why the new words state the same case.");
+      const framework = optStr(input.framework);
+      if (framework && framework !== "assurance_2_cae" && framework !== "none") {
+        return refuse(`Unknown framework "${framework}": assurance_2_cae or none.`);
+      }
       await restateCaseSpec({
         claimId: caseId,
         spec: {
-          system: str(input.system),
-          deployment: str(input.deployment),
-          standard: str(input.standard),
-          standard_of: str(input.standard_of),
+          system: optStr(input.system) ?? null,
+          deployment: optStr(input.deployment) ?? null,
+          standard: optStr(input.standard) ?? null,
+          standard_of: optStr(input.standard_of) ?? null,
           not_covered: optStr(input.not_covered) ?? null,
+          conclusion_claim_id: optStr(input.conclusion_claim_id) ?? null,
+          framework: (framework as "assurance_2_cae" | "none" | undefined) ?? null,
         },
+        statement: optStr(input.statement) ?? null,
         createdBy: by,
       });
       return ok("Restated the case's specification. Log the change with log_stewardship_decision.");

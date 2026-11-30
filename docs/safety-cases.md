@@ -27,20 +27,26 @@ A case is a `claims` row of kind `artifact`, as a list is
 
 | Part | Where | What it holds |
 | --- | --- | --- |
-| Specification | `artifact_specs`, `subtype = 'safety_case'` | `system`, `deployment`, `conclusion_claim_id`, `standard`, `standard_of`, `framework` (`assurance_2_cae` or `none`), `not_covered` |
+| Specification | `artifact_specs`, `subtype = 'safety_case'` | `statement`, the specification in words; and its parts, each null until written: `system`, `deployment`, `conclusion_claim_id`, `standard`, `standard_of`, `framework` (`assurance_2_cae` or `none`), `not_covered` |
 | Structure | `case_elements` | One row for each element: its type, what it hangs under, the graph node it presents, and what is the case's own (below) |
 | What it draws on | `claim_relationships`, `relation_type = 'draws_on'` | One edge from the case to each node an element presents, kept beside the elements by the service |
 | Judgment | `artifact_assessments` | `fidelity`, as every artifact has, and `verdict` with `verdict_basis` and `would_change` |
 
-The specification is the case's identity. A later model, another deployment
-or another conclusion is another case: `restate_case_spec` rewords the
-system, the deployment, the standard and what is not covered, and changes
-neither the conclusion nor the framework.
+The specification is the case's identity. It is held in words, which may be
+one sentence, and in the parts above, which the proposer may give and the
+Steward otherwise writes out from the words ([artifacts.md](artifacts.md)).
+The system, the deployment, the standard and whose it is are written
+together. A later model, another deployment or another conclusion is
+another case: `restate_case_spec` writes out or rewords the system, the
+deployment, the standard and what is not covered, names the conclusion and
+the framework where the case has none yet, and changes neither once named.
 
-The conclusion is a claim the graph already holds. Whoever proposes a case
-proposes the conclusion as a claim first, through the Matcher like any other
-claim, and names it. The conclusion keeps its own Steward and its own
-assessment.
+The conclusion is a claim the graph holds, with its own Steward and its own
+assessment. The proposer may name it; otherwise the Steward finds it with
+the Matcher, or proposes it there worded to stand on its own, and names it.
+The case's top claim is placed when the conclusion is named. Until the
+conclusion and the system, deployment and standard are written, the case
+cannot be recorded as establishing its conclusion and has no export.
 
 Nothing in a case is computed over the graph. Propagation tells the Steward
 that a node the case draws on has changed (the `draws_on` edges, and
@@ -213,7 +219,7 @@ and the run is told its budget (docs/allocation.md).
 
 | Route | MCP tool | |
 | --- | --- | --- |
-| `POST /claims/propose-case` | `propose_safety_case` | Proposes a case by its specification. Priced and charged as proposing a claim or a list is. Where a case with a very close specification exists nothing is minted unless `confirm_new`. The Assistant holds it for its user |
+| `POST /claims/propose-artifact` | `propose_artifact` | Proposes a case (`subtype: "safety_case"`) by its specification, with any parts in `parts`. Reviewed by the Contribution Reviewer and matched by the Matcher before anything is minted, and priced and charged as proposing a claim is ([artifacts.md](artifacts.md)). The Assistant holds it for its user |
 | `GET /claims/:claim_id/cae` | `export_safety_case` | The export, below |
 | `GET /claims/:claim_id` | `get_claim` | Carries `safety_case` on a case: the specification, the conclusion with the graph's assessment of it, the elements, the form, what counts against the case, the fidelity and the verdict, and whether it is stale |
 

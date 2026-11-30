@@ -131,26 +131,19 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
       "the hourly limit on free contributions.",
   },
 
-  "POST /claims/propose-list": {
-    name: "propose_list",
+  "POST /claims/propose-artifact": {
+    name: "propose_artifact",
     note:
-      "A list (constitution §7b) is made from nodes the graph holds and judged for fidelity to its " +
-      "criteria, not for truth. Write criteria a reader could check a node against, whichever way it " +
-      "points. When a list with a very close specification exists nothing is minted: read it with " +
-      "get_claim first, and propose again with confirm_new only if your criteria differ. " +
-      SPENDS_OWLS,
-  },
-
-  "POST /claims/propose-case": {
-    name: "propose_safety_case",
-    note:
-      "A safety case (constitution §7b) argues one conclusion about one system in one deployment, to a stated " +
-      "standard. Name the system and the deployment specifically enough that a later model or another deployment is " +
-      "plainly another case, and say whose standard it is. The conclusion is a claim the graph holds: find it with " +
-      "match_claim or propose it with propose_claim first, then give its id. The case's Steward builds the structure; " +
-      "you supply the specification, not the argument. When a case with a very close specification exists nothing is " +
-      "minted: read it with get_claim first, and propose again with confirm_new only if yours is another case. " +
-      SPENDS_OWLS,
+      "An artifact (constitution §7b) is a node for knowledge not best held as a single claim, quantity or question: a list " +
+      "made from nodes the graph holds, judged for fidelity to its criteria rather than for truth, or a safety case arguing one " +
+      "conclusion about one system in one deployment to a stated standard. Propose it by its specification, which may be one " +
+      "sentence: say what it is for and what it covers clearly enough that a reader could check a candidate against it, whichever " +
+      "way it points. The proposal is reviewed by the Contribution Reviewer before anything enters the graph, and on acceptance " +
+      "the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted and handed to " +
+      "its Steward, who writes out whatever parts of its structure you did not give. Track it with get_contribution_status, " +
+      "which returns became_claim_id and page_url once it is accepted. " +
+      SPENDS_OWLS +
+      " A rejected good-faith proposal refunds.",
   },
 
   // ---- funding work on claims ----

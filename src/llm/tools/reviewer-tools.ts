@@ -49,8 +49,8 @@ export function getReviewerToolDefinitions(): Tool[] {
         "status. Escalating also places the case in the Dispute " +
         "Arbitrator's queue, with escalation_reason on the contribution. " +
         "Accepting an intake contribution (propose_claim, " +
-        "propose_question, propose_quantity, propose_source) also materializes it here: the Matcher decides " +
-        "identity, then the claim is created or the source queued for " +
+        "propose_question, propose_quantity, propose_artifact, propose_source) also materializes it here: the " +
+        "Matcher decides identity, then the node is created or the source queued for " +
         "extraction, and the outcome is reported in the tool result.",
       input_schema: {
         type: "object" as const,

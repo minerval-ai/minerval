@@ -15,13 +15,13 @@
 import { describe, it, expect } from "vitest";
 import { rawQuery } from "../../src/db/client.js";
 import { seedClaim } from "./helpers.js";
-import { getListDetail, proposeList } from "../../src/services/artifact-service.js";
+import { getListDetail } from "../../src/services/artifact-service.js";
+import { mintArtifact } from "../../src/services/artifact-mint.js";
 import { readCaseExport } from "../../src/services/case-form.js";
 import {
   artifactSubtypeOf,
   exportCase,
   getCaseDetail,
-  proposeCase,
   recordCaseAssessment,
   removeCaseElement,
   restateCaseSpec,
@@ -34,24 +34,27 @@ const BY = "dbtest";
 
 async function seedCase(framework: "assurance_2_cae" | "none" = "assurance_2_cae") {
   const conclusion = await seedClaim(`Model M-3 will not exfiltrate its weights in the internal research deployment ${Math.random()}.`);
-  const { id } = await proposeCase({
+  const { id } = await mintArtifact({
     title: `Safety case: M-3 internal research deployment, weight exfiltration ${Math.random()}`,
-    spec: {
-      system: "Model M-3, checkpoint of 2026-09-01",
-      deployment: "Internal research use by staff, with the monitoring pipeline of October 2026",
-      conclusion_claim_id: conclusion,
-      standard: "The standard deployment policy P-7 requires for internal deployment",
-      standard_of: "The developer's deployment policy P-7",
-      framework,
-      not_covered: "External deployment, and any later checkpoint.",
+    statement: "That M-3 will not exfiltrate its weights in internal research use, to the standard policy P-7 sets.",
+    proposed: {
+      subtype: "safety_case",
+      parts: {
+        system: "Model M-3, checkpoint of 2026-09-01",
+        deployment: "Internal research use by staff, with the monitoring pipeline of October 2026",
+        conclusion_claim_id: conclusion,
+        standard: "The standard deployment policy P-7 requires for internal deployment",
+        standard_of: "The developer's deployment policy P-7",
+        framework,
+        not_covered: "External deployment, and any later checkpoint.",
+      },
     },
     createdBy: BY,
-    confirmNew: true,
+    pipelineEpoch: "dbtest",
   });
-  expect(id).toBeTruthy();
-  const detail = await getCaseDetail(id!);
+  const detail = await getCaseDetail(id);
   const top = detail.elements.find((e) => e.parent === null)!;
-  return { caseId: id!, conclusion, top: top.id };
+  return { caseId: id, conclusion, top: top.id };
 }
 
 async function assess(claimId: string, status: string): Promise<void> {
@@ -85,25 +88,90 @@ describe("safety cases", () => {
   });
 
   it("leaves lists as they were", async () => {
-    const { id } = await proposeList({
+    const { id } = await mintArtifact({
       title: `Evaluations of M-3 ${Math.random()}`,
-      spec: { purpose: "Which evaluations were run.", inclusion: "A claim reporting an evaluation of M-3." },
+      statement: "Every evaluation run of M-3.",
+      proposed: { subtype: "list", parts: { purpose: "Which evaluations were run.", inclusion: "A claim reporting an evaluation of M-3." } },
       createdBy: BY,
-      confirmNew: true,
+      pipelineEpoch: "dbtest",
     });
-    expect(await artifactSubtypeOf(id!)).toBe("list");
-    expect((await getListDetail(id!)).spec).toMatchObject({ subtype: "list" });
-    expect(await exportCase(id!)).toBeNull();
+    expect(await artifactSubtypeOf(id)).toBe("list");
+    expect((await getListDetail(id)).spec).toMatchObject({ subtype: "list" });
+    expect(await exportCase(id)).toBeNull();
   });
 
-  it("refuses a specification without its parts, and a conclusion that is not a claim", async () => {
+  it("refuses parts that are not whole, and a conclusion that is not a claim", async () => {
     const q = await seedClaim("How would M-3 exfiltrate its weights?");
     await markQuestion(q);
-    const spec = { system: "M-3", deployment: "internal", standard: "P-7", standard_of: "the developer", framework: "assurance_2_cae" as const };
-    await expect(proposeCase({ title: "A case", spec: { ...spec, conclusion_claim_id: q }, createdBy: BY })).rejects.toThrow(/is a question/);
+    const parts = { system: "M-3", deployment: "internal", standard: "P-7", standard_of: "the developer", framework: "assurance_2_cae" as const };
+    const mint = (p: Record<string, unknown>) =>
+      mintArtifact({
+        title: "A case",
+        statement: "A case for M-3.",
+        proposed: { subtype: "safety_case", parts: p as never },
+        createdBy: BY,
+        pipelineEpoch: "dbtest",
+      });
+    await expect(mint({ ...parts, conclusion_claim_id: q })).rejects.toThrow(/is a question/);
+    await expect(mint({ ...parts, standard_of: undefined })).rejects.toThrow(/come together/);
+  });
+
+  it("may be made from its words alone, its Steward naming the conclusion and writing the parts", async () => {
+    const words = "That M-3 cannot sabotage the evaluation harness in internal use, to the developer's policy P-7.";
+    const { id: caseId } = await mintArtifact({
+      title: `Safety case: M-3 evaluation sabotage ${Math.random()}`,
+      statement: words,
+      proposed: { subtype: "safety_case" },
+      createdBy: BY,
+      pipelineEpoch: "dbtest",
+    });
+    let detail = await getCaseDetail(caseId);
+    expect(detail.spec).toMatchObject({ statement: words, system: null, conclusion_claim_id: null, framework: null });
+    expect(detail.conclusion).toBeNull();
+    expect(detail.elements).toEqual([]);
+    expect(await exportCase(caseId)).toBeNull();
+    // Nothing can be established before the case says what, of what, to what standard.
     await expect(
-      proposeCase({ title: "A case", spec: { ...spec, standard_of: "" } as never, createdBy: BY })
-    ).rejects.toThrow(/standard_of/);
+      recordCaseAssessment({
+        claimId: caseId,
+        fidelity: "faithful",
+        verdict: "established",
+        verdictBasis: "basis",
+        reasoningTrace: "trace",
+      } as never)
+    ).rejects.toThrow(/names the claim it argues for/);
+
+    const conclusion = await seedClaim(`M-3 cannot sabotage the evaluation harness in internal use ${Math.random()}.`);
+    await expect(
+      restateCaseSpec({ claimId: caseId, spec: { system: "M-3", deployment: "internal use" }, createdBy: BY })
+    ).rejects.toThrow(/together/);
+    await restateCaseSpec({
+      claimId: caseId,
+      spec: {
+        conclusion_claim_id: conclusion,
+        framework: "assurance_2_cae",
+        system: "Model M-3",
+        deployment: "Internal use by staff",
+        standard: "Policy P-7",
+        standard_of: "The developer",
+      },
+      createdBy: BY,
+    });
+    detail = await getCaseDetail(caseId);
+    expect(detail.spec).toMatchObject({ statement: words, system: "Model M-3", conclusion_claim_id: conclusion, framework: "assurance_2_cae" });
+    expect(detail.elements).toHaveLength(1);
+    expect(detail.elements[0]).toMatchObject({ type: "claim", parent: null, node: { id: conclusion } });
+    const edges = await rawQuery<{ child_claim_id: string }>(
+      `SELECT child_claim_id FROM claim_relationships WHERE parent_claim_id = $1 AND relation_type = 'draws_on'`,
+      [caseId]
+    );
+    expect(edges.map((e) => e.child_claim_id)).toEqual([conclusion]);
+    // Once named, the conclusion and the framework are the case's identity.
+    const other = await seedClaim(`M-3 cannot sabotage anything ${Math.random()}.`);
+    await expect(
+      restateCaseSpec({ claimId: caseId, spec: { conclusion_claim_id: other }, createdBy: BY })
+    ).rejects.toThrow(/another case/);
+    await expect(restateCaseSpec({ claimId: caseId, spec: { framework: "none" }, createdBy: BY })).rejects.toThrow(/not restated/);
   });
 
   it("holds a structure to what a structure is, and says where its form fails without refusing it", async () => {

@@ -109,13 +109,14 @@ export default async function ContributionPage({
       ? "Admitted"
       : (STATUS_LABELS[c.review_status] ?? c.review_status.replace(/_/g, " "));
   const isIntake = c.claim_id === null;
-  // An accepted proposal: the claim, question or quantity it became (#157).
+  // An accepted proposal: the node it became (#157), an artifact included.
   const becameId =
     c.became_claim_id ??
     (c.claim_id &&
     (c.contribution_type === "propose_claim" ||
       c.contribution_type === "propose_question" ||
-      c.contribution_type === "propose_quantity")
+      c.contribution_type === "propose_quantity" ||
+      c.contribution_type === "propose_artifact")
       ? c.claim_id
       : null);
 

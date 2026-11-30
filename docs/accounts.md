@@ -1121,6 +1121,10 @@ Now, by default, wherever the proposal comes from:
   node through the pipeline, as any node is (`src/workers/order-pipeline.ts`).
   An order whose node is mid-pass waits without holding up the orders
   behind it.
+- **`POST /claims/propose-artifact`** (MCP's `propose_artifact`, the
+  Assistant's) proposes an artifact by its specification and is charged
+  and settled the same way, its first pass an order on the artifact it
+  became ([artifacts.md](artifacts.md)).
 - **`assess: false`** proposes without assessing: nothing is charged, the
   proposal counts against the hourly limit on free contributions, and the
   node waits for the graph's own allocation or an order. The form has it
