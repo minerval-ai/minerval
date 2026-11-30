@@ -87,6 +87,7 @@ import { readStoredClearance } from "./services/provider-clearance-service.js";
 import { SETTINGS, strayVariables, type RetiredVariable, type UnknownVariable } from "./settings-registry.js";
 import { labelsBesidesPublic, publicIsTheOnlyLabel } from "./services/label-service.js";
 import { verifyRunLog } from "./services/run-view-service.js";
+import { runAtLabel } from "./llm/usage-context.js";
 import { openAgentRun, recordAgentStep, sealAgentRun } from "./services/trace-service.js";
 
 /**
@@ -1252,8 +1253,18 @@ export const RUN_LOG_TEST_AGENT = "preflight";
  * classified starts private, llm/run-visibility.ts). If the process dies
  * between the write and the removal, a sealed two-step run by the agent
  * "preflight" is left behind and says what it is.
+ *
+ * It runs at the base label, where a run that names no label is written.
+ * The preflight is called at start with nothing in context, which reads
+ * what anyone may read; once a members-only deployment's `public` is split
+ * (services/label-split.ts) the base label is not among that, so read from
+ * there the run could be neither read back nor removed.
  */
-export async function runLogSelfTest(): Promise<RunLogSelfTest> {
+export function runLogSelfTest(): Promise<RunLogSelfTest> {
+  return runAtLabel(baseLabel(), "The run log's test of itself", testRunLog);
+}
+
+async function testRunLog(): Promise<RunLogSelfTest> {
   const trace = openAgentRun(RUN_LOG_TEST_AGENT, {});
   try {
     recordAgentStep(trace, "prompt", { preflight: "A test of the run log. No model was called." });
