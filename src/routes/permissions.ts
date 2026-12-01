@@ -77,6 +77,7 @@ import {
   grantAdministratorByOperator,
   grantPermission,
   listAccounts,
+  grantedEmailDomains,
   listLiveGrants,
   permissionLog,
   removeGrant,
@@ -144,10 +145,17 @@ export async function permissionRoutes(app: FastifyInstance): Promise<void> {
             ? { party: { id: g.partyId, name: partyNames.get(g.partyId) ?? "" } }
             : {}),
           ...(g.group !== null ? { through_group: g.group } : {}),
+          ...(g.emailDomain !== null ? { through_email_domain: g.emailDomain } : {}),
         })),
         clearance: standing.clearance,
         raw_source_labels: standing.rawSourceLabels,
         groups: standing.groups,
+        // The verified email domain this sign-in carried, if any.
+        email_domain: standing.emailDomain,
+        // For a person who holds nothing: the email domains a grant lets in,
+        // so the page can say which addresses to sign in with. A member is
+        // not told, as they need not be.
+        ...(standing.member ? {} : { email_domains_let_in: await grantedEmailDomains() }),
         // Whether a person who holds nothing can become the first
         // administrator by giving the code the API printed (POST /setup/first-administrator).
         awaiting_first_administrator: standing.member ? false : await awaitingFirstAdministrator(),
@@ -222,21 +230,22 @@ export async function permissionRoutes(app: FastifyInstance): Promise<void> {
   app.get("/permissions/grants", {
     schema: {
       tags: ["permissions"],
-      summary: "Who holds what now: every live grant, to an account or to a group (administrators)",
+      summary: "Who holds what now: every live grant, to an account, a group or an email domain (administrators)",
     },
     preHandler: administrator,
     handler: async (_request, reply) => reply.send({ grants: await listLiveGrants() }),
   });
 
   app.post<{
-    Body: { permission: string; account_id?: string; group?: string; label?: string; party_id?: string };
+    Body: { permission: string; account_id?: string; group?: string; email_domain?: string; label?: string; party_id?: string };
   }>("/permissions/grants", {
     schema: {
       tags: ["permissions"],
-      summary: "Grant one permission to one account or one group (administrators, from a signed-in session)",
+      summary: "Grant one permission to one account, group or email domain (administrators, from a signed-in session)",
       description:
-        "A grant is to an account (account_id) or to a group the identity provider names " +
-        "(group), never both. read and read_sources are granted at one label; consent " +
+        "A grant is to one of: an account (account_id), a group the identity provider names " +
+        "(group), or an email domain (email_domain, such as example.com), which reaches whoever " +
+        "signs in with a verified address at exactly that domain. read and read_sources are granted at one label; consent " +
         "for one party (party_id); direct, fund and administer take no scope. The grant is " +
         "logged with who made it and is never deleted.",
       body: {
@@ -246,6 +255,7 @@ export async function permissionRoutes(app: FastifyInstance): Promise<void> {
           permission: { type: "string", enum: [...PERMISSIONS] },
           account_id: UUID,
           group: { type: "string", minLength: 1, maxLength: 256 },
+          email_domain: { type: "string", minLength: 1, maxLength: 254 },
           label: { type: "string", minLength: 1 },
           party_id: UUID,
         },
@@ -257,6 +267,7 @@ export async function permissionRoutes(app: FastifyInstance): Promise<void> {
         permission: request.body.permission,
         accountId: request.body.account_id ?? null,
         groupName: request.body.group ?? null,
+        emailDomain: request.body.email_domain ?? null,
         label: request.body.label ?? null,
         partyId: request.body.party_id ?? null,
         grantedBy: request.auth!.userId!,
@@ -301,7 +312,7 @@ export async function permissionRoutes(app: FastifyInstance): Promise<void> {
     schema: {
       tags: ["permissions"],
       summary:
-        "The accounts that have signed in, with the groups each sign-in carried and the grants made to each directly (administrators)",
+        "The accounts that have signed in, with the groups and verified email domain each sign-in carried and the grants made to each directly (administrators)",
       querystring: {
         type: "object",
         properties: {

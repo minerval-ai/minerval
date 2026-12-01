@@ -17,7 +17,7 @@ export interface GrantChoices {
 
 export function GrantForm({ choices, account }: { choices: GrantChoices; account?: string }) {
   const [state, action, pending] = useActionState(grantAction, {});
-  const [to, setTo] = useState<"person" | "group">("person");
+  const [to, setTo] = useState<"person" | "group" | "domain">("person");
   const [permission, setPermission] = useState("");
   const [person, setPerson] = useState(account && choices.people.some((p) => p.id === account) ? account : "");
   const scope = choices.permissions.find((p) => p.name === permission)?.scope ?? "none";
@@ -36,6 +36,10 @@ export function GrantForm({ choices, account }: { choices: GrantChoices; account
             <input type="radio" name="to" value="group" checked={to === "group"} onChange={() => setTo("group")} />
             Group
           </label>
+          <label title="Everyone who signs in with a verified address at a domain">
+            <input type="radio" name="to" value="domain" checked={to === "domain"} onChange={() => setTo("domain")} />
+            Email domain
+          </label>
         </div>
         {to === "person" ? (
           <>
@@ -52,10 +56,28 @@ export function GrantForm({ choices, account }: { choices: GrantChoices; account
             </select>
             <span className="w-help">{chosen ? (chosen.holds ? `Holds ${chosen.holds}` : "Holds nothing yet") : "Everyone who has signed in is listed."}</span>
           </>
-        ) : (
+        ) : to === "group" ? (
           <>
             <input className="w-input" name="group" maxLength={256} autoComplete="off" aria-label="Group" placeholder="finance-leads" required />
             <span className="w-help">The group&rsquo;s name exactly as your identity provider sends it.</span>
+          </>
+        ) : (
+          <>
+            <input
+              className="w-input"
+              name="email_domain"
+              maxLength={254}
+              autoComplete="off"
+              aria-label="Email domain"
+              placeholder="example.com"
+              pattern="@?[A-Za-z0-9.\-]+\.[A-Za-z0-9\-]+"
+              required
+            />
+            <span className="w-help">
+              Everyone who signs in with a verified address at exactly this domain, not its subdomains. Google counts only for
+              a Google Workspace domain; your own sign-in provider counts where it marks the address verified; GitHub never
+              counts.
+            </span>
           </>
         )}
       </div>
@@ -76,6 +98,16 @@ export function GrantForm({ choices, account }: { choices: GrantChoices; account
           ))}
         </div>
       </fieldset>
+
+      {to === "domain" && permission === "administer" && (
+        <label className="w-field w-option">
+          <input type="checkbox" name="confirm_domain_administer" value="yes" required />
+          <div>
+            <b>Make everyone at this domain an administrator</b>
+            <span>Each of them could then grant and remove any permission, this one included.</span>
+          </div>
+        </label>
+      )}
 
       {scope === "label" && (
         <div className="w-field">

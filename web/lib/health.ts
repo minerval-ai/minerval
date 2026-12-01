@@ -12,6 +12,7 @@ import type { PreflightCheck, SetupChecklist } from "./admin-api";
 import {
   checklistItems,
   count,
+  holderCount,
   listed,
   permissionPhrase,
   preflightTitle,
@@ -186,7 +187,7 @@ export function attentionItems(c: SetupChecklist, gates: readonly GateLike[] = [
 
   // People: a permission nobody holds, a label nobody reads.
   for (const p of c.permissions) {
-    if (p.scope === "none" && p.accounts + p.groups === 0) {
+    if (p.scope === "none" && holderCount(p) === 0) {
       out.push({
         key: `people-${p.permission}`,
         title: `Nobody may ${permissionPhrase(p.permission)}`,
@@ -207,7 +208,7 @@ export function attentionItems(c: SetupChecklist, gates: readonly GateLike[] = [
     }
     if (p.permission === "read") {
       for (const l of p.by_label ?? []) {
-        if (l.accounts + l.groups > 0) continue;
+        if (holderCount(l) > 0) continue;
         out.push({
           key: `people-read-${l.label}`,
           title: `Nobody reads at ${l.label}`,
@@ -800,8 +801,8 @@ const owlsShort = (n: number) => Number(n.toFixed(2)).toLocaleString("en-GB", { 
 function areaFact(item: ChecklistItem, c: SetupChecklist): string {
   switch (item.key) {
     case "people": {
-      const nobody = c.permissions.filter((p) => p.scope === "none" && p.accounts + p.groups === 0);
-      const unread = (c.permissions.find((p) => p.permission === "read")?.by_label ?? []).filter((l) => l.accounts + l.groups === 0);
+      const nobody = c.permissions.filter((p) => p.scope === "none" && holderCount(p) === 0);
+      const unread = (c.permissions.find((p) => p.permission === "read")?.by_label ?? []).filter((l) => holderCount(l) === 0);
       if (nobody.length > 0) return `Nobody may ${permissionPhrase(nobody[0].permission)}`;
       if (unread.length > 0) return `Nobody reads at ${listed(unread.map((l) => l.label))}`;
       return "Every permission held";
@@ -961,7 +962,7 @@ export function partiesReleasedByNobody(
   const release = c.permissions.find((p) => p.permission === "consent");
   const out: Array<{ party: { id: string; name: string }; boundaries: string[] }> = [];
   for (const entry of release?.by_party ?? []) {
-    if (entry.accounts + entry.groups > 0) continue;
+    if (holderCount(entry) > 0) continue;
     const boundaries = gates
       .filter(
         (g) =>

@@ -48,3 +48,35 @@ export function groupsFromClaims(claims: Record<string, unknown> | null | undefi
     ),
   ];
 }
+
+// The email domain a sign-in vouches for, which a grant to an email domain
+// is matched against (docs/accounts.md, "Granting to an email domain"), or
+// null where it vouches for none. auth.ts passes it to the API at every
+// sign-in, null included, so a sign-in that vouches for none clears the last.
+//
+// - Google: only an address Google marks verified, and only at the domain
+//   in its `hd` claim, which Google sets for a Google Workspace account
+//   alone. A personal Google account can carry an address at any domain;
+//   `hd` is what says the domain's own Workspace issued it.
+// - The deployment's own OpenID Connect provider: an address it marks
+//   verified (`email_verified` true). It is already trusted to say who is in
+//   which group.
+// - GitHub, and the development login: never. A GitHub account's address is
+//   whatever its holder set.
+export function verifiedEmailDomain(
+  provider: string,
+  claims: Record<string, unknown> | null | undefined,
+): string | null {
+  const email = typeof claims?.email === "string" ? claims.email.trim().toLowerCase() : "";
+  const at = email.lastIndexOf("@");
+  if (at <= 0 || at === email.length - 1) return null;
+  const domain = email.slice(at + 1);
+  const verified = claims?.email_verified === true || claims?.email_verified === "true";
+  if (!verified) return null;
+  if (provider === "google") {
+    const hd = typeof claims?.hd === "string" ? claims.hd.trim().toLowerCase() : "";
+    return hd !== "" && hd === domain ? domain : null;
+  }
+  if (provider === "oidc") return domain;
+  return null;
+}

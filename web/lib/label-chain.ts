@@ -18,6 +18,8 @@ export interface ChainGrant {
   label: string | null;
   account: { id: string; display_name: string | null } | null;
   group: string | null;
+  /** A grant to an email domain counts among the groups, shown as "@example.com". */
+  email_domain?: string | null;
 }
 
 /** Every label each label reads, directly or through another, never itself or the public graph's label, which every label reads. */
@@ -65,6 +67,7 @@ const holdersOf = (grants: readonly ChainGrant[], label: string): Holders => {
     if (g.label !== label) continue;
     if (g.account) accounts.set(g.account.id, g.account.display_name ?? g.account.id);
     if (g.group) groups.add(g.group);
+    if (g.email_domain) groups.add(`@${g.email_domain}`);
   }
   return { accounts, groups };
 };

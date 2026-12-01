@@ -155,13 +155,14 @@ describe("every route that writes has a rule for its label", () => {
       standing: {
         member: true,
         grants: [
-          { permission: "direct", label: null, partyId: null, group: null },
-          { permission: "fund", label: null, partyId: null, group: null },
-          { permission: "administer", label: null, partyId: null, group: null },
+          { permission: "direct", label: null, partyId: null, group: null, emailDomain: null },
+          { permission: "fund", label: null, partyId: null, group: null, emailDomain: null },
+          { permission: "administer", label: null, partyId: null, group: null, emailDomain: null },
         ],
         clearance: ["internal", "public"],
         rawSourceLabels: ["public"],
         groups: [],
+        emailDomain: null,
       },
       fixedLabel: { label: "internal", of: "API key" },
     };
@@ -204,6 +205,7 @@ describe("choosing a label", () => {
     clearance,
     rawSourceLabels: ["public"],
     groups: [],
+    emailDomain: null,
   });
   const session: RequestAuth = {
     method: "env_key",

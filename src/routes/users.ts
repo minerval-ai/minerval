@@ -27,6 +27,7 @@ import { assistantModels } from "../services/assistant-service.js";
 import {
   establishFirstAdministrator,
   recordSignInGroups,
+  recordSignInEmailDomain,
 } from "../services/permission-service.js";
 
 export function serializeUser(user: Contributor) {
@@ -77,6 +78,13 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
           // it is the whole list: a group left out is one the person is no
           // longer in.
           ...(membersOnly() ? { groups: { type: "array", items: { type: "string" } } } : {}),
+          // The email domain the identity provider vouched for at this
+          // sign-in, or null for none: the web tier sends it only where the
+          // provider marked the address verified (and, for Google, where it
+          // is the Workspace domain, `hd`). Members-only alone, where a grant
+          // can be made to an email domain. When present it replaces the
+          // last sign-in's.
+          ...(membersOnly() ? { email_domain: { type: ["string", "null"], maxLength: 254 } } : {}),
           // The guest this person was on /ask before signing in, from the
           // web tier's cookie: their conversations with the Assistant are
           // carried to the account (docs/accounts.md, "Guests").
@@ -92,6 +100,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         email?: string;
         avatar_url?: string;
         groups?: string[];
+        email_domain?: string | null;
         guest_external_id?: string;
       };
       // No sign-in makes an organization's or the platform's identity:
@@ -114,6 +123,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       });
       if (membersOnly()) {
         if (body.groups !== undefined) await recordSignInGroups(user.id, body.groups);
+        if (body.email_domain !== undefined) await recordSignInEmailDomain(user.id, body.email_domain);
         // The person the FIRST_ADMINISTRATOR setting names is granted every
         // permission the first time they sign in, once (permission-service).
         await establishFirstAdministrator({ id: user.id, externalId: user.externalId });

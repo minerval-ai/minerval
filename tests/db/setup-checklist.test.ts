@@ -180,7 +180,7 @@ describe("what the checklist says", () => {
     expect(of(before, "read").by_label!.some((l) => l.label === "public")).toBe(false);
     // The organization itself is a party from setup, and the first administrator holds consent for it.
     expect(of(before, "consent").by_party).toEqual([
-      { party: { id: expect.any(String), name: "This organization" }, accounts: 1, groups: 0 },
+      { party: { id: expect.any(String), name: "This organization" }, accounts: 1, groups: 0, email_domains: 0 },
     ]);
 
     const party = await as(admin, { method: "POST", url: "/parties", payload: { name: "Orrin Labs (checklist)" } });
@@ -199,8 +199,24 @@ describe("what the checklist says", () => {
       party: { id: partyId, name: "Orrin Labs (checklist)" },
       accounts: 0,
       groups: 1,
+      email_domains: 0,
     });
     expect(of(after, "consent").by_party).toHaveLength(2);
+
+    // A permission held only through an email domain is held, not a gap.
+    const domain = await as(admin, {
+      method: "POST",
+      url: "/permissions/grants",
+      payload: { permission: "consent", email_domain: "orrin.example", party_id: partyId },
+    });
+    expect(domain.statusCode, domain.body).toBe(201);
+    const withDomain = await checklist(admin);
+    expect(of(withDomain, "consent").by_party!.find((p) => p.party.id === partyId)).toEqual({
+      party: { id: partyId, name: "Orrin Labs (checklist)" },
+      accounts: 0,
+      groups: 1,
+      email_domains: 1,
+    });
   });
 
   it("says which providers are cleared for each label, and which roles are left unserved at it", async () => {

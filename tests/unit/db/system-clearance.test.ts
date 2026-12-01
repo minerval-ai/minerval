@@ -196,6 +196,10 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "The account's own group names, as its verified sign-in carried them.",
     ],
     [
+      "The email domain a verified sign-in carried decides what the account may read, so it is written on the owner's connection.",
+      "The account's own email domain, as its verified sign-in carried it, or none.",
+    ],
+    [
       "The first administrator's grants say what that account may read, so they are written on the owner's connection.",
       "Grants to the one account the deployment's setting names, once, when no administrator has ever existed.",
     ],

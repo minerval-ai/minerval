@@ -281,7 +281,12 @@ function PartySelect({ parties, label }: { parties: PartyView[]; label: string }
 /** Who consents for a party, by name; "Nobody" with the way to grant it. */
 function Holders({ grants }: { grants: GrantView[] }) {
   const people = [...new Map(grants.filter((g) => g.account).map((g) => [g.account!.id, g.account!.display_name])).values()];
-  const groups = [...new Set(grants.filter((g) => g.group !== null).map((g) => g.group!))];
+  const groups = [
+    ...new Set([
+      ...grants.filter((g) => g.group !== null).map((g) => g.group!),
+      ...grants.filter((g) => g.email_domain).map((g) => `@${g.email_domain}`),
+    ]),
+  ];
   if (people.length === 0 && groups.length === 0) {
     return (
       <span className="w-row" style={{ gap: 8 }}>

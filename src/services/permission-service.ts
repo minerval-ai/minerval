@@ -61,9 +61,10 @@ export async function labelsReadableFrom(labels: readonly string[]): Promise<str
 
 /**
  * What an account may do and read now: the live grants made to it, the live
- * grants made to a group its latest sign-in carried (while that sign-in
- * still vouches for the group), and the clearance the reading grants add
- * up to. An account with no live grant gets the public standing.
+ * grants made to a group its latest sign-in carried or to the verified email
+ * domain it carried (while that sign-in still vouches for them), and the
+ * clearance the reading grants add up to. An account with no live grant gets
+ * the public standing.
  */
 export async function resolveStanding(accountId: string): Promise<Standing> {
   const validHours = loadConfig().signInValidHours ?? 12;
@@ -76,19 +77,27 @@ export async function resolveStanding(accountId: string): Promise<Standing> {
       [accountId, validHours]
     )
   ).map((r) => r.group_name);
+  const [domainRow] = await rawQuery<{ email_domain: string }>(
+    `SELECT email_domain FROM account_email_domains
+      WHERE account_id = $1
+        AND asserted_at > now() - ($2::double precision * interval '1 hour')`,
+    [accountId, validHours]
+  );
+  const emailDomain = domainRow?.email_domain ?? null;
 
   const rows = await rawQuery<{
     permission: string;
     label: string | null;
     party_id: string | null;
     group_name: string | null;
+    email_domain: string | null;
   }>(
-    `SELECT permission, label, party_id, group_name
+    `SELECT permission, label, party_id, group_name, email_domain
        FROM permission_grants
       WHERE removed_at IS NULL
-        AND (account_id = $1 OR group_name = ANY($2::text[]))
+        AND (account_id = $1 OR group_name = ANY($2::text[]) OR email_domain = $3)
       ORDER BY granted_at, id`,
-    [accountId, groups]
+    [accountId, groups, emailDomain]
   );
   const grants: HeldGrant[] = rows
     .filter((r) => isPermissionName(r.permission))
@@ -97,8 +106,9 @@ export async function resolveStanding(accountId: string): Promise<Standing> {
       label: r.label,
       partyId: r.party_id,
       group: r.group_name,
+      emailDomain: r.email_domain,
     }));
-  if (grants.length === 0) return { ...PUBLIC_STANDING, groups };
+  if (grants.length === 0) return { ...PUBLIC_STANDING, groups, emailDomain };
 
   const readAt = grants.filter((g) => g.permission === "read" && g.label).map((g) => g.label!);
   const rawAt = grants
@@ -111,6 +121,7 @@ export async function resolveStanding(accountId: string): Promise<Standing> {
     clearance: await labelsReadableFrom([baseLabel(), ...readAt]),
     rawSourceLabels: [...new Set([...memberLabels(), ...rawAt])].sort(),
     groups,
+    emailDomain,
   };
 }
 
@@ -151,6 +162,52 @@ export async function recordSignInGroups(accountId: string, groups: readonly unk
       })
   );
   return names;
+}
+
+/**
+ * An email domain as stored and matched: trimmed, lower case, with no
+ * leading "@". Null for anything that is not a plain DNS name of at least
+ * two labels: a domain grant is matched exactly, so a typo must be refused
+ * where it is made rather than match nobody in silence.
+ */
+export function cleanEmailDomain(domain: unknown): string | null {
+  if (typeof domain !== "string") return null;
+  const d = domain.trim().toLowerCase().replace(/^@/, "");
+  if (d.length > 253) return null;
+  return /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(d) ? d : null;
+}
+
+/**
+ * Replace the verified email domain an account's sign-in carried. Called at
+ * each sign-in the web tier reports a domain for, with the domain or null:
+ * a sign-in that vouched for none removes the last one's.
+ */
+export async function recordSignInEmailDomain(accountId: string, domain: string | null): Promise<string | null> {
+  const clean = cleanEmailDomain(domain);
+  await withSystemClearance(
+    "The email domain a verified sign-in carried decides what the account may read, so it is written on the owner's connection.",
+    () =>
+      withTransaction(async (tx) => {
+        await tx.query(`DELETE FROM account_email_domains WHERE account_id = $1`, [accountId]);
+        if (clean !== null) {
+          await tx.query(
+            `INSERT INTO account_email_domains (account_id, email_domain) VALUES ($1, $2)`,
+            [accountId, clean]
+          );
+        }
+      })
+  );
+  return clean;
+}
+
+/** The email domains a live grant is made to, each once, sorted. */
+export async function grantedEmailDomains(): Promise<string[]> {
+  const rows = await rawQuery<{ email_domain: string }>(
+    `SELECT DISTINCT email_domain FROM permission_grants
+      WHERE removed_at IS NULL AND email_domain IS NOT NULL
+      ORDER BY email_domain`
+  );
+  return rows.map((r) => r.email_domain);
 }
 
 /**
@@ -256,6 +313,7 @@ export async function establishAsFirstAdministrator(
 export type GrantFailure =
   | "INVALID_PERMISSION"
   | "INVALID_SUBJECT"
+  | "INVALID_EMAIL_DOMAIN"
   | "UNKNOWN_ACCOUNT"
   | "INVALID_SCOPE"
   | "UNKNOWN_LABEL"
@@ -264,9 +322,10 @@ export type GrantFailure =
 
 export interface GrantInput {
   permission: string;
-  /** Exactly one of accountId and groupName. */
+  /** Exactly one of accountId, groupName and emailDomain. */
   accountId?: string | null;
   groupName?: string | null;
+  emailDomain?: string | null;
   label?: string | null;
   partyId?: string | null;
   /** The administrator granting; null when the operator key grants. */
@@ -279,6 +338,7 @@ export interface GrantRow {
   permission: PermissionName;
   account_id: string | null;
   group_name: string | null;
+  email_domain: string | null;
   label: string | null;
   party_id: string | null;
   granted_by: string | null;
@@ -295,7 +355,7 @@ function fail<C extends string>(code: C, message: string): { ok: false; code: C;
 }
 
 /**
- * Grant one permission to one account or one group. Granting what the
+ * Grant one permission to one account, one group or one email domain. Granting what the
  * subject already holds at that scope is refused: a grant is one row, and a
  * second would have to be removed twice.
  */
@@ -309,8 +369,19 @@ export async function grantPermission(input: GrantInput): Promise<Result<GrantRo
   const permission = input.permission;
   const accountId = input.accountId?.trim() || null;
   const groupName = input.groupName?.trim() || null;
-  if ((accountId === null) === (groupName === null)) {
-    return fail("INVALID_SUBJECT", "A grant is made to one account (account_id) or to one group (group), not both.");
+  const rawDomain = input.emailDomain?.trim() || null;
+  if ([accountId, groupName, rawDomain].filter((x) => x !== null).length !== 1) {
+    return fail(
+      "INVALID_SUBJECT",
+      "A grant is made to one account (account_id), one group (group) or one email domain (email_domain), and to only one of them."
+    );
+  }
+  const emailDomain = rawDomain === null ? null : cleanEmailDomain(rawDomain);
+  if (rawDomain !== null && emailDomain === null) {
+    return fail(
+      "INVALID_EMAIL_DOMAIN",
+      `"${rawDomain}" is not an email domain. Give the part after the @, such as example.com; it is matched exactly, so it does not cover its subdomains.`
+    );
   }
   if (accountId !== null) {
     if (!UUID_RE.test(accountId)) return fail("UNKNOWN_ACCOUNT", "No account has that id.");
@@ -350,10 +421,10 @@ export async function grantPermission(input: GrantInput): Promise<Result<GrantRo
       () =>
         rawQuery<GrantRow>(
           `INSERT INTO permission_grants
-             (permission, account_id, group_name, label, party_id, granted_by, granted_via)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+             (permission, account_id, group_name, email_domain, label, party_id, granted_by, granted_via)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            RETURNING *`,
-          [permission, accountId, groupName, label, partyId, input.grantedBy, input.via]
+          [permission, accountId, groupName, emailDomain, label, partyId, input.grantedBy, input.via]
         )
     );
     return { ok: true, value: row! };
@@ -450,6 +521,7 @@ export interface GrantView {
   permission: PermissionName;
   account: { id: string; display_name: string; external_id: string | null; email: string | null } | null;
   group: string | null;
+  email_domain: string | null;
   label: string | null;
   party: { id: string; name: string } | null;
   granted_by: { id: string; display_name: string } | null;
@@ -491,6 +563,7 @@ function grantView(r: GrantJoinRow): GrantView {
         }
       : null,
     group: r.group_name,
+    email_domain: r.email_domain,
     label: r.label,
     party: r.party_id ? { id: r.party_id, name: r.party_name ?? "" } : null,
     granted_by: r.granted_by ? { id: r.granted_by, display_name: r.granted_by_name ?? "" } : null,
@@ -524,6 +597,8 @@ export interface AccountView {
   last_active_at: string;
   /** Each group the latest sign-in carried, and whether that sign-in still vouches for it. */
   groups: Array<{ name: string; asserted_at: string; current: boolean }>;
+  /** The verified email domain the latest sign-in carried, if any, and whether that sign-in still vouches for it. */
+  email_domain: { name: string; asserted_at: string; current: boolean } | null;
   grants: Array<{ id: string; permission: PermissionName; label: string | null; party_id: string | null }>;
 }
 
@@ -538,6 +613,7 @@ export async function listAccounts(input: { q?: string; limit?: number } = {}): 
     email: string | null;
     last_active_at: Date;
     groups: Array<{ name: string; asserted_at: string; current: boolean }> | null;
+    email_domain: { name: string; asserted_at: string; current: boolean } | null;
     grants: AccountView["grants"] | null;
   }>(
     `SELECT c.id, c.display_name, c.external_id, c.email, c.last_active_at,
@@ -547,6 +623,11 @@ export async function listAccounts(input: { q?: string; limit?: number } = {}): 
                       'current', ag.asserted_at > now() - ($3::double precision * interval '1 hour'))
                     ORDER BY ag.group_name)
                FROM account_groups ag WHERE ag.account_id = c.id) AS groups,
+            (SELECT json_build_object(
+                      'name', ad.email_domain,
+                      'asserted_at', ad.asserted_at,
+                      'current', ad.asserted_at > now() - ($3::double precision * interval '1 hour'))
+               FROM account_email_domains ad WHERE ad.account_id = c.id) AS email_domain,
             (SELECT json_agg(json_build_object(
                       'id', g.id, 'permission', g.permission,
                       'label', g.label, 'party_id', g.party_id)
@@ -573,6 +654,13 @@ export async function listAccounts(input: { q?: string; limit?: number } = {}): 
       asserted_at: new Date(g.asserted_at).toISOString(),
       current: g.current,
     })),
+    email_domain: r.email_domain
+      ? {
+          name: r.email_domain.name,
+          asserted_at: new Date(r.email_domain.asserted_at).toISOString(),
+          current: r.email_domain.current,
+        }
+      : null,
     grants: r.grants ?? [],
   }));
 }
@@ -729,9 +817,10 @@ export interface LogEntry {
   /** How a grant was made: administrator, first_administrator, or operator. */
   via?: string;
   permission?: PermissionName;
-  /** Who a grant is to: an account's display name, or a group's name. */
+  /** Who a grant is to: an account's display name, a group's name, or an email domain. */
   account?: string;
   group?: string;
+  email_domain?: string;
   label?: string | { withheld: true };
   reads?: string | { withheld: true };
   party?: string | { withheld: true };
@@ -911,6 +1000,7 @@ export async function permissionLog(
     permission: PermissionName | null;
     account_name: string | null;
     group_name: string | null;
+    email_domain: string | null;
     label: string | null;
     party_id: string | null;
     detail: Record<string, string | null> | null;
@@ -922,14 +1012,14 @@ export async function permissionLog(
     rawQuery<LogRow & { at_text: string }>(
       `SELECT log.*, to_char(log.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at_text FROM (
          SELECT 'granted' AS event, g.granted_at AS at, gb.display_name AS by_name, g.granted_by AS by_id, g.granted_via AS via,
-                g.permission, a.display_name AS account_name, g.group_name, g.label, g.party_id,
+                g.permission, a.display_name AS account_name, g.group_name, g.email_domain, g.label, g.party_id,
                 NULL::jsonb AS detail, g.id::text AS tiebreak
            FROM permission_grants g
            LEFT JOIN contributors a ON a.id = g.account_id
            LEFT JOIN contributors gb ON gb.id = g.granted_by
          UNION ALL
          SELECT 'removed', g.removed_at, rb.display_name, g.removed_by, NULL,
-                g.permission, a.display_name, g.group_name, g.label, g.party_id,
+                g.permission, a.display_name, g.group_name, g.email_domain, g.label, g.party_id,
                 NULL::jsonb, g.id::text
            FROM permission_grants g
            LEFT JOIN contributors a ON a.id = g.account_id
@@ -937,7 +1027,7 @@ export async function permissionLog(
           WHERE g.removed_at IS NOT NULL
          UNION ALL
          SELECT e.action, e.created_at, actor.display_name, e.actor_id, NULL,
-                NULL, NULL, NULL, NULL, NULL,
+                NULL, NULL, NULL, NULL, NULL, NULL,
                 e.detail, e.id::text
            FROM administrative_events e
            LEFT JOIN contributors actor ON actor.id = e.actor_id
@@ -1051,6 +1141,7 @@ export async function permissionLog(
         if (r.permission) entry.permission = r.permission;
         if (r.account_name !== null) entry.account = r.account_name;
         if (r.group_name !== null) entry.group = r.group_name;
+        if (r.email_domain !== null) entry.email_domain = r.email_domain;
         if (r.label !== null) entry.label = labelName(r.label);
         if (r.party_id !== null) entry.party = partyName(r.party_id);
         return entry;

@@ -27,7 +27,7 @@ import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import type { Provider } from "next-auth/providers";
 import { provisionUser } from "./lib/account-api";
-import { groupsFromClaims, membersOnly, signInValidSeconds } from "./lib/members";
+import { groupsFromClaims, membersOnly, signInValidSeconds, verifiedEmailDomain } from "./lib/members";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -153,6 +153,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             // who has left every group is recorded as in none.
             ...(account.provider === "oidc"
               ? { groups: groupsFromClaims(profile as Record<string, unknown> | undefined) }
+              : {}),
+            // The email domain the provider vouched for, or null: a grant to
+            // an email domain is matched against it (lib/members.ts). Sent
+            // on a members-only deployment alone, where such a grant exists.
+            ...(membersOnly()
+              ? { emailDomain: verifiedEmailDomain(account.provider, profile as Record<string, unknown> | undefined) }
               : {}),
           });
           if (guestExternalId) await forgetGuest();

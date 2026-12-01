@@ -36,6 +36,8 @@ export interface PreflightReport {
 export interface Holders {
   accounts: number;
   groups: number;
+  /** Absent from an API that predates domain grants. */
+  email_domains?: number;
 }
 
 export interface PermissionHolders extends Holders {
@@ -222,6 +224,8 @@ export interface GrantView {
   permission: string;
   account: { id: string; display_name: string; external_id: string | null; email: string | null } | null;
   group: string | null;
+  /** Absent from an API that predates domain grants. */
+  email_domain?: string | null;
   label: string | null;
   party: { id: string; name: string } | null;
   granted_by: { id: string; display_name: string } | null;
@@ -238,6 +242,8 @@ export interface AccountView {
   email: string | null;
   last_active_at: string;
   groups: Array<{ name: string; asserted_at: string; current: boolean }>;
+  /** The verified email domain the latest sign-in carried. Absent from an API that predates domain grants. */
+  email_domain?: { name: string; asserted_at: string; current: boolean } | null;
   grants: Array<{ id: string; permission: string; label: string | null; party_id: string | null }>;
 }
 
@@ -256,6 +262,7 @@ export interface LogEntry {
   permission?: string;
   account?: string;
   group?: string;
+  email_domain?: string;
   label?: string | Withheld;
   reads?: string | Withheld;
   /** For labels_split: the label that took what the organization released outside (`label` took the members' own). */
@@ -331,7 +338,7 @@ export async function fetchAccounts(externalId: string): Promise<AccountView[]> 
 
 export function grantPermission(
   externalId: string,
-  body: { permission: string; account_id?: string; group?: string; label?: string; party_id?: string }
+  body: { permission: string; account_id?: string; group?: string; email_domain?: string; label?: string; party_id?: string }
 ): Promise<{ grant: GrantView }> {
   return accountFetch("/permissions/grants", { method: "POST", actingUser: externalId, body });
 }

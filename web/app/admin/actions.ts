@@ -59,11 +59,19 @@ export async function grantAction(_previous: FormState, form: FormData): Promise
   const permission = text(form, "permission");
   const accountId = text(form, "account_id");
   const group = text(form, "group");
+  const emailDomain = text(form, "email_domain");
   const label = text(form, "label");
   const partyId = text(form, "party_id");
   if (!permission) return { error: "Choose a permission." };
-  if (Boolean(accountId) === Boolean(group)) {
-    return { error: "Choose a person or name a group: one of the two, not both." };
+  if ([accountId, group, emailDomain].filter(Boolean).length !== 1) {
+    return { error: "Choose a person, or name a group or an email domain: one of them." };
+  }
+  // Granting the permission to administer to everyone at a domain is a
+  // large act: the form asks for it to be confirmed, and so does this.
+  if (emailDomain && permission === "administer" && text(form, "confirm_domain_administer") !== "yes") {
+    return {
+      error: `Granting the permission to administer to an email domain makes everyone who signs in with a verified address at ${emailDomain} an administrator. Tick the box to confirm.`,
+    };
   }
   if ((permission === "read" || permission === "read_sources") && !label) {
     return { error: "This permission is granted at one label. Choose the label." };
@@ -74,7 +82,7 @@ export async function grantAction(_previous: FormState, form: FormData): Promise
   try {
     await grantPermission(user, {
       permission,
-      ...(accountId ? { account_id: accountId } : { group }),
+      ...(accountId ? { account_id: accountId } : group ? { group } : { email_domain: emailDomain }),
       ...(permission === "read" || permission === "read_sources" ? { label } : {}),
       ...(permission === "consent" ? { party_id: partyId } : {}),
     });

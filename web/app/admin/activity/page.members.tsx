@@ -335,6 +335,12 @@ function Grant({ entry }: { entry: LogEntry }) {
 function To({ entry }: { entry: LogEntry }) {
   if (entry.account) return <span className="w-chip">{entry.account}</span>;
   if (entry.group) return <span className="w-chip w-mono" title="A group your identity provider names">{entry.group}</span>;
+  if (entry.email_domain)
+    return (
+      <span className="w-chip w-mono" title="Everyone who signs in with a verified address at this domain">
+        @{entry.email_domain}
+      </span>
+    );
   return <span className="w-faint">an account</span>;
 }
 
