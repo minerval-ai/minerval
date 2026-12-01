@@ -1307,6 +1307,8 @@ export interface SearchResultItem {
   checked: CheckKind | null;
   // Topic tags (#272); empty when the API omits them.
   tags?: TagRef[];
+  // The label the node is filed at; absent from an API older than the field.
+  label?: string;
   // What stands where a claim's status would: a question's standing, a
   // quantity's estimate and unit. Present only on that kind.
   // An artifact's fidelity (constitution §7b): a list's to its criteria, a safety case's to what it draws on.
@@ -1424,6 +1426,8 @@ export interface ClaimFilters {
   tag?: string;
   // Only nodes of this kind: claims, quantities or questions (API: kind).
   kind?: NodeKind;
+  // Only nodes filed at this label (API: at_label).
+  atLabel?: string;
 }
 
 // --- claim event history (#175) ----------------------------------------------

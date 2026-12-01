@@ -115,6 +115,9 @@ export async function listClaims(opts: {
   tagId?: string;
   // Only nodes of this kind: claims, quantities or questions.
   kind?: NodeKind;
+  // Only nodes filed at this label. The reader's clearance still decides
+  // what is read: a label they do not read matches nothing.
+  atLabel?: string;
 }) {
   const db = getDb();
 
@@ -135,6 +138,7 @@ export async function listClaims(opts: {
   if (opts.withPrizes) filters.push(isNotNull(bounties.id));
   if (opts.claimType) filters.push(eq(claims.claimType, opts.claimType));
   if (opts.kind) filters.push(eq(claims.kind, opts.kind));
+  if (opts.atLabel) filters.push(eq(claims.sensitivityLabel, opts.atLabel));
   if (opts.tagId) {
     filters.push(
       // The same slug held at two layers is two tag rows (layer-service.ts): a node tagged under either carries the tag.
@@ -164,6 +168,7 @@ export async function listClaims(opts: {
       text: claims.text,
       claim_type: claims.claimType,
       state: claims.state,
+      label: claims.sensitivityLabel,
       importance: sql<number>`${sql.raw(importanceSql("claims"))}`.as("importance"),
       updated_at: claims.updatedAt,
       standing: questionAssessmentsInForce.standing,

@@ -238,7 +238,7 @@ from `src/services/claim-view-service.ts` and `get_argument` from
 The definitions differ only in a description suffix: a caller is told the
 read is free, an agent which signals allocation turns on.
 
-- **`search_claims`** `{query, limit?, kind?, tag?, assessed?,
+- **`search_claims`** `{query, limit?, kind?, at_label?, tag?, assessed?,
   min_importance?, claim_type?, with_prizes?}` — hybrid vector + keyword
   search over canonical claims, quantities and questions (all three live in
   `claims`). Each result carries its `kind`, importance, `contestation`,
