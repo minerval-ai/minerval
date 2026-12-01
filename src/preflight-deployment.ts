@@ -61,6 +61,8 @@ export interface PathFacts {
 export interface DeploymentTables {
   /** Standing or single releases to readers outside that have not ended. */
   releasesOutside: number;
+  /** Whether the deployment has made its own signing key (publish_signing_key), for where the machine sets none. */
+  madeSigningKey?: boolean;
   /** Whether a party is marked as the organization itself. */
   ownOrganization: boolean;
   /** Live grants of the permission PUBLIC_ACTS_BY names, to accounts and groups. */
@@ -103,7 +105,7 @@ export interface DeploymentFacts {
    * "Connecting"): its state, address, organization and grants. Absent or
    * null where it has none.
    */
-  connection?: { state: string; apiUrl: string; organizationName: string | null; grants: string[] } | null;
+  connection?: { state: string; apiUrl: string; organizationName: string | null; grants: string[]; hosting?: string | null } | null;
 }
 
 export interface DeploymentCheckFacts {
@@ -153,34 +155,41 @@ function checkPublishing(facts: DeploymentCheckFacts): DeploymentOutcome {
   const { config } = facts;
   const tables = facts.deployment.tables;
   const key = config.publishSigningKey.trim();
-  const hosting = config.deploymentHosting;
+  const made = tables?.madeSigningKey === true;
+  const connection = facts.deployment.connection;
+  // Where it runs: the operator's setting, or the answer given in the app when it was connected to minerval.ai.
+  const hosting = config.minervalHostingToken ? "minerval" : config.deploymentHosting || connection?.hosting || "";
+  const publishes = connection?.state === "connected" && connection.grants.includes("publish");
   const shown = tables?.releasesOutside ?? 0;
   if (!(config.publishedPageMaxBytes > 0)) {
     return fail(`PUBLISHED_PAGE_MAX_BYTES is ${config.publishedPageMaxBytes}; it is the largest package built or admitted, in bytes, and must be above zero.`);
   }
-  if (!key && !hosting && shown === 0) {
+  if (!key && !made && !hosting && !publishes && shown === 0) {
     if (!tables) return fail(tablesUnread(facts));
     return notApplicable("No page is released outside this deployment and no signing key or hosting is set, so nothing is signed.");
   }
-  if (!key) {
-    return fail(
-      (shown > 0
-        ? `${plural(shown, "release")} to readers outside ${shown === 1 ? "is" : "are"} open`
-        : `deployment_hosting is "${hosting}"`) +
-        " and PUBLISH_SIGNING_KEY is not set, so no package of a released page can be built. Set it in the environment: " +
-        "an Ed25519 private key in PEM form. It is a secret and is not kept in the config file."
-    );
+  if (!key && !made) {
+    if (!tables) return fail(tablesUnread(facts));
+    const makes =
+      "The deployment makes its own signing key when an administrator registers it as a publisher on the public graph, on the Public graph page; " +
+      "whoever runs the machine can instead set PUBLISH_SIGNING_KEY, an Ed25519 private key in PEM form, which is then the one.";
+    if (shown > 0) {
+      return fail(`${plural(shown, "release")} to readers outside ${shown === 1 ? "is" : "are"} open and this deployment has no signing key, so no package of a released page can be built. ${makes}`);
+    }
+    return toDo(`This deployment has no signing key yet, so it cannot publish a page outside. ${makes}`);
   }
-  if (!isEd25519PrivateKey(key)) {
+  if (key && !isEd25519PrivateKey(key)) {
     return fail("PUBLISH_SIGNING_KEY is set but is not an Ed25519 private key in PEM form, so no package can be signed with it.");
   }
+  const whose = key ? "the Ed25519 key the machine sets (PUBLISH_SIGNING_KEY)" : "the Ed25519 key the deployment made for itself";
   if (!hosting) {
     return fail(
-      `PUBLISH_SIGNING_KEY is set and publishing.hosting (DEPLOYMENT_HOSTING) is not, so no package is built: every package states where the deployment runs. Set it to ${HOSTINGS}.`
+      `Packages would be signed with ${whose}, but nothing says where the deployment runs, so no package is built: every package states it. ` +
+        `An administrator answers it when connecting to minerval.ai; else set publishing.hosting (DEPLOYMENT_HOSTING) to ${HOSTINGS}.`
     );
   }
   return pass(
-    `Packages of released pages are signed with the deployment's Ed25519 key and state that it runs on ${hosting.replace(/_/g, " ")}.` +
+    `Packages of released pages are signed with ${whose} and state that it runs on ${hosting.replace(/_/g, " ")}.` +
       (shown > 0 ? ` ${plural(shown, "release")} to readers outside ${shown === 1 ? "is" : "are"} open.` : "")
   );
 }
@@ -676,13 +685,15 @@ async function readDeploymentTables(config: Config): Promise<DeploymentTables> {
     role: string;
     superuser: boolean;
     file_sets: number;
+    made_signing_key: boolean;
   }>(
     `SELECT (SELECT count(*) FROM releases WHERE to_outside AND ended_at IS NULL)::int AS releases_outside,
             EXISTS (SELECT 1 FROM parties WHERE is_own_organization) AS own_organization,
             (SELECT count(*) FROM permission_grants WHERE permission = $1 AND removed_at IS NULL)::int AS holders,
             current_user::text AS role,
             COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname = current_user), false) AS superuser,
-            (SELECT count(*) FROM file_sets WHERE enabled)::int AS file_sets`,
+            (SELECT count(*) FROM file_sets WHERE enabled)::int AS file_sets,
+            EXISTS (SELECT 1 FROM publish_signing_key) AS made_signing_key`,
     [config.publicActsBy]
   );
   const labelRows = await rawQuery<{ label: string; material: boolean; held: boolean; general: boolean }>(
@@ -730,6 +741,7 @@ async function readDeploymentTables(config: Config): Promise<DeploymentTables> {
   const order = (a: { label: string }, b: { label: string }) => byLayerThenName(a.label, b.label);
   return {
     releasesOutside: one?.releases_outside ?? 0,
+    madeSigningKey: one?.made_signing_key === true,
     ownOrganization: one?.own_organization === true,
     publicActsHolders: one?.holders ?? 0,
     owner: { role: one?.role ?? "", superuser: one?.superuser === true },
@@ -780,7 +792,7 @@ export async function gatherDeploymentFacts(
     credentialKeyProblem: credentialKeys().problem,
     connection: reachable
       ? await readConnection()
-          .then((c) => (c ? { state: c.state, apiUrl: c.apiUrl, organizationName: c.organizationName, grants: c.grants } : null))
+          .then((c) => (c ? { state: c.state, apiUrl: c.apiUrl, organizationName: c.organizationName, grants: c.grants, hosting: c.hosting } : null))
           .catch(() => null)
       : null,
   };

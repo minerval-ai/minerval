@@ -340,7 +340,9 @@ presses "Connect to minerval.ai" (below). That is its **connection key**.
   carries no label, is not in the mirror, and no route or tool reads it.
   It is not in `.env`. It is in the database's backups, as everything the
   deployment holds is.
-- It is not `PUBLISH_SIGNING_KEY`. That key signs a chain of packages, and
+- It is not the publishing key (`PUBLISH_SIGNING_KEY`, or the one the
+  deployment makes where that is unset, [published-pages.md](published-pages.md),
+  "The key"). That key signs a chain of packages, and
   a new one cannot continue the chain ([self-hosting.md](self-hosting.md),
   "No backups"), so it must almost never change. A connection key should
   change whenever there is any doubt about it, and doing so should cost

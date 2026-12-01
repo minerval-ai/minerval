@@ -326,9 +326,9 @@ export default function Page() {
         <li>
           <strong>Register once</strong>
           <p>
-            On the public graph&rsquo;s <b>Overview</b> (<code>/admin/outside</code>), an administrator presses <b>Register key</b>,
-            and may add a sentence on the organisation&rsquo;s interest in what it publishes. That makes the organisation&rsquo;s public
-            account the publisher of what the deployment signs.
+            On the public graph&rsquo;s <b>Overview</b> (<code>/admin/outside</code>), an administrator presses <b>Make and register key</b>,
+            and may add a sentence on the organisation&rsquo;s interest in what it publishes. The deployment makes its own signing key,
+            which nobody reads or changes from the app, and the organisation&rsquo;s public account becomes the publisher of what it signs.
           </p>
         </li>
         <li>

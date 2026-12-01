@@ -82,17 +82,30 @@ describe("publishing and the public graph", () => {
   });
 
   it("fails an open release outside with no key, a key that is not Ed25519, and a key with no hosting, and never prints the key", () => {
-    expect(run("publishing", facts({ tables: { releasesOutside: 2 } })).message).toMatch(/2 releases to readers outside are open and PUBLISH_SIGNING_KEY is not set/);
+    expect(run("publishing", facts({ tables: { releasesOutside: 2 } })).message).toMatch(/2 releases to readers outside are open and this deployment has no signing key/);
     const rsa = run("publishing", facts({ config: config({ publishSigningKey: RSA, deploymentHosting: "own_machines" }) }));
     expect(rsa).toMatchObject({ status: "fail" });
     expect(rsa.message).toContain("is not an Ed25519 private key");
     const noHosting = run("publishing", facts({ config: config({ publishSigningKey: ED25519 }) }));
-    expect(noHosting.message).toContain("Set it to own_machines, minerval or third_party.");
+    expect(noHosting.message).toContain("to own_machines, minerval or third_party.");
     const ok = run("publishing", facts({ config: config({ publishSigningKey: ED25519, deploymentHosting: "third_party" }) }));
     expect(ok).toMatchObject({ status: "pass" });
     for (const out of [rsa, noHosting, ok]) expect(out.message).not.toContain("PRIVATE KEY");
     expect(isEd25519PrivateKey(ED25519)).toBe(true);
     expect(isEd25519PrivateKey("not a key")).toBe(false);
+  });
+
+  it("asks for a key where the deployment is connected to publish and has none, and passes the key it made with the hosting given when connecting", () => {
+    const connected = { state: "connected", apiUrl: "https://api.example", organizationName: "Org", grants: ["publish"], hosting: "own_machines" };
+    const none = run("publishing", facts({ deployment: { connection: connected } }));
+    expect(none.status).toBe("to_do");
+    expect(none.message).toContain("registers it as a publisher");
+    const made = run("publishing", facts({ tables: { madeSigningKey: true }, deployment: { connection: connected } }));
+    expect(made).toMatchObject({ status: "pass" });
+    expect(made.message).toContain("the deployment made for itself");
+    expect(made.message).toContain("own machines");
+    const madeNoHosting = run("publishing", facts({ tables: { madeSigningKey: true } }));
+    expect(madeNoHosting.status).toBe("fail");
   });
 
   it("wants a connection, an https address where one is set, and passes a signing key with no address as carried by file", () => {

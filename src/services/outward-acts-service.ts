@@ -534,7 +534,7 @@ export const FUND_NODE_TOLD =
 /** The organization's account on the public graph: its balance of public owls, its public mandates, and its registration as a publisher. Reads its own account only. */
 export async function publicAccount(): Promise<Record<string, unknown>> {
   const who = `Holders of ${publicActsPermission()} may act on the public graph in the organization's name.`;
-  const key = signingKeyId();
+  const key = await signingKeyId();
   let graph;
   try {
     graph = await publicGraph();
@@ -618,7 +618,8 @@ const REGISTRATION_WORDS = {
     "A key is registered to the organization's account on the public graph, but not the one this deployment signs with now, so the public graph will not take a page it signs. An administrator registers the current key.",
   none:
     "No key of this deployment's is registered on the public graph, so the public graph will not take a page it signs. An administrator registers it (POST /outbound/registration/send).",
-  unknown: "This deployment has no signing key (PUBLISH_SIGNING_KEY), so it signs nothing.",
+  unknown:
+    "This deployment has no signing key yet, so it signs nothing. It makes one when an administrator registers it as a publisher on the public graph (POST /outbound/registration/send).",
 } as const;
 
 /**
@@ -888,6 +889,9 @@ export async function registerPublisherOutside(input: { declaredInterest?: strin
   }
   let statement;
   try {
+    // Where the machine sets no key, the deployment makes its own now, the first time it is registered.
+    const { signingKeyMadeIfNone } = await import("./publish-signing-key.js");
+    await signingKeyMadeIfNone(input.actor.id);
     // Over the connection, the statement names this deployment, as the public graph checks.
     const { liveConnection } = await import("./public-graph-client.js");
     statement = await signedRegistration(account, (await liveConnection())?.deploymentId ?? null);

@@ -130,6 +130,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "The one row of public_graph_connection: the key made here and what minerval.ai said of it. Nothing that carries a label.",
     ],
   ],
+  "src/services/publish-signing-key.ts": [
+    [
+      "The deployment's own signing key is the owner's alone; it is made once when an administrator registers the deployment as a publisher, and read to sign what is released outside.",
+      "The one row of publish_signing_key: the key made here. Nothing that carries a label.",
+    ],
+  ],
   "src/services/organization-service.ts": [
     [
       "Organizations say who acts for an account, so their rows are written on the owner's connection, as API keys are. The caller has been checked against the organization's members.",
