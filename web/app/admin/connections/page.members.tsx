@@ -26,7 +26,9 @@ export const metadata: Metadata = { title: "Connections · Minerval" };
 export const dynamic = "force-dynamic";
 
 // The organisation's own systems the deployment is connected to, so that
-// agents read its data where it lives (docs/connections.md). The API's
+// agents read its data where it lives (docs/connections.md). It is the
+// opposite direction from connecting a person's own agent to Minerval, which
+// /docs/connect covers, and a line under the notice says so. The API's
 // notice on what a connection is sits behind the one-line notice's Tip,
 // and a connection is added from the drawer (`?drawer=add`).
 
@@ -79,6 +81,9 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
       <div className="w-row w-small" style={{ color: "var(--w-soft)", flexWrap: "nowrap" }}>
         <Tip>{notice}</Tip>
         <span>A connection reads unless you grant one of its tools to write. Agents get only the tools you pick; give each connection the narrowest credential that allows them.</span>
+      </div>
+      <div className="w-small" style={{ color: "var(--w-soft)" }}>
+        These connect Minerval&apos;s agents to your systems. To connect your own agent or Claude to Minerval, see <Link href="/docs/connect">Connect an agent</Link>.
       </div>
 
       {connections.length > 0 && (

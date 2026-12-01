@@ -1,5 +1,6 @@
 import "server-only";
 import { membersOnly } from "./members";
+import { PUBLIC_API_BASE } from "./public-api";
 
 // The address an agent connects to over MCP, as the pages that tell people
 // how to connect show it (/docs/connect, the home page's MCP tab).
@@ -17,7 +18,7 @@ import { membersOnly } from "./members";
 // That is the mistake this is here to prevent: an administrator pastes the
 // address they sign in at into Claude.ai, and the connector cannot register.
 
-export const PUBLIC_API_BASE = "https://api.claimgraph.io";
+export { PUBLIC_API_BASE };
 
 export interface McpAddress {
   /** The API's public address, without a trailing slash; null when it could not be read. */

@@ -66,7 +66,7 @@ import {
 import { membersOnly, type Standing } from "../../permissions.js";
 import type { DeploymentGrant, MemberPermission } from "../../db/schema.js";
 import { deploymentNeeds, memberMayCall } from "../organization-routes.js";
-import { deploymentByKey, logDeploymentRequest, recordNonce } from "../../services/deployment-service.js";
+import { deploymentByKey, deploymentStanding, liveDeploymentById, logDeploymentRequest, recordNonce } from "../../services/deployment-service.js";
 import {
   EMPTY_BODY_HASH,
   SIGNATURE_FAULT_WORDS,
@@ -151,6 +151,13 @@ export interface RequestAuth {
     permissions: MemberPermission[];
     /** What is left of the person's allowance on spend there, where an admin set one. */
     allowanceLeftMicroUsd?: number;
+    /**
+     * Set where the conversation is held by one of the organization's
+     * connected deployments, for a person there (docs/outward-acts.md,
+     * "Asking the public Assistant"): the role and permissions are the
+     * deployment's grants, and there is no person on this graph beside it.
+     */
+    viaDeployment?: true;
   };
   /**
    * Set for a request signed by a connected deployment's key
@@ -379,6 +386,27 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
               error:
                 check.code === "PERMISSION_NOT_HELD"
                   ? `Acting as this organization, ${check.reason.charAt(0).toLowerCase()}${check.reason.slice(1)} An admin of it grants that on its Members tab.`
+                  : check.reason,
+              code: check.code,
+              ...("permission" in check && check.permission ? { permission: check.permission } : {}),
+            });
+          }
+        }
+        // A tool call in a conversation a connected deployment holds for its
+        // organization is checked against that deployment's grants as they are
+        // now, as a member's are against theirs: a grant an admin withdrew
+        // since the turn began is refused here.
+        if (!dispatched.actingMember && dispatched.deployment && dispatched.userId) {
+          const live = await liveDeploymentById(dispatched.deployment.id);
+          const check =
+            live && live.organization_id === dispatched.userId
+              ? memberMayCall(routeKeyOf(request), request.method, deploymentStanding(live.grants))
+              : ({ ok: false, code: "NOT_A_MEMBER", reason: "The deployment this conversation is held by is no longer connected to the organization." } as const);
+          if (!check.ok) {
+            return reply.code(403).send({
+              error:
+                check.code === "PERMISSION_NOT_HELD"
+                  ? `The deployment holding this conversation for the organization does not hold this: ${check.reason} An admin of the organization grants it on its Deployments tab.`
                   : check.reason,
               code: check.code,
               ...("permission" in check && check.permission ? { permission: check.permission } : {}),

@@ -31,6 +31,8 @@ import {
 } from "../../mcp/route-tools.js";
 import { NATIVE_TOOL_PERMISSIONS } from "../../server/organization-routes.js";
 import { actingStandingOf } from "../../services/organization-service.js";
+import { deploymentStanding, liveDeploymentById } from "../../services/deployment-service.js";
+import { allowanceLeftOfGrant, spendGrantOf } from "../../services/organization-spending.js";
 import type { MemberPermission } from "../../db/schema.js";
 import { REQUEST_LABELS } from "../../server/request-labels.js";
 import { decideRequestLabel } from "../../server/plugins/request-label.js";
@@ -401,6 +403,8 @@ export interface AccountTools {
     role: "admin" | "member";
     permissions: MemberPermission[];
     allowanceLeftMicroUsd?: number;
+    /** Held by one of the organization's connected deployments, for a person there. */
+    viaDeployment?: true;
     withheld: Array<{ tool: string; permission: MemberPermission | null; reason: string }>;
   };
   /**
@@ -459,10 +463,39 @@ export interface AssistantActingFor {
  * there: such a conversation cannot run.
  */
 export async function assistantAuthFor(
-  user: { id: string; externalId: string | null; actingFor?: AssistantActingFor | null },
+  user: {
+    id: string;
+    externalId: string | null;
+    actingFor?: AssistantActingFor | null;
+    deployment?: { id: string } | null;
+  },
   label?: string
 ): Promise<RequestAuth | null> {
   if (!user.actingFor) return assistantAuth(user, label);
+  // A conversation one of the organization's connected deployments holds for
+  // a person there (docs/outward-acts.md, "Asking the public Assistant"): its
+  // account is the organization's own, and it runs as the deployment that
+  // holds it, with that deployment's grants as they are now. It runs only
+  // from a request that deployment signed, which says which one it is.
+  if (user.actingFor.id === user.id) {
+    if (!user.deployment) return null;
+    const live = await liveDeploymentById(user.deployment.id);
+    if (!live || live.organization_id !== user.id) return null;
+    const standing = deploymentStanding(live.grants);
+    if (standing.permissions.length === 0) return null;
+    const grantId = await spendGrantOf(user.id, { deploymentId: live.id });
+    const left = grantId ? await allowanceLeftOfGrant(grantId) : null;
+    return {
+      ...assistantAuth({ id: user.actingFor.id, externalId: user.actingFor.externalId }, label),
+      deployment: { id: live.id, grants: live.grants },
+      actingStanding: {
+        organizationName: live.organization_name,
+        ...standing,
+        ...(left !== null ? { allowanceLeftMicroUsd: left } : {}),
+        viaDeployment: true,
+      },
+    };
+  }
   const standing = await actingStandingOf(user.actingFor.id, user.id);
   if (!standing || (standing.role !== "admin" && standing.permissions.length === 0)) return null;
   return {

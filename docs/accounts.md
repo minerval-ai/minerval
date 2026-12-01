@@ -1385,7 +1385,10 @@ conversation's either way.
 (`web/app/ask/layout.tsx`): a sidebar of the user's conversations, pages
 and mandates, the conversation with its composer pinned at the bottom, and
 a right-hand panel that shows a cited node while its citation is pointed
-at, or a saved page opened from the conversation.
+at, or a saved page opened from the conversation. On a private deployment
+connected to minerval.ai, a new conversation may be held with the public
+graph's own Assistant instead, as the organization (`/ask/public/:id`;
+docs/outward-acts.md, "Asking the public Assistant").
 
 **Privacy.** A conversation is private to its user, and is where they
 weigh what they would not publish before anything reaches the graph. Its

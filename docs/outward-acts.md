@@ -43,8 +43,9 @@ Four things hold for every part.
   being worked on ([mirror.md](mirror.md)). The feed gained the public
   contribution record and requests for everyone who mirrors. Its other
   reads of the public graph are of the organization's own account: its
-  balance, its mandates, its conversations with the public Grantmaker, its
-  record as a publisher, and the reports it filed. A person who chooses to
+  balance, its mandates, its conversations with the public Grantmaker and
+  with the public Assistant, its record as a publisher, and the reports it
+  filed. A person who chooses to
   say something outside, from a signed-in session, is not this: that is an
   outward act, and shows what they chose to show.
 
@@ -66,6 +67,7 @@ decided there, by its settings and, where they say so, by holders of
 | Pass on a public request, or put it back (says nothing outside) | `direct` | no | yes |
 | Offer to the gate to outside that the graph is taking a request up, or decline it | `PUBLIC_ACTS_BY` | session or card | yes |
 | Open a public mandate; write to the public Grantmaker | `PUBLIC_ACTS_BY` | session | no: the words are a person's |
+| Ask the public Assistant; write to it, press its cards, stop its reply | `PUBLIC_ACTS_BY` | session | no: the words and the choices are a person's |
 | Fund a drafted public mandate; add public owls to one; fund a mirrored node; ask a public mandate about a node | `PUBLIC_ACTS_BY` | session or card | yes |
 | Register the deployment's signing key to the organization's account there | `administer` | session | no: it decides who speaks for the deployment |
 | Name the mandate that keeps public versions current; set the gate to outside | `administer` (a party's own setting: `consent` for it) | any credential | yes |
@@ -232,6 +234,70 @@ convert, so paying for public work is made easy from inside.
   a node are calls to the public graph's ordinary routes, and are tools
   that wait for the user.
 
+## 3a. Asking the public Assistant
+
+A member who may act on the public graph can ask its own Assistant, as the
+organization (#1241). The organization pays for it from its public owls.
+The Assistant here reads this deployment's graph and the mirror. The one
+there reads the public graph as it is now, and can act there in the
+organization's name.
+
+**Where.** On Ask, a new conversation offers "The public graph, as" the
+organization beside the labels, in a group of its own
+(`web/components/inside/StartAtLabel.tsx`). It is not a label: nothing is
+filed here. It is offered where the deployment is connected to minerval.ai
+and the person holds the permission `PUBLIC_ACTS_BY` names. The page learns
+that from `GET /outside/assistant/conversations?read=false`, which answers
+`connected` without reading the public graph. The conversation opens at
+`/ask/public/:id`. Every reply there is read from minerval.ai, links in it
+go to the public graph's own pages, and a card the public Assistant holds
+is pressed there. The Ask sidebar lists the organization's conversations
+under "On the public graph", and the Overview (`/admin/outside`) lists them
+under "Asked of the public Assistant", with who opened each from here.
+
+**What crosses.** Only what the person types, sent as written, from a
+signed-in session: `POST /outside/assistant/conversations` (with an optional
+`model`), then `.../:id/messages`. Nothing filed at a label goes with it.
+Pressing a card (`.../:id/held/:action_id`, `run` or `decline`) and stopping
+a reply (`.../:id/stop`) also take a session. Each of the four is a row in
+`outward_acts` (`open_public_assistant`, `public_assistant_message`,
+`public_assistant_press`, `public_assistant_stop`), with the person's name
+sent where the administrators chose to send it, like every act here. A
+press's row also notes the card it was for (its tool, kind and input, as
+the public graph showed it), which is not sent. None of the four is a tool.
+An agent here writing to the public Assistant, pressing its cards or
+stopping it would be an agent's words and choices leaving without redaction
+or consent. The reads are tools: `list_public_assistant_conversations` and
+`get_public_assistant_conversation`.
+
+**The deployment's own Assistant** is told about it in its deployment note
+(`src/llm/deployment-note.ts`). When a question is better answered or acted
+on in the public graph as it is now, it may say so and give the link to Ask.
+It may also read these conversations. It does not write to them, draft for
+them, or press their cards.
+
+**On the public graph** the conversation is the organization's own:
+`assistant_conversations.user_id` and `acting_for` are both the
+organization's account, and there is no person there beside it. The
+deployment signs each request with its key (docs/organizations.md, "Signed
+requests"). Starting or continuing one needs the deployment's `spend` grant;
+reading, listing, stopping and pressing need any live grant
+(`src/server/organization-routes.ts`). The Assistant's own calls in it run as
+that deployment (`assistantAuthFor` in `src/llm/tools/assistant-tools.ts`).
+Its permissions are those of the deployment's grants that a member can hold
+(`spend`, `speak`, `propose`, `take_up`), and every call is checked against
+them as they are when it is made. An admin who withdraws a grant, or retires
+the deployment, stops the next call (`src/server/plugins/auth.ts`). Its spend
+counts against the allowance an admin set on the deployment's `spend` grant,
+as anything the deployment spends does. The Assistant is told how much of
+that allowance is left. It is also told that its user is a person in the
+organization's private deployment with no account on the public graph, that
+it cannot see what is inside, and not to send them to minerval.ai for what
+they can do from their deployment (`deploymentHeldNote` in
+`src/llm/permissions-note.ts`). A deployment presses every card: an `allow`
+sent with a press is ignored, and `PUT /assistant/allowance` is a person's
+own and not a deployment's route.
+
 ## 4. Keeping the public version current
 
 When a version of a mirrored node changes at a label here, the deployment
@@ -298,6 +364,7 @@ Steward reads them with the page.
 | `POST /requests/:request_id/take-up`, `.../take-up/decline` | Say that the account is taking a request up; say that it will not do the work |
 | `POST /mandates/:id/raise` | A funder asks its mandate for a fresh assessment of a node |
 | `POST /reports`, `GET /reports/mine/:id` | File a report over REST, optionally private; read what became of one's own |
+| `/assistant/conversations` from a connected deployment | Open, continue, read, list, stop and press in a conversation with the Assistant that is the organization's own, held for a person in the deployment ("Asking the public Assistant", above) |
 | `record` on `GET /publishers/:account_id`; `said_back` on a published page; `taken_up` on a request | Reads |
 
 The mirror's feed carries three more tables (`feed_contributions`,

@@ -79,7 +79,13 @@ clients connect from their provider's servers. The web app's Connect an
 agent page (`/docs/connect`) reads the address from the API's discovery
 document and shows it, with what to set when it would not work, and the
 preflight check `mcp_address` fails on an address only the deployment's
-own network reaches.
+own network reaches. Every page under `/docs` shows its examples against
+that address (`web/components/docs/ApiBase.tsx`), and the overview, Connect
+an agent and REST API pages say which graph their addresses reach: on the
+public graph, that a private deployment has its own; on a private one, that
+public Minerval is a separate graph with separate accounts. Connect an agent
+also says that the Connections page is the other direction, Minerval's
+agents reaching the organization's systems.
 
 Where a members-only deployment holds material at more than one label, the
 consent page asks which label the connector works at, among those the person

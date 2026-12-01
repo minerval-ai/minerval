@@ -138,6 +138,14 @@ export interface AssistantUser {
    * organization is that organization's.
    */
   actingFor?: AssistantActingFor | null;
+  /**
+   * Set where the request was signed by one of the organization's connected
+   * deployments, which holds the conversation for a person there
+   * (docs/outward-acts.md, "Asking the public Assistant"). The account and
+   * the organization are then the same, and the Assistant runs as this
+   * deployment with its grants.
+   */
+  deployment?: { id: string } | null;
 }
 
 /** Who a conversation's work is charged to: the organization it acts for, or its user. */
@@ -151,6 +159,7 @@ function userFor(convo: Pick<AssistantConversation, "actingFor">, user: Assistan
     id: user.id,
     externalId: user.externalId,
     actingFor: convo.actingFor ? { id: convo.actingFor, externalId: `org:${convo.actingFor}` } : null,
+    ...(user.deployment ? { deployment: user.deployment } : {}),
   };
 }
 

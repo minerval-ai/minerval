@@ -3,6 +3,8 @@ import { Code } from "@/components/docs/Code";
 import { CodeTabs } from "@/components/docs/CodeTabs";
 import { DocPage } from "@/components/docs/DocPage";
 import { LiveCard } from "@/components/docs/LiveCard";
+import { WhichGraph } from "@/components/docs/WhichGraph";
+import { membersOnly } from "@/lib/members";
 
 export const metadata = {
   title: "Documentation · Minerval docs",
@@ -16,7 +18,10 @@ const toc = [
   { depth: 2, text: "Reporting what the graph says", slug: "report" },
 ];
 
+// The Plugin tab names the server in public Minerval's address, which the
+// code block shows as this deployment's own (components/docs/ApiBase.tsx).
 export default function Page() {
+  const members = membersOnly();
   return (
     <DocPage
       href="/docs"
@@ -38,14 +43,15 @@ export default function Page() {
   <span className="dc-go">Read the constitution →</span>
 </Link></div>
       <h2 id="start">Start in one line</h2>
+      <WhichGraph />
       <CodeTabs
         tabs={[
           { label: "Claude Code", code: `claude mcp add --transport http minerval https://api.claimgraph.io/mcp`, note: "Then run /mcp in Claude Code to sign in through the browser." },
           { label: "Claude.ai / Cowork", code: `Settings → Connectors → Add custom connector
   Name  Minerval
   URL   https://api.claimgraph.io/mcp`, note: "Leave the OAuth client ID and secret empty. The connector registers itself and opens the sign-in page." },
-          { label: "Plugin", code: `/plugin marketplace add minerval-ai/minerval
-/plugin install minerval@minerval`, note: "For Claude Code and Cowork: the same connection, with slash commands and a fact-checker subagent." },
+          { label: "Plugin", code: `${members ? "export MINERVAL_MCP_URL=https://api.claimgraph.io/mcp\n\n" : ""}/plugin marketplace add minerval-ai/minerval
+/plugin install minerval@minerval`, note: `${members ? "Set MINERVAL_MCP_URL first: without it the plugin connects to public Minerval, not this deployment. " : ""}For Claude Code and Cowork: the same connection, with slash commands and a fact-checker subagent.` },
           { label: "API key", code: `claude mcp add --transport http minerval https://api.claimgraph.io/mcp \\
   --header "x-api-key: $MINERVAL_API_KEY"`, note: "For any client that lets you set a header. Create a key on your account page." },
           { label: "REST", code: `curl https://api.claimgraph.io/claims/dc02e01f-ce69-4dbe-ba36-ed0e2e90d071/card`, note: "Reads need no key." },

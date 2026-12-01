@@ -53,7 +53,14 @@ import {
   declineInPublic,
   fundPublicMandate,
   fundPublicNode,
+  openPublicAssistant,
   openPublicMandate,
+  PUBLIC_ASSISTANT_TOLD,
+  pressPublicAssistantCard,
+  publicAssistantConversations,
+  readPublicAssistantConversation,
+  sayToPublicAssistant,
+  stopPublicAssistant,
   outwardLog,
   passOnRequest,
   publicAccount,
@@ -371,6 +378,108 @@ export async function outwardRoutes(app: FastifyInstance): Promise<void> {
     },
     preHandler: [app.authenticate, app.requireUser, requirePermission(acts)],
     handler: async (request, reply) => tried(reply, () => readPublicConversation(request.params.conversation_id)),
+  });
+
+  // ---- the public graph's Assistant, asked as the organization (docs/outward-acts.md, "Asking the public Assistant") ----
+
+  const CONVERSATION = { type: "object", required: ["conversation_id"], properties: { conversation_id: UUID } } as const;
+  const readers = [app.authenticate, app.requireUser, requirePermission(acts)];
+
+  app.get<{ Querystring: { read?: boolean } }>("/outside/assistant/conversations", {
+    schema: {
+      tags: TAG,
+      summary:
+        "The organization's conversations with the public graph's Assistant, newest first, as the public graph lists them, with who opened each from here",
+      description:
+        "Read from the organization's own account on the public graph, so it lists the conversations any of the organization's deployments holds " +
+        "there. Who opened each is this deployment's log of acts (opened_from_here, opened_by). `models` are the models a new one may run on, and " +
+        "`balance_micro_usd` the organization's public balance. With read=false, the public graph is not read: the answer says only whether " +
+        "this deployment is connected, so that one can be opened from here (`connected`). " +
+        PUBLIC_ASSISTANT_TOLD,
+      querystring: { type: "object", properties: { read: { type: "boolean", default: true } } },
+    },
+    preHandler: readers,
+    handler: async (request, reply) => tried(reply, () => publicAssistantConversations({ read: request.query.read !== false })),
+  });
+
+  app.get<{ Params: { conversation_id: string } }>("/outside/assistant/conversations/:conversation_id", {
+    schema: {
+      tags: TAG,
+      summary: "One of the organization's conversations with the public graph's Assistant, as the public graph serves it: its messages, its held cards and its turn",
+      description: "What it returns was written on the public graph. Read it again until `conversation.turn.state` is not \"replying\".",
+      params: CONVERSATION,
+    },
+    preHandler: readers,
+    handler: async (request, reply) => tried(reply, () => readPublicAssistantConversation(request.params.conversation_id)),
+  });
+
+  app.post<{ Body: { message: string; model?: string } }>("/outside/assistant/conversations", {
+    schema: {
+      tags: TAG,
+      summary: "Open a conversation with the public graph's Assistant as the organization, in your own words (from a signed-in session)",
+      description: PUBLIC_ASSISTANT_TOLD,
+      body: {
+        type: "object",
+        required: ["message"],
+        properties: {
+          message: { type: "string", minLength: 1, maxLength: 20000 },
+          model: { type: "string", maxLength: 100, description: "One of the `models` the list returns; omitted, the public graph's default." },
+        },
+      },
+    },
+    preHandler: inSession(acts),
+    handler: async (request, reply) =>
+      tried(reply, async () => openPublicAssistant({ message: request.body.message, model: request.body.model ?? null, actor: await actorOf(request) }), true),
+  });
+
+  app.post<{ Params: { conversation_id: string }; Body: { message: string } }>("/outside/assistant/conversations/:conversation_id/messages", {
+    schema: {
+      tags: TAG,
+      summary: "Write to the public graph's Assistant in one of the organization's conversations, in your own words (from a signed-in session)",
+      description: "What you write is sent as you wrote it, under the organization's account. Nothing from this deployment is added.",
+      params: CONVERSATION,
+      body: { type: "object", required: ["message"], properties: { message: { type: "string", minLength: 1, maxLength: 20000 } } },
+    },
+    preHandler: inSession(acts),
+    handler: async (request, reply) =>
+      tried(reply, async () => sayToPublicAssistant({ conversationId: request.params.conversation_id, message: request.body.message, actor: await actorOf(request) })),
+  });
+
+  app.post<{ Params: { conversation_id: string; action_id: string }; Body: { decision: "run" | "decline" } }>(
+    "/outside/assistant/conversations/:conversation_id/held/:action_id",
+    {
+      schema: {
+        tags: TAG,
+        summary: "Run or decline a card the public graph's Assistant held: running it is the organization's act on the public graph (from a signed-in session)",
+        description:
+          "The act runs on the public graph as the organization, with the grants its admins gave this deployment there; one this deployment does " +
+          "not hold is refused there and the card says so. Each press is on the log of acts with the card it was for. Nothing runs there without a " +
+          "press: a kind of act is never let run without asking.",
+        params: { type: "object", required: ["conversation_id", "action_id"], properties: { conversation_id: UUID, action_id: UUID } },
+        body: { type: "object", required: ["decision"], properties: { decision: { type: "string", enum: ["run", "decline"] } } },
+      },
+      preHandler: inSession(acts),
+      handler: async (request, reply) =>
+        tried(reply, async () =>
+          pressPublicAssistantCard({
+            conversationId: request.params.conversation_id,
+            actionId: request.params.action_id,
+            decision: request.body.decision,
+            actor: await actorOf(request),
+          })
+        ),
+    }
+  );
+
+  app.post<{ Params: { conversation_id: string } }>("/outside/assistant/conversations/:conversation_id/stop", {
+    schema: {
+      tags: TAG,
+      summary: "Stop the public graph's Assistant's running reply in one of the organization's conversations (from a signed-in session)",
+      description: "What it wrote is kept and what it cost stays charged to the organization's public owls.",
+      params: CONVERSATION,
+    },
+    preHandler: inSession(acts),
+    handler: async (request, reply) => tried(reply, async () => stopPublicAssistant({ conversationId: request.params.conversation_id, actor: await actorOf(request) })),
   });
 
   // ---- public requests ----

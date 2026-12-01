@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ClaimPreview, Cited, Owls, Prose } from "./prose";
 import { PageView } from "./pages/[id]/PageView";
-import { StartAtLabel, labelReady } from "../../components/inside/StartAtLabel";
+import { PUBLIC_GRAPH_CHOICE, StartAtLabel, labelReady } from "../../components/inside/StartAtLabel";
 import type { MyLabels } from "../../lib/admin-api";
 import { GettingOwls } from "../../components/GettingOwls";
 import type { OwlSource } from "../../lib/owl-source";
@@ -447,6 +447,7 @@ export function AssistantConversation({
   nodeId,
   question,
   startLabels,
+  publicGraph,
   owlSource,
   guest,
   children,
@@ -462,6 +463,12 @@ export function AssistantConversation({
   question?: string;
   /** Where the deployment holds material at more than one label: the labels a new conversation may start at. */
   startLabels?: MyLabels | null;
+  /**
+   * Set where the person may ask the public graph's own Assistant as the
+   * organisation from here (docs/outward-acts.md, "Asking the public
+   * Assistant"): offered beside the labels for a new conversation.
+   */
+  publicGraph?: { organisation: string | null } | null;
   /** Where the person gets more owls here: bought, or created by an administrator (#1095). */
   owlSource: OwlSource;
   /**
@@ -618,6 +625,28 @@ export function AssistantConversation({
     setSending(true);
     setError(null);
     atBottom.current = true;
+    if (!convo && label === PUBLIC_GRAPH_CHOICE) {
+      // The public graph's own Assistant: the conversation is held there, under the organisation's account.
+      try {
+        const res = await fetch(`/api/outside/assistant/conversations`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.conversation_id) {
+          setError(data.error ?? "Your message was not sent to the public graph.");
+          return;
+        }
+        router.push(`/ask/public/${data.conversation_id}`);
+        router.refresh();
+      } catch {
+        setError("The public graph could not be reached. Your message was not sent.");
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     try {
       const res = convo
         ? await fetch(`/api/assistant/conversations/${convo.id}/messages`, {
@@ -873,6 +902,7 @@ export function AssistantConversation({
                   value={label}
                   onChange={setLabel}
                   disabled={sending}
+                  publicGraph={publicGraph}
                   what="The Assistant works at this label for the whole conversation: it reads what the label reads, and anything it adds for you is filed there."
                 />
               )}
@@ -898,7 +928,9 @@ export function AssistantConversation({
               />
               <ActingLine permission="spend" />
               <div className="ask-composer-row">
-                {offered.length > 1 ? (
+                {!convo && label === PUBLIC_GRAPH_CHOICE ? (
+                  <span className="ask-model">The public graph&rsquo;s Assistant</span>
+                ) : offered.length > 1 ? (
                   <select
                     className="ask-model"
                     value={model}

@@ -557,6 +557,11 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /outside/reports": { name: "list_agents_reports", note: "Free." },
   "GET /outside/mandates/conversations": { name: "list_public_mandate_conversations", note: "Free." },
   "GET /outside/mandates/conversations/:conversation_id": { name: "get_public_mandate_conversation", note: "Free." },
+  "GET /outside/assistant/conversations": {
+    name: "list_public_assistant_conversations",
+    note: "Free. The organization's conversations with the public graph's Assistant; your user opens one from Ask, choosing the public graph.",
+  },
+  "GET /outside/assistant/conversations/:conversation_id": { name: "get_public_assistant_conversation", note: "Free." },
   "POST /outside/requests/:public_request_id/pass": {
     name: "pass_on_public_request",
     note: "Free. Sets the request aside in this deployment so it stops waiting on anyone here; says nothing outside, and put_back_public_request undoes it.",
@@ -732,6 +737,11 @@ const OUTWARD_WORDS =
   "Words a person writes for the outside: the scope of a public mandate, or a message to the public Grantmaker. It takes a signed-in " +
   "session and is not a tool, because words an agent drafted would be an agent's words leaving the deployment without redaction or " +
   "consent. Paying for the mandate once it is drafted (fund_public_mandate) is a tool, and waits for the user.";
+const OUTWARD_ASSISTANT =
+  "A conversation with the public graph's Assistant as the organization is a person's own, from Ask in a signed-in session: the words " +
+  "are theirs, written for the outside, and each card it holds is pressed by them. An agent here writing to it, pressing its cards or " +
+  "stopping it would be an agent's words and choices leaving the deployment without redaction or consent. The Assistant here may point " +
+  "its user to Ask on the public graph, and read these conversations (list_public_assistant_conversations).";
 const OUTWARD_SESSION =
   "Decides what leaves the deployment from then on with nobody acting, or which label work is recorded at. It takes a signed-in session " +
   "as well as the permission, so that a leaked key, an access token, or an agent following text it read can do neither. The matching " +
@@ -741,6 +751,10 @@ const OUTWARD_SESSION =
 export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "POST /outside/mandates": OUTWARD_WORDS,
   "POST /outside/mandates/conversations/:conversation_id/messages": OUTWARD_WORDS,
+  "POST /outside/assistant/conversations": OUTWARD_ASSISTANT,
+  "POST /outside/assistant/conversations/:conversation_id/messages": OUTWARD_ASSISTANT,
+  "POST /outside/assistant/conversations/:conversation_id/held/:action_id": OUTWARD_ASSISTANT,
+  "POST /outside/assistant/conversations/:conversation_id/stop": OUTWARD_ASSISTANT,
   "POST /outside/requests/:public_request_id/adopt": OUTWARD_SESSION,
   "POST /requests/:request_id/adopt": OUTWARD_SESSION,
   "POST /asks": OUTWARD_SESSION,

@@ -8,6 +8,8 @@ import {
 } from "../../lib/account-api";
 import { loadAssistantHome } from "../../lib/assistant-home";
 import { AskSidebar, type SidebarItem } from "./AskSidebar";
+import { loadStanding } from "../../lib/standing";
+import { fetchPublicAssistantConversations } from "../../lib/outside-api";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +36,21 @@ export default async function AskLayout({ children }: { children: ReactNode }) {
 }
 
 async function AskSidebarLists({ externalId }: { externalId: string }) {
-  const [home, pages, grants, grantConversations] = await Promise.all([
+  const [home, pages, grants, grantConversations, publicConversations] = await Promise.all([
     loadAssistantHome(externalId).catch(() => null),
     listPages(externalId).catch(() => []),
     listGrants(externalId).catch(() => []),
     listGrantConversations(externalId).catch(() => []),
+    // The organisation's conversations with the public graph's Assistant, on a members-only
+    // deployment connected to minerval.ai, for a person who may act there (docs/outward-acts.md).
+    loadStanding().then(async (standing) => {
+      if (standing.state !== "signed_in") return null;
+      const list = await fetchPublicAssistantConversations(externalId).catch(() => null);
+      if (!list?.connected) return null;
+      return list.conversations.map(
+        (c): SidebarItem => ({ id: c.id, title: c.title || "Untitled", ...(c.turn_state === "replying" ? { note: "working" } : {}) })
+      );
+    }),
   ]);
   // A conversation with a Grantmaker that has not been funded is a mandate
   // in draft; once funded it is listed as the mandate.
@@ -70,6 +82,7 @@ async function AskSidebarLists({ externalId }: { externalId: string }) {
               : g.status.replace(/_/g, " "),
       }))}
       drafts={drafts}
+      publicConversations={publicConversations}
     />
   );
 }

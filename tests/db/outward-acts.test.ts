@@ -978,6 +978,96 @@ describe("public owls, public mandates, and funding a public node from inside", 
   });
 });
 
+describe("asking the public graph's Assistant as the organization", () => {
+  /** Read the conversation from inside until the public Assistant's turn has ended (it fails at once here: the public graph has no model key). */
+  const settled = async (conversationId: string) => {
+    for (let i = 0; i < 100; i++) {
+      const read = await as("director", { url: `/outside/assistant/conversations/${conversationId}` });
+      expect(read.status, JSON.stringify(read.json)).toBe(200);
+      if (read.json.conversation.turn.state !== "replying") return read.json.conversation;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error("the public Assistant's turn did not end");
+  };
+
+  it("opens a conversation there in a person's own words, from a signed-in session and by no tool, as the organization's own", async () => {
+    const words = `What does the public graph hold on the plant's meters (${tag})?`;
+    expect((await as("funder", { method: "POST", url: "/outside/assistant/conversations", payload: { message: words } })).status).toBe(403);
+    const byKey = await app.inject({ method: "POST", url: "/outside/assistant/conversations", headers: { "x-api-key": id.directorKey! }, payload: { message: words } });
+    expect([401, 403]).toContain(byKey.statusCode);
+    for (const route of [
+      "POST /outside/assistant/conversations",
+      "POST /outside/assistant/conversations/:conversation_id/messages",
+      "POST /outside/assistant/conversations/:conversation_id/held/:action_id",
+    ]) {
+      expect(ROUTE_TOOLS[route]).toBeUndefined();
+      expect(MCP_EXCLUDED_ROUTES[route]).toContain("an agent's words and choices leaving the deployment");
+    }
+
+    const opened = await as("director", { method: "POST", url: "/outside/assistant/conversations", payload: { message: words } });
+    expect(opened.status, JSON.stringify(opened.json)).toBe(201);
+    const there = await pubRows<{ id: string; user_id: string; acting_for: string | null; messages: unknown }>(
+      `SELECT id, user_id, acting_for, messages FROM assistant_conversations WHERE user_id = $1`,
+      [id.orgAccount]
+    );
+    expect(there).toHaveLength(1);
+    // The organization's own conversation, with no person on the public graph beside it.
+    expect(there[0]).toMatchObject({ user_id: id.orgAccount, acting_for: id.orgAccount });
+    expect(JSON.stringify(there[0]!.messages)).toContain(words);
+    expect(opened.json.conversation_id).toBe(there[0]!.id);
+    expect((await acts("open_public_assistant"))[0]).toMatchObject({ acted_by: people.director!.id, sent: { message: words }, result: "done", public_ref: there[0]!.id });
+    id.publicAssistant = there[0]!.id;
+  });
+
+  it("is read and listed by those who may act on the public graph, from the organization's account there", async () => {
+    expect((await as("reader", { url: "/outside/assistant/conversations" })).status).toBe(403);
+    expect(ROUTE_TOOLS["GET /outside/assistant/conversations"]?.name).toBe("list_public_assistant_conversations");
+    const listed = await as("director", { url: "/outside/assistant/conversations" });
+    expect(listed.status, JSON.stringify(listed.json)).toBe(200);
+    expect(listed.json).toMatchObject({ connected: true, read_from_the_public_graph: true });
+    expect(listed.json.conversations.find((c: any) => c.id === id.publicAssistant)).toMatchObject({ opened_from_here: true, opened_by: `director ${tag}` });
+    // Whether one can be opened from here is answered without reading the public graph.
+    const offered = await as("director", { url: "/outside/assistant/conversations?read=false" });
+    expect(offered.json).toMatchObject({ connected: true, read_from_the_public_graph: false, conversations: [] });
+    try {
+      await setConnectedForTest(false);
+      expect((await as("director", { url: "/outside/assistant/conversations" })).json).toMatchObject({ connected: false, conversations: [] });
+    } finally {
+      await setConnectedForTest(true);
+    }
+    const convo = await settled(id.publicAssistant!);
+    expect(convo.messages[0]).toMatchObject({ role: "user" });
+  });
+
+  it("is written to in the person's words, and each card it holds runs or is declined only when a person here presses it, on the log with the card", async () => {
+    await settled(id.publicAssistant!);
+    const more = `And on their calibration (${tag})?`;
+    const said = await as("director", { method: "POST", url: `/outside/assistant/conversations/${id.publicAssistant}/messages`, payload: { message: more } });
+    expect(said.status, JSON.stringify(said.json)).toBe(200);
+    expect((await acts("public_assistant_message")).at(-1)).toMatchObject({ acted_by: people.director!.id, sent: { message: more }, result: "done", public_ref: id.publicAssistant });
+    await settled(id.publicAssistant!);
+
+    const [held] = await pubRows<{ id: string }>(
+      `INSERT INTO assistant_held_actions (conversation_id, user_id, tool, kind, input, sensitivity_label)
+       VALUES ($1, $2, 'propose_claim', 'publish', $3::jsonb, 'public') RETURNING id`,
+      [id.publicAssistant, id.orgAccount, JSON.stringify({ text: `The plant's meters were calibrated in March (${tag})` })]
+    );
+    const url = `/outside/assistant/conversations/${id.publicAssistant}/held/${held!.id}`;
+    expect((await as("reader", { method: "POST", url, payload: { decision: "decline" } })).status).toBe(403);
+    const pressed = await as("director", { method: "POST", url, payload: { decision: "decline" } });
+    expect(pressed.status, JSON.stringify(pressed.json)).toBe(200);
+    const [row] = await pubRows<{ status: string }>(`SELECT status FROM assistant_held_actions WHERE id = $1`, [held!.id]);
+    expect(row!.status).toBe("declined");
+    // The public graph was sent the decision; the log here also says which card it was.
+    expect((await acts("public_assistant_press")).at(-1)).toMatchObject({
+      acted_by: people.director!.id,
+      sent: { decision: "decline", card: { tool: "propose_claim" } },
+      result: "done",
+      public_ref: id.publicAssistant,
+    });
+  });
+});
+
 describe("keeping the public version current", () => {
   const inbox = (node: string) => pubRows<{ summary: string }>(`SELECT summary FROM mandate_inbox WHERE grant_id = $1 AND target_node_id = $2`, [id.mandate, node]);
   const gateAsSeen = async () => ((await as("admin", { url: "/gates" })).json.gates as any[]).find((g) => g.to_outside && g.from === A);

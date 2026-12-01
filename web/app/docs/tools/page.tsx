@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ApiLink } from "@/components/docs/ApiBase";
 import { DocPage } from "@/components/docs/DocPage";
 import { ToolList } from "@/components/docs/ToolList";
 import { apiConfigured, fetchMcpTools } from "@/lib/api";
@@ -64,7 +65,7 @@ export default async function Page() {
       ) : (
         <p className="dc-small">
           The catalog is read from the API when this page renders, and the API did not answer. The{" "}
-          <a href="https://api.claimgraph.io/docs">OpenAPI explorer</a> lists every route, and an MCP client lists the
+          <ApiLink path="/docs">OpenAPI explorer</ApiLink> lists every route, and an MCP client lists the
           tools when it connects.
         </p>
       )}
