@@ -22,7 +22,11 @@
  */
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import Anthropic from "@anthropic-ai/sdk";
 import type { RelayResult } from "../llm/providers/types.js";
+import { RelayUnavailableError } from "../llm/errors.js";
+import { ProviderNotAllowedError, ProviderNotClearedError } from "../provider-labels.js";
+import { ModelNotPricedError } from "../llm/pricing.js";
 
 /** What the gateway knows of one live session. Every function runs inside the session's run. */
 export interface GatewaySession {
@@ -43,6 +47,31 @@ export interface GatewaySession {
   result(payload: Record<string, unknown>): Promise<void>;
 }
 
+/**
+ * What a session is told of a call that failed: the provider's own error as
+ * it answered, or the seam's refusal, which is written for an agent to read
+ * (a model the gateway cannot relay, a provider not allowed or not cleared,
+ * a model with no price). Anything else is a fault of the worker's, which
+ * goes to the worker's log and reaches the session as a plain failure.
+ */
+function failureOf(err: unknown): { status: number; body: Record<string, unknown> | null; message: string; known: boolean } {
+  if (err instanceof Anthropic.APIError) {
+    const status = typeof err.status === "number" ? err.status : 502;
+    const body = err.error && typeof err.error === "object" ? (err.error as Record<string, unknown>) : null;
+    return { status, body, message: `The provider answered ${status}.`, known: true };
+  }
+  if (
+    err instanceof RelayUnavailableError ||
+    err instanceof ProviderNotAllowedError ||
+    err instanceof ProviderNotClearedError ||
+    err instanceof ModelNotPricedError
+  ) {
+    return { status: 400, body: null, message: err.message, known: true };
+  }
+  return { status: 502, body: null, message: "The gateway could not relay this call; the worker's log says why.", known: false };
+}
+
+/** sha256 of a token, as the session's row records it. */
 export function tokenHash(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
 }
@@ -155,7 +184,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     const url = new URL(req.url ?? "/", "http://gateway");
     if (req.method === "GET" && url.pathname === "/health") return sendJson(res, 200, { ok: true, sessions: sessions.size });
     const token = presentedToken(req);
-    const session = token ? sessions.get(tokenHash(token)) : undefined;
+    const session = token ? sessions.get(token) : undefined;
     if (!session) return apiError(res, 401, "authentication_error", "This token names no live eval session.");
 
     if (req.method === "POST" && (url.pathname === "/v1/messages" || url.pathname === "/v1/messages/count_tokens")) {
@@ -209,18 +238,17 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
         }
         return sendJson(res, 200, result.body);
       } catch (err) {
-        const status = typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 502;
-        const upstream = (err as { error?: unknown }).error;
-        const message = err instanceof Error ? err.message : String(err);
+        const failure = failureOf(err);
+        if (!failure.known) log("[gateway] relay failed:", err instanceof Error ? err.message : err);
         if (res.headersSent) {
           res.write(
-            `event: error\ndata: ${JSON.stringify({ type: "error", error: { type: "api_error", message } })}\n\n`
+            `event: error\ndata: ${JSON.stringify({ type: "error", error: { type: "api_error", message: failure.message } })}\n\n`
           );
           res.end();
           return;
         }
-        if (upstream && typeof upstream === "object") return sendJson(res, status, upstream);
-        return apiError(res, status, status === 400 ? "invalid_request_error" : "api_error", message);
+        if (failure.body) return sendJson(res, failure.status, failure.body);
+        return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
       }
     }
 
@@ -267,10 +295,10 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
   return {
     server,
     register(token, session) {
-      sessions.set(tokenHash(token), session);
+      sessions.set(token, session);
     },
     unregister(token) {
-      sessions.delete(tokenHash(token));
+      sessions.delete(token);
     },
     close() {
       return new Promise((resolve) => server.close(() => resolve()));

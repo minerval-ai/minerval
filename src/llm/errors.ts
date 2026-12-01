@@ -269,3 +269,11 @@ export function stampErrorProvider(err: unknown, provider: string): void {
     }
   }
 }
+
+/** A relayed request for a model the eval session gateway cannot serve (client.ts relayMessages). */
+export class RelayUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RelayUnavailableError";
+  }
+}

@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import type { AddressInfo } from "node:net";
+import Anthropic from "@anthropic-ai/sdk";
 import { RequestDeltas, startGateway, type Gateway, type GatewaySession } from "../../../src/services/eval-gateway.js";
 
 let gateway: Gateway | null = null;
@@ -89,7 +90,7 @@ describe("the gateway", () => {
   it("passes on the provider's error with its status", async () => {
     const failing = session({
       relay: async () => {
-        throw Object.assign(new Error("overloaded"), { status: 529, error: { type: "error", error: { type: "overloaded_error", message: "overloaded" } } });
+        throw new Anthropic.APIError(529, { type: "error", error: { type: "overloaded_error", message: "overloaded" } }, "overloaded", new Headers());
       },
     });
     const base = await up(failing);
@@ -100,6 +101,17 @@ describe("the gateway", () => {
     });
     expect(res.status).toBe(529);
     expect(((await res.json()) as { error: { type: string } }).error.type).toBe("overloaded_error");
+  });
+
+  it("tells the session nothing of a fault of the worker's but that the call failed", async () => {
+    const base = await up(session({ relay: async () => { throw new Error("connection to db at 10.0.0.5 refused"); } }));
+    const res = await fetch(`${base}/v1/messages`, {
+      method: "POST",
+      headers: { "x-api-key": "evs_tok" },
+      body: JSON.stringify({ model: "claude-opus-5-5", messages: [] }),
+    });
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain("10.0.0.5");
   });
 
   it("answers the runner: the session, its spend, its result", async () => {

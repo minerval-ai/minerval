@@ -63,7 +63,8 @@ import { currentReadClearance } from "../db/client.js";
 import { enforcementLastKnown } from "../db/clearance.js";
 import { toldOfAddressRule, underAddressRule } from "./address-rule.js";
 import { fetchRuleNote, FETCH_RULE_NOTE_HEADING } from "./fetch-rule-note.js";
-import { stampErrorProvider } from "./errors.js";
+import { RelayUnavailableError, stampErrorProvider } from "./errors.js";
+export { RelayUnavailableError };
 import { deploymentFaultOf } from "../services/deployment-fault.js";
 import { noteDeploymentFault } from "../services/deployment-fault-service.js";
 import { offFeatures } from "../features.js";
@@ -1350,12 +1351,4 @@ export async function relayMessages(
     });
   }
   return result;
-}
-
-/** A relayed request for a model the gateway cannot serve. */
-export class RelayUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "RelayUnavailableError";
-  }
 }
