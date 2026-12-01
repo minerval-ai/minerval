@@ -77,7 +77,7 @@ on the machine. The secrets are:
 | `ELICIT_API_KEY`, `PANGRAM_API_KEY` | The two paid research services. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Payments. |
 | `GITHUB_APP_PRIVATE_KEY`, `GITHUB_TOKEN` | The credential for filing reports as GitHub issues. |
-| `PUBLISH_SIGNING_KEY` | The Ed25519 private key, in PEM form, that signs packages of pages released outside ([published-pages.md](published-pages.md)). |
+| `PUBLISH_SIGNING_KEY` | Optional. The Ed25519 private key, in PEM form, that signs packages of pages released outside; unset, the deployment makes its own when an administrator registers it as a publisher ([published-pages.md](published-pages.md), "The key"). |
 | `OIDC_SIGNING_KEY` | Only on the public graph: the RSA private key, PEM, that minerval.ai signs its ID tokens with as an OpenID Connect provider for organizations ([organizations.md](organizations.md), "Signing in"). Its public half is served at `/oidc/jwks`. Unset in production, the provider says it is not set up. |
 | `MINERVAL_HOSTING_TOKEN` | Only on a deployment Minerval runs: the token its provisioning gave it. Sent when it connects to minerval.ai, which accepts "Minerval's machines" as where it runs only with a live token, and fixes that answer in the Connect drawer ([organizations.md](organizations.md), "Hosted by Minerval"). |
 | `SANDBOX_TOKEN` | The secret the API and the sandbox service share ([file-sets.md](file-sets.md)). |
@@ -392,6 +392,23 @@ The signing key is a secret (above).
 | `check` | Whether the deployment reads the list of Minerval's releases from the public graph: `"daily"`, the starting value, or `"never"` for a deployment that must reach nothing outside. The read is unsigned and says nothing of the deployment ([releases.md](releases.md), "What is current"). | `RELEASES_CHECK` |
 | `url` | Where the list is read from. The starting value is the public graph's API. | `RELEASES_URL` |
 
+#### `[eval_sessions]`
+
+Eval sessions: Claude Code sessions, commissioned like research, that design and run evals of Minerval ([eval-sessions.md](eval-sessions.md)). The worker that runs them is `npm run worker:eval`.
+
+| Name | What it sets | Environment variable |
+|---|---|---|
+| `enabled` | Whether the worker launches sessions. `false`, the starting value: nothing launches a container until someone chooses it. | `EVAL_SESSIONS_ENABLED` |
+| `model` | The Claude model a session runs on unless its commission names another. | `EVAL_SESSION_MODEL` |
+| `repo` | The repository a session checks out and its branch is pushed to, as `owner/name`. | `EVAL_SESSION_REPO` |
+| `launcher` | How sessions are started: `"docker"`, the starting value, a container on the worker's machine, or `"ecs"`, a Fargate task each. | `EVAL_SESSION_LAUNCHER` |
+| `image` | The session image, built from `eval-session/`. | `EVAL_SESSION_IMAGE` |
+| `gateway_url` | The address a session's container reaches the worker's model gateway at. | `EVAL_GATEWAY_URL` |
+| `ecs_cluster`, `ecs_task_definition` | For `"ecs"`: the cluster sessions run in and the task definition each starts from. | `EVAL_SESSION_ECS_CLUSTER`, `EVAL_SESSION_ECS_TASK_DEFINITION` |
+| `ecs_subnets`, `ecs_security_groups` | For `"ecs"`: where a session's task is placed. | `EVAL_SESSION_ECS_SUBNETS`, `EVAL_SESSION_ECS_SECURITY_GROUPS` |
+| `ecs_public_ip` | For `"ecs"`: whether a session's task gets a public address, where its subnets have no NAT. | `EVAL_SESSION_ECS_PUBLIC_IP` |
+| `docker_network` | For `"docker"`: the network a session's container joins. | `EVAL_SESSION_DOCKER_NETWORK` |
+
 #### The tuning
 
 Every other setting the server reads can be written in the file too, under
@@ -541,7 +558,7 @@ at that label does not run at all.
 | `usage_report` | On the metered price: the report's destination is an address with its key or a directory that can be written, not both. With neither it passes and says reports are kept. Not applicable on the flat price or on a deployment anyone may read. | no |
 | `standing_mandates` | In a members-only deployment, a General mandate is set up, and at every label that holds material of the deployment's own. It names the labels that have none. A label with none that holds nothing yet (no source, node or mandate) is to do, not a failure, so that it is on the list while the label is being decided about; a label that will hold only work someone asks for and pays for needs none. | no |
 | `own_organization` | In a members-only deployment, a party is marked as the organization itself. Without one a request to show a page is refused. | no |
-| `publishing` | Where a page is released outside or hosting is set: `PUBLISH_SIGNING_KEY` is an Ed25519 private key and `publishing.hosting` is set. Not applicable where nothing is released outside. The key is never printed. | no |
+| `publishing` | Where a page is released outside, hosting is stated, or the deployment is connected with `publish`: there is a signing key (`PUBLISH_SIGNING_KEY`, an Ed25519 private key, or the one the deployment made), and something says where the deployment runs (`publishing.hosting`, or the answer given when connecting). With no key and nothing open outside, it is a thing to do: registering makes one. Not applicable where none of these holds. The key is never printed. | no |
 | `public_graph` | The deployment is connected to minerval.ai (or by hand); `public_graph.api_url`, where set, is an https address. Not connected, with a signing key and no address, it passes and says packages are carried as files. It fails while `PUBLIC_GRAPH_API_KEY`, `MIRROR_FEED_API_KEY` or `USAGE_REPORT_API_KEY`, retired, is still set on a deployment that is not connected. The public graph is not called. | no |
 | `public_acts` | Which permission's holders may act on the public graph in the organization's name, and how many grants of it are live. With none it passes and says nobody can act there. | no |
 | `private_run_fetches` | Whether runs that read a private label fetch any address or only addresses the deployment was given, with what the second guards against and what it costs. It passes either way: it is the organization's choice. | no |

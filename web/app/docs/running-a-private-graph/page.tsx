@@ -326,17 +326,18 @@ export default function Page() {
         <li>
           <strong>Register once</strong>
           <p>
-            On the public graph&rsquo;s <b>Overview</b> (<code>/admin/outside</code>), an administrator presses <b>Register key</b>,
-            and may add a sentence on the organisation&rsquo;s interest in what it publishes. That makes the organisation&rsquo;s public
-            account the publisher of what the deployment signs.
+            On the public graph&rsquo;s <b>Overview</b> (<code>/admin/outside</code>), an administrator presses <b>Make and register key</b>,
+            and may add a sentence on the organisation&rsquo;s interest in what it publishes. The deployment makes its own signing key,
+            which nobody reads or changes from the app, and the organisation&rsquo;s public account becomes the publisher of what it signs.
           </p>
         </li>
         <li>
           <strong>Release the page</strong>
           <p>
-            On the node&rsquo;s page, open the version at your label and follow &ldquo;Release this page to them&rdquo;.
-            Choose &ldquo;People outside this deployment&rdquo;, once or standing (standing sends each later version too), and the
-            node alone or with what sits under it.
+            On the node&rsquo;s page, choose the assessment at your label in the strip above it and press <b>Release outside…</b>.
+            Choose outside, once or standing (standing sends each later version too), and the node alone or with what sits under it,
+            and press <b>Send to the gate</b>. Nothing crosses yet: the page waits at the gate for the Redactor, Audit&rsquo;s check and,
+            where the gate is set so, a person&rsquo;s approval.
           </p>
         </li>
         <li>

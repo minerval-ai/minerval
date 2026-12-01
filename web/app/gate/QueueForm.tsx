@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import type { FormState } from "@/components/admin/ActionForm";
 import { Icon } from "@/components/work/icons";
+import { Tip } from "@/components/work/Tip";
 
 // The form for the item chosen at a gate: the parts are whatever the page
 // puts inside it, each with a tick box, and the bar at its foot approves,
@@ -96,14 +97,7 @@ export function QueueForm({
           <button className="w-btn w-sm w-pri" type="submit" name="decision" value="approve" disabled={pending}>
             {pending ? "Working…" : "Approve as redacted"}
           </button>
-          <span
-            className="w-tip"
-            role="img"
-            title="Consents to what nobody holds, as the Redactor left it. The Redactor's holds and delays stay."
-            aria-label="Consents to what nobody holds, as the Redactor left it. The Redactor's holds and delays stay."
-          >
-            i
-          </span>
+          <Tip>Consents to what nobody holds, as the Redactor left it. The Redactor&apos;s holds and delays stay.</Tip>
           <button className="w-btn w-sm" type="submit" name="decision" value="consent" disabled={pending} title={`${acts.consent ?? "Consent."} Can't be undone.`}>
             <Icon name="lock" size={13} />
             Consent

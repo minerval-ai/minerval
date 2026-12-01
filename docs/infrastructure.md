@@ -351,6 +351,21 @@ prize checks are DB-backed jobs with their own workers, never SQS messages:
 the two queues' 120-second visibility timeout (`infra/lib/queue-stack.ts`)
 is unsuitable for either.
 
+## The eval session worker
+
+Eval sessions (docs/eval-sessions.md) run in a stack of their own,
+`MinervalEvalSessions` (`infra/lib/eval-session-stack.ts`), deployed only
+with `cdk deploy -c evalSessions=true`: one Fargate service running
+`npm run worker:eval`, which serves the model gateway under the private
+name `eval-gateway.minerval-eval.internal:8790`, and the task definition
+each session is started from with `RunTask` (2 vCPU, 8 GB, 60 GB of
+ephemeral storage). The session's security group reaches the gateway's port
+and HTTPS out, and nothing else; its task role holds no permission and it is
+given no secret. The worker holds the Anthropic key, the database and the
+GitHub credential it pushes a session's branch with. It is off unless the
+deploy passes `-c evalSessionsEnabled=true`, and a session's spend, hours
+included, is bounded by the budget its commissioner paid.
+
 ## The mirror feed
 
 A private deployment holds the public graph as a read-only copy, kept from

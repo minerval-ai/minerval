@@ -197,8 +197,8 @@ docker compose logs -f api`}</Code>
       <p>A deployment can put what an agent concluded from private evidence on the public graph without the evidence. A page is redacted under a policy, released part by part at the deployment's gate, and built into a package signed with the deployment's Ed25519 key. Anyone can check a package with no database and no network.</p>
       <ol className="dc-steps">
         <li>
-          <strong>Set the key and where you run</strong>
-          <p><code>PUBLISH_SIGNING_KEY</code> (make one with <code>npx tsx scripts/published-page.ts keygen</code>, and keep a copy: a lost key breaks the record of what you published) and <code>DEPLOYMENT_HOSTING</code> (<code>own_machines</code>, <code>minerval</code> or <code>third_party</code>). No package is built until both are set.</p>
+          <strong>Say where you run</strong>
+          <p>Every package states where the deployment runs (<code>own_machines</code>, <code>minerval</code> or <code>third_party</code>): the answer given when connecting, below, or <code>DEPLOYMENT_HOSTING</code>, which fixes it. The signing key needs nothing from you: the deployment makes its own when the key is registered, below, and keeps it in the database. Set <code>PUBLISH_SIGNING_KEY</code> (<code>npx tsx scripts/published-page.ts keygen</code>) only to keep the key off the database, and keep a copy: a lost key breaks the record of what you published.</p>
         </li>
         <li>
           <strong>Connect to minerval.ai</strong>
@@ -206,13 +206,13 @@ docker compose logs -f api`}</Code>
         </li>
         <li>
           <strong>Register the key on the public graph</strong>
-          <p>An administrator presses <b>Register key</b> on the public graph&rsquo;s Overview (<code>/admin/outside</code>). The deployment signs the registration for the organisation&rsquo;s account and sends it there. Without a connection, sign it with <code>POST /outbound/registration</code> and submit it from that account with <code>register_publisher_key</code> (<code>POST /publishers</code>). The registration and the key are public.</p>
+          <p>An administrator presses <b>Make and register key</b> on the public graph&rsquo;s Overview (<code>/admin/outside</code>), which makes the deployment&rsquo;s key and registers it (<b>Register key</b> where the machine set one). The deployment signs the registration for the organisation&rsquo;s account and sends it there. Without a connection, sign it with <code>POST /outbound/registration</code> and submit it from that account with <code>register_publisher_key</code> (<code>POST /publishers</code>). The registration and the key are public.</p>
         </li>
       </ol>
       <p>On the public graph a package is checked against the registered key, kept as signed, and the first one for a node files an ordinary contribution, reviewed like any other and charged as a source submission (refunded if not admitted). Once admitted it is a source on the node, weighed by that node's Steward. It gets no special trust. <a href="https://github.com/minerval-ai/minerval/blob/main/docs/published-pages.md">docs/published-pages.md</a> has the package format and the check.</p>
       <h2 id="not-yet">What the package does not do yet</h2>
       <ul>
-        <li>No TLS, no published images, no backups: put a proxy in front, build from the repository, and back up the Docker volumes yourself. Back up <code>deploy/.env</code> and <code>deploy/api.env</code> too, somewhere off the machine such as a password manager: they are in neither volume, the restored database needs the owner&rsquo;s password it was run with (or a new one set inside it), and a lost <code>PUBLISH_SIGNING_KEY</code> breaks the record of what you published. The other secrets can be made or issued again.</li>
+        <li>No TLS, no published images, no backups: put a proxy in front, build from the repository, and back up the Docker volumes yourself. Back up <code>deploy/.env</code> and <code>deploy/api.env</code> too, somewhere off the machine such as a password manager: they are in neither volume, the restored database needs the owner&rsquo;s password it was run with (or a new one set inside it), and a lost <code>PUBLISH_SIGNING_KEY</code>, where you set one, breaks the record of what you published (the key the deployment made is in the database). The other secrets can be made or issued again.</li>
         <li>One machine and one API process; more than one has not been tried.</li>
         <li>No model server and no identity provider: you bring both.</li>
         <li>No fully offline mode: open-web search, page reading and embeddings cannot be switched off yet.</li>

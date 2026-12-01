@@ -188,7 +188,13 @@ body.w-body { background: var(--w-bg); --masthead-height: 0px; }
 .w-chip button:hover { color: var(--w-bad); }
 .w-tip {
   display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--w-faint);
-  color: var(--w-faint); font: 600 9px/1 var(--sans); cursor: help; vertical-align: 1px; flex: 0 0 14px;
+  color: var(--w-faint); font: 600 9px/1 var(--sans); cursor: pointer; vertical-align: 1px; flex: 0 0 14px; position: relative;
+}
+.w-tip:hover, .w-tip:focus-visible, .w-tip[aria-expanded="true"] { color: var(--w-ink); border-color: var(--w-ink); outline: none; }
+.w-tip-pop {
+  position: fixed; z-index: 1000; width: max-content; max-width: 320px; padding: 7px 10px; border-radius: 6px;
+  background: var(--w-ink); color: var(--w-bg); font: 400 12px/1.45 var(--sans); text-align: left; white-space: normal;
+  pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
 }
 .w-lock { display: inline-flex; align-items: center; gap: 5px; color: var(--w-warn); font-size: 12px; }
 .w-lock svg { width: 13px; height: 13px; }

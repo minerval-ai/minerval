@@ -35,6 +35,8 @@ import type {
   LlmMessage,
   LongRunRequest,
   ProviderAdapter,
+  RelayRequest,
+  RelayResult,
   StructuredRequest,
   SystemPrompt,
   TokenUsage,
@@ -611,7 +613,43 @@ export function messagesApiAdapter(platform: MessagesPlatform): ProviderAdapter 
       const usage = meter(platform, response, req.model);
       return toolCompletionResult(response, req.model, usage);
     },
+
+    ...(platform.name === "anthropic" ? { relayMessages: (req: RelayRequest) => relay(platform, req) } : {}),
   };
+}
+
+/**
+ * A request relayed as its client wrote it (RelayRequest), on the long-run
+ * client: a Claude Code turn can stream for many minutes. A streamed request
+ * passes each event on as it arrives and is metered from the assembled
+ * message; a refusal is passed on as the model gave it, since the client
+ * reads stop_reason itself. A token count is free and metered as nothing.
+ */
+async function relay(platform: MessagesPlatform, req: RelayRequest): Promise<RelayResult> {
+  const client = platform.longRunClient();
+  const options = req.betas.length > 0 ? { headers: { "anthropic-beta": req.betas.join(",") } } : {};
+  const model = String(req.body.model ?? "");
+  if (req.path === "count_tokens") {
+    const counted = await client.messages.countTokens(
+      req.body as unknown as Anthropic.MessageCountTokensParams,
+      options
+    );
+    return { body: counted as unknown as Record<string, unknown>, usage: null, servedModel: null };
+  }
+  const { stream: streamed, ...rest } = req.body;
+  if (streamed === true) {
+    const stream = client.beta.messages.stream(rest as unknown as BetaStreamParams, options);
+    for await (const event of stream) req.onEvent?.({ type: event.type, data: event });
+    const final = (await stream.finalMessage()) as unknown as Anthropic.Message;
+    const usage = meter(platform, final, model);
+    return { body: final as unknown as Record<string, unknown>, usage: tokenUsage(usage), servedModel: final.model ?? null };
+  }
+  const response = (await client.beta.messages.create(
+    rest as unknown as BetaStreamParams,
+    options
+  )) as unknown as Anthropic.Message;
+  const usage = meter(platform, response, model);
+  return { body: response as unknown as Record<string, unknown>, usage: tokenUsage(usage), servedModel: response.model ?? null };
 }
 
 export const anthropicAdapter: ProviderAdapter = messagesApiAdapter({

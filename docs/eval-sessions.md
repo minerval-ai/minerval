@@ -1,0 +1,216 @@
+# Eval sessions: Minerval evaluating itself
+
+An eval session is an instrument for evaluating Minerval: a Claude Code
+session, launched by Minerval, that designs and runs evals of it. It can
+write an eval nobody has written yet, run the pipeline on a copy, score the
+output, and compare what changes when prompts or code do. The `corpus:*`
+suites (`scripts/corpus/`) are a library it may use, not the list of what
+can be measured. Its work is shown in code: the evals it built and ran are
+kept as a branch, and many of them belong in the codebase. It was built for
+#1183.
+
+It is an instrument in the constitution's sense (Part VIII,
+"Instruments"), like the Researcher: funded, briefed, working to a budget
+it can see, owning nothing, deciding nothing about what the graph says, and
+reporting back. Research on anything other than Minerval is the
+Researcher's. Anyone who runs a deployment can switch it on.
+
+## What it is made of
+
+| part | where |
+|---|---|
+| The record: commissioning, states, how a report reads | `src/services/eval-session-service.ts`, table `eval_sessions` |
+| The worker: takes `eval_session` rows from the ledger, launches, watches, settles | `src/workers/eval-session-executor.ts` (`npm run worker:eval`) |
+| The gateway the session's model calls go through | `src/services/eval-gateway.ts`, in the worker's process |
+| The relay through the LLM seam | `relayMessages` in `src/llm/client.ts`, `relay` in `src/llm/providers/anthropic.ts` |
+| Starting and stopping containers | `src/services/eval-launcher.ts` (`ecs` or `docker`) |
+| The session's image and the runner inside it | `eval-session/` |
+| The routes | `src/routes/eval-sessions.ts` |
+| The AWS stack | `infra/lib/eval-session-stack.ts` (`cdk deploy -c evalSessions=true`) |
+
+## Commissioning
+
+A person commissions a session with `POST /eval-sessions` (MCP
+`commission_eval_session`), giving:
+
+- `brief`: what to measure about Minerval and why, the context, and what a
+  good answer looks like. It is the session's whole task.
+- `budget_owls`: the whole budget. It leaves the person's balance at once,
+  as any commission does (`src/services/commission-service.ts`), and what
+  the session does not spend comes back when it settles.
+- `model` (optional): a Claude model. `EVAL_SESSION_MODEL` when left out.
+- `commit` (optional): the commit, branch or tag to check out. The
+  repository's default branch when left out. The worker resolves it to a
+  sha when the session starts and records that.
+- `claim_ids` (optional): claims about Minerval the session bears on (see
+  "Through the graph").
+
+The route starts something new, so the person names its label
+(`src/server/request-labels.ts`); the session's run, its graph key and the
+source its report is filed as are all at that label. The Assistant holds the
+tool for the person's press, under "fund".
+
+An agent commissions one from its own budget with `commission` kind
+`eval_session`, where the deployment runs them: a Grantmaker for its
+mandate, a Steward for its node. The report goes to the node's inbox or
+the mandate's, and is filed as a source on the node the Steward serves.
+The commission tool offers the kind only where the deployment runs
+sessions, and says it is for evaluating Minerval, research on anything else
+being the Researcher's.
+
+`GET /eval-sessions` lists a person's sessions, `GET /eval-sessions/:id`
+shows one (status, spend, report, branch), `GET /eval-sessions/:id/report`
+is the report as text, `GET /eval-sessions/:id/transcript` downloads the
+transcript (for whoever commissioned it or funds the mandate that did; it
+is not an MCP tool, since it is a file of megabytes for a person to read),
+and `POST /eval-sessions/:id/cancel` stops it.
+
+## How a session runs
+
+The session is a row on the ledger, kind `eval_session`, group
+`eval:<session id>`, and the eval session worker takes it:
+
+1. It opens the session's run (`withAgent("eval_session")`) under the
+   budget the commission paid, mints a token for the session, registers it
+   with the gateway, and has the launcher start the container. The run's
+   first step records the brief, the commit, the budget and the hour rate.
+2. The container is given three things in its environment: the gateway's
+   address, the session's id and its token. It holds no production
+   credential. The runner (`eval-session/runner.mjs`) asks the gateway for
+   the session (brief, commit, budget, the claims, where its graph tools are),
+   fetches the checkout through the gateway (which uses the worker's GitHub
+   credential), starts its own Postgres, and runs Claude Code on the brief
+   through the Agent SDK with permissions bypassed: no person is watching,
+   and the container is the boundary.
+3. Every model call the session makes, and every call the copy of Minerval
+   it runs makes, goes to the gateway (`ANTHROPIC_BASE_URL`, with the token
+   as the key). The gateway relays it inside the session's run, so it is
+   metered on the session's budget and recorded as a step of its run.
+4. Every 30 seconds the worker charges the container's hours to the budget
+   (`EVAL_SESSION_HOUR_COST_MICRO_USD`, recorded as `eval_container` usage),
+   writes the spend to the row, stamps the ledger row, and looks for a
+   cancellation or a stopped container.
+5. When the session ends, the runner commits any uncommitted work and hands
+   back, to `POST /session/result`, its report, its commits as patches, and
+   its transcript. The worker pushes the patches as branch
+   `<EVAL_SESSION_BRANCH_PREFIX><session id>` on the checked-out commit,
+   stores the report and transcript, files the report as a source (below),
+   stops the container, revokes the graph key, closes the row and completes
+   the ledger row with what was spent, so the rest goes back.
+
+Sessions run side by side, each paid by its own commission; nothing counts
+how many are live.
+
+### The budget is the one limit
+
+The session is told its budget up front, in its prompt: what it pays for
+(its model calls, the calls of the Minerval it runs, and its container's
+hours) and that the gateway relays nothing once it is spent. After every
+tool call it sees what it has spent (a PostToolUse hook reading
+`GET /session/spend`), and past 85% it is told to commit and report. There
+is no turn count and no clock: an idle session spends its budget on hours
+and ends.
+
+Two waits are the worker's own and bound no agent: a container whose
+budget is spent has ten minutes to hand back its result before it is
+stopped (it can no longer call a model, so it is only packing up), and a
+container that stopped has two minutes for its result to land. A session
+that never reports closes `budget` or `failed`, with its spend settled.
+
+### What comes back
+
+- **A report**, through the session's `report` tool: the outcome first,
+  each finding with what it rests on, the eval's design and why it
+  measures what the brief asks, scorecards, what remains open, and what the
+  commits change. A session that ended without one is asked once to give
+  it.
+- **Code changes**, as a branch a person reviews and merges. The container
+  never holds a GitHub credential: it hands back `git format-patch` output
+  against its checkout, and the worker applies it on the real commit and
+  pushes. The worker is the only writer, so the branch is always under the
+  configured prefix.
+- **The transcript**: the session's Claude Code JSONL files, gzipped, kept
+  on the row. The run log has every model call; the shell commands and
+  edits are only in the transcript.
+
+## The gateway
+
+The gateway runs in the worker's process, because a run is a context of
+the process that opened it and the worker holds the session's run open for
+the hours it lasts. It speaks enough of the Messages API for Claude Code:
+`POST /v1/messages` (streamed or not, with the client's `anthropic-beta`
+ids passed on) and `POST /v1/messages/count_tokens`. A token that names no
+live session is refused, and once the session's spend reaches its budget
+every model call is refused with a message saying so.
+
+Each call goes through `relayMessages`, the seventh function of the LLM
+seam: the same door as every other call (the logged-run guard, the
+provider allowed and cleared for the run's label, the model priced), so
+"no model call outside a run" (docs/run-log.md) holds without an
+exception. Anthropic models only, by decision: this instrument does not
+follow the model-agnostic preference elsewhere.
+
+What the run log keeps of a call is what is new since the session's last
+call in the same conversation (a conversation is known by its system prompt
+and first message): each request repeats the whole conversation, and
+keeping each one whole would store a long session's history once per call.
+The response is kept whole. `eval_session` is in `TRACE_ALWAYS_AGENTS` by
+default, so the run is logged whatever `TRACE_LEVEL` says.
+
+## Through the graph
+
+Questions about Minerval become claims in the deployment's graph: "On the
+lableak cluster the Matcher joins paraphrases to their existing claim at
+least 90% of the time." A session commissioned with such claims in
+`claim_ids` is told them, and when it reports, its report is filed as a
+source (at `/eval-sessions/:id/report` on the deployment's API) and each
+claim's inbox gets a message pointing its Steward to it. The graph's
+ordinary machinery then judges whether the eval is any good, whether the
+result counts, and where it is still disputed. A session that ended without
+a report files nothing.
+
+## The graph
+
+A session reads the graph as an instrument does: as an agent, in its own
+run. The gateway serves it an MCP server at `/mcp`, which the runner gives
+Claude Code with the session's token, offering the Researcher's read tools
+(`src/services/eval-graph-tools.ts`): the graph's nodes, assessments,
+decompositions, sources and requests, read-only SQL over the public views,
+and `raise_issue`. Every call runs inside the session's run, at its label,
+and is recorded as a step of that run; what a call costs (read-only SQL's
+database time) is charged to the session's budget. Nothing acts as a
+person, and the session writes nothing to the graph directly: its report is
+what reaches the graph, filed as a source as above. Who commissioned it
+makes no difference to what it can read.
+
+## Setting it up
+
+1. Build the image: `docker build -t minerval-eval-session eval-session/`.
+2. Run the worker with `EVAL_SESSIONS_ENABLED=true` and the settings below,
+   and give it a GitHub credential that can push to `EVAL_SESSION_REPO`
+   (the GitHub App's, or `GITHUB_TOKEN`).
+3. Docker (`EVAL_SESSION_LAUNCHER=docker`): the worker needs the Docker CLI
+   and socket; `EVAL_GATEWAY_URL` is where a container reaches the worker
+   (`http://host.docker.internal:8790` when the worker runs on the host),
+   and `EVAL_SESSION_DOCKER_NETWORK` the network the containers join.
+4. AWS (`EVAL_SESSION_LAUNCHER=ecs`): `cdk deploy -c evalSessions=true -c
+   evalSessionsEnabled=true -c evalPublicApiBaseUrl=https://...` deploys the worker
+   with a private name for the gateway and the session's task definition,
+   and sets the `EVAL_SESSION_ECS_*` settings for it.
+
+docs/settings.md lists every `eval_sessions.*` setting.
+
+## What is not built
+
+- **Egress to the registries only.** The session's network reaches the
+  gateway, the API and HTTPS anywhere. Security groups cannot name hosts,
+  so the "package registries only" of the design is not enforced; the
+  container holds no credential worth taking, but what it reads from the
+  graph could leave it. An egress proxy with a host allowlist would close
+  that.
+- **Data beyond the code.** A session starts from the committed `corpus/`
+  clusters; nothing hands it a snapshot of the private graph, though it can
+  read the graph through MCP.
+- **A cost series.** cost_sheet has no `eval_session` series yet, so
+  agents price sessions from the costing skill's guidance alone.
+- **A page in the web app.** Sessions are followed over the API and MCP.

@@ -23,7 +23,7 @@ of three kinds.
 | Kind | Settings | Why |
 | --- | --- | --- |
 | **Needed before the database answers** | `[database]` and `DATABASE_URL`; `hosting.environment`, `hosting.host`, `hosting.port`; `READS`; `FIRST_ADMINISTRATOR`; `SIGN_IN_VALID_HOURS`, which the web app reads too | The settings table is in the database. |
-| **The trust root** | `API_KEYS`, `SANDBOX_TOKEN`, `LEAN_CHECKER_TOKEN`, `CREDENTIAL_ENCRYPTION_KEY` and its previous keys, `MINERVAL_OPERATOR_KEY`, the database's passwords, `CLEARED_ROLE_PASSWORD`, and the deployment's own signing keys (`PUBLISH_SIGNING_KEY`, `MIRROR_SIGNING_KEY`, `OIDC_SIGNING_KEY`, `MINERVAL_HOSTING_TOKEN`) | Whoever could change these from the app would hold the machine: an administrator could seal keys under a key of their choosing, or give themselves the operator key, which is the way back when every administrator is gone ([accounts.md](accounts.md), "The first administrator"). The split between who runs the machine and who runs the graph rests on these. |
+| **The trust root** | `API_KEYS`, `SANDBOX_TOKEN`, `LEAN_CHECKER_TOKEN`, `CREDENTIAL_ENCRYPTION_KEY` and its previous keys, `MINERVAL_OPERATOR_KEY`, the database's passwords, `CLEARED_ROLE_PASSWORD`, and the deployment's own signing keys (`PUBLISH_SIGNING_KEY`, `MIRROR_SIGNING_KEY`, `OIDC_SIGNING_KEY`, `MINERVAL_HOSTING_TOKEN`) | Whoever could change these from the app would hold the machine: an administrator could seal keys under a key of their choosing, or give themselves the operator key, which is the way back when every administrator is gone ([accounts.md](accounts.md), "The first administrator"). The split between who runs the machine and who runs the graph rests on these. So no one sets or replaces one of these from the app. The deployment does make two keys for itself, which nobody chooses and no route returns: the key of its connection to minerval.ai ([organizations.md](organizations.md)), and, where the machine sets no `PUBLISH_SIGNING_KEY`, the key it signs what it publishes with ([published-pages.md](published-pages.md), "The key"). |
 | **Facts about the machine** | `sandbox.url`, `file_sets.store_dir`, `file_sets.directory_root`, the queues (`SQS_*`, `AWS_REGION`), the SQL replica's address and roles, `LEAN_CHECKER_URL`, the directories reports and feeds are read from and written to (`usage_report.dir`, `mirror.feed_dir`), which process cuts the mirror feed, and what an image was built from | They say where things are on this machine and its network, not what the deployment should do. |
 
 The web app's own settings (`AUTH_SECRET`, the sign-in client's
@@ -442,7 +442,7 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `publishing.hosting` | `DEPLOYMENT_HOSTING` | administrators | live | empty | Where this deployment runs, stated on every page it releases outside. |
-| `publishing.signing_key` | `PUBLISH_SIGNING_KEY` | the machine | restart |  | The key pages released outside are signed with. |
+| `publishing.signing_key` | `PUBLISH_SIGNING_KEY` | the machine | restart |  | The key pages released outside are signed with. Unset, the deployment makes its own when an administrator registers it as a publisher. |
 
 #### `public_graph`
 
@@ -615,7 +615,7 @@ still fix it. A machine setting always applies at a restart.
 | `processing.queue_stall_minutes` | `QUEUE_STALL_MINUTES` | administrators | restart | `30` | How long any queued work may go without progress before it is given up. |
 | `processing.queue_depth_sample_interval_hours` | `QUEUE_DEPTH_SAMPLE_INTERVAL_HOURS` | administrators | restart | `6` | How many hours apart the queues' depth is recorded. 0 never records it. |
 | `processing.enqueue_events` | `ENQUEUE_EVENTS` | administrators | live | none | Whether each enqueue is recorded: on or off. |
-| `processing.trace_always_agents` | `TRACE_ALWAYS_AGENTS` | administrators | live | `math_solver` | Agents whose runs are logged whatever the log's level. |
+| `processing.trace_always_agents` | `TRACE_ALWAYS_AGENTS` | administrators | live | `math_solver,eval_session` | Agents whose runs are logged whatever the log's level. |
 | `processing.label_posture` | `LABEL_POSTURE` | administrators | live | empty | Settings a label changes for its own runs, as JSON from a label's name to them. |
 | `processing.usage_report_interval_seconds` | `USAGE_REPORT_INTERVAL_SECONDS` | administrators | restart | `3600` | How often closed days are looked for to report. |
 
@@ -692,6 +692,26 @@ still fix it. A machine setting always applies at a restart.
 | `mathematics.mandate_escrow_owls` | `MATH_MANDATE_ESCROW_OWLS` | administrators | live | `2500` | The Mathematics mandate's escrow when it is seeded. |
 | `mathematics.mandate_daily_owls` | `MATH_MANDATE_DAILY_OWLS` | administrators | live | `200` | The Mathematics mandate's pace a day when it is seeded. |
 | `mathematics.prizes_escrow_owls` | `MATH_PRIZES_ESCROW_OWLS` | administrators | live | `2500` | The prizes mandate's escrow when it is seeded. |
+
+#### `eval_sessions`
+
+| Setting | Environment variable | Changed by | Applies | Default | What it decides |
+|---|---|---|---|---|---|
+| `eval_sessions.enabled` | `EVAL_SESSIONS_ENABLED` | administrators | restart | `false` | Whether the eval session worker launches commissioned Claude Code sessions. |
+| `eval_sessions.model` | `EVAL_SESSION_MODEL` | administrators | live | `claude-opus-5-5` | The Claude model a session runs on unless its commission names another. |
+| `eval_sessions.hour_cost_micro_usd` | `EVAL_SESSION_HOUR_COST_MICRO_USD` | administrators | live | `250000` | What an hour of a session's container is charged at, in millionths of a US dollar. |
+| `eval_sessions.repo` | `EVAL_SESSION_REPO` | administrators | restart | `minerval-ai/minerval` | The repository a session checks out and its branch is pushed to, as owner/name. |
+| `eval_sessions.branch_prefix` | `EVAL_SESSION_BRANCH_PREFIX` | administrators | restart | `eval/` | The prefix of the branch a session's changes are pushed to. |
+| `eval_sessions.launcher` | `EVAL_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started: ecs (a Fargate task each) or docker (a container on this machine). |
+| `eval_sessions.image` | `EVAL_SESSION_IMAGE` | the machine | restart | `minerval-eval-session:latest` | The session image the launcher starts. |
+| `eval_sessions.gateway_port` | `EVAL_GATEWAY_PORT` | the machine | restart | `8790` | The port the eval session worker's model gateway listens on. |
+| `eval_sessions.gateway_url` | `EVAL_GATEWAY_URL` | the machine | restart | `http://host.docker.internal:8790` | The address a session's container reaches the model gateway at. |
+| `eval_sessions.ecs_cluster` | `EVAL_SESSION_ECS_CLUSTER` | the machine | restart | empty | The ECS cluster sessions run in. |
+| `eval_sessions.ecs_task_definition` | `EVAL_SESSION_ECS_TASK_DEFINITION` | the machine | restart | empty | The task definition a session's task is started from. |
+| `eval_sessions.ecs_subnets` | `EVAL_SESSION_ECS_SUBNETS` | the machine | restart | empty | The subnets a session's task is placed in. |
+| `eval_sessions.ecs_security_groups` | `EVAL_SESSION_ECS_SECURITY_GROUPS` | the machine | restart | empty | The security groups a session's task is placed in. |
+| `eval_sessions.ecs_public_ip` | `EVAL_SESSION_ECS_PUBLIC_IP` | the machine | restart | `false` | Whether a session's task gets a public address, where its subnets have no NAT. |
+| `eval_sessions.docker_network` | `EVAL_SESSION_DOCKER_NETWORK` | the machine | restart | empty | The Docker network a session's container joins. |
 
 #### `mirror`
 

@@ -139,6 +139,18 @@ const kindItemProperties = {
 const kindFilterProperties = {
   kind: { type: "string", enum: [...NODE_KINDS], description: "Only nodes of this kind" },
 } as const;
+// Labels: every list/search item says the label its node is filed at, and
+// both accept one as a filter, as GET /sources does. A label the caller does
+// not read matches nothing, as an unknown one does.
+const labelItemProperties = {
+  label: { type: "string" },
+} as const;
+const labelFilterProperties = {
+  at_label: { type: "string", maxLength: 63, description: "Only nodes filed at this label" },
+} as const;
+function labelForFilter(raw: unknown): string | undefined {
+  return typeof raw === "string" && raw.trim() ? raw.trim() : undefined;
+}
 function kindForFilter(raw: unknown): NodeKind | undefined {
   return (NODE_KINDS as readonly unknown[]).includes(raw) ? (raw as NodeKind) : undefined;
 }
@@ -441,6 +453,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             ...prizeFilterProperties,
             ...tagFilterProperties,
             ...kindFilterProperties,
+            ...labelFilterProperties,
           },
         },
         response: {
@@ -462,6 +475,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     ...prizeItemProperties,
                     ...tagItemProperties,
                     ...kindItemProperties,
+                    ...labelItemProperties,
                   },
                 },
               },
@@ -483,6 +497,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           claimType: typeof query.claim_type === "string" ? query.claim_type : undefined,
           tagId: await tagIdForFilter(query.tag),
           kind: kindForFilter(query.kind),
+          atLabel: labelForFilter(query.at_label),
         });
         return reply.send({ results: await attachClaimTags(results), next_cursor });
       },
@@ -512,6 +527,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             ...prizeFilterProperties,
             ...tagFilterProperties,
             ...kindFilterProperties,
+            ...labelFilterProperties,
           },
         },
         response: {
@@ -534,6 +550,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     ...prizeItemProperties,
                     ...tagItemProperties,
                     ...kindItemProperties,
+                    ...labelItemProperties,
                   },
                 },
               },
@@ -556,6 +573,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           claimType: typeof raw.claim_type === "string" ? raw.claim_type : undefined,
           tagId: await tagIdForFilter(raw.tag),
           kind: kindForFilter(raw.kind),
+          atLabel: labelForFilter(raw.at_label),
         });
 
         return reply.send({ results: await attachClaimTags(results), total });

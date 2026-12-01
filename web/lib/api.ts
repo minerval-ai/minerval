@@ -375,6 +375,7 @@ function filterParams(filters?: ClaimFilters): URLSearchParams {
   if (filters?.claimType) p.set("claim_type", filters.claimType);
   if (filters?.tag) p.set("tag", filters.tag);
   if (filters?.kind) p.set("kind", filters.kind);
+  if (filters?.atLabel) p.set("at_label", filters.atLabel);
   return p;
 }
 

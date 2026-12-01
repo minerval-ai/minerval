@@ -23,7 +23,7 @@
  */
 import { withSystemClearance } from "../db/clearance.js";
 import { rawQuery } from "../db/client.js";
-import { publishedLabel } from "../labels.js";
+import { isWorkableLabel, publishedLabel } from "../labels.js";
 import {
   GATE_MODES,
   GATE_SCOPES,
@@ -426,7 +426,40 @@ export async function setGate(input: {
  * given the face it shows on the other side, or told only that it is a
  * label they do not read.
  */
+/**
+ * Make every boundary the labels allow, so that each can be set before
+ * anything crosses it: from each label work is done at, to outside, and to
+ * each other such label that does not read it. A boundary is otherwise made
+ * the first time something is offered across it. Making one writes its
+ * starting policy and nothing else; one that exists is left as it is. A
+ * boundary the labels no longer call for (a label now reads the other) is
+ * kept, with its history.
+ */
+export async function ensureEveryBoundary(): Promise<void> {
+  const { oneLabelOnly } = await import("./judgment-version-service.js");
+  if (oneLabelOnly()) return;
+  const { everyLabel } = await import("./label-service.js");
+  const { ensureBoundaryPolicy } = await import("./redaction-policy.js");
+  await asOwner(async () => {
+    const labels = (await everyLabel()).filter(isWorkableLabel);
+    const have = new Set(
+      (await rawQuery<{ from_label: string; to_label: string | null }>(`SELECT DISTINCT from_label, to_label FROM redaction_policies WHERE side = 'page'`)).map(
+        (r) => `${r.from_label}\u0000${r.to_label ?? ""}`
+      )
+    );
+    for (const to of [null, ...labels]) {
+      const reads = to === null ? [] : (await rawQuery<{ reads: string[] }>(`SELECT minerval_labels_readable_from(ARRAY[$1::text]) AS reads`, [to]))[0]!.reads;
+      for (const from of labels) {
+        if (from === to || reads.includes(from) || have.has(`${from}\u0000${to ?? ""}`)) continue;
+        await ensureBoundaryPolicy({ from, to });
+      }
+    }
+  });
+}
+
 export async function gatesFor(actor: GateAuthority & { clearance: readonly string[] }): Promise<Array<Record<string, unknown>>> {
+  // Every boundary is listed from the start, not only those something has crossed.
+  await ensureEveryBoundary();
   return asOwner(async () => {
     const pairs = await rawQuery<{ boundary_id: string; from_label: string }>(
       `SELECT DISTINCT boundary_id, from_label FROM redaction_policies WHERE side = 'page' ORDER BY from_label, boundary_id`

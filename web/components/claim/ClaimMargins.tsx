@@ -15,7 +15,7 @@ import { WaitingMessagesRail } from "./WaitingMessages";
 import type { PublishedPageSummary, PublishedPageView } from "@/lib/published";
 import { ClaimTabs, publishedDetail } from "./PublishedPage";
 import { detailAt, detailWithoutJudgment, type InsideNode } from "@/lib/inside-node";
-import { AskToShow, ExaminedNote, SeveralInForce, VersionNote, VersionTabs, VersionsInFull } from "./InsideVersions";
+import { LabelStrip, SeveralInForce, VersionsInFull } from "./InsideVersions";
 import { isStatus } from "@/lib/ontology";
 import styles from "./margins.module.css";
 
@@ -56,7 +56,7 @@ export function ClaimMargins({
         <div className={styles.grid}>
           <div className={styles.leftRail} />
           <div className={styles.center}>
-            <VersionTabs claimId={detail.claim.id} inside={inside} />
+            <LabelStrip claimId={detail.claim.id} detail={detail} inside={inside} />
             <ClaimView detail={publishedDetail(detail, view)} features={features} published={view} />
           </div>
           <div className={styles.rightRail} />
@@ -69,14 +69,7 @@ export function ClaimMargins({
   const open = inside?.open;
   const shownDetail =
     open?.kind === "version" ? detailAt(detail, open.version) : open?.kind === "several" ? detailWithoutJudgment(detail) : detail;
-  const above = inside && (
-    <>
-      <VersionTabs claimId={detail.claim.id} inside={inside} />
-      {open?.kind === "version" && <VersionNote claimId={detail.claim.id} detail={detail} inside={inside} version={open.version} />}
-      {open?.kind === "version" && inside.mayAsk && <AskToShow claimId={detail.claim.id} version={open.version} layers={inside.layers} />}
-      {open && open.kind !== "version" && <ExaminedNote inside={inside} />}
-    </>
-  );
+  const above = inside && <LabelStrip claimId={detail.claim.id} detail={detail} inside={inside} />;
   if (published) {
     return (
       <div className={styles.bleed}>

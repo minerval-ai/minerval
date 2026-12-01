@@ -29,6 +29,8 @@ export interface SearchResult {
   text: string;
   claim_type: string;
   state: string;
+  // The label the node is filed at (src/labels.ts).
+  label: string;
   similarity_score: number;
   importance: number;
   assessment_status: string | null;
@@ -69,6 +71,8 @@ export interface SearchFilters {
   tagId?: string;
   /** Only nodes of this kind: claims, quantities or questions. */
   kind?: NodeKind;
+  /** Only nodes filed at this label. A label the reader does not read matches nothing. */
+  atLabel?: string;
 }
 
 // The live bounty joined per claim (at most one, by the partial unique
@@ -87,6 +91,10 @@ const kindJoinSql = () => `LEFT JOIN quantity_estimates_in_force qe ON qe.claim_
 // An artifact's subtype is the same at every layer that holds its specification, so any row of it answers.
 const KIND_SELECT_SQL = `c.kind, qa.standing, qe.estimate, qd.unit, aa.fidelity, aa.verdict AS case_verdict,
     CASE WHEN c.kind = 'artifact' THEN (SELECT s.subtype FROM artifact_specs s WHERE s.claim_id = c.id LIMIT 1) END AS artifact_subtype`;
+// The label a node is filed at. Read from the table, not from `c`: where
+// reads are held, `c` is minerval_readable.claims_search, which carries no
+// label, and the table's row is read under the same clearance as the view's.
+const LABEL_SQL = `(SELECT lc.sensitivity_label FROM claims lc WHERE lc.id = c.id)`;
 const ASSESSED_SQL = `(CASE c.kind WHEN 'question' THEN qa.id IS NOT NULL
       WHEN 'quantity' THEN qe.id IS NOT NULL WHEN 'artifact' THEN aa.id IS NOT NULL ELSE a.status IS NOT NULL END)`;
 
@@ -114,6 +122,10 @@ function filterClauses(filters: SearchFilters, params: unknown[]): string {
   if (filters.kind) {
     params.push(filters.kind);
     sql += `\n      AND c.kind = $${params.length}`;
+  }
+  if (filters.atLabel) {
+    params.push(filters.atLabel);
+    sql += `\n      AND ${LABEL_SQL} = $${params.length}`;
   }
   return sql;
 }
@@ -181,8 +193,9 @@ export async function hybridSearch(
     claimType,
     tagId,
     kind,
+    atLabel,
   } = options;
-  const filters: SearchFilters = { assessed, minImportance, withPrizes, claimType, tagId, kind };
+  const filters: SearchFilters = { assessed, minImportance, withPrizes, claimType, tagId, kind, atLabel };
 
   let embedding: number[] | null = null;
   try {
@@ -226,7 +239,7 @@ async function hybridSearchWithEmbedding(
     SearchResult & { text_rank: number; semantic_score: number }
   >(
     `
-    SELECT c.id, c.text, c.claim_type, c.state, ${importanceSql("c")} AS importance,
+    SELECT c.id, c.text, c.claim_type, c.state, ${LABEL_SQL} AS label, ${importanceSql("c")} AS importance,
       ts_rank(c.text_search, websearch_to_tsquery('english', $1)) AS text_rank,
       1 - (c.embedding <=> $2::vector) AS semantic_score,
       a.status AS assessment_status, a.confidence AS assessment_confidence,
@@ -251,6 +264,7 @@ async function hybridSearchWithEmbedding(
     text: r.text,
     claim_type: r.claim_type,
     state: r.state,
+    label: r.label,
     similarity_score: r.semantic_score ?? 0,
     importance: r.importance,
     assessment_status: r.assessment_status,
@@ -275,7 +289,7 @@ async function keywordSearch(
 
   const rows = await rawQuery<SearchResult & { text_rank: number }>(
     `
-    SELECT c.id, c.text, c.claim_type, c.state, ${importanceSql("c")} AS importance,
+    SELECT c.id, c.text, c.claim_type, c.state, ${LABEL_SQL} AS label, ${importanceSql("c")} AS importance,
       ts_rank(c.text_search, websearch_to_tsquery('english', $1)) AS text_rank,
       a.status AS assessment_status, a.confidence AS assessment_confidence,
       ${PRIZE_SELECT_SQL}, ${KIND_SELECT_SQL}
@@ -297,6 +311,7 @@ async function keywordSearch(
     text: r.text,
     claim_type: r.claim_type,
     state: r.state,
+    label: r.label,
     similarity_score: r.text_rank ?? 0,
     importance: r.importance,
     assessment_status: r.assessment_status,
@@ -349,6 +364,7 @@ export async function keywordClaimSearch(
     text: r.text,
     claim_type: r.claim_type,
     state: r.state,
+    label: r.label,
     similarity_score: r.text_rank ?? 0,
     importance: r.importance,
     assessment_status: r.assessment_status,
@@ -398,6 +414,7 @@ export async function findSimilarClaims(
     text: r.text,
     claim_type: r.claim_type,
     state: r.state,
+    label: r.label,
     similarity_score: r.semantic_score,
     importance: r.importance,
     assessment_status: r.assessment_status,

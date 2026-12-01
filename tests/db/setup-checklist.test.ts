@@ -118,6 +118,11 @@ afterAll(async () => {
     `UPDATE grants SET status = 'completed' WHERE is_platform = true OR policy IN ('general', 'governance')`
   );
   await rawQuery(`DELETE FROM label_reads WHERE label = $1 OR reads = $1`, [LABEL]);
+  // Listing the gates makes every boundary the labels allow, this label's among them.
+  const boundaries = `SELECT boundary_id FROM redaction_policies WHERE from_label = $1 OR to_label = $1`;
+  await rawQuery(`DELETE FROM gate_settings WHERE boundary_id IN (${boundaries})`, [LABEL]);
+  await rawQuery(`DELETE FROM gates WHERE boundary_id IN (${boundaries})`, [LABEL]);
+  await rawQuery(`DELETE FROM redaction_policies WHERE from_label = $1 OR to_label = $1`, [LABEL]);
   await rawQuery(`DELETE FROM labels WHERE name = $1`, [LABEL]);
   if (ownAccountNameBefore !== null) {
     await rawQuery(`UPDATE contributors SET display_name = $2 WHERE external_id = $1`, [

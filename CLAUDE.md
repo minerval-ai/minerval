@@ -4,6 +4,8 @@ Jackson often takes a few days to get to a PR review, so after opening a PR a ch
 
 Comments and docs in the code describe what was built; they're good evidence of how it works and weaker evidence of what was intended. Most design choices are deliberate, but when something looks wrong from a user's point of view (an admin setting up a deployment, a member using a page), say so plainly and ask, rather than explaining it away.
 
+The same holds for written rules, in this file, in `docs/` and in comments. Many were written by an earlier session, sometimes from an offhand remark taken further than it was meant. A rule records that something was decided, not that it was thought through. Follow it, and never work around it quietly; but where its stated reason does not fit the case in front of you, or following it leaves a user worse off, say so, name the rule and where it is written, and propose how to change it, rather than following it down a wrong path or citing it as settled.
+
 When you edit a prompt, the constitution, a tool description or a doc to drop a rule or a requirement, state what holds now and stop. Don't argue against what was removed ("a single sentence is enough", "X is never required"): the old rule is gone, and an agent reading the new text never saw it.
 
 `docs/` describes what is built. A design that is not built yet goes in a GitHub issue titled "Design: ...", not in a file under `docs/`: issues are where Jackson and others see and manage them. Write the doc when the thing is built, and close the issue with it.

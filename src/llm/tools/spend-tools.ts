@@ -20,6 +20,7 @@ import { registerAwait } from "../../services/session-service.js";
 import { commissionResearch } from "../../services/research-commission-service.js";
 import type { ResearchModelTier } from "../../services/research-run-service.js";
 import { figureTiersSentence, researcherToolsSentence, sandboxTiersSentence } from "./research-tools.js";
+import { commissionEvalSession } from "../../services/eval-session-service.js";
 
 type Tool = Anthropic.Tool;
 
@@ -37,6 +38,7 @@ export function getSpendToolDefinitions(): Tool[] {
         researcherToolsSentence() +
         sandboxTiersSentence() +
         figureTiersSentence() +
+        evalSessionSentence() +
         "You set the run's budget: read the costing skill's cost_sheet for " +
         "what such runs cost and use the high end of the range, not the middle, since what the run " +
         "doesn't spend comes back. The budget leaves yours at once. The run's agent is told its " +
@@ -57,8 +59,10 @@ export function getSpendToolDefinitions(): Tool[] {
         properties: {
           kind: {
             type: "string",
-            enum: ["pass", "research"],
-            description: "pass: a Steward pass on a node. research: a Researcher run, its report returned to you.",
+            enum: loadConfig().evalSessionsEnabled ? ["pass", "research", "eval_session"] : ["pass", "research"],
+            description:
+              "pass: a Steward pass on a node. research: a Researcher run, its report returned to you." +
+              (loadConfig().evalSessionsEnabled ? " eval_session: an instrument that evaluates Minerval." : ""),
           },
           target: { type: "string", description: "For a pass: the node's id." },
           budget_owls: {
@@ -212,8 +216,23 @@ function workSoon(grantId: string): void {
   })();
 }
 
+/** The commission description's sentence on eval sessions: said only where the deployment runs them. */
+export function evalSessionSentence(): string {
+  if (!loadConfig().evalSessionsEnabled) return "";
+  return (
+    "kind eval_session: an instrument for evaluating Minerval. It is a Claude Code session in a container of " +
+    "its own, with Minerval's code at a commit, a database of its own and the graph to read: it designs and " +
+    "runs evals, including ones nobody has written, scoring Minerval's output and comparing what changes when " +
+    "its prompts or code do. Research on anything else is the Researcher's (kind research). A session runs " +
+    "for hours and never waits with you: its report comes to this node's inbox, or the mandate's, and is filed " +
+    "as a source on the node it serves, and the evals it built are kept as a branch a person reviews. Its " +
+    "budget pays its model calls and its container's hours, so give it tens of owls at least. "
+  );
+}
+
 export async function executeSpendTool(name: string, input: Record<string, unknown>): Promise<string | null> {
   if (name === COMMISSION && input.kind === "research") return commissionResearchTool(input);
+  if (name === COMMISSION && input.kind === "eval_session") return commissionEvalSessionTool(input);
   if (name === COMMISSION) {
     const budget = owlsToMicroUsd(Number(input.budget_owls ?? 0));
     if (!(budget > 0)) return JSON.stringify({ success: false, message: "budget_owls must be above zero." });
@@ -519,4 +538,58 @@ export function askedAboveMessage(face: string, requestId: string, budgetOwls: n
     `work on request ${requestId}, which a later pass on this node reads as a source to weigh. What is not spent ` +
     `returns to whoever paid for this run.`
   );
+}
+
+/** commission kind eval_session: a session paid from this run's budget, its report sent to the node or mandate. */
+async function commissionEvalSessionTool(input: Record<string, unknown>): Promise<string> {
+  const budget = owlsToMicroUsd(Number(input.budget_owls ?? 0));
+  if (!(budget > 0)) return JSON.stringify({ success: false, message: "budget_owls must be above zero." });
+  if (!loadConfig().evalSessionsEnabled) {
+    return JSON.stringify({ success: false, message: "This deployment does not run eval sessions." });
+  }
+  const payer = runPayer();
+  if (!payer) {
+    return JSON.stringify({ success: false, message: "This run isn't paid in a way that can pay for other work." });
+  }
+  const left = runBudgetLeft();
+  if (left !== null && budget > left) {
+    return JSON.stringify({
+      success: false,
+      message:
+        `A budget of ${owls(budget)} owls is more than this run has left (${owls(left)}). Nothing was ` +
+        `commissioned. Commission with less, or petition for more and commission once it is granted.`,
+    });
+  }
+  const ctx = getUsageContext();
+  const nodeId = ctx.session?.nodeId ?? ctx.claimId ?? null;
+  const grantId = ctx.passBudget?.funding?.grantId ?? null;
+  if (!nodeId && !grantId) {
+    return JSON.stringify({
+      success: false,
+      message: "An eval session commissioned from here has no node or mandate to report back to, so nothing was commissioned.",
+    });
+  }
+  const res = await commissionEvalSession({
+    payer,
+    brief: String(input.brief ?? ""),
+    budgetMicroUsd: budget,
+    requestedBy: ctx.agent ?? "agent",
+    requesterRunId: ctx.runId ?? null,
+    grantId,
+    deliverToNode: nodeId,
+    claimIds: nodeId ? [nodeId] : [],
+  });
+  if (!res.ok) return JSON.stringify({ success: false, message: res.message });
+  debitRunBudget(budget);
+  const after = runBudgetLeft();
+  return JSON.stringify({
+    success: true,
+    eval_session_id: res.sessionId,
+    message:
+      `Commissioned eval session ${res.sessionId} with a budget of ${owls(budget)} owls from your budget` +
+      (after !== null ? ` (you have ${owls(after)} left)` : "") +
+      `. It runs on its own for hours; its report comes to ${nodeId ? "this node's inbox" : "the mandate's inbox"}, ` +
+      `filed as a source on ${nodeId ? "this node" : "no node"}, and its code changes go to a branch a person reviews. ` +
+      `Carry on without it.`,
+  });
 }

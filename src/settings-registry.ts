@@ -310,7 +310,7 @@ export const SETTINGS: readonly Setting[] = [
   // Releasing pages outside (docs/published-pages.md). The signing key is a
   // secret, and the deployment's own: it is what a reader outside trusts.
   live("publishing.hosting", "DEPLOYMENT_HOSTING", "text", "deploymentHosting", "Where this deployment runs, stated on every page it releases outside."),
-  machineSecret("publishing.signing_key", "PUBLISH_SIGNING_KEY", "The key pages released outside are signed with."),
+  machineSecret("publishing.signing_key", "PUBLISH_SIGNING_KEY", "The key pages released outside are signed with. Unset, the deployment makes its own when an administrator registers it as a publisher."),
 
   // The public graph, as this deployment reaches it and pays toward it
   // (docs/outward-acts.md, docs/usage-report.md).
@@ -521,6 +521,23 @@ export const SETTINGS: readonly Setting[] = [
   live("mathematics.mandate_escrow_owls", "MATH_MANDATE_ESCROW_OWLS", "number", "mathMandateEscrowOwls", "The Mathematics mandate's escrow when it is seeded.", T),
   live("mathematics.mandate_daily_owls", "MATH_MANDATE_DAILY_OWLS", "number", "mathMandateDailyOwls", "The Mathematics mandate's pace a day when it is seeded.", T),
   live("mathematics.prizes_escrow_owls", "MATH_PRIZES_ESCROW_OWLS", "number", "mathPrizesEscrowOwls", "The prizes mandate's escrow when it is seeded.", T),
+  // Eval sessions (docs/eval-sessions.md). The worker is a process of its
+  // own and reads whether to run, its launcher and its gateway as it starts.
+  atStart("eval_sessions.enabled", "EVAL_SESSIONS_ENABLED", "boolean", "evalSessionsEnabled", "Whether the eval session worker launches commissioned Claude Code sessions."),
+  live("eval_sessions.model", "EVAL_SESSION_MODEL", "text", "evalSessionModel", "The Claude model a session runs on unless its commission names another."),
+  live("eval_sessions.hour_cost_micro_usd", "EVAL_SESSION_HOUR_COST_MICRO_USD", "number", "evalSessionHourCostMicroUsd", "What an hour of a session's container is charged at, in millionths of a US dollar.", T),
+  atStart("eval_sessions.repo", "EVAL_SESSION_REPO", "text", "evalSessionRepo", "The repository a session checks out and its branch is pushed to, as owner/name."),
+  atStart("eval_sessions.branch_prefix", "EVAL_SESSION_BRANCH_PREFIX", "text", "evalSessionBranchPrefix", "The prefix of the branch a session's changes are pushed to.", T),
+  machine("eval_sessions.launcher", "EVAL_SESSION_LAUNCHER", "text", "evalSessionLauncher", "How sessions are started: ecs (a Fargate task each) or docker (a container on this machine)."),
+  machine("eval_sessions.image", "EVAL_SESSION_IMAGE", "text", "evalSessionImage", "The session image the launcher starts."),
+  machine("eval_sessions.gateway_port", "EVAL_GATEWAY_PORT", "number", "evalGatewayPort", "The port the eval session worker's model gateway listens on.", T),
+  machine("eval_sessions.gateway_url", "EVAL_GATEWAY_URL", "text", "evalGatewayUrl", "The address a session's container reaches the model gateway at."),
+  machine("eval_sessions.ecs_cluster", "EVAL_SESSION_ECS_CLUSTER", "text", "evalSessionEcsCluster", "The ECS cluster sessions run in."),
+  machine("eval_sessions.ecs_task_definition", "EVAL_SESSION_ECS_TASK_DEFINITION", "text", "evalSessionEcsTaskDefinition", "The task definition a session's task is started from."),
+  machine("eval_sessions.ecs_subnets", "EVAL_SESSION_ECS_SUBNETS", "list", "evalSessionEcsSubnets", "The subnets a session's task is placed in."),
+  machine("eval_sessions.ecs_security_groups", "EVAL_SESSION_ECS_SECURITY_GROUPS", "list", "evalSessionEcsSecurityGroups", "The security groups a session's task is placed in."),
+  machine("eval_sessions.ecs_public_ip", "EVAL_SESSION_ECS_PUBLIC_IP", "boolean", "evalSessionEcsPublicIp", "Whether a session's task gets a public address, where its subnets have no NAT."),
+  machine("eval_sessions.docker_network", "EVAL_SESSION_DOCKER_NETWORK", "text", "evalSessionDockerNetwork", "The Docker network a session's container joins."),
 
   // ---- The mirror feed (docs/mirror.md). Its workers start with the process. ----
   atStart("mirror.publish", "MIRROR_PUBLISH", "boolean", "mirrorPublish", "Whether this deployment publishes a signed feed of its public rows.", T),

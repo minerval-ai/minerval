@@ -23,7 +23,8 @@ export function NewReleaseForm({
   pages: Array<{ label: string; assessedAt: string }>;
   at: string | null;
   labels: Array<{ name: string; whoReads: string; reads: string[]; everyMember: boolean }>;
-  gates: Array<{ id: string; from: string; to: string }>;
+  /** Each gate, with who decides a page there for the whole boundary ("open", "redactor" or "person") and, to outside, whether what passes is sent at once. */
+  gates: Array<{ id: string; from: string; to: string; decides: string; sendsAtOnce: boolean }>;
 }) {
   const [page, setPage] = useState<string>(pages.length === 1 ? pages[0]!.label : (pages.find((p) => p.label === at)?.label ?? ""));
   const [to, setTo] = useState<string>("");
@@ -36,7 +37,7 @@ export function NewReleaseForm({
   const reads = (l: { name: string; reads: string[] }) => !!page && (l.name === page || l.reads.includes(page));
 
   return (
-    <WorkForm action={askReleaseAction} submit="Release" primary extra={<Link className="w-btn" href="/releases">Cancel</Link>}>
+    <WorkForm action={askReleaseAction} submit="Send to the gate" primary extra={<Link className="w-btn" href="/releases">Cancel</Link>}>
       <input type="hidden" name="node_id" value={nodeId} />
 
       <fieldset className="w-field" style={{ border: 0, margin: 0, padding: 0 }}>
@@ -145,14 +146,34 @@ export function NewReleaseForm({
       <div className="w-releases-what" aria-live="polite">
         <div className="w-releases-what-h">What happens</div>
         {page && dest ? (
-          <div>
-            Through the{" "}
-            <span style={{ display: "inline-flex", verticalAlign: "-2px" }}>
-              <Boundary from={page} to={dest} />
-            </span>{" "}
-            boundary: redacted, audited, then released under its rules ·{" "}
-            <Link href={gate ? `/gates/${gate.id}` : "/gates"}>{gate ? "Boundary" : "Boundaries"}</Link>
-          </div>
+          <>
+            <div>
+              <b>Nothing crosses when you press the button.</b> The page goes to the gate between{" "}
+              <span style={{ display: "inline-flex", verticalAlign: "-2px" }}>
+                <Boundary from={page} to={dest} />
+              </span>
+              {gate?.decides === "open"
+                ? ", which is set to let pages through as written: no Redactor runs."
+                : ", where the Redactor marks what the boundary’s policy removes and Audit checks that work."}
+            </div>
+            {gate?.decides !== "open" && (
+              <div>
+                {gate?.decides === "redactor"
+                  ? "Then it goes as the Redactor left it, unless the Redactor refers it to a person."
+                  : "Then it waits for a person who consents for the parties it rests on, who approves it as proposed or changes it."}
+              </div>
+            )}
+            {dest === "outside" && (
+              <div>
+                {gate?.sendsAtOnce === false
+                  ? "Once through, it waits in the Outbox for a person to send it to the public graph."
+                  : "Once through, it is sent to the public graph at once, in a signed package under the organisation’s account."}
+              </div>
+            )}
+            <div>
+              <Link href={gate ? `/gates/${gate.id}` : "/gates"}>{gate ? "The gate and its rules" : "Boundaries"}</Link>
+            </div>
+          </>
         ) : (
           <div className="w-muted">Choose the page and who it is released to.</div>
         )}
@@ -165,7 +186,6 @@ export function NewReleaseForm({
           </div>
         )}
         <div>Redaction and its check are paid from the budget of the work that produced the page.</div>
-        {dest === "outside" && <div>Released parts leave in a signed package, under the organisation&apos;s account.</div>}
       </div>
 
       <details className="w-releases-always">

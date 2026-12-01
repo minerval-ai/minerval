@@ -24,6 +24,7 @@ import { claimRoutes } from "../routes/claims.js";
 import { argumentRoutes } from "../routes/arguments.js";
 import { formalizationsRoutes } from "../routes/formalizations.js";
 import { attemptsRoutes } from "../routes/attempts.js";
+import { evalSessionsRoutes } from "../routes/eval-sessions.js";
 import { setupRoutes } from "../routes/setup.js";
 import { preflightRoutes } from "../routes/preflight.js";
 import { runRoutes } from "../routes/runs.js";
@@ -247,6 +248,9 @@ export async function buildApp() {
   // The mathematics surfaces span /claims/:id/..., /attempts, /prizes,
   // /prize-claims, /bounties, /lean-checks, and /attachments,
   // so they register without a prefix (docs/mathematics.md §11.1).
+  // Eval sessions (docs/eval-sessions.md): mounted everywhere; a deployment
+  // that has not switched them on refuses the commission with the reason.
+  await app.register(evalSessionsRoutes);
   if (featureOn("mathematics", config)) {
     await app.register(formalizationsRoutes);
     await app.register(attemptsRoutes);

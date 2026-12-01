@@ -85,9 +85,28 @@ stake is said to exist or not; its words stay inside.
 
 ### The key
 
-`PUBLISH_SIGNING_KEY` is an Ed25519 private key in PEM form, made the way
-the mirror's is ([mirror.md](mirror.md)):
-`npx tsx scripts/published-page.ts keygen`. Every package says where the
+Packages are signed with an Ed25519 key, which comes from one of two
+places (`storedSigningKey` in `src/services/publish-signing-key.ts`):
+
+- **The machine's**, where it sets `PUBLISH_SIGNING_KEY`, an Ed25519
+  private key in PEM form made the way the mirror's is
+  ([mirror.md](mirror.md)): `npx tsx scripts/published-page.ts keygen`.
+  Where it is set, it is the key.
+- **The deployment's own**, where the machine sets none. The deployment
+  makes it the first time an administrator registers it as a publisher
+  (Register key on the Public graph page, `POST /outbound/registration/send`,
+  or `POST /outbound/registration` to carry by hand) and keeps it in
+  `publish_signing_key`, a table of one row that is the owner's alone, as
+  the key of its connection to minerval.ai is
+  ([organizations.md](organizations.md), "The deployment's own key"). No
+  route, view or tool returns it, and nothing in the app replaces or
+  removes it: a new key starts every published page's record again. It is
+  in the database's backups.
+
+Until there is a key, the Public graph page says there is none and its
+button makes one and registers it, and the preflight's `publishing` check
+lists it as a thing to do on Health where the deployment is connected with
+`publish`. Every package says where the
 deployment runs (`own_machines`, `minerval`, `third_party`): the answer an
 administrator gave when connecting it to minerval.ai, or the operator's
 `DEPLOYMENT_HOSTING`, which fixes it (`statedHosting` in

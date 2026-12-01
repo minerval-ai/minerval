@@ -54,6 +54,7 @@ import { mandatePackageHash } from "../../src/services/published-mandate-service
 import { createResearchTools } from "../../src/llm/tools/research-tools.js";
 import { seedGrantWithJob } from "./helpers.js";
 import { generateSigningKey, keyIdOf } from "../../src/services/mirror-batch.js";
+import { forgetMadeSigningKey } from "../../src/services/publish-signing-key.js";
 import { syncMirror, type BatchSource } from "../../src/services/mirror-apply-service.js";
 import { poolDb, type MirrorDb } from "../../src/services/mirror-db.js";
 import { cutBatches, getBatchText, listBatches } from "../../src/services/mirror-feed-service.js";
@@ -546,6 +547,45 @@ describe("registering the deployment's key from inside", () => {
       });
     } finally {
       await setConnectedForTest(true);
+    }
+  });
+});
+
+describe("a deployment with no signing key on the machine", () => {
+  it("says it has none, makes its own when an administrator registers it, and signs with that one from then on", async () => {
+    const config = loadConfig();
+    const pem = config.publishSigningKey;
+    try {
+      Object.assign(config, { publishSigningKey: "" });
+      const before = await as("reader", { url: "/outside/account" });
+      expect(before.json.signing_key_fingerprint).toBeNull();
+      expect(before.json.registration_in_words).toMatch(/no signing key yet/);
+
+      const said = await as("admin", { method: "POST", url: "/outbound/registration/send", payload: {} });
+      expect(said.status, JSON.stringify(said.json)).toBe(201);
+      const [made] = await system(() => rawQuery<{ key_id: string; made_by: string }>(`SELECT key_id, made_by FROM publish_signing_key`));
+      expect(made).toMatchObject({ made_by: people.admin!.id });
+      expect(keyIdOf((await acts("register_publisher")).at(-1)!.sent.public_key)).toBe(made!.key_id);
+
+      const after = await as("reader", { url: "/outside/account" });
+      expect(after.json.signing_key_fingerprint).toBe(made!.key_id);
+      expect(after.json.registration).toMatchObject({ key_fingerprint: made!.key_id, is_the_current_key: true });
+      // No route returns the private half.
+      expect(JSON.stringify(after.json)).not.toContain("PRIVATE KEY");
+
+      // Registering again signs with the same key: nothing in the app makes a second one.
+      expect((await as("admin", { method: "POST", url: "/outbound/registration/send", payload: {} })).status).toBe(201);
+      expect(await system(() => rawQuery(`SELECT key_id FROM publish_signing_key`))).toEqual([{ key_id: made!.key_id }]);
+
+      // A key the machine sets wins over the one made here.
+      Object.assign(config, { publishSigningKey: pem });
+      expect((await as("reader", { url: "/outside/account" })).json.signing_key_fingerprint).not.toBe(made!.key_id);
+    } finally {
+      Object.assign(config, { publishSigningKey: pem });
+      await system(() => rawQuery(`DELETE FROM publish_signing_key`));
+      forgetMadeSigningKey();
+      // Put the machine's key back on the record for the tests after this one.
+      await as("admin", { method: "POST", url: "/outbound/registration/send", payload: {} });
     }
   });
 });

@@ -105,7 +105,7 @@ describe("the label column, in the catalog", () => {
         WHERE c.table_schema = 'public' AND c.column_name = 'sensitivity_label' AND t.table_type = 'BASE TABLE'
         ORDER BY c.table_name`
     );
-    expect(columns).toHaveLength(146);
+    expect(columns).toHaveLength(147);
     for (const column of columns) {
       expect(column, column.table_name).toMatchObject({ column_default: "minerval_default_label()", is_nullable: "NO", data_type: "text" });
     }
@@ -259,6 +259,8 @@ describe("the label column, in the catalog", () => {
       "provider_clearances",
       // This deployment's key for its connection to the public graph: the owner's alone (docs/organizations.md).
       "public_graph_connection",
+      // The key this deployment made to sign what it releases outside: the owner's alone (docs/published-pages.md).
+      "publish_signing_key",
       // Counts of what waits, with no content.
       "queue_depth_snapshots",
       // The operator steps of an upgrade that an administrator marked done: a version, the step's sentence from the release's notes, who and when.

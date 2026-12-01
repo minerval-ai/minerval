@@ -1,0 +1,179 @@
+import * as cdk from "aws-cdk-lib";
+import * as ec2 from "aws-cdk-lib/aws-ec2";
+import * as ecs from "aws-cdk-lib/aws-ecs";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as rds from "aws-cdk-lib/aws-rds";
+import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
+import * as servicediscovery from "aws-cdk-lib/aws-servicediscovery";
+import { Construct } from "constructs";
+
+/**
+ * Eval sessions (docs/eval-sessions.md, #1183): the worker that runs them
+ * and the task definition each one is started from.
+ *
+ * - The worker: one Fargate service running `npm run worker:eval`, which
+ *   takes `eval_session` rows from the ledger, starts one task per session
+ *   with RunTask, and serves the model gateway the sessions call. It has a
+ *   private name (eval-gateway.<namespace>) so a session's task reaches the
+ *   gateway, and the same secrets as the API: it relays model calls with the
+ *   deployment's Anthropic key and pushes a session's branch with its GitHub
+ *   credential.
+ * - The session's task definition: the image built from eval-session/, with
+ *   room for a checkout, a Postgres and a build. Its task role holds no
+ *   permission and it is given no secret: what it is told is the gateway's
+ *   address, its session's id and its session's token.
+ * - The network: the session's group reaches the gateway's port, the API's
+ *   load balancer and the package registries over HTTPS. Security groups
+ *   cannot name hosts, so "the registries only" is not enforced here: HTTPS
+ *   is open. The container holds no credential worth taking, but what it
+ *   reads from the graph could leave it; an egress proxy with a host
+ *   allowlist is the way to close that (docs/eval-sessions.md, "What is not
+ *   built").
+ *
+ * Off unless the deploy says otherwise: `cdk deploy -c evalSessions=true`.
+ */
+export interface EvalSessionStackProps extends cdk.StackProps {
+  vpc: ec2.Vpc;
+  apiSg: ec2.SecurityGroup;
+  dbInstance: rds.DatabaseInstance;
+  dbSecret: rds.DatabaseSecret;
+  anthropicApiKeySecret: secretsmanager.ISecret;
+  apiKeysSecret: secretsmanager.ISecret;
+  githubTokenSecret: secretsmanager.ISecret;
+  githubAppPrivateKeySecret: secretsmanager.ISecret;
+  /** "true" to run sessions; anything else keeps the worker idle. */
+  enabled?: string;
+  /** The API's public address: a session's report is filed as a source at an address under it. */
+  publicApiBaseUrl?: string;
+}
+
+/** The port the gateway listens on (EVAL_GATEWAY_PORT's default). */
+export const EVAL_GATEWAY_PORT = 8790;
+
+export class EvalSessionStack extends cdk.Stack {
+  public readonly cluster: ecs.Cluster;
+  public readonly sessionTaskDefinition: ecs.FargateTaskDefinition;
+  public readonly workerService: ecs.FargateService;
+  public readonly sessionSg: ec2.SecurityGroup;
+  public readonly gatewaySg: ec2.SecurityGroup;
+
+  constructor(scope: Construct, id: string, props: EvalSessionStackProps) {
+    super(scope, id, props);
+
+    this.cluster = new ecs.Cluster(this, "EvalCluster", {
+      vpc: props.vpc,
+      defaultCloudMapNamespace: { name: "minerval-eval.internal", vpc: props.vpc },
+    });
+
+    // ---- the sessions ----
+    this.sessionSg = new ec2.SecurityGroup(this, "SessionSg", {
+      vpc: props.vpc,
+      description: "Eval session tasks: the gateway, the API and HTTPS out",
+      allowAllOutbound: false,
+    });
+    this.gatewaySg = new ec2.SecurityGroup(this, "GatewaySg", {
+      vpc: props.vpc,
+      description: "The eval session worker's gateway, reached by session tasks",
+      allowAllOutbound: true,
+    });
+    this.gatewaySg.addIngressRule(this.sessionSg, ec2.Port.tcp(EVAL_GATEWAY_PORT), "sessions call the gateway");
+    this.sessionSg.addEgressRule(this.gatewaySg, ec2.Port.tcp(EVAL_GATEWAY_PORT), "the model gateway");
+    this.sessionSg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), "package registries and the API (HTTPS)");
+    this.sessionSg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.udp(53), "DNS");
+
+    const sessionTask = new ecs.FargateTaskDefinition(this, "SessionTaskDef", {
+      cpu: 2048,
+      memoryLimitMiB: 8192,
+      ephemeralStorageGiB: 60,
+    });
+    this.sessionTaskDefinition = sessionTask;
+    sessionTask.addContainer("session", {
+      containerName: "session",
+      image: ecs.ContainerImage.fromAsset("../eval-session", { platform: cdk.aws_ecr_assets.Platform.LINUX_AMD64 }),
+      logging: ecs.LogDrivers.awsLogs({ streamPrefix: "minerval-eval-session" }),
+    });
+
+    // ---- the worker and its gateway ----
+    const workerTask = new ecs.FargateTaskDefinition(this, "WorkerTaskDef", { cpu: 1024, memoryLimitMiB: 2048 });
+    props.dbSecret.grantRead(workerTask.taskRole);
+    props.anthropicApiKeySecret.grantRead(workerTask.taskRole);
+    props.apiKeysSecret.grantRead(workerTask.taskRole);
+    props.githubTokenSecret.grantRead(workerTask.taskRole);
+    props.githubAppPrivateKeySecret.grantRead(workerTask.taskRole);
+    // Start, watch and stop session tasks, and hand them their roles.
+    workerTask.taskRole.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        actions: ["ecs:RunTask"],
+        resources: [sessionTask.taskDefinitionArn.replace(/:\d+$/, ":*"), sessionTask.taskDefinitionArn],
+      })
+    );
+    workerTask.taskRole.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        actions: ["ecs:DescribeTasks", "ecs:StopTask"],
+        resources: ["*"],
+        conditions: { ArnEquals: { "ecs:cluster": this.cluster.clusterArn } },
+      })
+    );
+    workerTask.taskRole.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        actions: ["iam:PassRole"],
+        resources: [sessionTask.taskRole.roleArn, sessionTask.obtainExecutionRole().roleArn],
+      })
+    );
+
+    const publicSubnets = props.vpc.selectSubnets({ subnetType: ec2.SubnetType.PUBLIC }).subnetIds;
+    workerTask.addContainer("worker", {
+      image: ecs.ContainerImage.fromAsset("..", {
+        platform: cdk.aws_ecr_assets.Platform.LINUX_AMD64,
+        buildArgs: { MINERVAL_COMMIT: process.env.GITHUB_SHA ?? "" },
+      }),
+      command: ["npm", "run", "worker:eval"],
+      logging: ecs.LogDrivers.awsLogs({ streamPrefix: "minerval-eval-worker" }),
+      portMappings: [{ containerPort: EVAL_GATEWAY_PORT }],
+      environment: {
+        ENVIRONMENT: "production",
+        DB_HOST: props.dbInstance.dbInstanceEndpointAddress,
+        DB_PORT: props.dbInstance.dbInstanceEndpointPort,
+        DB_NAME: "episteme",
+        EVAL_SESSIONS_ENABLED: props.enabled ?? "false",
+        EVAL_SESSION_LAUNCHER: "ecs",
+        EVAL_GATEWAY_PORT: String(EVAL_GATEWAY_PORT),
+        EVAL_GATEWAY_URL: `http://eval-gateway.minerval-eval.internal:${EVAL_GATEWAY_PORT}`,
+        EVAL_SESSION_ECS_CLUSTER: this.cluster.clusterName,
+        EVAL_SESSION_ECS_TASK_DEFINITION: sessionTask.taskDefinitionArn,
+        EVAL_SESSION_ECS_SUBNETS: publicSubnets.join(","),
+        EVAL_SESSION_ECS_SECURITY_GROUPS: this.sessionSg.securityGroupId,
+        // The VPC has no NAT: a session reaches the registries through the internet gateway.
+        EVAL_SESSION_ECS_PUBLIC_IP: "true",
+        PUBLIC_API_BASE_URL: props.publicApiBaseUrl ?? "",
+        GITHUB_APP_ID: "4911585",
+        GITHUB_APP_INSTALLATION_ID: "160924398",
+      },
+      secrets: {
+        DB_USERNAME: ecs.Secret.fromSecretsManager(props.dbSecret, "username"),
+        DB_PASSWORD: ecs.Secret.fromSecretsManager(props.dbSecret, "password"),
+        ANTHROPIC_API_KEY: ecs.Secret.fromSecretsManager(props.anthropicApiKeySecret),
+        API_KEYS: ecs.Secret.fromSecretsManager(props.apiKeysSecret),
+        GITHUB_TOKEN: ecs.Secret.fromSecretsManager(props.githubTokenSecret),
+        GITHUB_APP_PRIVATE_KEY: ecs.Secret.fromSecretsManager(props.githubAppPrivateKeySecret),
+      },
+    });
+
+    this.workerService = new ecs.FargateService(this, "WorkerService", {
+      cluster: this.cluster,
+      taskDefinition: workerTask,
+      desiredCount: 1,
+      assignPublicIp: true,
+      securityGroups: [props.apiSg, this.gatewaySg],
+      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
+      cloudMapOptions: { name: "eval-gateway", dnsRecordType: servicediscovery.DnsRecordType.A },
+      // A deploy replaces the one task; the sessions it was serving are
+      // closed as orphaned by the next one, their spend already metered.
+      minHealthyPercent: 0,
+      maxHealthyPercent: 100,
+    });
+
+    new cdk.CfnOutput(this, "EvalWorkerServiceName", { value: this.workerService.serviceName });
+    new cdk.CfnOutput(this, "EvalSessionTaskDefinition", { value: sessionTask.taskDefinitionArn });
+  }
+}

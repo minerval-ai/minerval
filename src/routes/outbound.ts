@@ -52,6 +52,7 @@ import {
   writeProposal,
 } from "../services/outbound-service.js";
 import { OutwardError, registerPublisherOutside } from "../services/outward-acts-service.js";
+import { signingKeyMadeIfNone } from "../services/publish-signing-key.js";
 
 const UUID = { type: "string", format: "uuid" } as const;
 
@@ -206,6 +207,9 @@ export async function outboundRoutes(app: FastifyInstance): Promise<void> {
     preHandler: session("administer"),
     handler: async (request, reply) => {
       try {
+        const actor = await actorOf(request);
+        // Where the machine sets no key, the deployment makes its own now, the first time it is registered.
+        await signingKeyMadeIfNone(actor.id);
         return reply.send({ ...(await signedRegistration(request.body.account)), key_id: (await publisherIdentity()).key_id, how_packages_are_sent: SEND_CHOICES });
       } catch (err) {
         return refuse(reply, err);

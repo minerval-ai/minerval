@@ -41,6 +41,7 @@ function applyFilters(items: SearchResultItem[], filters?: ClaimFilters): Search
     if (filters.withPrizes && c.prize_micro_usd == null) return false;
     if (filters.claimType && c.claim_type !== filters.claimType) return false;
     if (filters.tag && !(c.tags ?? []).some((t) => t.slug === filters.tag)) return false;
+    if (filters.atLabel && c.label !== filters.atLabel) return false;
     return true;
   });
 }

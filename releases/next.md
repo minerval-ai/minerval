@@ -28,11 +28,45 @@ settings:
       note: "The Google Cloud project for Claude on Vertex (VERTEX_PROJECT_ID)."
     - key: model_providers.bedrock_api_key
       note: "A Bedrock API key (AWS_BEARER_TOKEN_BEDROCK), used in place of the machine's AWS credentials. A secret: given on Settings or in the environment."
+    - key: eval_sessions.enabled
+      note: "Whether the eval session worker launches commissioned Claude Code sessions (EVAL_SESSIONS_ENABLED). Off, the starting value: nothing launches a container until someone chooses it."
+    - key: eval_sessions.model
+      note: "The Claude model an eval session runs on unless its commission names another (EVAL_SESSION_MODEL). Starts at Opus 5.5."
+    - key: eval_sessions.hour_cost_micro_usd
+      note: "What an hour of an eval session's container is charged to its budget, in millionths of a dollar (EVAL_SESSION_HOUR_COST_MICRO_USD). Starts at 250000."
+    - key: eval_sessions.repo
+      note: "The repository an eval session checks out and its branch is pushed to (EVAL_SESSION_REPO). Starts at minerval-ai/minerval."
+    - key: eval_sessions.branch_prefix
+      note: "The prefix of an eval session's branch (EVAL_SESSION_BRANCH_PREFIX). Starts at eval/."
+    - key: eval_sessions.launcher
+      note: "How eval sessions are started, ecs or docker (EVAL_SESSION_LAUNCHER). Set on the machine; starts at docker."
+    - key: eval_sessions.image
+      note: "The eval session image (EVAL_SESSION_IMAGE), built from eval-session/. Set on the machine."
+    - key: eval_sessions.gateway_port
+      note: "The port the eval session worker's model gateway listens on (EVAL_GATEWAY_PORT). Starts at 8790."
+    - key: eval_sessions.gateway_url
+      note: "The address a session's container reaches the gateway at (EVAL_GATEWAY_URL). Set on the machine."
+    - key: eval_sessions.ecs_cluster
+      note: "The ECS cluster eval sessions run in, for the ecs launcher (EVAL_SESSION_ECS_CLUSTER)."
+    - key: eval_sessions.ecs_task_definition
+      note: "The task definition a session's task starts from, for the ecs launcher (EVAL_SESSION_ECS_TASK_DEFINITION)."
+    - key: eval_sessions.ecs_subnets
+      note: "The subnets a session's task is placed in, for the ecs launcher (EVAL_SESSION_ECS_SUBNETS)."
+    - key: eval_sessions.ecs_security_groups
+      note: "The security groups a session's task is placed in, for the ecs launcher (EVAL_SESSION_ECS_SECURITY_GROUPS)."
+    - key: eval_sessions.ecs_public_ip
+      note: "Whether a session's task gets a public address, where its subnets have no NAT (EVAL_SESSION_ECS_PUBLIC_IP). Starts false."
+    - key: eval_sessions.docker_network
+      note: "The Docker network a session's container joins, for the docker launcher (EVAL_SESSION_DOCKER_NETWORK)."
   retired:
     - key: models.extractor_fallback
       replaced_by: "nothing: a model's refusal is no longer retried on another model, and the Extractor's refusal is shown as one"
       note: "EXTRACTOR_FALLBACK_MODEL is read by nothing. Delete it from .env or api.env; a config file that still holds models.extractor_fallback is read, with a warning."
-  defaults_changed: []
+  defaults_changed:
+    - key: processing.trace_always_agents
+      from: "math_solver"
+      to: "math_solver,eval_session"
+      why: "An eval session's run is the record of every model call it made, so it is logged whatever TRACE_LEVEL says. A deployment that set TRACE_ALWAYS_AGENTS itself keeps its own list."
 operator_steps: []
 ---
 
@@ -54,6 +88,10 @@ operator_steps: []
 
 **Connecting Claude.ai or another hosted client to a private deployment works again.** On a members-only deployment that holds material at more than one label, approving a connector on the consent page always failed with "Approval failed; try again.": the API wants the label the connector's tokens work at, and the page never asked. It now asks, and a refusal says what was wrong. [docs/mcp.md](../docs/mcp.md), "Connecting from Claude.ai / Cowork".
 **Ask the public graph from inside.** On a private deployment connected to minerval.ai, a member who may act on the public graph can now ask the public graph's own Assistant, as the organization: on Ask, a new conversation offers "The public graph" beside the labels. The organization pays for it from its public owls, against the allowance an admin set on the deployment's spend there. What the person writes is sent as written and nothing in the deployment goes with it. Whatever the Assistant there would do in the organization's name waits on a card the person presses here, and every message and press is on the public graph's Overview, in the log of acts. The deployment's own Assistant may point to it, but never writes to it. The public graph's side is in this release too, so it works once minerval.ai runs it. [docs/outward-acts.md](../docs/outward-acts.md), "Asking the public Assistant", has the whole of it.
+**Claims filtered by label.** On a deployment that holds material at more than one label, the Claims page has a Label filter beside Kind, Showing and Importance, and each result shows the label it is filed at. `GET /claims` and `GET /claims/search/:query` take `at_label`, and MCP's `search_claims` and `list_claims` take it too; every result carries its `label`. A label the reader does not read matches nothing.
+
+**A deployment makes its own publishing key.** Publishing a page outside used to need `PUBLISH_SIGNING_KEY` set on the machine, and a deployment without one found out only when registering failed. Now, where it is unset, the deployment makes its own key the first time an administrator registers it as a publisher on the public graph (the Public graph page says "No key yet", and its button makes the key and registers it). The key is kept in the database, where no route returns it and nothing in the app replaces it; it is in the database's backups. A `PUBLISH_SIGNING_KEY` set on the machine still wins, so a deployment that has one changes nothing. The preflight's `publishing` check now counts the answer to where the deployment runs given when connecting, and lists the key as a thing to do on Health where the deployment is connected with `publish` and has none. [docs/published-pages.md](../docs/published-pages.md), "The key".
+**Eval sessions: Minerval evaluating itself.** A person, or an agent from its budget, can commission a Claude Code session that designs and runs evals of Minerval: it gets a checkout of the code at a chosen commit, a Postgres of its own and a budget it is told up front, can change prompts and code, run the pipeline, score and compare, and hands back a report, a branch with its changes for a person to merge, and its whole transcript. Its model calls go through a gateway in the new eval session worker (`npm run worker:eval`), which charges them, and the container's hours, to the session's budget and keeps every call on the session's run. A session commissioned on claims about Minerval has its report filed as a source on them. Off by default (`EVAL_SESSIONS_ENABLED`). `POST /eval-sessions` (MCP `commission_eval_session`) and its siblings, and `commission` kind `eval_session` for agents. [docs/eval-sessions.md](../docs/eval-sessions.md) has the whole of it.
 
 **A published page is the organization's own, whatever the public graph holds.** A page released outside used to leave the deployment only once the public graph held its node: a node that existed only in the deployment had first to be proposed there and admitted, and its page went nowhere until then. Now its page is published at once, as the organization's own, on its publisher's record on the public graph, and submitted to no node; proposing the node is a choice, which, once the public graph admits it, submits the same page to the node it became. A page whose submission the public graph's review does not admit stays published, and its later versions are still kept. Every published page has a page of its own on the public graph's site (`/published/:id`), listed at `/published`, marked first as its publisher's assessment and not the public graph's; a page of a node the public graph does not hold takes a challenge on the page alone, which comes back to the deployment as any challenge through a page does. The Outbox links each page to its address on the public graph. Packages are now built in format `minerval-published-page/3`, which a public graph running an earlier release refuses; minerval.ai runs this release before deployments do. Constitution §31 and §32 say what holds now. [docs/published-pages.md](../docs/published-pages.md) has the whole of it.
 

@@ -8,6 +8,7 @@ import { SecretsStack } from "../lib/secrets-stack";
 import { ApiStack } from "../lib/api-stack";
 import { LeanCheckerStack } from "../lib/lean-checker-stack";
 import { SolverStack } from "../lib/solver-stack";
+import { EvalSessionStack } from "../lib/eval-session-stack";
 
 const app = new cdk.App();
 
@@ -95,3 +96,22 @@ new SolverStack(app, "EpistemeSolver", {
   solverEnabled: app.node.tryGetContext("solverEnabled"),
   solverModel: app.node.tryGetContext("solverModel"),
 });
+
+// Eval sessions (docs/eval-sessions.md): the worker and its gateway, and the
+// task each session runs as. Not part of a deploy unless asked for:
+//   cdk deploy -c evalSessions=true [-c evalSessionsEnabled=true] [-c evalPublicApiBaseUrl=https://...]
+if (app.node.tryGetContext("evalSessions") === "true") {
+  new EvalSessionStack(app, "MinervalEvalSessions", {
+    env,
+    vpc: network.vpc,
+    apiSg: network.apiSg,
+    dbInstance: database.dbInstance,
+    dbSecret: database.dbSecret,
+    anthropicApiKeySecret: secrets.anthropicApiKeySecret,
+    apiKeysSecret: secrets.apiKeysSecret,
+    githubTokenSecret: secrets.githubTokenSecret,
+    githubAppPrivateKeySecret: secrets.githubAppPrivateKeySecret,
+    enabled: app.node.tryGetContext("evalSessionsEnabled"),
+    publicApiBaseUrl: app.node.tryGetContext("evalPublicApiBaseUrl"),
+  });
+}

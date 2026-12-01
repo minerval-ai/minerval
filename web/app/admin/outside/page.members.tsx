@@ -411,6 +411,12 @@ export default async function OutsidePage({ searchParams }: { searchParams: Prom
             organization&apos;s account there as the publisher of what this deployment signs, and says where the deployment runs. Registering
             again retires the earlier registration, which stays on the public record.
           </p>
+          {account?.signing_key_fingerprint === null && (
+            <p className="w-small" style={{ margin: 0 }}>
+              This deployment has no signing key yet. Registering makes one first, kept on this deployment where nobody can read it or change it
+              from the app. Every page it publishes stays signed with that key, so keep a backup of the database.
+            </p>
+          )}
           {registration?.is_the_current_key === false && (
             <p className="w-small" style={{ margin: 0 }}>
               The key registered now, {registration.key_fingerprint.slice(0, 16)}, is not the one this deployment signs with
@@ -437,7 +443,7 @@ function AccountStats({ account, mayAdminister, keyHref }: { account: PublicAcco
   const holders = /^Holders of ([\w, ]+?) may act/i.exec(account.who_may_act)?.[1];
   const r = account.registration ?? null;
   const pill = !r ? (
-    <Pill tone={account.signing_key_fingerprint === null ? "neu" : "warn"}>Not registered</Pill>
+    <Pill tone={account.signing_key_fingerprint === null ? "neu" : "warn"}>{account.signing_key_fingerprint === null ? "No key yet" : "Not registered"}</Pill>
   ) : r.is_the_current_key === false ? (
     <Pill tone="warn">Another key registered</Pill>
   ) : (
@@ -485,7 +491,7 @@ function AccountStats({ account, mayAdminister, keyHref }: { account: PublicAcco
             {pill}
             {mayAdminister && (
               <ButtonLink href={keyHref} small>
-                {r ? "Re-register" : "Register key"}
+                {r ? "Re-register" : account.signing_key_fingerprint === null ? "Make and register key" : "Register key"}
               </ButtonLink>
             )}
           </span>

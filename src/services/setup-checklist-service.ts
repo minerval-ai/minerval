@@ -540,7 +540,7 @@ async function publicGraphState(config: {
   );
   const { signingKeyId } = await import("./outbound-service.js");
   const { keyIdOf } = await import("./mirror-batch.js");
-  const fingerprint = signingKeyId();
+  const fingerprint = await signingKeyId();
   // Counted at every label, as the preflight counts them: the key signs every page shown outside, whoever reads its label.
   const [outside] = await withSystemClearance(RELEASED_OUTSIDE_COUNT_REASON, () =>
     rawQuery<{ n: number }>(`SELECT count(*)::int AS n FROM releases WHERE to_outside AND ended_at IS NULL`)

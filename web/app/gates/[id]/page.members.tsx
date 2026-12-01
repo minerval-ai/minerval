@@ -167,6 +167,8 @@ export default async function BoundaryPage({
 
 // ---- waiting -------------------------------------------------------------
 
+const PERSON_HOLDERS = ["person", "waiting_on_person"];
+
 function Waiting({ row, note }: { row: BoundaryRow; note?: string }) {
   const lines = row.backlog?.waiting ?? [];
   return (
@@ -200,18 +202,35 @@ function Waiting({ row, note }: { row: BoundaryRow; note?: string }) {
             </tr>
           </thead>
           <tbody>
-            {lines.map((l, i) => (
+            {lines.map((l, i) => {
+              // Where the items behind a count can be seen: what waits on a person is decided under Review; a page's
+              // way through the Redactor and Audit is on its release. The other kinds have no list of their own here.
+              const where = !row.gate
+                ? null
+                : PERSON_HOLDERS.includes(l.waiting_on)
+                  ? "/gate"
+                  : l.kind === "page"
+                    ? `/releases?boundary=${encodeURIComponent(`${row.from ?? "?"}→${row.to}`)}`
+                    : null;
+              return (
               <tr key={i}>
                 <td title={capital(l.kind_in_words)}>{kindName(l.kind)}</td>
-                <td>{capital(l.in_words)}</td>
+                <td>{where ? <Link href={where}>{capital(l.in_words)}</Link> : capital(l.in_words)}</td>
                 <td>{l.party ? <Party name={l.party} /> : <span className="w-faint">—</span>}</td>
                 <td className="w-num">{l.items}</td>
                 <td className="w-num">{l.parts ?? <span className="w-faint">—</span>}</td>
                 <td className="w-num">{hoursShort(l.oldest_waiting_hours)}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </Table>
+      )}
+      {row.gate && lines.length > 0 && (
+        <div className="w-help" style={{ marginTop: 8 }}>
+          Counts, as the other side is shown them. Each linked row leads to the items: what waits on a person is decided under Review, and a
+          page on its way through the Redactor and Audit&apos;s check is listed on its release.
+        </div>
       )}
     </Section>
   );
@@ -908,41 +927,51 @@ function Settings({ gate, gates, mandates }: { gate: Gate; gates: Gates; mandate
               <label className="w-option" title={gates.flows.asked}>
                 <input type="radio" name="flow" value="asked" defaultChecked={gate.flow === "asked"} />
                 <span style={{ fontSize: "inherit", color: "inherit" }}>
-                  <b>Asked for</b>
-                  <span>Answers, that a request was taken up, and pages set to flow on Releases</span>
+                  <b>Only what is asked for</b>
+                  <span>
+                    Replies to what the other side asked (that a request was taken up, the answer to it, the answer to a message), and the pages
+                    someone releases from Releases or a node&apos;s page. Nothing else comes to this gate.
+                  </span>
                 </span>
               </label>
               <label className="w-option" title={gates.flows.everything}>
                 <input type="radio" name="flow" value="everything" defaultChecked={gate.flow === "everything"} />
                 <span style={{ fontSize: "inherit", color: "inherit" }}>
                   <b>Everything</b>
-                  <span>Every finished page at {gate.from} and each mandate&apos;s terms, paid by the work that made them</span>
+                  <span>
+                    Every page at {gate.from}, each time an assessment there finishes{gate.to_outside ? "" : ", and each mandate there with its terms"}. Each
+                    costs a Redactor run and Audit&apos;s check, paid from the budget of the work that made it, and then waits here as this gate&apos;s
+                    rules say.
+                  </span>
                 </span>
               </label>
             </div>
           </fieldset>
           <label className="w-check">
             <input type="checkbox" name="backlog_visible" defaultChecked={gate.backlog_visible_to_the_other_side} />
-            <span>Show the other side how much waits here, in counts</span>
+            <span>
+              Show the other side how many items wait at this gate, and on what
+              <span className="w-help" style={{ display: "block" }}>Counts only: no item, node or text is named.</span>
+            </span>
           </label>
           {gate.to_outside && (
             <label className="w-check">
               <input type="checkbox" name="send_as_released" defaultChecked={gate.send_as_released === true} />
               <span>
-                Send what is released to the public graph as it is released{" "}
-                <Tip>With this off, a person sends each package from the Outbox.</Tip>
+                Send to the public graph as soon as something gets through
+                <span className="w-help" style={{ display: "block" }}>Off: what gets through waits in the Outbox until a person sends it.</span>
               </span>
             </label>
           )}
           <div className="w-field">
             <label htmlFor="g-keep">
-              {gate.to_outside ? "Public mandate that keeps the public version current" : "Mandate that keeps the other side current"}{" "}
-              <Tip>
-                {gate.to_outside
-                  ? "When a version here changes on a node the public graph holds, this public mandate, which your organisation funds there, is asked for a fresh public assessment. Each asking goes through this gate as funding, and shows outside which public nodes are worked on here and when."
-                  : `When a version here changes on a node the other side has assessed, this mandate at ${gate.from} pays for a fresh assessment of the node there. Each asking goes through this gate as funding.`}
-              </Tip>
+              {gate.to_outside ? "Ask for a fresh public assessment when a page here changes" : `Ask for a fresh assessment at ${gate.to} when a page here changes`}
             </label>
+            <span className="w-help">
+              {gate.to_outside
+                ? "Name a public mandate your organisation funds on the public graph. Each time a node the public graph holds gets a new assessment here, that mandate is asked to pay for a fresh public assessment of it. Each asking goes through this gate as funding, so it shows outside which nodes are worked on here and when. Empty: nothing is asked."
+                : `Name a mandate at ${gate.from}. Each time a node ${gate.to} has assessed gets a new assessment here, the mandate pays for a fresh assessment of it there. Each asking goes through this gate as funding. None: nothing is asked.`}
+            </span>
             {gate.to_outside || atFrom.length === 0 ? (
               <input
                 id="g-keep"

@@ -1,0 +1,293 @@
+// The runner inside an eval session's container (docs/eval-sessions.md).
+//
+// It asks the gateway for the session (the brief, the commit, the budget,
+// the graph's tools), unpacks the checkout, runs Claude Code on the
+// brief through the Agent SDK, and hands back what the session produced:
+// its report, its commits as patches, and its transcript. Every model call
+// it and the session make goes to the gateway with the session's token,
+// which charges the session's budget and keeps the call on its run.
+//
+// Environment, set by the launcher: EVAL_GATEWAY_URL, EVAL_SESSION_ID,
+// EVAL_SESSION_TOKEN. Nothing else is given to the container.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
+
+const GATEWAY = (process.env.EVAL_GATEWAY_URL ?? "").replace(/\/$/, "");
+const TOKEN = process.env.EVAL_SESSION_TOKEN ?? "";
+const REPO = "/work/repo";
+/** The share of the budget at which the session is told to wrap up and report. */
+const WRAP_UP_FRACTION = 0.85;
+
+const usd = (micro) => `$${(Math.max(0, Number(micro)) / 1_000_000).toFixed(2)}`;
+
+async function gateway(path, init = {}) {
+  const res = await fetch(`${GATEWAY}${path}`, {
+    ...init,
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json", ...(init.headers ?? {}) },
+  });
+  if (!res.ok) throw new Error(`gateway ${path}: ${res.status} ${await res.text().catch(() => "")}`);
+  return res;
+}
+
+function git(...args) {
+  return execFileSync("git", ["-c", "user.name=Eval session", "-c", "user.email=eval-session@minerval.invalid", ...args], {
+    cwd: REPO,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+}
+
+/** Unpack the commit's tarball and make it a repository with one commit, the base the patches are taken against. */
+async function checkout(commit) {
+  mkdirSync(REPO, { recursive: true });
+  const res = await gateway("/session/checkout");
+  const tarball = Buffer.from(await res.arrayBuffer());
+  const path = "/work/checkout.tar.gz";
+  writeFileSync(path, tarball);
+  execFileSync("tar", ["-xzf", path, "--strip-components=1", "-C", REPO]);
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-q", "-m", `Checkout of ${commit}`);
+  // The session's own setup never goes into its patches.
+  writeFileSync(join(REPO, ".git/info/exclude"), ".env\n.env.local\nnode_modules/\n");
+  return git("rev-parse", "HEAD").trim();
+}
+
+let spendCache = { at: 0, value: null };
+async function spend() {
+  if (Date.now() - spendCache.at < 10_000 && spendCache.value) return spendCache.value;
+  const value = await (await gateway("/session/spend")).json();
+  spendCache = { at: Date.now(), value };
+  return value;
+}
+
+/** The spend line the session sees after every tool call, with the wrap-up notice past WRAP_UP_FRACTION. */
+async function spendLine() {
+  try {
+    const s = await spend();
+    const line =
+      `Eval session budget: ${usd(s.spent_micro_usd)} spent of ${usd(s.ceiling_micro_usd)} ` +
+      `(${usd(s.hosting_micro_usd)} of it this container's hours), ${usd(s.remaining_micro_usd)} left.`;
+    if (s.spent_micro_usd >= WRAP_UP_FRACTION * s.ceiling_micro_usd) {
+      return (
+        `${line} You are past ${Math.round(WRAP_UP_FRACTION * 100)}% of the budget: commit what you have, ` +
+        `and call report now with what you found and what remains open. When the budget is spent the gateway ` +
+        `relays no more model calls and the session ends.`
+      );
+    }
+    return line;
+  } catch {
+    return null;
+  }
+}
+
+function briefPrompt(session, base) {
+  const b = session.budget;
+  const claims = session.claims?.length
+    ? `\n\nThe questions about Minerval this session bears on are claims in the graph:\n` +
+      session.claims.map((c) => `- ${c.id}: ${c.text}`).join("\n") +
+      `\n\nYour report is submitted as a source on each of them when you finish, and the graph's ordinary ` +
+      `machinery judges what it shows. Measure what they ask; do not argue for an answer.`
+    : "";
+  const graph = session.graph
+    ? `\n\nThe deployment's graph is open to you through the \`minerval\` MCP server: its claims, assessments, ` +
+      `sources, requests and decompositions, read-only SQL over its public views (query_sql), and raise_issue for ` +
+      `a tool that failed or misled you. You read it as an instrument of the graph, in this session's own run: every ` +
+      `call is on the session's record, and query_sql's database time comes out of your budget. You write nothing to ` +
+      `the graph directly. Your report is what reaches it: it is filed as a source, for the Stewards of the nodes it ` +
+      `bears on to weigh.`
+    : "";
+  return (
+    `You are an eval session: a Claude Code session commissioned to evaluate Minerval, the knowledge graph ` +
+    `whose source is checked out at ${REPO} (commit ${session.commit}, repository ${session.repo}). You can ` +
+    `design evals nobody has written yet, change prompts and code, run the pipeline, score the output and ` +
+    `compare. The corpus suites under scripts/corpus/ are a library you may use, not a complete list.\n\n` +
+    `The brief, from ${session.requested_by === "person" ? "the person" : `the ${session.requested_by}`} who commissioned you:\n\n` +
+    `${session.brief}\n\n` +
+    `Your budget is ${usd(b.ceiling_micro_usd)}. It pays for every model call you make, and every call the copy ` +
+    `of Minerval you run makes, and this container's hours at ${usd(b.hour_cost_micro_usd)} an hour, so time ` +
+    `you spend idle or waiting on a slow command costs money too. You will see what you have spent after each ` +
+    `tool call. When it is spent, the gateway relays no more model calls and the session ends; there is no ` +
+    `other limit on how long you work.\n\n` +
+    `This container: a Postgres of its own at postgres://session@localhost:5432/minerval (with pgvector), which ` +
+    `is not the deployment's database; ANTHROPIC_BASE_URL and ANTHROPIC_API_KEY already point Minerval's own ` +
+    `model calls at the gateway, so run it with Claude models only; package registries are reachable for ` +
+    `installs. You hold no credential for anything outside: nothing here can reach production.\n\n` +
+    `What you hand back:\n` +
+    `1. Code changes as commits in ${REPO}. They are pushed as branch ${session.branch} for a person to review ` +
+    `and merge; uncommitted work is committed for you at the end. Keep commits focused and their messages clear.\n` +
+    `2. A report, through the report tool (mcp__eval__report), outcome first: what you found, the evidence each finding rests on ` +
+    `(commands, data, scores, where they are in your commits), the eval's design and why it measures what the ` +
+    `brief asks, and what remains open. Call it once, when you are done or near the end of your budget.\n` +
+    `3. Your transcript is kept whole as the record of what you did.` +
+    claims +
+    graph +
+    `\n\nThe checkout's base commit here is ${base}.`
+  );
+}
+
+async function collectTranscript() {
+  const root = join(process.env.HOME ?? "/home/session", ".claude", "projects");
+  const parts = [];
+  const walk = (dir) => {
+    let entries = [];
+    try {
+      entries = readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const name of entries) {
+      const path = join(dir, name);
+      const st = statSync(path);
+      if (st.isDirectory()) walk(path);
+      else if (name.endsWith(".jsonl")) {
+        parts.push(JSON.stringify({ file: path.slice(root.length + 1) }) + "\n");
+        parts.push(readFileSync(path, "utf8"));
+      }
+    }
+  };
+  walk(root);
+  return parts.length ? gzipSync(Buffer.from(parts.join(""), "utf8")) : null;
+}
+
+async function main() {
+  if (!GATEWAY || !TOKEN) throw new Error("EVAL_GATEWAY_URL and EVAL_SESSION_TOKEN must be set.");
+  const session = await (await gateway("/session")).json();
+  const base = await checkout(session.commit);
+
+  // The session, and the Minerval it runs, call models through the gateway.
+  process.env.ANTHROPIC_BASE_URL = GATEWAY;
+  process.env.ANTHROPIC_API_KEY = TOKEN;
+  process.env.DATABASE_URL = "postgresql://session@localhost:5432/minerval";
+  writeFileSync(
+    join(REPO, ".env"),
+    `DATABASE_URL=${process.env.DATABASE_URL}\nANTHROPIC_API_KEY=${TOKEN}\nANTHROPIC_BASE_URL=${GATEWAY}\n`
+  );
+
+  let report = null;
+  const evalTools = createSdkMcpServer({
+    name: "eval",
+    version: "1.0.0",
+    tools: [
+      tool(
+        "report",
+        "Hand back this eval session's report, outcome first. Call it once, when you are done or near the end of your budget.",
+        {
+          outcome: z.string().describe("What you found, in a few sentences, first."),
+          findings: z
+            .array(z.object({ finding: z.string(), rests_on: z.string().describe("The evidence: commands, data, scores, commits.") }))
+            .describe("Each finding and what it rests on."),
+          eval_design: z.string().describe("What you measured and how, and why that measures what the brief asks."),
+          scorecards: z.string().optional().describe("Scores and comparisons, as a table or text."),
+          open_questions: z.string().optional().describe("What remains open, and what would settle it."),
+          changes: z.string().optional().describe("What your commits change, and why."),
+        },
+        async (args) => {
+          report = args;
+          return { content: [{ type: "text", text: "The report is recorded. Commit any last work and end the session." }] };
+        },
+        // Always in the session's tool list, never behind tool search: it is how the session ends well.
+        { alwaysLoad: true }
+      ),
+    ],
+  });
+  const mcpServers = { eval: evalTools };
+  if (session.graph) {
+    mcpServers.minerval = { type: "http", url: `${GATEWAY}${session.graph.mcp_path}`, headers: { authorization: `Bearer ${TOKEN}` } };
+  }
+  const options = {
+    model: session.model,
+    cwd: REPO,
+    permissionMode: "bypassPermissions",
+    allowDangerouslySkipPermissions: true,
+    settingSources: ["project"],
+    systemPrompt: {
+      type: "preset",
+      preset: "claude_code",
+      append:
+        "You are running as a commissioned eval session in a container of your own; no person is watching " +
+        "in real time, so do not stop to ask questions: decide, record why, and carry on.",
+    },
+    mcpServers,
+    hooks: {
+      PostToolUse: [
+        {
+          hooks: [
+            async () => {
+              const line = await spendLine();
+              return line ? { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: line } } : {};
+            },
+          ],
+        },
+      ],
+    },
+  };
+
+  const drain = async (prompt, extra = {}) => {
+    let error = null;
+    try {
+      for await (const message of query({ prompt, options: { ...options, ...extra } })) {
+        if (message.type === "result") {
+          console.log(`[runner] result: ${message.subtype}`);
+          if (message.subtype !== "success") error = message.subtype;
+        }
+      }
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+      console.error("[runner] session stopped:", error);
+    }
+    return error;
+  };
+
+  let error = await drain(briefPrompt(session, base));
+  if (!report) {
+    // Ended without a report: asked once, in the same conversation, while budget remains.
+    const left = await spend().catch(() => null);
+    if (left && left.remaining_micro_usd > 0) {
+      error = (await drain("You ended without calling the report tool (mcp__eval__report). Call it now with what you found and what remains open.", { continue: true })) ?? error;
+    }
+  }
+
+  // What the session hands back.
+  try {
+    git("add", "-A");
+    if (git("status", "--porcelain").trim()) git("commit", "-q", "-m", "Uncommitted work at the end of the eval session");
+  } catch (err) {
+    console.error("[runner] committing the last work failed:", err instanceof Error ? err.message : err);
+  }
+  let patches = "";
+  let diffStat = "";
+  try {
+    patches = git("format-patch", "--stdout", `${base}..HEAD`);
+    diffStat = git("diff", "--stat", base, "HEAD");
+  } catch (err) {
+    console.error("[runner] taking the patches failed:", err instanceof Error ? err.message : err);
+  }
+  const transcript = await collectTranscript();
+  await gateway("/session/result", {
+    method: "POST",
+    body: JSON.stringify({
+      report: report ?? { outcome: `The session ended without a report${error ? ` (${error})` : ""}.`, ended_without_report: true },
+      patches_b64: patches ? Buffer.from(patches, "utf8").toString("base64") : null,
+      diff_stat: diffStat || null,
+      transcript_gz_b64: transcript ? transcript.toString("base64") : null,
+    }),
+  });
+  console.log("[runner] handed back; done");
+}
+
+main().catch(async (err) => {
+  console.error("[runner] failed:", err instanceof Error ? err.message : err);
+  // Hand back what there is, so the session closes with its reason.
+  await gateway("/session/result", {
+    method: "POST",
+    body: JSON.stringify({
+      report: { outcome: `The runner failed: ${err instanceof Error ? err.message : String(err)}`, ended_without_report: true },
+    }),
+  }).catch(() => null);
+  process.exit(1);
+});

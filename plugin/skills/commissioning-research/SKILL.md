@@ -339,6 +339,26 @@ only with its funder's agreement, and every other funder is told; any
 funder may take back their share of the uncommitted money at any time
 with `withdraw_from_mandate`, again only on your user's go-ahead.
 
+**Evaluating Minerval itself.** Where a deployment runs them (they are off
+unless its operator switches them on), `commission_eval_session` pays for a
+Claude Code session, an instrument for evaluating Minerval: it gets a
+checkout of the code at a commit, a database of its own and the budget your
+user sets, can design an eval nobody has written, change prompts and code,
+run the pipeline, score and compare, and hands back a report (outcome
+first, each finding with what it rests on), a branch with its changes for a
+person to review and merge, and its whole transcript. The budget pays its
+model calls and its container's hours, and leaves your user's balance at
+once; what the session does not spend comes back. It runs for hours: follow
+it with `get_eval_session`, read the report with `get_eval_session_report`,
+and stop it with `cancel_eval_session`. Write the brief as what to measure
+and why, not the result wanted. Name in `claim_ids` the claims about
+Minerval the eval bears on (say, "On the lableak cluster the Matcher joins
+paraphrases to their existing claim at least 90% of the time"): the report
+is filed as a source on each, and the graph judges what it shows as it
+would any source. It reads the graph as an instrument, in its own run and
+on its own budget, and writes nothing to it but its report. It is for
+evaluating Minerval; research on anything else is the Researcher's.
+
 ## Steering sources when you have opinions
 
 Having a view about which sources matter is fine. The legitimate channels:

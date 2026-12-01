@@ -108,6 +108,7 @@ export const AGENT_INPUTS: Readonly<Record<string, Classification>> = {
   lookout: { reads: "public", why: "a public brief and workspace, and pokes, which direct the public graph; a mandate from before that rule marks its runs private (private-grantmaking.ts)" },
   mandate_review: { reads: "public", why: "funder notes, bounty requests and the workspace, which direct the public graph and are public; a mandate from before that rule marks its runs private (private-grantmaking.ts)" },
   matcher: { reads: "public", why: "a source's assertion, public once submitted; on-demand matching runs untraced, or private in record mode" },
+  eval_session: { reads: "private", why: "a commissioned eval session's brief and its Claude Code session's calls, which carry its checkout and what it read through the graph's tools" },
   math_solver: { reads: "private", why: "an attempt and earlier attempts, unpublished until the platform publishes them" },
   program_officer: { reads: "public", why: "petitions and inbox items, which direct the public graph's money and are public; a mandate from before that rule marks its runs private (private-grantmaking.ts)" },
   redactor: { reads: "private", why: "a page written at a label only some readers may read, before anything is removed from it" },

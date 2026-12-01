@@ -281,7 +281,7 @@ and the writes it signed on the organization's Deployments tab.
 | `DEPLOYMENT_HOSTING` | Optional: fixes where it runs (`own_machines`, for this package), which the Connect drawer then shows and does not ask |
 | `MIRROR_FEED_URL` | `https://api.claimgraph.io`, to follow the mirror (with the `read_feed` grant) |
 | `MIRROR_FEED_PUBLIC_KEYS` | the `public_key` that `https://api.claimgraph.io/mirror/feed/key` answers |
-| `PUBLISH_SIGNING_KEY` | `npx tsx scripts/published-page.ts keygen` makes one; keep a copy |
+| `PUBLISH_SIGNING_KEY` | Optional: the deployment makes its own when an administrator registers it as a publisher, and keeps it in the database. Set one (`npx tsx scripts/published-page.ts keygen`) only to keep the key off the database; keep a copy |
 
 `PUBLIC_GRAPH_API_KEY`, `MIRROR_FEED_API_KEY` and `USAGE_REPORT_API_KEY`, the
 account keys an earlier version needed, are read by nothing now: a deployment
@@ -395,11 +395,13 @@ sandbox, and an administrator registers directories under it as file sets.
     `.env`. `POSTGRES_PASSWORD` is read only when the data volume is first
     created; a restored volume keeps the superuser's old password, and
     the step above does not need it.
-  - **`PUBLISH_SIGNING_KEY` cannot be made again.** A new key can be
+  - **The publishing key cannot be made again.** A new key can be
     registered on the public graph, which retires the old registration,
     but every page already released outside is a chain of packages signed
     with the old key. The new key cannot continue it: each page's record
-    starts again.
+    starts again. The key the deployment made for itself is in the
+    database and comes back with it; one set as `PUBLISH_SIGNING_KEY` is
+    in `.env` only.
 
   `CREDENTIAL_ENCRYPTION_KEY` matters more than it did: it opens the keys
   your administrators gave in the app. Lost, those keys are given again.
