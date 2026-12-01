@@ -10,7 +10,7 @@
     "test": "tsx test/lean-checker-stack.test.ts && tsx test/eval-session-stack.test.ts"
   },
   "dependencies": {
-    "aws-cdk-lib": "^2.277.0",
+    "aws-cdk-lib": "^2.278.0",
     "constructs": "^10.4.0"
   },
   "devDependencies": {
