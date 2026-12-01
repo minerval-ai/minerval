@@ -124,13 +124,7 @@ export function Party({ name, own = false }: { name: string; own?: boolean }) {
 }
 
 /** A concept's one-line explanation, on hover: the page itself carries no paragraph about it. */
-export function Tip({ children }: { children: string }) {
-  return (
-    <span className="w-tip" title={children} aria-label={children} role="img">
-      i
-    </span>
-  );
-}
+export { Tip } from "./Tip";
 
 /** Marks an act that cannot be undone. */
 export function Lock({ children = "Can't be undone" }: { children?: ReactNode }) {
