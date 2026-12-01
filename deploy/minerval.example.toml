@@ -231,7 +231,8 @@ cap_text_analysis_owls = 0.1
 
 # Releasing pages outside. hosting says where this deployment runs
 # (own_machines, minerval or third_party) and is stated in every package.
-# The signing key is PUBLISH_SIGNING_KEY.
+# The signing key is PUBLISH_SIGNING_KEY, or, where it is unset, one the
+# deployment makes when an administrator registers it as a publisher.
 # [publishing]
 # hosting = "own_machines"
 

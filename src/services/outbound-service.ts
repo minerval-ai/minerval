@@ -46,6 +46,7 @@ import { runAtLabel } from "../llm/usage-context.js";
 import { PUBLISHED_PAGE_FORMAT, packageHash, registrationStatement, type PublishedPagePackage } from "../published-page/verify.js";
 import { oneLabelOnly } from "./judgment-version-service.js";
 import { keyIdOf, parseSigningKey, publicKeyString } from "./mirror-batch.js";
+import { storedSigningKey } from "./publish-signing-key.js";
 import { canonicalContent } from "./run-log.js";
 import { outsideRecord, type GateActor } from "./release-gate-service.js";
 import { ownOrganizationParty } from "./release-service.js";
@@ -98,20 +99,25 @@ interface Signer {
 
 let cachedSigner: { pem: string; signer: Signer } | null = null;
 
-/** The deployment's signing key, from PUBLISH_SIGNING_KEY. */
-function signer(): Signer {
-  const pem = loadConfig().publishSigningKey;
-  if (!pem) {
+/**
+ * The deployment's signing key: the machine's PUBLISH_SIGNING_KEY where it
+ * sets one, else the key the deployment made for itself when an
+ * administrator registered it as a publisher (publish-signing-key.ts).
+ */
+async function signer(): Promise<Signer> {
+  const stored = await storedSigningKey();
+  if (!stored) {
     throw new OutboundError(
       "NO_SIGNING_KEY",
-      "This deployment has no signing key for pages released outside (PUBLISH_SIGNING_KEY), so no package can be built. " +
-        "`npx tsx scripts/published-page.ts keygen` makes one."
+      "This deployment has no signing key for pages released outside yet, so no package can be built. It makes one when an administrator " +
+        "registers it as a publisher on the public graph, on the Public graph page (POST /outbound/registration/send)."
     );
   }
+  const pem = stored.pem;
   if (cachedSigner?.pem === pem) return cachedSigner.signer;
   let key: KeyObject;
   try {
-    key = parseSigningKey(pem, "PUBLISH_SIGNING_KEY");
+    key = parseSigningKey(pem, stored.source === "machine" ? "PUBLISH_SIGNING_KEY" : "The key this deployment made");
   } catch (err) {
     throw new OutboundError("NO_SIGNING_KEY", `${err instanceof Error ? err.message : String(err)}.`);
   }
@@ -155,20 +161,20 @@ async function hosting(): Promise<"own_machines" | "minerval" | "third_party"> {
  * (gate-outside.ts) are signed with the same key.
  */
 export async function outsideSigner(): Promise<{ key_id: string; public_key: string; hosting: string; sign: (hashHex: string) => string }> {
-  const s = signer();
+  const s = await signer();
   return { key_id: s.keyId, public_key: s.publicKey, hosting: await hosting(), sign: (hashHex) => cryptoSign(null, Buffer.from(hashHex, "hex"), s.key).toString("base64") };
 }
 
 /** The key's public half and where the deployment says it runs: what the organization registers on the public graph. */
 export async function publisherIdentity(): Promise<{ public_key: string; key_id: string; hosting: string }> {
-  const s = signer();
+  const s = await signer();
   return { public_key: s.publicKey, key_id: s.keyId, hosting: await hosting() };
 }
 
 /** The short name of the deployment's signing key (its fingerprint), or null where it has none that parses. */
-export function signingKeyId(): string | null {
+export async function signingKeyId(): Promise<string | null> {
   try {
-    return signer().keyId;
+    return (await signer()).keyId;
   } catch (err) {
     if (err instanceof OutboundError) return null;
     throw err;
@@ -184,7 +190,7 @@ export async function signedRegistration(
   account: string,
   deploymentId: string | null = null
 ): Promise<{ public_key: string; hosting: string; account: string; signature: string }> {
-  const s = signer();
+  const s = await signer();
   const where = await hosting();
   const statement = registrationStatement({ account, publicKey: s.publicKey, hosting: where, deploymentId });
   return {
@@ -366,7 +372,7 @@ const PACKAGE_COLUMNS = `id, release_id, node_id, public_node_id, sequence, hash
  */
 export async function buildOutboundPackages(opts: { releaseId?: string } = {}): Promise<number> {
   if (oneLabelOnly()) return 0;
-  const s = signer();
+  const s = await signer();
   const where = await hosting();
   // Stamped on every package: whether the gate the page leaves by asks the public graph for a fresh public
   // assessment when a version here changes (keep-current.ts).

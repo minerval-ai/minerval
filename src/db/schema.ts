@@ -3417,6 +3417,27 @@ export const publicGraphConnection = pgTable(
   ]
 );
 
+// ---------------------------------------------------------------------------
+// publish_signing_key: the key this deployment made for itself to sign what
+// it releases outside (docs/published-pages.md, "The key"). One row at most,
+// written once, the first time an administrator registers the deployment as
+// a publisher and the machine sets no PUBLISH_SIGNING_KEY, which wins where
+// it is set. Nothing in the app replaces or removes it: a new key starts
+// every published page's record again. The owner's alone, as
+// public_graph_connection is (services/publish-signing-key.ts).
+// ---------------------------------------------------------------------------
+export const publishSigningKey = pgTable(
+  "publish_signing_key",
+  {
+    id: text("id").primaryKey().default("this"),
+    privateKeyPem: text("private_key_pem").notNull(),
+    keyId: text("key_id").notNull(),
+    madeBy: uuid("made_by").references((): AnyPgColumn => contributors.id, { onDelete: "set null" }),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("ck_publish_signing_key_one", sql`${table.id} = 'this'`)]
+);
+
 export type OrganizationMember = typeof organizationMembers.$inferSelect;
 export type OrganizationInvitation = typeof organizationInvitations.$inferSelect;
 export type AccountConversion = typeof accountConversions.$inferSelect;
