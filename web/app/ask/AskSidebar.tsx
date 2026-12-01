@@ -66,6 +66,7 @@ export function AskSidebar({
   pages,
   mandates,
   drafts,
+  publicConversations,
   reading = false,
 }: {
   conversations: SidebarItem[];
@@ -74,6 +75,12 @@ export function AskSidebar({
   mandates: SidebarItem[];
   /** Conversations with a Grantmaker not yet funded. */
   drafts: SidebarItem[];
+  /**
+   * The organisation's conversations with the public graph's own Assistant,
+   * where the person may hold them from here (docs/outward-acts.md, "Asking
+   * the public Assistant"); absent where they may not.
+   */
+  publicConversations?: SidebarItem[] | null;
   /** While the lists are still being read: each says so instead of being empty. */
   reading?: boolean;
 }) {
@@ -93,6 +100,15 @@ export function AskSidebar({
         active={path}
         empty={reading ? "Reading…" : "None yet."}
       />
+      {publicConversations && (
+        <Section
+          title="On the public graph"
+          items={publicConversations}
+          href={(id) => `/ask/public/${id}`}
+          active={path}
+          empty={reading ? "Reading…" : "None yet. Choose the public graph when you start a conversation."}
+        />
+      )}
       <Section
         title="Pages"
         items={pages}

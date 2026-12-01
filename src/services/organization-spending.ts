@@ -118,3 +118,14 @@ export async function spendGrantOf(organizationId: string, grantee: { accountId?
   );
   return row?.id ?? null;
 }
+
+/** What is left of a grant's allowance, in micro-USD, or null where it carries none. */
+export async function allowanceLeftOfGrant(grantId: string): Promise<number | null> {
+  const [grant] = await rawQuery<{ allowance: string | null; spent: string }>(
+    `SELECT allowance_micro_usd AS allowance, allowance_spent_micro_usd AS spent
+       FROM organization_grants WHERE id = $1 AND withdrawn_at IS NULL`,
+    [grantId]
+  );
+  if (!grant || grant.allowance === null) return null;
+  return Math.max(0, Number(grant.allowance) - Number(grant.spent));
+}

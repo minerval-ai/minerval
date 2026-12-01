@@ -24,7 +24,7 @@
  * reply follows in the background and callers read the conversation until
  * the turn is idle, as with a granting conversation.
  */
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   addAssistantMessage,
   assistantShowsLabels,
@@ -91,6 +91,13 @@ const KINDS = {
  */
 function userOf(request: FastifyRequest): AssistantUser {
   const auth = request.auth!;
+  // One of the organization's connected deployments, holding the conversation
+  // for a person there (docs/outward-acts.md, "Asking the public Assistant"):
+  // the conversation is the organization's own, with no person on this graph.
+  if (auth.deployment && !auth.actingMember) {
+    const organization = { id: auth.userId!, externalId: auth.contributorExternalId };
+    return { ...organization, actingFor: organization, deployment: { id: auth.deployment.id } };
+  }
   if (auth.actingMember) {
     return {
       id: auth.actingMember.accountId,
@@ -124,6 +131,18 @@ export async function assistantRoutes(app: FastifyInstance): Promise<void> {
   // either, and the Assistant's own calls run at a key's trust
   // (tools/assistant-tools.ts assistantAuth).
   const sessionGuards = [app.authenticate, app.requireSession, app.requireUser];
+  // Pressing a held card: from a signed-in session, or from one of the
+  // organization's connected deployments in a conversation it holds, where
+  // the person pressed it on the deployment's own page and the deployment
+  // checked them there (docs/outward-acts.md, "Asking the public Assistant").
+  const pressGuards = [
+    app.authenticate,
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      if (request.auth?.deployment && !request.auth.actingMember) return;
+      return app.requireSession(request, reply);
+    },
+    app.requireUser,
+  ];
 
   const refuse = async (
     request: FastifyRequest,
@@ -458,7 +477,7 @@ export async function assistantRoutes(app: FastifyInstance): Promise<void> {
         },
       },
     },
-    preHandler: sessionGuards,
+    preHandler: pressGuards,
     handler: async (request, reply) => {
       const result = await decideHeldAction({
         app,
@@ -468,7 +487,10 @@ export async function assistantRoutes(app: FastifyInstance): Promise<void> {
         decision: request.body.decision,
         // A guest presses each card: what runs without asking is an
         // account's to widen (docs/accounts.md, "Guests").
-        ...(request.body.allow && !isGuestExternalId(userOf(request).externalId) ? { allow: request.body.allow } : {}),
+        // A deployment presses each card too: nothing it holds runs without its person.
+        ...(request.body.allow && !isGuestExternalId(userOf(request).externalId) && !request.auth!.deployment
+          ? { allow: request.body.allow }
+          : {}),
       });
       if (!result.ok) {
         return reply

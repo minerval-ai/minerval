@@ -474,6 +474,12 @@ describe("what a permission guards", () => {
       // Acts on the public graph in the organization's name take the permission the deployment names for them (PUBLIC_ACTS_BY, `direct` unless set).
       "GET /outside/mandates/conversations": ["direct"],
       "GET /outside/mandates/conversations/:conversation_id": ["direct"],
+      "GET /outside/assistant/conversations": ["direct"],
+      "GET /outside/assistant/conversations/:conversation_id": ["direct"],
+      "POST /outside/assistant/conversations": ["direct"],
+      "POST /outside/assistant/conversations/:conversation_id/messages": ["direct"],
+      "POST /outside/assistant/conversations/:conversation_id/held/:action_id": ["direct"],
+      "POST /outside/assistant/conversations/:conversation_id/stop": ["direct"],
       "POST /outside/requests/:public_request_id/adopt": ["direct"],
       "POST /outside/requests/:public_request_id/pass": ["direct"],
       "DELETE /outside/requests/:public_request_id/pass": ["direct"],

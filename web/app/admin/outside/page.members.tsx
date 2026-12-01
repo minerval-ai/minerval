@@ -28,6 +28,7 @@ import {
   checkConnection,
   fetchConnectionAndDefaults,
   fetchOutwardLog,
+  fetchPublicAssistantConversations,
   fetchPublicConversations,
   type ConnectionView,
   type ConnectWith,
@@ -83,13 +84,18 @@ const KINDS: Record<string, { verb: string; group: Group }> = {
   connect_deployment: { verb: "Asked to connect to minerval.ai", group: "key" },
   disconnect_deployment: { verb: "Disconnected from minerval.ai", group: "key" },
   replace_connection_key: { verb: "Replaced the connection key", group: "key" },
+  open_public_assistant: { verb: "Asked the public Assistant", group: "assistant" },
+  public_assistant_message: { verb: "Wrote to the public Assistant", group: "assistant" },
+  public_assistant_press: { verb: "Pressed a card the public Assistant held", group: "assistant" },
+  public_assistant_stop: { verb: "Stopped the public Assistant's reply", group: "assistant" },
 };
 
-type Group = "requests" | "mandates" | "nodes" | "reports" | "key";
+type Group = "requests" | "mandates" | "assistant" | "nodes" | "reports" | "key";
 const GROUPS: Array<{ key: Group | "all"; label: string }> = [
   { key: "all", label: "All" },
   { key: "requests", label: "Requests" },
   { key: "mandates", label: "Mandates" },
+  { key: "assistant", label: "Assistant" },
   { key: "nodes", label: "Nodes" },
   { key: "reports", label: "Reports" },
   { key: "key", label: "Key" },
@@ -124,7 +130,13 @@ export default async function OutsidePage({ searchParams }: { searchParams: Prom
   const filter = GROUPS.some((g) => g.key === kind) ? (kind as Group | "all") : "all";
 
   const mayAct = can(who, "direct");
-  const [{ data: account, problem: accountProblem }, { data: log, problem: logProblem }, { data: talks, problem: talksProblem }, connectionRead] = await Promise.all([
+  const [
+    { data: account, problem: accountProblem },
+    { data: log, problem: logProblem },
+    { data: talks, problem: talksProblem },
+    connectionRead,
+    { data: asked, problem: askedProblem },
+  ] = await Promise.all([
     loadAccount(who.externalId),
     tryRead(() => fetchOutwardLog(who.externalId), "The log of acts on the public graph could not be read"),
     // The conversations with the public Grantmaker are read by those who may act there, who are the ones who open and fund them.
@@ -132,6 +144,10 @@ export default async function OutsidePage({ searchParams }: { searchParams: Prom
       ? tryRead(() => fetchPublicConversations(who.externalId), "The conversations with the public Grantmaker could not be read")
       : Promise.resolve({ data: null, problem: null }),
     fetchConnectionAndDefaults(who.externalId).catch(() => ({ connection: null as ConnectionView | null, connect_with: undefined, naming: undefined })),
+    // The organization's conversations with the public graph's Assistant, read by those who may hold them (docs/outward-acts.md).
+    mayAct
+      ? tryRead(() => fetchPublicAssistantConversations(who.externalId), "The conversations with the public Assistant could not be read")
+      : Promise.resolve({ data: null, problem: null }),
   ]);
   const connection = connectionRead.connection;
   const acts = log ?? [];
@@ -272,6 +288,48 @@ export default async function OutsidePage({ searchParams }: { searchParams: Prom
                     </tr>
                   );
                 })}
+              </tbody>
+            </Table>
+          )}
+        </Section>
+      )}
+
+      {connected && mayAct && (
+        <Section
+          title="Asked of the public Assistant"
+          aside={
+            <>
+              {plural(asked?.conversations.length ?? 0, "conversation")} as the organization · start one from <Link href="/ask">Ask</Link>
+            </>
+          }
+          id="assistant"
+        >
+          {(askedProblem || asked?.said) && <Note tone="bad">{askedProblem ?? asked?.said}</Note>}
+          {(asked?.conversations.length ?? 0) === 0 ? (
+            <div className="w-tbox">
+              <Empty>No conversation with the public graph&apos;s Assistant. On Ask, choose the public graph when you start one.</Empty>
+            </div>
+          ) : (
+            <Table label="Conversations with the public Assistant">
+              <thead>
+                <tr>
+                  <th>Conversation</th>
+                  <th>Opened by</th>
+                  <th style={{ width: 160 }}>Last active</th>
+                </tr>
+              </thead>
+              <tbody>
+                {asked!.conversations.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <Link href={`/ask/public/${c.id}`} style={{ fontWeight: 500 }}>
+                        {c.title || "Untitled"}
+                      </Link>
+                    </td>
+                    <td>{c.opened_from_here ? (c.opened_by ?? "someone here") : <span className="w-faint">another of the organization&apos;s deployments</span>}</td>
+                    <td className="w-small">{c.updated_at ? shortWhen(c.updated_at) : "—"}</td>
+                  </tr>
+                ))}
               </tbody>
             </Table>
           )}
