@@ -87,6 +87,12 @@ public Minerval is a separate graph with separate accounts. Connect an agent
 also says that the Connections page is the other direction, Minerval's
 agents reaching the organization's systems.
 
+Where a members-only deployment holds material at more than one label, the
+consent page asks which label the connector works at, among those the person
+approving may work at, with nothing chosen for them. The connector's tokens
+are held to that label, reads included, as an API key's are, and it cannot
+change it. Where the deployment holds one label, nothing is asked.
+
 ### Connecting from Claude Code
 
 ```bash

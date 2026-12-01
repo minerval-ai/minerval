@@ -825,15 +825,24 @@ export async function fetchOAuthRequest(
   return accountFetch(`/oauth/requests/${pathSegment(requestId)}`);
 }
 
-/** Approve as the signed-in user; returns the client redirect URL. */
+/**
+ * Approve as the signed-in user; returns the client redirect URL. On a
+ * members-only deployment that holds more than one label, `label` names the
+ * one the client's tokens work at, and the API refuses an approval without it
+ * (LABEL_REQUIRED). `actingFor` is for the public graph.
+ */
 export async function approveOAuthRequest(
   externalId: string,
   requestId: string,
-  actingFor?: string
+  { actingFor, label }: { actingFor?: string; label?: string } = {}
 ): Promise<string> {
+  const body = {
+    ...(actingFor ? { acting_for: actingFor } : {}),
+    ...(label ? { label } : {}),
+  };
   const r = await accountFetch<{ redirect_to: string }>(
     `/oauth/requests/${pathSegment(requestId)}/approve`,
-    { method: "POST", actingUser: externalId, ...(actingFor ? { body: { acting_for: actingFor } } : {}) }
+    { method: "POST", actingUser: externalId, ...(Object.keys(body).length > 0 ? { body } : {}) }
   );
   return r.redirect_to;
 }
