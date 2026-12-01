@@ -170,4 +170,34 @@ export interface ProviderAdapter {
    * adapters reject server tools today.
    */
   completeWithToolsStreaming?(req: LongRunRequest): Promise<ToolCompletionResult>;
+  /**
+   * A Messages API request passed through as its caller wrote it: the eval
+   * session gateway's path (client.ts relayMessages, docs/eval-sessions.md).
+   * Optional because only the Anthropic adapter has it, by decision: the
+   * instrument it serves is a Claude Code session.
+   */
+  relayMessages?(req: RelayRequest): Promise<RelayResult>;
+}
+
+/**
+ * A request relayed as written by a client that speaks the Messages API
+ * itself (a Claude Code session): the body is sent unchanged, with the
+ * `anthropic-beta` ids the client sent.
+ */
+export interface RelayRequest {
+  /** `messages` (POST /v1/messages) or `count_tokens` (POST /v1/messages/count_tokens). */
+  path: "messages" | "count_tokens";
+  body: Record<string, unknown>;
+  betas: string[];
+  /** For a streamed request: each server-sent event as it arrives, to pass on. */
+  onEvent?: (event: { type: string; data: unknown }) => void;
+}
+
+export interface RelayResult {
+  /** The response body: the message (assembled, for a streamed request), or the token count. */
+  body: Record<string, unknown>;
+  /** What the call used; null for a token count, which costs nothing. */
+  usage: TokenUsage | null;
+  /** The model that served the call, as the response names it. */
+  servedModel: string | null;
 }

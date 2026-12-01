@@ -147,6 +147,9 @@ export const CONFIG_FILE_GROUPS: Readonly<Record<string, string>> = {
   sweeps: "The schedulers and sweeps: how often each runs and what it takes.",
   researcher: "The researcher, which an administrator or a mandate launches for one bounded investigation.",
   mathematics: "Mathematics: the Lean checker, the solver, bounties and prizes.",
+  eval_sessions:
+    "Eval sessions: Claude Code sessions, commissioned like research, that design and run evals of Minerval " +
+    "(docs/eval-sessions.md). Off unless enabled is true. The worker that runs them, its gateway and how it starts containers.",
   mirror: "The mirror feed: publishing this deployment's public rows, and following another's.",
   queues: "Where the queues are. Empty, work is queued in the database and in the process.",
   build: "What the image was built from. Set when it is built, never by hand.",

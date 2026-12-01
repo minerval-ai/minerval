@@ -106,6 +106,7 @@ describe("every route that writes has a rule for its label", () => {
       "POST /claims/propose-artifact",
       "POST /connections",
       "POST /contributions",
+      "POST /eval-sessions",
       "POST /extension/analyze",
       "POST /file-sets",
       "POST /file-sets/register",

@@ -7,7 +7,7 @@ description: >-
   worth doing is a separate judgment.
 metadata:
   minerval:
-    version: 10
+    version: 11
     since_epoch: 2026-09-domain-skills
     changelog:
       3: Consistency sweeps are on cost_sheet and fundable as plan items (#831), so the Grantmaker prices one by its partition's size.
@@ -18,6 +18,7 @@ metadata:
       7: "A stewarding plan item is a standing order the mandate commissions (#849): its budget is budget_owls or the pass's estimate, on the strong tier unless the item says standard, and a deepen item also orders a pass on each child waiting for one. The daily rate must cover one pass's budget."
       8: "A plan item is standard unless it names strong (#956); a deepen item orders first assessments for unassessed children only (#961); a waiting order no longer holds later ones; an order can be amended or withdrawn until its pass runs, and extend_plan previews what items would commission."
       9: "A mandate is paced as needed or steady, not by a daily rate, and its Grantmaker holds a reserve; the Grantmaker runs in one long session whose sittings re-read the conversation; research is commissioned."
+      11: "An eval session (commission kind eval_session, where a deployment runs them) is priced by its model calls and its container's hours together; there is no cost_sheet series for it yet."
       10: "Budgets are set at what the work needs, with cost_sheet's figures read as a floor (they are what past runs spent under their budgets); a first pass on a node with no sources, or on a live story, usually needs $3 to $5; petition as soon as a run sees it needs more."
     kind: method
 ---
@@ -128,6 +129,14 @@ work:
   unassessed; assessing them is more passes.
 - **formalize and attempt_proof**: their own lines. An attempt at the max
   variant costs several times the standard one.
+- **eval_session**, where the deployment runs them (commission kind
+  eval_session): a Claude Code session that evaluates Minerval itself. Its
+  budget pays its model calls, the calls of the copy of Minerval it runs,
+  and its container by the hour, so it is priced by how long the eval
+  takes as well as by what it reads. cost_sheet has no series for it yet:
+  an afternoon's eval on the strong tier is tens of owls, and a session
+  that runs the pipeline over a whole corpus cluster can be more. Say in
+  the brief what it should leave out if the money runs short.
 - **curation**: one Curator run for each curate row you commission.
 - **consistency sweeps**: one sweep per partition you buy, priced by the
   partition's size: cost_sheet's per-node figure times its assessed

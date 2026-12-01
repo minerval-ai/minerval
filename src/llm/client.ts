@@ -1,8 +1,8 @@
 /**
  * The LLM seam.
  *
- * Six functions — complete, completeWithTools, completeStructured,
- * completeStructuredList, toolUseLoop, longRunToolLoop — are the ONLY way
+ * Seven functions — complete, completeWithTools, completeStructured,
+ * completeStructuredList, toolUseLoop, longRunToolLoop, relayMessages — are the ONLY way
  * anything in this codebase talks to a model. Their signatures speak the
  * Anthropic dialect (`MessageParam`, `ToolUnion`) and the first five are stable
  * across providers: every agent in src/llm/agents/ is written against them, and
@@ -10,7 +10,11 @@
  * (MATCHER_MODEL=qwen/qwen3-…), never a code change. The sixth,
  * longRunToolLoop, is the Anthropic-only path for agents that run for hours
  * (streaming, betas, task budgets, per-turn hooks); it fails with a capability
- * message on any other provider rather than degrading silently.
+ * message on any other provider rather than degrading silently. The seventh,
+ * relayMessages, is the eval session gateway's (docs/eval-sessions.md): a
+ * Messages API request a Claude Code session wrote, passed through
+ * unchanged, Anthropic-only like the sixth, and metered and logged on the
+ * run open around it like any other call.
  *
  * Being the one path, it is also where every call with a system prompt is
  * told today's date (run-date.ts, #771), where an agent run in a
@@ -71,6 +75,8 @@ import { CODE_EXECUTION_TOOL, meterCodeExecution, turnUsedCodeExecution } from "
 import type {
   CompletionResult,
   EffortLevel,
+  RelayRequest,
+  RelayResult,
   ProviderAdapter,
   SystemPrompt,
   TokenUsage,
@@ -244,6 +250,7 @@ function namingProvider(adapter: ProviderAdapter, provider: string): ProviderAda
     ...(adapter.completeWithToolsStreaming
       ? { completeWithToolsStreaming: watch(adapter.completeWithToolsStreaming) }
       : {}),
+    ...(adapter.relayMessages ? { relayMessages: watch(adapter.relayMessages) } : {}),
   } as ProviderAdapter;
 }
 
@@ -1295,5 +1302,60 @@ export async function longRunToolLoop(options: {
     messages.push({ role: "user", content: userContent });
     continuedLastTurn = truncated;
     await after(result);
+  }
+}
+
+/**
+ * Relay one Messages API request a Claude Code session wrote (the eval
+ * session gateway, docs/eval-sessions.md). The body goes to the provider as
+ * written: the session's harness built it, and the gateway's job is to pay
+ * for it and keep it on the record, not to shape it. It goes through the
+ * same door as every other call (clearedAdapter: the logged-run guard, the
+ * provider allowed and cleared for the run's label, the model priced), is
+ * metered on the run's meter, and is recorded as a completion step of the
+ * open run: `record` is what of the request to keep (the gateway keeps what
+ * is new since the session's last call, since each request repeats the
+ * whole conversation before it), and the response is kept whole.
+ *
+ * Anthropic-only, by decision (#1183): a model routed elsewhere is refused
+ * with a capability message.
+ */
+export async function relayMessages(
+  options: RelayRequest & { record?: unknown }
+): Promise<RelayResult> {
+  const model = String(options.body.model ?? "");
+  if (!model) throw new Error("A relayed request names no model.");
+  const adapter = await clearedAdapter(model);
+  if (!adapter.relayMessages) {
+    throw new RelayUnavailableError(
+      `The gateway relays Anthropic models only, and "${model}" routes to ${adapter.name}. ` +
+        `Run the session on a "claude-…" model.`
+    );
+  }
+  const result = await adapter.relayMessages({
+    path: options.path,
+    body: options.body,
+    betas: options.betas,
+    onEvent: options.onEvent,
+  });
+  const trace = getUsageContext().trace;
+  if (trace && options.path === "messages") {
+    recordAgentStep(trace, "completion", {
+      relayed: true,
+      model,
+      servedModel: result.servedModel,
+      request: options.record ?? options.body,
+      response: result.body,
+      usage: result.usage,
+    });
+  }
+  return result;
+}
+
+/** A relayed request for a model the gateway cannot serve. */
+export class RelayUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RelayUnavailableError";
   }
 }

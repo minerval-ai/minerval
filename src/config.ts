@@ -1113,6 +1113,62 @@ const configSchema = z.object({
   // so this one is a query. Calibration runs (§7.5) get the lower cap.
   solverDailyCapOwls: z.coerce.number().min(0).default(400),
   solverCalibrationDailyCapOwls: z.coerce.number().min(0).default(100),
+  // Eval sessions (docs/eval-sessions.md, #1183): commissioned Claude Code
+  // sessions that design and run evals of Minerval. Off by default, like
+  // the solver: no deployment launches containers without someone choosing
+  // that. The worker (npm run worker:eval) reads it as it starts.
+  evalSessionsEnabled: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
+  // The model a session runs on, unless its commission names another. A
+  // Claude model only: the gateway relays Anthropic models alone.
+  evalSessionModel: z.string().default(MODELS.strong),
+  // What an hour of a session's container is charged at, in micro-USD, on
+  // the session's own budget beside its model calls: the container and its
+  // database cost money by the hour that no token count sees, so the budget
+  // bounds the hours too and no clock limit is needed.
+  evalSessionHourCostMicroUsd: z.coerce.number().int().min(0).default(250_000),
+  // How sessions are started: "ecs" (one Fargate task per session, RunTask)
+  // or "docker" (a container on this machine, through the Docker CLI).
+  evalSessionLauncher: z.enum(["ecs", "docker"]).default("docker"),
+  // The session image (eval-session/Dockerfile).
+  evalSessionImage: z.string().default("minerval-eval-session:latest"),
+  // The repository a session checks out and its branch is pushed to, as owner/name.
+  evalSessionRepo: z.string().default("minerval-ai/minerval"),
+  // The prefix of the branch a session's changes are pushed to; the session's id follows it.
+  evalSessionBranchPrefix: z.string().default("eval/"),
+  // The gateway: where the worker listens, and the address a session's
+  // container reaches it at (the worker's private name on the network the
+  // containers share with it).
+  evalGatewayPort: z.coerce.number().int().min(1).max(65535).default(8790),
+  evalGatewayUrl: z.string().default("http://host.docker.internal:8790"),
+  // The graph's MCP server as a session's container reaches it (phase 3):
+  // the API's address on the private network. Empty: the session gets no
+  // graph tools.
+  evalSessionGraphUrl: z.string().default(""),
+  // ECS launcher: the cluster, the task definition (its family or ARN), and
+  // the subnets and security groups a session's task is placed in.
+  evalSessionEcsCluster: z.string().default(""),
+  evalSessionEcsTaskDefinition: z.string().default(""),
+  evalSessionEcsSubnets: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(""),
+  evalSessionEcsSecurityGroups: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(""),
+  // Whether a session's task gets a public address: needed where its
+  // subnets reach the package registries through an internet gateway
+  // rather than a NAT.
+  evalSessionEcsPublicIp: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
+  // Docker launcher: the network a session's container joins (one that
+  // reaches the gateway and the graph's API, and nothing it should not).
+  evalSessionDockerNetwork: z.string().default(""),
   // The researcher (#298): the instrument an administrator launches for one
   // bounded investigation. The launcher picks a tier; these say what each
   // tier runs. Strong: the long-run loop (effort, streaming), for work
@@ -1179,7 +1235,8 @@ const configSchema = z.object({
   // Agents whose transcripts are always traced regardless of TRACE_LEVEL
   // (comma-separated). The solver's transcript is the evidence a prize
   // review may rely on, so an operator switching TRACE_LEVEL off elsewhere
-  // does not switch it off here.
+  // does not switch it off here; an eval session's run is the record of
+  // every model call it made (docs/eval-sessions.md), so it is kept too.
   traceAlwaysAgents: z
     .string()
     .transform((s) =>
@@ -1188,7 +1245,7 @@ const configSchema = z.object({
         .map((a) => a.trim())
         .filter((a) => a.length > 0)
     )
-    .prefault("math_solver"),
+    .prefault("math_solver,eval_session"),
 
   // --- Mathematics: bounties (§8.1) ---
   // A bounty is denominated in owls (stored, like every owl amount, as
@@ -1970,6 +2027,22 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     solverEnabled: env.SOLVER_ENABLED,
     solverDailyCapOwls: env.SOLVER_DAILY_CAP_OWLS,
     solverCalibrationDailyCapOwls: env.SOLVER_CALIBRATION_DAILY_CAP_OWLS,
+    evalSessionsEnabled: env.EVAL_SESSIONS_ENABLED,
+    evalSessionModel: env.EVAL_SESSION_MODEL || undefined,
+    evalSessionHourCostMicroUsd: env.EVAL_SESSION_HOUR_COST_MICRO_USD || undefined,
+    evalSessionLauncher: env.EVAL_SESSION_LAUNCHER || undefined,
+    evalSessionImage: env.EVAL_SESSION_IMAGE || undefined,
+    evalSessionRepo: env.EVAL_SESSION_REPO || undefined,
+    evalSessionBranchPrefix: env.EVAL_SESSION_BRANCH_PREFIX || undefined,
+    evalGatewayPort: env.EVAL_GATEWAY_PORT || undefined,
+    evalGatewayUrl: env.EVAL_GATEWAY_URL || undefined,
+    evalSessionGraphUrl: env.EVAL_SESSION_GRAPH_URL,
+    evalSessionEcsCluster: env.EVAL_SESSION_ECS_CLUSTER,
+    evalSessionEcsTaskDefinition: env.EVAL_SESSION_ECS_TASK_DEFINITION,
+    evalSessionEcsSubnets: env.EVAL_SESSION_ECS_SUBNETS,
+    evalSessionEcsSecurityGroups: env.EVAL_SESSION_ECS_SECURITY_GROUPS,
+    evalSessionEcsPublicIp: env.EVAL_SESSION_ECS_PUBLIC_IP,
+    evalSessionDockerNetwork: env.EVAL_SESSION_DOCKER_NETWORK,
     researcherStrongModel: env.RESEARCHER_STRONG_MODEL,
     researcherStandardModel: env.RESEARCHER_STANDARD_MODEL,
     researcherCheapModel: env.RESEARCHER_CHEAP_MODEL,

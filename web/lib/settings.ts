@@ -37,6 +37,7 @@ export const SETTING_GROUPS: ReadonlyArray<{ group: string; name: string; about:
   { group: "sweeps", name: "Sweeps", about: "The schedulers and sweeps." },
   { group: "researcher", name: "Researcher", about: "The researcher's switches." },
   { group: "mathematics", name: "Mathematics", about: "The Lean checker, the solver, bounties and prizes." },
+  { group: "eval_sessions", name: "Eval sessions", about: "Claude Code sessions that evaluate Minerval, and the worker that runs them." },
   { group: "mirror", name: "Mirror", about: "Publishing and following the mirror feed." },
   { group: "queues", name: "Queues", about: "Where the queues are." },
   { group: "build", name: "Build", about: "What the image was built from." },
