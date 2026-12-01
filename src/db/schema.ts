@@ -6779,6 +6779,86 @@ export const researchRuns = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// eval_sessions
+//
+// A commissioned Claude Code session that designs and runs evals of Minerval
+// (docs/eval-sessions.md, #1183): an instrument like the Researcher, launched
+// by a person or by an agent from its budget, run on the ledger as an
+// `eval_session` row by the eval session worker, in a container of its own
+// whose model calls go through the worker's gateway and are metered and
+// logged on the session's run. What comes back is kept here: the report, the
+// branch its changes were pushed to, and the session's whole transcript, the
+// record of the commands and edits the gateway does not see.
+export const evalSessions = pgTable(
+  "eval_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // The ledger row that runs it, and the gateway's agent_runs row: every
+    // model call the session made is a step of that run.
+    actionId: uuid("action_id"),
+    runId: uuid("run_id"),
+    jobId: uuid("job_id"),
+    // Who commissioned it: 'person' (requested_by_user says who), or the
+    // agent role that paid from its own budget, with that agent's run.
+    requestedBy: text("requested_by").notNull(),
+    requestedByUser: uuid("requested_by_user"),
+    requesterRunId: uuid("requester_run_id"),
+    // The mandate it serves, when a Grantmaker commissioned it.
+    grantId: uuid("grant_id"),
+    // The claims about Minerval the session bears on (phase 3): its results
+    // are submitted as sources on them.
+    claimIds: uuid("claim_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    // The brief, verbatim: what to measure and why.
+    brief: text("brief").notNull(),
+    // The commit the session's checkout starts from (a sha or a ref, resolved at launch).
+    commitRef: text("commit_ref").notNull(),
+    model: text("model").notNull(),
+    // queued | starting | running | completed | budget | failed | cancelling | cancelled | orphaned
+    status: text("status").notNull().default("queued"),
+    ceilingMicroUsd: bigint("ceiling_micro_usd", { mode: "number" }).notNull(),
+    spentMicroUsd: bigint("spent_micro_usd", { mode: "number" }).notNull().default(0),
+    // The part of the spend that was the container's hours.
+    hostingMicroUsd: bigint("hosting_micro_usd", { mode: "number" }).notNull().default(0),
+    calls: integer("calls").notNull().default(0),
+    // sha256 of the token the session's container presents to the gateway.
+    // The token itself is never stored: it lives in the worker and the container.
+    tokenHash: text("token_hash"),
+    // How it was started (ecs | docker) and the task or container it runs as.
+    launcher: text("launcher"),
+    taskRef: text("task_ref"),
+    // What came back: the report (outcome first, findings, what they rest
+    // on), the branch the changes were pushed to with its head and the diff
+    // stat, and the transcript (gzip of the session's JSONL files).
+    report: jsonb("report"),
+    branch: text("branch"),
+    headSha: text("head_sha"),
+    diffStat: text("diff_stat"),
+    transcriptGz: bytea("transcript_gz"),
+    transcriptBytes: integer("transcript_bytes"),
+    // The sources the report was submitted as, on the claims above (phase 3).
+    sourceIds: uuid("source_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    // Where the report goes when it closes, beside the commissioner's own
+    // view of it: an agent's node inbox, or a mandate's.
+    deliverToNode: uuid("deliver_to_node"),
+    heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    error: text("error"),
+    // The label the session works at: the one the person named when they
+    // commissioned it, or the label of the agent's run that paid for it.
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    index("idx_eval_sessions_status").on(table.status),
+    index("idx_eval_sessions_user").on(table.requestedByUser),
+    index("idx_eval_sessions_grant").on(table.grantId),
+    check("ck_eval_sessions_ceiling", sql`ceiling_micro_usd > 0`),
+    check("ck_eval_sessions_spent", sql`spent_micro_usd >= 0 AND hosting_micro_usd >= 0`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // bounties
 //
 // A public offer bound to one formalization (§8.1): denominated in owls

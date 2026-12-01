@@ -1,4 +1,4 @@
-# Method skill: Costing (version 10)
+# Method skill: Costing (version 11)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -108,6 +108,14 @@ work:
   unassessed; assessing them is more passes.
 - **formalize and attempt_proof**: their own lines. An attempt at the max
   variant costs several times the standard one.
+- **eval_session**, where the deployment runs them (commission kind
+  eval_session): a Claude Code session that evaluates Minerval itself. Its
+  budget pays its model calls, the calls of the copy of Minerval it runs,
+  and its container by the hour, so it is priced by how long the eval
+  takes as well as by what it reads. cost_sheet has no series for it yet:
+  an afternoon's eval on the strong tier is tens of owls, and a session
+  that runs the pipeline over a whole corpus cluster can be more. Say in
+  the brief what it should leave out if the money runs short.
 - **curation**: one Curator run for each curate row you commission.
 - **consistency sweeps**: one sweep per partition you buy, priced by the
   partition's size: cost_sheet's per-node figure times its assessed

@@ -624,6 +624,12 @@ read of a claim, use a card.
   (commission the work on a request whole, at a budget you choose: its
   scoping pass, or the full work; it runs at once, and what it does not
   spend comes back, all of it if the request closes first).
+- **Eval sessions** (docs/eval-sessions.md; where the deployment runs
+  them): `commission_eval_session` (a Claude Code session that designs and
+  runs evals of Minerval to your brief, paid whole from your owls, what it
+  does not spend coming back), `list_eval_sessions`, `get_eval_session`,
+  `get_eval_session_report`, `cancel_eval_session`. The transcript is a
+  download over REST only.
 - **Reading with SQL:** `query_sql` (one read-only SELECT over the public
   views: nodes, assessments, edges, the ledger and commissions, messages,
   mandates and their decisions, the change stream and more; one query at a

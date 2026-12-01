@@ -268,3 +268,21 @@ cap_text_analysis_owls = 0.1
 # [releases]
 # check = "daily"
 # url = "https://api.claimgraph.io"
+
+# Eval sessions: Claude Code sessions that design and run evals of Minerval
+# (docs/eval-sessions.md). Off unless enabled is true; the worker is
+# `npm run worker:eval`.
+# [eval_sessions]
+# enabled = false
+# model = "claude-opus-5-5"
+# repo = "minerval-ai/minerval"
+# launcher = "docker"
+# image = "minerval-eval-session:latest"
+# gateway_url = "http://host.docker.internal:8790"
+# graph_url = "http://api:3000"
+# ecs_cluster = "minerval-eval"
+# ecs_task_definition = "minerval-eval-session"
+# ecs_subnets = ["subnet-0123"]
+# ecs_security_groups = ["sg-0123"]
+# ecs_public_ip = false
+# docker_network = "minerval_eval"

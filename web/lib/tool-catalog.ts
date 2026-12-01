@@ -53,7 +53,7 @@ const GROUPS: { key: string; title: string; test: RegExp }[] = [
   },
   { key: "organizations", title: "Organizations", test: /organization|account_conversion/ },
   { key: "requests", title: "Requests", test: /request/ },
-  { key: "fund", title: "Commissioning work", test: /^(order_assessment|fund_claim_assessment|fund_deep_decomposition)$|_orders?$|budget_job/ },
+  { key: "fund", title: "Commissioning work", test: /^(order_assessment|fund_claim_assessment|fund_deep_decomposition)$|_orders?$|budget_job|eval_session/ },
   { key: "federation", title: "Published pages and mandates", test: /publish/ },
   { key: "grants", title: "Grants and mandates", test: /grant|mandate/ },
   { key: "account", title: "Your account", test: /^(get_account|get_usage|list_owl_packs|get_owl_ledger|list_api_keys)$/ },

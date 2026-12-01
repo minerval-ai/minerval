@@ -250,7 +250,7 @@ describe("loadConfig mathematics keys (docs/mathematics.md Appendix E)", () => {
     expect(c.solverDailyCapOwls).toBe(400);
     expect(c.solverCalibrationDailyCapOwls).toBe(100);
     expect(c.attemptOverageFraction).toBe(0.25);
-    expect(c.traceAlwaysAgents).toEqual(["math_solver"]);
+    expect(c.traceAlwaysAgents).toEqual(["math_solver", "eval_session"]);
     // §8.1: bounties, in owls, bounded by the posting mandate's escrow.
     expect(c.maxBountyPerClaimOwls).toBe(5000);
     expect(c.minBountyPerClaimOwls).toBe(250);
