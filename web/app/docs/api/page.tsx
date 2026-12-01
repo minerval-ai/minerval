@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Code } from "@/components/docs/Code";
 import { CodeTabs } from "@/components/docs/CodeTabs";
+import { ApiAddress, ApiLink } from "@/components/docs/ApiBase";
 import { DocPage } from "@/components/docs/DocPage";
+import { WhichGraph } from "@/components/docs/WhichGraph";
 
 export const metadata = {
   title: "REST API · Minerval docs",
@@ -25,11 +27,12 @@ export default function Page() {
     <DocPage
       href="/docs/api"
       title="REST API"
-      lede={<>The graph over plain HTTP, at <code>https://api.claimgraph.io</code>. This page covers what every route has in common: reading without a key, caching, limits, trimming responses, writes, spending and errors.</>}
+      lede={<>The graph over plain HTTP, at <ApiAddress />. This page covers what every route has in common: reading without a key, caching, limits, trimming responses, writes, spending and errors.</>}
       toc={toc}
     >
       <p>Every route an account can call is also an MCP tool, apart from a few left out for a stated reason (buying owls, for one, happens on the account page). The tool runs the route itself, with the same validation, charges and errors. The <Link href="/docs/tools">tool catalog</Link> is therefore a map of the API, and each entry names its route. A self-hosted deployment serves the same API at its own address.</p>
-      <div className="dc-callout"><b>Schemas for every route.</b>The <a href="https://api.claimgraph.io/docs">OpenAPI explorer</a> lists each route with its parameters and response shapes, generated from the routes themselves. The OpenAPI document is at <code>https://api.claimgraph.io/docs/json</code>.</div>
+      <WhichGraph />
+      <div className="dc-callout"><b>Schemas for every route.</b>The <ApiLink path="/docs">OpenAPI explorer</ApiLink> lists each route with its parameters and response shapes, generated from the routes themselves. The OpenAPI document is at <ApiAddress path="/docs/json" />.</div>
       <h2 id="try">Try it</h2>
       <p>These reads need no key. The id is a real claim on the public graph.</p>
       <CodeTabs

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Code } from "@/components/docs/Code";
 import { CodeTabs } from "@/components/docs/CodeTabs";
+import { ApiAddress } from "@/components/docs/ApiBase";
 import { DocPage } from "@/components/docs/DocPage";
 
 export const metadata = {
@@ -70,7 +71,7 @@ www-authenticate: Bearer resource_metadata="https://api.claimgraph.io/.well-know
 
 {"error":"Invalid or missing API key"}`}</Code>
       <h2 id="oauth">OAuth 2.1 for hosted MCP clients</h2>
-      <p>The API is an OAuth 2.1 authorisation server for its own <code>/mcp</code> resource. A client that follows the MCP authorisation spec finds everything from the challenge above, so in Claude.ai or Cowork you add <code>https://api.claimgraph.io/mcp</code> as a custom connector and leave the client ID and secret empty. The client registers itself and opens the sign-in page.</p>
+      <p>The API is an OAuth 2.1 authorisation server for its own <code>/mcp</code> resource. A client that follows the MCP authorisation spec finds everything from the challenge above, so in Claude.ai or Cowork you add <ApiAddress path="/mcp" /> as a custom connector and leave the client ID and secret empty. The client registers itself and opens the sign-in page.</p>
       <ol className="dc-steps">
         <li>
           <strong>Discovery</strong>
