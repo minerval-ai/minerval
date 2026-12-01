@@ -72,7 +72,7 @@ function Segmented<T extends string>({
 }
 
 export function ClaimsControls({
-  q, assessed, imp, prizes = false, prizeFilter = true, type, tag, kind, resultCount, suggest = true,
+  q, assessed, imp, prizes = false, prizeFilter = true, type, tag, kind, labels = [], label, resultCount, suggest = true,
 }: {
   q: string;
   assessed: AssessedFilter;
@@ -91,6 +91,11 @@ export function ClaimsControls({
   tag?: { slug: string; name: string };
   // Only nodes of this kind (API kind); omitted means all three.
   kind?: NodeKind;
+  // The labels the reader may narrow to (API at_label): offered only where
+  // the deployment holds material at more than one, so empty elsewhere.
+  labels?: string[];
+  // The label the list is narrowed to; omitted means every label read.
+  label?: string;
   // Omitted on the pre-search overview (#206), where there is no result list to
   // count and a number would misrepresent the territory cards as a feed.
   resultCount?: number;
@@ -107,7 +112,7 @@ export function ClaimsControls({
   // so flipping a filter never discards what's been typed.
   function go(next: Partial<{
     q: string; assessed: AssessedFilter; imp: ImportanceFloor; prizes: boolean; type: ClaimType | null;
-    tag: string | null; kind: KindFilter;
+    tag: string | null; kind: KindFilter; label: string | null;
   }>) {
     const nq = (next.q ?? query).trim();
     const na = next.assessed ?? assessed;
@@ -116,6 +121,7 @@ export function ClaimsControls({
     const nt = next.type === undefined ? type : next.type;
     const ng = next.tag === undefined ? tag?.slug : next.tag;
     const nk = next.kind ?? kind ?? "all";
+    const nl = next.label === undefined ? label : next.label;
     const p = new URLSearchParams();
     if (nq) p.set("q", nq);
     if (na !== DEFAULT_ASSESSED) p.set("assessed", na);
@@ -124,12 +130,13 @@ export function ClaimsControls({
     if (nt) p.set("type", nt);
     if (ng) p.set("tag", ng);
     if (nk !== "all") p.set("kind", nk);
+    if (nl) p.set("label", nl);
     const qs = p.toString();
     router.push(qs ? `/claims?${qs}` : "/claims");
   }
 
   const isDefault =
-    assessed === DEFAULT_ASSESSED && imp === DEFAULT_IMP && !q && !prizes && !type && !tag && !kind;
+    assessed === DEFAULT_ASSESSED && imp === DEFAULT_IMP && !q && !prizes && !type && !tag && !kind && !label;
   const countNoun = COUNT_NOUN[kind ?? "all"];
   const typeMeta = type ? claimTypeMeta(type) : null;
 
@@ -186,6 +193,27 @@ export function ClaimsControls({
               value={prizes ? "with" : "any"}
               segments={PRIZE_SEGMENTS}
               onPick={(v) => go({ prizes: v === "with" })}
+            />
+          </span>
+        )}
+
+        {(labels.length > 0 || label) && (
+          <span className="filter-group">
+            <span className="sc">Label</span>
+            <Segmented
+              ariaLabel="Filter by label"
+              value={label ?? ""}
+              segments={[
+                { value: "", label: "All", title: "Every label you read" },
+                // A label in the link that is not among the choices is kept, so
+                // the control says what the list is narrowed to.
+                ...[...labels, ...(label && !labels.includes(label) ? [label] : [])].map((l) => ({
+                  value: l,
+                  label: l,
+                  title: `Only what is filed at ${l}`,
+                })),
+              ]}
+              onPick={(v) => go({ label: v || null })}
             />
           </span>
         )}

@@ -19,6 +19,7 @@ import { fetchMyLabels, type MyLabels } from "@/lib/admin-api";
 import { loadStanding } from "@/lib/standing";
 import { membersOnly } from "@/lib/members";
 import { FidelityBadge } from "@/components/list/ListView";
+import { Lbl } from "@/components/work/ui";
 
 // How many newest claims the demoted "recently added" strip shows in the
 // overview. Small on purpose: it is orientation, not the feed.
@@ -82,10 +83,12 @@ export default async function ClaimsIndex({
 }: {
   searchParams: Promise<{
     q?: string; assessed?: string; imp?: string; prizes?: string; type?: string; tag?: string; kind?: string;
+    label?: string;
   }>;
 }) {
   const {
     q, assessed: assessedRaw, imp: impRaw, prizes: prizesRaw, type: typeRaw, tag: tagRaw, kind: kindRaw,
+    label: labelRaw,
   } = await searchParams;
 
   // The browse feed defaults to assessed-only (the unassessed long tail is mostly
@@ -115,8 +118,14 @@ export default async function ClaimsIndex({
   const standing = await loadStanding();
   const labels: MyLabels | null =
     standing.state === "signed_in" ? await fetchMyLabels(standing.externalId).catch(() => null) : null;
+  // The labels a reader may narrow to: offered only where the deployment
+  // holds material at more than one, as on the sources page. A label given
+  // in the link is passed on as it is; one the reader does not read matches
+  // nothing.
+  const labelChoices = labels?.must_choose ? labels.labels.map((l) => l.name) : [];
+  const atLabel = labelRaw?.trim() || undefined;
   const filtersActive =
-    assessed !== "assessed" || minImportance > 0 || withPrizes || !!claimType || !!tagSlug || !!kind;
+    assessed !== "assessed" || minImportance > 0 || withPrizes || !!claimType || !!tagSlug || !!kind || !!atLabel;
 
   // Before any search or filter, /claims shows what the graph CONTAINS — a few
   // curated investigations — not a stack of newest claims that reads like search
@@ -163,7 +172,14 @@ export default async function ClaimsIndex({
           </p>
         )}
 
-        <ClaimsControls q="" assessed={assessed} imp={impFloor} prizeFilter={prizesOn} suggest={!membersOnly()} />
+        <ClaimsControls
+          q=""
+          assessed={assessed}
+          imp={impFloor}
+          prizeFilter={prizesOn}
+          labels={labelChoices}
+          suggest={!membersOnly()}
+        />
 
         {curated && <Territories territories={territories} />}
 
@@ -195,7 +211,7 @@ export default async function ClaimsIndex({
   }
 
   const [{ results: claims, source }, tagInfo] = await Promise.all([
-    loadClaims(q, { assessed, minImportance, withPrizes, claimType, tag: tagSlug, kind }),
+    loadClaims(q, { assessed, minImportance, withPrizes, claimType, tag: tagSlug, kind, atLabel }),
     tagSlug ? loadTag(tagSlug) : Promise.resolve(null),
   ]);
   const tagLever = tagSlug
@@ -223,6 +239,8 @@ export default async function ClaimsIndex({
         type={claimType}
         tag={tagLever}
         kind={kind}
+        labels={labelChoices}
+        label={atLabel}
         suggest={!membersOnly()}
         resultCount={claims.length}
       />
@@ -246,7 +264,7 @@ export default async function ClaimsIndex({
           {filtersActive
             ? tagSlug && !tagInfo
               ? "There is no topic by that name. Browse the topics the graph holds."
-              : "Nothing matches these filters. Try widening the importance band, the assessment filter or the kind."
+              : "Nothing matches these filters. Try widening the importance band, the assessment filter, the kind or the label."
             : q
               ? "Nothing matches that search. If it is a real claim the graph should hold, propose it below."
               : "No assessed claims yet."}
@@ -283,6 +301,9 @@ export default async function ClaimsIndex({
                     <span className="tag kind">{c.claim_type?.replace(/_/g, " ")}</span>
                   )}
                   {c.state !== "active" && <span className="tag">{c.state.replace(/_/g, " ")}</span>}
+                  {/* the label it is filed at, where there is more than one
+                      to tell apart and the list is not already narrowed to one */}
+                  {labelChoices.length > 0 && !atLabel && c.label && <Lbl name={c.label} />}
                   {/* mathematics (§8.3): the prize chip after the type tag
                       and the small machine-checked badge; the importance
                       figure stays alone at the far right */}

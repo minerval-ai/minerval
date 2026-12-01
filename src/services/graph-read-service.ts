@@ -124,6 +124,13 @@ export function graphReadDefinitions(audience: GraphReadAudience): GraphReadDefi
             description: `Most results to return, ${DEFAULT_SEARCH_LIMIT} by default`,
           },
           kind: { type: "string", enum: [...NODE_KINDS], description: "Only nodes of this kind" },
+          at_label: {
+            type: "string",
+            maxLength: 63,
+            description:
+              "Only nodes filed at this label, where the deployment holds material at more than one. " +
+              "A label you do not read matches nothing.",
+          },
           tag: {
             type: "string",
             maxLength: 100,
@@ -285,6 +292,7 @@ async function searchClaims(input: Record<string, unknown>): Promise<GraphReadRe
     claimType: oneOf(input.claim_type, claimTypeEnum.options),
     tagId,
     kind: oneOf(input.kind, NODE_KINDS),
+    atLabel: typeof input.at_label === "string" && input.at_label.trim() ? input.at_label.trim() : undefined,
   });
   const [signals, changes, tagged] = await Promise.all([
     // The signals decorate the hits, as tags do: their failure costs the
