@@ -4,6 +4,7 @@ import Link from "next/link";
 import { NeedsPermission, can, viewer } from "@/components/admin/access";
 import { Drawer, Empty } from "@/components/work/ui";
 import { fetchMyLabels, type MyLabel } from "@/lib/admin-api";
+import type { Gate } from "@/lib/inside-api";
 import { fetchClaimDetail, fetchSearch } from "@/lib/api";
 import type { SearchResultItem } from "@/lib/types";
 import { ReleasesView } from "../ReleasesView";
@@ -19,6 +20,17 @@ export const dynamic = "force-dynamic";
 // ?node=&at=; without a node, the drawer first finds one, by the same search
 // /claims uses. Nothing about how the page is released is preselected: it is
 // chosen each time it is asked for.
+
+/**
+ * Who decides a node's page at a gate, as the gate is set for the whole
+ * boundary: a setting for pages before one for every kind, else where the
+ * gate starts. A setting for one party's material or a narrower scope can
+ * differ, and the gate's page says so.
+ */
+function pageMode(g: Gate): string {
+  const whole = g.settings.filter((s) => s.scope === "boundary" && !s.party);
+  return (whole.find((s) => s.kind === "page") ?? whole.find((s) => s.kind === "*"))?.mode ?? g.starting_positions.page ?? "person";
+}
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -105,7 +117,7 @@ export default async function NewReleasePage({ searchParams }: { searchParams: P
             pages={[...byLabel.values()]}
             at={at ?? null}
             labels={(mine?.labels ?? []).map((l: MyLabel & { reads?: string[] }) => ({ name: l.name, whoReads: l.who_reads, reads: l.reads ?? [], everyMember: l.read_by_everyone ?? l.name === layers.base }))}
-            gates={(gates ?? []).map((g) => ({ id: g.gate_id, from: g.from, to: g.to_outside ? "outside" : g.to }))}
+            gates={(gates ?? []).map((g) => ({ id: g.gate_id, from: g.from, to: g.to_outside ? "outside" : g.to, decides: pageMode(g), sendsAtOnce: g.send_as_released === true }))}
           />
         )}
       </>

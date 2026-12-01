@@ -2689,6 +2689,33 @@ select.ask-model:hover:not(:disabled) { color: var(--ink); background-color: var
 .claim-tabs a { color: var(--muted); text-decoration: none; padding: 0.35rem 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .claim-tabs a:hover { color: var(--ink); }
 .claim-tabs a.on { color: var(--ink); border-bottom-color: var(--ink); }
+/* The label strip above a node's page in a deployment with more than one label:
+   where it was assessed, and where its page is going. */
+.label-strip { display: grid; gap: 0.45rem; margin: 0 0 1.2rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--rule); font-family: var(--sans); font-size: 0.78rem; }
+.label-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.label-row-head { color: var(--faint); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; min-width: 6.5rem; }
+.label-chip {
+  display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.22rem 0.6rem;
+  border: 1px solid var(--rule); border-radius: 999px; background: var(--paper-card);
+  color: var(--ink-soft); text-decoration: none; white-space: nowrap;
+}
+a.label-chip:hover { border-color: var(--rule-strong); color: var(--ink); }
+.label-chip.on { border-color: var(--ink); color: var(--ink); }
+.label-chip.quiet { background: transparent; border-style: dashed; color: var(--muted); }
+.label-chip-note { color: var(--muted); }
+.label-chip-state { color: var(--muted); }
+.label-chip-state.chip-ok { color: var(--st-verified); }
+.label-chip-state.chip-warn { color: var(--st-inconclusive); }
+.label-chip-state.chip-bad { color: var(--st-contradicted); }
+.label-chip-state.chip-info { color: var(--link); }
+.label-name { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--mono); font-size: 0.74rem; color: inherit; }
+.label-name::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--label, var(--faint)); }
+.label-name.label-out::before { background: transparent; border: 1px dashed var(--muted); width: 6px; height: 6px; }
+.label-send { padding: 0.25rem 0.75rem; font-size: 0.78rem; text-decoration: none; }
+.label-strip-warn { margin: 0; color: var(--st-inconclusive); font-size: 0.76rem; max-width: 40rem; }
+.label-strip-about summary { color: var(--muted); cursor: pointer; font-size: 0.74rem; width: fit-content; }
+.label-strip-about .version-note { margin: 0.4rem 0 0; }
+@media (max-width: 640px) { .label-row-head { min-width: 0; width: 100%; } }
 .published-intro { margin: -0.4rem 0 1rem; }
 .published-wording { margin-top: 0.7rem; border-left: 2px solid var(--rule); padding-left: 0.9rem; }
 .published-wording p { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
