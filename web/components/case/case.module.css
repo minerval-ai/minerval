@@ -25,8 +25,15 @@
 .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
 .verdict { margin: 0 0 0.55rem; font-family: var(--serif); font-size: 1.08rem; line-height: 1.4; color: var(--ink); font-weight: 600; }
 .verdictNone { font-weight: 400; color: var(--muted); }
-.basis { margin: 0.45rem 0 0; font-family: var(--sans); font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft); }
-.basisLabel { color: var(--muted); font-variant: small-caps; letter-spacing: 0.04em; margin-right: 0.35rem; }
+.marksLabel { font-family: var(--sans); font-size: 0.74rem; color: var(--muted); font-variant: small-caps; letter-spacing: 0.04em; }
+.when { margin: 0.5rem 0 0; font-family: var(--sans); font-size: 0.74rem; color: var(--muted); }
+
+/* The verdict's reasons, at the column's full width: they are long, and a
+   half-width column turned them into a narrow wall of text. */
+.reasonsSection { scroll-margin-top: 4rem; }
+.reasonsSection :global(.assessment-body) { margin-bottom: 1.2rem; }
+.reasons { margin: 0.2rem 0 0.8rem; padding-left: 1.1rem; }
+.reasons li { margin: 0.3rem 0; line-height: 1.55; }
 .about { margin: 0.6rem 0 0; font-family: var(--sans); font-size: 0.74rem; line-height: 1.45; color: var(--muted); }
 
 @media (max-width: 640px) {

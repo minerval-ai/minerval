@@ -801,9 +801,9 @@ export const SAFETY_CASE: ClaimDetail = {
       fidelity: "incomplete",
       verdict: "not_established",
       verdict_basis:
-        "One doubt about the evaluations is open, and two claims the argument depends on are argued for by no step. The doubt about universal jailbreaks is sustained and was accepted by the developer's safety board as a residual doubt.",
+        "One doubt about the evaluations is open: [[claim:corvid-under-elicited|that they under-elicited the model]]. Two claims the argument depends on are argued for by no step. The doubt about [[claim:corvid-universal-jailbreak|universal jailbreaks]] is sustained and was accepted by the developer's safety board as a residual doubt.",
       would_change:
-        "An elicitation study that includes fine-tuning, or an argument that the deployment rules it out, would settle the open doubt. The claim about safeguards needs a step and evidence of its own.",
+        "The verdict would change if the open doubt were answered and the undeveloped claims argued. In practice that means:\n- an elicitation study that includes fine-tuning, or an argument that the deployment rules it out;\n- a step and evidence of its own for [[claim:corvid-safeguards-block|the claim about safeguards]];\n- a step for the side claim about the evaluations.",
       summary:
         "Incomplete. The case presents [[claim:corvid-evals-below|the evaluation result]] and [[claim:corvid-redteam-trial|the trial behind it]] accurately, and each node it draws on is shown with the graph's own assessment. The branch on [[claim:corvid-safeguards-block|safeguards]] is stated and not yet argued.",
       reasoning_trace:
