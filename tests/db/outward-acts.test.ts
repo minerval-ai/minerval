@@ -427,6 +427,13 @@ afterAll(async () => {
       await rawQuery(`DELETE FROM releases WHERE id = $1`, [releaseId]);
       await rawQuery(`DELETE FROM redaction_policies WHERE boundary_id = $1`, [release?.boundary_id ?? null]);
     }
+    // Listing and setting the gates makes the boundary from the public graph's
+    // label to outside, which no release of this file names: without this it
+    // is left for the next file in the worker to read as its own.
+    const made = `SELECT DISTINCT boundary_id FROM redaction_policies WHERE saved_at >= $1`;
+    await rawQuery(`DELETE FROM gate_settings WHERE boundary_id IN (${made})`, [startedAt]);
+    await rawQuery(`DELETE FROM gates WHERE boundary_id IN (${made})`, [startedAt]);
+    await rawQuery(`DELETE FROM redaction_policies WHERE boundary_id IN (${made})`, [startedAt]);
   }).catch((err: unknown) => console.warn("[outward-acts] cleanup:", err instanceof Error ? err.message : err));
   await unwall();
   await forgetTheMirror().catch((err: unknown) => console.warn("[outward-acts] cleanup:", err instanceof Error ? err.message : err));
