@@ -199,7 +199,7 @@ function OfferedTo({ roles, current }: { roles: ConnectionRoleView[]; current?: 
       <input type="hidden" name="offered_to_listed" value="1" />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "4px 14px" }}>
         {roles.map((r) => (
-          <label key={r.role} className="w-row" style={{ gap: 6, alignItems: "flex-start", fontWeight: 400 }}>
+          <label key={r.role} className="w-row" style={{ gap: 6, alignItems: "flex-start", flexWrap: "nowrap", fontWeight: 400 }}>
             <input
               type="checkbox"
               name="offered_to"
@@ -210,7 +210,12 @@ function OfferedTo({ roles, current }: { roles: ConnectionRoleView[]; current?: 
             <span>
               {r.name}
               {r.keeps !== "no" && <span className="w-faint w-small"> · may keep readings</span>}
-              {r.off_at_first && <Tip>{`Unticked on a new connection: ${r.off_at_first}`}</Tip>}
+              {r.off_at_first && (
+                <>
+                  {" "}
+                  <Tip>{`Unticked on a new connection: ${r.off_at_first}`}</Tip>
+                </>
+              )}
             </span>
           </label>
         ))}
