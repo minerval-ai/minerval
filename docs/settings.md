@@ -494,7 +494,7 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `releases.check` | `RELEASES_CHECK` | administrators | restart | `daily` | Whether this deployment reads the list of releases from the public graph: daily or never. |
-| `releases.url` | `RELEASES_URL` | administrators | restart | `https://api.minerval.ai` | The address the list of releases is read from. |
+| `releases.url` | `RELEASES_URL` | administrators | restart | `https://api.claimgraph.io` | The address the list of releases is read from. |
 
 #### `accounts`
 
