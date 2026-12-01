@@ -328,7 +328,7 @@ function peopleItem(c: SetupChecklist): ChecklistItem {
     if (p.scope === "label") {
       const labels = p.by_label ?? [];
       if (labels.length === 0) {
-        facts.push(`${name}: there is no label besides public yet, and every member reads public.`);
+        facts.push(`${name}: every label defined so far is one every member reads without a grant.`);
         continue;
       }
       const verb = p.permission === "read" ? "Read at" : "Open raw sources at";

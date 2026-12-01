@@ -34,7 +34,7 @@ import { loadConfig, type Config } from "../config.js";
 import { rawQuery } from "../db/client.js";
 import { withSystemClearance } from "../db/clearance.js";
 import { featureOn, type FeatureName } from "../features.js";
-import { PUBLIC_LABEL } from "../labels.js";
+import { PUBLIC_LABEL, isMemberLabel } from "../labels.js";
 import { resolveProvider } from "../llm/providers/routing.js";
 import { PERMISSION_DEFINITIONS, PERMISSIONS, type PermissionName } from "../permissions.js";
 import {
@@ -66,7 +66,7 @@ export interface PermissionHolders extends Holders {
   permission: PermissionName;
   /** What the permission is granted at: nothing, one label, or one party. */
   scope: "none" | "label" | "party";
-  /** For a permission granted at a label: each label besides `public`, held or not. */
+  /** For a permission granted at a label: each label a grant opens (not one every member reads), held or not. */
   by_label?: Array<{ label: string } & Holders>;
   /** For a permission granted for a party: each party, held or not. */
   by_party?: Array<{ party: { id: string; name: string } } & Holders>;
@@ -255,6 +255,16 @@ function holdersOf(grants: readonly GrantView[]): Holders {
   };
 }
 
+/**
+ * The labels a grant to read or to open raw sources is counted at: every
+ * label but those each member reads, and opens raw sources at, with no grant
+ * (isMemberLabel: the public graph's, what was published, the base). Nobody
+ * holding a grant at one of those is not a gap.
+ */
+export function labelsAGrantOpens(labels: readonly string[]): string[] {
+  return labels.filter((name) => !isMemberLabel(name));
+}
+
 function permissionHolders(
   grants: readonly GrantView[],
   labels: readonly string[],
@@ -396,7 +406,7 @@ export async function setupChecklist(): Promise<SetupChecklist> {
     listConnections(),
   ]);
   const created = owlsCreatedHere(config) ? await createdOwlsSummary(1) : null;
-  const ownLabels = labels.map((l) => l.name).filter((name) => name !== PUBLIC_LABEL);
+  const ownLabels = labelsAGrantOpens(labels.map((l) => l.name));
   const unsent = usage.reports.filter((r) => r.sent_at === null);
   const on = connections.filter((c) => c.enabled);
   const fixed = clearanceFixedBySettings(config);
