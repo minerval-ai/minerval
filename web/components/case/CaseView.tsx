@@ -9,6 +9,7 @@ import { modelDisplayName } from "@/lib/model-names";
 import { estimateAsRecorded } from "@/lib/quantity";
 import { Credence, Importance, StandingBadge, StatusBadge, Unassessed } from "@/components/Assessment";
 import { AssessmentText } from "@/components/AssessmentText";
+import { ArgumentText } from "@/components/ArgumentText";
 import { Term } from "@/components/Term";
 import { Contribute } from "@/components/claim/Contribute";
 import { CiteClaim } from "@/components/claim/CiteClaim";
@@ -125,6 +126,90 @@ function Spec({ c, title }: { c: SafetyCaseDetail; title: string }) {
   );
 }
 
+const BULLET = /^\s*(?:[-•*]|\d+[.)])\s+/;
+
+/**
+ * A paragraph as its lead and the items of a list in it, where it has one:
+ * lines that start with a bullet, or items run together after a colon as
+ * ": - a; - b". Null where the paragraph is plain prose.
+ */
+function listIn(para: string): { lead: string; items: string[] } | null {
+  const lines = para.split("\n");
+  if (lines.filter((l) => BULLET.test(l)).length >= 2) {
+    const lead: string[] = [];
+    const items: string[] = [];
+    for (const l of lines) {
+      if (BULLET.test(l)) items.push(l.replace(BULLET, ""));
+      else if (items.length === 0) lead.push(l);
+      else items[items.length - 1] += ` ${l.trim()}`;
+    }
+    return { lead: lead.join(" ").trim(), items };
+  }
+  const parts = para.split(/(?<=[:;])\s+-\s+(?=\S)/);
+  if (parts.length >= 3) return { lead: parts[0].trim(), items: parts.slice(1) };
+  return null;
+}
+
+/** The verdict's reasons as written: paragraphs, any list in them set as one, claims linked by what they say. */
+function CaseProse({ text, texts }: { text: string; texts: Map<string, string> }) {
+  return (
+    <>
+      {text.trim().split(/\n{2,}/).map((para, i) => {
+        const list = listIn(para);
+        if (!list) {
+          return (
+            <p key={i}>
+              <ArgumentText content={para} texts={texts} />
+            </p>
+          );
+        }
+        return (
+          <div key={i}>
+            {list.lead && (
+              <p>
+                <ArgumentText content={list.lead} texts={texts} />
+              </p>
+            )}
+            <ul className={styles.reasons}>
+              {list.items.map((item, j) => (
+                <li key={j}>
+                  <ArgumentText content={item.trim().replace(/;$/, "")} texts={texts} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** What the verdict rests on and what would change it, at the page's full width. */
+function VerdictReasons({ c, texts }: { c: SafetyCaseDetail; texts: Map<string, string> }) {
+  const a = c.assessment;
+  if (!a?.verdict_basis && !a?.would_change) return null;
+  return (
+    <section id="verdict-basis" className={styles.reasonsSection}>
+      {a.verdict_basis && (
+        <>
+          <h2>What the verdict rests on</h2>
+          <div className="assessment-body">
+            <CaseProse text={a.verdict_basis} texts={texts} />
+          </div>
+        </>
+      )}
+      {a.would_change && (
+        <>
+          <h2>What would change it</h2>
+          <div className="assessment-body">
+            <CaseProse text={a.would_change} texts={texts} />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** The two judgments. They are about different things and can differ; neither is shown as the other. */
 function Judgments({ c }: { c: SafetyCaseDetail }) {
   const a = c.assessment;
@@ -158,16 +243,20 @@ function Judgments({ c }: { c: SafetyCaseDetail }) {
         ) : (
           <p className={`${styles.verdict} ${styles.verdictNone}`}>The case has not yet been judged against its standard.</p>
         )}
-        {a?.verdict_basis && (
-          <p className={styles.basis}>
-            <span className={styles.basisLabel}>What the verdict rests on</span>
-            {a.verdict_basis}
-          </p>
-        )}
-        {a?.would_change && (
-          <p className={styles.basis}>
-            <span className={styles.basisLabel}>What would change it</span>
-            {a.would_change}
+        <div className={styles.marks}>
+          <span className={styles.marksLabel}>As a piece of work</span>
+          <FidelityBadge fidelity={c.fidelity} size="lg" of="case" />
+        </div>
+        {a && (
+          <p className={styles.when}>
+            Last judged {fmtDate(a.assessed_at)}
+            {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
+            {(a.verdict_basis || a.would_change) && (
+              <>
+                {" · "}
+                <a href="#verdict-basis">why</a>
+              </>
+            )}
           </p>
         )}
         <p className={styles.about}>
@@ -510,19 +599,6 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
       <Spec c={c} title={claim.text} />
       <Judgments c={c} />
 
-      <div className="claim-assess">
-        <span className="verdict-pair">
-          <span className="sc">How far the case can be relied on</span>
-          <FidelityBadge fidelity={c.fidelity} size="lg" of="case" />
-        </span>
-        {a && (
-          <span className="assess-when">
-            last judged {fmtDate(a.assessed_at)}
-            {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
-          </span>
-        )}
-      </div>
-
       {c.stale && (
         <p className={listStyles.stale} role="status">
           <span className="sc">Stale</span>{" "}
@@ -533,6 +609,8 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
           now.
         </p>
       )}
+
+      <VerdictReasons c={c} texts={texts} />
 
       {a?.summary ? (
         <section>

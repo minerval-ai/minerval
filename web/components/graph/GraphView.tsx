@@ -16,7 +16,9 @@ import {
   nodeStatusMeta, UNASSESSED_META, CREDENCE_GLOSS,
   DEFINED_IN, STEWARD_SOURCE, RULES_SOURCE, isAssumesRelation,
   seedVerity, SEED_PRELIM_GLOSS, QUESTION_STANDING, isStanding, showsMark,
+  LIST_FIDELITY, isFidelity, CASE_VERDICT, isCaseVerdict,
 } from "@/lib/ontology";
+import { FidelityBadge } from "@/components/list/FidelityBadge";
 import { describeEstimate, makeScale, valuesOf } from "@/lib/quantity";
 import { EstimateStrip, ValueAxis } from "@/components/quantity/EstimateStrip";
 import { StandingBadge } from "@/components/Assessment";
@@ -143,6 +145,41 @@ const MAP_KEY = {
   question: "A rounded box is a question: answered rather than affirmed or denied, with its candidate answers, subquestions and presuppositions beneath it. Its mark says how well answered it is.",
 } as const;
 
+// An artifact is judged as a piece of work, never given a status
+// (constitution §7b): the map names which artifact it is and shows its
+// fidelity, and a safety case's verdict, where a claim shows its status.
+const ARTIFACT_GLOSS = {
+  safety_case:
+    "A safety case: it argues one conclusion about one system in one deployment, to a stated standard. It is judged for how far it can be relied on, and for whether it establishes that conclusion, which is not the conclusion's own status (constitution §7b).",
+  list:
+    "A list: made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth (constitution §7b).",
+} as const;
+
+/** What a node is, in a word: a claim, a quantity, a question, a list or a safety case. */
+function kindWord(c: Pick<ClaimBits, "kind" | "artifactSubtype">): string {
+  if (c.kind === "artifact") return c.artifactSubtype === "safety_case" ? "safety case" : c.artifactSubtype === "list" ? "list" : "artifact";
+  return c.kind === "quantity" ? "quantity" : c.kind === "question" ? "question" : "claim";
+}
+
+/** Where a claim's status would be: an artifact's fidelity, and a safety case's verdict in words. */
+function ArtifactMarks({ c }: { c: ClaimBits }) {
+  const isCase = c.artifactSubtype === "safety_case";
+  return (
+    <>
+      <FidelityBadge fidelity={c.fidelity ?? null} of={isCase ? "case" : "list"} />
+      {isCase && (
+        <span className={styles.focusQtyWords} title={isCaseVerdict(c.caseVerdict) ? `${CASE_VERDICT[c.caseVerdict]}. This is the case's verdict, not the conclusion's status.` : undefined}>
+          {c.caseVerdict === "established"
+            ? "establishes its conclusion"
+            : c.caseVerdict === "not_established"
+              ? "does not yet establish its conclusion"
+              : "not yet judged against its standard"}
+        </span>
+      )}
+    </>
+  );
+}
+
 // The head of a node's chip: a claim's status glyph, a quantity's estimate,
 // or a question's standing glyph (constitution §2, §7a, §10).
 function KindHead({ bits, size }: { bits: ClaimBits; size?: string }) {
@@ -150,6 +187,14 @@ function KindHead({ bits, size }: { bits: ClaimBits; size?: string }) {
     return bits.estimate && bits.unit
       ? <span className={styles.qtyLead}>{describeEstimate(bits.estimate, bits.unit).lead}</span>
       : <span className={styles.qtyLead}>not yet estimated</span>;
+  }
+  if (bits.kind === "artifact") {
+    const f = isFidelity(bits.fidelity) ? LIST_FIDELITY[bits.fidelity] : null;
+    return (
+      <span className={styles.standingGlyph} style={{ fontSize: size }} title={f ? f.label : "unjudged"} aria-hidden>
+        {f ? f.glyph : "◌"}
+      </span>
+    );
   }
   if (bits.kind === "question") {
     const s = isStanding(bits.standing) ? QUESTION_STANDING[bits.standing] : null;
@@ -499,6 +544,13 @@ export function GraphView({
   const plinthNote = useMemo(() => {
     const d = view.detail;
     if (view.partial) return "Loading decomposition…";
+    // An artifact is made from nodes the graph holds and is not decomposed:
+    // what it draws on hangs beneath it, and its page has the rest.
+    if (d.claim.kind === "artifact") {
+      return d.safety_case
+        ? "The nodes this case draws on are not shown here. Its page sets out its structure."
+        : "The entries of this list are not shown here. Its page sets them out.";
+    }
     // A childless root is only bedrock when the cap didn't drop its children.
     const rootTruncated = !!d.tree?.children_truncated;
     const bed = bedrockOf(
@@ -656,25 +708,41 @@ export function GraphView({
 
   const nodeBody = (n: LNode) => {
     switch (n.kind) {
-      case "focus":
+      case "focus": {
+        const focusBits = n.claim!;
         return (
           <>
             <div className={styles.eyebrow}>
+              {focusBits.kind === "artifact" ? (
+                <Term
+                  gloss={focusBits.artifactSubtype === "safety_case" ? ARTIFACT_GLOSS.safety_case : ARTIFACT_GLOSS.list}
+                  href={DEFINED_IN.list}
+                  align="start"
+                  className="sc"
+                >
+                  {kindWord(focusBits)}
+                </Term>
+              ) : (
               <Term
                 gloss={claimTypeMeta(d.claim.claim_type)?.gloss ?? MAP_KEY.claim}
                 href={claimTypeMeta(d.claim.claim_type) ? DEFINED_IN.claimType : DEFINED_IN.claim}
                 align="start"
                 className="sc"
               >
-                {d.claim.kind === "quantity" ? "quantity" : d.claim.kind === "question" ? "question" : "claim"}
+                {kindWord(focusBits)}
                 {d.claim.kind !== "question" && d.claim.claim_type ? ` · ${CLAIM_TYPE_LABEL[d.claim.claim_type as ClaimType]}` : ""}
               </Term>
+              )}
               <Link className={styles.pageLink} href={`/claims/${d.claim.id}`} title="Open the page: provenance, discourse, assessment">
-                {d.claim.kind === "quantity" ? "quantity" : d.claim.kind === "question" ? "question" : "claim"} page ↗&#xFE0E;
+                {kindWord(focusBits)} page ↗&#xFE0E;
               </Link>
             </div>
             <div className={styles.heroText}>{d.claim.text}</div>
-            {d.claim.kind === "quantity" && d.quantity ? (
+            {focusBits.kind === "artifact" ? (
+              <div className={styles.focusBand}>
+                <ArtifactMarks c={focusBits} />
+              </div>
+            ) : d.claim.kind === "quantity" && d.quantity ? (
               <div className={styles.focusBand} style={{ display: "block" }}>
                 {d.quantity.estimate ? (() => {
                   const est = d.quantity!.estimate!;
@@ -751,6 +819,7 @@ export function GraphView({
             )}
           </>
         );
+      }
       case "t1": {
         const c = n.claim!;
         return (
@@ -804,6 +873,7 @@ export function GraphView({
       }
       case "mini":
         return n.claim!.kind === "quantity" ? "≈"
+          : n.claim!.kind === "artifact" ? (isFidelity(n.claim!.fidelity) ? LIST_FIDELITY[n.claim!.fidelity].glyph : "◌")
           : n.claim!.kind === "question" ? (isStanding(n.claim!.standing) ? QUESTION_STANDING[n.claim!.standing].glyph : "◌")
           : nodeStatusMeta(n.claim!.status).glyph;
       case "side": {
@@ -1029,7 +1099,7 @@ export function GraphView({
                     {m.pending ? (
                       <span className={styles.depNone}>…</span>
                     ) : m.n === 0 ? (
-                      <span className={styles.depNone}>Nothing in the graph builds on this claim yet.</span>
+                      <span className={styles.depNone}>Nothing in the graph builds on this {kindWord({ kind: d.claim.kind, artifactSubtype: d.safety_case ? "safety_case" : d.list ? "list" : null })} yet.</span>
                     ) : (
                       <>
                         <span className={styles.depCount}>{m.n}</span>
@@ -1114,13 +1184,17 @@ export function GraphView({
                   <>
                     <div className={styles.previewHead}>
                       <span className="sc">
-                        {c.kind === "quantity" ? "quantity" : c.kind === "question" ? "question" : "claim"}
-                        {c.kind !== "question" && c.claimType ? ` · ${CLAIM_TYPE_LABEL[c.claimType]}` : ""}
+                        {kindWord(c)}
+                        {c.kind !== "question" && c.kind !== "artifact" && c.claimType ? ` · ${CLAIM_TYPE_LABEL[c.claimType]}` : ""}
                       </span>
                       <button type="button" className={styles.previewClose} onClick={() => setPreview(null)} aria-label="Close preview">✕</button>
                     </div>
                     <p className={styles.previewText}>{c.text}</p>
-                    {c.kind === "quantity" ? (
+                    {c.kind === "artifact" ? (
+                      <div className={styles.previewRow}>
+                        <ArtifactMarks c={c} />
+                      </div>
+                    ) : c.kind === "quantity" ? (
                       <div className={styles.previewRow}>
                         <span className={styles.previewQty}>
                           {c.estimate && c.unit ? describeEstimate(c.estimate, c.unit).words : "not yet estimated"}

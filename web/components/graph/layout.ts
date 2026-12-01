@@ -75,6 +75,11 @@ export interface ClaimBits {
   estimate?: QuantityEstimate | null;
   unit?: QuantityUnit | null;
   standing?: QuestionStanding | null;
+  // An artifact (constitution §7b): which one, its fidelity, and a safety
+  // case's verdict. Neither is a status, so an artifact never shows one.
+  artifactSubtype?: "list" | "safety_case" | null;
+  fidelity?: string | null;
+  caseVerdict?: "established" | "not_established" | null;
   text: string;
   claimType: ClaimType | null;
   status: AssessmentStatus | null;
@@ -546,6 +551,9 @@ export function computeLayout(detail: ClaimDetail, opts: LayoutOptions): Layout 
       estimate: detail.quantity?.estimate ?? null,
       unit: detail.quantity?.definition.unit ?? null,
       standing: detail.question?.standing ?? null,
+      artifactSubtype: detail.safety_case ? "safety_case" : detail.list ? "list" : null,
+      fidelity: detail.safety_case?.fidelity ?? detail.list?.fidelity ?? null,
+      caseVerdict: detail.safety_case?.verdict ?? null,
       text: detail.claim.text,
       claimType: detail.claim.claim_type,
       // A quantity's or a question's status column is not its judgment.
