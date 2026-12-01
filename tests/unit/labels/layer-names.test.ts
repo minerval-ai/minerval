@@ -48,7 +48,7 @@ const MAY_NAME_PUBLIC: Record<string, string> = {
   "src/services/provider-clearance-service.ts":
     "The stored choice has no rows for the public graph's label and refuses one: every provider is cleared for it.",
   "src/services/setup-checklist-service.ts":
-    "Lists, for provider clearance and for grants, the labels besides the public graph's, which needs neither.",
+    "Lists, for provider clearance, the labels besides the public graph's, which needs none.",
   "src/services/permission-service.ts": "The first administrator is granted every label besides the public graph's, which needs no grant.",
   "src/services/label-admin-service.ts": "Defining any label but the public graph's arms enforcement first.",
   "src/services/label-service.ts":
