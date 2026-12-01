@@ -167,6 +167,8 @@ export default async function BoundaryPage({
 
 // ---- waiting -------------------------------------------------------------
 
+const PERSON_HOLDERS = ["person", "waiting_on_person"];
+
 function Waiting({ row, note }: { row: BoundaryRow; note?: string }) {
   const lines = row.backlog?.waiting ?? [];
   return (
@@ -200,18 +202,35 @@ function Waiting({ row, note }: { row: BoundaryRow; note?: string }) {
             </tr>
           </thead>
           <tbody>
-            {lines.map((l, i) => (
+            {lines.map((l, i) => {
+              // Where the items behind a count can be seen: what waits on a person is decided under Review; a page's
+              // way through the Redactor and Audit is on its release. The other kinds have no list of their own here.
+              const where = !row.gate
+                ? null
+                : PERSON_HOLDERS.includes(l.waiting_on)
+                  ? "/gate"
+                  : l.kind === "page"
+                    ? `/releases?boundary=${encodeURIComponent(`${row.from ?? "?"}→${row.to}`)}`
+                    : null;
+              return (
               <tr key={i}>
                 <td title={capital(l.kind_in_words)}>{kindName(l.kind)}</td>
-                <td>{capital(l.in_words)}</td>
+                <td>{where ? <Link href={where}>{capital(l.in_words)}</Link> : capital(l.in_words)}</td>
                 <td>{l.party ? <Party name={l.party} /> : <span className="w-faint">—</span>}</td>
                 <td className="w-num">{l.items}</td>
                 <td className="w-num">{l.parts ?? <span className="w-faint">—</span>}</td>
                 <td className="w-num">{hoursShort(l.oldest_waiting_hours)}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </Table>
+      )}
+      {row.gate && lines.length > 0 && (
+        <div className="w-help" style={{ marginTop: 8 }}>
+          Counts, as the other side is shown them. Each linked row leads to the items: what waits on a person is decided under Review, and a
+          page on its way through the Redactor and Audit&apos;s check is listed on its release.
+        </div>
       )}
     </Section>
   );

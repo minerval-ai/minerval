@@ -646,6 +646,23 @@ describe("the backlog, as the label below sees it", () => {
   });
 });
 
+describe("every boundary from the start", () => {
+  it("lists a gate for every boundary the labels allow, crossed or not, each with its starting policy, and none where the destination reads the source", async () => {
+    const gates = (await gatesFor({ ...admin, clearance: ["public"] })) as any[];
+    const pairs = new Set(gates.map((g) => `${g.from}>${g.to_outside ? "outside" : g.to}`));
+    // Outside from each label work is done at, whether or not anything has gone that way.
+    for (const label of [A, B, C]) expect(pairs.has(`${label}>outside`), label).toBe(true);
+    // finance (r3-c) reads company (r3-a), so information goes up there freely: no gate that way.
+    expect(pairs.has(`${COMPANY}>${FINANCE}`)).toBe(false);
+    expect(pairs.has(`${FINANCE}>${COMPANY}`)).toBe(true);
+    // Listing again makes nothing new.
+    const count = async () => Number((await system(() => rawQuery<{ n: string }>(`SELECT count(DISTINCT boundary_id) AS n FROM redaction_policies`)))[0]!.n);
+    const before = await count();
+    await gatesFor({ ...admin, clearance: ["public"] });
+    expect(await count()).toBe(before);
+  });
+});
+
 describe("a gate's settings in one place", () => {
   it("lists what is set by kind, scope and party, to those with a say over it, and loosening lets through what was waiting", async () => {
     const [gate] = (await gatesFor({ ...admin, clearance: ["public"] })).filter((g) => g.gate_id === id.gate) as any[];

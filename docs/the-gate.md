@@ -11,7 +11,13 @@ There is one kind of gate, and one gate for each boundary: the pair of the
 label a thing was produced at and where it goes, which is a label that does
 not read the first, or outside the deployment. The boundary between two
 inside labels and the boundary to the public graph are the same gate with a
-different destination. This document describes the gate as built.
+different destination. Every boundary the labels allow is there from the
+start: from each label work is done at to outside, and to each other such
+label that does not read it (`ensureEveryBoundary` in
+`src/services/gate-settings-service.ts`, run when the gates are listed). Each
+has the starting policy and the starting positions, so its policy, settings
+and flow can be set before anything crosses it. This document describes the
+gate as built.
 [releasing-a-page.md](releasing-a-page.md) describes one kind of item, a node's
 page, in full: its parts, the policy, the fingerprint. What a page released
 outside then does is in [published-pages.md](published-pages.md).
