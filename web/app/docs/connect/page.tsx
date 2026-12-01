@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { CodeTabs } from "@/components/docs/CodeTabs";
 import { DocPage } from "@/components/docs/DocPage";
+import { WhichGraph } from "@/components/docs/WhichGraph";
 import { membersOnly } from "@/lib/members";
 import { mcpAddress } from "@/lib/mcp-address";
+import { UNKNOWN_API } from "@/lib/public-api";
 
 export const metadata = {
   title: "Connect an agent · Minerval docs",
@@ -12,9 +14,8 @@ export const metadata = {
 // On a members-only deployment every address on this page is the
 // deployment's own, read from its API (lib/mcp-address.ts), and a section
 // says what an administrator has to have set up for hosted clients to
-// connect. On the public graph the page is what it always was.
-
-const UNKNOWN_API = "https://<this deployment's API address>";
+// connect. On the public graph the page is what it always was, with a note
+// for a reader who meant to connect to a private deployment (WhichGraph).
 
 export default async function Page() {
   const members = membersOnly();
@@ -39,6 +40,7 @@ export default async function Page() {
       }
       toc={toc}
     >
+      <WhichGraph onConnectPage />
       {members && address.problem && (
         <div className="dc-callout">
           <b>Hosted clients cannot connect to this deployment yet.</b>
@@ -100,6 +102,11 @@ Auth       OAuth 2.1, discovered from the 401 challenge
           <p>Reading the graph is free. Tools that run a model on your text, such as <code>match_claim</code> and <code>assess_text</code>, hold a capped charge from your balance when they start and return what the metered cost did not use. Work you commission is escrowed, and what it does not spend comes back. On the public graph, new accounts start with 11 owls (10 for signing up and 1 for the month), and another lands in each later month the account is used. <Link href="/docs/owls">Owls and pricing →</Link></p>
         </li>
       </ol>
+      {members && (
+        <p>
+          This page connects your agent to Minerval. The <Link href="/admin/connections">Connections</Link> page, under Material, goes the other way: there administrators connect Minerval&apos;s own agents to the organization&apos;s systems, so that they read its data where it lives. Nothing set there connects your agent here.
+        </p>
+      )}
       {members && (
         <>
           <h2 id="address">For administrators: the MCP address</h2>

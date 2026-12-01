@@ -45,7 +45,7 @@ export default function Page() {
             </tr>
             <tr>
               <td><code>MINERVAL_MCP_URL</code></td>
-              <td>The server to connect to. Defaults to <code>https://api.claimgraph.io/mcp</code>; a local API serves <code>http://localhost:3000/mcp</code>.</td>
+              <td>The server to connect to. Defaults to public Minerval's, <code>https://api.claimgraph.io/mcp</code>; a private deployment gives its own on its <Link href="/docs/connect">Connect an agent</Link> page, and a local API serves <code>http://localhost:3000/mcp</code>.</td>
             </tr>
             <tr>
               <td><code>MINERVAL_FACTCHECK_HOOK</code></td>

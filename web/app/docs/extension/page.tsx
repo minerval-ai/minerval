@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { ApiAddress } from "@/components/docs/ApiBase";
 import { DocPage } from "@/components/docs/DocPage";
+import { membersOnly } from "@/lib/members";
 
 export const metadata = {
   title: "Browser extension · Minerval docs",
@@ -197,7 +199,7 @@ export default function Page() {
         </table>
       </div>
       <h2 id="deployments">On other deployments</h2>
-      <p>The extension's API is a feature a deployment can switch off (<code>extension</code> in <code>FEATURES_OFF</code>). Where it is off, the <code>/extension</code> routes and <code>get_page_analysis</code> do not exist. <code>list_features</code> (<code>GET /setup/features</code>) says whether it is on; it is on for the public graph. The extension talks to <code>https://api.claimgraph.io</code> unless a developer sets another address under <b>Settings → Developer</b>. <Link href="/docs/self-hosting">Self-hosting →</Link></p>
+      <p>The extension's API is a feature a deployment can switch off (<code>extension</code> in <code>FEATURES_OFF</code>). Where it is off, the <code>/extension</code> routes and <code>get_page_analysis</code> do not exist. <code>list_features</code> (<code>GET /setup/features</code>) says whether it is on; it is on for the public graph. The extension talks to public Minerval's API, <code>https://api.claimgraph.io</code>, unless another address is set under <b>Settings → Developer</b>.{membersOnly() && <> To use it with this deployment, set that address to <ApiAddress />.</>} <Link href="/docs/self-hosting">Self-hosting →</Link></p>
     </DocPage>
   );
 }

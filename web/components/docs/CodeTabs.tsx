@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useApiBase } from "./ApiBase";
 import { CopyButton } from "./CopyButton";
+import { atApiBase } from "@/lib/public-api";
 
 export interface CodeTab {
   label: string;
@@ -11,9 +13,13 @@ export interface CodeTab {
 }
 
 // The same thing done several ways (one client per tab, or MCP beside REST).
+// An example written against public Minerval's API is shown against the API
+// of the deployment it is read on (ApiBase.tsx).
 export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
   const [i, setI] = useState(0);
-  const tab = tabs[i]!;
+  const apiBase = useApiBase();
+  const shown = tabs[i]!;
+  const tab = { ...shown, code: atApiBase(shown.code, apiBase), note: shown.note && atApiBase(shown.note, apiBase) };
   return (
     <div className="dc-code">
       <div className="dc-tabs" role="tablist">
