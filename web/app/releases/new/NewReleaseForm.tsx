@@ -93,8 +93,9 @@ export function NewReleaseForm({
               <span className="w-releases-m">
                 the public graph{" "}
                 <Tip>
-                  Released parts go in a signed package to the public graph under the organisation&apos;s account, reviewed there like any contribution. A
-                  node that exists only here is first proposed, in words a person here writes or approves.
+                  Released parts go in a signed package to the public graph under the organisation&apos;s account, where the page is public as the
+                  organisation&apos;s own. Where the public graph holds the node, the page is also submitted to it and reviewed there like any
+                  contribution. A node that exists only here may be proposed there, in words a person here writes or approves.
                 </Tip>
               </span>
             </span>

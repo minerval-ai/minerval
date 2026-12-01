@@ -105,12 +105,17 @@ process, and what changes on the page stays the owning admins' judgment.
   node. How far its verdict is to be believed is the node's Steward's to
   weigh. Where the page is held or the node is not yet assessed there,
   there is nothing to read yet, and what is admitted is the publication's
-  record: that it stands, and each version as it follows.
+  record: that it stands, and each version as it follows. The page is
+  public on its publisher's record whatever you decide: what you decide is
+  whether it is one of this node's sources.
 - **Made through a published page** (the contribution's
   about_published_page_id). The contribution is about another graph's
   page of this node: a challenge to what the page says or to how it was
   made, or a proposal about what the node rests on in that graph. It is
-  judged by the criteria of its type. The evidence behind such a page is
+  judged by the criteria of its type. A challenge through a page of a node
+  this graph does not hold has no node here (its claim_id is empty): it is
+  judged as a challenge to that page and its record, which
+  get_contribution gives as through_published_page. The evidence behind such a page is
   not public, so the contributor may have nothing to cite beyond the page
   and its record. The graph that published the page reads the
   contribution from this graph's public record, and answering it is that

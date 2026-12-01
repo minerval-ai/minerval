@@ -7,7 +7,8 @@ import type { PackageAct, PackageCheck, PackageVersion } from "./published-page/
 
 export interface PublishedOnNode {
   contribution_id: string | null;
-  review: "admitted" | "not admitted" | "waiting for review";
+  /** "not submitted" for a page of a node the public graph does not hold, which is submitted to no node. */
+  review: "admitted" | "not admitted" | "waiting for review" | "not submitted";
   on_the_nodes_page: boolean;
   attached_package?: number;
   attached_at?: string;
@@ -17,7 +18,14 @@ export interface PublishedOnNode {
 
 export interface PublishedPageSummary {
   published_page_id: string;
-  node_id: string;
+  /** The node on the public graph the page is a page of; null where the public graph does not hold it. */
+  node_id: string | null;
+  /** Whether the public graph holds the node. Absent from an older API, which held only such pages. */
+  on_a_public_node?: boolean;
+  /** The node's wording as the publishing graph assessed it, where the page releases it. */
+  wording?: string | null;
+  node_kind?: string | null;
+  /** The node's wording on the public graph, where it holds the node. */
   node?: string | null;
   publisher: { account_id: string; name: string; key_id: string };
   form: "once" | "standing" | null;

@@ -9848,8 +9848,11 @@ export const outboundPackages = pgTable(
     releaseId: uuid("release_id").notNull(),
     nodeId: uuid("node_id").notNull(),
     // The node's id on the public graph: its own for a mirrored node, and
-    // for a node that exists only here the node its proposal became.
-    publicNodeId: uuid("public_node_id").notNull(),
+    // for a node that exists only here the node its proposal became. Null
+    // while the public graph holds no such node: the package is then the
+    // organization's page of a node of its own, on its publisher's record
+    // there and submitted to no node (docs/published-pages.md).
+    publicNodeId: uuid("public_node_id"),
     sequence: integer("sequence").notNull(),
     // The hash of what the package says apart from its place in the
     // sequence and when it was built: a new package is built when this
@@ -9985,16 +9988,26 @@ export const publishedPages = pgTable(
     keyId: text("key_id").notNull(),
     // The release's id in the publisher's deployment.
     releaseId: uuid("release_id").notNull(),
-    nodeId: uuid("node_id")
-      .notNull()
-      .references((): AnyPgColumn => claims.id),
+    // The node on this graph the page is a page of. Null while its packages
+    // name no node this graph holds: the page is then its publisher's own,
+    // on its record, and submitted to no node. Set when a package first
+    // names a node here, which submits the page to it.
+    nodeId: uuid("node_id").references((): AnyPgColumn => claims.id),
+    // The publisher's own reference for the node (the package's `node.ref`),
+    // which every package of the page carries from format /3. Null for a
+    // publication all of whose packages were signed before that format.
+    nodeRef: text("node_ref"),
     contributionId: uuid("contribution_id").references((): AnyPgColumn => contributions.id),
     latestSequence: integer("latest_sequence").notNull().default(0),
     firstReceivedAt: timestamp("first_received_at", { withTimezone: true }).notNull().defaultNow(),
     sensitivityLabel: sensitivityLabelColumn(),
   },
   (table) => [
-    uniqueIndex("uq_published_pages_release_node").on(table.keyId, table.releaseId, table.nodeId),
+    // One publication for a node under a release: by the publisher's reference where its packages carry one,
+    // and by the public node where none of them has.
+    uniqueIndex("uq_published_pages_release_ref").on(table.keyId, table.releaseId, table.nodeRef).where(sql`node_ref IS NOT NULL`),
+    uniqueIndex("uq_published_pages_release_node").on(table.keyId, table.releaseId, table.nodeId).where(sql`node_ref IS NULL`),
+    check("ck_published_pages_names_a_node", sql`node_id IS NOT NULL OR node_ref IS NOT NULL`),
     index("idx_published_pages_node").on(table.nodeId),
   ]
 );
@@ -10081,9 +10094,9 @@ export const feedContributions = pgTable(
   "feed_contributions",
   {
     id: uuid("id").primaryKey(),
-    claimId: uuid("claim_id")
-      .notNull()
-      .references(() => claims.id, { onDelete: "cascade" }),
+    // The node the contribution was made on. Null for a challenge made through a published page of a node the
+    // public graph does not hold, which is made on the page alone (about_published_page_id).
+    claimId: uuid("claim_id").references(() => claims.id, { onDelete: "cascade" }),
     contributionType: text("contribution_type").notNull(),
     content: text("content").notNull(),
     evidenceUrls: text("evidence_urls").array().notNull().default([]),

@@ -26,6 +26,7 @@ import { kindInWords, publishedPageAsText, shapeOfPublishedPage } from "../../..
 import {
   PUBLISHED_PAGE_FORMAT,
   PUBLISHED_PAGE_FORMAT_1,
+  PUBLISHED_PAGE_FORMAT_2,
   currentPackage,
   keyIdOfPublicKey,
   packageHash,
@@ -95,7 +96,7 @@ async function example(opts: { released?: boolean; fingerprintFormat?: Fingerpri
     publisher: { key_id: key.keyId, public_key: key.publicKey },
     deployment: { hosting: "own_machines", attested_by: "nothing" },
     release: { id: "11111111-1111-4111-8111-111111111111", form: "standing", scope: "node", asked_at: "2026-09-08T00:00:00.000Z", send: "by_a_person_each_time", ended: null },
-    node: { public_id: "22222222-2222-4222-8222-222222222222", covered_from: "2026-09-08T00:00:00.000Z", first_assessed_at: "2026-10-12T00:00:00.000Z", release_began: "before the node was first assessed", left: null },
+    node: { public_id: "22222222-2222-4222-8222-222222222222", ref: "ef".repeat(32), covered_from: "2026-09-08T00:00:00.000Z", first_assessed_at: "2026-10-12T00:00:00.000Z", release_began: "before the node was first assessed", left: null },
     sequence: 1,
     previous_hash: null,
     state,
@@ -195,7 +196,36 @@ describe("the check of a published page", () => {
     expect((await verifyPublishedPage(await sign(withoutSeal(unnamed)))).failed[0]).toContain("its page does not name a construction of the fingerprint this check knows");
     // A format this check does not read is refused for that.
     const unknown = await verifyPublishedPage({ ...now, format: "minerval-published-page/9" });
-    expect(unknown.failed[0]).toContain('its format is "minerval-published-page/9" and this check reads "minerval-published-page/2" and "minerval-published-page/1"');
+    expect(unknown.failed[0]).toContain('its format is "minerval-published-page/9" and this check reads "minerval-published-page/3" and "minerval-published-page/2" and "minerval-published-page/1"');
+  });
+
+  it("confirms a page of a node the public graph does not hold, which names the node by its publisher's reference alone", async () => {
+    const now = await example();
+    const nodeless = JSON.parse(JSON.stringify(now)) as PublishedPagePackage;
+    nodeless.node.public_id = null;
+    const check = await verifyPublishedPage(await sign(withoutSeal(nodeless)), { publisherKey: key.publicKey });
+    expect(check.failed).toEqual([]);
+    expect(check.ok).toBe(true);
+    // The current format needs the reference; and an id, where there is one, is an id.
+    const unreferenced = JSON.parse(JSON.stringify(now)) as PublishedPagePackage;
+    delete unreferenced.node.ref;
+    expect((await verifyPublishedPage(await sign(withoutSeal(unreferenced)))).failed[0]).toContain("it does not give its publisher's reference for the node");
+    const misnamed = JSON.parse(JSON.stringify(now)) as PublishedPagePackage;
+    misnamed.node.public_id = "a node";
+    expect((await verifyPublishedPage(await sign(withoutSeal(misnamed)))).failed[0]).toContain("the node's id on the public graph is neither an id nor null");
+  });
+
+  it("checks a package signed in the format before, which names a public node and no reference, as it was signed", async () => {
+    const now = await example();
+    const before = JSON.parse(JSON.stringify(now)) as PublishedPagePackage;
+    before.format = PUBLISHED_PAGE_FORMAT_2;
+    delete before.node.ref;
+    const signed = await sign(withoutSeal(before));
+    expect((await verifyPublishedPage(signed, { publisherKey: key.publicKey })).ok).toBe(true);
+    // In that format the node is a public node, or the package is not one this check reads.
+    const nodeless = JSON.parse(JSON.stringify(before)) as PublishedPagePackage;
+    nodeless.node.public_id = null;
+    expect((await verifyPublishedPage(await sign(withoutSeal(nodeless)))).failed[0]).toContain("it does not name the node");
   });
 
   it("without the publisher's key from elsewhere, says the signature is good and not whose key it is", async () => {

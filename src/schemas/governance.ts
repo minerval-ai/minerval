@@ -38,7 +38,7 @@ export const createContributionBody = z
     // charges or refuses, absent charges when the balance covers it.
     assess: z.boolean().optional(),
   })
-  .refine((b) => b.claim_id !== undefined || contributionMayOmitClaim(b.contribution_type), {
+  .refine((b) => b.claim_id !== undefined || contributionMayOmitClaim(b.contribution_type, b.about_published_page_id), {
     message: CLAIM_ID_REQUIRED_MESSAGE,
     path: ["claim_id"],
   });

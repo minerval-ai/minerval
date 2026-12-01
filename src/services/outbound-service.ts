@@ -14,11 +14,15 @@
  *    opened or held, a node come under the release or left it, the release
  *    ended. A node's packages are numbered and each names the one before.
  *
- *  - It finds the node on the public graph. A mirrored node is that node.
- *    A node that exists only here has no page there to appear on, so it is
- *    first proposed to the public graph as any contributor would propose
- *    it, in words a person who holds `direct` writes or approves and the
- *    parties its wording rests on release.
+ *  - It names the node on the public graph where the public graph holds it.
+ *    A mirrored node is that node. A node that exists only here is named by
+ *    the publisher's reference alone (nodeRef), and its page is published
+ *    as the organization's own, on its publisher's record there and
+ *    submitted to no node. It may also be proposed to the public graph, as
+ *    any contributor would propose it, in words a person who holds `direct`
+ *    writes or approves and the parties its wording rests on release; once
+ *    the public graph holds it, the next package names it, which submits
+ *    the page to it.
  *
  *  - It sends. The deployment is a client of the public graph's ordinary
  *    routes, with the key of the organization's own account there, and
@@ -62,6 +66,8 @@ export class OutboundError extends Error {
 const REASON_OUTBOUND =
   "A person's act on what leaves the deployment is recorded at `public`, where the record of a release outside is kept, once the route has checked the person.";
 const asOwner = <T>(fn: () => Promise<T>) => withSystemClearance(REASON_OUTBOUND, fn);
+
+const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 /** Work at the published label: it reads what anyone may read and nothing else, and what it writes is published. */
 const atPublished = <T>(what: string, fn: () => Promise<T>) => runAtLabel(publishedLabel(), what, fn);
@@ -237,14 +243,24 @@ async function publicNodeOf(releaseId: string, nodeId: string): Promise<string |
   return proposal?.state === "on_the_public_graph" ? proposal.public_node_id : null;
 }
 
-/** What a member is told about a node that has no page on the public graph to appear on yet. */
+/**
+ * The publisher's own reference for a node, which every package of it
+ * carries (`node.ref`): the same for the node under every release, and
+ * nothing from which this deployment's own id for the node can be read.
+ */
+export function nodeRef(keyId: string, nodeId: string): string {
+  return sha256(`minerval-outside-node/1\n${keyId}\n${nodeId}`);
+}
+
+/** What a member is told about a node the public graph does not hold, and its proposal there if one was written. */
 export function waitingWords(proposal: ProposalRow | null, parties: Map<string, string>): string {
   const only =
-    "This node exists only in this deployment, so the public graph has no node for its page to appear on.";
+    "This node exists only in this deployment. Its page is published on the public graph as this organization's own, on its " +
+    "publisher's record there, and is submitted to no node, since the public graph holds none for it.";
   if (!proposal) {
     return (
-      `${only} It is first proposed to the public graph, as anyone may propose a node there, in words a person who ` +
-      `directs this graph writes or approves. Nothing has been proposed yet, and nothing of this node is outside.`
+      `${only} Proposing the node there, as anyone may propose a node, in words a person who directs this graph writes or ` +
+      `approves, is how its page can also be submitted to the public graph's own node and weighed in its assessment. Nothing has been proposed.`
     );
   }
   const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "a date not recorded");
@@ -252,14 +268,14 @@ export function waitingWords(proposal: ProposalRow | null, parties: Map<string, 
     case "waiting_for_consent": {
       const consented = new Set(proposal.consents.map((r) => r.party_id));
       const waiting = proposal.needs.filter((p) => !consented.has(p)).map((p) => parties.get(p) ?? "a party");
-      return `${only} The words it is to be proposed in were written on ${day(proposal.written_at)} and are at the gate to outside, where they rest on the material of ${waiting.join(" and ") || "the parties the node's wording rests on"}. Nothing of this node is outside.`;
+      return `${only} The words it is to be proposed in were written on ${day(proposal.written_at)} and are at the gate to outside, where they rest on the material of ${waiting.join(" and ") || "the parties the node's wording rests on"}. Nothing has been proposed.`;
     }
     case "ready":
       return `${only} The words it is to be proposed in are written and released, and wait for a person who directs this graph to send them.`;
     case "sent":
-      return `${only} It was proposed to the public graph on ${day(proposal.sent_at)}, in the words below, and the review of the proposal there has not finished. The page is sent once the public graph holds the node.`;
+      return `${only} It was proposed to the public graph on ${day(proposal.sent_at)}, in the words below, and the review of the proposal there has not finished. Once the public graph holds the node, the next package names it, which submits the page to it.`;
     case "not_admitted":
-      return `${only} It was proposed to the public graph on ${day(proposal.sent_at)} and the proposal was not admitted there (${day(proposal.settled_at)}). The proposal and the reasons given are public on the public graph. A person who directs this graph may propose it in other words.`;
+      return `${only} It was proposed to the public graph on ${day(proposal.sent_at)} and the proposal was not admitted there (${day(proposal.settled_at)}). The proposal and the reasons given are public on the public graph, and the page stays published there as this organization's own. A person who directs this graph may propose it in other words.`;
     default:
       return "";
   }
@@ -345,13 +361,13 @@ export async function writeProposal(input: { releaseId: string; nodeId: string; 
 
 // ---- building packages -------------------------------------------------------------------
 
-const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 interface BuiltPackage {
   id: string;
   release_id: string;
   node_id: string;
-  public_node_id: string;
+  /** Null where the public graph does not hold the node. */
+  public_node_id: string | null;
   sequence: number;
   hash: string;
   package: PublishedPagePackage;
@@ -381,8 +397,9 @@ export async function buildOutboundPackages(opts: { releaseId?: string } = {}): 
     const stamps = new Map<string, Awaited<ReturnType<typeof keepCurrentStamp>>>();
     let built = 0;
     for (const n of nodes) {
+      // Null where the public graph does not hold the node: the package names it by the publisher's reference alone,
+      // and its page is published as the organization's own, submitted to no node.
       const publicNodeId = await publicNodeOf(n.release_id, n.node_id);
-      if (!publicNodeId) continue;
       const record = await outsideRecord(n.release_id, n.node_id);
       if (!record) continue;
       const saidBack = await saidBackFor(n.release_id, n.node_id);
@@ -393,7 +410,7 @@ export async function buildOutboundPackages(opts: { releaseId?: string } = {}): 
         publisher: { key_id: s.keyId, public_key: s.publicKey },
         deployment: { hosting: where, attested_by: "nothing" as const, keeps_public_versions_current: keepsCurrent },
         release: record.release,
-        node: { public_id: publicNodeId, ...record.node },
+        node: { public_id: publicNodeId, ref: nodeRef(s.keyId, n.node_id), ...record.node },
         state: record.state,
         page: record.page,
         policy: record.policy,
@@ -669,7 +686,7 @@ export async function packageFile(input: { packageId: string; actor: GateActor }
     const [p] = await rawQuery<BuiltPackage>(`SELECT ${PACKAGE_COLUMNS} FROM outbound_packages WHERE id = $1`, [input.packageId]);
     if (!p) throw new OutboundError("PACKAGE_NOT_FOUND", "No package has that id.");
     await logSend({ packageId: p.id, sender: { actor: input.actor }, how: "file", result: "handed_over", detail: null });
-    return { file_name: `published-page-${p.public_node_id}-${String(p.sequence).padStart(6, "0")}.json`, package: p.package };
+    return { file_name: `published-page-${p.public_node_id ?? p.package.node.ref?.slice(0, 16) ?? p.id}-${String(p.sequence).padStart(6, "0")}.json`, package: p.package };
   });
 }
 
@@ -689,6 +706,9 @@ export async function outboundOverview(opts: { releaseId?: string } = {}): Promi
     [opts.releaseId ?? null]
   );
   const parties = new Map((await rawQuery<{ id: string; name: string }>(`SELECT id, name FROM parties`)).map((p) => [p.id, p.name]));
+  // Where the public graph's pages are read, as its feed names it, so that each published page can be linked to.
+  const [feed] = await rawQuery<{ web: string | null }>(`SELECT publisher_web_base_url AS web FROM mirror_applied_batches ORDER BY sequence DESC LIMIT 1`).catch(() => []);
+  const publicWeb = feed?.web ? feed.web.replace(/\/+$/, "") : null;
   const out: Array<Record<string, unknown>> = [];
   for (const n of nodes) {
     const proposal = n.origin === "mirror" ? null : await latestProposal(n.release_id, n.node_id);
@@ -697,17 +717,24 @@ export async function outboundOverview(opts: { releaseId?: string } = {}): Promi
       `SELECT id, sequence, package->>'state' AS state, built_at FROM outbound_packages WHERE release_id = $1 AND node_id = $2 ORDER BY sequence`,
       [n.release_id, n.node_id]
     );
-    const sends = await rawQuery<{ package_id: string; how: string; result: string; detail: string | null; at: Date; by: string | null; holding: string[]; under_standing_choice: boolean }>(
-      `SELECT s.package_id, s.how, s.result, s.detail, s.at, c.display_name AS by, s.holding, s.under_standing_choice
+    const sends = await rawQuery<{
+      package_id: string; how: string; result: string; detail: string | null; at: Date; by: string | null; holding: string[]; under_standing_choice: boolean; public_page_id: string | null;
+    }>(
+      `SELECT s.package_id, s.how, s.result, s.detail, s.at, c.display_name AS by, s.holding, s.under_standing_choice, s.public_page_id
          FROM outbound_sends s LEFT JOIN contributors c ON c.id = s.sent_by
         WHERE s.package_id = ANY($1::uuid[]) ORDER BY s.at`,
       [packages.map((p) => p.id)]
     );
+    // The page on the public graph: the publication its packages were admitted to there, public as the organization's own.
+    const published = sends.filter((x) => x.result === "admitted" && x.public_page_id).pop();
     out.push({
       release_id: n.release_id,
       node_id: n.node_id,
       node: n.text,
       public_node_id: publicNodeId,
+      public_page: published
+        ? { published_page_id: published.public_page_id, url: publicWeb ? `${publicWeb}/published/${published.public_page_id}` : null }
+        : null,
       ...(publicNodeId
         ? {}
         : { waiting: waitingWords(proposal, parties) }),

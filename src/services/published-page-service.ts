@@ -18,17 +18,26 @@
  *  - Admission checks the package against itself and against the
  *    registered key (published-page/verify.ts) and stores it as signed. A
  *    package that does not check out is refused with what failed.
+ *  - Publishing and submitting are two acts (constitution §32). A package
+ *    that checks out is kept and its page is public here as its
+ *    publisher's own, on its publisher's record, whatever becomes of it
+ *    afterwards. A package that names no node this graph holds is that
+ *    alone: a page of a node held only in the publisher's graph, submitted
+ *    to no node, and charged nothing, since nothing is reviewed and no work
+ *    is opened.
  *  - Nothing attaches itself. Anyone can stand up a deployment and
- *    register a key, so a package's first arrival for a node files an
- *    ordinary contribution on that node, which the Contribution Reviewer
- *    reviews as it reviews any contribution. Admitted, the page is
+ *    register a key, so the first package of a page that names a node here
+ *    files an ordinary contribution on that node, which the Contribution
+ *    Reviewer reviews as it reviews any contribution. Admitted, the page is
  *    attached to the node as a source and the node's Steward is told,
  *    which opens a reassessment that runs when someone funds it. Whether
  *    the source stays on the node's page is that Steward's judgment, as
- *    for any source.
- *  - Later packages of an admitted publication (more of a page released, a
- *    later version, a version held, the release ended) are stored and the
- *    Steward is told. Every package received is kept.
+ *    for any source. A page that named no node here at first and names one
+ *    later is submitted when it first does.
+ *  - Later packages are stored in order whatever the review decided, since
+ *    the page stays its publisher's record. Where the submission was
+ *    admitted, the node's Steward is told of each. Every package received
+ *    is kept.
  */
 import { createHash, verify as cryptoVerify } from "node:crypto";
 import { loadConfig } from "../config.js";
@@ -455,13 +464,16 @@ interface PublicationRow {
   account_id: string;
   key_id: string;
   release_id: string;
-  node_id: string;
+  /** The node here the page is a page of; null while no package has named one this graph holds. */
+  node_id: string | null;
+  /** The publisher's reference for the node, from format /3. */
+  node_ref: string | null;
   contribution_id: string | null;
   latest_sequence: number;
   first_received_at: Date;
 }
 
-const PUBLICATION_COLUMNS = `id, account_id, key_id, release_id, node_id, contribution_id, latest_sequence, first_received_at`;
+const PUBLICATION_COLUMNS = `id, account_id, key_id, release_id, node_id, node_ref, contribution_id, latest_sequence, first_received_at`;
 
 export interface Admission {
   published_page_id: string;
@@ -469,8 +481,10 @@ export interface Admission {
   status: "received" | "already_received";
   source_id: string | null;
   contribution_id: string | null;
-  /** Whether this package is the first for its node under its release, which is what is charged for. */
+  /** Whether this package submitted the page to its node here, which is what is charged for. */
   first: boolean;
+  /** The node here the page is a page of, or null where it names none this graph holds. */
+  node_id: string | null;
   in_words: string;
 }
 
@@ -487,6 +501,8 @@ export async function examinePackage(input: { accountId: string; pkg: unknown })
   check: PackageCheck;
   publication: PublicationRow | null;
   already: { id: string; sequence: number; source_id: string | null } | null;
+  /** Whether admitting this package submits the page to a node here, as a contribution, which is what is charged for. */
+  submits: boolean;
 }> {
   const size = Buffer.byteLength(JSON.stringify(input.pkg ?? null), "utf8");
   const limit = loadConfig().publishedPageMaxBytes;
@@ -518,23 +534,43 @@ export async function examinePackage(input: { accountId: string; pkg: unknown })
         `Register the key again with where the deployment runs now, so that the public record and the packages agree.`
     );
   }
-  const [node] = await rawQuery<{ id: string; state: string; merged_into: string | null }>(`SELECT id, state, merged_into FROM claims WHERE id = $1`, [pkg.node.public_id]);
-  if (!node) throw new PublishedPageError("NODE_NOT_FOUND", "This graph holds no node with the id the package names, so there is no page for it to appear on. A node that exists only in your deployment is proposed here first, as any node is.");
-  if (node.state !== "active") {
-    throw new PublishedPageError(
-      "NODE_NOT_ACTIVE",
-      node.merged_into ? `The node the package names was merged into ${node.merged_into}. Its page is sent to that node.` : "The node the package names is no longer active on this graph.",
-      node.merged_into ? { merged_into: node.merged_into } : undefined
-    );
+  // A package that names no node this graph holds is its publisher's page of a node of its own: kept, public, and
+  // submitted to no node. One that names a node must name one this graph holds and that is live.
+  const publicId = pkg.node.public_id ?? null;
+  const ref = pkg.node.ref ?? null;
+  if (publicId) {
+    const [node] = await rawQuery<{ id: string; state: string; merged_into: string | null }>(`SELECT id, state, merged_into FROM claims WHERE id = $1`, [publicId]);
+    if (!node) {
+      throw new PublishedPageError(
+        "NODE_NOT_FOUND",
+        "This graph holds no node with the id the package names. A page of a node this graph does not hold names none (node.public_id null), and is kept here as its publisher's own."
+      );
+    }
+    if (node.state !== "active") {
+      throw new PublishedPageError(
+        "NODE_NOT_ACTIVE",
+        node.merged_into ? `The node the package names was merged into ${node.merged_into}. Its page is sent to that node.` : "The node the package names is no longer active on this graph.",
+        node.merged_into ? { merged_into: node.merged_into } : undefined
+      );
+    }
   }
   const [already] = await rawQuery<{ id: string; sequence: number; source_id: string | null; published_page_id: string }>(
     `SELECT id, sequence, source_id, published_page_id FROM published_page_packages WHERE hash = $1`,
     [pkg.hash]
   );
-  const [publication] = await rawQuery<PublicationRow>(
-    `SELECT ${PUBLICATION_COLUMNS} FROM published_pages WHERE key_id = $1 AND release_id = $2 AND node_id = $3`,
-    [pkg.publisher.key_id, pkg.release.id, pkg.node.public_id]
-  );
+  const publication = await findPublication(rawQuery, { keyId: pkg.publisher.key_id, releaseId: pkg.release.id, ref, publicId });
+  if (publication?.node_id && publication.node_id !== publicId) {
+    // A page submitted to a node stays that node's: its record there is the node's. A node merged since is followed.
+    const [merged] = publicId ? await rawQuery<{ merged_into: string | null }>(`SELECT merged_into FROM claims WHERE id = $1`, [publication.node_id]) : [];
+    if (!publicId || merged?.merged_into !== publicId) {
+      throw new PublishedPageError(
+        "NODE_CHANGED",
+        publicId
+          ? `Earlier packages of this page named node ${publication.node_id} here, and this one names ${publicId}. A page submitted to a node stays a page of that node.`
+          : `Earlier packages of this page named node ${publication.node_id} here, and this one names none. A page submitted to a node stays a page of that node.`
+      );
+    }
+  }
   if (!already) {
     const have = publication?.latest_sequence ?? 0;
     if (pkg.sequence !== have + 1) {
@@ -550,19 +586,36 @@ export async function examinePackage(input: { accountId: string; pkg: unknown })
       if (last && last.hash !== pkg.previous_hash) {
         throw new PublishedPageError("CHAIN_BROKEN", `Package ${pkg.sequence} does not name package ${have}, as this graph received it, as the one before it.`);
       }
-      if (publication.contribution_id) {
-        const [c] = await rawQuery<{ review_status: string }>(`SELECT review_status FROM contributions WHERE id = $1`, [publication.contribution_id]);
-        if (c?.review_status === "rejected") {
-          throw new PublishedPageError(
-            "NOT_ADMITTED",
-            `This publication was submitted to the node and not admitted (contribution ${publication.contribution_id}, whose record and reasons are public). ` +
-              `Later packages of it are not taken. An appeal of that decision is how it is looked at again.`
-          );
-        }
-      }
     }
   }
-  return { pkg, signed: input.pkg, publisher, check, publication: publication ?? null, already: already ?? null };
+  const submits = !already && publicId !== null && !publication?.contribution_id;
+  return { pkg, signed: input.pkg, publisher, check, publication: publication ?? null, already: already ?? null, submits };
+}
+
+type Query = <T>(text: string, params?: unknown[]) => Promise<T[]>;
+
+/**
+ * The publication a package belongs to: by the publisher's reference where
+ * the package carries one, and otherwise, or where no publication has that
+ * reference yet, by the public node it names among those whose packages
+ * carried none (one begun before format /3, which its first /3 package
+ * takes on).
+ */
+async function findPublication(query: Query, at: { keyId: string; releaseId: string; ref: string | null; publicId: string | null }): Promise<PublicationRow | null> {
+  if (at.ref) {
+    const [byRef] = await query<PublicationRow>(`SELECT ${PUBLICATION_COLUMNS} FROM published_pages WHERE key_id = $1 AND release_id = $2 AND node_ref = $3`, [
+      at.keyId,
+      at.releaseId,
+      at.ref,
+    ]);
+    if (byRef) return byRef;
+  }
+  if (!at.publicId) return null;
+  const [byNode] = await query<PublicationRow>(
+    `SELECT ${PUBLICATION_COLUMNS} FROM published_pages WHERE key_id = $1 AND release_id = $2 AND node_id = $3 AND node_ref IS NULL`,
+    [at.keyId, at.releaseId, at.publicId]
+  );
+  return byNode ?? null;
 }
 
 /**
@@ -580,28 +633,37 @@ export async function admitPackage(examined: Awaited<ReturnType<typeof examinePa
       source_id: examined.already.source_id,
       contribution_id: examined.publication!.contribution_id,
       first: false,
+      node_id: examined.publication!.node_id,
       in_words: "This graph already has this package. Nothing changed.",
     };
   }
   const carriesPage = shapeOfPublishedPage(pkg) !== null;
+  const publicId = pkg.node.public_id ?? null;
+  const ref = pkg.node.ref ?? null;
   const stored = await withTransaction(async (tx) => {
-    await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`published-page:${pkg.publisher.key_id}:${pkg.release.id}:${pkg.node.public_id}`]);
-    let publication = examined.publication;
+    await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`published-page:${pkg.publisher.key_id}:${pkg.release.id}:${ref ?? publicId}`]);
+    let publication: PublicationRow | null = examined.publication;
     if (!publication) {
       // Under the lock above: another request may have made the row since this one was examined.
-      const [made] = await tx.query<PublicationRow>(`SELECT ${PUBLICATION_COLUMNS} FROM published_pages WHERE key_id = $1 AND release_id = $2 AND node_id = $3`, [
-        pkg.publisher.key_id,
-        pkg.release.id,
-        pkg.node.public_id,
-      ]);
+      const made = await findPublication((text, params) => tx.query(text, params), { keyId: pkg.publisher.key_id, releaseId: pkg.release.id, ref, publicId });
       publication =
         made ??
         (
           await tx.query<PublicationRow>(
-            `INSERT INTO published_pages (account_id, key_id, release_id, node_id, sensitivity_label) VALUES ($1, $2, $3, $4, $5) RETURNING ${PUBLICATION_COLUMNS}`,
-            [publisher.account_id, pkg.publisher.key_id, pkg.release.id, pkg.node.public_id, currentLabel()]
+            `INSERT INTO published_pages (account_id, key_id, release_id, node_id, node_ref, sensitivity_label) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${PUBLICATION_COLUMNS}`,
+            [publisher.account_id, pkg.publisher.key_id, pkg.release.id, publicId, ref, currentLabel()]
           )
         )[0]!;
+    }
+    // The publication takes on what this package says of the node and it did not: the publisher's reference, on the
+    // first package in format /3; the node here, on the first package that names one, which submits the page to it.
+    if ((ref && !publication.node_ref) || (publicId && publication.node_id !== publicId)) {
+      publication = (
+        await tx.query<PublicationRow>(
+          `UPDATE published_pages SET node_ref = COALESCE(node_ref, $2), node_id = COALESCE($3, node_id) WHERE id = $1 RETURNING ${PUBLICATION_COLUMNS}`,
+          [publication.id, ref, publicId]
+        )
+      )[0]!;
     }
     let sourceId: string | null = null;
     const address = SOURCE_ADDRESS(publication!.id, pkg.sequence);
@@ -623,11 +685,12 @@ export async function admitPackage(examined: Awaited<ReturnType<typeof examinePa
       );
       sourceId = source!.id;
       // The publisher's interest in the node, as a fact about the source (constitution §9): it chose to show this page.
-      await tx.query(
+      // A page of a node this graph does not hold has no node here to record it on; the page itself says whose it is.
+      if (publicId) await tx.query(
         `INSERT INTO source_interests (source_id, claim_id, party, stake, recorded_by, sensitivity_label) VALUES ($1, $2, $3, $4, 'published_page', $5)`,
         [
           sourceId,
-          pkg.node.public_id,
+          publicId,
           publisher.name,
           `${publisher.name} published this page from its own deployment: it chose to show this node's page, and its deployment holds the evidence the page was made on.` +
             (publisher.declared_interest ? ` It says of its own interest: ${publisher.declared_interest}` : ""),
@@ -645,11 +708,11 @@ export async function admitPackage(examined: Awaited<ReturnType<typeof examinePa
   });
 
   let contributionId = stored.publication.contribution_id;
-  const first = contributionId === null;
+  const first = contributionId === null && publicId !== null;
   if (first) {
     // The ordinary door: a contribution on the node, reviewed as any contribution is.
     const contribution = await createContribution({
-      claimId: pkg.node.public_id,
+      claimId: publicId,
       contributorId: publisher.account_id,
       contributionType: "add_instance",
       content: submissionWords(pkg, publisher, check, stored.address),
@@ -659,7 +722,8 @@ export async function admitPackage(examined: Awaited<ReturnType<typeof examinePa
     await rawQuery(`UPDATE contributions SET source_id = $2 WHERE id = $1`, [contribution.id, stored.sourceId]);
     await rawQuery(`UPDATE published_pages SET contribution_id = $2 WHERE id = $1`, [stored.publication.id, contribution.id]);
     await enqueueContribution({ contributionId: contribution.id });
-  } else {
+  } else if (contributionId) {
+    // Kept whatever the review decided; taken into the node only where the submission was admitted.
     const [c] = await rawQuery<{ review_status: string }>(`SELECT review_status FROM contributions WHERE id = $1`, [contributionId]);
     if (c?.review_status === "accepted") await takeIn(stored.publication.id, { first: false });
   }
@@ -670,9 +734,12 @@ export async function admitPackage(examined: Awaited<ReturnType<typeof examinePa
     source_id: stored.sourceId,
     contribution_id: contributionId,
     first,
+    node_id: stored.publication.node_id,
     in_words: first
-      ? "The package checks out and is kept. The publication is submitted to the node as a contribution, which is reviewed as any contribution is; once admitted, the page is attached to the node as a source and its Steward is told. The reassessment that takes it into the node's own assessment runs when someone funds it, and you may fund it like anyone."
-      : "The package checks out and is kept as the next in its publication's record.",
+      ? "The package checks out and is kept, and the page is public here on your record. It is submitted to the node as a contribution, which is reviewed as any contribution is; once admitted, the page is attached to the node as a source and its Steward is told. The reassessment that takes it into the node's own assessment runs when someone funds it, and you may fund it like anyone."
+      : !stored.publication.node_id
+        ? "The package checks out and is kept, and the page is public here on your record as your graph's own. It names no node this graph holds, so it is submitted to none and nothing is charged. Once this graph holds the node (proposing it is one way) and a package names it, the page is submitted to that node."
+        : "The package checks out and is kept as the next in its publication's record.",
   };
 }
 
@@ -692,12 +759,14 @@ export async function publicationOfContribution(contributionId: string): Promise
  * attached again: that judgment stands until the Steward changes it.
  */
 export async function takeIn(publishedPageId: string, opts: { first: boolean }): Promise<{ attached: boolean }> {
-  const [publication] = await rawQuery<PublicationRow & { publisher: string }>(
-    `SELECT p.id, p.account_id, p.key_id, p.release_id, p.node_id, p.contribution_id, p.latest_sequence, p.first_received_at, c.display_name AS publisher
+  const [found] = await rawQuery<PublicationRow & { publisher: string }>(
+    `SELECT p.id, p.account_id, p.key_id, p.release_id, p.node_id, p.node_ref, p.contribution_id, p.latest_sequence, p.first_received_at, c.display_name AS publisher
        FROM published_pages p JOIN contributors c ON c.id = p.account_id WHERE p.id = $1`,
     [publishedPageId]
   );
-  if (!publication) return { attached: false };
+  // A page submitted to no node has nothing to be taken into.
+  if (!found?.node_id) return { attached: false };
+  const publication = found as PublicationRow & { publisher: string; node_id: string };
   const [latest] = await rawQuery<{ sequence: number; package: PublishedPagePackage; source_id: string | null }>(
     `SELECT sequence, package, source_id FROM published_page_packages WHERE published_page_id = $1 ORDER BY sequence DESC LIMIT 1`,
     [publishedPageId]
@@ -779,6 +848,10 @@ interface PackageRow {
 }
 
 async function standingOnNode(publication: PublicationRow): Promise<Record<string, unknown>> {
+  // A page of a node this graph does not hold: its publisher's own, submitted to no node.
+  if (!publication.node_id) {
+    return { contribution_id: null, review: "not submitted", on_the_nodes_page: false, weighed_in_the_nodes_assessment: null };
+  }
   const [c] = publication.contribution_id
     ? await rawQuery<{ review_status: string }>(`SELECT review_status FROM contributions WHERE id = $1`, [publication.contribution_id])
     : [];
@@ -815,11 +888,23 @@ async function standingOnNode(publication: PublicationRow): Promise<Record<strin
   };
 }
 
+/** The node's wording as the page gives it, where the page carries it released: the words a page of a node this graph does not hold is known by. */
+function wordingOf(pkg: PublishedPagePackage | undefined): string | null {
+  const wording = pkg ? shapeOfPublishedPage(pkg)?.wording : null;
+  return wording && !wording.held ? wording.text : null;
+}
+
 function summaryOf(publication: PublicationRow, publisher: string, latest: PackageRow | undefined): Record<string, unknown> {
   const pkg = latest ? currentPackage(latest.package) : undefined;
   return {
     published_page_id: publication.id,
     node_id: publication.node_id,
+    // Whether the page is of a node this graph holds. One that is not is its publisher's own, submitted to no node,
+    // and says nothing in this graph's voice.
+    on_a_public_node: publication.node_id !== null,
+    node_kind: (pkg ? shapeOfPublishedPage(pkg)?.node_kind : null) ?? null,
+    // The node's wording as the publishing graph assessed it, where the page releases it.
+    wording: wordingOf(pkg),
     publisher: { account_id: publication.account_id, name: publisher, key_id: publication.key_id },
     form: pkg?.release.form ?? null,
     scope: pkg?.release.scope ?? null,
@@ -845,15 +930,22 @@ function summaryOf(publication: PublicationRow, publisher: string, latest: Packa
   };
 }
 
-/** The published pages of a node, or of a publisher: each publication with its state now and where it stands on the node. */
-export async function listPublishedPages(opts: { nodeId?: string; accountId?: string }): Promise<Array<Record<string, unknown>>> {
+/**
+ * Published pages, newest first: those of a node, of a publisher, or every
+ * one (the index of published pages), each with its state now and where it
+ * stands on its node, if it is on one. `onANode` narrows to pages of nodes
+ * this graph holds (true) or to pages of nodes it does not (false).
+ */
+export async function listPublishedPages(opts: { nodeId?: string; accountId?: string; onANode?: boolean; limit?: number; before?: string } = {}): Promise<Array<Record<string, unknown>>> {
   const rows = await rawQuery<PublicationRow & { publisher: string; node: string | null }>(
-    `SELECT p.id, p.account_id, p.key_id, p.release_id, p.node_id, p.contribution_id, p.latest_sequence, p.first_received_at,
+    `SELECT p.id, p.account_id, p.key_id, p.release_id, p.node_id, p.node_ref, p.contribution_id, p.latest_sequence, p.first_received_at,
             c.display_name AS publisher, n.text AS node
        FROM published_pages p JOIN contributors c ON c.id = p.account_id LEFT JOIN claims n ON n.id = p.node_id
       WHERE ($1::uuid IS NULL OR p.node_id = $1) AND ($2::uuid IS NULL OR p.account_id = $2)
-      ORDER BY p.first_received_at DESC LIMIT 200`,
-    [opts.nodeId ?? null, opts.accountId ?? null]
+        AND ($3::boolean IS NULL OR (p.node_id IS NOT NULL) = $3)
+        AND ($5::timestamptz IS NULL OR p.first_received_at < $5)
+      ORDER BY p.first_received_at DESC, p.id LIMIT $4`,
+    [opts.nodeId ?? null, opts.accountId ?? null, opts.onANode ?? null, Math.min(Math.max(opts.limit ?? 200, 1), 200), opts.before ?? null]
   );
   const out: Array<Record<string, unknown>> = [];
   for (const r of rows) {
@@ -865,6 +957,7 @@ export async function listPublishedPages(opts: { nodeId?: string; accountId?: st
     const said = (await saidBackOnPage(r.id)).filter((e) => e.review === "admitted");
     out.push({
       ...summaryOf(r, r.publisher, latest),
+      // The node's wording on this graph, where it holds the node.
       node: r.node,
       on_the_node: await standingOnNode(r),
       // Contributions made here through the page and admitted, and how many of them stand with no answer from the publishing graph.
@@ -884,9 +977,10 @@ export interface PublishedPageView extends Record<string, unknown> {
  * where it stands on the node. `sequence` reads an earlier package.
  */
 export async function readPublishedPage(publishedPageId: string, opts: { sequence?: number } = {}): Promise<PublishedPageView | null> {
-  const [publication] = await rawQuery<PublicationRow & { publisher: string }>(
-    `SELECT p.id, p.account_id, p.key_id, p.release_id, p.node_id, p.contribution_id, p.latest_sequence, p.first_received_at, c.display_name AS publisher
-       FROM published_pages p JOIN contributors c ON c.id = p.account_id WHERE p.id = $1`,
+  const [publication] = await rawQuery<PublicationRow & { publisher: string; node: string | null }>(
+    `SELECT p.id, p.account_id, p.key_id, p.release_id, p.node_id, p.node_ref, p.contribution_id, p.latest_sequence, p.first_received_at, c.display_name AS publisher,
+            n.text AS node
+       FROM published_pages p JOIN contributors c ON c.id = p.account_id LEFT JOIN claims n ON n.id = p.node_id WHERE p.id = $1`,
     [publishedPageId]
   );
   if (!publication) return null;
@@ -904,6 +998,7 @@ export async function readPublishedPage(publishedPageId: string, opts: { sequenc
   const made = releasedPkg.record.made;
   return {
     ...summaryOf(publication, publication.publisher, chosen),
+    node: publication.node,
     package: chosen.sequence,
     received_at: chosen.received_at.toISOString(),
     on_the_node: await standingOnNode(publication),

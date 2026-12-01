@@ -1293,7 +1293,7 @@ describe("a publisher's record on the public graph", () => {
     const record = await pubApi("GET", `/publishers/${id.orgAccount}`, undefined, null);
     expect(record.status).toBe(200);
     const facts = record.json.record.facts;
-    expect(facts.pages).toEqual({ published: 2, standing: 1, released_once: 1, with_what_sits_under: 0 });
+    expect(facts.pages).toEqual({ published: 2, standing: 1, released_once: 1, with_what_sits_under: 0, of_nodes_not_held_here: 0 });
     expect(facts.now).toMatchObject({ released_whole: 2, held: 0 });
     expect(facts.said_back).toMatchObject({ admitted: 3, received: 3, published_since: 2, held_since: 0, unanswered: 0 });
     expect(facts.requests_taken_up).toMatchObject({ total: 2, a_page_followed: 1, declined: 1, nothing_yet: 0 });

@@ -7,19 +7,21 @@
  *   POST /publishers: register a deployment's signing key to the calling
  *     account. Any account may.
  *   GET  /publishers/:account_id: a publisher's public record.
- *   POST /published-pages: submit a signed package. Any account may, for
+ *   POST /published-pages: publish a signed package. Any account may, for
  *     a key it registered.
- *   GET  /published-pages?node_id=|account_id=: the published pages of a
- *     node or of a publisher.
+ *   GET  /published-pages[?node_id=|account_id=|on_a_node=]: published
+ *     pages, newest first: every one, or those of a node or of a publisher.
  *   GET  /published-pages/:published_page_id: one published page in the
  *     shape of a node's page, with its record and history.
  *   GET  /published-pages/:published_page_id/package: one package exactly
  *     as signed, for anyone to check.
  *
- * A publisher has no standing an account lacks. Its package is a source it
- * submits; the submission is a contribution on the node, reviewed as any
- * contribution is; and what its page is worth is the node's Steward's
- * judgment.
+ * A publisher has no standing an account lacks. Its page is its own record
+ * here, public as its own and in nobody else's voice. Where the page names
+ * a node this graph holds it is also a source the publisher submits to
+ * that node: the submission is a contribution on the node, reviewed as any
+ * contribution is, and what the page is worth there is the node's
+ * Steward's judgment.
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { loadConfig } from "../config.js";
@@ -63,7 +65,7 @@ const STATUS: Record<string, number> = {
   NODE_NOT_ACTIVE: 409,
   OUT_OF_ORDER: 409,
   CHAIN_BROKEN: 409,
-  NOT_ADMITTED: 409,
+  NODE_CHANGED: 409,
   HOSTING_DIFFERS: 409,
   TOO_LARGE: 413,
   DOES_NOT_VERIFY: 422,
@@ -144,20 +146,23 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
     bodyLimit: loadConfig().publishedPageMaxBytes + 4096,
     schema: {
       tags: ["published pages"],
-      summary: "Submit a published page: a signed package from a deployment whose key your account registered",
+      summary: "Publish a page: a signed package from a deployment whose key your account registered",
       description:
         "A published page is another graph's page of a node, made there on evidence that is not public, as its Steward wrote it less what a policy " +
         "removed and what is held. The package is checked before anything is kept: its signature against your registered key, its released text " +
         "against the fingerprint recorded before anyone decided what to release, and its record's form. One that does not check out is refused with " +
-        "what failed. The first package for a node under a release files a contribution on that node, which is reviewed as any contribution is, and " +
-        "is charged as a source submission, refunded if the review does not admit it. Admitted, the page is attached to the node as a source and its " +
-        "Steward is told; the reassessment that takes it into the node's own assessment runs when someone funds it. Later packages of the same " +
-        "publication are kept in order and cost nothing. The same package may be sent again and changes nothing.",
+        "what failed. One that checks out is kept, and the page is public here as your graph's own, on your publisher's record, whatever becomes of " +
+        "it afterwards. A package whose node.public_id is null is a page of a node this graph does not hold: it is submitted to no node and costs " +
+        "nothing. The first package of a page that names a node here files a contribution on that node, which is reviewed as any contribution is, " +
+        "and is charged as a source submission, refunded if the review does not admit it. Admitted, the page is attached to the node as a source " +
+        "and its Steward is told; the reassessment that takes it into the node's own assessment runs when someone funds it. Later packages are " +
+        "kept in order whatever the review decided, and cost nothing. The same package may be sent again and changes nothing.",
       body: { type: "object", required: ["package"], properties: { package: { type: "object", additionalProperties: true } } },
     },
     preHandler: app.authenticate,
     handler: async (request, reply) => {
-      // Priced: the owl charge on a publication's first package bounds submissions, so no hourly count.
+      // Priced: the owl charge on the package that submits a page to a node bounds submissions, so no hourly count.
+      // A page submitted to no node files nothing for review and opens no work, so nothing a charge stands for is spent.
       const contributor = await gateContributor(request, reply, { priced: true });
       if (!contributor) return;
       let examined;
@@ -166,7 +171,7 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
       } catch (err) {
         return refuse(reply, err);
       }
-      const first = !examined.already && !examined.publication?.contribution_id;
+      const first = examined.submits;
       // Charged like any source an account submits: the price buys the review the submission commands.
       const charge = first ? await chargeAgenticOp(request.auth, "source_ingest") : { allowed: true as const, entryId: null };
       if (!charge.allowed) return app.sendQuotaDenial(reply, charge);
@@ -250,22 +255,39 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  app.get<{ Querystring: { node_id?: string; account_id?: string } }>("/published-pages", {
+  app.get<{ Querystring: { node_id?: string; account_id?: string; on_a_node?: boolean; limit?: number; before?: string } }>("/published-pages", {
     schema: {
       tags: ["published pages"],
-      summary: "The published pages of a node, or of a publisher: each with its state now and where it stands on the node",
+      summary: "Published pages, newest first: every one, or those of a node or of a publisher, each with its state now and where it stands on its node",
       description:
-        "A published page is in one of four states: not_yet_assessed, released_whole, released_in_part (with how many parts are held and of which " +
-        "kinds) or held (with why and since when). `on_the_node` says whether its submission was admitted, whether the page is on the node's page, " +
-        "and which package of it the node's own assessment was made on, if any.",
-      querystring: { type: "object", properties: { node_id: UUID, account_id: UUID } },
+        "A published page is another graph's assessment of a node, published by that graph as its own. It is never this graph's judgment. " +
+        "`on_a_public_node` says whether this graph holds the node: where it does not, `wording` is the node's wording as the publishing graph " +
+        "assessed it, where the page releases it, and the page is submitted to no node. A page is in one of four states: not_yet_assessed, " +
+        "released_whole, released_in_part (with how many parts are held and of which kinds) or held (with why and since when). `on_the_node` says " +
+        "whether its submission to the node was admitted (`not submitted` where it names no node here), whether the page is on the node's page, " +
+        "and which package of it the node's own assessment was made on, if any. With no filter, every published page; `on_a_node` narrows to " +
+        "pages of nodes this graph holds (true) or does not (false). `before` takes the `first_received_at` of the last page read, for the next page.",
+      querystring: {
+        type: "object",
+        properties: {
+          node_id: UUID,
+          account_id: UUID,
+          on_a_node: { type: "boolean" },
+          limit: { type: "integer", minimum: 1, maximum: 200 },
+          before: { type: "string", format: "date-time" },
+        },
+      },
     },
-    handler: async (request, reply) => {
-      if (!request.query.node_id && !request.query.account_id) {
-        return reply.code(400).send({ error: { code: "NEEDS_A_FILTER", message: "Name a node (node_id) or a publisher (account_id)." } });
-      }
-      return reply.send({ published_pages: await listPublishedPages({ nodeId: request.query.node_id, accountId: request.query.account_id }) });
-    },
+    handler: async (request, reply) =>
+      reply.send({
+        published_pages: await listPublishedPages({
+          nodeId: request.query.node_id,
+          accountId: request.query.account_id,
+          onANode: request.query.on_a_node,
+          limit: request.query.limit ?? 50,
+          before: request.query.before,
+        }),
+      }),
   });
 
   app.get<{ Params: { published_page_id: string }; Querystring: { package?: number } }>("/published-pages/:published_page_id", {

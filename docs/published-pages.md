@@ -13,12 +13,18 @@ the bottom"). It is the organization's own and not the public graph's: once
 the public graph has admitted a page, the page comes back with the mirror at
 `public`, as the public graph's row, beside the record at `published` of what
 was sent. This document is the rest of the way: out of the deployment in a
-form anyone can check, onto the public graph as a source its publisher
-submits, and in front of a reader of the public node's page.
+form anyone can check, onto the public graph as its publisher's own page,
+and, where the public graph holds the node, in front of a reader of the
+public node's page as a source its publisher submits (constitution §32).
 
-The public graph gives such a page no special trust and no special
-standing. It is a source. It can be strong evidence, and how strong is the
-judgment of the node's Steward there, from what the page's record shows.
+Publishing and submitting are two acts. A page that checks out is public
+on the public graph as its publisher's own, on its publisher's record,
+whether or not the public graph holds its node and whatever the review
+there makes of it. It is never presented as the public graph's judgment.
+Where the public graph holds the node, the page is also submitted to it,
+and there it gets no special trust and no special standing: it is a
+source. It can be strong evidence, and how strong is the judgment of the
+node's Steward there, from what the page's record shows.
 
 One codebase serves both sides. A deployment uses the side it is on.
 
@@ -30,11 +36,11 @@ outside is to read it, at the moment it was built
 
 | Field | |
 | --- | --- |
-| `format` | `minerval-published-page/2` (a package signed in `/1` names the release `showing`, `node.release_began` `node.showing_began`, `page.always_released` `always_shown` and `released_at` `shown_at`, and has no `page.fingerprint_format`; it is checked and read as it was signed, its page under the old construction of the fingerprint) |
+| `format` | `minerval-published-page/3` (a package signed in `/2` has no `node.ref` and names a public node in `node.public_id`, which it must; a package signed in `/1` names the release `showing`, `node.release_began` `node.showing_began`, `page.always_released` `always_shown` and `released_at` `shown_at`, and has no `page.fingerprint_format`; it is checked and read as it was signed, its page under the old construction of the fingerprint) |
 | `publisher` | The signing key: its id and its 32 bytes |
 | `deployment` | Where the deployment runs, as one of three fixed words (the organization's own machines; Minerval's; a third party's), and what outside the publisher's control attests to the run. Today nothing can, and the field says so |
 | `release` | The release: its id, form (once or standing), scope (the node alone, the node with what sits under it, one mandate's work, or every node assessed at the label), when it was asked for, how its packages are sent, and its ending with date and reason |
-| `node` | The node's id on the public graph, when the release came to cover it, when it was first assessed at the page's label, which came first, and its leaving |
+| `node` | `public_id`, the node's id on the public graph, or null where the public graph does not hold it; `ref`, the publisher's own reference for the node, the same in every package of it under the key and nothing from which the deployment's own id can be read (`nodeRef` in `outbound-service.ts`); when the release came to cover it, when it was first assessed at the page's label, which came first, and its leaving |
 | `sequence`, `previous_hash` | 1, 2, 3, ... for this node under this release, each naming the one before |
 | `state` | The node's state now: not yet assessed, released whole, released in part, or held |
 | `page` | The latest version that is released: what is always released with it (`always_released`), as hashed, with its salt; each released part with its text, marks and salt, and, under `minerval-released-page/3`, the public ids of the nodes it cites (`refs`), which its hash covers; each held part with its hash, its kind, who holds it, any reason given and since when; the fingerprint, and the construction it is made under (`fingerprint_format`: `minerval-released-page/3`; `minerval-released-page/2` for a page recorded before parts carried refs; or `minerval-shown-page/1` for one recorded before that name). Where no version has been shown, the latest version as held, by kind and hash alone |
@@ -126,9 +132,15 @@ Mounted where `READS=members`, beside the release routes
 
 ### Which node on the public graph
 
-A page of a mirrored node goes to that node: the mirror gives its id. A
-node that exists only inside has no page on the public graph to appear on.
-It is first proposed there, as any contributor would propose it:
+A page of a mirrored node names that node: the mirror gives its id. A node
+that exists only inside is named by the publisher's reference alone
+(`node.public_id` null), and its page is published as the organization's
+own as soon as it is built and sent, on its publisher's record on the
+public graph and submitted to no node.
+
+It may also be proposed there, as any contributor would propose a node, so
+that its page can be submitted to the public graph's own node and weighed
+in its assessment:
 
 1. A person who holds `direct` writes or approves the words
    (`POST /outbound/proposals`). Left unsaid, they are the node's own
@@ -141,13 +153,16 @@ It is first proposed there, as any contributor would propose it:
    ordinary proposal under the organization's account: reviewed, and placed
    by the Matcher, which may find that the public graph already holds the
    node.
-4. Once the public graph holds the node, packages are built for it.
+4. Once the public graph holds the node, the next package names it, which
+   submits the same publication to it (below, "Admission").
 
-Meanwhile `GET /outbound` tells a member where it stands, in fixed
-sentences: nothing proposed yet; words written and waiting on named
+`GET /outbound` tells a member, in fixed sentences, that a node the public
+graph does not hold is published as the organization's own, and where a
+proposal of it stands: nothing proposed; words written and waiting on named
 parties; ready to send; proposed on a date and under review there; or not
-admitted, with the date. No package exists for the node until step 4, so
-nothing of it is outside.
+admitted, with the date. Once a package of a node's page has been admitted
+on the public graph, `public_page` gives the page's id there and its
+address on the public graph's site, read from the mirror's feed.
 
 ### Sending
 
@@ -223,46 +238,53 @@ its key.
 1. The package is checked with `verifyPublishedPage` against the
    registered key. One that does not check out is refused with what failed,
    and nothing of it is kept. So is one whose key is registered to no
-   account or to another, whose hosting differs from the registration, whose
-   node this graph does not hold, or that is not the next in its sequence.
-2. It is kept as signed (`published_page_packages`). Every package received
-   is kept; a later one is a later row.
+   account or to another, whose hosting differs from the registration, that
+   names a node this graph does not hold or one that is not live, or that is
+   not the next in its sequence.
+2. It is kept as signed (`published_page_packages`), under its publication
+   (`published_pages`): one for a node under a release, found by the
+   publisher's reference (`node_ref`), or, for one whose packages were all
+   signed before format /3, by the public node, which its first /3 package
+   takes on. Every package received is kept; a later one is a later row.
+   The page is now public on the publisher's record (below, "Reading").
 3. Where it carries a released page, the page becomes a source of the kind
    `published_page`, whose text is the page with its record and what the
-   check confirmed and could not show. The publisher's interest in the node
-   is recorded on the source, as a fact about it: it chose to show this
-   page.
-4. Nothing attaches itself. The first package for a node under a release
-   files an ordinary contribution on that node, which the Contribution
-   Reviewer reviews as any contribution: that it is made in good faith and
-   that the page is a page of this node. It is charged as a source
-   submission, refunded if it is not admitted.
-5. When the Reviewer admits it, the page is attached to the node as a
+   check confirmed and could not show. Where the package names a public
+   node, the publisher's interest in the node is recorded on the source, as
+   a fact about it: it chose to show this page.
+4. A package that names no node this graph holds goes no further: the page
+   is submitted to no node, nothing is reviewed and nothing is charged.
+5. Nothing attaches itself. The first package of a publication that names
+   a node here files an ordinary contribution on that node, which the
+   Contribution Reviewer reviews as any contribution: that it is made in
+   good faith and that the page is a page of this node. It is charged as a
+   source submission, refunded if it is not admitted. A publication that
+   named no node at first is submitted when a package first names one.
+6. When the Reviewer admits it, the page is attached to the node as a
    source and the node's Steward is told. That opens a reassessment on the
    ledger, which runs when someone funds it. The publisher may fund it like
    anyone.
-6. Whether the source stays on the node's page is that Steward's judgment,
+7. Whether the source stays on the node's page is that Steward's judgment,
    as for any source. A page the Steward has taken off is not attached
    again by a later package.
-7. Later packages of an admitted publication are kept in order, the newest
-   takes the earlier one's place on the node, and the Steward is told each
-   time, including when a later version is held.
-
-### What the Steward is told
-
-The provenance text both Stewards carry already said to look for a
-published assessment made on evidence a source has not shown, and to put
-to it the questions put to any examination. One paragraph was added after
-it, on what a source of the kind `published_page` is and what its record
-says (`PROVENANCE_BODY` in `src/llm/prompts/claim-steward.ts`). The
-Contribution Reviewer's prompt gained a few lines under `add_instance`.
+8. Later packages are kept in order whatever the review decided, since the
+   page stays its publisher's record. Where the submission was admitted, the
+   newest takes the earlier one's place on the node, and the Steward is told
+   each time, including when a later version is held. A package that would
+   move a page submitted to a node to no node or to another is refused
+   (`NODE_CHANGED`); a node merged since is followed.
 
 ### Reading
 
-- `GET /published-pages?node_id=`: the published pages of a node, each with
-  its state and where it stands on the node (whether its submission was
-  admitted, whether it is on the node's page, and which package of it the
-  node's own assessment was made on).
+- `GET /published-pages`: the index of published pages, newest first, 50 at
+  a time (`limit`, and `before` with the last one's `first_received_at`);
+  `node_id=` for those of a node, `account_id=` for those of a publisher,
+  `on_a_node=true|false` for those of nodes this graph holds or does not.
+  Each with its state, `on_a_public_node`, the node's `wording` as the page
+  releases it, and where it stands on its node (whether its submission was
+  admitted, `not submitted` where it names no node here, whether it is on
+  the node's page, and which package of it the node's own assessment was
+  made on).
 - `GET /published-pages/:id`: one page in the shape of a node's page
   (`src/published-page/shape.ts`): summary and reasoning by paragraph,
   arguments with their evaluations, readings, sources, subclaims, each
@@ -275,6 +297,24 @@ Contribution Reviewer's prompt gained a few lines under `add_instance`.
   lists them too ("Cites, on this graph: claim <id>"). With it: the record,
   the history of versions, and the check.
 - `GET /published-pages/:id/package`: the package exactly as signed.
+
+### On a page of its own
+
+Every published page is read at `/published/:id`, and listed at
+`/published` (linked from the site's footer and from the publisher's
+contributor page). The head says first whose page it is: published by its
+publisher from its own graph, that graph's assessment and not the public
+graph's. Then whether the public graph holds the node, and if it does
+where the page stands on it (among its sources and on its second tab,
+waiting for review, not admitted, or taken off by the node's Steward); if
+it does not, that the public graph has not assessed it and the page is
+submitted to no node. Below that are the verdict, labelled as made in the
+publisher's graph, and the same reading column as the claim's second tab.
+A page of a node this graph does not hold carries "Challenge this page":
+a challenge made on the page alone (`about_published_page_id` with no
+`claim_id`), reviewed like any contribution, which reaches the publishing
+graph by the way every contribution through a page does
+([outward-acts.md](outward-acts.md)).
 
 ### On the claim's page
 
@@ -316,6 +356,13 @@ addressee; the request's record (`addressed_to_mandate`) then shows what
 the publisher did about it.
 
 ## What this does not do
+
+- **A page tied to a public node by the Matcher on its own.** A page of a
+  node the public graph does not hold is tied to a public node only when
+  the publisher's deployment names one in a package, which it does for a
+  node it proposed once the public graph admitted the proposal. Neither
+  graph looks among published pages for one whose wording matches a node
+  the public graph came to hold some other way.
 
 - **What else passes between the two graphs** is in
   [outward-acts.md](outward-acts.md): what the public says back about a

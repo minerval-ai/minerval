@@ -1073,7 +1073,7 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
           .guid()
           .optional()
           .describe(
-            "A published page on this node (get_published_page, or the second tab of the node's page), when the contribution is made through it: a challenge to what the page says or to how it was made, or a proposal about what the node rests on. It is reviewed as any contribution on the node is, and the graph that published the page learns of it from the public record."
+            "A published page, when the contribution is made through it (get_published_page; list_published_pages lists them): a challenge to what the page says or to how it was made, or a proposal about what the node rests on. For a page on a node this graph holds, give that node as claim_id. A page of a node this graph does not hold takes a challenge alone, with no claim_id. It is reviewed as any contribution is, and the graph that published the page learns of it from the public record."
           ),
         proposed_canonical_form: z.string().max(2000).optional(),
         request_id: z
@@ -1107,7 +1107,7 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
 
       // A propose_request may name no node (#724); every other type is
       // about one.
-      if (!input.claim_id && !contributionMayOmitClaim(input.contribution_type)) {
+      if (!input.claim_id && !contributionMayOmitClaim(input.contribution_type, input.about_published_page_id)) {
         return errorResult("VALIDATION_ERROR", CLAIM_ID_REQUIRED_MESSAGE);
       }
       if (input.claim_id) {

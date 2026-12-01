@@ -233,12 +233,14 @@ export const contributionTypeEnum = z.enum([
  * claim (#724); the Reviewer settles what it bears on. Every other type is
  * about one existing node.
  */
-export function contributionMayOmitClaim(type: string): boolean {
-  return type === "propose_request";
+export function contributionMayOmitClaim(type: string, aboutPublishedPageId?: string | null): boolean {
+  // A challenge made through a published page of a node this graph does not hold is about that page, and has no node here
+  // to be made on (docs/outward-acts.md); checkAboutPublishedPage confirms the page is such a page.
+  return type === "propose_request" || (type === "challenge" && !!aboutPublishedPageId);
 }
 
 export const CLAIM_ID_REQUIRED_MESSAGE =
-  "claim_id is required: every contribution type but propose_request is about an existing node";
+  "claim_id is required: every contribution type is about an existing node, but propose_request, and a challenge made through a published page of a node this graph does not hold (about_published_page_id)";
 
 // Intake types (#157): suggestions that would mint NEW graph content. They are
 // created internally by POST /claims/propose, POST /claims/propose-artifact
