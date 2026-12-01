@@ -706,7 +706,6 @@ still fix it. A machine setting always applies at a restart.
 | `eval_sessions.image` | `EVAL_SESSION_IMAGE` | the machine | restart | `minerval-eval-session:latest` | The session image the launcher starts. |
 | `eval_sessions.gateway_port` | `EVAL_GATEWAY_PORT` | the machine | restart | `8790` | The port the eval session worker's model gateway listens on. |
 | `eval_sessions.gateway_url` | `EVAL_GATEWAY_URL` | the machine | restart | `http://host.docker.internal:8790` | The address a session's container reaches the model gateway at. |
-| `eval_sessions.graph_url` | `EVAL_SESSION_GRAPH_URL` | the machine | restart | empty | The API's address as a session's container reaches it, for the graph's MCP server; empty gives sessions no graph tools. |
 | `eval_sessions.ecs_cluster` | `EVAL_SESSION_ECS_CLUSTER` | the machine | restart | empty | The ECS cluster sessions run in. |
 | `eval_sessions.ecs_task_definition` | `EVAL_SESSION_ECS_TASK_DEFINITION` | the machine | restart | empty | The task definition a session's task is started from. |
 | `eval_sessions.ecs_subnets` | `EVAL_SESSION_ECS_SUBNETS` | the machine | restart | empty | The subnets a session's task is placed in. |

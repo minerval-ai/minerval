@@ -532,7 +532,6 @@ export const SETTINGS: readonly Setting[] = [
   machine("eval_sessions.image", "EVAL_SESSION_IMAGE", "text", "evalSessionImage", "The session image the launcher starts."),
   machine("eval_sessions.gateway_port", "EVAL_GATEWAY_PORT", "number", "evalGatewayPort", "The port the eval session worker's model gateway listens on.", T),
   machine("eval_sessions.gateway_url", "EVAL_GATEWAY_URL", "text", "evalGatewayUrl", "The address a session's container reaches the model gateway at."),
-  machine("eval_sessions.graph_url", "EVAL_SESSION_GRAPH_URL", "text", "evalSessionGraphUrl", "The API's address as a session's container reaches it, for the graph's MCP server; empty gives sessions no graph tools."),
   machine("eval_sessions.ecs_cluster", "EVAL_SESSION_ECS_CLUSTER", "text", "evalSessionEcsCluster", "The ECS cluster sessions run in."),
   machine("eval_sessions.ecs_task_definition", "EVAL_SESSION_ECS_TASK_DEFINITION", "text", "evalSessionEcsTaskDefinition", "The task definition a session's task is started from."),
   machine("eval_sessions.ecs_subnets", "EVAL_SESSION_ECS_SUBNETS", "list", "evalSessionEcsSubnets", "The subnets a session's task is placed in."),

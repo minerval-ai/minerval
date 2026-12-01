@@ -404,7 +404,6 @@ Eval sessions: Claude Code sessions, commissioned like research, that design and
 | `launcher` | How sessions are started: `"docker"`, the starting value, a container on the worker's machine, or `"ecs"`, a Fargate task each. | `EVAL_SESSION_LAUNCHER` |
 | `image` | The session image, built from `eval-session/`. | `EVAL_SESSION_IMAGE` |
 | `gateway_url` | The address a session's container reaches the worker's model gateway at. | `EVAL_GATEWAY_URL` |
-| `graph_url` | The API's address as a session's container reaches it, for the graph's MCP server. Left out, sessions get no graph tools. | `EVAL_SESSION_GRAPH_URL` |
 | `ecs_cluster`, `ecs_task_definition` | For `"ecs"`: the cluster sessions run in and the task definition each starts from. | `EVAL_SESSION_ECS_CLUSTER`, `EVAL_SESSION_ECS_TASK_DEFINITION` |
 | `ecs_subnets`, `ecs_security_groups` | For `"ecs"`: where a session's task is placed. | `EVAL_SESSION_ECS_SUBNETS`, `EVAL_SESSION_ECS_SECURITY_GROUPS` |
 | `ecs_public_ip` | For `"ecs"`: whether a session's task gets a public address, where its subnets have no NAT. | `EVAL_SESSION_ECS_PUBLIC_IP` |

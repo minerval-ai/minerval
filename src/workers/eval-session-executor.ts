@@ -61,7 +61,7 @@ import {
 import { evalLauncher, type EvalLauncher } from "../services/eval-launcher.js";
 import { RequestDeltas, startGateway, tokenHash, type Gateway, type GatewaySession } from "../services/eval-gateway.js";
 import { getGithubBearer, githubAuthConfigured } from "../services/github-app-auth.js";
-import { createApiKey, revokeApiKey } from "../services/api-key-service.js";
+import { createEvalGraphTools } from "../services/eval-graph-tools.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
 import { getOrCreateSource } from "../services/source-service.js";
@@ -133,16 +133,6 @@ async function resolveCommit(ref: string): Promise<string> {
   } catch {
     return ref;
   }
-}
-
-/** The person whose key the session's graph tools act with: whoever commissioned it, or the mandate's funder. */
-async function graphKeyOwner(session: EvalSessionRow): Promise<string | null> {
-  if (session.requested_by_user) return session.requested_by_user;
-  if (session.grant_id) {
-    const [grant] = await rawQuery<{ funder_user_id: string }>(`SELECT funder_user_id FROM grants WHERE id = $1`, [session.grant_id]);
-    return grant?.funder_user_id ?? null;
-  }
-  return null;
 }
 
 /**
@@ -364,12 +354,9 @@ async function serveSession(
   const token = `evs_${randomBytes(32).toString("base64url")}`;
   const hourCost = config.evalSessionHourCostMicroUsd;
 
-  // The session's graph tools act as whoever commissioned it, at the
-  // session's label, through a key that lives as long as the session.
-  const keyOwner = config.evalSessionGraphUrl ? await graphKeyOwner(session) : null;
-  const graphKey = keyOwner
-    ? await createApiKey({ userId: keyOwner, name: `eval session ${session.id}`, workLabel: session.sensitivity_label }).catch(() => null)
-    : null;
+  // The graph, as the session reads it: the Researcher's read tools, each
+  // call in this run, at its label, on its budget (eval-graph-tools.ts).
+  const graphTools = createEvalGraphTools({ model: session.model });
   const claims = session.claim_ids.length
     ? await rawQuery<{ id: string; text: string }>(`SELECT id, text FROM claims WHERE id = ANY($1::uuid[])`, [session.claim_ids])
     : [];
@@ -386,7 +373,7 @@ async function serveSession(
       ceiling_micro_usd: ceiling,
       hour_cost_micro_usd: hourCost,
       claims,
-      graph_tools: Boolean(graphKey),
+      graph_tools: graphTools.definitions.map((t) => t.name),
       launcher: launcher.name,
       image: config.evalSessionImage,
     });
@@ -406,7 +393,7 @@ async function serveSession(
       branch,
       budget: { ceiling_micro_usd: ceiling, hour_cost_micro_usd: hourCost },
       claims,
-      graph: graphKey ? { mcp_url: `${config.evalSessionGraphUrl.replace(/\/$/, "")}/mcp`, api_key: graphKey.plaintext } : null,
+      graph: { mcp_path: "/mcp" },
       requested_by: session.requested_by,
     })),
     spend: () => ({ spentMicroUsd: meter.billedMicroUsd, ceilingMicroUsd: ceiling, hostingMicroUsd: hosting }),
@@ -422,6 +409,14 @@ async function serveSession(
     },
     result: async (payload) => {
       result = payload as unknown as EvalResult;
+    },
+    graph: {
+      definitions: graphTools.definitions,
+      call: AsyncResource.bind(async (name: string, input: Record<string, unknown>) => {
+        const output = await graphTools.call(name, input);
+        if (ctx.trace) recordAgentStep(ctx.trace, "tool_results", { results: [{ name, input, output }] });
+        return output;
+      }),
     },
   };
 
@@ -503,7 +498,6 @@ async function serveSession(
   } finally {
     gateway.unregister(token);
     if (taskRef) await launcher.stop(taskRef, `eval session ${status}`).catch(() => null);
-    if (graphKey && keyOwner) await revokeApiKey(keyOwner, graphKey.key.id).catch(() => null);
   }
 
   // What came back.

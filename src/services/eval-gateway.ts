@@ -14,7 +14,9 @@
  * needs to start (GET /session), its spend (GET /session/spend), the
  * checkout of the commit it works on (GET /session/checkout, fetched with
  * the worker's GitHub credential, so the container holds none), and what it
- * hands back when it ends (POST /session/result).
+ * hands back when it ends (POST /session/result). And it serves the session
+ * the graph, as an MCP server at /mcp: the Researcher's read tools, each
+ * call run inside the session's run (eval-graph-tools.ts).
  *
  * It lives in the worker's process, not the API's: a run is a context of
  * the process that opened it, and the worker is the one that holds it open
@@ -27,6 +29,9 @@ import type { RelayResult } from "../llm/providers/types.js";
 import { RelayUnavailableError } from "../llm/errors.js";
 import { ProviderNotAllowedError, ProviderNotClearedError } from "../provider-labels.js";
 import { ModelNotPricedError } from "../llm/pricing.js";
+import { Server as McpServer } from "@modelcontextprotocol/sdk/server/index.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
 /** What the gateway knows of one live session. Every function runs inside the session's run. */
 export interface GatewaySession {
@@ -45,6 +50,34 @@ export interface GatewaySession {
   checkout(): Promise<Response>;
   /** What the runner hands back when the session ends. */
   result(payload: Record<string, unknown>): Promise<void>;
+  /** The graph's tools, as MCP serves them to the session; each call runs in the session's run. */
+  graph: {
+    definitions: { name: string; description?: string; input_schema: unknown }[];
+    call(name: string, input: Record<string, unknown>): Promise<string>;
+  };
+}
+
+/** Serve one MCP request (stateless, JSON responses) with the session's graph tools. */
+async function serveGraph(session: GatewaySession, req: IncomingMessage, res: ServerResponse, body: unknown): Promise<void> {
+  const server = new McpServer({ name: "minerval-graph", version: "1.0.0" }, { capabilities: { tools: {} } });
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: session.graph.definitions.map((t) => ({
+      name: t.name,
+      description: t.description ?? "",
+      inputSchema: t.input_schema as { type: "object"; properties?: Record<string, unknown> },
+    })),
+  }));
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const text = await session.graph.call(request.params.name, (request.params.arguments ?? {}) as Record<string, unknown>);
+    return { content: [{ type: "text" as const, text }] };
+  });
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  res.on("close", () => {
+    void transport.close();
+    void server.close();
+  });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, body);
 }
 
 /**
@@ -276,6 +309,20 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       }
       res.end();
       return;
+    }
+    if (url.pathname === "/mcp") {
+      if (req.method !== "POST") {
+        res.writeHead(405, { allow: "POST" });
+        res.end();
+        return;
+      }
+      let body: unknown;
+      try {
+        body = JSON.parse((await readBody(req)).toString("utf8"));
+      } catch {
+        return apiError(res, 400, "invalid_request_error", "The request body is not JSON.");
+      }
+      return serveGraph(session, req, res, body);
     }
     if (req.method === "POST" && url.pathname === "/session/result") {
       let payload: Record<string, unknown>;

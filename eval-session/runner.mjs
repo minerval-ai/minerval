@@ -1,7 +1,7 @@
 // The runner inside an eval session's container (docs/eval-sessions.md).
 //
 // It asks the gateway for the session (the brief, the commit, the budget,
-// the graph's MCP server), unpacks the checkout, runs Claude Code on the
+// the graph's tools), unpacks the checkout, runs Claude Code on the
 // brief through the Agent SDK, and hands back what the session produced:
 // its report, its commits as patches, and its transcript. Every model call
 // it and the session make goes to the gateway with the session's token,
@@ -94,11 +94,12 @@ function briefPrompt(session, base) {
       `machinery judges what it shows. Measure what they ask; do not argue for an answer.`
     : "";
   const graph = session.graph
-    ? `\n\nThe deployment's graph is reachable through the \`minerval\` MCP server: read its claims, and ` +
-      `propose claims or submit sources about Minerval where your work warrants it. Its tools act as the person ` +
-      `who commissioned this session. Tools that run models on the graph's side (match_claim, extract_claims, ` +
-      `assess_text) and every tool that funds or pays for work are charged to that person outside this ` +
-      `session's budget: do not use them.`
+    ? `\n\nThe deployment's graph is open to you through the \`minerval\` MCP server: its claims, assessments, ` +
+      `sources, requests and decompositions, read-only SQL over its public views (query_sql), and raise_issue for ` +
+      `a tool that failed or misled you. You read it as an instrument of the graph, in this session's own run: every ` +
+      `call is on the session's record, and query_sql's database time comes out of your budget. You write nothing to ` +
+      `the graph directly. Your report is what reaches it: it is filed as a source, for the Stewards of the nodes it ` +
+      `bears on to weigh.`
     : "";
   return (
     `You are an eval session: a Claude Code session commissioned to evaluate Minerval, the knowledge graph ` +
@@ -196,7 +197,7 @@ async function main() {
   });
   const mcpServers = { eval: evalTools };
   if (session.graph) {
-    mcpServers.minerval = { type: "http", url: session.graph.mcp_url, headers: { authorization: `Bearer ${session.graph.api_key}` } };
+    mcpServers.minerval = { type: "http", url: `${GATEWAY}${session.graph.mcp_path}`, headers: { authorization: `Bearer ${TOKEN}` } };
   }
   const options = {
     model: session.model,

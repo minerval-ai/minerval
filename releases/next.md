@@ -46,8 +46,6 @@ settings:
       note: "The port the eval session worker's model gateway listens on (EVAL_GATEWAY_PORT). Starts at 8790."
     - key: eval_sessions.gateway_url
       note: "The address a session's container reaches the gateway at (EVAL_GATEWAY_URL). Set on the machine."
-    - key: eval_sessions.graph_url
-      note: "The API's address as a session's container reaches it, for the graph's MCP server (EVAL_SESSION_GRAPH_URL). Empty, the starting value, gives sessions no graph tools."
     - key: eval_sessions.ecs_cluster
       note: "The ECS cluster eval sessions run in, for the ecs launcher (EVAL_SESSION_ECS_CLUSTER)."
     - key: eval_sessions.ecs_task_definition

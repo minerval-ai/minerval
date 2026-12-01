@@ -1143,10 +1143,6 @@ const configSchema = z.object({
   // containers share with it).
   evalGatewayPort: z.coerce.number().int().min(1).max(65535).default(8790),
   evalGatewayUrl: z.string().default("http://host.docker.internal:8790"),
-  // The graph's MCP server as a session's container reaches it (phase 3):
-  // the API's address on the private network. Empty: the session gets no
-  // graph tools.
-  evalSessionGraphUrl: z.string().default(""),
   // ECS launcher: the cluster, the task definition (its family or ARN), and
   // the subnets and security groups a session's task is placed in.
   evalSessionEcsCluster: z.string().default(""),
@@ -2036,7 +2032,6 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     evalSessionBranchPrefix: env.EVAL_SESSION_BRANCH_PREFIX || undefined,
     evalGatewayPort: env.EVAL_GATEWAY_PORT || undefined,
     evalGatewayUrl: env.EVAL_GATEWAY_URL || undefined,
-    evalSessionGraphUrl: env.EVAL_SESSION_GRAPH_URL,
     evalSessionEcsCluster: env.EVAL_SESSION_ECS_CLUSTER,
     evalSessionEcsTaskDefinition: env.EVAL_SESSION_ECS_TASK_DEFINITION,
     evalSessionEcsSubnets: env.EVAL_SESSION_ECS_SUBNETS,

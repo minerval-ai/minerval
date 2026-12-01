@@ -29,6 +29,10 @@ function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_
     },
     checkout: async () => new Response("tarball"),
     result: async () => {},
+    graph: {
+      definitions: [{ name: "get_claim", description: "Read a claim.", input_schema: { type: "object", properties: { claim_id: { type: "string" } } } }],
+      call: async (name, input) => JSON.stringify({ success: true, name, input }),
+    },
     ...over,
   };
 }
@@ -122,6 +126,37 @@ describe("the gateway", () => {
     expect(await (await fetch(`${base}/session/spend`, { headers: auth })).json()).toMatchObject({ remaining_micro_usd: 750_000 });
     await fetch(`${base}/session/result`, { method: "POST", headers: auth, body: JSON.stringify({ report: { outcome: "x" } }) });
     expect(handed).toEqual({ report: { outcome: "x" } });
+  });
+
+  it("serves the session its graph tools over MCP, for its token alone", async () => {
+    const calls: string[] = [];
+    const base = await up(
+      session({
+        graph: {
+          definitions: [{ name: "get_claim", description: "Read a claim.", input_schema: { type: "object", properties: { claim_id: { type: "string" } } } }],
+          call: async (name, input) => {
+            calls.push(`${name}:${JSON.stringify(input)}`);
+            return JSON.stringify({ success: true, claim: { id: input.claim_id } });
+          },
+        },
+      })
+    );
+    const mcp = (token: string, body: unknown) =>
+      fetch(`${base}/mcp`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify(body),
+      });
+    expect((await mcp("other", { jsonrpc: "2.0", id: 1, method: "tools/list" })).status).toBe(401);
+    const listed = (await (await mcp("evs_tok", { jsonrpc: "2.0", id: 1, method: "tools/list" })).json()) as {
+      result: { tools: { name: string }[] };
+    };
+    expect(listed.result.tools.map((t) => t.name)).toEqual(["get_claim"]);
+    const called = (await (
+      await mcp("evs_tok", { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_claim", arguments: { claim_id: "c1" } } })
+    ).json()) as { result: { content: { text: string }[] } };
+    expect(JSON.parse(called.result.content[0]!.text)).toMatchObject({ claim: { id: "c1" } });
+    expect(calls).toEqual(['get_claim:{"claim_id":"c1"}']);
   });
 
   it("refuses a session once it is unregistered", async () => {
