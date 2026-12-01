@@ -327,3 +327,40 @@ export const pauseMirror = (who: string) => post<{ mirror: MirrorSetup }>("/mirr
 export const checkMirror = (who: string) => post<{ mirror: MirrorSetup }>("/mirror/check", who);
 export const readMirrorKeys = (who: string) => post<{ read: number; error: string | null; mirror: MirrorSetup }>("/mirror/feed-keys/read", who);
 export const acceptMirrorKey = (who: string, keyId: string) => post<{ mirror: MirrorSetup }>(`/mirror/feed-keys/${seg(keyId)}/accept`, who);
+
+// ---- the public graph's Assistant, asked as the organisation (docs/outward-acts.md, "Asking the public Assistant") ----
+
+export interface PublicAssistantSummary {
+  id: string;
+  title: string;
+  turn_state?: string;
+  updated_at?: string;
+  created_at?: string;
+  opened_from_here: boolean;
+  opened_by: string | null;
+}
+
+export interface PublicAssistantConversations {
+  /** Whether this deployment is connected to minerval.ai, so that one can be opened from here. */
+  connected: boolean;
+  conversations: PublicAssistantSummary[];
+  read_from_the_public_graph: boolean;
+  said?: string;
+  in_words: string;
+}
+
+export const fetchPublicAssistantConversations = (who: string) =>
+  get<PublicAssistantConversations>("/outside/assistant/conversations", who);
+/** Whether the person may open one from here: connected, and they hold the permission. Reads nothing on the public graph. */
+export const fetchPublicAssistantOffered = async (who: string) =>
+  (await get<PublicAssistantConversations>("/outside/assistant/conversations?read=false", who)).connected;
+export const fetchPublicAssistantConversation = (who: string, id: string) =>
+  get<{ conversation: Record<string, any> }>(`/outside/assistant/conversations/${seg(id)}`, who);
+export const openPublicAssistant = (who: string, message: string) =>
+  post<{ conversation_id: string | null; the_public_graph: Record<string, any> }>("/outside/assistant/conversations", who, { message });
+export const sayToPublicAssistant = (who: string, id: string, message: string) =>
+  post<{ the_public_graph: Record<string, any> }>(`/outside/assistant/conversations/${seg(id)}/messages`, who, { message });
+export const pressPublicAssistantCard = (who: string, id: string, actionId: string, decision: "run" | "decline") =>
+  post<{ the_public_graph: Record<string, any> }>(`/outside/assistant/conversations/${seg(id)}/held/${seg(actionId)}`, who, { decision });
+export const stopPublicAssistant = (who: string, id: string) =>
+  post<{ the_public_graph: Record<string, any> }>(`/outside/assistant/conversations/${seg(id)}/stop`, who);

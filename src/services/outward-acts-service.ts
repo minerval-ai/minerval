@@ -45,7 +45,7 @@ import { PUBLIC_LABEL, baseLabel, publishedLabel } from "../labels.js";
 import type { PermissionName } from "../permissions.js";
 import { runAtLabel } from "../llm/usage-context.js";
 import { oneLabelOnly } from "./judgment-version-service.js";
-import { OutboundError, answerOf, call, publicGraph, signedRegistration, signingKeyId, type PublicGraph } from "./outbound-service.js";
+import { OutboundError, answerOf, call, hasRouteOut, publicGraph, signedRegistration, signingKeyId, type PublicGraph } from "./outbound-service.js";
 import { keyIdOf } from "./mirror-batch.js";
 import type { GateActor } from "./release-gate-service.js";
 import { DECLINE_REASONS, type DeclineReason } from "./request-take-up-service.js";
@@ -87,7 +87,11 @@ export type OutwardActKind =
   | "register_publisher"
   | "connect_deployment"
   | "disconnect_deployment"
-  | "replace_connection_key";
+  | "replace_connection_key"
+  | "open_public_assistant"
+  | "public_assistant_message"
+  | "public_assistant_press"
+  | "public_assistant_stop";
 
 /** What each kind of act is, as the log says it to a member. */
 export const OUTWARD_ACT_WORDS: Record<OutwardActKind, string> = {
@@ -107,6 +111,10 @@ export const OUTWARD_ACT_WORDS: Record<OutwardActKind, string> = {
   connect_deployment: "asked minerval.ai to connect this deployment to an organization, with a new connection key",
   disconnect_deployment: "disconnected this deployment from minerval.ai, retiring its connection key there",
   replace_connection_key: "replaced this deployment's connection key on minerval.ai; the old key stopped working there",
+  open_public_assistant: "opened a conversation with the public graph's Assistant, as the organization",
+  public_assistant_message: "wrote to the public graph's Assistant, as the organization",
+  public_assistant_press: "pressed a card the public graph's Assistant held, so that it ran or was declined",
+  public_assistant_stop: "stopped a reply of the public graph's Assistant",
 };
 
 /** Who made a call: a person, or the gate to outside sending what its setting let through with nobody sending it. */
@@ -159,6 +167,8 @@ async function act(input: {
   /** Where the public graph's id for what was acted on is known only from its answer (a conversation it opened): read from the answer when it took the act. */
   refFrom?: (answer: Record<string, any>) => string | null;
   ok?: number[];
+  /** Beside what was sent, what the log also records of it here (never sent): which card a press was for. */
+  noted?: Record<string, unknown>;
 }): Promise<Record<string, any>> {
   let graph;
   try {
@@ -182,13 +192,13 @@ async function act(input: {
     res = await call(graph, input.method, input.path, input.body, Object.keys(headers).length ? headers : undefined);
   } catch (err) {
     const said = err instanceof Error ? err.message.slice(0, 500) : "The public graph could not be reached.";
-    await logOutwardAct({ kind: input.kind, by: input.by, publicRef: input.publicRef, sent: input.body, result: "failed", said });
+    await logOutwardAct({ kind: input.kind, by: input.by, publicRef: input.publicRef, sent: { ...input.body, ...input.noted }, result: "failed", said });
     throw new OutwardError("PUBLIC_GRAPH_UNREACHABLE", `The public graph could not be reached, so nothing was sent: ${said}`, 502);
   }
   const fine = (input.ok ?? [200, 201, 202]).includes(res.status);
   const said = fine ? String(res.json.in_words ?? res.json.note ?? "") : `${res.status}: ${answerOf(res.json)}`;
   const publicRef = fine && input.refFrom ? (input.refFrom(res.json) ?? input.publicRef) : input.publicRef;
-  await logOutwardAct({ kind: input.kind, by: input.by, publicRef, sent: input.body, result: fine ? "done" : "refused", said });
+  await logOutwardAct({ kind: input.kind, by: input.by, publicRef, sent: { ...input.body, ...input.noted }, result: fine ? "done" : "refused", said });
   if (!fine) {
     throw new OutwardError("PUBLIC_GRAPH_REFUSED", `The public graph did not take this, and said: ${answerOf(res.json) || `status ${res.status}`}`, res.status === 402 ? 402 : 409);
   }
@@ -907,4 +917,154 @@ export async function registerPublisherOutside(input: { declaredInterest?: strin
     hosting: answer.hosting ?? statement.hosting,
     in_words: answer.in_words ?? null,
   };
+}
+
+// ---- the public graph's Assistant, asked as the organization (docs/outward-acts.md, "Asking the public Assistant") ----
+
+export const PUBLIC_ASSISTANT_TOLD =
+  "A conversation with the public graph's own Assistant, on minerval.ai, under the organization's account and paid for from its public " +
+  "owls, as any account's is. What you write is sent as you wrote it, and shows the public graph what your organization is asking about. " +
+  "Nothing from this deployment is added: the Assistant there reads the public graph and nothing here. What it would do there in the " +
+  "organization's name (propose, contribute, fund) waits for you to press it here, and each press is an act on the public graph.";
+
+/** The conversation as the public graph serves it to the organization's account. */
+async function readPublicAssistant(path: string): Promise<Record<string, any>> {
+  let graph;
+  try {
+    graph = await publicGraph();
+  } catch {
+    throw new OutwardError("NO_ROUTE_OUT", NO_ACCOUNT_WORDS);
+  }
+  let res;
+  try {
+    res = await call(graph, "GET", path);
+  } catch (err) {
+    throw new OutwardError("PUBLIC_GRAPH_UNREACHABLE", `The public graph could not be reached: ${err instanceof Error ? err.message.slice(0, 300) : "no answer"}`, 502);
+  }
+  if (res.status !== 200) throw new OutwardError("PUBLIC_GRAPH_REFUSED", `The public graph said: ${answerOf(res.json) || res.status}`, res.status === 404 ? 404 : 409);
+  return res.json;
+}
+
+/**
+ * The organization's conversations with the public Assistant, newest first, as
+ * the public graph lists them, with who opened each from here where this
+ * deployment's log says so. Held by any of the organization's deployments.
+ * `connected` says whether one can be opened from here at all; where the
+ * public graph cannot be read now, the list is empty and `said` says why.
+ */
+export async function publicAssistantConversations(opts: { read?: boolean } = {}): Promise<Record<string, unknown>> {
+  if (!(await hasRouteOut())) {
+    return { connected: false, conversations: [], models: [], balance_micro_usd: null, read_from_the_public_graph: false, said: NO_ACCOUNT_WORDS, in_words: PUBLIC_ASSISTANT_TOLD };
+  }
+  // Asked only whether one can be opened from here: answered without reading the public graph.
+  if (opts.read === false) {
+    return { connected: true, conversations: [], models: [], balance_micro_usd: null, read_from_the_public_graph: false, in_words: PUBLIC_ASSISTANT_TOLD };
+  }
+  let answer: Record<string, any>;
+  try {
+    answer = await readPublicAssistant("/assistant/conversations?limit=100");
+  } catch (err) {
+    const said = err instanceof Error ? err.message : "The public graph could not be read.";
+    return { connected: true, conversations: [], models: [], balance_micro_usd: null, read_from_the_public_graph: false, said, in_words: PUBLIC_ASSISTANT_TOLD };
+  }
+  const opened = await rawQuery<{ ref: string; by: string | null }>(
+    `SELECT a.public_ref AS ref, c.display_name AS by
+       FROM outward_acts a LEFT JOIN contributors c ON c.id = a.acted_by
+      WHERE a.kind = 'open_public_assistant' AND a.result = 'done' AND a.public_ref IS NOT NULL`
+  );
+  const by = new Map(opened.map((r) => [r.ref, r.by]));
+  const conversations = (Array.isArray(answer.conversations) ? (answer.conversations as Array<Record<string, any>>) : []).map((c) => ({
+    ...c,
+    opened_from_here: by.has(String(c.id)),
+    opened_by: by.get(String(c.id)) ?? null,
+  }));
+  return {
+    connected: true,
+    conversations,
+    models: answer.models ?? [],
+    balance_micro_usd: answer.balance_micro_usd ?? null,
+    read_from_the_public_graph: true,
+    in_words: PUBLIC_ASSISTANT_TOLD,
+  };
+}
+
+/** One of the organization's conversations with the public Assistant, as the public graph serves it. */
+export async function readPublicAssistantConversation(conversationId: string): Promise<Record<string, unknown>> {
+  return readPublicAssistant(`/assistant/conversations/${encodeURIComponent(conversationId)}`);
+}
+
+/** Open a conversation with the public Assistant as the organization, in the person's own words. */
+export async function openPublicAssistant(input: { message: string; model?: string | null; actor: GateActor }): Promise<Record<string, unknown>> {
+  const message = input.message.trim();
+  if (!message) throw new OutwardError("NO_WORDS", "Write what you want to ask. These words are sent as you write them.", 422);
+  const answer = await act({
+    kind: "open_public_assistant",
+    by: { actor: input.actor },
+    method: "POST",
+    path: "/assistant/conversations",
+    body: { message, ...(input.model ? { model: input.model } : {}) },
+    refFrom: conversationIdOf,
+  });
+  return { conversation_id: conversationIdOf(answer), the_public_graph: answer };
+}
+
+/** Write to the public Assistant in one of the organization's conversations, in the person's own words. */
+export async function sayToPublicAssistant(input: { conversationId: string; message: string; actor: GateActor }): Promise<Record<string, unknown>> {
+  const message = input.message.trim();
+  if (!message) throw new OutwardError("NO_WORDS", "Write what you want to say. These words are sent as you write them.", 422);
+  const answer = await act({
+    kind: "public_assistant_message",
+    by: { actor: input.actor },
+    method: "POST",
+    path: `/assistant/conversations/${encodeURIComponent(input.conversationId)}/messages`,
+    body: { message },
+    publicRef: input.conversationId,
+  });
+  return { the_public_graph: answer };
+}
+
+/**
+ * Run or decline a card the public Assistant held. Running it is the
+ * organization's act on the public graph, done there with the grants its
+ * admins gave this deployment; the log records which card and what it was.
+ */
+export async function pressPublicAssistantCard(input: {
+  conversationId: string;
+  actionId: string;
+  decision: "run" | "decline";
+  actor: GateActor;
+}): Promise<Record<string, unknown>> {
+  // What the card was, from the conversation as the public graph holds it, so the log says what was pressed.
+  let card: Record<string, unknown> | null = null;
+  try {
+    const convo = (await readPublicAssistantConversation(input.conversationId)).conversation as Record<string, any> | undefined;
+    const held = Array.isArray(convo?.held_actions) ? (convo!.held_actions as Array<Record<string, any>>) : [];
+    const found = held.find((h) => h.id === input.actionId);
+    if (found) card = { tool: found.tool ?? null, kind: found.kind ?? null, input: found.input ?? null };
+  } catch {
+    // The press is still sent and logged; the log then says only which card.
+  }
+  const answer = await act({
+    kind: "public_assistant_press",
+    by: { actor: input.actor },
+    method: "POST",
+    path: `/assistant/conversations/${encodeURIComponent(input.conversationId)}/held/${encodeURIComponent(input.actionId)}`,
+    body: { decision: input.decision },
+    ...(card ? { noted: { card } } : {}),
+    publicRef: input.conversationId,
+  });
+  return { the_public_graph: answer };
+}
+
+/** Stop the public Assistant's running reply in one of the organization's conversations. */
+export async function stopPublicAssistant(input: { conversationId: string; actor: GateActor }): Promise<Record<string, unknown>> {
+  const answer = await act({
+    kind: "public_assistant_stop",
+    by: { actor: input.actor },
+    method: "POST",
+    path: `/assistant/conversations/${encodeURIComponent(input.conversationId)}/stop`,
+    body: {},
+    publicRef: input.conversationId,
+  });
+  return { the_public_graph: answer };
 }

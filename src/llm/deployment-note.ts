@@ -95,6 +95,14 @@ export function deploymentNote(facts: DeploymentFacts | null = deploymentFacts()
       `added on \`/file-sets\`. The public graph has neither, because what its agents read ` +
       `becomes public. The using-minerval skill lists every page only a private deployment has.`,
     `- The public graph. ${publicGraph}`,
+    `- Asking the public graph itself. Where this deployment is connected to minerval.ai, a member ` +
+      `who may act on the public graph in the organization's name can ask the public graph's own ` +
+      `Assistant, as the organization and on its public owls: on Ask (${facts.webBase}/ask) they ` +
+      `start a conversation and choose "The public graph". When a question is about the public ` +
+      `graph as it is now, or would be better answered or acted on there, you may say so and give ` +
+      `that link, and you may read those conversations (list_public_assistant_conversations). You ` +
+      `do not write to it, draft a message for it, or press its cards: what goes there are the ` +
+      `member's own words, and nothing from this graph goes with them.`,
   ].join("\n\n");
 }
 

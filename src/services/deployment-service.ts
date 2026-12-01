@@ -11,7 +11,7 @@
 import { createHash, createPrivateKey, randomBytes, randomInt, sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
 import { withSystemClearance } from "../db/clearance.js";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
-import { ACT_SPLIT, DEPLOYMENT_GRANTS, type DeploymentGrant } from "../db/schema.js";
+import { ACT_SPLIT, DEPLOYMENT_GRANTS, MEMBER_PERMISSIONS, type DeploymentGrant, type MemberPermission } from "../db/schema.js";
 import { HOSTING_WORDS } from "../published-page/verify.js";
 import { keyIdOf, parsePublicKey } from "./mirror-batch.js";
 import { NONCE_MEMORY_SECONDS } from "./request-signature.js";
@@ -740,6 +740,23 @@ const LIVE_SELECT = `
     JOIN contributors c ON c.id = d.organization_id AND c.kind = 'organization' AND NOT c.is_suspended
     LEFT JOIN organization_grants g ON g.deployment_id = d.id AND g.withdrawn_at IS NULL
    WHERE d.retired_at IS NULL`;
+
+/** The live deployment with this id, with its live grants, or null where it is retired or its organization suspended. */
+export async function liveDeploymentById(id: string): Promise<LiveDeployment | null> {
+  return liveDeployment(id);
+}
+
+/**
+ * A deployment's grants as the standing of a member who holds them: what the
+ * Assistant may do in a conversation the deployment holds for its
+ * organization (docs/outward-acts.md, "Asking the public Assistant"). The
+ * grants that are not a member's (reading the feed, reporting usage,
+ * publishing) are a deployment's own work and are not the Assistant's.
+ */
+export function deploymentStanding(grants: readonly DeploymentGrant[]): { role: "member"; permissions: MemberPermission[] } {
+  const member = new Set<string>(MEMBER_PERMISSIONS);
+  return { role: "member", permissions: grants.filter((g): g is DeploymentGrant & MemberPermission => member.has(g)) };
+}
 
 async function liveDeployment(id: string): Promise<LiveDeployment | null> {
   const [row] = await rawQuery<LiveDeployment>(`${LIVE_SELECT} AND d.id = $1 GROUP BY d.id, c.id`, [id]);

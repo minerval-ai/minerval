@@ -99,11 +99,17 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "POST /usage-reports": { deployment: ["report_usage"] },
 
   // ---- the Assistant, working for the organization (its model calls are the organization's spend) ----
-  "POST /assistant/conversations": { member: "spend" },
-  "POST /assistant/conversations/:id/messages": { member: "spend" },
+  // A connected deployment holds a conversation for a person there, who wrote
+  // and pressed from its own Ask page (docs/outward-acts.md, "Asking the public
+  // Assistant"); the deployment checked that person, so here it needs spend to
+  // start or continue one and any live grant to read, stop or press.
+  "POST /assistant/conversations": spend,
+  "POST /assistant/conversations/:id/messages": spend,
   // Each tool call a held action makes is checked on its own, as the Assistant's are.
-  "POST /assistant/conversations/:id/held/:action_id": { member: "member" },
-  "POST /assistant/conversations/:id/stop": { member: "member" },
+  "POST /assistant/conversations/:id/held/:action_id": { member: "member", deployment: "any" },
+  "POST /assistant/conversations/:id/stop": { member: "member", deployment: "any" },
+  "GET /assistant/conversations": { member: "member", deployment: "any" },
+  "GET /assistant/conversations/:id": { member: "member", deployment: "any" },
   "PATCH /assistant/conversations/:id": { member: "member" },
   "DELETE /assistant/conversations/:id": { member: "member" },
 

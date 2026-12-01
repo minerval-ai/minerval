@@ -13,6 +13,7 @@ import { loadStanding } from "../../lib/standing";
 import { loadOwlSource } from "../../lib/load-owl-source";
 import type { OwlSource } from "../../lib/owl-source";
 import { fetchGuestTerms, getAssistantHome } from "../../lib/account-api";
+import { fetchConnection, fetchPublicAssistantOffered } from "../../lib/outside-api";
 import { currentGuest } from "../../lib/guest";
 
 // Owls as the API counts them (micro-USD at face value, 1 owl = 1e6).
@@ -49,18 +50,30 @@ export default async function AskPage({
   let home: AssistantHome | null = null;
   let labels: MyLabels | null = null;
   let owlSource: OwlSource = { kind: "none" };
+  // Where the person may ask the public graph's own Assistant as the
+  // organisation (docs/outward-acts.md, "Asking the public Assistant"): a
+  // members-only deployment connected to minerval.ai, to a person who may act
+  // there. Nothing is read from the public graph to know it.
+  let publicGraph: { organisation: string | null } | null = null;
   if (session?.externalId && accountApiConfigured()) {
     const externalId = session.externalId;
     // Read side by side. The home is shared with the sidebar's read. A
     // members-only deployment with more than one label asks which one the
     // conversation works at. Where owls come from here is what the notice
     // says when the balance is 0.
-    [home, labels, owlSource] = await Promise.all([
+    [home, labels, owlSource, publicGraph] = await Promise.all([
       loadAssistantHome(externalId).catch(() => null),
       loadStanding().then((standing) =>
         standing.state === "signed_in" ? fetchMyLabels(externalId).catch(() => null) : null
       ),
       loadOwlSource(externalId),
+      loadStanding().then(async (standing) => {
+        if (standing.state !== "signed_in") return null;
+        const offered = await fetchPublicAssistantOffered(externalId).catch(() => false);
+        if (!offered) return null;
+        const connection = await fetchConnection(externalId).catch(() => null);
+        return { organisation: connection?.organization?.name ?? null };
+      }),
     ]);
   }
   // Where signing in returns to: the question written on another page.
@@ -138,6 +151,7 @@ export default async function AskPage({
       allowedAlways={home.allowed_kinds.always}
       kindLabels={home.allowed_kinds.labels}
       startLabels={labels}
+      publicGraph={publicGraph}
       owlSource={owlSource}
       {...(node && /^[0-9a-f-]{36}$/i.test(node) ? { nodeId: node } : {})}
       {...(q ? { question: q.slice(0, 2000) } : {})}

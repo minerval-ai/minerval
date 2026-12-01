@@ -61,11 +61,13 @@ export function organizationNote(
         role: "admin" | "member";
         permissions: readonly string[];
         allowanceLeftMicroUsd?: number;
+        viaDeployment?: true;
         withheld: ReadonlyArray<{ tool: string; permission: string | null; reason: string }>;
       }
     | undefined
 ): string {
   if (!actingFor) return "";
+  if (actingFor.viaDeployment) return deploymentHeldNote(actingFor);
   const name = actingFor.organizationName;
   const holds =
     actingFor.role === "admin"
@@ -92,6 +94,52 @@ export function organizationNote(
     (lines.length > 0
       ? ` The tools that need what your user does not hold as ${name} are not offered to you here:\n${lines.join("\n")}\n` +
         `An admin of ${name} grants a permission, on its Members tab. You cannot, and your user cannot grant one to themselves.`
+      : "") +
+    ` The rest of your instructions hold as written.`
+  );
+}
+
+/**
+ * A conversation one of the organization's connected deployments holds for a
+ * person in it (docs/outward-acts.md, "Asking the public Assistant"). The
+ * person reads and writes from the deployment's own Ask page, and has no
+ * account on this graph: what they may have the Assistant do is what the
+ * organization's admins granted that deployment, and each act it holds for
+ * them waits for that person to press it there.
+ */
+function deploymentHeldNote(actingFor: {
+  organizationName: string;
+  permissions: readonly string[];
+  allowanceLeftMicroUsd?: number;
+  withheld: ReadonlyArray<{ tool: string; permission: string | null; reason: string }>;
+}): string {
+  const name = actingFor.organizationName;
+  const byPermission = new Map<string, string[]>();
+  const other: string[] = [];
+  for (const w of actingFor.withheld) {
+    if (w.permission) byPermission.set(w.permission, [...(byPermission.get(w.permission) ?? []), w.tool]);
+    else other.push(w.tool);
+  }
+  const lines = [
+    ...[...byPermission].map(([permission, tools]) => `Without ${permission}: ${tools.join(", ")}.`),
+    ...(other.length > 0 ? [`Never done as an organization: ${other.join(", ")}.`] : []),
+  ];
+  return (
+    `This conversation comes from ${name}'s own private deployment of Minerval, which is connected to this graph: ` +
+    `your user is a person there, writing to you from its Ask page, and has no account here. You work for ${name}. ` +
+    `What you do on this graph is ${name}'s: the public record shows ${name}. Your own work is charged to ${name}'s owls. ` +
+    `What your user may have you do is what ${name}'s admins granted the deployment: ${actingFor.permissions.join(", ") || "nothing beyond reading"}. ` +
+    `Each act you hold waits for your user to press it on the deployment, as anywhere.` +
+    (actingFor.allowanceLeftMicroUsd !== undefined
+      ? ` An admin of ${name} set the deployment an allowance on what it spends of ${name}'s owls: $${(actingFor.allowanceLeftMicroUsd / 1_000_000).toFixed(2)} is left of it, ` +
+        `and it bounds everything you spend here, your own work included, as the balance does. It does not renew; an admin raises it.`
+      : "") +
+    ` What your user has inside their deployment (its private graph, its pages, its own Assistant) you cannot see, and they did not send it: ` +
+    `do not ask for it, and do not tell them to connect an agent to this graph or to sign in on minerval.ai to do what they can do from their deployment. ` +
+    `Links to this graph's pages are fine: the public graph is open to them.` +
+    (lines.length > 0
+      ? ` The tools that need what the deployment does not hold are not offered to you here:\n${lines.join("\n")}\n` +
+        `An admin of ${name} grants a deployment more, on its Deployments tab on minerval.ai.`
       : "") +
     ` The rest of your instructions hold as written.`
   );

@@ -552,6 +552,10 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /outside/mandates/conversations/:conversation_id/messages": { rule: "none", why: OUTWARD },
   "POST /outside/mandates/conversations/:conversation_id/fund": { rule: "none", why: OUTWARD },
   "POST /outside/mandates/:mandate_id/back": { rule: "none", why: OUTWARD },
+  "POST /outside/assistant/conversations": { rule: "none", why: OUTWARD },
+  "POST /outside/assistant/conversations/:conversation_id/messages": { rule: "none", why: OUTWARD },
+  "POST /outside/assistant/conversations/:conversation_id/held/:action_id": { rule: "none", why: OUTWARD },
+  "POST /outside/assistant/conversations/:conversation_id/stop": { rule: "none", why: OUTWARD },
   "POST /outside/nodes/:node_id/fund": { rule: "none", why: OUTWARD },
   "POST /outside/nodes/:node_id/raise": { rule: "none", why: OUTWARD },
 
