@@ -9,16 +9,19 @@ import type { ClaimDetail, NodeVersion } from "@/lib/types";
 import { Credence, StatusBadge } from "../Assessment";
 import { AssessmentText } from "../AssessmentText";
 import { CheckReleasedPage } from "./CheckReleasedPage";
+import { labelColour } from "../work/ui";
+import { pipelineOf, type PipelineTone } from "@/lib/pipeline";
+import type { OutgoingRelease } from "@/lib/inside-node";
 import { estimateAsRecorded } from "@/lib/quantity";
 
 // A node's page inside a private deployment (lib/inside-node.ts). The page
 // is the ordinary one. A deployment that holds material at more than one
 // label adds three things, and this file draws them:
 //
-//   - tabs, one for each assessment of the node the reader may read and one
-//     for each page of it shown to a label they read;
-//   - under the tabs, what the assessment in front of the reader was made
-//     on, what it was made beside, and whether that has changed since;
+//   - a strip of labels (LabelStrip, at the foot): where the node was
+//     assessed, each a link to that assessment, where nobody has looked, the
+//     pages of it released to the reader, and where its own page is going,
+//     with what each was made on and beside a click away;
 //   - where a reader holds two labels that do not read each other, both
 //     assessments in full, with nothing choosing between them.
 //
@@ -48,32 +51,6 @@ const numberWord = (n: number) => NUMBER_WORDS[n] ?? String(n);
 function listOf(names: string[]): string {
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
-export function VersionTabs({ claimId, inside }: { claimId: string; inside: InsideNode }) {
-  const { versions, released, open } = inside;
-  if (versions.length + released.length < 2 && open.kind !== "released") return null;
-  const here = (on: boolean) => ({ className: on ? "on" : undefined, "aria-current": on ? ("page" as const) : undefined });
-  const several = open.kind === "several";
-  return (
-    <nav className="claim-tabs" aria-label="Assessments of this node">
-      {several && (
-        <Link href={`/claims/${claimId}`} {...here(true)}>
-          {open.versions.length === 2 ? "Both assessments" : `All ${open.versions.length} assessments`}
-        </Link>
-      )}
-      {versions.map((v) => (
-        <Link key={v.id} href={`/claims/${claimId}?at=${encodeURIComponent(v.label)}`} {...here(open.kind === "version" && open.version.id === v.id)}>
-          {versionTabName(v.label, inside.layers)}
-        </Link>
-      ))}
-      {released.map((t) => (
-        <Link key={t.page_id} href={`/claims/${claimId}?released=${t.page_id}`} {...here(open.kind === "released" && open.tab.page_id === t.page_id)}>
-          {releasedTabName(t)}
-        </Link>
-      ))}
-    </nav>
-  );
 }
 
 /** What an assessment was made on, in a sentence: the label it was made at, said in ordinary words. */
@@ -294,29 +271,6 @@ export function SeveralInForce({ claimId, detail, versions, texts, layers = ONE_
   );
 }
 
-/** A line for whoever may release the page, on the tab of an assessment that some members cannot read. */
-export function AskToShow({ claimId, version, layers = ONE_LAYER }: { claimId: string; version: NodeVersion; layers?: LabelLayers }) {
-  // What anyone may read is in front of everyone already.
-  if (isOpenLabel(version.label, layers)) return null;
-  // Every member reads the members' own label: who cannot is everyone outside.
-  if (layers.split && version.label === layers.base) {
-    return (
-      <p style={quiet}>
-        Nobody outside this deployment can read this assessment.{" "}
-        <Link href={`/releases/new?node=${claimId}&at=${encodeURIComponent(version.label)}`}>Release this page outside</Link>, with what a
-        redaction policy covers removed and marked.
-      </p>
-    );
-  }
-  return (
-    <p style={quiet}>
-      People who do not read at {version.label} cannot read this assessment.{" "}
-      <Link href={`/releases/new?node=${claimId}&at=${encodeURIComponent(version.label)}`}>Release this page to them</Link>, with what
-      a redaction policy covers removed and marked.
-    </p>
-  );
-}
-
 /** Under the title on the tab of a page released from a label the reader does not read. */
 export function ReleasedIntro({ view }: { view: PublishedPageView }) {
   const inside = view.inside!;
@@ -437,5 +391,164 @@ export function ReceivedRecord({ view }: { view: PublishedPageView }) {
         The whole record, with each part&rsquo;s place and who consented to it, is on <Link href={`/releases/${release.release_id}`}>the release&rsquo;s own page</Link>.
       </p>
     </details>
+  );
+}
+
+// ---- the label strip ----------------------------------------------------------------
+
+/** A label's name with its colour square, as the workspace draws it; "outside" as a dashed square. */
+function LabelName({ name }: { name: string }) {
+  return (
+    <span className={name === "outside" ? "label-name label-out" : "label-name"} style={name === "outside" ? undefined : { ["--label" as string]: labelColour(name) }}>
+      {name}
+    </span>
+  );
+}
+
+const TONE_CLASS: Record<PipelineTone, string> = { ok: "chip-ok", warn: "chip-warn", bad: "chip-bad", info: "chip-info", neu: "" };
+
+/** Where a release stands for this node: at the gate and on what, or through it. */
+function outgoingPill(o: OutgoingRelease): { text: string; tone: PipelineTone } {
+  // Where the reader reads the side it goes to, that side says whether it was released, held or delayed.
+  if (o.state && o.state !== "not_yet_assessed") return pipelineOf({ stage: o.stage, stageInWords: o.stage_in_words, waitingOn: o.waiting_on, state: o.state as never }).pill;
+  const unpaid = /^waiting for funds/i.test(o.stage_in_words ?? "");
+  switch (o.stage) {
+    case null:
+      return { text: "joins at its first assessment", tone: "neu" };
+    case "to_redact":
+      return unpaid ? { text: "at the gate · waiting for funds", tone: "warn" } : { text: "at the gate · Redactor working", tone: "info" };
+    case "to_check":
+      return unpaid ? { text: "at the gate · waiting for funds", tone: "warn" } : { text: "at the gate · Audit checking", tone: "info" };
+    case "at_gate":
+      return (o.waiting_on ?? []).length > 0 ? { text: "at the gate · waiting for a person", tone: "warn" } : { text: "through the gate", tone: "ok" };
+    case "cannot_cross":
+      return { text: "cannot cross under the policy", tone: "bad" };
+    default:
+      return { text: "a later version took its place", tone: "neu" };
+  }
+}
+
+/**
+ * Above a node's page in a deployment with more than one label: one line for
+ * where the node has been assessed (each a link to that assessment, the one
+ * open marked), where nobody has looked yet, and pages of it released to the
+ * reader; and one line for where its page is going, with the way to send it.
+ * What each means in full is a click away, under the lines.
+ */
+export function LabelStrip({ claimId, detail, inside }: { claimId: string; detail: ClaimDetail; inside: InsideNode }) {
+  const { versions, released, open, layers, notExaminedAt, leftStanding, outgoing } = inside;
+  const openVersion = open.kind === "version" ? open.version : null;
+  const sorted = [...versions].sort((a, b) => Number(b.in_force) - Number(a.in_force));
+  const stale = openVersion ? madeBeside(openVersion, layers).filter((_, i) => openVersion.made_beside[i]?.replaced || i >= openVersion.made_beside.length) : [];
+  // What the open assessment can be released from: a label not everyone may read.
+  const releasable = openVersion && !isOpenLabel(openVersion.label, layers) ? openVersion : sorted.find((v) => !isOpenLabel(v.label, layers));
+  const toOutside = releasable && layers.split && releasable.label === layers.base;
+  const goingOutside = outgoing.some((o) => o.released_to === "outside this deployment" && o.page_label === releasable?.label);
+  const showSend = inside.mayAsk && releasable && !(toOutside && goingOutside);
+  const hasAbout = !!openVersion || leftStanding.length > 0 || notExaminedAt.length > 0 || open.kind === "several";
+
+  return (
+    <div className="label-strip">
+      <div className="label-row">
+        <span className="label-row-head">Assessed at</span>
+        {open.kind === "several" || sorted.filter((v) => v.in_force).length > 1 ? (
+          <Link href={`/claims/${claimId}`} className={open.kind === "several" ? "label-chip on" : "label-chip"} aria-current={open.kind === "several" ? "page" : undefined}>
+            Side by side
+          </Link>
+        ) : null}
+        {sorted.map((v) => {
+          const on = openVersion?.id === v.id;
+          return (
+            <Link
+              key={v.id}
+              href={`/claims/${claimId}?at=${encodeURIComponent(v.label)}`}
+              className={on ? "label-chip on" : "label-chip"}
+              aria-current={on ? "page" : undefined}
+              title={madeOn(v, detail, layers)}
+            >
+              <LabelName name={v.label} />
+              <span className="label-chip-note">{day(v.assessed_at)}</span>
+            </Link>
+          );
+        })}
+        {leftStanding.map((e) => (
+          <span key={`left-${e.label}`} className="label-chip quiet" title={leftStandingLines(e, day(e.examined_at), layers).examined}>
+            <LabelName name={e.label} />
+            <span className="label-chip-note">left the other standing</span>
+          </span>
+        ))}
+        {notExaminedAt.map((l) => (
+          <span key={`not-${l}`} className="label-chip quiet" title={notExaminedLine([l]) ?? undefined}>
+            <LabelName name={l} />
+            <span className="label-chip-note">not examined</span>
+          </span>
+        ))}
+        {versions.length === 0 && notExaminedAt.length === 0 && <span className="label-chip-note">nowhere yet</span>}
+        {released.map((t) => {
+          const on = open.kind === "released" && open.tab.page_id === t.page_id;
+          return (
+            <Link
+              key={t.page_id}
+              href={`/claims/${claimId}?released=${t.page_id}`}
+              className={on ? "label-chip on" : "label-chip"}
+              aria-current={on ? "page" : undefined}
+              title={releasedTabName(t)}
+            >
+              <span className="label-chip-note">{t.outside ? "as released outside" : t.from_label ? `as released to ${t.released_to}` : "released to you"}</span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {(outgoing.length > 0 || showSend || (inside.mayDirect && !releasable)) && (
+        <div className="label-row">
+          <span className="label-row-head">Release</span>
+          {outgoing.map((o) => {
+            const pill = outgoingPill(o);
+            const to = o.released_to === "outside this deployment" ? "outside" : o.released_to;
+            // A page waiting on a person goes to where people decide it; anything else to the release.
+            const waitsOnPerson = o.stage === "at_gate" && (o.waiting_on ?? []).length > 0 && !o.state;
+            return (
+              <Link
+                key={o.release_id}
+                href={waitsOnPerson ? "/gate" : `/releases/${o.release_id}`}
+                className="label-chip"
+                title={`${o.form === "standing" ? "A standing release: each later assessment follows" : "Released once, as it stood"}${o.here ? "" : ", as part of a release of a node above this one"}. ${o.stage_in_words ?? ""}`.trim()}
+              >
+                <LabelName name={to} />
+                <span className={`label-chip-state ${TONE_CLASS[pill.tone]}`}>{pill.text}</span>
+              </Link>
+            );
+          })}
+          {inside.mayDirect && !releasable && outgoing.length === 0 && (
+            <span className="label-chip-note">Nothing to release until it is assessed at a label not everyone reads.</span>
+          )}
+          {showSend && (
+            <Link className="order-button label-send" href={`/releases/new?node=${claimId}&at=${encodeURIComponent(releasable!.label)}`}>
+              {toOutside ? "Release outside…" : "Release…"}
+            </Link>
+          )}
+        </div>
+      )}
+
+      {stale.map((line, i) => (
+        <p key={i} className="label-strip-warn">
+          {line}
+        </p>
+      ))}
+
+      {hasAbout && (
+        <details className="label-strip-about">
+          <summary>What these mean</summary>
+          {openVersion ? <VersionNote claimId={claimId} detail={detail} inside={inside} version={openVersion} /> : <ExaminedNote inside={inside} />}
+          {inside.mayAsk && releasable && (
+            <p style={quiet}>
+              {toOutside ? "Nobody outside this deployment can read this assessment." : `People who do not read at ${releasable.label} cannot read this assessment.`} Releasing it
+              sends its page to the gate, where the Redactor marks what the boundary&rsquo;s policy removes and Audit checks that; nothing crosses until the gate lets it through.
+            </p>
+          )}
+        </details>
+      )}
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { isMemberLabel, isOpenLabel, layersOf, type LabelLayers } from "./label-layers";
-import { fetchRelease, fetchReleases, fetchReleasedPage, type ReceivedPage, type ReceivedRelease } from "./inside-api";
+import { fetchRelease, fetchReleases, fetchReleasedPage, type AskedPage, type ReceivedPage, type ReceivedRelease } from "./inside-api";
 import { membersOnly } from "./members";
 import type { PublishedPageView } from "./published";
 import { shapeOfPublishedPage } from "./published-page/shape";
@@ -34,6 +34,22 @@ export interface ReleasedTab {
   from_label?: string;
 }
 
+export interface OutgoingRelease {
+  release_id: string;
+  /** "outside this deployment", or the label it is released to. */
+  released_to: string;
+  page_label: string;
+  form: "once" | "standing";
+  /** Whether the release was asked for this node itself, rather than for one above it. */
+  here: boolean;
+  /** Where the newest version of this node's page stands, as the release's list words it; null where none has been offered yet. */
+  stage: AskedPage["stage"] | null;
+  stage_in_words: string | null;
+  waiting_on: AskedPage["waiting_on"] | null;
+  /** The state on the side it goes to, where the reader reads that side. */
+  state: string | null;
+}
+
 export interface InsideNode {
   /** The node's own label. */
   nodeLabel: string | null;
@@ -53,6 +69,16 @@ export interface InsideNode {
     | { kind: "none" };
   /** Whether the reader may release this node's page (holds the permission to direct). */
   mayAsk: boolean;
+  /** Whether the reader holds the permission to direct, whatever this node carries. */
+  mayDirect: boolean;
+  /**
+   * The releases that carry this node's page from a label the reader reads,
+   * not ended: where the newest version of it stands on its way through the
+   * gate. A release of a node with what is under it covers this node from
+   * its first assessment, so a node under one with no page yet is listed
+   * with no stage.
+   */
+  outgoing: OutgoingRelease[];
   /** Which labels are the deployment's bottom layers (lib/label-layers.ts), for what each assessment is called. */
   layers: LabelLayers;
 }
@@ -168,7 +194,30 @@ export async function loadInsideNode(
     standing.mine.clearance.some((l) => !isMemberLabel(l, layers)) || versions.some((v) => v.label !== layers.base) || versions.length > 1;
   if (versions.length <= 1 && tabs.length === 0 && !multiLabel) return null;
 
+  // What carries this node's page out from a label this reader reads: a release asked for it, or for a node above it
+  // that already offered a page of this one.
+  const outgoing: OutgoingRelease[] = [];
+  for (const a of listed.asked) {
+    if (a.ended_at) continue;
+    const pages = a.pages.filter((p) => p.node_id === detail.claim.id);
+    if (a.node_id !== detail.claim.id && pages.length === 0) continue;
+    const newest = pages.find((p) => p.stage !== "overtaken") ?? pages[0];
+    const received = releases.get(a.release_id)?.nodes.find((n) => n.node_id === detail.claim.id)?.versions.find((v) => v.page_id === newest?.page_id);
+    outgoing.push({
+      release_id: a.release_id,
+      released_to: a.released_to,
+      page_label: a.page_label,
+      form: a.form,
+      here: a.node_id === detail.claim.id,
+      stage: newest?.stage ?? null,
+      stage_in_words: newest?.stage_in_words ?? null,
+      waiting_on: newest?.waiting_on ?? null,
+      state: received?.state ?? null,
+    });
+  }
+
   const base = {
+    outgoing,
     nodeLabel: (detail.claim as { label?: string }).label ?? null,
     versions,
     leftStanding: detail.left_standing ?? [],
@@ -176,6 +225,7 @@ export async function loadInsideNode(
     released: tabs,
     // A page is released from a label not everyone reads: any but the two anyone may read.
     mayAsk: standing.mine.permissions.includes("direct") && versions.some((v) => !isOpenLabel(v.label, layers)),
+    mayDirect: standing.mine.permissions.includes("direct"),
     layers,
   };
   const wantedReleased = query.released ? tabs.find((t) => t.page_id === query.released) : undefined;
