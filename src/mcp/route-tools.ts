@@ -228,6 +228,19 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     note: "The mandate's manager only; the run it asks for is paid from the mandate's escrow, not your balance.",
   },
 
+  // ---- eval sessions (docs/eval-sessions.md) ----
+  "POST /eval-sessions": {
+    name: "commission_eval_session",
+    note:
+      "The whole budget leaves your balance at once and what the session does not spend comes back when it " +
+      "closes. A session runs for hours; follow it with get_eval_session. " +
+      SPENDS_OWLS,
+  },
+  "GET /eval-sessions": { name: "list_eval_sessions" },
+  "GET /eval-sessions/:id": { name: "get_eval_session" },
+  "GET /eval-sessions/:id/report": { name: "get_eval_session_report" },
+  "POST /eval-sessions/:id/cancel": { name: "cancel_eval_session" },
+
   // ---- sources ----
   "POST /sources": {
     name: "submit_source",
@@ -749,6 +762,8 @@ const OUTWARD_SESSION =
 
 /** Routes deliberately not on MCP, each with its reason. */
 export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
+  "GET /eval-sessions/:id/transcript":
+    "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_eval_session and get_eval_session_report carry what an agent needs.",
   "POST /outside/mandates": OUTWARD_WORDS,
   "POST /outside/mandates/conversations/:conversation_id/messages": OUTWARD_WORDS,
   "POST /outside/assistant/conversations": OUTWARD_ASSISTANT,

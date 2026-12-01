@@ -1,0 +1,307 @@
+/**
+ * The eval session gateway (docs/eval-sessions.md, "The gateway").
+ *
+ * A session's container sends its model calls here instead of to Anthropic:
+ * the Claude Code session itself, and the copy of Minerval it runs, both
+ * with ANTHROPIC_BASE_URL pointing at this server and the session's token
+ * as their key. Each call is relayed through the LLM seam
+ * (client.ts relayMessages) inside the session's own run, which the worker
+ * opened with withAgent: so the call is metered on the session's budget and
+ * recorded as a step of its run, and "no model call outside a run" holds
+ * with no exception (docs/run-log.md).
+ *
+ * The gateway also answers the session's runner: the brief and what it
+ * needs to start (GET /session), its spend (GET /session/spend), the
+ * checkout of the commit it works on (GET /session/checkout, fetched with
+ * the worker's GitHub credential, so the container holds none), and what it
+ * hands back when it ends (POST /session/result).
+ *
+ * It lives in the worker's process, not the API's: a run is a context of
+ * the process that opened it, and the worker is the one that holds it open
+ * for the hours a session lasts.
+ */
+import { createHash } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import Anthropic from "@anthropic-ai/sdk";
+import type { RelayResult } from "../llm/providers/types.js";
+import { RelayUnavailableError } from "../llm/errors.js";
+import { ProviderNotAllowedError, ProviderNotClearedError } from "../provider-labels.js";
+import { ModelNotPricedError } from "../llm/pricing.js";
+
+/** What the gateway knows of one live session. Every function runs inside the session's run. */
+export interface GatewaySession {
+  id: string;
+  /** What GET /session returns to the runner. */
+  start(): Promise<Record<string, unknown>>;
+  /** Spent, ceiling and what is left, in micro-USD. */
+  spend(): { spentMicroUsd: number; ceilingMicroUsd: number; hostingMicroUsd: number };
+  relay(input: {
+    path: "messages" | "count_tokens";
+    body: Record<string, unknown>;
+    betas: string[];
+    onEvent?: (event: { type: string; data: unknown }) => void;
+  }): Promise<RelayResult>;
+  /** The tarball of the commit the session works on. */
+  checkout(): Promise<Response>;
+  /** What the runner hands back when the session ends. */
+  result(payload: Record<string, unknown>): Promise<void>;
+}
+
+/**
+ * What a session is told of a call that failed: the provider's own error as
+ * it answered, or the seam's refusal, which is written for an agent to read
+ * (a model the gateway cannot relay, a provider not allowed or not cleared,
+ * a model with no price). Anything else is a fault of the worker's, which
+ * goes to the worker's log and reaches the session as a plain failure.
+ */
+function failureOf(err: unknown): { status: number; body: Record<string, unknown> | null; message: string; known: boolean } {
+  if (err instanceof Anthropic.APIError) {
+    const status = typeof err.status === "number" ? err.status : 502;
+    const body = err.error && typeof err.error === "object" ? (err.error as Record<string, unknown>) : null;
+    return { status, body, message: `The provider answered ${status}.`, known: true };
+  }
+  if (
+    err instanceof RelayUnavailableError ||
+    err instanceof ProviderNotAllowedError ||
+    err instanceof ProviderNotClearedError ||
+    err instanceof ModelNotPricedError
+  ) {
+    return { status: 400, body: null, message: err.message, known: true };
+  }
+  return { status: 502, body: null, message: "The gateway could not relay this call; the worker's log says why.", known: false };
+}
+
+/** sha256 of a token, as the session's row records it. */
+export function tokenHash(token: string): string {
+  return createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+/** The largest body read: a request with images, or a session's transcript and patches. */
+const MAX_BODY_BYTES = 256 * 1024 * 1024;
+
+function readBody(req: IncomingMessage): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error("body too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+/** An error in the Messages API's own shape, which Claude Code reads and shows. */
+function apiError(res: ServerResponse, status: number, type: string, message: string): void {
+  sendJson(res, status, { type: "error", error: { type, message } });
+}
+
+/** The token a request carries, as x-api-key or a bearer. */
+export function presentedToken(req: IncomingMessage): string | null {
+  const key = req.headers["x-api-key"];
+  if (typeof key === "string" && key) return key;
+  const auth = req.headers.authorization;
+  if (typeof auth === "string" && auth.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim() || null;
+  return null;
+}
+
+/**
+ * What to keep of a request on the run log: what is new since the session's
+ * last call in the same conversation. Every request repeats its whole
+ * conversation, so keeping each one whole would store a long session's
+ * history once per call. A conversation is known by its system prompt and
+ * first message; its system prompt and tool names are kept on its first
+ * call, and a conversation that shrank (compacted) is kept whole again.
+ */
+export class RequestDeltas {
+  private seen = new Map<string, number>();
+
+  record(body: Record<string, unknown>): Record<string, unknown> {
+    const messages = Array.isArray(body.messages) ? (body.messages as unknown[]) : [];
+    const key = createHash("sha256")
+      .update(JSON.stringify(body.system ?? null))
+      .update("\n")
+      .update(JSON.stringify(messages[0] ?? null))
+      .digest("hex")
+      .slice(0, 16);
+    const before = this.seen.get(key);
+    const from = before !== undefined && before <= messages.length ? before : 0;
+    this.seen.set(key, messages.length);
+    const { messages: _all, system, tools, ...rest } = body;
+    return {
+      conversation: key,
+      from,
+      ...(from === 0
+        ? {
+            system,
+            tools: Array.isArray(tools) ? (tools as { name?: string }[]).map((t) => t?.name ?? null) : undefined,
+          }
+        : {}),
+      messages: messages.slice(from),
+      params: rest,
+    };
+  }
+}
+
+export interface Gateway {
+  server: Server;
+  register(token: string, session: GatewaySession): void;
+  unregister(token: string): void;
+  close(): Promise<void>;
+}
+
+/**
+ * Start the gateway on `port`. Sessions are registered by the worker as it
+ * launches them and unregistered when they close; a token not registered
+ * here is refused, so a stopped session's container can spend nothing.
+ */
+export function startGateway(port: number, log: (...a: unknown[]) => void = console.log): Gateway {
+  const sessions = new Map<string, GatewaySession>();
+
+  const server = createServer((req, res) => {
+    void handle(req, res).catch((err) => {
+      log("[gateway] request failed:", err instanceof Error ? err.message : err);
+      apiError(res, 500, "api_error", "The gateway failed on this request.");
+    });
+  });
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? "/", "http://gateway");
+    if (req.method === "GET" && url.pathname === "/health") return sendJson(res, 200, { ok: true, sessions: sessions.size });
+    const token = presentedToken(req);
+    const session = token ? sessions.get(token) : undefined;
+    if (!session) return apiError(res, 401, "authentication_error", "This token names no live eval session.");
+
+    if (req.method === "POST" && (url.pathname === "/v1/messages" || url.pathname === "/v1/messages/count_tokens")) {
+      const path = url.pathname.endsWith("count_tokens") ? "count_tokens" : "messages";
+      let body: Record<string, unknown>;
+      try {
+        body = JSON.parse((await readBody(req)).toString("utf8")) as Record<string, unknown>;
+      } catch {
+        return apiError(res, 400, "invalid_request_error", "The request body is not JSON.");
+      }
+      const betaHeader = req.headers["anthropic-beta"];
+      const betas = (Array.isArray(betaHeader) ? betaHeader.join(",") : (betaHeader ?? ""))
+        .split(",")
+        .map((b) => b.trim())
+        .filter(Boolean);
+      if (path === "messages") {
+        const { spentMicroUsd, ceilingMicroUsd } = session.spend();
+        if (spentMicroUsd >= ceilingMicroUsd) {
+          const usd = (m: number) => `$${(m / 1_000_000).toFixed(2)}`;
+          return apiError(
+            res,
+            400,
+            "invalid_request_error",
+            `This eval session's budget is spent (${usd(spentMicroUsd)} of ${usd(ceilingMicroUsd)}), so the gateway ` +
+              `relays no more model calls. The session ends here; what it handed back is kept.`
+          );
+        }
+      }
+      const streamed = path === "messages" && body.stream === true;
+      try {
+        const result = await session.relay({
+          path,
+          body,
+          betas,
+          onEvent: streamed
+            ? (event) => {
+                if (!res.headersSent) {
+                  res.writeHead(200, {
+                    "content-type": "text/event-stream",
+                    "cache-control": "no-cache",
+                    connection: "keep-alive",
+                  });
+                }
+                res.write(`event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
+              }
+            : undefined,
+        });
+        if (streamed) {
+          res.end();
+          return;
+        }
+        return sendJson(res, 200, result.body);
+      } catch (err) {
+        const failure = failureOf(err);
+        if (!failure.known) log("[gateway] relay failed:", err instanceof Error ? err.message : err);
+        if (res.headersSent) {
+          res.write(
+            `event: error\ndata: ${JSON.stringify({ type: "error", error: { type: "api_error", message: failure.message } })}\n\n`
+          );
+          res.end();
+          return;
+        }
+        if (failure.body) return sendJson(res, failure.status, failure.body);
+        return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
+      }
+    }
+
+    if (req.method === "GET" && url.pathname === "/session") return sendJson(res, 200, await session.start());
+    if (req.method === "GET" && url.pathname === "/session/spend") {
+      const s = session.spend();
+      return sendJson(res, 200, {
+        spent_micro_usd: s.spentMicroUsd,
+        ceiling_micro_usd: s.ceilingMicroUsd,
+        hosting_micro_usd: s.hostingMicroUsd,
+        remaining_micro_usd: Math.max(0, s.ceilingMicroUsd - s.spentMicroUsd),
+      });
+    }
+    if (req.method === "GET" && url.pathname === "/session/checkout") {
+      const upstream = await session.checkout();
+      if (!upstream.ok || !upstream.body) {
+        return apiError(res, 502, "api_error", `The checkout could not be fetched (${upstream.status}).`);
+      }
+      res.writeHead(200, { "content-type": "application/gzip" });
+      const reader = upstream.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(Buffer.from(value));
+      }
+      res.end();
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/session/result") {
+      let payload: Record<string, unknown>;
+      try {
+        payload = JSON.parse((await readBody(req)).toString("utf8")) as Record<string, unknown>;
+      } catch {
+        return apiError(res, 400, "invalid_request_error", "The result is not JSON.");
+      }
+      await session.result(payload);
+      return sendJson(res, 200, { ok: true });
+    }
+    return apiError(res, 404, "not_found_error", `No route ${req.method} ${url.pathname}.`);
+  }
+
+  server.listen(port);
+  log(`[gateway] listening on ${port}`);
+  return {
+    server,
+    register(token, session) {
+      sessions.set(token, session);
+    },
+    unregister(token) {
+      sessions.delete(token);
+    },
+    close() {
+      return new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+}

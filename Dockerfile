@@ -20,7 +20,8 @@ ARG MINERVAL_VERSION=""
 ARG MINERVAL_COMMIT=""
 ARG GIT_SHA=""
 ENV MINERVAL_VERSION=$MINERVAL_VERSION MINERVAL_COMMIT=${MINERVAL_COMMIT:-$GIT_SHA}
-RUN apk add --no-cache curl
+# git: the eval session worker pushes a session's branch (docs/eval-sessions.md).
+RUN apk add --no-cache curl git
 RUN addgroup -S minerval && adduser -S minerval -G minerval
 WORKDIR /app
 COPY package.json package-lock.json* ./

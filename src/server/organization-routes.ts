@@ -51,6 +51,11 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "POST /grant-conversations": spend,
   "POST /grant-conversations/:id/messages": spend,
   "POST /grant-conversations/:id/fund": spend,
+  // An eval session spends the organization's owls on its brief; a member
+  // who may spend commissions and stops one. A deployment does not: it has
+  // its own eval sessions, run by its own worker.
+  "POST /eval-sessions": { member: "spend" },
+  "POST /eval-sessions/:id/cancel": { member: "spend" },
   "POST /grants/:id/approve": spend,
   "POST /grants/:id/topup": spend,
   "POST /grants/:id/cancel": spend,

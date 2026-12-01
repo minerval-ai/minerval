@@ -79,6 +79,14 @@ export type ActionKind =
   // research, research-commission-service.ts): group `research:<run id>`,
   // target_ref the research run. Its report returns to the agent's session.
   | "research"
+  // A Claude Code session that designs and runs evals of Minerval
+  // (docs/eval-sessions.md, eval-session-service.ts): group
+  // `eval:<session id>`, target_ref the session. Commissioned by a person
+  // or an agent, run by the eval session worker in a container of its own,
+  // for hours: the worker stamps the row every minute, so only a dead
+  // worker's row reopens after the hour, and the worker that next takes it
+  // stops the container it left and closes the session as orphaned.
+  | "eval_session"
   | "assess"
   | "reassess"
   | "ingest"

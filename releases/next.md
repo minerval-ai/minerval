@@ -28,11 +28,47 @@ settings:
       note: "The Google Cloud project for Claude on Vertex (VERTEX_PROJECT_ID)."
     - key: model_providers.bedrock_api_key
       note: "A Bedrock API key (AWS_BEARER_TOKEN_BEDROCK), used in place of the machine's AWS credentials. A secret: given on Settings or in the environment."
+    - key: eval_sessions.enabled
+      note: "Whether the eval session worker launches commissioned Claude Code sessions (EVAL_SESSIONS_ENABLED). Off, the starting value: nothing launches a container until someone chooses it."
+    - key: eval_sessions.model
+      note: "The Claude model an eval session runs on unless its commission names another (EVAL_SESSION_MODEL). Starts at Opus 5.5."
+    - key: eval_sessions.hour_cost_micro_usd
+      note: "What an hour of an eval session's container is charged to its budget, in millionths of a dollar (EVAL_SESSION_HOUR_COST_MICRO_USD). Starts at 250000."
+    - key: eval_sessions.repo
+      note: "The repository an eval session checks out and its branch is pushed to (EVAL_SESSION_REPO). Starts at minerval-ai/minerval."
+    - key: eval_sessions.branch_prefix
+      note: "The prefix of an eval session's branch (EVAL_SESSION_BRANCH_PREFIX). Starts at eval/."
+    - key: eval_sessions.launcher
+      note: "How eval sessions are started, ecs or docker (EVAL_SESSION_LAUNCHER). Set on the machine; starts at docker."
+    - key: eval_sessions.image
+      note: "The eval session image (EVAL_SESSION_IMAGE), built from eval-session/. Set on the machine."
+    - key: eval_sessions.gateway_port
+      note: "The port the eval session worker's model gateway listens on (EVAL_GATEWAY_PORT). Starts at 8790."
+    - key: eval_sessions.gateway_url
+      note: "The address a session's container reaches the gateway at (EVAL_GATEWAY_URL). Set on the machine."
+    - key: eval_sessions.graph_url
+      note: "The API's address as a session's container reaches it, for the graph's MCP server (EVAL_SESSION_GRAPH_URL). Empty, the starting value, gives sessions no graph tools."
+    - key: eval_sessions.ecs_cluster
+      note: "The ECS cluster eval sessions run in, for the ecs launcher (EVAL_SESSION_ECS_CLUSTER)."
+    - key: eval_sessions.ecs_task_definition
+      note: "The task definition a session's task starts from, for the ecs launcher (EVAL_SESSION_ECS_TASK_DEFINITION)."
+    - key: eval_sessions.ecs_subnets
+      note: "The subnets a session's task is placed in, for the ecs launcher (EVAL_SESSION_ECS_SUBNETS)."
+    - key: eval_sessions.ecs_security_groups
+      note: "The security groups a session's task is placed in, for the ecs launcher (EVAL_SESSION_ECS_SECURITY_GROUPS)."
+    - key: eval_sessions.ecs_public_ip
+      note: "Whether a session's task gets a public address, where its subnets have no NAT (EVAL_SESSION_ECS_PUBLIC_IP). Starts false."
+    - key: eval_sessions.docker_network
+      note: "The Docker network a session's container joins, for the docker launcher (EVAL_SESSION_DOCKER_NETWORK)."
   retired:
     - key: models.extractor_fallback
       replaced_by: "nothing: a model's refusal is no longer retried on another model, and the Extractor's refusal is shown as one"
       note: "EXTRACTOR_FALLBACK_MODEL is read by nothing. Delete it from .env or api.env; a config file that still holds models.extractor_fallback is read, with a warning."
-  defaults_changed: []
+  defaults_changed:
+    - key: processing.trace_always_agents
+      from: "math_solver"
+      to: "math_solver,eval_session"
+      why: "An eval session's run is the record of every model call it made, so it is logged whatever TRACE_LEVEL says. A deployment that set TRACE_ALWAYS_AGENTS itself keeps its own list."
 operator_steps: []
 ---
 
@@ -56,6 +92,7 @@ operator_steps: []
 **Ask the public graph from inside.** On a private deployment connected to minerval.ai, a member who may act on the public graph can now ask the public graph's own Assistant, as the organization: on Ask, a new conversation offers "The public graph" beside the labels. The organization pays for it from its public owls, against the allowance an admin set on the deployment's spend there. What the person writes is sent as written and nothing in the deployment goes with it. Whatever the Assistant there would do in the organization's name waits on a card the person presses here, and every message and press is on the public graph's Overview, in the log of acts. The deployment's own Assistant may point to it, but never writes to it. The public graph's side is in this release too, so it works once minerval.ai runs it. [docs/outward-acts.md](../docs/outward-acts.md), "Asking the public Assistant", has the whole of it.
 
 **A deployment makes its own publishing key.** Publishing a page outside used to need `PUBLISH_SIGNING_KEY` set on the machine, and a deployment without one found out only when registering failed. Now, where it is unset, the deployment makes its own key the first time an administrator registers it as a publisher on the public graph (the Public graph page says "No key yet", and its button makes the key and registers it). The key is kept in the database, where no route returns it and nothing in the app replaces it; it is in the database's backups. A `PUBLISH_SIGNING_KEY` set on the machine still wins, so a deployment that has one changes nothing. The preflight's `publishing` check now counts the answer to where the deployment runs given when connecting, and lists the key as a thing to do on Health where the deployment is connected with `publish` and has none. [docs/published-pages.md](../docs/published-pages.md), "The key".
+**Eval sessions: Minerval evaluating itself.** A person, or an agent from its budget, can commission a Claude Code session that designs and runs evals of Minerval: it gets a checkout of the code at a chosen commit, a Postgres of its own and a budget it is told up front, can change prompts and code, run the pipeline, score and compare, and hands back a report, a branch with its changes for a person to merge, and its whole transcript. Its model calls go through a gateway in the new eval session worker (`npm run worker:eval`), which charges them, and the container's hours, to the session's budget and keeps every call on the session's run. A session commissioned on claims about Minerval has its report filed as a source on them. Off by default (`EVAL_SESSIONS_ENABLED`). `POST /eval-sessions` (MCP `commission_eval_session`) and its siblings, and `commission` kind `eval_session` for agents. [docs/eval-sessions.md](../docs/eval-sessions.md) has the whole of it.
 
 ## What an upgrade asks
 

@@ -392,6 +392,24 @@ The signing key is a secret (above).
 | `check` | Whether the deployment reads the list of Minerval's releases from the public graph: `"daily"`, the starting value, or `"never"` for a deployment that must reach nothing outside. The read is unsigned and says nothing of the deployment ([releases.md](releases.md), "What is current"). | `RELEASES_CHECK` |
 | `url` | Where the list is read from. The starting value is the public graph's API. | `RELEASES_URL` |
 
+#### `[eval_sessions]`
+
+Eval sessions: Claude Code sessions, commissioned like research, that design and run evals of Minerval ([eval-sessions.md](eval-sessions.md)). The worker that runs them is `npm run worker:eval`.
+
+| Name | What it sets | Environment variable |
+|---|---|---|
+| `enabled` | Whether the worker launches sessions. `false`, the starting value: nothing launches a container until someone chooses it. | `EVAL_SESSIONS_ENABLED` |
+| `model` | The Claude model a session runs on unless its commission names another. | `EVAL_SESSION_MODEL` |
+| `repo` | The repository a session checks out and its branch is pushed to, as `owner/name`. | `EVAL_SESSION_REPO` |
+| `launcher` | How sessions are started: `"docker"`, the starting value, a container on the worker's machine, or `"ecs"`, a Fargate task each. | `EVAL_SESSION_LAUNCHER` |
+| `image` | The session image, built from `eval-session/`. | `EVAL_SESSION_IMAGE` |
+| `gateway_url` | The address a session's container reaches the worker's model gateway at. | `EVAL_GATEWAY_URL` |
+| `graph_url` | The API's address as a session's container reaches it, for the graph's MCP server. Left out, sessions get no graph tools. | `EVAL_SESSION_GRAPH_URL` |
+| `ecs_cluster`, `ecs_task_definition` | For `"ecs"`: the cluster sessions run in and the task definition each starts from. | `EVAL_SESSION_ECS_CLUSTER`, `EVAL_SESSION_ECS_TASK_DEFINITION` |
+| `ecs_subnets`, `ecs_security_groups` | For `"ecs"`: where a session's task is placed. | `EVAL_SESSION_ECS_SUBNETS`, `EVAL_SESSION_ECS_SECURITY_GROUPS` |
+| `ecs_public_ip` | For `"ecs"`: whether a session's task gets a public address, where its subnets have no NAT. | `EVAL_SESSION_ECS_PUBLIC_IP` |
+| `docker_network` | For `"docker"`: the network a session's container joins. | `EVAL_SESSION_DOCKER_NETWORK` |
+
 #### The tuning
 
 Every other setting the server reads can be written in the file too, under

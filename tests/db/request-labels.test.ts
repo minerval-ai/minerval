@@ -1718,6 +1718,14 @@ describe("every route that writes, driven against a private target", () => {
       );
       return () => as(both, { method: "PATCH", url: `/findings/${f!.id}`, payload: { status: "withdrawn", note: "Superseded." } });
     },
+    "POST /eval-sessions/:id/cancel": async () => {
+      const [session] = await rawQuery<{ id: string }>(
+        `INSERT INTO eval_sessions (requested_by, requested_by_user, brief, commit_ref, model, ceiling_micro_usd, status, sensitivity_label)
+         VALUES ('person', $1, 'An eval session at a, still running.', 'main', 'claude-opus-5-5', 1000000, 'running', $2) RETURNING id`,
+        [both.id, A]
+      );
+      return () => post(both, `/eval-sessions/${session!.id}/cancel`, { reason: "Not now." });
+    },
     "POST /admin/attempts/:id/cancel": async () => {
       const { attemptId } = await prizeClaimAtA();
       return () => post(both, `/admin/attempts/${attemptId}/cancel`);
@@ -1804,6 +1812,9 @@ describe("every route that writes, driven against a private target", () => {
         parts: { conclusion_claim_id: claimAt[A] },
         label: A,
       }),
+    // Refused where eval sessions are off, as here, after its label was decided.
+    "POST /eval-sessions": async () => () =>
+      post(both, "/eval-sessions", { brief: "Measure how the Matcher does on the lableak cluster, and why it misses.", budget_owls: 1, label: A }),
     "POST /sources": async () => () =>
       post(both, "/sources", { url: `https://example.org/request-labels/sweep/${randomUUID()}`, content: "Text.", label: A }),
     "POST /contributions": async () => () =>
@@ -1887,6 +1898,7 @@ describe("every route that writes, driven against a private target", () => {
     "DELETE /connections/:connection_id/credential",
     "POST /file-sets/:file_set_id/close",
     "PATCH /file-sets/:file_set_id",
+    "POST /eval-sessions/:id/cancel",
   ];
 
   it("has a request here for every rule that takes its label from a row or from the person", () => {

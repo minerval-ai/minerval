@@ -7,7 +7,7 @@
     "build": "tsc",
     "synth": "cdk synth",
     "deploy": "cdk deploy --all --require-approval never",
-    "test": "tsx test/lean-checker-stack.test.ts"
+    "test": "tsx test/lean-checker-stack.test.ts && tsx test/eval-session-stack.test.ts"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.277.0",
