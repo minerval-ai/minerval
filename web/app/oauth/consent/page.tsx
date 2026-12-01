@@ -10,6 +10,8 @@ import { approveConsentAction, denyConsentAction } from "./actions";
 import { PageHead } from "../../../components/PageHead";
 import { listMyOrganizations } from "../../../lib/organizations-api";
 import { membersOnly } from "../../../lib/members";
+import { fetchMyLabels, type MyLabels } from "../../../lib/admin-api";
+import { LabelChoice } from "../../../components/admin/LabelChoice";
 
 export const metadata: Metadata = { title: "Authorize access · Minerval" };
 export const dynamic = "force-dynamic";
@@ -47,6 +49,14 @@ export default async function ConsentPage({
       </Shell>
     );
   }
+
+  // On a members-only deployment that holds more than one label, the person
+  // approving names the label the client's tokens work at: the client is an
+  // agent, and an agent holding a token never chooses one, so the API refuses
+  // an approval without it (routes/oauth.ts).
+  const labels: MyLabels | null = membersOnly()
+    ? await fetchMyLabels(session!.externalId!).catch(() => null)
+    : null;
 
   const actable = membersOnly()
     ? []
@@ -92,12 +102,35 @@ export default async function ConsentPage({
           That request had already expired; ask the client to reconnect.
         </p>
       )}
+      {error === "label" && (
+        <p className="signin-note">
+          Choose a label you may work at for the application&apos;s access.
+        </p>
+      )}
+      {error === "forbidden" && (
+        <p className="signin-note">
+          You may not connect an application that way. Approve it to act as
+          you, or ask an administrator.
+        </p>
+      )}
       {error === "failed" && (
         <p className="signin-note">Approval failed; try again.</p>
+      )}
+      {labels?.must_choose && labels.labels.length === 0 && (
+        <p className="signin-note">
+          You read no label that work is done at, so there is nothing to
+          connect an application to. Ask an administrator for a grant.
+        </p>
       )}
       <div className="signin-options">
         <form action={approveConsentAction}>
           <input type="hidden" name="request_id" value={requestId} />
+          {labels && (
+            <LabelChoice
+              mine={labels}
+              what="The application works at this label alone: it reads what the label reads, files what it adds there, and can act only on things that carry it. It cannot change the label."
+            />
+          )}
           {actable.length > 0 && (
             // An organization the person may act for: the client then acts as
             // it, under their permissions there (docs/organizations.md,

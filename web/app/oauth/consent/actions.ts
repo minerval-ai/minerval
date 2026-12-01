@@ -2,11 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { auth } from "../../../auth";
-import {
-  approveOAuthRequest,
-  denyOAuthRequest,
-  AccountApiError,
-} from "../../../lib/account-api";
+import { approveOAuthRequest, denyOAuthRequest } from "../../../lib/account-api";
+import { consentError } from "./consent-error";
 
 // The consenting identity always comes from the server session, never the
 // form — same rule as API-key minting. The redirect target comes back from
@@ -20,11 +17,13 @@ export async function approveConsentAction(formData: FormData): Promise<void> {
   let redirectTo: string;
   try {
     const actingFor = String(formData.get("acting_for") ?? "").trim() || undefined;
-    redirectTo = await approveOAuthRequest(session.externalId, requestId, actingFor);
+    // The label the client's tokens work at, on a members-only deployment
+    // that holds more than one (the page asks only there).
+    const label = String(formData.get("label") ?? "").trim() || undefined;
+    redirectTo = await approveOAuthRequest(session.externalId, requestId, { actingFor, label });
   } catch (err) {
-    const gone = err instanceof AccountApiError && err.status === 410;
     redirect(
-      `/oauth/consent?request_id=${encodeURIComponent(requestId)}&error=${gone ? "gone" : "failed"}`
+      `/oauth/consent?request_id=${encodeURIComponent(requestId)}&error=${consentError(err)}`
     );
   }
   redirect(redirectTo);

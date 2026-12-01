@@ -52,6 +52,8 @@ operator_steps: []
 
 **Artifacts are proposed like every other node.** A list or a safety case proposed from outside used to be minted at once, with no review, and the charge for its first pass was never settled. Now `POST /claims/propose-artifact` (MCP `propose_artifact`) replaces `POST /claims/propose-list` and `POST /claims/propose-case` (`propose_list`, `propose_safety_case`), which are gone. The proposal is reviewed by the Contribution Reviewer, the Matcher decides whether the graph already holds an artifact with the same specification, and its first pass is paid and settled as a proposed claim's is. The parts of a list's or a case's structure are optional on a proposal, and the artifact's Steward writes out what the proposer leaves out. A mandate's Grantmaker can now plan an artifact as it plans a claim. A caller of the two old tools moves to `propose_artifact` with `subtype` `list` or `safety_case`. [docs/artifacts.md](../docs/artifacts.md) has the whole of it.
 
+**Connecting Claude.ai or another hosted client to a private deployment works again.** On a members-only deployment that holds material at more than one label, approving a connector on the consent page always failed with "Approval failed; try again.": the API wants the label the connector's tokens work at, and the page never asked. It now asks, and a refusal says what was wrong. [docs/mcp.md](../docs/mcp.md), "Connecting from Claude.ai / Cowork".
+
 ## What an upgrade asks
 
 Nothing beyond the upgrade's own commands. Models set in `.env` stay fixed there; take one out of `.env` to choose it in the app instead.
