@@ -59,10 +59,10 @@ export function getSpendToolDefinitions(): Tool[] {
         properties: {
           kind: {
             type: "string",
-            enum: ["pass", "research", "eval_session"],
+            enum: loadConfig().evalSessionsEnabled ? ["pass", "research", "eval_session"] : ["pass", "research"],
             description:
-              "pass: a Steward pass on a node. research: a Researcher run, its report returned to you. " +
-              "eval_session: a Claude Code session that evaluates Minerval itself, where this deployment runs them.",
+              "pass: a Steward pass on a node. research: a Researcher run, its report returned to you." +
+              (loadConfig().evalSessionsEnabled ? " eval_session: an instrument that evaluates Minerval." : ""),
           },
           target: { type: "string", description: "For a pass: the node's id." },
           budget_owls: {
@@ -220,12 +220,13 @@ function workSoon(grantId: string): void {
 export function evalSessionSentence(): string {
   if (!loadConfig().evalSessionsEnabled) return "";
   return (
-    "kind eval_session: a Claude Code session, in a container of its own, that evaluates Minerval itself: it " +
-    "can design an eval nobody has written, change prompts and code, run the pipeline on a copy, score the " +
-    "output and compare. It is for questions about how well Minerval works, never about the world. It runs " +
-    "for hours and never waits with you: its report comes to this node's inbox, or the mandate's, and its " +
-    "code changes go to a branch a person reviews and merges. Its budget pays its model calls and its " +
-    "container's hours, so give it tens of owls at least. "
+    "kind eval_session: an instrument for evaluating Minerval. It is a Claude Code session in a container of " +
+    "its own, with Minerval's code at a commit, a database of its own and the graph to read: it designs and " +
+    "runs evals, including ones nobody has written, scoring Minerval's output and comparing what changes when " +
+    "its prompts or code do. Research on anything else is the Researcher's (kind research). A session runs " +
+    "for hours and never waits with you: its report comes to this node's inbox, or the mandate's, and is filed " +
+    "as a source on the node it serves, and the evals it built are kept as a branch a person reviews. Its " +
+    "budget pays its model calls and its container's hours, so give it tens of owls at least. "
   );
 }
 

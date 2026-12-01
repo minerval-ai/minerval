@@ -1,14 +1,19 @@
 # Eval sessions: Minerval evaluating itself
 
-An eval session is a Claude Code session, launched by Minerval, that
-designs and runs evals of Minerval: it can write an eval nobody has written
-yet, change prompts and code, run the pipeline on a copy, score the output
-and compare. The `corpus:*` suites (`scripts/corpus/`) are a library it may
-use, not the list of what can be measured. It was built for #1183.
+An eval session is an instrument for evaluating Minerval: a Claude Code
+session, launched by Minerval, that designs and runs evals of it. It can
+write an eval nobody has written yet, run the pipeline on a copy, score the
+output, and compare what changes when prompts or code do. The `corpus:*`
+suites (`scripts/corpus/`) are a library it may use, not the list of what
+can be measured. Its work is shown in code: the evals it built and ran are
+kept as a branch, and many of them belong in the codebase. It was built for
+#1183.
 
-It is an instrument, commissioned like the Researcher: funded, briefed,
-working to a budget it can see, owning nothing and reporting back. Anyone
-who runs a deployment can switch it on.
+It is an instrument in the constitution's sense (Part VIII,
+"Instruments"), like the Researcher: funded, briefed, working to a budget
+it can see, owning nothing, deciding nothing about what the graph says, and
+reporting back. Research on anything other than Minerval is the
+Researcher's. Anyone who runs a deployment can switch it on.
 
 ## What it is made of
 
@@ -49,8 +54,9 @@ An agent commissions one from its own budget with `commission` kind
 `eval_session`, where the deployment runs them: a Grantmaker for its
 mandate, a Steward for its node. The report goes to the node's inbox or
 the mandate's, and is filed as a source on the node the Steward serves.
-Sessions are for questions about how well Minerval works, never about the
-world, and the commission tool says so.
+The commission tool offers the kind only where the deployment runs
+sessions, and says it is for evaluating Minerval, research on anything else
+being the Researcher's.
 
 `GET /eval-sessions` lists a person's sessions, `GET /eval-sessions/:id`
 shows one (status, spend, report, branch), `GET /eval-sessions/:id/report`
@@ -71,7 +77,7 @@ The session is a row on the ledger, kind `eval_session`, group
 2. The container is given three things in its environment: the gateway's
    address, the session's id and its token. It holds no production
    credential. The runner (`eval-session/runner.mjs`) asks the gateway for
-   the session (brief, commit, budget, the claims, the graph's MCP server),
+   the session (brief, commit, budget, the claims, where its graph tools are),
    fetches the checkout through the gateway (which uses the worker's GitHub
    credential), starts its own Postgres, and runs Claude Code on the brief
    through the Agent SDK with permissions bypassed: no person is watching,
@@ -163,13 +169,19 @@ ordinary machinery then judges whether the eval is any good, whether the
 result counts, and where it is still disputed. A session that ended without
 a report files nothing.
 
-Where `EVAL_SESSION_GRAPH_URL` is set, the session also gets the graph's MCP
-server, through a key minted for whoever commissioned it (for a mandate's
-session, its funder) at the session's label and revoked when the session
-closes. It can read claims, propose claims and submit sources about
-Minerval. The key acts as that person: the session is told not to use the
-tools that run models on the graph's side or fund work, which would be
-charged to the person outside its budget.
+## The graph
+
+A session reads the graph as an instrument does: as an agent, in its own
+run. The gateway serves it an MCP server at `/mcp`, which the runner gives
+Claude Code with the session's token, offering the Researcher's read tools
+(`src/services/eval-graph-tools.ts`): the graph's nodes, assessments,
+decompositions, sources and requests, read-only SQL over the public views,
+and `raise_issue`. Every call runs inside the session's run, at its label,
+and is recorded as a step of that run; what a call costs (read-only SQL's
+database time) is charged to the session's budget. Nothing acts as a
+person, and the session writes nothing to the graph directly: its report is
+what reaches the graph, filed as a source as above. Who commissioned it
+makes no difference to what it can read.
 
 ## Setting it up
 
@@ -182,7 +194,7 @@ charged to the person outside its budget.
    (`http://host.docker.internal:8790` when the worker runs on the host),
    and `EVAL_SESSION_DOCKER_NETWORK` the network the containers join.
 4. AWS (`EVAL_SESSION_LAUNCHER=ecs`): `cdk deploy -c evalSessions=true -c
-   evalSessionsEnabled=true -c evalGraphUrl=https://...` deploys the worker
+   evalSessionsEnabled=true -c evalPublicApiBaseUrl=https://...` deploys the worker
    with a private name for the gateway and the session's task definition,
    and sets the `EVAL_SESSION_ECS_*` settings for it.
 

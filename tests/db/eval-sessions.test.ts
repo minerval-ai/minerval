@@ -133,8 +133,16 @@ describe("eval sessions", () => {
     if (!res.ok) return;
 
     let told: Record<string, unknown> | null = null;
+    let read = "";
     const launcher = fakeLauncher(async (spec, url) => {
       told = (await (await fetch(`${url}/session`, { headers: auth(spec) })).json()) as Record<string, unknown>;
+      // The graph, read through the session's own tools.
+      const mcp = await fetch(`${url}/mcp`, {
+        method: "POST",
+        headers: { ...auth(spec), accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_claim", arguments: { claim_id: claim } } }),
+      });
+      read = ((await mcp.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
       // Long enough for the watch to charge some hours.
       await new Promise((r) => setTimeout(r, 120));
       await fetch(`${url}/session/result`, {
@@ -149,7 +157,8 @@ describe("eval sessions", () => {
     });
     const out = await processNextEvalAction(gateway, { launcher, watchMs: 50 });
     expect(out).toMatchObject({ status: "processed", sessionId: res.sessionId, sessionStatus: "completed" });
-    expect(told).toMatchObject({ session_id: res.sessionId, brief: BRIEF, claims: [{ id: claim }] });
+    expect(told).toMatchObject({ session_id: res.sessionId, brief: BRIEF, claims: [{ id: claim }], graph: { mcp_path: "/mcp" } });
+    expect(read).toContain("the matcher joins paraphrases");
 
     const session = (await getEvalSession(res.sessionId))!;
     expect(session.report).toMatchObject({ outcome: expect.stringContaining("82%") });
@@ -169,6 +178,13 @@ describe("eval sessions", () => {
     );
     expect(Number(usage!.n)).toBeGreaterThan(0);
     expect(usage!.run_id).toBe(session.run_id);
+
+    // The graph read is a step of the session's run.
+    const steps = await rawQuery<{ kind: string; content: { results?: { name: string }[] } }>(
+      `SELECT kind, content FROM agent_steps WHERE run_id = $1 AND kind = 'tool_results'`,
+      [session.run_id]
+    );
+    expect(steps.map((s) => s.content.results?.[0]?.name)).toEqual(["get_claim"]);
 
     // Filed as a source on the claim, with a word in the claim's inbox.
     expect(session.source_ids).toHaveLength(1);

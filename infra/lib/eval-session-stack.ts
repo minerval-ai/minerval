@@ -43,8 +43,8 @@ export interface EvalSessionStackProps extends cdk.StackProps {
   githubAppPrivateKeySecret: secretsmanager.ISecret;
   /** "true" to run sessions; anything else keeps the worker idle. */
   enabled?: string;
-  /** The API's address as a session's task reaches it, for the graph's MCP server. */
-  graphUrl?: string;
+  /** The API's public address: a session's report is filed as a source at an address under it. */
+  publicApiBaseUrl?: string;
 }
 
 /** The port the gateway listens on (EVAL_GATEWAY_PORT's default). */
@@ -145,8 +145,7 @@ export class EvalSessionStack extends cdk.Stack {
         EVAL_SESSION_ECS_SECURITY_GROUPS: this.sessionSg.securityGroupId,
         // The VPC has no NAT: a session reaches the registries through the internet gateway.
         EVAL_SESSION_ECS_PUBLIC_IP: "true",
-        ...(props.graphUrl ? { EVAL_SESSION_GRAPH_URL: props.graphUrl } : {}),
-        PUBLIC_API_BASE_URL: props.graphUrl ?? "",
+        PUBLIC_API_BASE_URL: props.publicApiBaseUrl ?? "",
         GITHUB_APP_ID: "4911585",
         GITHUB_APP_INSTALLATION_ID: "160924398",
       },

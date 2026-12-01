@@ -341,7 +341,7 @@ with `withdraw_from_mandate`, again only on your user's go-ahead.
 
 **Evaluating Minerval itself.** Where a deployment runs them (they are off
 unless its operator switches them on), `commission_eval_session` pays for a
-Claude Code session that evaluates Minerval rather than the world: it gets a
+Claude Code session, an instrument for evaluating Minerval: it gets a
 checkout of the code at a commit, a database of its own and the budget your
 user sets, can design an eval nobody has written, change prompts and code,
 run the pipeline, score and compare, and hands back a report (outcome
@@ -355,8 +355,9 @@ and why, not the result wanted. Name in `claim_ids` the claims about
 Minerval the eval bears on (say, "On the lableak cluster the Matcher joins
 paraphrases to their existing claim at least 90% of the time"): the report
 is filed as a source on each, and the graph judges what it shows as it
-would any source. Its graph tools act as your user, so it is told not to
-use the ones that spend.
+would any source. It reads the graph as an instrument, in its own run and
+on its own budget, and writes nothing to it but its report. It is for
+evaluating Minerval; research on anything else is the Researcher's.
 
 ## Steering sources when you have opinions
 

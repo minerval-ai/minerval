@@ -280,7 +280,6 @@ cap_text_analysis_owls = 0.1
 # launcher = "docker"
 # image = "minerval-eval-session:latest"
 # gateway_url = "http://host.docker.internal:8790"
-# graph_url = "http://api:3000"
 # ecs_cluster = "minerval-eval"
 # ecs_task_definition = "minerval-eval-session"
 # ecs_subnets = ["subnet-0123"]
