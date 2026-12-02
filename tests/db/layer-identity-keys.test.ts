@@ -64,6 +64,7 @@ const KEPT: Record<string, string> = {
   uq_published_page_packages_hash: OWN_PARENT,
   uq_published_page_packages_sequence: OWN_PARENT,
   uq_published_pages_release_node: OWN_PARENT,
+  uq_published_pages_release_ref: OWN_PARENT,
   uq_publishers_live_key: "A publisher's signing key, recorded on the public graph, which has one label.",
   uq_redaction_policies_version: "A boundary's policy has two rows by design, one for each side, told apart by `side` in the key and each written at its side's label (redaction-policy.ts).",
   uq_report_sendings_report: PINNED,

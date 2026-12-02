@@ -60,10 +60,12 @@ export function PublisherRecordSection({ record }: { record: PublisherRecord }) 
         <ul className="record-list" style={{ fontFamily: "var(--sans)", fontSize: ".84rem" }}>
           {record.published_pages.map((p) => (
             <li key={p.published_page_id} style={{ marginBottom: ".7rem" }}>
-              <Link href={p.on_the_node.on_the_nodes_page ? `/claims/${p.node_id}?published=${p.published_page_id}` : `/claims/${p.node_id}`}>{p.node ?? "A node"}</Link>
+              <Link href={`/published/${p.published_page_id}`}>{p.wording ?? p.node ?? "A node whose wording is held"}</Link>
               <br />
               <span className="held-mark" aria-hidden /> {stateWords(p)}. {releaseWords(p)}{" "}
-              {p.on_the_node.review === "admitted"
+              {p.on_the_node.review === "not submitted"
+                ? "The public graph does not hold this node, so the page is submitted to none."
+                : p.on_the_node.review === "admitted"
                 ? p.on_the_node.on_the_nodes_page
                   ? "On the claim's page."
                   : p.on_the_node.taken_off_by_the_nodes_steward

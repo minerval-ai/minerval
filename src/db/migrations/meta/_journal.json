@@ -1485,6 +1485,13 @@
       "when": 1796154849342,
       "tag": "0211_deployment_made_signing_key",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1796158691575,
+      "tag": "0212_published_pages_of_own_nodes",
+      "breakpoints": true
     }
   ]
 }

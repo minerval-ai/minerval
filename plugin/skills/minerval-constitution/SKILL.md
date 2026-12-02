@@ -84,7 +84,7 @@ in general. For a specific question, go to the section:
 | Why a node can carry more than one judgment, one at each label | §29 |
 | Mandates and funding inside a private graph | §30 |
 | What goes from a label to readers who do not read it: the gate, the Redactor and a person at it, redaction, holds, release | §31 |
-| How the public graph weighs a page a private graph published | §32 |
+| A page a private graph published: its publisher's own on the public graph, and how the public graph weighs it where it is submitted to a node | §32 |
 
 ## Principles that carry over to your own work
 

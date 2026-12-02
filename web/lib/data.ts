@@ -2,7 +2,7 @@ import { cache } from "react";
 import {
   apiConfigured, fetchArgumentPage, fetchAttempt, fetchClaimCard, fetchClaimDetail, fetchClaimEvents, fetchClaimTree,
   fetchFeatures, fetchList, fetchOpenPrizes, fetchRequest, fetchRequestsPage, fetchSearch, fetchSourcePage,
-  fetchTag, fetchTags, fetchPublishedPage, fetchPublishedPages,
+  fetchTag, fetchTags, fetchPublishedPage, fetchPublishedPages, fetchPublishedIndex,
 } from "./api";
 import type { PublishedPageSummary, PublishedPageView } from "./published";
 import { claimWithoutOffFeatures, listWithoutOffFeatures } from "./features";
@@ -407,6 +407,16 @@ export async function loadPublishedPages(nodeId: string): Promise<PublishedPageS
     return await fetchPublishedPages(nodeId);
   } catch {
     return [];
+  }
+}
+
+// The index of published pages, or null where it cannot be read.
+export async function loadPublishedIndex(opts: Parameters<typeof fetchPublishedIndex>[0] = {}): Promise<PublishedPageSummary[] | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchPublishedIndex(opts);
+  } catch {
+    return null;
   }
 }
 

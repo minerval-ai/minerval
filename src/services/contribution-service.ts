@@ -835,8 +835,10 @@ export async function withAnsweredRequest(input: {
  * (docs/outward-acts.md, "What the public says back"): a challenge to the
  * page, or a proposal about what the node rests on that only the graph
  * which published the page can answer. The page must be one this graph
- * holds for that node. Nothing else about the contribution changes: it is
- * reviewed as any contribution on the node is.
+ * holds for that node. A page of a node this graph does not hold has no
+ * node here, so a challenge through it is made on the page alone, with no
+ * node. Nothing else about the contribution changes: it is reviewed as any
+ * contribution is.
  */
 export async function checkAboutPublishedPage(
   claimId: string | null,
@@ -844,11 +846,17 @@ export async function checkAboutPublishedPage(
 ): Promise<{ ok: true; publishedPageId: string | null } | { ok: false; message: string }> {
   const id = aboutPublishedPageId?.trim() || null;
   if (!id) return { ok: true, publishedPageId: null };
-  if (!claimId) {
-    return { ok: false, message: "about_published_page_id goes with claim_id: a published page is a page of one node, and the contribution is made on that node." };
+  const [page] = await rawQuery<{ node_id: string | null }>(`SELECT node_id FROM published_pages WHERE id = $1`, [id]);
+  if (!page) return { ok: false, message: "This graph holds no published page with that id. list_published_pages lists them." };
+  // A page of a node this graph does not hold has no node here: a challenge through it is made on the page alone.
+  if (!page.node_id) {
+    return claimId
+      ? { ok: false, message: "That published page is of a node this graph does not hold. A challenge through it is made without claim_id." }
+      : { ok: true, publishedPageId: id };
   }
-  const [page] = await rawQuery<{ node_id: string }>(`SELECT node_id FROM published_pages WHERE id = $1`, [id]);
-  if (!page) return { ok: false, message: "This graph holds no published page with that id. list_published_pages with the node's id gives the pages published on it." };
+  if (!claimId) {
+    return { ok: false, message: `That published page is a page of node ${page.node_id} here. A contribution made through it is made on that node: give it as claim_id.` };
+  }
   if (page.node_id !== claimId) {
     return { ok: false, message: "That published page is a page of another node. A contribution made through a page is made on the page's own node." };
   }

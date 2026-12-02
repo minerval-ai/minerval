@@ -83,7 +83,11 @@ see, so it has to reach the Steward that can answer.
 names the page (`about_published_page_id` on `POST /contributions` and
 `submit_contribution`), from any account, reviewed by the Contribution
 Reviewer like any other. The second tab of the node's page offers
-"Challenge this page, or propose through it".
+"Challenge this page, or propose through it". A page of a node the public
+graph does not hold has no node there, so a challenge through it is made on
+the page alone, with no `claim_id`, and challenge is the one type it takes;
+the page's own page (`/published/:id`) offers "Challenge this page". It
+travels in `feed_contributions` like any other, with no node.
 
 **Coming in.** The contribution arrives with the mirror
 (`feed_contributions`). `takeInPublicContributions`

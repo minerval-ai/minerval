@@ -22,7 +22,7 @@
  * SHA-256 and Ed25519:
  *
  *   hash of a package = hex SHA-256 of
- *       its format ("minerval-published-page/2") + "\n" + canonical JSON
+ *       its format ("minerval-published-page/3") + "\n" + canonical JSON
  *       of the package without its `hash` and `signature`
  *     canonical JSON: object keys sorted, no whitespace, scalars as
  *     JSON.stringify writes them (the run log's form, services/run-log.ts)
@@ -31,7 +31,18 @@
  *   the page's tree   = services/page-fingerprint.ts, repeated below
  */
 
-export const PUBLISHED_PAGE_FORMAT = "minerval-published-page/2";
+export const PUBLISHED_PAGE_FORMAT = "minerval-published-page/3";
+
+/**
+ * The format before it. A package in it names its node by the node's id on
+ * the public graph alone, so it could only be a page of a node the public
+ * graph held. The current format adds `node.ref`, the publisher's own
+ * reference for the node, and lets `node.public_id` be null: a page of a
+ * node held only in the publisher's graph is published as that graph's own,
+ * on its publisher's record (docs/published-pages.md). A package signed in
+ * /2 stays in /2 and is checked as it was signed.
+ */
+export const PUBLISHED_PAGE_FORMAT_2 = "minerval-published-page/2";
 
 /**
  * The format before it (docs/releasing-a-page.md, "Old names in the code").
@@ -47,7 +58,7 @@ export const PUBLISHED_PAGE_FORMAT = "minerval-published-page/2";
 export const PUBLISHED_PAGE_FORMAT_1 = "minerval-published-page/1";
 
 /** The formats this check reads. */
-export const PUBLISHED_PAGE_FORMATS: readonly string[] = [PUBLISHED_PAGE_FORMAT, PUBLISHED_PAGE_FORMAT_1];
+export const PUBLISHED_PAGE_FORMATS: readonly string[] = [PUBLISHED_PAGE_FORMAT, PUBLISHED_PAGE_FORMAT_2, PUBLISHED_PAGE_FORMAT_1];
 
 /**
  * The constructions a page's fingerprint is made under
@@ -180,8 +191,20 @@ export interface PublishedPagePackage {
     ended: null | { at: string; because: string };
   };
   node: {
-    /** The node's id on the public graph. */
-    public_id: string;
+    /**
+     * The node's id on the public graph, or null where the public graph does
+     * not hold the node. A page that names no public node is published as
+     * its publisher's own and is submitted to no node. Always a string in a
+     * package signed before the current format.
+     */
+    public_id: string | null;
+    /**
+     * The publisher's own reference for the node: the same for every package
+     * of the node under the key, and nothing from which the publishing
+     * graph's own id for the node can be read. Present in the current
+     * format, absent from the formats before it.
+     */
+    ref?: string;
     covered_from: string;
     first_assessed_at: string | null;
     release_began: "before the node was first assessed" | "after the node was first assessed";
@@ -414,7 +437,13 @@ function malformed(p: PublishedPagePackage): string | null {
   if (s.send !== "by_a_person_each_time" && s.send !== "as_released") return "it does not say how its packages are sent";
   if (s.ended !== null && (!s.ended || !isDate(s.ended.at) || typeof s.ended.because !== "string")) return "its ending has no date or no reason";
   const n = p.node;
-  if (!n || typeof n.public_id !== "string" || !isDate(n.covered_from)) return "it does not name the node or say when the release came to cover it";
+  if (!n || !isDate(n.covered_from)) return "it does not name the node or say when the release came to cover it";
+  if (p.format === PUBLISHED_PAGE_FORMAT) {
+    if (typeof n.ref !== "string" || !HEX64.test(n.ref)) return "it does not give its publisher's reference for the node";
+    if (n.public_id !== null && (typeof n.public_id !== "string" || !UUID.test(n.public_id))) return "the node's id on the public graph is neither an id nor null";
+  } else if (typeof n.public_id !== "string") {
+    return "it does not name the node or say when the release came to cover it";
+  }
   if (n.first_assessed_at !== null && !isDate(n.first_assessed_at)) return "the date the node was first assessed is not a date";
   if (!Number.isSafeInteger(p.sequence) || p.sequence < 1) return "it has no sequence number";
   if (p.sequence === 1 ? p.previous_hash !== null : typeof p.previous_hash !== "string" || !HEX64.test(p.previous_hash)) {

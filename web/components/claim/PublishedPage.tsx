@@ -501,16 +501,22 @@ function keepsCurrentWords(k: PublishedPageView["keeps_public_versions_current"]
  * publishing graph has said it received it, and whether a version made
  * since is published or held.
  */
-export function PublishedSaidBack({ view, claimId }: { view: PublishedPageView; claimId: string }) {
+export function PublishedSaidBack({ view, claimId }: { view: PublishedPageView; claimId: string | null }) {
   const said = view.said_back ?? [];
   return (
     <section className="section" id="said-back">
       <h2>What readers have said back</h2>
       <p className="section-note">
-        Anyone may challenge this page, or propose to the claim through it. A contribution made that way is reviewed here like any other. Once
-        admitted, {view.publisher.name}&rsquo;s graph takes it from this graph&rsquo;s public record and gives it, as written, to the agent that
-        wrote the page. Below is each one with what that graph has said became of it. A contribution with no reassessment paid for there stands unanswered.{" "}
-        <Link href={`/claims/${claimId}?contribute=challenge&through=${view.published_page_id}#contribute`}>Challenge this page, or propose through it</Link>.
+        {claimId ? "Anyone may challenge this page, or propose to the claim through it." : "Anyone may challenge this page."} A contribution made that way
+        is reviewed here like any other. Once admitted, {view.publisher.name}&rsquo;s graph takes it from this graph&rsquo;s public record and gives it,
+        as written, to the agent that wrote the page. Below is each one with what that graph has said became of it. A contribution with no
+        reassessment paid for there stands unanswered.{" "}
+        {claimId ? (
+          <Link href={`/claims/${claimId}?contribute=challenge&through=${view.published_page_id}#contribute`}>Challenge this page, or propose through it</Link>
+        ) : (
+          <a href="#challenge">Challenge this page</a>
+        )}
+        .
       </p>
       {said.length === 0 ? (
         <p className="section-note">Nothing has been contributed through this page yet.</p>
