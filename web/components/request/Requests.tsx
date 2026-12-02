@@ -6,6 +6,7 @@ import { PageHead } from "@/components/PageHead";
 import { ImportanceTicks, Standing } from "@/components/findings/FindingParts";
 import {
   askHeadline,
+  askTitle,
   fundingWords,
   hasRequestFilters,
   headlineShortened,
@@ -180,11 +181,7 @@ export function RequestListItem({
     <article className="fnd-item" id={r.id}>
       <ImportanceRail r={r} />
       <div className="fnd-body">
-        <h2 className={`fnd-headline ${styles.headline}`}>
-          <Link href={`/requests/${r.id}`} className="plain">
-            {askHeadline(r.ask)}
-          </Link>
-        </h2>
+        <IndexHeadline r={r} />
         <BearsOnLine r={r} cards={cards} />
         {r.who_could && (
           <p className={styles.who}>
@@ -571,18 +568,41 @@ function ForAgents({ lines }: { lines: Array<[string, React.ReactNode]> }) {
   );
 }
 
+// The index's headline for one request, with the parts beneath it when its
+// list finishes the sentence ("... show about:" and then (a), (b)).
+function IndexHeadline({ r }: { r: RequestItem }) {
+  const t = askTitle(r.ask);
+  return (
+    <>
+      <h2 className="fnd-headline">
+        <Link href={`/requests/${r.id}`} className="plain">
+          {t.headline}
+        </Link>
+      </h2>
+      {t.parts.length > 0 && (
+        <ol type={t.marker === "a" ? "a" : "1"} className={styles.headlineParts}>
+          {t.parts.map((part, i) => (
+            <li key={i}>{part}</li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // One request
 // ---------------------------------------------------------------------------
 
 /** The ask past its headline: the rest of its opening, its parts as a list, and what is said of them all. */
-function AskBody({ ask }: { ask: string }) {
+function AskBody({ ask, follows }: { ask: string; follows: boolean }) {
   const p = splitAsk(ask);
   // Where the title shortened the first sentence, the sentence is given whole here.
   const whole = headlineShortened(ask);
   if (!whole && !p.rest && p.parts.length === 0 && !p.tail) return null;
   return (
-    <div className={styles.askBody}>
+    <div className={follows ? `${styles.askBody} ${styles.askFollows}` : styles.askBody}>
       {whole && <p>{p.headline}</p>}
       {p.rest && <p>{p.rest}</p>}
       {p.parts.length > 0 && (
@@ -603,6 +623,21 @@ export function RequestView({ r, cards }: { r: RequestItem; cards: Map<string, C
   const n = importanceOutOfTen(r.importance);
   const takenUp = (r.taken_up ?? []).filter((t) => t.account_id !== r.addressed_to_mandate?.publisher.account_id);
   const firstNode = r.bears_on[0];
+  const title = askTitle(r.ask);
+  // When the ask's list finishes the title's sentence, the list follows the
+  // title at once and who filed it comes after.
+  const follows = title.parts.length > 0;
+  const meta = (
+    <>
+      filed by {r.filed_by.label} · {fmtDate(r.filed_at)}
+      {n !== null && (
+        <>
+          {" · "}
+          <span title="How much it matters to get right the most important page it bears on.">importance {n} / 10</span>
+        </>
+      )}
+    </>
+  );
   return (
     <div className={`fnd fnd-one ${styles.one}`}>
       <PageHead
@@ -615,26 +650,15 @@ export function RequestView({ r, cards }: { r: RequestItem; cards: Map<string, C
           </>
         }
         variant="statement"
-        title={askHeadline(r.ask)}
-        meta={
-          <>
-            filed by {r.filed_by.label} · {fmtDate(r.filed_at)}
-            {n !== null && (
-              <>
-                {" · "}
-                <span title="How much it matters to get right the most important page it bears on.">
-                  bears on a page of importance {n} of 10
-                </span>
-              </>
-            )}
-          </>
-        }
+        title={title.headline}
+        meta={follows ? undefined : meta}
       />
       {r.state_note && <p className={styles.stateNote}>{r.state_note}</p>}
 
       <div className={styles.cols}>
         <div className={styles.main}>
-          <AskBody ask={r.ask} />
+          <AskBody ask={r.ask} follows={follows} />
+          {follows && <p className={styles.metaAfter}>{meta}</p>}
 
           <section>
             <h2>What it would settle</h2>

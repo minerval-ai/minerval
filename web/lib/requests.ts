@@ -128,36 +128,90 @@ function withoutAsides(text: string): string {
 // headline in a list: it is shortened for display (shortHeadline).
 const HEADLINE_CHARS = 170;
 
+// Where a phrase that adds to what came before begins, after a comma: a
+// sentence cut there still says what is asked ("Read X in full, together
+// with Y" → "Read X in full"). Not ", and", which as often closes a list of
+// things the sentence needs.
+const ADDING_CLAUSE = ", (?:together with|along with|as well as|including|then) ";
+
 /**
  * A first sentence as a headline a reader takes in at a glance. A trailing
- * colon, which only introduces the list after it, is dropped; a sentence
- * still too long loses its bracketed asides (citations, parameters), and
- * then everything from its first colon or semicolon on, where that leaves a
- * clause that stands on its own. The words kept are the filer's, in order;
- * the whole sentence is on the request's page.
+ * colon, which only introduces the list after it, is dropped unless
+ * `keepColon`; a sentence still too long loses its bracketed asides
+ * (citations, parameters), then everything from its first colon or
+ * semicolon on, or from the first comma that opens an added clause, where
+ * that leaves a clause that stands on its own. The words kept are the
+ * filer's, in order; the whole sentence is on the request's page.
  */
-export function shortHeadline(sentence: string): string {
-  let s = sentence.trim().replace(/\s*[:;,]$/, "");
-  if (s.length <= HEADLINE_CHARS) return s;
+export function shortHeadline(sentence: string, keepColon = false): string {
+  let s = sentence.trim();
+  const colon = keepColon && /:$/.test(s);
+  s = s.replace(/\s*[:;,]$/, "");
+  const done = (t: string) => (colon && t === s ? `${t}:` : t);
+  if (s.length <= HEADLINE_CHARS) return done(s);
   s = withoutAsides(s);
-  if (s.length <= HEADLINE_CHARS) return s;
-  const cut = /[:;] /g;
-  for (let m = cut.exec(s); m; m = cut.exec(s)) {
-    if (m.index >= 50) return s.slice(0, m.index);
+  if (s.length <= HEADLINE_CHARS) return done(s);
+  // A sentence that leads into its list is kept to its end, whatever its
+  // length: cut short, it would stop on "about" or "of".
+  if (colon) return done(s);
+  for (const cut of [/[:;] /g, new RegExp(ADDING_CLAUSE, "g")]) {
+    for (let m = cut.exec(s); m; m = cut.exec(s)) {
+      if (m.index >= 50) return s.slice(0, m.index);
+    }
   }
   return s;
 }
 
-/** The headline of an ask, as a list, a margin or a page's title shows it. */
-export function askHeadline(ask: string): string {
-  return shortHeadline(splitAsk(ask).headline);
+/**
+ * Whether an ask's list finishes its first sentence: "Survey what the cards
+ * show about: (a) ...; and (b) ...". Its headline then cannot stand without
+ * the list, and is shown with it.
+ */
+function listFinishesHeadline(p: AskParts): boolean {
+  return p.parts.length > 0 && p.rest === null && !/[.?!]$/.test(p.headline);
 }
 
-/** Whether the headline shown leaves out part of the ask's first sentence, which the page then gives whole. */
+/** A list's parts written into its sentence: "(a) the paper; and (b) the cards." */
+function inlineParts(p: AskParts): string {
+  const n = p.parts.length;
+  return p.parts
+    .map((part, i) => {
+      const label = p.marker === "a" ? String.fromCharCode(97 + i) : String(i + 1);
+      const text = part.replace(/[.;,]$/, "");
+      return `${i === n - 1 && n > 1 ? "and " : ""}(${label}) ${text}`;
+    })
+    .join(n > 2 ? "; " : " ")
+    .concat(".");
+}
+
+/**
+ * The title an ask is shown under, on its page and in the index: its
+ * headline, and the parts listed beneath it when its list finishes the
+ * sentence (the headline then keeps its colon, so it reads on into them).
+ */
+export function askTitle(ask: string): { headline: string; parts: string[]; marker: "1" | "a" | null } {
+  const p = splitAsk(ask);
+  if (listFinishesHeadline(p)) return { headline: shortHeadline(p.headline, true), parts: p.parts, marker: p.marker };
+  return { headline: shortHeadline(p.headline), parts: [], marker: null };
+}
+
+/**
+ * The headline of an ask as one line of text, as a margin or a browser tab
+ * shows it. Where its list finishes its first sentence, the parts are
+ * written into it.
+ */
+export function askHeadline(ask: string): string {
+  const p = splitAsk(ask);
+  if (listFinishesHeadline(p)) return `${shortHeadline(p.headline)} ${inlineParts(p)}`;
+  return shortHeadline(p.headline);
+}
+
+/** Whether the title shown leaves out part of the ask's first sentence, which the page then gives whole. */
 export function headlineShortened(ask: string): boolean {
-  const full = splitAsk(ask).headline;
+  const p = splitAsk(ask);
+  if (listFinishesHeadline(p)) return false;
   const bare = (s: string) => s.replace(/[\s.:;,]+$/, "");
-  return bare(shortHeadline(full)) !== bare(full);
+  return bare(shortHeadline(p.headline)) !== bare(p.headline);
 }
 
 // ---------------------------------------------------------------------------

@@ -41,7 +41,8 @@
 
 
 /* The index (it shares the findings index's layout: fnd-* in globals.css). */
-.headline a { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.headlineParts { margin: 0.25rem 0 0; padding-left: 1.4rem; font-size: 0.9rem; line-height: 1.4; color: var(--ink); }
+.headlineParts li { margin: 0.15rem 0 0; padding-left: 0.15rem; }
 .railNone { color: var(--faint); }
 .more { font-family: var(--sans); font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
 .who {
@@ -106,6 +107,9 @@ a.way:hover { border-color: var(--ink-soft); background: var(--paper-sunk); text
 .askBody p { margin: 0 0 0.7rem; }
 .parts { margin: 0 0 0.8rem; padding-left: 1.6rem; }
 .parts li { margin: 0 0 0.55rem; padding-left: 0.2rem; }
+/* The list that finishes the title's sentence sits under it, larger, as the title's own continuation. */
+.askFollows .parts { font-size: 1.12rem; }
+.metaAfter { font-family: var(--sans); font-size: 0.82rem; color: var(--muted); margin: 0 0 1.4rem; }
 .sub {
   font-family: var(--sans); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--muted); margin: 1.1rem 0 0.2rem;
