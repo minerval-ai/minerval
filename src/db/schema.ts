@@ -299,9 +299,11 @@ export const parties = pgTable(
 // table is the log of every grant and removal as well as the state: a grant
 // is live while removed_at is null.
 //
-// The subject is an account or a named group, never both. A group is a name
-// the identity provider put in a person's sign-in (account_groups); the
-// grant reaches whoever's latest sign-in carried that name.
+// The subject is exactly one of: an account, a named group, or an email
+// domain. A group is a name the identity provider put in a person's sign-in
+// (account_groups); the grant reaches whoever's latest sign-in carried that
+// name. A domain grant reaches whoever's latest sign-in carried a verified
+// email at that domain (account_email_domains).
 //
 // The scope depends on the permission: the two reading permissions are held
 // at a label, releasing is held for one party's material, and the rest have
@@ -321,6 +323,8 @@ export const permissionGrants = pgTable(
     permission: text("permission").notNull(),
     accountId: uuid("account_id").references((): AnyPgColumn => contributors.id),
     groupName: text("group_name"),
+    // Lower case, exact: `example.com` does not cover `eu.example.com`.
+    emailDomain: text("email_domain"),
     label: text("label").references(() => labels.name),
     partyId: uuid("party_id").references(() => parties.id),
     grantedBy: uuid("granted_by").references((): AnyPgColumn => contributors.id),
@@ -338,7 +342,7 @@ export const permissionGrants = pgTable(
     ),
     check(
       "ck_permission_grants_subject",
-      sql`(${table.accountId} IS NULL) <> (${table.groupName} IS NULL)`
+      sql`num_nonnulls(${table.accountId}, ${table.groupName}, ${table.emailDomain}) = 1`
     ),
     check(
       "ck_permission_grants_label_scope",
@@ -378,6 +382,18 @@ export const permissionGrants = pgTable(
         sql`coalesce(${table.partyId}, '00000000-0000-0000-0000-000000000000'::uuid)`
       )
       .where(sql`removed_at IS NULL AND group_name IS NOT NULL`),
+    uniqueIndex("uq_permission_grants_live_email_domain")
+      .on(
+        table.emailDomain,
+        table.permission,
+        sql`coalesce(${table.label}, '')`,
+        sql`coalesce(${table.partyId}, '00000000-0000-0000-0000-000000000000'::uuid)`
+      )
+      .where(sql`removed_at IS NULL AND email_domain IS NOT NULL`),
+    check(
+      "ck_permission_grants_email_domain",
+      sql`${table.emailDomain} IS NULL OR ${table.emailDomain} = lower(${table.emailDomain})`
+    ),
     index("idx_permission_grants_log").on(table.grantedAt),
   ]
 );
@@ -409,6 +425,26 @@ export const accountGroups = pgTable(
     index("idx_account_groups_group").on(table.groupName),
   ]
 );
+
+// ---------------------------------------------------------------------------
+// account_email_domains: the verified email domain a person's latest
+// sign-in carried
+//
+// As account_groups: the web tier says, at each sign-in, which domain the
+// identity provider vouched for (a verified email, and for Google the
+// Workspace domain, `hd`), or none, and it replaces the row. asserted_at is
+// that sign-in's time, and the domain counts toward domain grants only while
+// it is recent (SIGN_IN_VALID_HOURS), for the same reason a group does.
+// ---------------------------------------------------------------------------
+export const accountEmailDomains = pgTable("account_email_domains", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references((): AnyPgColumn => contributors.id, { onDelete: "cascade" }),
+  emailDomain: text("email_domain").notNull(),
+  assertedAt: timestamp("asserted_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 // ---------------------------------------------------------------------------
 // administrative_events: what administrators changed besides grants

@@ -83,6 +83,7 @@ async function Gate({ children }: { children: ReactNode }) {
         }
       />
       <CopyId value={identity} />
+      <DomainHint letIn={mine.email_domains_let_in ?? []} carried={mine.email_domain ?? null} />
       {mine.awaiting_first_administrator ? (
         <>
           <p className="w-help">
@@ -115,6 +116,25 @@ async function Gate({ children }: { children: ReactNode }) {
       )}
       {signOutForm()}
     </GateCard>
+  );
+}
+
+// Where an administrator granted access to everyone at an email domain, the
+// person who holds nothing is told which domains, and, when their sign-in
+// carried no verified address at one of them, why it did not count: they may
+// simply have signed in with the wrong account.
+function DomainHint({ letIn, carried }: { letIn: string[]; carried: string | null }) {
+  if (letIn.length === 0) return null;
+  const domains = letIn.map((d) => `@${d}`);
+  const listed = domains.length === 1 ? domains[0] : `${domains.slice(0, -1).join(", ")} or ${domains[domains.length - 1]}`;
+  return (
+    <p className="w-help">
+      Everyone who signs in with a verified {listed} address is let in.{" "}
+      {carried
+        ? `This sign-in carried a verified address at ${carried}, which is not one of them.`
+        : "This sign-in carried no verified address the deployment counts: Google counts a Google Workspace account, your organization's own sign-in counts an address it has verified, and GitHub does not count."}{" "}
+      Sign out and sign in again with that address.
+    </p>
   );
 }
 

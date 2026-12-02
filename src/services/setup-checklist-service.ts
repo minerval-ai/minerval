@@ -56,10 +56,11 @@ import { listParties } from "./party-service.js";
 import { listLiveGrants, type GrantView } from "./permission-service.js";
 import { outgoingUsageReports } from "./usage-report-service.js";
 
-/** How many accounts and how many groups hold something. */
+/** How many accounts, how many groups and how many email domains hold something. */
 export interface Holders {
   accounts: number;
   groups: number;
+  email_domains: number;
 }
 
 export interface PermissionHolders extends Holders {
@@ -252,6 +253,7 @@ function holdersOf(grants: readonly GrantView[]): Holders {
   return {
     accounts: new Set(grants.filter((g) => g.account).map((g) => g.account!.id)).size,
     groups: new Set(grants.filter((g) => g.group !== null).map((g) => g.group!)).size,
+    email_domains: new Set(grants.filter((g) => g.email_domain !== null).map((g) => g.email_domain!)).size,
   };
 }
 

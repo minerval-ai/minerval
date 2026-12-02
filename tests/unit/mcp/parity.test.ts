@@ -438,17 +438,19 @@ describe("in a members-only deployment", () => {
     standing: {
       member: true,
       grants: [
-        { permission: "read" as const, label: "internal", partyId: null, group: null },
+        { permission: "read" as const, label: "internal", partyId: null, group: null, emailDomain: null },
         ...permissions.map((permission) => ({
           permission: permission as "direct",
           label: null,
           partyId: null,
           group: null,
+          emailDomain: null,
         })),
       ],
       clearance: ["internal", "public"],
       rawSourceLabels: ["public"],
       groups: [],
+      emailDomain: null,
     },
   });
 
@@ -598,10 +600,11 @@ describe("in a deployment that creates its own owls", () => {
             isSession: false,
             standing: {
               member: true,
-              grants: [{ permission: "administer" as const, label: null, partyId: null, group: null }],
+              grants: [{ permission: "administer" as const, label: null, partyId: null, group: null, emailDomain: null }],
               clearance: ["public"],
               rawSourceLabels: ["public"],
               groups: [],
+              emailDomain: null,
             },
           },
           requestId: "r",

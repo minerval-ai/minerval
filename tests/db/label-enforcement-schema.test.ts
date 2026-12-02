@@ -245,13 +245,15 @@ describe("defining a second label", () => {
                                CASE WHEN has_table_privilege('minerval_cleared', c.oid, 'TRUNCATE') THEN 'truncate' END) AS rights
            FROM pg_class c
           WHERE c.relnamespace = 'public'::regnamespace
-            AND c.relname IN ('labels', 'label_reads', 'permission_grants', 'account_groups', 'administrative_events', 'claims',
+            AND c.relname IN ('labels', 'label_reads', 'permission_grants', 'account_groups', 'account_email_domains',
+                              'administrative_events', 'claims',
                               'api_keys', 'oauth_tokens', 'oauth_clients', 'oauth_authorization_requests', 'contributors',
                               'provider_clearances')
           ORDER BY c.relname`
       );
     });
     const expected: Record<string, string> = {
+      account_email_domains: "select",
       account_groups: "select",
       // The administrators' log: added to, never changed.
       administrative_events: "select insert",

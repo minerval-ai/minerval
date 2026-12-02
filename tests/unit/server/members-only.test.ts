@@ -26,12 +26,13 @@ const resolveStanding = vi.fn(async (accountId: string) =>
   accountId === MEMBER.id
     ? {
         member: true,
-        grants: [{ permission: "read", label: "internal", partyId: null, group: null }],
+        grants: [{ permission: "read", label: "internal", partyId: null, group: null, emailDomain: null }],
         clearance: ["internal", "public"],
         rawSourceLabels: ["public"],
         groups: [],
+        emailDomain: null,
       }
-    : { member: false, grants: [], clearance: ["public"], rawSourceLabels: ["public"], groups: [] }
+    : { member: false, grants: [], clearance: ["public"], rawSourceLabels: ["public"], groups: [], emailDomain: null }
 );
 vi.mock("../../../src/services/permission-service.js", async (orig) => ({
   ...(await orig<typeof import("../../../src/services/permission-service.js")>()),
@@ -317,8 +318,8 @@ describe("permissions in words", () => {
       ...PUBLIC_STANDING,
       member: true,
       grants: [
-        { permission: "read" as const, label: "internal", partyId: null, group: null },
-        { permission: "consent" as const, label: null, partyId: "p1", group: "reviewers" },
+        { permission: "read" as const, label: "internal", partyId: null, group: null, emailDomain: null },
+        { permission: "consent" as const, label: null, partyId: "p1", group: "reviewers", emailDomain: null },
       ],
     };
     expect(heldPermissions(standing)).toEqual(["consent", "read"]);
@@ -374,10 +375,11 @@ describe("what an outside MCP caller is told", () => {
       isSession: false,
       standing: {
         member: true,
-        grants: grants.map((g) => ({ ...g, label: null, partyId: null, group: null })),
+        grants: grants.map((g) => ({ ...g, label: null, partyId: null, group: null, emailDomain: null })),
         clearance: ["public"],
         rawSourceLabels: ["public"],
         groups: [],
+        emailDomain: null,
       },
     });
     const instructionsFor = async (env: Record<string, string>, grants: Array<{ permission: string }>) => {

@@ -10,7 +10,8 @@
  * from the permissions the deployment's own administrators granted them.
  *
  * The permissions are separate, and an administrator grants each on its
- * own, to an account or to a group the identity provider names. One person
+ * own, to an account, to a group the identity provider names, or to a
+ * verified email domain (docs/accounts.md, "Granting to an email domain"). One person
  * may hold several. Nothing here decides who should hold what: whether the
  * people who direct the graph are also the people who consent to what leaves it is
  * for the administrators, and every grant and removal is a row that is
@@ -147,7 +148,7 @@ export const PERMISSION_DEFINITIONS: Record<PermissionName, PermissionDefinition
   },
 };
 
-/** One live grant that reaches an account, directly or through a group. */
+/** One live grant that reaches an account, directly or through a group or an email domain. */
 export interface HeldGrant {
   permission: PermissionName;
   /** The label a reading permission is held at; null for the others. */
@@ -156,6 +157,8 @@ export interface HeldGrant {
   partyId: string | null;
   /** The group the grant was made to, when it reaches the account that way. */
   group: string | null;
+  /** The email domain the grant was made to, when it reaches the account that way. */
+  emailDomain: string | null;
 }
 
 /** What a request may do and read, resolved once when it arrives. */
@@ -177,6 +180,8 @@ export interface Standing {
   rawSourceLabels: readonly string[];
   /** The groups the account's latest sign-in carried, while that sign-in still vouches for them. */
   groups: readonly string[];
+  /** The verified email domain the account's latest sign-in carried, while that sign-in still vouches for it. */
+  emailDomain: string | null;
 }
 
 /**
@@ -198,6 +203,7 @@ export const PUBLIC_STANDING: Standing = Object.freeze({
     return memberLabels();
   },
   groups: Object.freeze([]),
+  emailDomain: null,
 });
 
 /** The standing a request carries, or the public one when none was resolved. */

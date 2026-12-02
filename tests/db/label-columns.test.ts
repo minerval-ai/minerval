@@ -183,6 +183,8 @@ describe("the label column, in the catalog", () => {
     expect(rows.map((r) => r.table_name)).toEqual([
       // A shared login's request to become an organization (docs/organizations.md).
       "account_conversions",
+      // What a sign-in asserted about an account: the verified email domain it carried.
+      "account_email_domains",
       // What a sign-in asserted about an account: the groups it carried.
       "account_groups",
       // The administrators' own log: who granted what, and which labels were defined.

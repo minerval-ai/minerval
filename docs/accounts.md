@@ -264,8 +264,9 @@ for no person, and `403 NOT_A_MEMBER` to an account that holds no grant.
 
 ### Permissions
 
-Six permissions, each granted on its own, to an account or to a group the
-identity provider names. One person may hold several, and nothing in the
+Six permissions, each granted on its own, to an account, to a group the
+identity provider names, or to a verified email domain ("Granting to an
+email domain", below). One person may hold several, and nothing in the
 code decides who should hold which.
 
 | permission | held | lets its holder | never lets anyone |
@@ -279,8 +280,8 @@ code decides who should hold which.
 | `clear_providers` | | choose, for each label besides `public`, which model providers and outside services may be sent the text of work at it, on the labels page, where the deployment's settings (`PROVIDER_LABELS`) do not fix that ([architecture.md](architecture.md), "Providers cleared by label") | read at a label they have not been granted, or clear a provider where the settings fix the clearance |
 
 A request's **standing** is resolved once, when it arrives: the live grants
-that reach its account (its own, and those made to a group its latest
-sign-in carried), and its **clearance**, the labels it may read: what every
+that reach its account (its own, those made to a group its latest sign-in
+carried, and those made to the verified email domain it carried), and its **clearance**, the labels it may read: what every
 member reads with no grant (`public`, `published` and `members`:
 [architecture.md](architecture.md), "The three layers at the bottom"),
 each label a `read` grant names, and every label those read, following
@@ -504,7 +505,7 @@ Mounted only where `READS=members`:
 | `GET /permissions/log` | a member | every grant, removal and administrative change, newest first, owls created and standing mandates set up included; kept to kinds (`type`), to who acted (`by`) and to a text (`q`) before its limit, and paged back from `next_before` |
 | `GET /permissions/grants`, `GET /permissions/accounts`, `GET /labels` | `administer` | who holds what now; the accounts with their groups; the labels |
 | `GET /parties` | `administer` or `direct` | the parties: in full for an administrator; for a person who directs, each party's id and name and whether it is the organization itself, since adding a source or a set of files says whose material it is |
-| `POST /permissions/grants`, `DELETE /permissions/grants/:grant_id` | `administer`, from a signed-in session | grant; remove |
+| `POST /permissions/grants`, `DELETE /permissions/grants/:grant_id` | `administer`, from a signed-in session | grant, to one of `account_id`, `group` or `email_domain`; remove |
 | `POST /parties`, `PUT /sources/:source_id/party` | `administer`, from a signed-in session | add a party; say whose material a source is |
 | `POST /labels`, `POST /labels/:label/reads`, `DELETE /labels/:label/reads/:reads` | `administer`, from a signed-in session; `clear_providers` as well for a label defined with `providers` | define a label, with the providers cleared for it; say or take back that one label reads another |
 | `GET /labels/providers` | `administer` or `clear_providers` | every model provider and outside service this deployment knows, with what it would be sent and whether it is set up; each label with the providers cleared for it; and whether the deployment's settings fix that |
@@ -632,6 +633,44 @@ nothing until the person signs in again, and the web app ends a session at
 the same age, so someone at work is sent back through the provider before
 their groups lapse. Grants made to an account directly do not lapse; an
 administrator removes them.
+
+### Granting to an email domain
+
+A grant can be made to an email domain (`email_domain` on `POST
+/permissions/grants`, or "Email domain" on People's Grant access). It reaches
+every account whose latest sign-in carried a verified address at exactly that
+domain: `example.com` does not cover `eu.example.com`, and a domain is stored
+in lower case with no `@`. It is the way to say "everyone at our company is a
+member" on a deployment whose sign-in sends no groups, as Google's does not.
+
+Whether a sign-in carried a domain is decided by the web app, from the
+provider's claims (`verifiedEmailDomain` in `web/lib/members.ts`), and passed
+when it provisions the account (`email_domain`, a domain or null), where it
+replaces the last one in `account_email_domains`:
+
+- **Google**: an address Google marks verified (`email_verified`), and only at
+  the domain in its `hd` claim, which Google sets for a Google Workspace
+  account alone. A personal Google account can carry an address at any
+  domain; `hd` is what says that domain's own Workspace issued it.
+- **The deployment's own OpenID Connect provider**: an address it marks
+  verified. It is already trusted to say who is in which group. minerval.ai,
+  as a provider for an organization's deployment, marks verified the address
+  it holds for each member, which is whatever their own sign-in to
+  minerval.ai gave it.
+- **GitHub and the development login**: never. A GitHub account's address is
+  whatever its holder set.
+
+A domain lapses as a group does: `SIGN_IN_VALID_HOURS` after the sign-in it
+counts for nothing, so a person whose company account is suspended is out
+within that time. A sign-in that carries no domain removes the last one's.
+
+Granting the permission to administer to a domain makes everyone at it an
+administrator, so the page asks for that to be confirmed. A person who signs
+in and holds nothing is told which domains a live grant lets in
+(`email_domains_let_in` on `GET /permissions/mine`) and, when their sign-in
+carried none of them, why, since they have often signed in with another
+account. Members are not told. The grant, the account's domain and every
+grant and removal are on People and in the log like any other.
 
 ### The web app
 

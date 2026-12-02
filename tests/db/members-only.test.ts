@@ -60,12 +60,22 @@ interface Person {
 }
 
 /** Sign a person in the way the web tier does: provision with the service key. */
-async function signIn(name: string, groups?: string[], externalId = `oidc:${name}-${randomUUID()}`): Promise<Person> {
+async function signIn(
+  name: string,
+  groups?: string[],
+  externalId = `oidc:${name}-${randomUUID()}`,
+  emailDomain?: string | null
+): Promise<Person> {
   const res = await app.inject({
     method: "POST",
     url: "/users/provision",
     headers: { "x-api-key": SERVICE_KEY },
-    payload: { external_id: externalId, display_name: name, ...(groups ? { groups } : {}) },
+    payload: {
+      external_id: externalId,
+      display_name: name,
+      ...(groups ? { groups } : {}),
+      ...(emailDomain !== undefined ? { email_domain: emailDomain } : {}),
+    },
   });
   expect(res.statusCode, res.body).toBe(200);
   return { id: res.json().user.id, externalId };
@@ -94,6 +104,7 @@ beforeAll(async () => {
   await rawQuery(`DELETE FROM administrative_events`);
   await rawQuery(`DELETE FROM permission_grants`);
   await rawQuery(`DELETE FROM account_groups`);
+  await rawQuery(`DELETE FROM account_email_domains`);
   await rawQuery(`UPDATE sources SET party_id = NULL WHERE party_id IS NOT NULL`);
   await rawQuery(`DELETE FROM parties`);
   await rawQuery(
@@ -119,6 +130,7 @@ afterAll(async () => {
   await rawQuery(`DELETE FROM administrative_events`);
   await rawQuery(`DELETE FROM permission_grants`);
   await rawQuery(`DELETE FROM account_groups`);
+  await rawQuery(`DELETE FROM account_email_domains`);
   await rawQuery(`UPDATE sources SET party_id = NULL WHERE party_id IS NOT NULL`);
   await rawQuery(`DELETE FROM parties`);
   await rawQuery(`DELETE FROM label_reads`);
@@ -362,6 +374,60 @@ describe("grants", () => {
     expect(lapsed).toMatchObject({ member: false, groups: [] });
   });
 
+  it("reach an account through the verified email domain its sign-in carried, exactly, while that sign-in vouches for it", async () => {
+    const domain = `dbtest-${randomUUID().slice(0, 8)}.example`;
+    const worker = await signIn("domain-worker", undefined, undefined, domain);
+    const outsider = await signIn("domain-outsider", undefined, undefined, `eu.${domain}`);
+    const unverified = await signIn("domain-unverified", undefined, undefined, null);
+
+    // Before any grant, a person who holds nothing is told which domains are let in: none.
+    const before = (await as(worker, { url: "/permissions/mine" })).json();
+    expect(before).toMatchObject({ member: false, email_domain: domain, email_domains_let_in: [] });
+
+    // Granted with capitals and an @: stored as the bare lower-case domain.
+    const made = await grant(admin, { permission: "read", email_domain: `@${domain.toUpperCase()}`, label: "internal" });
+    const [row] = await rawQuery<{ email_domain: string }>(`SELECT email_domain FROM permission_grants WHERE id = $1`, [made.id]);
+    expect(row!.email_domain).toBe(domain);
+
+    const mine = (await as(worker, { url: "/permissions/mine" })).json();
+    expect(mine).toMatchObject({ member: true, email_domain: domain, clearance: ["internal", "public"] });
+    expect(mine.grants).toEqual([{ permission: "read", label: "internal", through_email_domain: domain }]);
+    expect(mine.email_domains_let_in).toBeUndefined();
+
+    // A subdomain is not the domain, and a sign-in that vouched for none gets nothing.
+    const sub = (await as(outsider, { url: "/permissions/mine" })).json();
+    expect(sub).toMatchObject({ member: false, email_domain: `eu.${domain}` });
+    expect(sub.email_domains_let_in).toContain(domain);
+    expect((await as(unverified, { url: "/permissions/mine" })).json()).toMatchObject({ member: false, email_domain: null });
+
+    // The administrators see the domain on the grant, on the account, and in the log.
+    const grants = (await as(admin, { url: "/permissions/grants" })).json().grants as Array<{ id: string; email_domain: string | null }>;
+    expect(grants.find((g) => g.id === made.id)?.email_domain).toBe(domain);
+    const accounts = (await as(admin, { url: `/permissions/accounts?q=domain-worker` })).json().accounts;
+    expect(accounts[0].email_domain).toMatchObject({ name: domain, current: true });
+    const log = (await as(admin, { url: `/permissions/log?q=${domain}` })).json().entries;
+    expect(log[0]).toMatchObject({ event: "granted", email_domain: domain, permission: "read" });
+
+    // The next sign-in vouches for no domain: the grant no longer reaches them.
+    await signIn("domain-worker", undefined, worker.externalId, null);
+    expect((await as(worker, { url: "/permissions/mine" })).json().member).toBe(false);
+
+    // A sign-in older than SIGN_IN_VALID_HOURS vouches for nothing.
+    await signIn("domain-worker", undefined, worker.externalId, domain);
+    expect((await as(worker, { url: "/permissions/mine" })).json().member).toBe(true);
+    await rawQuery(`UPDATE account_email_domains SET asserted_at = now() - interval '13 hours' WHERE account_id = $1`, [worker.id]);
+    expect((await as(worker, { url: "/permissions/mine" })).json()).toMatchObject({ member: false, email_domain: null });
+
+    // A sign-in that says nothing of a domain leaves the last one as it was.
+    await signIn("domain-worker", undefined, worker.externalId, domain);
+    await signIn("domain-worker", undefined, worker.externalId);
+    expect((await as(worker, { url: "/permissions/mine" })).json().member).toBe(true);
+
+    // Removed, it reaches nobody.
+    expect((await as(admin, { method: "DELETE", url: `/permissions/grants/${made.id}` })).statusCode).toBe(200);
+    expect((await as(worker, { url: "/permissions/mine" })).json().member).toBe(false);
+  });
+
   it("are refused when malformed, unknown, or already held", async () => {
     const person = await signIn("grantee");
     const post = (payload: Record<string, unknown>) => as(admin, { method: "POST", url: "/permissions/grants", payload });
@@ -371,6 +437,12 @@ describe("grants", () => {
     expect((await post({ permission: "consent", account_id: person.id, party_id: UUID })).json().code).toBe("UNKNOWN_PARTY");
     expect((await post({ permission: "fund" })).json().code).toBe("INVALID_SUBJECT");
     expect((await post({ permission: "fund", account_id: person.id, group: "g" })).json().code).toBe("INVALID_SUBJECT");
+    expect((await post({ permission: "fund", group: "g", email_domain: "example.com" })).json().code).toBe("INVALID_SUBJECT");
+    for (const bad of ["example", "not a domain", "person@example.com", "-x.example.com", "*.example.com"]) {
+      const res = await post({ permission: "fund", email_domain: bad });
+      expect(res.statusCode, bad).toBe(400);
+      expect(res.json().code, bad).toBe("INVALID_EMAIL_DOMAIN");
+    }
     expect((await post({ permission: "fund", account_id: UUID })).json().code).toBe("UNKNOWN_ACCOUNT");
     expect((await post({ permission: "fund", account_id: person.id })).statusCode).toBe(201);
     const again = await post({ permission: "fund", account_id: person.id });

@@ -56,18 +56,27 @@ const isPerson = (account: AccountView) => !account.external_id?.startsWith("pla
 function GrantChip({
   grant,
   group,
+  domain,
   remove,
 }: {
   grant: { permission: string; label?: string | null; party?: { name: string } | null };
   /** Held through this group: drawn dashed, and removed on the group. */
   group?: string | null;
+  /** Held through this email domain: drawn dashed, and removed on the domain. */
+  domain?: string | null;
   remove?: string;
 }) {
   const what = grantWords(grant);
   return (
     <span
-      className={group ? "w-chip w-dashed" : "w-chip"}
-      title={group ? `Through the group ${group}. Removed on the group, not here.` : permissionName(grant.permission)}
+      className={group || domain ? "w-chip w-dashed" : "w-chip"}
+      title={
+        group
+          ? `Through the group ${group}. Removed on the group, not here.`
+          : domain
+            ? `Through the email domain ${domain}. Removed on the domain, not here.`
+            : permissionName(grant.permission)
+      }
     >
       {permissionShort(grant.permission)}
       {grant.label && (
@@ -257,7 +266,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const groupNames = [...new Set(groupGrants.map((g) => g.group!))].sort();
   const directGrants = (a: AccountView) => grants.filter((g) => g.account?.id === a.id);
   const throughGroups = (a: AccountView) => groupGrants.filter((g) => a.groups.some((m) => m.current && m.name === g.group));
-  const holds = (a: AccountView) => directGrants(a).length + throughGroups(a).length > 0;
+  const domainGrants = grants.filter((g) => g.email_domain);
+  const domainNames = [...new Set(domainGrants.map((g) => g.email_domain!))].sort();
+  const throughDomain = (a: AccountView) =>
+    a.email_domain?.current ? domainGrants.filter((g) => g.email_domain === a.email_domain!.name) : [];
+  const held = (a: AccountView) => [...directGrants(a), ...throughGroups(a), ...throughDomain(a)];
+  const holds = (a: AccountView) => held(a).length > 0;
   const members = accounts.filter(holds);
   const holdingNothing = accounts.filter((a) => !holds(a));
   const heldBy = (permission: string) => {
@@ -265,7 +279,9 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     return capitalised(
       holdersText({
         accounts: new Set(held.filter((g) => g.account).map((g) => g.account!.id)).size,
-        groups: new Set(held.filter((g) => g.group !== null).map((g) => g.group)).size,
+        groups:
+          new Set(held.filter((g) => g.group !== null).map((g) => g.group)).size +
+          new Set(held.filter((g) => g.email_domain).map((g) => g.email_domain)).size,
       }),
     );
   };
@@ -276,7 +292,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const shownMembers = members.filter(
     (a) =>
       (!q || `${a.display_name} ${a.email ?? ""} ${a.external_id ?? ""}`.toLowerCase().includes(q)) &&
-      (!perm || [...directGrants(a), ...throughGroups(a)].some((g) => g.permission === perm)),
+      (!perm || held(a).some((g) => g.permission === perm)),
   );
 
   const here = (over: Partial<Params>) => {
@@ -300,7 +316,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       id: a.id,
       name: a.display_name,
       email: a.email,
-      holds: [...directGrants(a), ...throughGroups(a)].map(grantWords).join(", "),
+      holds: held(a).map(grantWords).join(", "),
     })),
     // The labels a person is granted: not the ones every member reads without a grant.
     labels: labels.filter((l) => isOwnLabel(l.name, layers)).map((l) => l.name),
@@ -314,6 +330,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         sub={[
           plural(members.length, "member"),
           plural(groupNames.length, "group"),
+          ...(domainNames.length > 0 ? [plural(domainNames.length, "email domain")] : []),
           ...(holdingNothing.length > 0 ? [`${holdingNothing.length} signed in without access`] : []),
         ].join(" · ")}
         actions={
@@ -332,7 +349,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         current={tab}
         tabs={[
           { key: "members", label: "Members", href: "/admin/people", count: members.length },
-          { key: "groups", label: "Groups", href: "/admin/people?tab=groups", count: groupNames.length },
+          {
+            key: "groups",
+            label: "Groups and domains",
+            href: "/admin/people?tab=groups",
+            count: groupNames.length + domainNames.length,
+          },
           { key: "none", label: "No access", href: "/admin/people?tab=none", count: holdingNothing.length },
           { key: "permissions", label: "Permissions", href: "/admin/people?tab=permissions", count: definitions.length },
         ]}
@@ -363,7 +385,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             )}
             <span className="w-muted w-small w-spacer w-row" style={{ gap: 6 }}>
               <span className="w-chip w-dashed" style={{ height: 18, padding: "0 7px" }} aria-hidden />
-              held through a group
+              held through a group or an email domain
             </span>
           </form>
           <Table label="Members">
@@ -395,6 +417,9 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         ))}
                         {throughGroups(a).map((g) => (
                           <GrantChip key={g.id} grant={g} group={g.group} />
+                        ))}
+                        {throughDomain(a).map((g) => (
+                          <GrantChip key={g.id} grant={g} domain={g.email_domain} />
                         ))}
                       </div>
                     </td>
@@ -479,6 +504,70 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
               )}
             </tbody>
           </Table>
+
+          <div className="w-muted w-small w-row" style={{ gap: 6 }}>
+            A grant to an email domain reaches everyone whose latest sign-in carried a verified address at exactly that domain.
+            <Tip>
+              Google vouches only for a Google Workspace domain; your own sign-in provider vouches where it marks the address
+              verified; a GitHub sign-in never does.
+            </Tip>
+          </div>
+          <Table label="Email domains">
+            <thead>
+              <tr>
+                <th>Email domain</th>
+                <th>Holds</th>
+                <th>People who signed in with it</th>
+              </tr>
+            </thead>
+            <tbody>
+              {domainNames.length === 0 ? (
+                <tr>
+                  <td colSpan={3}>
+                    <Empty>No permission is granted to an email domain.</Empty>
+                  </td>
+                </tr>
+              ) : (
+                domainNames.map((name) => {
+                  const carried = accounts.filter((a) => a.email_domain?.name === name);
+                  return (
+                    <tr key={name}>
+                      <td className="w-top">
+                        <span className="w-mono">{name}</span>
+                      </td>
+                      <td className="w-top">
+                        <div className="w-row" style={{ gap: 6 }}>
+                          {domainGrants
+                            .filter((g) => g.email_domain === name)
+                            .map((g) => (
+                              <GrantChip key={g.id} grant={g} remove={g.id} />
+                            ))}
+                        </div>
+                      </td>
+                      <td className="w-top">
+                        {carried.length === 0 ? (
+                          <span className="w-faint">Nobody has signed in with it yet</span>
+                        ) : (
+                          <div className="w-row" style={{ gap: 10 }}>
+                            {carried.map((a) => (
+                              <span key={a.id} className="w-row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                                {a.display_name}
+                                {!a.email_domain?.current && (
+                                  <Pill tone="warn" title="Their sign-in has lapsed, so this does not reach them until they sign in again">
+                                    lapsed
+                                  </Pill>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
         </>
       )}
 
@@ -492,7 +581,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             <thead>
               <tr>
                 <th>Person</th>
-                <th>Groups their sign-in carried</th>
+                <th>Groups and verified domain their sign-in carried</th>
                 <th>Last active</th>
                 <th className="w-act" />
               </tr>
@@ -511,7 +600,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       <Person account={a} you={false} />
                     </td>
                     <td>
-                      {a.groups.length === 0 ? (
+                      {a.groups.length === 0 && !a.email_domain ? (
                         <span className="w-faint">None</span>
                       ) : (
                         <div className="w-row" style={{ gap: 6 }}>
@@ -520,6 +609,11 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                               {g.name}
                             </span>
                           ))}
+                          {a.email_domain && (
+                            <span className="w-chip w-mono" title="The verified email domain their sign-in carried">
+                              @{a.email_domain.name}
+                            </span>
+                          )}
                         </div>
                       )}
                     </td>

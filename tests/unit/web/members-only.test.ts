@@ -342,6 +342,37 @@ describe("the gate", () => {
     expect(text).toContain("Sign out");
   });
 
+  it("tells a person with no permission which email domains are let in, and why their sign-in did not count", async () => {
+    h.session = { externalId: "google:dave-0004" };
+    const mine = (email_domain: string | null) =>
+      answer(200, {
+        account: { id: "a", display_name: "Dave", external_id: "google:dave-0004" },
+        member: false,
+        permissions: [],
+        email_domain,
+        email_domains_let_in: ["minerval.ai"],
+      });
+    /** The hint is a component of its own: find it in the tree and render it. */
+    const hint = (node: unknown): string => {
+      if (Array.isArray(node)) return node.map(hint).join("");
+      if (node && typeof node === "object" && "props" in node) {
+        const n = node as Node;
+        if (typeof n.type === "function" && (n.type as { name?: string }).name === "DomainHint") {
+          return textOf((n.type as (p: unknown) => unknown)(n.props));
+        }
+        return hint(n.props.children);
+      }
+      return "";
+    };
+    fetchMock.mockResolvedValue(mine(null));
+    let text = hint(await gate("members"));
+    expect(text).toContain("Everyone who signs in with a verified @minerval.ai address is let in.");
+    expect(text).toContain("This sign-in carried no verified address the deployment counts");
+    fetchMock.mockResolvedValue(mine("gmail.com"));
+    text = hint(await gate("members"));
+    expect(text).toContain("This sign-in carried a verified address at gmail.com, which is not one of them.");
+  });
+
   it("shows a member the page", async () => {
     h.session = { externalId: "oidc:alice" };
     fetchMock.mockResolvedValue(
@@ -373,6 +404,26 @@ describe("what else the setting decides", () => {
     expect(members.groupsFromClaims(undefined)).toEqual([]);
     vi.stubEnv("AUTH_OIDC_GROUPS_CLAIM", "roles");
     expect(members.groupsFromClaims({ roles: ["x"], groups: ["y"] })).toEqual(["x"]);
+  });
+
+  it("counts an email domain only where the provider vouches for it", async () => {
+    const { members } = await load("members");
+    const d = members.verifiedEmailDomain;
+    // Google: verified, and the Workspace domain (hd) is the address's own.
+    expect(d("google", { email: "Ada@Minerval.ai", email_verified: true, hd: "minerval.ai" })).toBe("minerval.ai");
+    // A personal Google account carries no hd, whatever its address says.
+    expect(d("google", { email: "ada@minerval.ai", email_verified: true })).toBeNull();
+    expect(d("google", { email: "ada@minerval.ai", email_verified: true, hd: "other.example" })).toBeNull();
+    expect(d("google", { email: "ada@minerval.ai", email_verified: false, hd: "minerval.ai" })).toBeNull();
+    // The organization's own provider: an address it marks verified.
+    expect(d("oidc", { email: "ada@minerval.ai", email_verified: true })).toBe("minerval.ai");
+    expect(d("oidc", { email: "ada@minerval.ai", email_verified: "true" })).toBe("minerval.ai");
+    expect(d("oidc", { email: "ada@minerval.ai" })).toBeNull();
+    expect(d("oidc", { email: "not-an-address", email_verified: true })).toBeNull();
+    // GitHub and the development login never.
+    expect(d("github", { email: "ada@minerval.ai", email_verified: true })).toBeNull();
+    expect(d("dev", { email: "ada@minerval.ai", email_verified: true })).toBeNull();
+    expect(d("oidc", undefined)).toBeNull();
   });
 
   it("ends a sign-in at the age the API stops counting its groups", async () => {

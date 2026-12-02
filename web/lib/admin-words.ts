@@ -41,11 +41,17 @@ export function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** How many people, groups and email domains hold it: none means nobody does. */
+export function holderCount(h: Holders): number {
+  return h.accounts + h.groups + (h.email_domains ?? 0);
+}
+
 /** "2 people and 1 group", "1 person", "nobody". */
 export function holdersText(h: Holders): string {
   const parts = [
     ...(h.accounts > 0 ? [count(h.accounts, "person", "people")] : []),
     ...(h.groups > 0 ? [count(h.groups, "group")] : []),
+    ...((h.email_domains ?? 0) > 0 ? [count(h.email_domains!, "email domain")] : []),
   ];
   return parts.length > 0 ? parts.join(" and ") : "nobody";
 }
@@ -320,7 +326,7 @@ function peopleItem(c: SetupChecklist): ChecklistItem {
     const name = permissionName(p.permission);
     if (p.scope === "none") {
       facts.push(`${name}: ${holdersText(p)}.`);
-      if (p.accounts + p.groups === 0) {
+      if (holderCount(p) === 0) {
         gaps.push(`Nobody holds the permission to ${permissionPhrase(p.permission)}${GAP_CONSEQUENCE[p.permission] ?? ""}.`);
       }
       continue;
@@ -334,7 +340,7 @@ function peopleItem(c: SetupChecklist): ChecklistItem {
       const verb = p.permission === "read" ? "Read at" : "Open raw sources at";
       for (const l of labels) {
         facts.push(`${verb} ${l.label}: ${holdersText(l)}.`);
-        if (p.permission === "read" && l.accounts + l.groups === 0) {
+        if (p.permission === "read" && holderCount(l) === 0) {
           gaps.push(`Nobody may read at ${l.label}, so what the agents write at that label has no reader.`);
         }
       }
@@ -827,7 +833,9 @@ export function logSentence(entry: LogEntry): string {
     ? entry.account
     : entry.group
       ? `the group ${entry.group}`
-      : "an account";
+      : entry.email_domain
+        ? `everyone at ${entry.email_domain}`
+        : "an account";
   // The permission with what it is held at: "read at internal", "consent
   // for Orrin Labs", "fund work".
   const permission =

@@ -301,6 +301,9 @@ export async function provisionUser(input: {
   // The groups a single sign-on's claims carried: all of them, or absent
   // for a sign-in that names no groups at all.
   groups?: string[];
+  // The email domain the provider vouched for at this sign-in, or null for
+  // none (lib/members.ts, verifiedEmailDomain). Absent leaves the last one.
+  emailDomain?: string | null;
   // The guest this person was on /ask, whose conversations go with them.
   guestExternalId?: string | null;
 }): Promise<AccountUser> {
@@ -314,6 +317,7 @@ export async function provisionUser(input: {
       ...(input.email ? { email: input.email } : {}),
       ...(input.avatarUrl ? { avatar_url: input.avatarUrl } : {}),
       ...(input.groups ? { groups: input.groups } : {}),
+      ...(input.emailDomain !== undefined ? { email_domain: input.emailDomain } : {}),
       ...(input.guestExternalId ? { guest_external_id: input.guestExternalId } : {}),
     },
   });
@@ -329,17 +333,22 @@ export interface MyPermissions {
   member: boolean;
   /** The permissions held, each once, whatever label or party it is held at. */
   permissions: string[];
-  /** Each live grant that reaches the account, directly or through a group. */
+  /** Each live grant that reaches the account, directly or through a group or an email domain. */
   grants: Array<{
     permission: string;
     label?: string;
     party?: { id: string; name: string };
     through_group?: string;
+    through_email_domain?: string;
   }>;
   /** The labels the account may read. */
   clearance: string[];
   raw_source_labels: string[];
   groups: string[];
+  /** The verified email domain this sign-in carried, if any. Absent from an API that predates domain grants. */
+  email_domain?: string | null;
+  /** For a person who holds nothing: the email domains a grant lets in. */
+  email_domains_let_in?: string[];
   /**
    * Whether a person who holds nothing can become the first administrator by
    * giving the code the API printed (docs/accounts.md, "The first administrator").
