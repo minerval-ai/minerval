@@ -168,7 +168,9 @@ export function graphReadDefinitions(audience: GraphReadAudience): GraphReadDefi
         "(requires, supports, contradicts, and so on) and grouped into a named " +
         "argument where one exists, and each node carries its own assessment " +
         "status, so a disputed subclaim under a well-supported parent marks " +
-        "where the disagreement lives. Each node also carries `coverage`, " +
+        "where the disagreement lives. An artifact carries none: it has its " +
+        "`fidelity`, and a safety case its `case_verdict`, which is a statement " +
+        "about the case and not its conclusion's status. Each node also carries `coverage`, " +
         COVERAGE_ROW_DESCRIPTION +
         ". " +
         STEWARD_PARKED_DESCRIPTION +

@@ -93,6 +93,35 @@ describe("tree-service", () => {
       expect(mockRawQuery.mock.calls[1]![1]).toEqual([["claim-1"]]);
     });
 
+    it("gives an artifact its fidelity, and a safety case its verdict, never a status (constitution §7b)", async () => {
+      mockRawQuery.mockResolvedValueOnce([rootRow("parent")]);
+      mockRawQuery.mockResolvedValueOnce([
+        edgeRow("parent", "case-1", {
+          node_kind: "artifact", artifact_subtype: "safety_case",
+          fidelity: "faithful", case_verdict: "not_established",
+        }),
+        edgeRow("parent", "list-1", {
+          node_kind: "artifact", artifact_subtype: "list",
+          fidelity: "incomplete", case_verdict: null,
+        }),
+        edgeRow("parent", "claim-1", {
+          node_kind: "claim", artifact_subtype: null, fidelity: null, case_verdict: null,
+        }),
+      ]);
+      mockRawQuery.mockResolvedValueOnce([]);
+
+      const tree = await getClaimTree("parent");
+      const [kase, list, claim] = tree!.children;
+      expect(kase).toMatchObject({
+        node_kind: "artifact", artifact_subtype: "safety_case", fidelity: "faithful", case_verdict: "not_established",
+      });
+      expect(list).toMatchObject({ node_kind: "artifact", artifact_subtype: "list", fidelity: "incomplete" });
+      expect(list).not.toHaveProperty("case_verdict");
+      // A claim carries none of an artifact's fields: agents pay for every one.
+      expect(claim).not.toHaveProperty("fidelity");
+      expect(claim).not.toHaveProperty("artifact_subtype");
+    });
+
     it("assembles a tree with children, each occurrence carrying its edge", async () => {
       mockRawQuery.mockResolvedValueOnce([rootRow("parent")]);
       mockRawQuery.mockResolvedValueOnce([

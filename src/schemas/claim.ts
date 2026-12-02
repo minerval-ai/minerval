@@ -177,6 +177,11 @@ export const treeNodeResponse: z.ZodType<TreeNode> = z.lazy(() =>
     estimate: z.unknown().nullable().optional(),
     unit: z.unknown().nullable().optional(),
     standing: z.string().nullable().optional(),
+    // An artifact (constitution §7b): which one, its fidelity, and a safety
+    // case's verdict. Neither is a status. Present only on an artifact.
+    artifact_subtype: z.string().nullable().optional(),
+    fidelity: z.string().nullable().optional(),
+    case_verdict: z.string().nullable().optional(),
     // Present only on a node with no judgment whose Steward passes failed
     // and parked it (#846): it will not be judged on its own. The reason is
     // a fixed public class, never the raw error.
@@ -225,6 +230,9 @@ export interface TreeNode {
   estimate?: unknown | null;
   unit?: unknown | null;
   standing?: string | null;
+  artifact_subtype?: string | null;
+  fidelity?: string | null;
+  case_verdict?: string | null;
   steward_parked?: { reason: string; reason_label: string; since: string | null; failed_passes: number };
   /** On a graph with more than one label: the label the edge into this node is recorded at, and its argument's. */
   label?: string;

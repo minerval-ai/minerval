@@ -1530,8 +1530,12 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     id: { type: "string", format: "uuid" },
                     text: { type: "string" },
                     claim_type: { type: "string" },
-                    // claim | quantity | question (constitution §2, §7a).
+                    // claim | quantity | question | artifact (constitution §2, §7a, §7b).
                     node_kind: { type: "string" },
+                    // On an artifact only: which one, its fidelity, and a safety case's verdict.
+                    artifact_subtype: { type: "string", nullable: true },
+                    fidelity: { type: "string", nullable: true },
+                    case_verdict: { type: "string", nullable: true },
                     relation_type: { type: "string" },
                     reasoning: { type: "string" },
                     importance: { type: "number" },

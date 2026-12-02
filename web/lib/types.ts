@@ -120,6 +120,11 @@ export interface TreeNode {
   // quantity carries what it shows about the value in place of a for/against
   // stance.
   node_kind?: NodeKind;
+  // An artifact (constitution §7b): which one, its fidelity, and a safety
+  // case's verdict, which is not a status. Present only on an artifact.
+  artifact_subtype?: "list" | "safety_case" | null;
+  fidelity?: ListFidelity | string | null;
+  case_verdict?: CaseVerdict | null;
   estimate?: QuantityEstimate | null;
   unit?: QuantityUnit | null;
   standing?: QuestionStanding | null;
@@ -450,6 +455,11 @@ export interface DependentClaim {
   formal?: boolean;
   // Kinds: a dependent that cuts this quantity says where (relation "cuts").
   node_kind?: NodeKind;
+  // An artifact (constitution §7b): which one, its fidelity, and a safety
+  // case's verdict, which is not a status. Present only on an artifact.
+  artifact_subtype?: "list" | "safety_case" | null;
+  fidelity?: ListFidelity | string | null;
+  case_verdict?: CaseVerdict | null;
   cut?: { direction: "above" | "below"; value: number } | null;
 }
 
