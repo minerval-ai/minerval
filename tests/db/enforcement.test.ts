@@ -320,6 +320,8 @@ describe("every labelled table", () => {
     lookouts: { grant_id: "gen_random_uuid()" },
     // About a node or about a source, one of the two.
     request_targets: { claim_id: "gen_random_uuid()" },
+    // A published page names a node here, or its publisher's reference for one, or both.
+    published_pages: { node_ref: "'enf'" },
     // Taken up from the public graph's request or from one at a label read, one of the two.
     adopted_requests: { from_request_id: "gen_random_uuid()" },
     // A face stands for a label other than the one it is shown at, and that label is defined.

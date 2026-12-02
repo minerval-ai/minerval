@@ -239,7 +239,7 @@ async function count(tx: MirrorQuery, text: string, params: unknown[] = []): Pro
 
 /**
  * Bring the feed's record tables up to the public record: contributions on
- * nodes, and requests with the nodes they bear on (db/schema.ts,
+ * nodes and through published pages, and requests with the nodes they bear on (db/schema.ts,
  * feed_contributions). They are a copy of the public columns of
  * `contributions`, `requests` and `request_targets`, with no account, made
  * here so that the cut reads them like any replicated table. A row is
@@ -254,7 +254,7 @@ export async function refreshFeedRecords(db: MirrorDb): Promise<void> {
   await db.query(
     `INSERT INTO feed_contributions (id, claim_id, contribution_type, content, evidence_urls, about_published_page_id, submitted_at, review_status, sensitivity_label)
      SELECT c.id, c.claim_id, c.contribution_type, c.content, c.evidence_urls, c.about_published_page_id, c.submitted_at, c.review_status, '${PUBLIC_LABEL}'
-       FROM contributions c WHERE c.claim_id IS NOT NULL
+       FROM contributions c WHERE c.claim_id IS NOT NULL OR c.about_published_page_id IS NOT NULL
      ON CONFLICT (id) DO UPDATE
        SET claim_id = EXCLUDED.claim_id, contribution_type = EXCLUDED.contribution_type, content = EXCLUDED.content,
            evidence_urls = EXCLUDED.evidence_urls, about_published_page_id = EXCLUDED.about_published_page_id,
@@ -266,7 +266,7 @@ export async function refreshFeedRecords(db: MirrorDb): Promise<void> {
             EXCLUDED.about_published_page_id, EXCLUDED.submitted_at, EXCLUDED.review_status)`
   );
   await db.query(
-    `DELETE FROM feed_contributions f WHERE f.origin = 'local' AND NOT EXISTS (SELECT 1 FROM contributions c WHERE c.id = f.id AND c.claim_id IS NOT NULL)`
+    `DELETE FROM feed_contributions f WHERE f.origin = 'local' AND NOT EXISTS (SELECT 1 FROM contributions c WHERE c.id = f.id AND (c.claim_id IS NOT NULL OR c.about_published_page_id IS NOT NULL))`
   );
   await db.query(
     // `asked_of_face_id` travels where the request is addressed to a mandate another graph published here, so that

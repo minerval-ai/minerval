@@ -552,7 +552,9 @@ export interface OutboundNode {
   node_id: string;
   node: string | null;
   public_node_id: string | null;
-  /** Where a node that exists only here stands on its way to having a node on the public graph, in the API's sentence. */
+  /** The page on the public graph, once a package of it was admitted there, and its address where the mirror names the public graph's site. */
+  public_page?: { published_page_id: string; url: string | null } | null;
+  /** For a node the public graph does not hold: that its page is published as the organization's own, and where a proposal of it stands, in the API's sentence. */
   waiting?: string;
   proposal?: {
     proposal_id: string;

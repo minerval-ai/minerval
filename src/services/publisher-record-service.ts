@@ -118,10 +118,10 @@ export async function saidBackOnPage(publishedPageId: string): Promise<SaidBackE
 }
 
 /** What became of one contribution, where it was made through a published page; null where it was not. */
-export async function answerToContribution(contributionId: string): Promise<{ published_page_id: string; publisher: string; node_id: string; state: AnswerState; in_words: string } | null> {
+export async function answerToContribution(contributionId: string): Promise<{ published_page_id: string; publisher: string; node_id: string | null; state: AnswerState; in_words: string } | null> {
   const [c] = await rawQuery<{ about: string | null }>(`SELECT about_published_page_id AS about FROM contributions WHERE id = $1`, [contributionId]);
   if (!c?.about) return null;
-  const [publication] = await rawQuery<{ publisher: string; node_id: string }>(
+  const [publication] = await rawQuery<{ publisher: string; node_id: string | null }>(
     `SELECT c.display_name AS publisher, p.node_id FROM published_pages p JOIN contributors c ON c.id = p.account_id WHERE p.id = $1`,
     [c.about]
   );
@@ -133,7 +133,7 @@ export async function answerToContribution(contributionId: string): Promise<{ pu
 // ---- the publisher's record ------------------------------------------------------------------
 
 export interface PublisherFacts {
-  pages: { published: number; standing: number; released_once: number; with_what_sits_under: number };
+  pages: { published: number; standing: number; released_once: number; with_what_sits_under: number; of_nodes_not_held_here: number };
   now: { released_whole: number; released_in_part: number; held: number; not_yet_assessed: number };
   holds: { held_now_for_days: number[]; versions_ever_held: number };
   releases_ended: number;
@@ -152,12 +152,12 @@ const credenceOf = (pkg: PublishedPagePackage): number | null => {
  * out, so that a page is read beside its publisher's other pages.
  */
 export async function publisherFacts(accountId: string, opts: { except?: string } = {}): Promise<PublisherFacts> {
-  const publications = await rawQuery<{ id: string; node_id: string }>(
+  const publications = await rawQuery<{ id: string; node_id: string | null }>(
     `SELECT id, node_id FROM published_pages WHERE account_id = $1 AND ($2::uuid IS NULL OR id <> $2) ORDER BY first_received_at`,
     [accountId, opts.except ?? null]
   );
   const facts: PublisherFacts = {
-    pages: { published: publications.length, standing: 0, released_once: 0, with_what_sits_under: 0 },
+    pages: { published: publications.length, standing: 0, released_once: 0, with_what_sits_under: 0, of_nodes_not_held_here: publications.filter((p) => !p.node_id).length },
     now: { released_whole: 0, released_in_part: 0, held: 0, not_yet_assessed: 0 },
     holds: { held_now_for_days: [], versions_ever_held: 0 },
     releases_ended: 0,
@@ -194,8 +194,9 @@ export async function publisherFacts(accountId: string, opts: { except?: string 
       else facts.said_back.other++;
     }
     // Where this graph assessed the node again after the page first arrived with a verdict: nearer to it, or further.
+    // A page of a node this graph does not hold has no assessment here to move.
     const firstReleased = packages.find((k) => credenceOf(k.package) !== null);
-    if (firstReleased) {
+    if (firstReleased && p.node_id) {
       const page = credenceOf(firstReleased.package)!;
       const history = await rawQuery<{ credence: number | null; at: Date }>(
         `SELECT claim_credence AS credence, assessed_at AS at FROM assessments WHERE claim_id = $1 AND claim_credence IS NOT NULL ORDER BY assessed_at`,
@@ -243,6 +244,7 @@ export function publisherFactsLines(facts: PublisherFacts, of: "its pages" | "it
     lines.push(
       `${of === "its other pages" ? "Other pages it has published here" : "Pages it has published here"}: ${p.published} (${p.standing} kept published so that each later version follows, ${p.released_once} released once` +
         (p.with_what_sits_under > 0 ? `; ${p.with_what_sits_under} with what sits under the node` : "") +
+        (p.of_nodes_not_held_here > 0 ? `; ${p.of_nodes_not_held_here} of nodes this graph does not hold, which are submitted to no node` : "") +
         ")."
     );
     const now = facts.now;

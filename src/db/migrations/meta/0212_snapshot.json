@@ -1,5 +1,5 @@
 {
-  "id": "15b88b24-69c3-4810-b585-6990da162b67",
+  "id": "d660b6e1-7883-4f2e-bc09-dfb4cdfbbf46",
   "prevId": "3b1313b5-f258-4ef9-88a5-5a8c0d3bfc40",
   "version": "7",
   "dialect": "postgresql",
@@ -106,52 +106,6 @@
           "tableTo": "contributors",
           "columnsFrom": [
             "first_admin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.account_email_domains": {
-      "name": "account_email_domains",
-      "schema": "",
-      "columns": {
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "email_domain": {
-          "name": "email_domain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asserted_at": {
-          "name": "asserted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "account_email_domains_account_id_contributors_id_fk": {
-          "name": "account_email_domains_account_id_contributors_id_fk",
-          "tableFrom": "account_email_domains",
-          "tableTo": "contributors",
-          "columnsFrom": [
-            "account_id"
           ],
           "columnsTo": [
             "id"
@@ -14623,7 +14577,7 @@
           "name": "claim_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "contribution_type": {
           "name": "contribution_type",
@@ -22531,7 +22485,7 @@
           "name": "public_node_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "sequence": {
           "name": "sequence",
@@ -23715,12 +23669,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "email_domain": {
-          "name": "email_domain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "label": {
           "name": "label",
           "type": "text",
@@ -23835,40 +23783,6 @@
           "method": "btree",
           "with": {}
         },
-        "uq_permission_grants_live_email_domain": {
-          "name": "uq_permission_grants_live_email_domain",
-          "columns": [
-            {
-              "expression": "email_domain",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "permission",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"label\", '')",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"party_id\", '00000000-0000-0000-0000-000000000000'::uuid)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "removed_at IS NULL AND email_domain IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "idx_permission_grants_log": {
           "name": "idx_permission_grants_log",
           "columns": [
@@ -23962,7 +23876,7 @@
         },
         "ck_permission_grants_subject": {
           "name": "ck_permission_grants_subject",
-          "value": "num_nonnulls(\"permission_grants\".\"account_id\", \"permission_grants\".\"group_name\", \"permission_grants\".\"email_domain\") = 1"
+          "value": "(\"permission_grants\".\"account_id\" IS NULL) <> (\"permission_grants\".\"group_name\" IS NULL)"
         },
         "ck_permission_grants_label_scope": {
           "name": "ck_permission_grants_label_scope",
@@ -23983,10 +23897,6 @@
         "ck_permission_grants_removal": {
           "name": "ck_permission_grants_removal",
           "value": "(\"permission_grants\".\"removed_by\" IS NULL) OR (\"permission_grants\".\"removed_at\" IS NOT NULL)"
-        },
-        "ck_permission_grants_email_domain": {
-          "name": "ck_permission_grants_email_domain",
-          "value": "\"permission_grants\".\"email_domain\" IS NULL OR \"permission_grants\".\"email_domain\" = lower(\"permission_grants\".\"email_domain\")"
         }
       },
       "isRLSEnabled": false
@@ -25478,70 +25388,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.publish_signing_key": {
-      "name": "publish_signing_key",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "'this'"
-        },
-        "private_key_pem": {
-          "name": "private_key_pem",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_id": {
-          "name": "key_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "made_by": {
-          "name": "made_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "made_at": {
-          "name": "made_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "publish_signing_key_made_by_contributors_id_fk": {
-          "name": "publish_signing_key_made_by_contributors_id_fk",
-          "tableFrom": "publish_signing_key",
-          "tableTo": "contributors",
-          "columnsFrom": [
-            "made_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_publish_signing_key_one": {
-          "name": "ck_publish_signing_key_one",
-          "value": "\"publish_signing_key\".\"id\" = 'this'"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.published_mandates": {
       "name": "published_mandates",
       "schema": "",
@@ -25902,7 +25748,13 @@
           "name": "node_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "node_ref": {
+          "name": "node_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "contribution_id": {
           "name": "contribution_id",
@@ -25933,6 +25785,34 @@
         }
       },
       "indexes": {
+        "uq_published_pages_release_ref": {
+          "name": "uq_published_pages_release_ref",
+          "columns": [
+            {
+              "expression": "key_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "release_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "node_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "node_ref IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "uq_published_pages_release_node": {
           "name": "uq_published_pages_release_node",
           "columns": [
@@ -25956,6 +25836,7 @@
             }
           ],
           "isUnique": true,
+          "where": "node_ref IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -26033,7 +25914,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "ck_published_pages_names_a_node": {
+          "name": "ck_published_pages_names_a_node",
+          "value": "node_id IS NOT NULL OR node_ref IS NOT NULL"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.publishers": {
@@ -33386,6 +33272,70 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.publish_signing_key": {
+      "name": "publish_signing_key",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "'this'"
+        },
+        "private_key_pem": {
+          "name": "private_key_pem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "made_by": {
+          "name": "made_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "made_at": {
+          "name": "made_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "publish_signing_key_made_by_contributors_id_fk": {
+          "name": "publish_signing_key_made_by_contributors_id_fk",
+          "tableFrom": "publish_signing_key",
+          "tableTo": "contributors",
+          "columnsFrom": [
+            "made_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_publish_signing_key_one": {
+          "name": "ck_publish_signing_key_one",
+          "value": "\"publish_signing_key\".\"id\" = 'this'"
+        }
+      },
       "isRLSEnabled": false
     }
   },

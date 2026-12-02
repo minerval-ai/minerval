@@ -90,7 +90,11 @@ export async function POST(request: NextRequest) {
   const claimId = (body.claim_id ?? "").trim();
   const type = (body.contribution_type ?? "").trim();
   const content = (body.content ?? "").trim();
-  if (!UUID_RE.test(claimId) && !claimId.match(/^[a-z0-9-]{1,60}$/)) {
+  const throughPage = UUID_RE.test(body.about_published_page_id ?? "") ? body.about_published_page_id! : null;
+  // A challenge through a published page of a node the public graph does not hold is made on the page alone, with
+  // no claim (docs/outward-acts.md); the API checks that the page is such a page.
+  const onThePageAlone = !claimId && type === "challenge" && throughPage !== null;
+  if (!onThePageAlone && !UUID_RE.test(claimId) && !claimId.match(/^[a-z0-9-]{1,60}$/)) {
     return NextResponse.json({ error: "Invalid claim id." }, { status: 400 });
   }
   if (!CONTRIBUTION_TYPES.has(type)) {
@@ -141,8 +145,8 @@ export async function POST(request: NextRequest) {
       ...(body.proposed_canonical_form?.trim()
         ? { proposedCanonicalForm: body.proposed_canonical_form.trim().slice(0, 2000) }
         : {}),
-      // Made through a published page on the node (the second tab's "challenge this page").
-      ...(/^[0-9a-f-]{36}$/i.test(body.about_published_page_id ?? "") ? { aboutPublishedPageId: body.about_published_page_id } : {}),
+      // Made through a published page (the second tab's "challenge this page", or the page's own).
+      ...(throughPage ? { aboutPublishedPageId: throughPage } : {}),
       displayName: session.user?.name ?? undefined,
       // Reassessed at once if accepted unless the contributor unticked it.
       ...(body.assess === false ? { assess: false } : {}),

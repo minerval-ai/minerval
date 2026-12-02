@@ -452,6 +452,19 @@ async function getContributionDetails(
       ? await statedViewForContribution(contribution.id)
       : null;
 
+  // A contribution made through a published page (docs/outward-acts.md): the page it is about, with its text as its
+  // source holds it, so that a challenge to the page can be judged against what the page says. A page of a node this
+  // graph does not hold has no node here, and the page is all there is to read.
+  const [throughPage] = contribution.aboutPublishedPageId
+    ? await rawQuery<{ id: string; node_id: string | null; publisher: string; text: string | null }>(
+        `SELECT p.id, p.node_id, c.display_name AS publisher,
+                (SELECT s.raw_content FROM published_page_packages k JOIN sources s ON s.id = k.source_id
+                  WHERE k.published_page_id = p.id ORDER BY k.sequence DESC LIMIT 1) AS text
+           FROM published_pages p JOIN contributors c ON c.id = p.account_id WHERE p.id = $1`,
+        [contribution.aboutPublishedPageId]
+      ).catch(() => [])
+    : [];
+
   return {
     contribution: {
       id: contribution.id,
@@ -484,6 +497,19 @@ async function getContributionDetails(
         ? { challenged_prize_claim_id: contribution.challengedPrizeClaimId }
         : {}),
     },
+    ...(throughPage
+      ? {
+          through_published_page: {
+            published_page_id: throughPage.id,
+            publisher: throughPage.publisher,
+            node_id: throughPage.node_id,
+            note: throughPage.node_id
+              ? "Another graph's page of this node, published by its publisher from its own graph. The contribution is about that page."
+              : "Another graph's page of a node this graph does not hold, published by its publisher as its own. The contribution is a challenge to that page and has no node here.",
+            page: throughPage.text ? throughPage.text.slice(0, 12000) : "No page has been released yet: the publication's record is all there is.",
+          },
+        }
+      : {}),
     // A view stated to the graph (§4): how the speaker stands, its stake and
     // its reasons, as it gave them, and whether anyone has checked who is
     // behind the account.

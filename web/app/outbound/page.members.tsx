@@ -247,6 +247,11 @@ function NodeRows({ node, releaseId, mayDirect }: { node: OutboundNode; releaseI
           <Link className="w-node w-sm" href={`/claims/${node.node_id}`}>
             {node.node ?? "A node you do not read"}
           </Link>
+          {node.public_page?.url && (
+            <div className="w-small">
+              <a href={node.public_page.url}>Its page on the public graph ↗</a>
+            </div>
+          )}
         </td>
         <td>
           {node.public_node_id ? (
@@ -254,13 +259,13 @@ function NodeRows({ node, releaseId, mayDirect }: { node: OutboundNode; releaseI
           ) : (
             <div className="w-col" style={{ gap: 4 }}>
               <span className="w-small w-muted">
-                Not on the public graph yet{node.waiting && <> <Tip>{british(node.waiting)}</Tip></>}
+                Published as your own; no public node{node.waiting && <> <Tip>{british(node.waiting)}</Tip></>}
               </span>
               <span className="w-row" style={{ gap: 6 }}>
                 {proposal && <Pill tone={proposal.tone}>Proposal: {proposal.text}</Pill>}
                 {mayWord && (
                   <details className="w-pub-tg">
-                    <summary className="w-linkbtn w-small">{node.proposal ? "Edit wording" : "Write wording"}</summary>
+                    <summary className="w-linkbtn w-small">{node.proposal ? "Edit the proposal" : "Propose it to the public graph"}</summary>
                   </details>
                 )}
               </span>
@@ -269,7 +274,7 @@ function NodeRows({ node, releaseId, mayDirect }: { node: OutboundNode; releaseI
         </td>
         <td>
           {packages.length === 0 ? (
-            <span className="w-faint w-small">{node.public_node_id ? "None built yet" : "Goes after the proposal is admitted"}</span>
+            <span className="w-faint w-small">None built yet</span>
           ) : (
             <>
               <div className="w-pub-seq">

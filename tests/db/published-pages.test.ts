@@ -46,6 +46,7 @@ import {
 } from "../../src/services/outbound-service.js";
 import { decideAtGate, gateQueue, receivedRelease, type GateActor } from "../../src/services/release-gate-service.js";
 import { askRelease, endRelease, followReleases } from "../../src/services/release-service.js";
+import { takeInPublicContributions } from "../../src/services/inbound-service.js";
 import { A, B, C, asPerson, attachSource, seedNode, seedUser, system, tag, unwall, wall, personDecidesAt, sendAsReleasedAt } from "./review-3-common.js";
 import { mirrorDatabaseUrl } from "./urls.js";
 import { connectForTest, disconnectForTest } from "./connect-for-test.js";
@@ -760,23 +761,105 @@ describe("a mirrored node's page, shown outside and standing", () => {
 });
 
 describe("a node that exists only in the deployment", () => {
-  it("has nowhere to appear until it is proposed, in words a person who directs writes and the parties release, and its page follows once the public graph holds it", async () => {
+  it("is published as the organization's own at once, on its publisher's record and submitted to no node, and a reader can challenge it", async () => {
     id.n = await seedNode(A, "The plant's third line ran at full speed in March");
     await personDecidesAt(A, null);
     const asked = await askRelease({ nodeId: id.n!, pageLabel: A, toLabel: null, form: "standing", scope: "node", actor: actor.director! });
     id.privateRelease = asked.release_id;
-    expect(await buildOutboundPackages({ releaseId: id.privateRelease })).toBe(0);
-    let overview = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
+    // A package is built at once: the node is not yet assessed, and it names no public node, only the publisher's reference.
+    expect(await buildOutboundPackages({ releaseId: id.privateRelease })).toBe(1);
+    let [pkg] = await packagesOf(id.privateRelease!, id.n!);
+    expect(pkg!.package.node.public_id).toBeNull();
+    expect(pkg!.package.node.ref).toMatch(/^[0-9a-f]{64}$/);
+    expect((await verifyPublishedPage(pkg!.package)).ok).toBe(true);
+    const overview = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
     expect(overview.nodes[0].public_node_id).toBeNull();
-    expect(overview.nodes[0].waiting).toContain("Nothing has been proposed yet, and nothing of this node is outside.");
+    expect(overview.nodes[0].waiting).toContain("published on the public graph as this organization's own");
+    expect(overview.nodes[0].waiting).toContain("Nothing has been proposed.");
     // A member who does not read `a` is not shown the node's wording.
     expect(overview.nodes[0].node).toBeNull();
 
+    // Sent: kept on the public graph under its publisher, submitted to no node, and charged nothing.
+    const [{ owls: before }] = await pubRows<{ owls: string }>(`SELECT COALESCE(sum(amount_micro_usd), 0)::text AS owls FROM owl_ledger WHERE user_id = $1`, [id.orgAccount]);
+    let sent = await sendAs(id.privateRelease!);
+    expect(sent.sent.map((x) => [x.sequence, x.result])).toEqual([[1, "admitted"]]);
+    expect(sent.sent[0]!.detail).toContain("public here on your record as your graph's own");
+    const [{ owls: after }] = await pubRows<{ owls: string }>(`SELECT COALESCE(sum(amount_micro_usd), 0)::text AS owls FROM owl_ledger WHERE user_id = $1`, [id.orgAccount]);
+    expect(after).toBe(before);
+    const [publication] = await pubRows<{ id: string; node_id: string | null; node_ref: string; contribution_id: string | null }>(
+      `SELECT id, node_id, node_ref, contribution_id FROM published_pages WHERE node_ref = $1`,
+      [pkg!.package.node.ref]
+    );
+    expect(publication).toMatchObject({ node_id: null, contribution_id: null });
+    id.nodelessPage = publication!.id;
+
+    // Assessed at `a`, redacted, checked and released: the page follows, still on no node.
+    await seedPrivateWork(id.n!);
+    await followReleases();
+    const page = await latestPageOf(id.privateRelease!, id.n!);
+    await redactAndCheck(page);
+    await releaseAllBut(page);
+    sent = await sendAs(id.privateRelease!);
+    expect(sent.sent.every((x) => x.result === "admitted")).toBe(true);
+    [pkg] = (await packagesOf(id.privateRelease!, id.n!)).slice(-1);
+    expect(pkg!.package.state).toBe("released_whole");
+    expect(pkg!.package.node.public_id).toBeNull();
+    // The node's own wording is a part of its page, and the deployment's id for the node is nowhere in what left.
+    expect(shapeOfPublishedPage(pkg!.package)!.wording!.text).toContain("third line ran at full speed in March");
+    expect(JSON.stringify((await packagesOf(id.privateRelease!, id.n!)).map((p) => p.package)).includes(id.n!)).toBe(false);
+    // A source of its own, with no interest recorded on any node and no contribution filed.
+    const [source] = await pubRows<{ id: string }>(`SELECT id FROM sources WHERE url = $1`, [`minerval:published-page/${publication!.id}/2`]);
+    expect(source).toBeDefined();
+    expect(await pubRows(`SELECT 1 FROM source_interests WHERE source_id = $1`, [source!.id])).toEqual([]);
+    expect(await pubRows(`SELECT 1 FROM contributions WHERE source_id = $1`, [source!.id])).toEqual([]);
+
+    // Public: in the index of published pages, and on its own page in the shape of a node's page.
+    const index = (await pubApi("GET", "/published-pages?on_a_node=false", undefined, null)).json.published_pages as Array<Record<string, any>>;
+    const listed = index.find((x) => x.published_page_id === publication!.id)!;
+    expect(listed).toMatchObject({ on_a_public_node: false, node_id: null, state: "released_whole", on_the_node: { review: "not submitted", on_the_nodes_page: false } });
+    expect(listed.wording).toContain("third line ran at full speed in March");
+    expect((await pubApi("GET", "/published-pages?on_a_node=true", undefined, null)).json.published_pages.some((x: any) => x.published_page_id === publication!.id)).toBe(false);
+    const one = (await pubApi("GET", `/published-pages/${publication!.id}`, undefined, null)).json;
+    expect(one.page.wording.text).toContain("third line ran at full speed in March");
+    expect(one.check.ok).toBe(true);
+
+    // A reader challenges it: on the page alone, since there is no node here to make it on.
+    const readerKey = `epk_${randomUUID().replace(/-/g, "")}${randomUUID().replace(/-/g, "")}`;
+    const [reader] = await pubRows<{ id: string }>(`INSERT INTO contributors (display_name, external_id) VALUES ($1, $2) RETURNING id`, [`A reader ${tag}`, `test-reader:${tag}`]);
+    await pubRows(`INSERT INTO api_keys (user_id, name, key_prefix, key_hash) VALUES ($1, 'reader', $2, $3)`, [
+      reader!.id,
+      readerKey.slice(0, 12),
+      createHash("sha256").update(readerKey, "utf8").digest("hex"),
+    ]);
+    const onANode = await pubApi("POST", "/contributions", { claim_id: id.p, contribution_type: "challenge", content: "x", about_published_page_id: publication!.id }, readerKey);
+    expect(onANode.status).toBe(422);
+    expect(JSON.stringify(onANode.json)).toContain("made without claim_id");
+    const notAChallenge = await pubApi("POST", "/contributions", { contribution_type: "support", content: "x", about_published_page_id: publication!.id }, readerKey);
+    expect(notAChallenge.status).toBe(400);
+    const challenged = await pubApi(
+      "POST",
+      "/contributions",
+      { contribution_type: "challenge", content: `The page does not say how a month at rated speed was measured (${tag}).`, about_published_page_id: publication!.id, assess: false },
+      readerKey
+    );
+    expect(challenged.status).toBe(201);
+    const challenge = challenged.json.contribution.id as string;
+    // Admitted by the public graph's review, it travels back with the mirror to the node it is a page of here.
+    await pubRows(`UPDATE contributions SET review_status = 'accepted' WHERE id = $1`, [challenge]);
+    await mirror();
+    expect(await takeInPublicContributions()).toBeGreaterThanOrEqual(1);
+    const [inbound] = await system(() =>
+      rawQuery<{ node_id: string; public_page_id: string }>(`SELECT node_id, public_page_id FROM inbound_contributions WHERE public_contribution_id = $1`, [challenge])
+    );
+    expect(inbound).toEqual({ node_id: id.n, public_page_id: publication!.id });
+  });
+
+  it("may be proposed to the public graph as well, and once the public graph holds the node the same page is submitted to it", async () => {
     // The director writes words of their own. They rest on the organization, whose holder of release releases them.
     const directorAtA = { ...actor.director! };
     const written = await asPerson([A, "public"], () => writeProposal({ releaseId: id.privateRelease!, nodeId: id.n!, text: `A production line at the plant ran at its rated speed for a month (${tag})`, actor: directorAtA }));
     expect(written.state).toBe("waiting_for_consent");
-    await expect(sendAs(id.privateRelease!)).resolves.toMatchObject({ sent: [], built: 0 });
+    await sendAs(id.privateRelease!);
     expect(await pubRows(`SELECT 1 FROM contributions WHERE contribution_type = 'propose_claim'`)).toEqual([]);
     // The words are an item at the gate to outside, of the kind proposal: redacted, checked, and, since this gate is set for a person,
     // approved by a holder of consent for the party they rest on. Nobody else can.
@@ -786,6 +869,9 @@ describe("a node that exists only in the deployment", () => {
     await redactAndCheck(item!.id);
     await expect(decideAtGate({ actor: actor.acme!, partyId: id.org!, items: [{ page_id: item!.id }], decision: "approve" })).rejects.toThrow(/do not hold the permission/);
     expect((await decideAtGate({ actor: actor.org!, partyId: id.org!, items: [{ page_id: item!.id }], decision: "approve" })).decided).toBeGreaterThan(0);
+    // The node's wording was assessed on Acme's material as well, so the words rest on Acme too, and its holder of consent releases them.
+    const [needs] = await system(() => rawQuery<{ needs: string[] }>(`SELECT needs FROM outbound_proposals WHERE id = $1`, [written.proposal_id]));
+    if (needs!.needs.includes(id.acme!)) await decideAtGate({ actor: actor.acme!, partyId: id.acme!, items: [{ page_id: item!.id }], decision: "approve" });
     const [ready] = await system(() => rawQuery<{ state: string }>(`SELECT state FROM outbound_proposals WHERE id = $1`, [written.proposal_id]));
     expect(ready!.state).toBe("ready");
 
@@ -796,55 +882,65 @@ describe("a node that exists only in the deployment", () => {
     );
     expect(proposal).toMatchObject({ contributor_id: id.orgAccount, review_status: "pending" });
     expect(proposal!.proposed_canonical_form).toContain("ran at its rated speed for a month");
-    overview = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
+    let overview = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
     expect(overview.nodes[0].waiting).toContain("the review of the proposal there has not finished");
     expect(overview.nodes[0].proposal.state).toBe("sent");
-    expect(await buildOutboundPackages({ releaseId: id.privateRelease })).toBe(0);
 
     // The public graph's Reviewer admits it and its Matcher mints the node: stood in for here by their outcome.
     const publicNode = await publicClaim("nPublic", "A production line at the plant ran at its rated speed for a month", 312);
     await pubRows(`UPDATE contributions SET review_status = 'accepted', claim_id = $2 WHERE id = $1`, [proposal!.id, publicNode]);
 
-    // The next send finds the node, and the node's state goes out: not yet assessed, since the release began first.
-    let sent = await sendAs(id.privateRelease!);
+    // The next package names the node, which submits the same publication to it: one contribution, charged as a submission.
+    const sent = await sendAs(id.privateRelease!);
     expect(sent.proposals).toEqual([{ node_id: id.n, state: "on_the_public_graph" }]);
-    expect(sent.sent.map((s) => [s.sequence, s.result])).toEqual([[1, "admitted"]]);
-    let [pkg] = (await packagesOf(id.privateRelease!, id.n!)).slice(-1);
-    expect(pkg!.package.state).toBe("not_yet_assessed");
-    expect(pkg!.package.page).toBeNull();
+    expect(sent.sent.map((x) => x.result)).toEqual(["admitted"]);
+    const [pkg] = (await packagesOf(id.privateRelease!, id.n!)).slice(-1);
     expect(pkg!.package.node.public_id).toBe(publicNode);
-    const [publication] = await pubRows<{ id: string; contribution_id: string }>(`SELECT id, contribution_id FROM published_pages WHERE node_id = $1`, [publicNode]);
-    expect((await pubRows(`SELECT 1 FROM sources WHERE url LIKE $1`, [`minerval:published-page/${publication!.id}/%`]))).toEqual([]);
-    // Admitted with nothing to attach: the publication is on the node's record, and its Steward is told.
-    const decided = await pubAgent("reviewer", "record_review_decision", { contribution_id: publication!.contribution_id, decision: "accept", reasoning: "A standing release by the publisher, begun before any verdict.", confidence: 0.9, policy_citations: [] });
-    expect(decided.message).toContain("no page has been released yet");
-    expect(await pubRows(`SELECT 1 FROM claim_instances WHERE claim_id = $1`, [publicNode])).toEqual([]);
-    let listed = (await pubApi("GET", `/published-pages?node_id=${publicNode}`, undefined, null)).json.published_pages[0];
-    expect(listed).toMatchObject({ state: "not_yet_assessed", release_began: "before the node was first assessed" });
+    overview = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
+    expect(overview.nodes[0].public_node_id).toBe(publicNode);
+    const [publication] = await pubRows<{ id: string; node_id: string; contribution_id: string }>(`SELECT id, node_id, contribution_id FROM published_pages WHERE node_id = $1`, [publicNode]);
+    expect(publication!.id).toBe(id.nodelessPage);
+    expect(publication!.contribution_id).not.toBeNull();
+    // Admitted, the page is attached to the node and its Steward is told.
+    const decided = await pubAgent("reviewer", "record_review_decision", { contribution_id: publication!.contribution_id, decision: "accept", reasoning: "The publisher's page of this node.", confidence: 0.9, policy_citations: [] });
+    expect(decided.message).toContain("attached to the node as a source");
+    const instances = await pubRows<{ created_by: string }>(`SELECT created_by FROM claim_instances WHERE claim_id = $1 AND detached_at IS NULL`, [publicNode]);
+    expect(instances).toEqual([{ created_by: "published_page" }]);
+    const messages = await pubRows<{ body: string }>(`SELECT body FROM node_messages WHERE node_id = $1 ORDER BY created_at`, [publicNode]);
+    expect(messages[messages.length - 1]!.body).toContain("The page gives the node's wording as it was assessed there.");
+    const listed = (await pubApi("GET", `/published-pages?node_id=${publicNode}`, undefined, null)).json.published_pages[0];
+    expect(listed).toMatchObject({ on_a_public_node: true, on_the_node: { review: "admitted", on_the_nodes_page: true } });
+    // A package that would move the page to no node, or to another node, is refused: a page submitted to a node stays its page.
+    const moved = JSON.parse(JSON.stringify(pkg!.package)) as PublishedPagePackage;
+    moved.node.public_id = null;
+    moved.sequence += 1;
+    moved.previous_hash = moved.hash;
+    const { hash: _h, signature: _s, ...body } = moved;
+    const hash = await packageHash(body as unknown as Record<string, unknown>);
+    const resigned = { ...body, hash, signature: cryptoSign(null, Buffer.from(hash, "hex"), parseSigningKey(publishKey.privateKeyPem, "test")).toString("base64") };
+    const refused = await pubApi("POST", "/published-pages", { package: resigned });
+    expect(refused.status).toBe(409);
+    expect(refused.json.error.code).toBe("NODE_CHANGED");
+  });
 
-    // Then it is assessed at `a`, redacted, checked and released, and the page follows.
+  it("stays published, and takes later packages, when the public graph's review does not admit its submission", async () => {
+    // Stood in for by the review's outcome on the submission filed above: later packages are kept and go to no node.
+    const [publication] = await pubRows<{ id: string; contribution_id: string; latest_sequence: number }>(
+      `SELECT id, contribution_id, latest_sequence FROM published_pages WHERE id = $1`,
+      [id.nodelessPage]
+    );
+    await pubRows(`UPDATE contributions SET review_status = 'rejected' WHERE id = $1`, [publication!.contribution_id]);
     await seedPrivateWork(id.n!);
     await followReleases();
     const page = await latestPageOf(id.privateRelease!, id.n!);
     await redactAndCheck(page);
     await releaseAllBut(page);
-    sent = await sendAs(id.privateRelease!);
-    expect(sent.sent.every((s) => s.result === "admitted")).toBe(true);
-    [pkg] = (await packagesOf(id.privateRelease!, id.n!)).slice(-1);
-    expect(pkg!.package.state).toBe("released_whole");
-    expect(pkg!.package.node.release_began).toBe("before the node was first assessed");
-    // The node's own wording is a part of its page, and the deployment's id for the node is nowhere in what left.
-    const shape = shapeOfPublishedPage(pkg!.package)!;
-    expect(shape.wording!.text).toContain("third line ran at full speed in March");
-    const left = JSON.stringify((await packagesOf(id.privateRelease!, id.n!)).map((p) => p.package));
-    expect(left.includes(id.n!)).toBe(false);
-    // Already admitted, so it is attached as it arrives and the Steward is told.
-    const instances = await pubRows<{ created_by: string }>(`SELECT created_by FROM claim_instances WHERE claim_id = $1 AND detached_at IS NULL`, [publicNode]);
-    expect(instances).toEqual([{ created_by: "published_page" }]);
-    const messages = await pubRows<{ body: string }>(`SELECT body FROM node_messages WHERE node_id = $1 ORDER BY created_at`, [publicNode]);
-    expect(messages[messages.length - 1]!.body).toContain("The page gives the node's wording as it was assessed there.");
-    listed = (await pubApi("GET", `/published-pages?node_id=${publicNode}`, undefined, null)).json.published_pages[0];
-    expect(listed.on_the_node.on_the_nodes_page).toBe(true);
+    const sent = await sendAs(id.privateRelease!);
+    expect(sent.sent.length).toBeGreaterThan(0);
+    expect(sent.sent.every((x) => x.result === "admitted")).toBe(true);
+    const [now] = await pubRows<{ latest_sequence: number }>(`SELECT latest_sequence FROM published_pages WHERE id = $1`, [id.nodelessPage]);
+    expect(now!.latest_sequence).toBeGreaterThan(publication!.latest_sequence);
+    expect((await pubApi("GET", `/published-pages/${id.nodelessPage}`, undefined, null)).json.on_the_node.review).toBe("not admitted");
   });
 });
 

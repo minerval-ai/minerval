@@ -336,13 +336,13 @@ What goes outside, by kind:
 
 | Kind | What leaves | How it arrives |
 |---|---|---|
-| `page` | the node's page as released | a signed package ([published-pages.md](published-pages.md)) |
+| `page` | the node's page as released | a signed package, public there as the organization's own and submitted to the node where the public graph holds it ([published-pages.md](published-pages.md)) |
 | `mandate` | a mandate's name and terms as released, with how this gate is set for its work (below) | a signed package on the publisher's record (`POST /published-mandates`) |
 | `taken_up` | nothing but the request's public id | the account's statement on the request's record that it takes it up |
 | `answer` | a reason from the public graph's fixed list | the account's statement that it will not do the work. What work found goes as the page of each node the request bears on |
 | `funding` | the node's public id | a public mandate the organization funds is asked for a fresh public assessment (keeping public versions current, below) |
 | `report` | an agent's report about Minerval's machinery: facts in fixed words always shown, its words as parts | filed on the public graph's report route, marked private |
-| `proposal` | the words a node held only inside is proposed in | sent as any account proposes a node, once through |
+| `proposal` | the words a node held only inside is proposed in, where a person chooses to propose it | sent as any account proposes a node, once through; once admitted, the node's page is submitted to the node it became |
 
 A message, a petition and a statement answer something asked from a label
 inside, and do not go outside. Every send is a row in the log of acts on

@@ -744,13 +744,14 @@ export interface SubmittedContribution {
 export async function submitContribution(
   externalId: string,
   input: {
+    /** Empty for a challenge made through a published page of a node the public graph does not hold. */
     claimId: string;
     contributionType: string;
     content: string;
     evidenceUrls?: string[];
     mergeTargetClaimId?: string;
     proposedCanonicalForm?: string;
-    /** A published page on the node, when the contribution is made through it. */
+    /** A published page, when the contribution is made through it. */
     aboutPublishedPageId?: string;
     displayName?: string;
     /** false: never pay for the pass it asks for. Left out: pay when the balance covers it. */
@@ -764,7 +765,7 @@ export async function submitContribution(
       method: "POST",
       actingUser: externalId, ...(await actingAs(as)),
       body: {
-        claim_id: input.claimId,
+        ...(input.claimId ? { claim_id: input.claimId } : {}),
         contribution_type: input.contributionType,
         content: input.content,
         ...(input.evidenceUrls?.length

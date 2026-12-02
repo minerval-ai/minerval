@@ -946,6 +946,18 @@ export async function fetchPublishedPages(nodeId: string): Promise<PublishedPage
   return res.published_pages ?? [];
 }
 
+// Every published page, newest first: the index of published pages. `onANode`
+// narrows to pages of nodes the public graph holds (true) or does not (false).
+export async function fetchPublishedIndex(opts: { onANode?: boolean; accountId?: string; before?: string; limit?: number } = {}): Promise<PublishedPageSummary[]> {
+  const q = new URLSearchParams();
+  if (opts.onANode !== undefined) q.set("on_a_node", String(opts.onANode));
+  if (opts.accountId) q.set("account_id", opts.accountId);
+  if (opts.before) q.set("before", opts.before);
+  q.set("limit", String(opts.limit ?? 50));
+  const res = await apiGet<{ published_pages: PublishedPageSummary[] }>(`/published-pages?${q.toString()}`);
+  return res.published_pages ?? [];
+}
+
 // One published page in the shape of a node's page, with its record.
 export async function fetchPublishedPage(id: string, pkg?: number): Promise<PublishedPageView> {
   return apiGet<PublishedPageView>(`/published-pages/${pathSegment(id)}${pkg ? `?package=${pkg}` : ""}`);
