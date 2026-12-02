@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest";
 // changes it, and how a request's funding is put in words.
 import {
   askHeadline,
+  askTitle,
   firstSentenceEnd,
   headlineShortened,
   fundingWords,
@@ -74,12 +75,13 @@ describe("reading an ask", () => {
 });
 
 describe("a headline from a long first sentence", () => {
-  it("drops a colon that only introduces the list", () => {
+  it("keeps a list that finishes the sentence with it", () => {
     const ask =
       "For the question of when dictionary methods outperform alternatives at discovering unspecified model properties: (1) full-text reads of four studies; (2) the win rates.";
-    expect(askHeadline(ask)).toBe(
-      "For the question of when dictionary methods outperform alternatives at discovering unspecified model properties"
+    expect(askTitle(ask).headline).toBe(
+      "For the question of when dictionary methods outperform alternatives at discovering unspecified model properties:"
     );
+    expect(askTitle(ask).parts).toEqual(["full-text reads of four studies", "the win rates."]);
     expect(headlineShortened(ask)).toBe(false);
   });
 
@@ -100,10 +102,49 @@ describe("a headline from a long first sentence", () => {
     expect(headlineShortened(sars)).toBe(true);
   });
 
+  it("cuts before a phrase that adds to what is asked, not at a list's closing \"and\"", () => {
+    const ask =
+      "Read Gundlach et al., \"On the Origin of Algorithmic Progress in AI\" in full, together with the small-scale efficiency analyses METR's April 2026 NanoGPT note cites and that note's breakdown of the speedrun's 31-fold gain into imported, adapted and new techniques. Report each.";
+    expect(askHeadline(ask)).toBe('Read Gundlach et al., "On the Origin of Algorithmic Progress in AI" in full');
+    expect(headlineShortened(ask)).toBe(true);
+  });
+
   it("leaves a sentence short enough alone", () => {
     const ask = "Independently replicate the CC-Delta vs CAA comparison from arXiv 2602.12418 on at least two of its four models. Report seeds.";
     expect(askHeadline(ask)).toBe("Independently replicate the CC-Delta vs CAA comparison from arXiv 2602.12418 on at least two of its four models.");
     expect(headlineShortened(ask)).toBe(false);
+  });
+});
+
+describe("an ask whose list finishes its first sentence", () => {
+  const ask =
+    "Survey what developers' and third parties' 2026 system cards, risk reports and evaluation papers show about: (a) how often frontier models recognize realistic scheming-propensity evaluations as tests; and (b) whether unprompted scheming or covert-action rates in matched evaluations have risen, fallen or stayed flat across successive model generations.";
+
+  it("keeps the colon in the title and lists the parts under it", () => {
+    expect(askTitle(ask)).toEqual({
+      headline:
+        "Survey what developers' and third parties' 2026 system cards, risk reports and evaluation papers show about:",
+      parts: [
+        "how often frontier models recognize realistic scheming-propensity evaluations as tests",
+        "whether unprompted scheming or covert-action rates in matched evaluations have risen, fallen or stayed flat across successive model generations.",
+      ],
+      marker: "a",
+    });
+    expect(headlineShortened(ask)).toBe(false);
+  });
+
+  it("writes the parts into the one-line headline", () => {
+    expect(askHeadline(ask)).toBe(
+      "Survey what developers' and third parties' 2026 system cards, risk reports and evaluation papers show about (a) how often frontier models recognize realistic scheming-propensity evaluations as tests and (b) whether unprompted scheming or covert-action rates in matched evaluations have risen, fallen or stayed flat across successive model generations."
+    );
+    expect(askHeadline("Read in full (a) the paper and (b) the system cards.")).toBe(
+      "Read in full (a) the paper and (b) the system cards."
+    );
+  });
+
+  it("leaves a list after a sentence of its own under the page, not the title", () => {
+    const t = askTitle("Complete the tracing of figures. Still needed: (1) the body; (2) the paper.");
+    expect(t).toEqual({ headline: "Complete the tracing of figures.", parts: [], marker: null });
   });
 });
 
