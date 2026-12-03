@@ -9,6 +9,7 @@ import {
   agentsOfRole,
   findingsHref,
   hasFilters,
+  nodesOf,
   orderInForce,
   parseFindingsView,
   rolesOf,
@@ -60,7 +61,7 @@ export default async function FindingsPage({
     limit: FINDINGS_PER_PAGE,
     offset: (view.page - 1) * FINDINGS_PER_PAGE,
   });
-  const cards = await fetchClaimCards(findings.map((f) => f.claim_id));
+  const cards = await fetchClaimCards(findings.flatMap((f) => nodesOf(f)));
 
   const roles = facets ? rolesOf(facets.agents) : [];
   const role = view.by ? roles.find((r) => r.slug === view.by) : undefined;
@@ -142,21 +143,6 @@ export default async function FindingsPage({
                 <p className="fnd-facet-more">
                   <Link href="/tags">All topics →</Link>
                 </p>
-              </div>
-            )}
-
-            {facets && facets.claim_statuses.length > 0 && (
-              <div className="fnd-facet" role="group" aria-label="Where the claim stands">
-                <div className="sc">Where the claim stands</div>
-                {facets.claim_statuses.map((s) => (
-                  <FacetLink
-                    key={s.status}
-                    label={statusMeta(s.status).label}
-                    count={s.count}
-                    on={view.stands === s.status}
-                    href={findingsHref(view, { stands: view.stands === s.status ? null : s.status })}
-                  />
-                ))}
               </div>
             )}
 
@@ -289,7 +275,7 @@ export default async function FindingsPage({
             )
           ) : (
             findings.map((f) => (
-              <FindingListItem key={f.id} finding={f} card={cards.get(f.claim_id)} view={view} />
+              <FindingListItem key={f.id} finding={f} cards={cards} view={view} />
             ))
           )}
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ClaimCard, Finding } from "@/lib/types";
-import { agentLabel, type FindingsView, findingsHref, isMajorFinding } from "@/lib/findings";
+import { agentLabel, bearsOnPhrase, type FindingsView, findingsHref, isMajorFinding, nodesOf } from "@/lib/findings";
 import { StatusBadge, StandingBadge } from "../Assessment";
 import { QUESTION_STANDING, isStanding, statusMeta } from "@/lib/ontology";
 import { fmtDate } from "../Findings";
@@ -64,7 +64,7 @@ export function Standing({ card, plain = false }: { card: ClaimCard | undefined;
 
 /**
  * One finding in the index, kept short so a screen holds many: the headline,
- * the claim it is about with where that claim stands, and one line of who
+ * how many claims, questions and quantities it bears on, and one line of who
  * noted it, when, and its topics. The headline is the way in; the account is
  * on the finding's own page. Its importance is not printed: the list can be
  * sorted and filtered by it, and a major finding carries a mark
@@ -72,13 +72,15 @@ export function Standing({ card, plain = false }: { card: ClaimCard | undefined;
  */
 export function FindingListItem({
   finding: f,
-  card,
+  cards,
   view,
 }: {
   finding: Finding;
-  card: ClaimCard | undefined;
+  /** Cards for the nodes it bears on, to tell a question from a claim. */
+  cards: Map<string, ClaimCard>;
   view: FindingsView;
 }) {
+  const bearsOn = bearsOnPhrase(nodesOf(f).map((id) => cards.get(id)?.kind ?? "claim"));
   return (
     <article className="fnd-item" id={f.id}>
       <div className="fnd-body">
@@ -88,13 +90,7 @@ export function FindingListItem({
             {f.headline}
           </Link>
         </h2>
-        {f.claim_text && (
-          <p className="fnd-on">
-            <span className="sc">On</span>
-            <Link href={`/claims/${f.claim_id}`}>{f.claim_text}</Link>
-            <Standing card={card} />
-          </p>
-        )}
+        <p className="fnd-on fnd-bears">Bears on {bearsOn}</p>
         <p className="fnd-foot">
           <span>
             {agentLabel(f.agent)} · {fmtDate(f.first_noted_at)}

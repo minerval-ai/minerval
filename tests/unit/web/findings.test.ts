@@ -8,7 +8,9 @@ import {
   findingsHref,
   firstParagraph,
   hasFilters,
+  bearsOnPhrase,
   isMajorFinding,
+  nodesOf,
   numberAccount,
   orderInForce,
   parseFindingsView,
@@ -119,5 +121,30 @@ describe("a major finding", () => {
     expect(isMajorFinding(6)).toBe(false);
     expect(isMajorFinding(7)).toBe(true);
     expect(isMajorFinding(10)).toBe(true);
+  });
+});
+
+describe("what a finding bears on", () => {
+  it("is the node it was filed under and every node it cites, once each", () => {
+    expect(
+      nodesOf({
+        claim_id: "a",
+        refs: [
+          { kind: "claim", id: "b" },
+          { kind: "assessment", id: "x" },
+          { kind: "claim", id: "a" },
+          { kind: "argument", id: "y" },
+        ],
+      })
+    ).toEqual(["a", "b"]);
+  });
+
+  it("is named by kind and count", () => {
+    expect(bearsOnPhrase(["claim"])).toBe("a claim");
+    expect(bearsOnPhrase(["claim", "claim", "question"])).toBe("2 claims and a question");
+    expect(bearsOnPhrase(["quantity", "claim", "question", "question"])).toBe(
+      "a claim, 2 questions and a quantity"
+    );
+    expect(bearsOnPhrase(["something-new"])).toBe("a claim");
   });
 });

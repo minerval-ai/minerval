@@ -13,7 +13,7 @@ import { FindingAccount, type LinkedRecords } from "../../../components/findings
 import { Standing } from "../../../components/findings/FindingParts";
 import { StatusBadge } from "../../../components/Assessment";
 import { PageHead } from "@/components/PageHead";
-import { agentLabel, firstParagraph, isMajorFinding, numberAccount } from "@/lib/findings";
+import { agentLabel, firstParagraph, isMajorFinding, nodesOf, numberAccount } from "@/lib/findings";
 import type { ArgumentPage, SourceFacts } from "@/lib/types";
 
 export const revalidate = 60;
@@ -51,13 +51,12 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
   const { finding: f, sightings, cited_assessments: assessments } = result;
 
   const { paragraphs, targets } = numberAccount(f.account);
-  const citedClaims = f.refs.filter((r) => r.kind === "claim" && r.id !== f.claim_id);
+  const nodes = nodesOf(f);
   const sourceIds = targets.filter((t) => t.kind === "source").map((t) => t.id).slice(0, MARGIN_READS);
   const argumentIds = targets.filter((t) => t.kind === "argument").map((t) => t.id).slice(0, MARGIN_READS);
   const [claims, sources, argumentPages] = await Promise.all([
     fetchClaimCards([
-      f.claim_id,
-      ...citedClaims.map((r) => r.id),
+      ...nodes,
       ...targets.filter((t) => t.kind === "claim").map((t) => t.id),
     ]),
     Promise.all(sourceIds.map((sid) => fetchSourceFacts(sid))),
@@ -73,15 +72,13 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
     ),
   };
 
-  // What the account links to is already named in its margin; "Rests on"
-  // lists the records cited, and names the ones the margin has not.
-  const linkedClaims = new Set(targets.filter((t) => t.kind === "claim").map((t) => t.id));
-  const unlinkedClaims = citedClaims.filter((r) => !linkedClaims.has(r.id));
+  // "Bears on" names every claim, question and quantity the finding cites,
+  // with where each stands now; "Rests on" its evidence: the assessments,
+  // arguments and other records it cites.
   const describedIds = new Set(assessments.map((a) => a.id));
   const otherRefs = f.refs.filter(
     (r) => r.kind !== "claim" && !(r.kind === "assessment" && describedIds.has(r.id))
   );
-  const linkedCited = citedClaims.length - unlinkedClaims.length;
 
   return (
     <div className="fnd fnd-one">
@@ -111,20 +108,32 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
         </p>
       )}
 
-      {f.claim_text && (
-        <div className="fnd-claim">
-          <div className="sc">On the claim</div>
-          <p>
-            <Link href={`/claims/${f.claim_id}`}>{f.claim_text}</Link>
-            <Standing card={claims.get(f.claim_id)} />
-          </p>
-        </div>
-      )}
-
       <FindingAccount paragraphs={paragraphs} targets={targets} records={records} />
 
       <div className="fnd-under">
-        {f.refs.length > 0 && (
+        {nodes.length > 0 && (
+          <section>
+            <div className="acct-head">
+              <h2>Bears on</h2>
+              <span className="acct-note">as each stands now</span>
+            </div>
+            {nodes.map((id) => {
+              const card = claims.get(id);
+              const text = card?.text ?? (id === f.claim_id ? f.claim_text : null);
+              return (
+                <div className="acct-line" key={id}>
+                  <div>
+                    <Link href={`/claims/${id}`}>{text ?? `claim ${id.slice(0, 8)}`}</Link>
+                  </div>
+                  <div>
+                    <Standing card={card} />
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+        {(assessments.length > 0 || otherRefs.length > 0) && (
           <section>
             <div className="acct-head">
               <h2>Rests on</h2>
@@ -133,13 +142,7 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
             {assessments.map((a) => (
               <div className="acct-line" key={a.id}>
                 <div>
-                  {a.claim_id === f.claim_id ? (
-                    <Link href={`/claims/${a.claim_id}`}>The assessment of this claim</Link>
-                  ) : (
-                    <>
-                      The assessment of <Link href={`/claims/${a.claim_id}`}>{a.claim_text}</Link>
-                    </>
-                  )}
+                  The assessment of <Link href={`/claims/${a.claim_id}`}>{a.claim_text}</Link>
                   <span className="acct-detail">
                     {a.current
                       ? "still the claim’s current one"
@@ -151,30 +154,9 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
                 </div>
               </div>
             ))}
-            {unlinkedClaims.map((r) => {
-              const card = claims.get(r.id);
-              return (
-                <div className="acct-line" key={r.id}>
-                  <div>
-                    <Link href={`/claims/${r.id}`}>{card?.text ?? `claim ${r.id.slice(0, 8)}`}</Link>
-                  </div>
-                  <div>
-                    <Standing card={card} />
-                  </div>
-                </div>
-              );
-            })}
-            {linkedCited > 0 && (
-              <div className="acct-line">
-                <div>
-                  {linkedCited === 1 ? "One claim" : `${linkedCited} claims`} linked in the account
-                  above
-                </div>
-              </div>
-            )}
             {otherRefs.length > 0 && (
               <p className="finding-footing">
-                <span className="sc">Also cites</span>{" "}
+                <span className="sc">{assessments.length > 0 ? "Also cites" : "Cites"}</span>{" "}
                 <FindingRefs refs={otherRefs} claimId={f.claim_id} />
               </p>
             )}

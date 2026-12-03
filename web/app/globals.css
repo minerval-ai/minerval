@@ -874,6 +874,7 @@ a.fnd-chip:hover { text-decoration: none; border-color: var(--ink-soft); }
   color: var(--paper); background: var(--ink);
 }
 .fnd-importance { color: var(--muted); }
+.fnd-bears { font-family: var(--sans); font-size: 0.7rem; color: var(--muted); }
 .fnd-headline {
   margin: 0; padding: 0; border: 0;
   font-size: 0.98rem; font-weight: 600; line-height: 1.32; letter-spacing: -0.004em;

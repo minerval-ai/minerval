@@ -1340,9 +1340,13 @@ index (`/findings`) lists findings a few lines each, without their
 importance: the scale is set against everything known, so most findings
 score low to someone who came for the topic. A finding of 7 or more carries
 a "Major finding" mark, the list sorts newest or most important, and a
-finding's own page gives its number in a footing line. The index has a search by words
-and by meaning and filters on topic, the claim's status, importance, the
-role that noted it and how recently (`GET /findings`: `q`, `tag`,
+finding's own page gives its number in a footing line. A finding is shown
+by what it bears on (the node it was filed under and every claim, question
+and quantity it cites, counted by kind in the list and listed with where
+each stands on its page), apart from what it rests on (the assessments,
+arguments and other records it cites). The index has a search by words
+and by meaning and filters on topic, importance, the
+role that noted it and how recently, and the API on the claim's status too (`GET /findings`: `q`, `tag`,
 `claim_status`, `min_importance`, `agent`, `since`, with `total` and, on
 `facets=true`, the count each choice would leave). The
 Assistant, the MCP surface, the Extractor, the Matcher, the Lookout,
