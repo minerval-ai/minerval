@@ -40,8 +40,6 @@ A claim is a single, reusable proposition about the world: something a source ca
 - **Questions** ask what, why, how, or which, and are answered rather than affirmed or denied. They are nodes of their own, with their own Stewards, decompositions, sources, and assessments (§7a). A question that asks whether X is so should normally be stated as the claim X, and one that asks how much, how many, how often, or when as the quantity it asks about (below). Keeping each node in its proper kind is part of keeping the graph's identities clean.
 - **Artifacts** are nodes for knowledge not best held as a single claim, quantity, or question, each with its own Steward and judged like any other node (§7b).
 
-Because most sentences in a document are instances of, or arguments for, claims that already exist, a mature graph absorbs new material largely by linking to existing claims rather than minting new ones. As calibration: once the major discourse on a topic has been ingested, a typical opinion article should yield zero to two new claims.
-
 A claim may also enter because someone asked: a checkable public statement submitted for assessment is admissible on the same terms as one met in ingestion, arriving as a stub the same economics govern (§19).
 
 Reference may be prospective. A proposition that anyone reasoning carefully about a question would need to refer to is a claim even before a source has named it, and an admin's own analysis may surface it. The bar excludes what nothing else would need to refer to, not what no source has yet referred to.
