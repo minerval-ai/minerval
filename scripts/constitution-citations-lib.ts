@@ -55,6 +55,7 @@ const NOT_LIVE: RegExp[] = [
   /replay-sample-events\//, // test fixtures copied from replays
   /^releases\/(?!next\.md$)/, // notes of releases already cut
   /^scripts\/constitution-citations(-lib)?\.ts$/, // this tooling
+  /^web\/lib\/constitution-citations\.ts$/, // reads old citations on purpose
   /^tests\/unit\/scripts\/constitution-citations\.test\.ts$/,
 ];
 
