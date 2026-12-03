@@ -1,5 +1,5 @@
 /**
- * A private safety case released through a gate (constitution §7b, §31,
+ * A private safety case released through a gate (constitution §II.6, §VIII.6,
  * #1211), against real Postgres with more than one label.
  *
  * The case is written at finance: its node, its specification, its

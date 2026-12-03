@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useViewerSession } from "../useViewerSession";
 import { ActingLine, useActing, useActingBlocked } from "@/components/account/ActingAs";
 
-// Stating a view on a node (constitution §4). Visible to every reader, with
+// Stating a view on a node (constitution §II.7). Visible to every reader, with
 // the act itself behind sign-in, since a statement is published under its
 // speaker's name. Submissions go through POST /api/claims/:id/stated-views
 // to the Contribution Reviewer; nothing shows on the page until it is

@@ -10,7 +10,7 @@ import { ActingLine, useActing, useActingBlocked } from "@/components/account/Ac
 // is missing" path. Challenges and evidence about an existing claim belong on
 // that claim's page; what starts here is something the graph does not hold
 // yet. The proposer does not choose its kind: the Matcher decides whether it
-// enters as a claim, a question or a quantity (§2, §7a). Saying why it
+// enters as a claim, a question or a quantity (§II.1, §II.5). Saying why it
 // belongs is optional.
 // The proposal is intake (#157): it goes to review, and only acceptance
 // materializes anything.

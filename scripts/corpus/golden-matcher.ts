@@ -6,7 +6,7 @@
  * the decision exact-match against the pinned expectation, then remove the
  * seeds. Cheap (cents per run on the default Matcher model) and near-
  * deterministic — the per-PR regression net for the one agent whose task
- * saturates (§19).
+ * saturates (§VI.2).
  *
  * Usage:
  *   npm run corpus:golden                       # all pairs

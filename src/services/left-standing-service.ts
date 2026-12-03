@@ -1,5 +1,5 @@
 /**
- * A judgment left standing (constitution §29; docs/architecture.md, "A
+ * A judgment left standing (constitution §VIII.4; docs/architecture.md, "A
  * judgment at each label").
  *
  * A Steward at a label, on a node at a label it reads, records its own

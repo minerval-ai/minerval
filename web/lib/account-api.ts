@@ -1967,7 +1967,7 @@ export async function assistantTurnStream(
   });
 }
 
-// --- a view stated to the graph directly (constitution §4) -------------------
+// --- a view stated to the graph directly (constitution §II.7) -------------------
 
 export interface SubmittedStatedView {
   stated_view: { id: string };

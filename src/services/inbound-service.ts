@@ -33,7 +33,7 @@
  * check is exact, on the text. Whether a contribution in other words says
  * what an earlier one said is the Steward's judgment, and one that restates
  * an argument already answered may be answered by reference to the record
- * (constitution §14).
+ * (constitution §V.2).
  */
 import { withSystemClearance } from "../db/clearance.js";
 import { rawQuery } from "../db/client.js";

@@ -32,7 +32,7 @@ const TOPIC_STRIP = 24;
 
 const NODE_KINDS: readonly NodeKind[] = ["claim", "question", "quantity", "artifact"];
 
-// The kind tag on a question's or quantity's card (constitution §2, §7a). A
+// The kind tag on a question's or quantity's card (constitution §II.1, §II.5). A
 // claim carries its claim type there instead; a question or quantity has no
 // proposition type to show, so its kind takes that place.
 const KIND_TAG: Record<Exclude<NodeKind, "claim">, { label: string; gloss: string; href: string }> = {
@@ -48,16 +48,16 @@ const KIND_TAG: Record<Exclude<NodeKind, "claim">, { label: string; gloss: strin
   },
   artifact: {
     label: "List",
-    gloss: "A list: made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth (constitution §7b).",
+    gloss: "A list: made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
     href: DEFINED_IN.list,
   },
 };
 
-// A safety case is an artifact too (constitution §7b), and its row says which artifact it is.
+// A safety case is an artifact too (constitution §II.6), and its row says which artifact it is.
 const CASE_TAG = {
   label: "Safety case",
   gloss:
-    "A safety case: it argues one conclusion about one system in one deployment, to a stated standard. It is judged for how far it can be relied on, and for whether it establishes that conclusion, which is not the conclusion's own status (constitution §7b).",
+    "A safety case: it argues one conclusion about one system in one deployment, to a stated standard. It is judged for how far it can be relied on, and for whether it establishes that conclusion, which is not the conclusion's own status (constitution §II.6).",
   href: DEFINED_IN.list,
 };
 

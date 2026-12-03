@@ -4,6 +4,7 @@ import { statusMeta, CREDENCE_GLOSS } from "@/lib/ontology";
 import { Swatch } from "@/components/Assessment";
 import { ArgumentText } from "@/components/ArgumentText";
 import styles from "./timeline.module.css";
+import { citationNow } from "@/lib/constitution-citations";
 
 // The full claim history (issue #175): assessments, contributions, and the
 // decisions made about them, interleaved newest-first. Decisions arrive in
@@ -120,7 +121,7 @@ function AssessmentEntry({
         <Dateline event={e} trigger={e.trigger} />
         <p className={styles.headline}>{headline}</p>
         {/* The credence, where stated; verdict confidence stays in the
-            record, not on the page (§10). */}
+            record, not on the page (§IV.2). */}
         {typeof e.claim_credence === "number" && (
           <p className={styles.figures}>
             <span title={CREDENCE_GLOSS}>credence {e.claim_credence.toFixed(2)}</span>
@@ -182,7 +183,7 @@ function ReviewEntry({ e }: { e: Extract<ClaimEvent, { kind: "review" }> }) {
         {e.policy_citations.length > 0 && (
           <p className={styles.citations}>
             {e.policy_citations.map((c) => (
-              <span key={c} className="tag">{c}</span>
+              <span key={c} className="tag">{citationNow(c)}</span>
             ))}
           </p>
         )}

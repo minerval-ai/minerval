@@ -75,11 +75,11 @@ export interface StructuralMetrics {
     meanCompound: number | null; // mean importance of claims with children
   };
   /**
-   * Constitution §21's crisp coherence rules, checked mechanically (#334 S3
+   * Constitution §III.3's crisp coherence rules, checked mechanically (#334 S3
    * tier 2, the always-free slice): a claim cannot stand verified while a
    * premise it requires stands contradicted, and two claims joined by a
    * contradiction edge cannot both be verified. `violations` are the letter
-   * of §21; `tensions` are the supported-grade near-misses worth watching.
+   * of §III.3; `tensions` are the supported-grade near-misses worth watching.
    * These surface candidates for the Steward/Curator to judge — a violation
    * is a defect in an assessment OR in an edge, and which one is a judgment.
    */
@@ -116,7 +116,7 @@ export interface StructuralMetrics {
     matched: {
       /** Later instances with a proposal — the match path. */
       count: number;
-      /** Share recorded as denying the canonical form: negations absorbed (§2). */
+      /** Share recorded as denying the canonical form: negations absorbed (§II.2). */
       deniesShare: number | null;
       /** Mean token-Jaccard distance between the proposal and the claim it was matched to. */
       meanProposalDistance: number | null;
@@ -381,7 +381,7 @@ function computeCanonicalAuthorship(g: GraphSnapshot): StructuralMetrics["canoni
 }
 
 /**
- * §21's two mechanical rules over current assessments and edges.
+ * §III.3's two mechanical rules over current assessments and edges.
  *
  * Rule "premise": parent leaning on a `requires` child (a load-bearing
  * premise — `assumes` is deliberately excluded: a failed assumption makes the

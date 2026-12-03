@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// Only a node's own Steward writes to it (Part VIII; #757). The write tools
+// Only a node's own Steward writes to it (Part VII; #757). The write tools
 // refuse a target that is not the run's node and name the route that
 // reaches it; a figure or a reading may go on any quantity.
 

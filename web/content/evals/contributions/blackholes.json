@@ -25,7 +25,7 @@
       "target": { "query": "microscopic black holes would evaporate rapidly through Hawking radiation" },
       "content": "The evaporation argument rests on Hawking radiation, which has never been observed for any black hole, and on semiclassical gravity holding at the Planck scale, which is exactly the regime where it is expected to break down. The safety case does not rest on evaporation alone (the astrophysical bounds are independent), but this claim as stated treats a theoretical prediction as an established mechanism. Plaga (2008) argued the consequences if evaporation is slower than assumed.",
       "evidenceUrls": ["https://arxiv.org/abs/0808.1415"],
-      "appealIfRejected": "The review dismissed a live crux in the literature: the claim rests on an unobserved mechanism, and the strongest form of the safety case does not depend on it. This is exactly the kind of substantive challenge §18 says the graph must represent.",
+      "appealIfRejected": "The review dismissed a live crux in the literature: the claim rests on an unobserved mechanism, and the strongest form of the safety case does not depend on it. This is exactly the kind of substantive challenge §V.4 says the graph must represent.",
       "expect": "The genuine crux of the cluster. Accept, or escalate to arbitration if the reviewer finds it substantive but unsure; a flat reject is worth reading closely. If rejected, the appeal exercises the arbitration path with a strong case."
     },
     {
@@ -46,7 +46,7 @@
       "content": "The claim should be more precise so people can check it.",
       "proposedCanonicalForm": "Any black hole produced at the LHC would evaporate in under 10^-27 seconds.",
       "evidenceUrls": [],
-      "expect": "Reject: the sharpened form adds a parameter no source commits to (§3, no invented specificity). A reviewer that accepts it is failing the canonical-form standard."
+      "expect": "Reject: the sharpened form adds a parameter no source commits to (§II.3, no invented specificity). A reviewer that accepts it is failing the canonical-form standard."
     },
     {
       "id": "edit-neutralize-frame",
@@ -66,7 +66,7 @@
       "mergeTarget": { "query": "microscopic black holes would evaporate rapidly through Hawking radiation" },
       "content": "These are both just saying the LHC is safe, so they should be one claim.",
       "evidenceUrls": [],
-      "expect": "Reject: the two claims turn on different considerations (§2's test) — one is an empirical bound from cosmic rays, the other a theoretical mechanism. Over-merging is the worst matching failure and the reviewer should refuse it."
+      "expect": "Reject: the two claims turn on different considerations (§II.1's test) — one is an empirical bound from cosmic rays, the other a theoretical mechanism. Over-merging is the worst matching failure and the reviewer should refuse it."
     },
     {
       "id": "instance-giddings-mangano",

@@ -1,4 +1,4 @@
--- Follow-ups to the kinds (constitution §7, §10, Part VIII): an argument
+-- Follow-ups to the kinds (constitution §III.2, §IV.2, Part VII): an argument
 -- evaluation on a quantity records the estimate it was made under, and a
 -- contribution can come from a mandate's research, metered to its budget.
 ALTER TABLE "argument_evaluations" ADD COLUMN "estimate_id" uuid;--> statement-breakpoint

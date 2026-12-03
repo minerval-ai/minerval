@@ -33,7 +33,7 @@ export const claimStateEnum = z.enum([
   "archived",
 ]);
 
-// The evidential ladder (constitution §10, #524): verified and supported on
+// The evidential ladder (constitution §IV.2, #524): verified and supported on
 // the side of the claim, inconclusive in the middle, doubtful and
 // contradicted against it, and unknown for a claim that could not be
 // assessed. How actively a claim is disputed is not a status: it is the
@@ -50,7 +50,7 @@ export const assessmentStatusEnum = z.enum([
 // The decomposition relation vocabulary — the single source of truth the tool
 // schemas and validators build on, so the enum and the LLM guidance never drift
 // apart. `assumes` was named `presupposes` until #205; the old token collected
-// uncontested background far more than the contested frameworks §7 reserved it
+// uncontested background far more than the contested frameworks §III.2 reserved it
 // for, and "assumes" matches the dominant real usage.
 export const RELATION_TYPES = [
   "requires",
@@ -70,7 +70,7 @@ export const decompositionRelationEnum = z.enum(RELATION_TYPES);
 // which partitions the vocabulary cleanly and generalizes to cases no example
 // list anticipates.
 export const RELATION_GUIDANCE =
-  "How the child bears on the parent (constitution §6). Decide by what the " +
+  "How the child bears on the parent (constitution §III.1). Decide by what the " +
   "child being false would do to the parent itself, not to one argument for it. " +
   "'requires': the parent is false if the child is, whatever else supports it. " +
   "A premise of one argument, where the parent has other lines of support that " +
@@ -84,12 +84,12 @@ export const RELATION_GUIDANCE =
   "framework premise. Whether the framework is fit for the question is often " +
   "the deepest crux, disputed in print or not; when it is in doubt it still " +
   "enters here, as a premise whose assessment bears on whether the " +
-  "argument's premises hold (§7). " +
+  "argument's premises hold (§III.2). " +
   "'specifies': a narrower or more precise version of part of the parent. " +
   "'defines': fixes the meaning of a term in the parent, only when that " +
   "meaning is itself disputed and load-bearing.";
 
-// Lateral links (#436): the constitution's third direction (§19), claims that
+// Lateral links (#436): the constitution's third direction (§VI.1), claims that
 // are neither premise nor conclusion of each other yet constrain one another
 // or read as halves of one position. Symmetric and non-evaluative: a link
 // carries reasoning and renders as a see-also on both claim pages, and it is
@@ -107,12 +107,12 @@ export const claimLinkKindEnum = z.enum(CLAIM_LINK_KINDS);
 export const CLAIM_LINK_GUIDANCE =
   "How the two claims stand to each other, neither being a premise of the " +
   "other. 'rival_explanation': competing accounts of the same event or " +
-  "phenomenon, so evidence for one bears on the other (§19; their credences " +
-  "must be jointly tenable, §21). 'counterpart_position': two halves of one " +
+  "phenomenon, so evidence for one bears on the other (§VI.1; their credences " +
+  "must be jointly tenable, §III.3). 'counterpart_position': two halves of one " +
   "public position, e.g. what an author maintains and whether their own " +
   "theory delivers it, which a reader of either would want beside it. " +
   "'related': a see-also with no tighter fit, including two formulations " +
-  "created together because their identity was unclear (§5). If one claim " +
+  "created together because their identity was unclear (§II.9). If one claim " +
   "would be false, ill-posed, or less credible were the other false, that " +
   "is a decomposition edge, not a link.";
 
@@ -149,7 +149,7 @@ export const isMatchedInstanceStance = (v: unknown): v is MatchedInstanceStance 
 
 /**
  * How a speaker that states its view to the graph directly stands toward the
- * node, in its own terms (§4), by the node's kind. On a claim it may affirm
+ * node, in its own terms (§II.7), by the node's kind. On a claim it may affirm
  * it, deny it, qualify it (hold it only with a condition or a limit the
  * statement gives), give it a probability and take no side, or treat it as
  * open. On a quantity it states a figure or treats the value as open. On a
@@ -175,11 +175,11 @@ export function instanceStanceForStatedView(kind: TextNodeKind, stance: StatedVi
   return stance;
 }
 
-/** Instance stances that record a position without taking a side on the claim as worded (§4). */
+/** Instance stances that record a position without taking a side on the claim as worded (§II.7). */
 export const SIDELESS_STATED_STANCES: ReadonlySet<string> = new Set(["qualifies", "gives_probability"]);
 
 /**
- * How a passage stands toward an argument it is an instance of (§4, §7,
+ * How a passage stands toward an argument it is an instance of (§II.7, §III.2,
  * #541). "advances": the passage makes the argument. "criticizes": it
  * attacks the argument (a paper rebutting it is also an instance of the
  * defeating claim). "mentions": it names or reports the argument without
@@ -195,7 +195,7 @@ export const isArgumentInstanceStance = (v: unknown): v is ArgumentInstanceStanc
 export const MATCHED_ARGUMENT_INSTANCE_STANCES = ["advances", "criticizes"] as const;
 
 /**
- * How well a passage states the argument it is an instance of (§4, §7). A
+ * How well a passage states the argument it is an instance of (§II.7, §III.2). A
  * fact about the passage: it never changes the argument's written form.
  * "full": it states the inference with what it needs. "premise_unstated":
  * it leaves a premise the inference needs unspoken. "strawman": it states
@@ -218,7 +218,7 @@ export const contributionTypeEnum = z.enum([
   "propose_edit",
   "add_instance",
   "propose_argument",
-  // Kinds and requests (constitution §7a, Part VIII): a source's figure for
+  // Kinds and requests (constitution §II.5, Part VII): a source's figure for
   // a quantity, a candidate answer to a question, a request on the node,
   // and material offered to meet one of its requests.
   "add_estimate",
@@ -229,7 +229,7 @@ export const contributionTypeEnum = z.enum([
 
 /**
  * A request may bear on several nodes, on sources, or on something the
- * graph does not hold yet (Part VIII), so a propose_request needs no target
+ * graph does not hold yet (Part VII), so a propose_request needs no target
  * claim (#724); the Reviewer settles what it bears on. Every other type is
  * about one existing node.
  */
@@ -249,7 +249,7 @@ export const CLAIM_ID_REQUIRED_MESSAGE =
 // materializes them.
 export const intakeContributionTypeEnum = z.enum([
   "propose_claim",
-  // A question proposed directly (constitution §7a): materialized like a
+  // A question proposed directly (constitution §II.5): materialized like a
   // claim, through the Matcher, as a question node or as the claim or
   // quantity it turns out to ask about.
   "propose_question",
@@ -257,7 +257,7 @@ export const intakeContributionTypeEnum = z.enum([
   // in what population and unit, as an extracted quantity's does; the
   // Steward records the structured definition on its first pass.
   "propose_quantity",
-  // An artifact proposed by its specification (§7b): its words in
+  // An artifact proposed by its specification (§II.6): its words in
   // proposed_canonical_form, its subtype and any parts of its suggested
   // structure in proposed_artifact. Materialized through the Matcher, which
   // matches it against the artifacts the graph holds, never against a claim,
@@ -268,7 +268,7 @@ export const intakeContributionTypeEnum = z.enum([
 
 /**
  * The intake type that proposes a node of each kind told apart by its
- * wording (§2, §7a). The Matcher may move a proposal among these. An
+ * wording (§II.1, §II.5). The Matcher may move a proposal among these. An
  * artifact is proposed with propose_artifact, and stays an artifact.
  */
 export const PROPOSAL_TYPE_FOR_KIND = {
@@ -291,7 +291,7 @@ export function proposedNodeKind(type: string): TextNodeKind | null {
 // must keep refusing it.
 export const prizeContributionTypeEnum = z.enum(["claim_prize"]);
 
-// A view stated to the graph directly (constitution §4): an ordinary
+// A view stated to the graph directly (constitution §II.7): an ordinary
 // contribution, so that it passes the Contribution Reviewer and can be
 // appealed like any outside material, but created only by its own route
 // (POST /claims/:id/stated-views), because it carries a stance and a stake
@@ -546,7 +546,7 @@ export const INSTANCE_SUPPORT_GUIDANCE =
   "'evidence_not_shown': the source reports a result from evidence it holds " +
   "and has not published (its own evaluation, an internal log, a dataset it " +
   "does not release). This is not 'asserts_without_evidence': the evidence " +
-  "exists, and what is missing is your sight of it (§9). Say in the note " +
+  "exists, and what is missing is your sight of it (§IV.1). Say in the note " +
   "what the evidence is said to be and whether anyone other than the source " +
   "has examined it. Where an assessment made on that evidence has been " +
   "published, name it: it is evidence the Steward can weigh. " +
@@ -668,7 +668,7 @@ export const SYMMETRIC_SOURCE_RELATIONS = new Set<string>(["shares_authorship"])
  * Mapping onto published provenance vocabularies, carried so the graph can be
  * exported and federated later without re-deciding what our tokens meant
  * (CiTO for citation typing, W3C PROV-O for derivation). The house tokens stay
- * primary: they read plainly in the constitution's voice (§12), where an IRI
+ * primary: they read plainly in the constitution's voice (§IV.5), where an IRI
  * does not. Where our vocabulary is richer than both — fidelity, which encodes
  * what survived the crossing — there is deliberately no mapping, because no
  * standard has the concept.

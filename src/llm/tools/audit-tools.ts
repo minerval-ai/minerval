@@ -7,7 +7,7 @@
  * changes trace to reputation_events. get_audit_findings gives runs memory
  * across invocations; resolve_finding closes the loop.
  *
- * Audit judges decisions across the system (Part VIII), not only reviews
+ * Audit judges decisions across the system (Part VII), not only reviews
  * (#693): it reads a claim's assessment history and event log through the
  * same services the REST/MCP routes serve, lists arbitrations, and sends a
  * decision back to whichever process made it (re-review for a contribution,
@@ -1303,7 +1303,7 @@ export async function executeAuditTool(
             ? input.finding_id.trim()
             : null;
         // Lifting a suspension is a judgment like imposing one, so it leaves
-        // a reason on the record (§15, #700).
+        // a reason on the record (§V.3, #700).
         if (!reason) {
           return JSON.stringify({
             success: false,

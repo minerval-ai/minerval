@@ -103,7 +103,7 @@ export function DecompositionCompass({ tree }: { tree: TreeNode }) {
   const namedCount = groups.filter((g) => g.named).length;
   const activeArg = useActiveArg();
   // A quantity's arguments place its value rather than argue for or against
-  // it (§7), so "in favour" and "against" mean nothing there: its compass
+  // it (§III.2), so "in favour" and "against" mean nothing there: its compass
   // counts the premises by their own status instead.
   const isQuantity = tree.node_kind === "quantity";
   const byStatus = STATUS_ORDER.map((st) => ({

@@ -12,7 +12,7 @@
  * that read an organization's data through a connection or ran a command
  * over its files, a Redactor's run, Audit's check of a redaction. Inside a
  * private graph an assessment's run is open to every member cleared to read
- * it (constitution §26). A run with any other reason, a person's own
+ * it (constitution §VIII.1). A run with any other reason, a person's own
  * conversation or a funder's words among them, stays withheld from members
  * as from anyone, except from the account the run worked for: the
  * Assistant's runs, the extension's, and a run over text the account

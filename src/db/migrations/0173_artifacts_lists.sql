@@ -1,4 +1,4 @@
--- Artifacts (constitution §7b, #845): a fourth kind of node, made from
+-- Artifacts (constitution §II.6, #845): a fourth kind of node, made from
 -- other nodes and judged for fidelity rather than truth. Lists first.
 -- claims.kind admits 'artifact'; an artifact's specification lives in
 -- artifact_specs and its judgment in artifact_assessments, the fifth table

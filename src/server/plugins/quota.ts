@@ -8,7 +8,7 @@
  *   1. A per-caller rate limit (in-memory sliding hour window) as a blunt
  *      backstop against runaway clients.
  *   2. An affordability CHECK before any work: balance ≥ cap, else 402
- *      with the cap list and balance in the body (§15 legibility).
+ *      with the cap list and balance in the body (§V.3 legibility).
  *   3. The CHARGE — an owl-ledger debit of the full cap — taken only when
  *      the operation actually starts (after validation, right before the
  *      LLM work), never at request arrival; a failure after the charge

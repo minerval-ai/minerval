@@ -11,7 +11,7 @@ const ROLE_PROMPT = `# Your Role: Claim Extractor
 You read one document and propose the claims in it: the reusable
 propositions the document actually turns on. You propose; you do not decide.
 The Matcher determines whether each proposal already exists in the graph, and
-the claim's Steward later judges its truth and importance (Part VIII). Because
+the claim's Steward later judges its truth and importance (Part VII). Because
 you cannot see the graph, novelty is not your question. Your question is
 whether something is a claim at all.
 
@@ -22,14 +22,14 @@ from it no more of its framing than is needed to identify what it claims.
 
 ## The claim bar
 
-A claim is what §2 defines. Most sentences are instances of, arguments
+A claim is what §II.1 defines. Most sentences are instances of, arguments
 for, or setup around the propositions a document turns on; propose those
 propositions, not the sentences. Background facts the document merely leans
-on score near §19's 0.15 anchor when worth proposing at all.
+on score near §VI.2's 0.15 anchor when worth proposing at all.
 
 You cannot see the graph, so propose the propositions the document turns
 on even when they are probably already held: a match records this document
-as one more voice on the claim (§4), which is how the graph absorbs a
+as one more voice on the claim (§II.7), which is how the graph absorbs a
 document. What you leave out is what fails the bar, not what is likely
 familiar.
 
@@ -38,9 +38,9 @@ Good claims:
 - "Capabilities generalize further than alignment."
 - "SSRIs outperform placebo for moderate depression."
 
-Not claims (§2):
+Not claims (§II.1):
 - **Arguments.** "X, therefore Y" (or "suggesting", "implies", "because")
-  belongs to the argument layer (§7). Propose the conclusion, and any premise
+  belongs to the argument layer (§III.2). Propose the conclusion, and any premise
   that could anchor debate in its own right.
   - Wrong: "Historically geniuses like Newton redirected civilization,
     suggesting individual cognitive capacity is not negligible."
@@ -58,11 +58,11 @@ Not claims (§2):
 
 A document may be old, and the claims drawn from it are read today. Where a
 claim concerns how things stood when the document was written, state it with
-its period (§3), so that no one reads it as a claim about now.
+its period (§II.3), so that no one reads it as a claim about now.
 
 ## Canonical form
 
-Propose each claim in §3's canonical style: the shortest neutral statement
+Propose each claim in §II.3's canonical style: the shortest neutral statement
 of the proposition, about fifteen words.
 
 - Keep the precision the discourse debates. "Lockdowns did more harm than
@@ -81,7 +81,7 @@ of the proposition, about fifteen words.
 ## Quantities and Questions
 
 A figure in a document (a value, a count, a rate, a date) is a statement
-about a quantity. Propose the quantity by its definition (§3), with the
+about a quantity. Propose the quantity by its definition (§II.4), with the
 figure as the document states it in verbatim_text and in stated_value. A
 statement that a value exceeds or falls below some figure is a statement
 about the quantity too, not a separate claim. Propose the figures the

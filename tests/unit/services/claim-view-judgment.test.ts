@@ -1,6 +1,6 @@
 /**
  * The unified get_claim view carries the whole prior judgment and every
- * credence the Steward must keep coherent (#760, §21): the assessment's
+ * credence the Steward must keep coherent (#760, §III.3): the assessment's
  * marginal_yield, a credence on each subclaim and related claim, a
  * quantity's and a question's own judgment fields (#755), and a note when
  * the findings list is cut (#762).
@@ -175,7 +175,7 @@ describe("get_claim's view of the prior judgment", () => {
     expect(out.assessment).toMatchObject({ id: "44444444-4444-4444-4444-444444444444" });
   });
 
-  it("gives each subclaim and related claim its credence (§21)", async () => {
+  it("gives each subclaim and related claim its credence (§III.3)", async () => {
     const out = (await getClaimView(CLAIM, { include: ["subclaims", "related"] }))!;
     expect((out.subclaims as unknown[])[0]).toMatchObject({ id: SUB, assessment_credence: 0.8 });
     expect((out.related as unknown[])[0]).toMatchObject({

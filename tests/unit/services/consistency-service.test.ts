@@ -53,7 +53,7 @@ describe("consistencyFlagContext", () => {
     expect(ctx).toContain("Its summary: A preregistered trial of 40,000.");
     expect(ctx).toContain("decided at this node");
     // The flag is a reading for the Steward to weigh, not a limit on what
-    // the checker may consider (§1).
+    // the checker may consider (§I.1).
     expect(ctx).not.toContain("never truth");
     expect(ctx).toContain("a flag, not a verdict");
   });

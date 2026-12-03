@@ -20,7 +20,7 @@ import {
 // info — and a minimal Minerval vocabulary (documented in docs/vocab.md) for
 // what is ours: claim types, assessment status/confidence/credence, and the
 // decomposition relations. Credence is omitted exactly where the graph omits
-// it — an absent triple is the constitution's §10 discipline, not a gap.
+// it — an absent triple is the constitution's §IV.2 discipline, not a gap.
 
 /** Minted under the prepared w3id namespace (infra/w3id/) so vocabulary IRIs
  *  survive any future domain move; docs/vocab.md documents the terms. */
@@ -78,7 +78,7 @@ interface NanopubGraphs {
   pubinfo: Triple[];
 }
 
-/** [[claim:<uuid>]] / [[claim:<uuid>|text]] is internal machinery (§12): in
+/** [[claim:<uuid>]] / [[claim:<uuid>|text]] is internal machinery (§IV.5): in
  *  exported prose, resolve each reference to its display text or the claim's
  *  canonical form, so ids never appear inside reader-facing literals. */
 export function resolveClaimLinks(
@@ -126,7 +126,7 @@ function buildGraphs(
   const npUri = `${claimUri}#nanopub`;
   const assertionUri = `${claimUri}#assertion`;
 
-  // Canonical texts for resolving [[claim:...]] references in prose (§12):
+  // Canonical texts for resolving [[claim:...]] references in prose (§IV.5):
   // the claim itself plus every basis subclaim the record carries.
   const textById = new Map<string, string>([[record.claim.id, record.claim.text]]);
   for (const a of record.arguments) {
@@ -156,7 +156,7 @@ function buildGraphs(
         o: typed(String(record.assessment.confidence), "xsd:decimal"),
       }
     );
-    // Credence: absent exactly where the graph declines to state one (§10) —
+    // Credence: absent exactly where the graph declines to state one (§IV.2) —
     // the omission is itself information, so no placeholder triple.
     if (record.assessment.claim_credence != null) {
       assertion.push({
@@ -220,7 +220,7 @@ function buildGraphs(
           // side: it discusses the claim, it neither supports nor disputes it.
           // A mentioning source only refers to the claim: it cites it.
           // A stated view that qualifies the claim or only gives it a
-          // probability (§4) takes no side either.
+          // probability (§II.7) takes no side either.
           p:
             inst.stance === "denies"
               ? "cito:disputes"

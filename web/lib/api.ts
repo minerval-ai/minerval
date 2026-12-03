@@ -227,7 +227,7 @@ export async function fetchClaimDetail(id: string): Promise<ClaimDetail> {
     fetchFindings({ claimId: id, limit: 10 }).catch(() => [] as Finding[]),
     // The origins-first provenance map (#507); absent rather than failing the page.
     apiGet<ProvenanceStory>(`/claims/${seg}/provenance`).catch(() => null),
-    // Views stated to the graph directly on this node (§4), every statement
+    // Views stated to the graph directly on this node (§II.7), every statement
     // with the earlier ones; absent rather than failing the page.
     apiGet<{ stated_views: StatedView[] }>(
       `/stated-views?claim_id=${seg}&earlier=true`,
@@ -276,7 +276,7 @@ export async function fetchAssessmentUnderWay(id: string): Promise<{
   };
 }
 
-// Requests (Part VIII): the index and one request with its work. The index
+// Requests (Part VII): the index and one request with its work. The index
 // shows the ones still open to work first; a request with no node of its own
 // appears only here.
 // With `q`, a search by meaning and keyword, ranked by meaning.
@@ -671,7 +671,7 @@ export async function fetchSourceFacts(id: string): Promise<SourceFacts | null> 
   }
 }
 
-// Where stated views and the assessments in force differ (§4): the current
+// Where stated views and the assessments in force differ (§II.7): the current
 // statement of each speaker on each node, for one speaker or for all. The
 // counts in `summary` cover the whole selection; the rows are one page.
 export async function fetchStatedViews(opts: {

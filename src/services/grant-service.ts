@@ -15,7 +15,7 @@
  * Money buys position and coverage, never epistemic standing: grant runs
  * are ordinary Steward runs under the same constitution, their funding is
  * disclosed on the assessments they produce, and grant stakes feed queue
- * priority only (§19, "Allocating Attention and Paid Attention").
+ * priority only (§VI.3, "Allocating Attention and Paid Attention").
  */
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
@@ -109,10 +109,10 @@ export interface PlanItem {
    *                 partition that finishes after the item opened its row.
    * propose       — a node the graph does not hold (#656): `kind` and
    *                 `text`, filed once the mandate is live as a contribution
-   *                 through the Contribution Reviewer (§19), its review paid
+   *                 through the Contribution Reviewer (§VI.3), its review paid
    *                 from the escrow. The Matcher settles its kind and
    *                 wording, or lands it on a node the graph already holds.
-   *                 An artifact (§7b) is proposed the same way, with
+   *                 An artifact (§II.6) is proposed the same way, with
    *                 `artifact_subtype` and its specification in `text`,
    *                 and stays an artifact. `ref` names it so other items
    *                 (`claim_ref`) and the mandate's scope (`scope_ref`) can
@@ -138,7 +138,7 @@ export interface PlanItem {
   ref?: string;
   /** propose only: the kind proposed; the Matcher settles the node's kind, except that an artifact stays one. */
   kind?: NodeKind;
-  /** propose only, for an artifact: which kind of artifact (§7b). */
+  /** propose only, for an artifact: which kind of artifact (§II.6). */
   artifact_subtype?: ArtifactSubtype;
   /** propose only, for an artifact, optional: parts of its kind's suggested structure (proposedArtifactSchema). */
   artifact_parts?: Record<string, unknown>;
@@ -732,7 +732,7 @@ export function normalizePlanItems(items: readonly PlanItem[], stamp?: PlanItemS
         ? {
             kind: it.kind,
             text: String(it.text).trim(),
-            // An artifact's kind of artifact and any parts it gave (§7b).
+            // An artifact's kind of artifact and any parts it gave (§II.6).
             ...(it.kind === "artifact" && it.artifact_subtype ? { artifact_subtype: it.artifact_subtype } : {}),
             ...(it.kind === "artifact" && it.artifact_parts ? { artifact_parts: it.artifact_parts } : {}),
             ...(it.ref ? { ref: it.ref } : {}),
@@ -990,7 +990,7 @@ export async function getGrant(grantId: string): Promise<Grant | null> {
 }
 
 /**
- * The funding behind a funded assessment, for the §19 disclosure on public
+ * The funding behind a funded assessment, for the §VI.3 disclosure on public
  * surfaces. A mandate is named by its title and linked, so a reader can see
  * who funded it, what they declared, and what else it bought: the title is
  * the Grantmaker's, held to be neutral and faithful (docs/allocation.md,

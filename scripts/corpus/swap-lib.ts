@@ -10,7 +10,7 @@
  * arm is snapshotted; the two snapshots are compared with corpus:agreement.
  * What comes back is fidelity: how close the cheaper (or newer) model's
  * graph is to the reference on claim set, credence and structure — the
- * per-agent tiering data allocation is waiting on (§6).
+ * per-agent tiering data allocation is waiting on (§III.1).
  */
 import type { AgreementReport } from "./graph-agreement.js";
 import type { ScorecardConfig } from "./fingerprint.js";

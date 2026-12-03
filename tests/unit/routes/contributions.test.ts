@@ -363,7 +363,7 @@ describe("GET /contributions/:id serialization", () => {
       decision: "reject",
       reasoning: "The cited source does not support the challenge.",
       confidence: 0.8,
-      policyCitations: ["§7"],
+      policyCitations: ["§III.2"],
       reviewedAt: new Date("2026-08-09T15:00:00.000Z"),
       reviewedBy: "contribution_reviewer",
     } as never);
@@ -375,7 +375,7 @@ describe("GET /contributions/:id serialization", () => {
 
     expect(review).not.toEqual({});
     expect(review.reasoning).toBe("The cited source does not support the challenge.");
-    expect(review.policy_citations).toEqual(["§7"]);
+    expect(review.policy_citations).toEqual(["§III.2"]);
     expect(review.reviewed_by).toBe("contribution_reviewer");
   });
 

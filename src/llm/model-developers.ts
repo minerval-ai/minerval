@@ -4,7 +4,7 @@
  *
  * The graph's administrators are models, and a model's developer can be the
  * subject of the claims it assesses: Anthropic's safety practices assessed by
- * a Claude Steward, say. Constitution §17 asks an admin to correct for biases
+ * a Claude Steward, say. Constitution §I.2 asks an admin to correct for biases
  * inherited from training; this module does the part that needs no trust in
  * the admin at all, which is saying so. When a claim names the developer of
  * the model that assessed it, the claim page and the API disclose it, with
@@ -15,12 +15,12 @@
  *
  * The match is deliberately mechanical: computed from the recorded model id
  * and the claim's own words (and its tags), never declared by the agent
- * whose conflict it is, in the same spirit as the funding stamp (§19). It
+ * whose conflict it is, in the same spirit as the funding stamp (§VI.3). It
  * leans inclusive: a claim that merely mentions the developer is flagged as
  * well as one about it, because a disclosure a reader can discount costs less
  * than a conflict nobody mentioned. It misses claims that describe a
  * developer without naming it; the canonical form is meant to stand alone
- * (§3), which keeps those rare.
+ * (§II.3), which keeps those rare.
  *
  * Dependency-free so routes, services and scripts can all import it.
  */

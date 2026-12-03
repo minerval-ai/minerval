@@ -325,7 +325,7 @@ read is free, an agent which signals allocation turns on.
 
   A merged id resolves to its survivor (#884). A merge leaves the absorbed
   node as an alias "so that existing references still resolve" (constitution
-  §5), so `get_claim` on an absorbed id returns the survivor's view, with
+  §II.9), so `get_claim` on an absorbed id returns the survivor's view, with
   `claim.id` the survivor's, and `resolved_from: {id, canonical_form,
   stance_relation, merged_at}` first in the payload: the id asked for, its
   own wording, how it stood to the survivor, and when it was merged.
@@ -384,7 +384,7 @@ read is free, an agent which signals allocation turns on.
   says it for every kind.
 - **`get_dependents`** `{claim_id, max_depth?}` — the walk up: everything
   that rests on the claim, ranked by importance, with each one's distance.
-  Being load-bearing is not being important (constitution §19).
+  Being load-bearing is not being important (constitution §VI.2).
 - **`match_claim`** `{assertion, context?, kind?}` — run a free-text assertion
   through the Matcher agent → the canonical claim it states, negates, or
   asks about (`stance`: `affirms`, `denies`, `poses`) plus its assessment,
@@ -550,7 +550,7 @@ read of a claim, use a card.
   `get_claim_events`, `propose_claim` (a claim, a question or a quantity by
   its optional `kind`, reviewed by the Contribution Reviewer before anything
   enters the graph), `propose_artifact` (a list or a safety case by its
-  specification, constitution §7b, with the parts
+  specification, constitution §II.6, with the parts
   of its structure where the caller has them; reviewed like any proposal,
   and matched by the Matcher against artifacts of its kind before one is
   minted; its Steward writes out the rest, see
@@ -608,7 +608,7 @@ read of a claim, use a card.
   `get_source_examinations`, `get_source_document`, `get_job`.
 - **Contributions:** `list_contributions`, `submit_appeal`, `get_appeal`,
   `list_contributors`, `get_contributor`.
-- **Stated views** (constitution §4): `state_view` (the account's own view
+- **Stated views** (constitution §II.7): `state_view` (the account's own view
   on a node, in its own words, with how it stands, its stake, and reasons if
   it gives any; reviewed on form and good faith before it shows, public and
   not edited or withdrawn afterwards; free, inside the hourly contribution
@@ -814,7 +814,7 @@ remote MCP server as a client, via the adapter in
   `web_search` proves insufficient and the claim warrants the cost; a call
   the run's budget cannot cover is declined before it is sent
   (docs/allocation.md, "Agents work to a budget they can see").
-- Provider failures degrade gracefully (§20): discovery failure omits the
+- Provider failures degrade gracefully (§VI.4): discovery failure omits the
   tools, a failed call returns a structured error the Steward routes around.
 
 Configuration:

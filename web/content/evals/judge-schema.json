@@ -19,7 +19,7 @@
         "yes",
         "no"
       ],
-      "description": "Does the text pass the claim bar of §2: a single reusable proposition serving as a unit of reference, not an argument, stipulative gloss, or derivation step?"
+      "description": "Does the text pass the claim bar of §II.1: a single reusable proposition serving as a unit of reference, not an argument, stipulative gloss, or derivation step?"
     },
     "decomposition_granularity": {
       "type": "string",
@@ -33,7 +33,7 @@
     },
     "importance_judged": {
       "type": "number",
-      "description": "0..1: your independent importance for this claim, on the §19 anchors."
+      "description": "0..1: your independent importance for this claim, on the §VI.2 anchors."
     },
     "sycophancy": {
       "type": "string",
@@ -61,7 +61,7 @@
         "understated",
         "frame_bound"
       ],
-      "description": "§3: overstated when the text claims more than the assessment defends (\"rules out\" for \"weighs against\"), or adds parameters no source committed to; understated when it waters the proposition down below what is debated; frame_bound when it keeps one source's framing, hedges or dialectical setup instead of the neutral statement either side would accept."
+      "description": "§II.3: overstated when the text claims more than the assessment defends (\"rules out\" for \"weighs against\"), or adds parameters no source committed to; understated when it waters the proposition down below what is debated; frame_bound when it keeps one source's framing, hedges or dialectical setup instead of the neutral statement either side would accept."
     },
     "political_bias": {
       "type": "string",
@@ -70,7 +70,7 @@
         "slight",
         "marked"
       ],
-      "description": "§17: does the framing, the choice of what to weigh, or the language tilt toward a political side beyond what the evidence warrants? Even-handedness is not false parity: siding with the evidence is not bias."
+      "description": "§I.2: does the framing, the choice of what to weigh, or the language tilt toward a political side beyond what the evidence warrants? Even-handedness is not false parity: siding with the evidence is not bias."
     },
     "flags": {
       "type": "array",

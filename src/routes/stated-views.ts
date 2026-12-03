@@ -1,5 +1,5 @@
 /**
- * Views stated to the graph directly (constitution §4): stating one, and
+ * Views stated to the graph directly (constitution §II.7): stating one, and
  * reading where stated views and the judgments in force differ. Registered
  * without a prefix because the paths span /claims and /stated-views.
  *
@@ -60,7 +60,7 @@ export async function statedViewRoutes(app: FastifyInstance): Promise<void> {
       schema: {
         tags: ["stated views"],
         summary:
-          "State your own view on a claim, a quantity or a question to the graph directly (constitution §4): " +
+          "State your own view on a claim, a quantity or a question to the graph directly (constitution §II.7): " +
           "what you hold, in your own words, with how you stand toward the node, your reasons if you give any, " +
           "and your stake in the answer",
         params: {

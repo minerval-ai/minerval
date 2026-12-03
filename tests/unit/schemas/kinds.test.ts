@@ -6,7 +6,7 @@ import {
 } from "../../../src/schemas/kinds.js";
 import { RELATION_TYPES, INSTANCE_STANCES } from "../../../src/schemas/common.js";
 
-// The shapes the kinds tables hold (constitution §3, §7, §10). Each estimate
+// The shapes the kinds tables hold (constitution §II.3, §III.2, §IV.2). Each estimate
 // form requires its own figures, and a value range puts each figure where
 // the frontend reads it: a figure or lower bound in `low`, an upper bound in
 // `high`.

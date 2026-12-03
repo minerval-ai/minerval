@@ -125,7 +125,7 @@ export function getGovernanceToolDefinitions(): Tool[] {
       description:
         "Get a contributor's profile: reputation score, trust level, " +
         "standing, bad-faith flags, acceptance history, and how many appeals " +
-        "they have filed. It bears on bad faith and coordination (§13, §15), " +
+        "they have filed. It bears on bad faith and coordination (§V.1, §V.3), " +
         "never on the merits of a contribution. Pass contributor_id, or the " +
         "contribution_id of the contribution in question. A contribution a " +
         "funded mandate filed has no contributor profile: a mandate has no " +
@@ -153,7 +153,7 @@ export function getGovernanceToolDefinitions(): Tool[] {
         "Each comes with its text (the first 1,500 characters, marked when " +
         "cut), the decision in force with its reasoning, and its appeals and " +
         "arbitrations. This is how you find an argument already answered " +
-        "(§14), contributions that conflict on the same claim, and earlier " +
+        "(§V.2), contributions that conflict on the same claim, and earlier " +
         "appeals of similar rejections. Decided contributions only, unless " +
         "include_pending is true. Newest first.",
       input_schema: {
@@ -474,7 +474,7 @@ async function getContributionDetails(
       review_status: contribution.reviewStatus,
       submitted_at: contribution.submittedAt.toISOString(),
       proposed_canonical_form: contribution.proposedCanonicalForm,
-      // A propose_artifact (§7b): the kind of artifact and any parts of its
+      // A propose_artifact (§II.6): the kind of artifact and any parts of its
       // structure the proposer gave. Its specification's words are
       // proposed_canonical_form.
       ...(contribution.proposedArtifact ? { proposed_artifact: contribution.proposedArtifact } : {}),
@@ -510,7 +510,7 @@ async function getContributionDetails(
           },
         }
       : {}),
-    // A view stated to the graph (§4): how the speaker stands, its stake and
+    // A view stated to the graph (§II.7): how the speaker stands, its stake and
     // its reasons, as it gave them, and whether anyone has checked who is
     // behind the account.
     ...(statedView ? { stated_view: statedView } : {}),

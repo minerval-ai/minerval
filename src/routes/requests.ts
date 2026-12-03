@@ -1,9 +1,9 @@
 /**
- * /requests (constitution Part VIII, Requests): what someone could do that
+ * /requests (constitution Part VII, Requests): what someone could do that
  * would improve what the graph knows, public to read. Requests are filed
  * and kept by administrators through their tools; a contributor files one
  * as a contribution. A mandate's request is shown as filed by "a funded
- * mandate", never by name (§12/§19). The work on a request is a row on the
+ * mandate", never by name (§IV.5/§VI.3). The work on a request is a row on the
  * action ledger, and anyone may put owls toward it (POST /:id/contribute).
  */
 import type { FastifyInstance } from "fastify";
@@ -37,7 +37,7 @@ const nodeRef = {
     id: { type: "string", format: "uuid" },
     text: { type: "string" },
     kind: { type: "string" },
-    // How much it is worth getting right, 0..1 (constitution §19).
+    // How much it is worth getting right, 0..1 (constitution §VI.2).
     importance: { type: "number", nullable: true },
   },
 } as const;

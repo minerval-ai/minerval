@@ -1,12 +1,12 @@
 /**
- * Minting an artifact (constitution §7b): the node, its specification, and,
+ * Minting an artifact (constitution §II.6): the node, its specification, and,
  * for a safety case that names its conclusion, its top claim.
  *
  * Nothing calls this but materialization (intake-service.ts), once the
  * Contribution Reviewer has admitted a propose_artifact proposal and the
  * Matcher has found that the graph does not already hold the artifact. An
  * artifact enters the graph the way every node from outside does: reviewed
- * as a contribution, matched by the Matcher, then made (Part VIII). The
+ * as a contribution, matched by the Matcher, then made (Part VII). The
  * parts of its subtype's suggested structure that the proposer did not give
  * are written by its Steward on its first pass.
  */

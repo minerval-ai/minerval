@@ -1,7 +1,7 @@
 import type { QuantityEstimate, QuantityUnit, Quantile, ValueRange } from "./types";
 
 // ---------------------------------------------------------------------------
-// Quantities (constitution §2, §10): one place that knows how to put any
+// Quantities (constitution §II.4, §IV.2): one place that knows how to put any
 // value on an axis and into words, whatever its unit and however wide its
 // uncertainty. Every surface that shows a quantity (the quantity page, a
 // threshold claim's panel, the map's chips, a question's answers) reads
@@ -244,7 +244,7 @@ function plural(noun: string): string {
 
 /**
  * How many significant figures an estimate earns: enough to tell its
- * central value from the ends of its interval, and no more (§10).
+ * central value from the ends of its interval, and no more (§IV.2).
  */
 export function digitsFor(est: QuantityEstimate | null): number {
   if (!est) return 2;
@@ -351,7 +351,7 @@ const FORM_LABEL: Record<QuantityEstimate["form"], string> = {
   none: "no figure",
 };
 
-/** An estimate, stated at the precision it carries (§10), with any share that lies outside every value. */
+/** An estimate, stated at the precision it carries (§IV.2), with any share that lies outside every value. */
 export function describeEstimate(est: QuantityEstimate, unit: QuantityUnit, digits?: number): EstimateWords {
   const w = describeValues(est, unit, digits);
   const out = est.outside;

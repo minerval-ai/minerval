@@ -1,6 +1,6 @@
 /**
  * Keeping a version of a judgment current against the versions it reads
- * (db/schema.ts, "a version at each label"; constitution §22).
+ * (db/schema.ts, "a version at each label"; constitution §IV.6).
  *
  * A node may carry a judgment at each label, and each version records the
  * versions it was made beside: the current version at each label its own

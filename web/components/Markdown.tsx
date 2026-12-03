@@ -19,13 +19,28 @@ function textOf(node: ReactNode): string {
 // Headings get GitHub-style slug ids so the table of contents can link to them.
 // `idPrefix` namespaces ids when several docs share one page (e.g. architecture
 // + policies); it must match the prefix passed to extractToc for that doc.
-export function Markdown({ children, idPrefix = "" }: { children: string; idPrefix?: string }) {
+// `aliases` maps a heading's id to older ids that should still land on it
+// (the constitution's numbering before December 2026, lib/constitution-citations).
+export function Markdown({
+  children,
+  idPrefix = "",
+  aliases,
+}: {
+  children: string;
+  idPrefix?: string;
+  aliases?: Record<string, string[]>;
+}) {
   const slug = makeSlugger();
 
   const heading = (Tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6") => {
     const Component = ({ children: kids }: { children?: ReactNode }) => {
       const id = idPrefix + slug(textOf(kids));
-      return <Tag id={id}>{kids}</Tag>;
+      return (
+        <Tag id={id}>
+          {aliases?.[id]?.map((old) => <span key={old} id={idPrefix + old} aria-hidden="true" />)}
+          {kids}
+        </Tag>
+      );
     };
     Component.displayName = `MdHeading_${Tag}`;
     return Component;

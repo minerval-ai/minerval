@@ -190,7 +190,7 @@ npm run corpus:agreement -- snap:run1 db --confirm   # judge the ambiguous pairs
 Claims are matched one-to-one by exact text, then by stored embedding above
 `--threshold` (0.85); pairs below `--sure` (0.95) are the ambiguous band,
 kept and reported unless `--confirm` sends them to a pair judge on
-`JUDGE_MODEL` under §2's same-considerations test. The report gives
+`JUDGE_MODEL` under §II.1's same-considerations test. The report gives
 **claim-set** precision / recall / F1 (with the unmatched claims attributed
 to the agent that minted them), **credence** divergence and status agreement
 over matched claims, and **structural** edge precision / recall and edit
@@ -252,7 +252,7 @@ npm run corpus:golden -- --min-pass=0.9      # exit 1 below the bar (CI gate)
 ```
 
 Results land in `runs/` and in the eval-run registry (`corpus:runs` lists
-them). Per the constitution (§2), a negation is expected to MATCH its
+them). Per the constitution (§II.2), a negation is expected to MATCH its
 counterpart with stance `denies` — a claim and its denial are one node.
 
 **In CI** (`.github/workflows/golden-matcher.yml`): every PR that touches
@@ -352,7 +352,7 @@ over the window (from `queue_depth_snapshots` when the sampler ran, else
 reconstructed from enqueues and run starts — approximate, from an assumed
 empty lane). Every `corpus:run` prints a one-line cascade summary at the end
 and writes `cascade.json`; `corpus:score` carries R and oscillations as
-`§22` rows (`corpus:compare` and `corpus:gate` band them). Pure library in
+`§IV.6` rows (`corpus:compare` and `corpus:gate` band them). Pure library in
 `cascade-lib.ts`, unit-tested; registered as kind `cascade`.
 
 **Assessment history** (#334 S3 tier 2, from #295) — what the record of a
@@ -476,7 +476,7 @@ ground truth for the graph and nothing here is a scoring rule.
 **Canonical-form golden cases** (#334 S1, addendum of 2026-08-11) — the
 regression net for a prompt or model change that starts rewriting good
 wording. `golden/canonical-forms.json` pins 26 verbatim 2–4 sentence
-excerpts from the corpus posts with the §3 form each turns on, in six
+excerpts from the corpus posts with the §II.3 form each turns on, in six
 categories: direction (the source argues against the proposition; the form
 must still state the debated affirmative), neutrality, scope, survive
 (already near-canonical; must not move in substance), hedging, specificity.

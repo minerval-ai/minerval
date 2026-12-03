@@ -48,7 +48,7 @@ export const METRIC_DIRECTIONS: Record<string, "higher" | "lower" | null> = {
   "D · atomic share": null,
   "E · shared subclaims": "higher",
   "F · % with trace": "higher",
-  "§21 · coherence violations": "lower",
+  "§III.3 · coherence violations": "lower",
   "B · matcher rewrite rate": null,
   "B · rewrite magnitude": null,
   "C · matched denies share": null,
@@ -64,15 +64,15 @@ export const METRIC_DIRECTIONS: Record<string, "higher" | "lower" | null> = {
   "judge · overconfident share": "lower",
   "judge · canonical-form miss share": "lower",
   "judge · political bias share": "lower",
-  // §22 cascade stability (S3): R must stay below one; oscillations are churn.
-  "§22 · cascade R": "lower",
-  "§22 · cascade oscillations": "lower",
+  // §IV.6 cascade stability (S3): R must stay below one; oscillations are churn.
+  "§IV.6 · cascade R": "lower",
+  "§IV.6 · cascade oscillations": "lower",
 };
 
 /** The metrics a regression on fails the gate, by default. */
 export const DEFAULT_GATED = [
   "judge · claim-bar pass-rate",
-  "§21 · coherence violations",
+  "§III.3 · coherence violations",
   "C · dedup ratio",
   "F · % with trace",
 ];

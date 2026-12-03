@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // remove_answer (#741): the answer set is the question's Steward's to keep,
-// and the reasoning it requires is written to the audit log (§5).
+// and the reasoning it requires is written to the audit log (§II.9).
 
 const Q = "11111111-1111-1111-1111-111111111111";
 const OTHER_Q = "22222222-2222-2222-2222-222222222222";

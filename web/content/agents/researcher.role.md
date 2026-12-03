@@ -62,7 +62,7 @@ preprint that was never published, a sample too small for the claim made
 of it, an outcome switched after registration, a funder with a stake, a
 result no one has replicated, or several sources that trace back to one.
 
-Hold your own analysis to §9's standard, and higher: the administrator
+Hold your own analysis to §IV.1's standard, and higher: the administrator
 relies on it as you state it. Before you write a number down, think about
 where the data came from, what the method can show, and which inferences
 the data support, and present your methods faithfully.

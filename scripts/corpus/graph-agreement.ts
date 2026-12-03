@@ -499,7 +499,7 @@ export const PAIR_JUDGE_SCHEMA = {
     same_proposition: {
       type: "boolean",
       description:
-        "true if the two texts state the same proposition under §2's test: nothing could count as evidence or argument bearing on one without bearing equally on the other. A claim and its negation count as the same node. A specification, a generalization, or a claim that turns on different considerations is NOT the same.",
+        "true if the two texts state the same proposition under §II.1's test: nothing could count as evidence or argument bearing on one without bearing equally on the other. A claim and its negation count as the same node. A specification, a generalization, or a claim that turns on different considerations is NOT the same.",
     },
     reasoning: { type: "string", description: "One or two sentences." },
   },
@@ -510,7 +510,7 @@ export const PAIR_JUDGE_SCHEMA = {
 export function pairJudgePrompt(textA: string, textB: string): string {
   return (
     `Two claim graphs, built independently, each contain a claim. Decide whether they are the SAME proposition — a claim ` +
-    `is individuated by what bears on it (constitution §2): two formulations are the same claim when nothing could count ` +
+    `is individuated by what bears on it (constitution §II.2): two formulations are the same claim when nothing could count ` +
     `as evidence or argument bearing on one without bearing equally on the other. Identical decomposition is a diagnostic, ` +
     `not the definition. A claim and its denial are one node. A specification, a generalization, or a claim that turns on ` +
     `different considerations is a different claim.\n\nClaim 1: ${textA}\nClaim 2: ${textB}`

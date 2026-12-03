@@ -263,7 +263,7 @@ function judgmentsForAReader(others: readonly string[], mirror: MirrorBrief | nu
 /**
  * What a run that records judgments is told. Each sentence states what the
  * tools and the database do, with the reason, or what the constitution
- * already asks (§10, §21). The judgment a run records is its own assessment
+ * already asks (§IV.2, §III.3). The judgment a run records is its own assessment
  * of everything it reads: it is not asked to agree with the one at another
  * label wherever its own label's material is silent, since that would be
  * deference, and it is asked to say which part of a difference its own
@@ -297,7 +297,7 @@ function judgmentsForAWriter(label: string, others: readonly string[], mirror: M
       `readers at ${own} go on reading that judgment, and the node's page shows them that it was examined ` +
       `at ${own}, when, and your reasons.`,
     `Where you read a judgment at another label, read its reasoning as you would a colleague's. Yours is ` +
-      `your own assessment of everything you read, and owes the other coherence, not deference (§21). ` +
+      `your own assessment of everything you read, and owes the other coherence, not deference (§III.3). ` +
       `The Steward at the other label does not read what is written at ${own}, ` +
       `so a point against its judgment or its structure is recorded as a request (file_request), which the people who ` +
       `direct this graph can act on.` +

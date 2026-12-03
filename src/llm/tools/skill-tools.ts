@@ -11,7 +11,7 @@
  * Elicit connector's carry `elicit_`.
  *
  * Every executor returns a string tool result and never throws: a provider
- * failure is a structured error the agent routes around (§20), not a crashed
+ * failure is a structured error the agent routes around (§VI.4), not a crashed
  * run. The Lean executors are placeholders until the checker lands; they
  * answer that the tools are not configured, and the Steward assesses on the
  * informal evidence.

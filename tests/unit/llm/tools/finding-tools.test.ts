@@ -87,7 +87,7 @@ describe("note_finding tool", () => {
     expect(tool!.description).not.toMatch(/cap/i);
   });
 
-  it("tells a mandate's agent to cite recorded work, never to make it, and never to name the mandate (§19)", () => {
+  it("tells a mandate's agent to cite recorded work, never to make it, and never to name the mandate (§VI.3)", () => {
     const admin = getFindingToolDefinitions()[0]!.description!;
     const mandate = getFindingToolDefinitions({ mandate: true })[0]!.description!;
     expect(admin).toContain("with its own tool first");

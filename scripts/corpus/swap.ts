@@ -7,7 +7,7 @@
  * override must be in place before it), each arm is snapshotted, and the
  * two snapshots are compared with corpus:agreement. The answer is fidelity:
  * how close the swapped model's graph is to the reference on claim set,
- * credence and structure — per-agent tiering data for allocation (§6).
+ * credence and structure — per-agent tiering data for allocation (§III.1).
  *
  * Usage:
  *   npm run corpus:swap -- <cluster> --agent=<extractor|matcher|steward|curator> --model=<id>

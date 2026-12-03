@@ -1,5 +1,5 @@
 /**
- * What kind of node a claim row is (constitution §2, §7a), checked under a
+ * What kind of node a claim row is (constitution §II.1, §II.5), checked under a
  * row lock by the kinds' writers (quantity-service, question-service).
  */
 import type { TxQuery } from "../db/client.js";

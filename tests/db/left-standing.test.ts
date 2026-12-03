@@ -1,6 +1,6 @@
 /**
  * A judgment left standing, against a real PostgreSQL with enforcement on
- * (src/services/left-standing-service.ts; constitution §29).
+ * (src/services/left-standing-service.ts; constitution §VIII.4).
  *
  * A Steward at a label, on a node at a label it reads, records its own
  * judgment or leaves the one it reads standing. This file is the second:

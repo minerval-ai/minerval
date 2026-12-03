@@ -2,8 +2,8 @@ import type {
   ClaimDetail, QuantityDefinition, QuantityEstimate, RequestItem, SearchResultItem, TreeNode,
 } from "./types";
 
-// Fixtures for the kinds of node beyond the proposition (constitution §2,
-// §7a; Part VIII, Requests): a quantity, a claim about which side of a
+// Fixtures for the kinds of node beyond the proposition (constitution §II.1,
+// §II.5; Part VII, Requests): a quantity, a claim about which side of a
 // figure it lies, a question, and requests. They are built around the 1918
 // influenza pandemic because its death toll is a quantity people genuinely
 // argue over, with published estimates a factor of five apart.
@@ -491,7 +491,7 @@ export const FLU_ORIGIN: ClaimDetail = {
 };
 
 // ---------------------------------------------------------------------------
-// Requests (Part VIII, Requests): on one node, on several, and on nothing the
+// Requests (Part VII, Requests): on one node, on several, and on nothing the
 // graph yet holds
 // ---------------------------------------------------------------------------
 
@@ -666,7 +666,7 @@ export function requestsFor(nodeId: string): RequestItem[] {
 FLU_DEATHS.requests = requestsFor(FLU_DEATHS_ID);
 FLU_ORIGIN.requests = requestsFor(FLU_ORIGIN_ID);
 
-// A list (constitution §7b): the published hypotheses of where the 1918
+// A list (constitution §II.6): the published hypotheses of where the 1918
 // pandemic began, drawn from the question's answers and judged for fidelity
 // to its criteria. One entry has moved since the judgment, so the page shows
 // it stale; one node was considered and left out.
@@ -750,7 +750,7 @@ export const FLU_ORIGIN_LIST: ClaimDetail = {
   related: [],
 };
 
-// A safety case (constitution §7b, #1211), about an invented model. The
+// A safety case (constitution §II.6, #1211), about an invented model. The
 // graph's assessment of its conclusion and the case's verdict differ, which
 // is the ordinary state of a real case: the evidence supports the conclusion,
 // and the case does not yet establish it to its standard. One doubt is open,

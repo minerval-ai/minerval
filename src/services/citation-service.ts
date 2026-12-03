@@ -115,7 +115,7 @@ export interface EvidenceRecord {
     lean_check_id: string | null;
     /** How far the conclusion follows if the premises hold (#540). */
     verdict: string | null;
-    /** Decisive as its premises now stand (§7); null until evaluated. */
+    /** Decisive as its premises now stand (§III.2); null until evaluated. */
     decisive: boolean | null;
     evaluation: string | null;
     /**

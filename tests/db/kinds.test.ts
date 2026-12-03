@@ -1,5 +1,5 @@
 /**
- * Node kinds (constitution §2, §7a, §10) against real Postgres: the kind
+ * Node kinds (constitution §II.1, §II.5, §IV.2) against real Postgres: the kind
  * column and its check, converting a fresh claim into a quantity or a
  * question and refusing once it holds a verdict, the current-estimate and
  * current-assessment partial indexes, the shapes the reads serve, the kind

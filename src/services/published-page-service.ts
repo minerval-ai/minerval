@@ -18,7 +18,7 @@
  *  - Admission checks the package against itself and against the
  *    registered key (published-page/verify.ts) and stores it as signed. A
  *    package that does not check out is refused with what failed.
- *  - Publishing and submitting are two acts (constitution §32). A package
+ *  - Publishing and submitting are two acts (constitution §VIII.7). A package
  *    that checks out is kept and its page is public here as its
  *    publisher's own, on its publisher's record, whatever becomes of it
  *    afterwards. A package that names no node this graph holds is that
@@ -684,7 +684,7 @@ export async function admitPackage(examined: Awaited<ReturnType<typeof examinePa
         ]
       );
       sourceId = source!.id;
-      // The publisher's interest in the node, as a fact about the source (constitution §9): it chose to show this page.
+      // The publisher's interest in the node, as a fact about the source (constitution §IV.1): it chose to show this page.
       // A page of a node this graph does not hold has no node here to record it on; the page itself says whose it is.
       if (publicId) await tx.query(
         `INSERT INTO source_interests (source_id, claim_id, party, stake, recorded_by, sensitivity_label) VALUES ($1, $2, $3, $4, 'published_page', $5)`,

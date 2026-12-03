@@ -47,7 +47,7 @@ export interface StorySource {
   /** Partial ISO-8601, as the facts fetcher recorded it (#507 phase 3). */
   published_date?: string | null;
   /**
-   * The stake recorded for this source on this claim (§9): the claim's own
+   * The stake recorded for this source on this claim (§IV.1): the claim's own
    * record where there is one, else the source-wide one, else null. A fact
    * about the source; it changes nothing about the story's structure.
    */

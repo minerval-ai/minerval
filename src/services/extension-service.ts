@@ -322,7 +322,7 @@ export interface MatchedClaim {
   statusConfidence: number | null;
   /**
    * The reader-facing summary of the current assessment, estimate or
-   * standing (§12), not the internal trace. An older record with no summary
+   * standing (§IV.5), not the internal trace. An older record with no summary
    * falls back to the trace's opening.
    */
   summary: string | null;
@@ -363,7 +363,7 @@ function readerSummary(
  * analyses through this so their statuses are today's.
  *
  * A quantity's assessment is its estimate and a question's is its standing
- * (constitution §10); neither has a row in `assessments`, so each is read
+ * (constitution §IV.2); neither has a row in `assessments`, so each is read
  * from its own table. Without them the assessor saw a quantity as
  * "unknown" and could never compare a page's figure with the graph's
  * estimate (#680).

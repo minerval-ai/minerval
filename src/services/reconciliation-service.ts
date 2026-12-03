@@ -1,11 +1,11 @@
 /**
  * Reconciliation operations: the data layer for the Curator's re-individuation
- * surgery (constitution §5). Merges combine two claims into one; splits break a
+ * surgery (constitution §II.9). Merges combine two claims into one; splits break a
  * conflated claim apart. These mutate nodes, edges, and instances directly — that
  * is the operation.
  *
  * Every operation is recorded in `reconciliation_events` with a payload detailed
- * enough to **reverse** it (§5: every operation is logged, and reversal restores
+ * enough to **reverse** it (§II.9: every operation is logged, and reversal restores
  * the prior structure without erasing history). `reverseReconciliation`
  * undoes a logged event.
  */
@@ -65,7 +65,7 @@ const FLIP_ARGUMENT_STANCE = `CASE WHEN $3::boolean
   ELSE stance END`;
 
 /**
- * Merges across kinds (constitution §2, §7a): a claim that only states a
+ * Merges across kinds (constitution §II.1, §II.5): a claim that only states a
  * value folds into the quantity, and a question that asks whether X is so,
  * or for a value, folds into the claim X or the quantity. Each pair maps
  * the moved instances' stances into the survivor's vocabulary; every other
@@ -82,7 +82,7 @@ const CROSS_KIND_MERGES: Record<string, Record<string, string>> = {
 
 /**
  * The instance stances a node of each kind carries, for a kind change. A
- * question's instances ask or answer it (§7a), so a source that mentions the
+ * question's instances ask or answer it (§II.5), so a source that mentions the
  * node becomes one that raises the question, as a posing one does; a claim
  * or a quantity keeps a mention as it is.
  */
@@ -469,7 +469,7 @@ async function moveOntoSurvivor(input: {
   const remappedStances = stanceMap ? await remapStances(movedInstances.map((r) => r.id), stanceMap) : [];
 
   // 2. Arguments onto the survivor (flip if opposed). An argument about a
-  //    quantity has no for or against (§7): it shows something about the value.
+  //    quantity has no for or against (§III.2): it shows something about the value.
   const movedArguments = await rawQuery<{ id: string; stance: string }>(
     `UPDATE arguments a SET claim_id = $1, stance = ${FLIP_ARGUMENT_STANCE}
       FROM (SELECT id, stance AS prior_stance FROM arguments WHERE claim_id = $2) p
@@ -797,7 +797,7 @@ async function undoCarriedMerge(eventId: string, survivorId: string, loserId: st
 }
 
 /**
- * Change a node's kind (constitution §2, §7a): a node created as the wrong
+ * Change a node's kind (constitution §II.1, §II.5): a node created as the wrong
  * kind keeps its identity and moves what can move. The records that belong
  * to the old kind (a proposition's verdict, a quantity's estimate, a
  * question's standing) are retired to history rather than carried over,
@@ -904,20 +904,20 @@ export async function changeNodeKind(input: {
 
 /**
  * Create a new node (embedded): a claim, a quantity with its definition, or
- * a question (§2, §7a), so a split can mint what each part actually is
+ * a question (§II.1, §II.5), so a split can mint what each part actually is
  * (#764). Logs a reversible `create_claim` event.
  */
 export async function createClaim(input: {
   text: string;
   claimType?: string;
   kind?: "claim" | "quantity" | "question";
-  /** Required for a quantity: what its value is a value of (§3). */
+  /** Required for a quantity: what its value is a value of (§II.4). */
   definition?: QuantityDefinitionInput | null;
   createdBy?: string;
 }): Promise<{ id: string; eventId?: string }> {
   const kind = input.kind ?? "claim";
   // Validated before anything is written: a quantity without a definition
-  // is not a quantity (§3).
+  // is not a quantity (§II.4).
   const definition = kind === "quantity" ? quantityDefinitionSchema.parse(input.definition ?? undefined) : null;
   const db = getDb();
   let embedding: number[] | undefined;
@@ -962,7 +962,7 @@ export async function createClaim(input: {
 }
 
 /**
- * Complete or correct a quantity's definition (Part VIII: the Curator
+ * Complete or correct a quantity's definition (Part VII: the Curator
  * "completes ... a quantity whose definition leaves its value open"; #764).
  * Logs a reversible `set_definition` event holding the prior definition,
  * so the completion can be undone like any other surgery. A definition
@@ -1112,7 +1112,7 @@ function eventNodeIds(payload: Record<string, unknown>): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Merging and splitting arguments (§5, §7, #541)
+// Merging and splitting arguments (§II.9, §III.2, #541)
 // ---------------------------------------------------------------------------
 
 interface ArgumentRow {
@@ -1138,7 +1138,7 @@ async function argumentRow(id: string): Promise<ArgumentRow | null> {
 
 /**
  * Merge two arguments recognized as one: the same conclusion reached
- * through the same inference (§7). The survivor keeps whichever written
+ * through the same inference (§III.2). The survivor keeps whichever written
  * form states the inference better (`writtenFormFrom`), never the older
  * one by default; the absorbed argument's instances and premise groupings
  * move to the survivor, and the absorbed row stays as an alias, retired
@@ -1159,17 +1159,17 @@ export async function mergeArguments(input: {
   if (survivor.merged_into || absorbed.merged_into) {
     throw new Error("One of these arguments is already merged into another; merge into the one it names.");
   }
-  // The conclusion is part of an argument's identity (§7): arguments on
+  // The conclusion is part of an argument's identity (§III.2): arguments on
   // different nodes, or on opposite sides of one, are different arguments.
   if (survivor.claim_id !== absorbed.claim_id) {
     throw new Error(
-      "Arguments on different nodes reach different conclusions, so they are different arguments (§7). " +
+      "Arguments on different nodes reach different conclusions, so they are different arguments (§III.2). " +
         "If the nodes are one claim, merge the claims first."
     );
   }
   if (survivor.stance !== absorbed.stance) {
     throw new Error(
-      `One argument is ${survivor.stance} and the other ${absorbed.stance}: they reach opposite conclusions, so they are different arguments (§7).`
+      `One argument is ${survivor.stance} and the other ${absorbed.stance}: they reach opposite conclusions, so they are different arguments (§III.2).`
     );
   }
   if (survivor.retired_at && !absorbed.retired_at) {
@@ -1247,7 +1247,7 @@ export async function mergeArguments(input: {
 }
 
 /**
- * Split an argument recognized as several lines of reasoning (§5, §7).
+ * Split an argument recognized as several lines of reasoning (§II.9, §III.2).
  * Each part becomes a new argument on the same node with the same stance,
  * taking the premise groupings (edge ids) and instances named for it; the
  * original keeps the rest. The original's current evaluation rated an
@@ -1513,7 +1513,7 @@ export interface ReassignInstanceResult {
 }
 
 /**
- * Put a source's passage on another node (§4, §5): move the instance there,
+ * Put a source's passage on another node (§II.7, §II.9): move the instance there,
  * or, with `copy`, leave it where it is and record a second instance of the
  * same passage on the target. One operation for every kind of target:
  *
@@ -2018,7 +2018,7 @@ export async function reverseReconciliation(
       if (p.mode === "copy") {
         // The copy is detached, never deleted: readings and provenance
         // edges recorded since may reference it, and the record of what
-        // happened is permanent (§5).
+        // happened is permanent (§II.9).
         await rawQuery(
           `UPDATE claim_instances
               SET detached_at = now(), detached_reason = $2, detached_by = 'curator', display_rank = NULL
@@ -2114,7 +2114,7 @@ export async function reverseReconciliation(
           );
         }
         // The parts are retired, not deleted: the record of what happened,
-        // mistakes included, is permanent (§5).
+        // mistakes included, is permanent (§II.9).
         await rawQuery(
           `UPDATE arguments SET retired_at = now(), retired_reason = 'The split that created it was undone.'
             WHERE id = $1 AND retired_at IS NULL`,

@@ -87,7 +87,7 @@ before launch:
 - Section 230 (12.5): the terms take the hosting position for contributor
   text in the Contribution Record. Graph Voice is written by Minerval's own
   agents, which rewrite accepted contributions and assess claims on the
-  merits (admin_constitution.md Section 12; docs/architecture.md
+  merits (admin_constitution.md §IV.5; docs/architecture.md
   "Assessment"), so it is plausibly Minerval's own speech and the terms do
   not rely on Section 230 for it. Sections 10, 17, and 18 are the defense
   for Graph Voice; the defamation and accuracy exposure of the graph as a

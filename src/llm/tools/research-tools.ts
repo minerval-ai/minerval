@@ -69,7 +69,7 @@ export interface ResearchToolsOptions {
 
 /** The tool definitions, with the affordances of each tier spelled out. */
 /**
- * fund_request (Part VIII, Requests): a mandate's Grantmaker puts money on
+ * fund_request (Part VII, Requests): a mandate's Grantmaker puts money on
  * the work on an open request, its row on the action ledger. The request is
  * the brief; the Grantmaker decides whether and how much, and nothing about
  * how the work is done or what it finds. The row runs once its funders,
@@ -107,7 +107,7 @@ export function getFundRequestToolDefinition(): Tool {
 }
 
 /**
- * decline_asked_request (Part VIII, Requests): a mandate's Grantmaker
+ * decline_asked_request (Part VII, Requests): a mandate's Grantmaker
  * declines a request that was asked of it from below its label, the public
  * graph's among them. What becomes of a request, a refusal included, is
  * part of its record, so the decline is recorded at the mandate's label
@@ -260,7 +260,7 @@ export interface ResearchRunReader {
  * Whether `reader` may read `row`. A launcher reads its own runs: a Steward
  * those on its node, a Grantmaker those its mandate launched, the Curator
  * and the Audit Agent those their role launched. A run on a
- * request is the request's (Part VIII: what it finds goes to the keeper and
+ * request is the request's (Part VII: what it finds goes to the keeper and
  * to the Steward of each node it bears on), so its keeper and those
  * Stewards read it too.
  */
@@ -389,7 +389,7 @@ export function createResearchTools(options: ResearchToolsOptions): ResearchTool
     if (!UUID_RE.test(requestId)) return refuse(`"${requestId}" is not a request id.`);
     const budgetUsd = Number(input.budget_usd);
     if (!Number.isFinite(budgetUsd) || budgetUsd <= 0) return refuse("budget_usd must be a positive number of USD.");
-    // A mandate pays for work at its own label (constitution §30). A request
+    // A mandate pays for work at its own label (constitution §VIII.5). A request
     // filed at a label below is taken up at this one, and the money goes on
     // that request's row: on the row below it would buy a run that reads
     // less than this mandate does, and show the label below that someone

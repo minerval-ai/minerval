@@ -39,7 +39,7 @@
  *    target_ref, under its funder (the General mandate, or the bounty's
  *    prize-review reserve for a prize audit). The run row records its
  *    completion and findings count.
- *  - request (Part VIII): one Researcher run on the request named in
+ *  - request (Part VII): one Researcher run on the request named in
  *    target_ref, its ceiling the row's funding, under the largest funder.
  *    A `scope` row's run returns a quote, which becomes the request's
  *    budget and opens its `full` row; a `full` row's run records its
@@ -487,7 +487,7 @@ async function runCurateAction(action: RunnableAction): Promise<EngineProcessRes
 
 /**
  * curate, on a request the Curator keeps (#722): work on it has come back,
- * and the keeper decides whether it has been met (Part VIII). The run is
+ * and the keeper decides whether it has been met (Part VII). The run is
  * anchored on the request rather than a claim: its brief is the request as
  * filed and the work returned, each with the research run whose full
  * report get_research_run serves. A request closed, or passed to a
@@ -554,7 +554,7 @@ export function requestKeeperBrief(request: RequestView): string {
         .join("\n")
     : "No work is recorded on it yet.";
   return [
-    `Work has come back on a request you keep (Part VIII: you keep the requests that bear on several nodes, on a source, or on nothing the graph holds yet). Read what was found, from the full report where a research run holds it, and decide whether the request has been met: close it as met, or as declined or moot with why, or sharpen it with revise_request (budget_usd prices what the rest would take) and leave it open. The Steward of each node it bears on has been told separately and weighs the work for that node.`,
+    `Work has come back on a request you keep (Part VII: you keep the requests that bear on several nodes, on a source, or on nothing the graph holds yet). Read what was found, from the full report where a research run holds it, and decide whether the request has been met: close it as met, or as declined or moot with why, or sharpen it with revise_request (budget_usd prices what the rest would take) and leave it open. The Steward of each node it bears on has been told separately and weighs the work for that node.`,
     "",
     `Request ${request.id}`,
     `Asks for: ${request.ask}`,
@@ -609,7 +609,7 @@ function withOpeningPass<P extends { items?: Array<{ action: string; claim_id?: 
 }
 
 /**
- * request (Part VIII): one Researcher run on the request in target_ref.
+ * request (Part VII): one Researcher run on the request in target_ref.
  * The brief is the request as filed; the ceiling is what the row's funders
  * put behind it; the run is metered to the largest of them. A scoping
  * pass (variant `scope`, standard tier) returns a quote that becomes the

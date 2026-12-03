@@ -109,7 +109,7 @@ import {
 /**
  * The Steward's tools that belong to propositions and quantities, withheld
  * from a question's Steward: a question has no verdict, no arguments of its
- * own, and its instances ask or answer it (§7a).
+ * own, and its instances ask or answer it (§II.5).
  */
 const CLAIM_ONLY_TOOLS = new Set([
   "update_claim_assessment",
@@ -128,15 +128,15 @@ const CLAIM_ONLY_TOOLS = new Set([
  * The proposition tools withheld from a quantity's Steward: both always
  * refuse a quantity, whose verdict is an estimate (update_quantity_estimate)
  * and whose sources state figures (record_estimate). Its arguments stay: an
- * argument about a quantity records what it shows (§7).
+ * argument about a quantity records what it shows (§III.2).
  */
 const PROPOSITION_ONLY_TOOLS = new Set(["update_claim_assessment", "record_claim_instance"]);
 
 /**
- * The Steward's tools withheld from a list's Steward (§7b): a list has no
+ * The Steward's tools withheld from a list's Steward (§II.6): a list has no
  * verdict, no arguments, no decomposition and no instances of its own. It
  * draws on its entries through its own tools (list-tools.ts). A decomposition
- * edge joins claims, quantities and questions (§6), and an artifact is none
+ * edge joins claims, quantities and questions (§III.1), and an artifact is none
  * of those, so the edge tools that would make it rest on a node, or a node
  * rest on it, are not its.
  */
@@ -318,22 +318,22 @@ ${warranted}, and assess it.`;
   const later = "This is a later pass; the context says what prompted it.";
   if (judged && structured === false) {
     return `${later} The ${noun} has an assessment but
-no structure yet. Judge it afresh (§22): give it ${warranted}, keep what
+no structure yet. Judge it afresh (§IV.6): give it ${warranted}, keep what
 still holds, and change what does not, including how earlier passes read the
 ${noun}.`;
   }
   if (judged) {
     return `${later} The ${noun} already
-has ${structured ? "structure and an assessment" : "an assessment"}. Judge it afresh (§22): keep what still holds,
+has ${structured ? "structure and an assessment" : "an assessment"}. Judge it afresh (§IV.6): keep what still holds,
 and change or rebuild what does not, including how earlier passes read the
 ${noun}.`;
   }
   return structured
     ? `${later} The ${noun} already has
-structure but no current assessment. Judge the structure afresh (§22), keeping
+structure but no current assessment. Judge the structure afresh (§IV.6), keeping
 what holds and rebuilding what does not, and assess it.`
     : `${later} The ${noun} has no current
-assessment: read what it has with get_claim, judge it afresh (§22), and assess
+assessment: read what it has with get_claim, judge it afresh (§IV.6), and assess
 it.`;
 }
 
@@ -344,7 +344,7 @@ it.`;
  * through rather than a question to think about.
  *
  * A first judgment must be recorded. A revisit owes the trigger judgment,
- * not action (Part VIII, Working Together): when nothing changed, the logged
+ * not action (Part VII, Working Together): when nothing changed, the logged
  * decision is the whole outcome. Re-recording the same verdict would also
  * mark every argument evaluation stale and ask for each to be re-recorded.
  */
@@ -463,7 +463,7 @@ dependents it could matter to (notify_steward).`,
     text: `${opening}
 
 The ${noun} has a current assessment. Check first that it judges the ${noun}
-its words state (§3); if it judges another reading, your judgment has changed.
+its words state (§II.3); if it judges another reading, your judgment has changed.
 If your judgment of it changed, record
 ${record}, and the importance and contestation where they moved; if the change
 is material, notify the dependents it could matter to (notify_steward). If
@@ -633,7 +633,7 @@ Proceed:
 
 /**
  * The tasks for the prize and attempt triggers (docs/mathematics.md §6.4,
- * §8; workers/steward-direct.ts): strong-tier runs that exist to reach one
+ * §II.1; workers/steward-direct.ts): strong-tier runs that exist to reach one
  * tool, so each says what the pass is for and is nudged toward that tool,
  * not toward the generic assessment (#709). The procedure is the
  * Mathematics skill's; these name the steps and the record each leaves.
@@ -803,14 +803,14 @@ async function runClaimStewardImpl(input: {
 
   // Elicit domain tools (#299): offered whenever configured, priced per
   // call against the run's budget. Discovery failure degrades to no tools,
-  // never a failed run (§20).
+  // never a failed run (§VI.4).
   const claimRow = await getClaimById(input.claimId);
   // The node's kind decides the role (a question has a Steward of its own,
-  // §7a), the tools, and what the pass must leave on the record.
+  // §II.5), the tools, and what the pass must leave on the record.
   const kind = (claimRow?.kind ?? "claim") as NodeKind;
   const kindRole =
     kind === "question" ? "question_steward" : kind === "artifact" ? "artifact_steward" : "claim_steward";
-  // Which artifact (§7b): a list and a safety case have one role, and each its own tools and prompt.
+  // Which artifact (§II.6): a list and a safety case have one role, and each its own tools and prompt.
   const subtype = kind === "artifact" ? await artifactSubtypeOf(input.claimId) : null;
   const isCase = subtype === "safety_case";
   const elicitTools = await getElicitToolDefinitions(config);
@@ -865,7 +865,7 @@ async function runClaimStewardImpl(input: {
     claimId: input.claimId,
   });
 
-  // The code-execution sandbox, for the Steward's own analysis (§9): an
+  // The code-execution sandbox, for the Steward's own analysis (§IV.1): an
   // Anthropic server tool, so present only when this run's model is
   // Anthropic-served, as for the researcher. toolUseLoop meters its
   // container time against the pass budget.
@@ -971,7 +971,7 @@ a cent.`
   );
 
   // The run's date, so a dated claim is read against the world as it now
-  // stands rather than as of the model's training (§9).
+  // stands rather than as of the model's training (§IV.1).
   const today = new Date().toISOString().slice(0, 10);
 
   // What this pass must leave on the record (#706, #709): the money

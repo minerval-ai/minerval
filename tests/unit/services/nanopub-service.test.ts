@@ -1,8 +1,8 @@
 /**
  * Nanopublication export (#292): the evidence record serialized as RDF in
  * the nanopub shape. The discipline under test: credence is omitted exactly
- * where the graph omits it (§10), decomposition relations map to their own
- * predicates, and [[claim:...]] machinery never reaches exported prose (§12).
+ * where the graph omits it (§IV.2), decomposition relations map to their own
+ * predicates, and [[claim:...]] machinery never reaches exported prose (§IV.5).
  */
 import { describe, it, expect } from "vitest";
 
@@ -108,7 +108,7 @@ const opts = {
   generatedAt: new Date("2026-08-03T12:00:00.000Z"),
 };
 
-describe("resolveClaimLinks (§12)", () => {
+describe("resolveClaimLinks (§IV.5)", () => {
   it("resolves bare references to canonical text and keeps given display text", () => {
     const map = new Map([[SUB_ID, "Supply chains drove the rise."]]);
     expect(resolveClaimLinks(`See [[claim:${SUB_ID}]].`, map)).toBe(
@@ -150,7 +150,7 @@ describe("evidenceRecordToTrig", () => {
     expect(unevaluated).not.toContain("mv:decisive");
   });
 
-  it("omits credence exactly when the graph omits it (§10)", () => {
+  it("omits credence exactly when the graph omits it (§IV.2)", () => {
     const withOut = evidenceRecordToTrig(record(), opts);
     expect(withOut).not.toContain("mv:credence");
     expect(withOut).toContain('mv:confidence "0.85"^^xsd:decimal');
@@ -173,7 +173,7 @@ describe("evidenceRecordToTrig", () => {
     );
   });
 
-  it("resolves [[claim:...]] machinery out of exported prose (§12)", () => {
+  it("resolves [[claim:...]] machinery out of exported prose (§IV.5)", () => {
     const trig = evidenceRecordToTrig(record(), opts);
     expect(trig).not.toContain("[[claim:");
     expect(trig).toContain("The dispute turns on Supply chains drove the 2022 price rise.");

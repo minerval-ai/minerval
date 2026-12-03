@@ -6,7 +6,7 @@ import {
   AccountApiError,
 } from "../../../../../lib/account-api";
 
-// Stating a view on a node (constitution §4): the browser posts here; the
+// Stating a view on a node (constitution §II.7): the browser posts here; the
 // handler holds the session, and the service key with x-acting-user stays
 // server-side. The API checks the statement against the node's kind and
 // answers in words a person can act on, so those pass through. The

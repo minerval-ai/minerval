@@ -268,7 +268,7 @@ export async function getClaimById(claimId: string) {
  * order, then the date of the statement. Each carries its stance, so a
  * reader can tell the sources that take a side from those that pose the
  * claim or only mention it, and the interest recorded for its source on
- * this claim (§9), null where none is.
+ * this claim (§IV.1), null where none is.
  */
 export async function getClaimInstances(claimId: string) {
   const rows = await listOrderedClaimInstances(claimId);

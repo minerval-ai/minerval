@@ -1,5 +1,5 @@
 /**
- * Views stated to the graph directly (constitution §4).
+ * Views stated to the graph directly (constitution §II.7).
  *
  * An organization or a person may say what it holds about a claim, a
  * quantity or a question, on the record, beside the assessment. Nobody edits
@@ -9,11 +9,11 @@
  * A stated view is nothing new in the graph. The statement is a source,
  * attributed, dated and hashed, and it becomes an instance of the node: one
  * voice among the node's instances, with the speaker's declared stake
- * recorded as that source's interest (§9). It enters the way any outside
+ * recorded as that source's interest (§IV.1). It enters the way any outside
  * material does, as a contribution the Contribution Reviewer admits or
  * rejects on form and good faith, never on whether the view is right. Where
  * it gives reasons, they go to the node's Steward when it is admitted and
- * are heard as a challenge (§14); the Steward's answer is kept with the
+ * are heard as a challenge (§V.2); the Steward's answer is kept with the
  * message it answers.
  *
  * The account that files a statement is its speaker. On the public graph an
@@ -94,7 +94,7 @@ export function parseStatedView(kind: NodeKind, body: Record<string, unknown>): 
   }
 
   // A stated view takes a stance (affirms, denies, an estimate, an answer),
-  // and an artifact has no stance to take (§7b). A view on something it
+  // and an artifact has no stance to take (§II.6). A view on something it
   // states goes on the claim, quantity or question that states it.
   if (kind === "artifact") {
     return refuse(
@@ -406,7 +406,7 @@ export async function admitStatedView(
     );
     await tx.query(`UPDATE stated_views SET instance_id = $2 WHERE id = $1`, [row.id, instance!.id]);
     if (row.stake) {
-      // The speaker's own declaration (§9), scoped to this node. A Steward
+      // The speaker's own declaration (§IV.1), scoped to this node. A Steward
       // that finds a stake the speaker did not declare records it the usual
       // way, and the newer record is the one readers are shown.
       await tx.query(
@@ -423,11 +423,11 @@ export async function admitStatedView(
   if (!admitted.alreadyAdmitted && row.reasons && row.claim_id) {
     const figure = figureWords(row.stated_estimate);
     const lines = [
-      `Contribution ${contributionId} (${STATED_VIEW_CONTRIBUTION_TYPE}): a view stated to the graph directly (§4), ` +
+      `Contribution ${contributionId} (${STATED_VIEW_CONTRIBUTION_TYPE}): a view stated to the graph directly (§II.7), ` +
         (by === "contribution_reviewer"
           ? "admitted by the Contribution Reviewer."
           : "admitted on a ruling of the Dispute Arbitrator.") +
-        " Admission is a hearing, not a verdict (§14).",
+        " Admission is a hearing, not a verdict (§V.2).",
       `The speaker is the account named "${row.speaker ?? ""}". ` +
         (row.is_verified
           ? "Minerval has verified who is behind the account."
@@ -443,9 +443,9 @@ export async function admitStatedView(
       `The view, in the speaker's words:\n${row.statement}`,
       `The reasons it gave:\n${row.reasons}`,
       ...((row.evidence_urls ?? []).length > 0 ? [`Links it gave: ${(row.evidence_urls ?? []).join(" ")}`] : []),
-      "Where these reasons go against your assessment they are a challenge, and §14 applies: answer them on " +
+      "Where these reasons go against your assessment they are a challenge, and §V.2 applies: answer them on " +
         "the substance, and change the page only where they meet the standard anything else on it meets. The " +
-        "instance is one voice among the node's instances (§4), weighed as any source is, with its interest (§9). " +
+        "instance is one voice among the node's instances (§II.7), weighed as any source is, with its interest (§IV.1). " +
         "get_contribution_details reads the whole record, with the reasoning that admitted it.",
     ];
     await enqueueSteward({

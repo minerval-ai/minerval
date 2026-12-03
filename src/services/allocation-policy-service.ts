@@ -97,7 +97,7 @@ export interface AllocationPolicy {
   /** The scan's similarity floor: pairs of unlinked active claims whose
    *  embeddings are at least this similar. */
   reconcile_candidate_min_similarity: number;
-  // --- Requests (Part VIII): a request is a ledger row like any other work.
+  // --- Requests (Part VII): a request is a ledger row like any other work.
   // What doing it costs is the request's own (its stated budget, or the
   // quote its scoping pass returned).
   /** Cost prior for one scoping pass on a request with no budget, in owls,
@@ -257,7 +257,7 @@ function defaultsFromConfig(): AllocationPolicy {
     est_consistency_node_cost_owls: 0.005,
     reconcile_candidates_max_per_sweep: 0,
     reconcile_candidate_min_similarity: 0.92,
-    // Requests (Part VIII). The design's prior for a scoping pass.
+    // Requests (Part VII). The design's prior for a scoping pass.
     est_request_scope_cost_owls: 2,
     // Ingests: what one extraction and its Matcher runs have cost (about
     // half an owl to a few owls for a news article or paper, in Nov 2026).

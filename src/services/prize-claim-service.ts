@@ -1864,7 +1864,7 @@ export async function getPrizeClaimForAgent(prizeClaimId: string, fullSource: bo
   };
 }
 
-/** GET /operator/prizes — what waits for the operator (§8.4, §9). */
+/** GET /operator/prizes — what waits for the operator (§8.4, §IV.1). */
 export async function operatorPrizeQueue() {
   const awaitingSignoff = await rawQuery<{ id: string; claim_id: string; status: string; window_ends_at: Date | null; amount_micro_usd: string }>(
     `SELECT pc.id, pc.claim_id, pc.status, pc.window_ends_at, b.amount_micro_usd

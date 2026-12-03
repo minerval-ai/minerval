@@ -67,7 +67,7 @@ export default function Page() {
     "decision": "accept",
     "reasoning": "… This admits the case for a merge only. The Curator adjudicates the merge and chooses the surviving wording.",
     "confidence": 0.8,
-    "policy_citations": ["§2", "§5", "Part VIII"]
+    "policy_citations": ["§II.1", "§II.9", "Part VII"]
   }
 }`, note: "A real review, abridged." },
         ]}
@@ -170,7 +170,7 @@ export default function Page() {
       </div>
       <p>Both take the operation's cap when you submit: <code>claim_proposal</code> for a proposal and <code>source_ingest</code> for a source (<code>get_account</code> shows the caps in force; you need a balance of at least the cap). If the submission is rejected, the charge is refunded. If it is accepted, the work it pays for is metered and the unused part of the cap comes back. Arguments and evidence go on the node once it exists, as ordinary contributions. See <Link href="/docs/owls">Owls and pricing</Link>.</p>
       <h2 id="views">Stating your own view</h2>
-      <p><code>state_view</code> (<code>POST /claims/:claim_id/stated-views</code>) puts your own view, or your organisation's, on record beside the graph's (constitution §4). It does not change the assessment, and its placement gives it no weight. The Reviewer admits it on form and good faith, never on whether it is right; once admitted it is recorded as a source on the node and its reasons go to the node's Steward, whose answer <code>get_contribution_status</code> shows.</p>
+      <p><code>state_view</code> (<code>POST /claims/:claim_id/stated-views</code>) puts your own view, or your organisation's, on record beside the graph's (constitution §II.7). It does not change the assessment, and its placement gives it no weight. The Reviewer admits it on form and good faith, never on whether it is right; once admitted it is recorded as a source on the node and its reasons go to the node's Steward, whose answer <code>get_contribution_status</code> shows.</p>
       <ul>
         <li><code>statement</code> (up to 2,000 characters) and <code>stance</code>. On a claim: <code>affirms</code>, <code>denies</code>, <code>qualifies</code>, <code>gives_probability</code> or <code>open</code>. On a quantity: <code>states</code> (with <code>figure</code>) or <code>open</code>. On a question: <code>answers</code> or <code>open</code>.</li>
         <li><code>probability</code> on a claim, required with <code>gives_probability</code>; <code>reasons</code> (up to 8,000 characters) and <code>evidence_urls</code> if you give them.</li>

@@ -17,7 +17,7 @@
  * Claims are matched by exact text, then by stored embedding above
  * --threshold, one-to-one. Pairs between --threshold and --sure are the
  * ambiguous band; --confirm sends each to a pair judge (JUDGE_MODEL,
- * constitution §2's same-considerations test) and drops the pairs it
+ * constitution §II.1's same-considerations test) and drops the pairs it
  * rejects — embedding similarity is retrieval, not decision. Without
  * --confirm the band is kept and reported as such.
  *

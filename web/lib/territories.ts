@@ -27,7 +27,7 @@ export interface TerritoryConfig {
   // "Question" for one anchored on a question node, and "Domain" for a
   // listing-backed one. Defaults by anchorKind, else "Investigation".
   kicker?: string;
-  // "question" when the anchor is a question node (constitution §7a). Stated
+  // "question" when the anchor is a question node (constitution §II.5). Stated
   // here, not only read from the live node, so the card still leads with the
   // question and its standing badge when live data is unavailable.
   anchorKind?: "question";

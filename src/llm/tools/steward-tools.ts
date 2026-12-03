@@ -120,11 +120,11 @@ import {
 /**
  * Relations a node can stand in to a parent above it (add_parent_claim,
  * propose_parent_edge): the decomposition relations under a claim or a
- * quantity, plus the two a question's own edges use (§7a; question-service).
+ * quantity, plus the two a question's own edges use (§II.5; question-service).
  */
 const UPWARD_RELATION_TYPES = [...RELATION_TYPES, ...KIND_RELATION_TYPES] as const;
 
-/** A question's structure: its answers, subquestions and presuppositions (§7a). */
+/** A question's structure: its answers, subquestions and presuppositions (§II.5). */
 const QUESTION_PARENT_RELATIONS: readonly string[] = ["answers", "part_of", "assumes", "requires"];
 
 /**
@@ -141,7 +141,7 @@ function upwardRelationError(parentKind: NodeKind, childKind: NodeKind, relation
   if (parentKind === "question") {
     if (!QUESTION_PARENT_RELATIONS.includes(relation)) {
       return (
-        `A question is answered, not supported or contradicted (§7a), so "${relation}" ` +
+        `A question is answered, not supported or contradicted (§II.5), so "${relation}" ` +
         `does not join a node to one. Use answers (yours is a candidate answer), ` +
         `part_of (yours is a subquestion whose answer it needs), or assumes/requires ` +
         `(the question presupposes yours).`
@@ -167,7 +167,7 @@ function upwardRelationError(parentKind: NodeKind, childKind: NodeKind, relation
   return null;
 }
 
-/** The assessment status enum the tool accepts and the graph stores (§10). */
+/** The assessment status enum the tool accepts and the graph stores (§IV.2). */
 const ASSESSMENT_STATUSES = [
   "verified",
   "supported",
@@ -196,7 +196,7 @@ const RETIRED_STATUSES: Record<string, string> = {
 
 /**
  * A verdict on a proposition (update_claim_assessment) refused for a node
- * of another kind, pointing at the tool that records its judgment (§10).
+ * of another kind, pointing at the tool that records its judgment (§IV.2).
  */
 async function wrongKindForAssessment(claimId: string): Promise<string | null> {
   const [row] = await rawQuery<{ kind: string }>(`SELECT kind FROM claims WHERE id = $1`, [claimId]);
@@ -337,7 +337,7 @@ export function getStewardToolDefinitions(): Tool[] {
             type: "string",
             enum: [...ASSESSMENT_STATUSES],
             description:
-              "New assessment status (§10), an evidential ladder: verified " +
+              "New assessment status (§IV.2), an evidential ladder: verified " +
               "(the evidence, examined directly, establishes the claim), " +
               "supported (the evidence favors it, but the examination is " +
               "incomplete or the evidence indirect), inconclusive (the evidence " +
@@ -363,7 +363,7 @@ export function getStewardToolDefinitions(): Tool[] {
             type: "string",
             enum: [...ASSESSMENT_STATUSES],
             description:
-              "Optional: the other reading (§10), the status the evidence " +
+              "Optional: the other reading (§IV.2), the status the evidence " +
               "could otherwise most plausibly be read as. Name it whenever " +
               "another reading is live, that is whenever your confidence is " +
               "materially short of certain because a neighboring status is " +
@@ -708,11 +708,11 @@ export function getStewardToolDefinitions(): Tool[] {
       name: "update_canonical_form",
       description:
         "Update the canonical form (text) of a claim. Wording is judged fresh " +
-        "on its merits (constitution §3): the shortest neutral statement of the " +
+        "on its merits (constitution §II.3): the shortest neutral statement of the " +
         "proposition, about fifteen words. The node's " +
         "identity and history stay stable while its wording improves; never " +
         "keep a worse form because it came first. Do not change what the claim " +
-        "IS, which is what its words say to a reader today (§3), not what a " +
+        "IS, which is what its words say to a reader today (§II.3), not what a " +
         "source or an earlier assessment took them to mean. Stating that " +
         "meaning more plainly is a rewording and yours to make: a rewording " +
         "that different considerations would bear on is a different claim, and " +
@@ -753,7 +753,7 @@ export function getStewardToolDefinitions(): Tool[] {
       description:
         "Create a named argument on a claim: a line of reasoning, for or " +
         "against, that subclaims attach to. Arguments are canonical, " +
-        "like claims, and may be ones you supply yourself (§7). Before " +
+        "like claims, and may be ones you supply yourself (§III.2). Before " +
         "creating one, check the claim's existing arguments: one that " +
         "reaches the claim through the same inference is the same " +
         "argument, however worded. Name it by its reasoning (\"the " +
@@ -790,7 +790,7 @@ export function getStewardToolDefinitions(): Tool[] {
           shows: {
             type: "object",
             description:
-              "For an argument about a quantity, in place of stance (§7): " +
+              "For an argument about a quantity, in place of stance (§III.2): " +
               "what it shows about the value, as {text, range}. range.side " +
               "is at, about, between, above or below (a figure or lower " +
               "bound in low, an upper bound in high; inclusive for 'at " +
@@ -823,7 +823,7 @@ export function getStewardToolDefinitions(): Tool[] {
         "Reference every attached subclaim inline as [[claim:<uuid>]] (or " +
         "[[claim:<uuid>|inline phrasing]]); you may also link the claim's " +
         "ungrouped basis subclaims. Premises that are settled and not " +
-        "claims in their own right (§7) may be stated in the prose, so an " +
+        "claims in their own right (§III.2) may be stated in the prose, so an " +
         "argument with no attached subclaims needs no links. State " +
         "the argument faithfully, as its proponents would recognize it, " +
         "at its most plausible intended reading, without weakening or " +
@@ -895,7 +895,7 @@ export function getStewardToolDefinitions(): Tool[] {
           evaluation: {
             type: "string",
             description:
-              "Reader-facing (§12), usually a few sentences and under 1,200 " +
+              "Reader-facing (§IV.5), usually a few sentences and under 1,200 " +
               "characters, links included: how far the " +
               "inference goes, phrased conditionally ('granting its " +
               "premises, ...'), and, for a rating of none, the flaw in " +
@@ -935,7 +935,7 @@ export function getStewardToolDefinitions(): Tool[] {
         "that is not the dependency you need is not a subclaim; record it with " +
         "add_related_claim. Edges to your " +
         "claim's decomposition are yours to own. A subclaim may belong to several " +
-        "of the claim's arguments (§7): calling this again for an edge that already " +
+        "of the claim's arguments (§III.2): calling this again for an edge that already " +
         "exists, with another argument_id, groups that edge under the second " +
         "argument too (the edge itself is not duplicated). The result says whether " +
         "the edge was created or already existed, and whether the grouping was " +
@@ -975,7 +975,7 @@ export function getStewardToolDefinitions(): Tool[] {
       name: "add_related_claim",
       description:
         "Record a lateral link from your claim to another that is neither its " +
-        "premise nor its conclusion (§19): a rival explanation, the other half of " +
+        "premise nor its conclusion (§VI.1): a rival explanation, the other half of " +
         "one public position, or a formulation kept separate because identity was " +
         "unclear. Symmetric and non-evaluative: it renders as a see-also on both " +
         "pages and never enters propagation or your assessment. Use it instead of " +
@@ -1096,7 +1096,7 @@ export function getStewardToolDefinitions(): Tool[] {
             type: "string",
             enum: [...TEXT_NODE_KINDS],
             description:
-              "The new node's kind (§2, §7a): claim (the default), quantity " +
+              "The new node's kind (§II.1, §II.5): claim (the default), quantity " +
               "when the premise is about a value (link the quantity itself, " +
               "never a claim that it lies above or below a figure), or " +
               "question when what your claim asserts turns on how a question " +
@@ -1118,7 +1118,7 @@ export function getStewardToolDefinitions(): Tool[] {
       name: "add_parent_claim",
       description:
         "Create a NEW node ABOVE the node you steward and attach yours beneath " +
-        "it. The parent may be of any kind (§2, §7a): a claim your node is an " +
+        "it. The parent may be of any kind (§II.1, §II.5): a claim your node is an " +
         "argument for, a meta-claim about (\"X's paper proves P\" is about P), " +
         "or a special case of; a quantity your node bears on the value of; or " +
         "a question your node answers, is a subquestion of, or is presupposed " +
@@ -1127,7 +1127,7 @@ export function getStewardToolDefinitions(): Tool[] {
         "into an existing node belong to its own Steward. The new node is " +
         "onboarded like any other and its Steward owns it from then on; the " +
         "edge you create is its starting structure, not a verdict. Same bar as " +
-        "a subclaim (§2): a reusable node of the discourse, not a heading " +
+        "a subclaim (§II.1): a reusable node of the discourse, not a heading " +
         "invented to hang things under. Say in reasoning which claims led you " +
         "to it.",
       input_schema: {
@@ -1140,14 +1140,14 @@ export function getStewardToolDefinitions(): Tool[] {
           parent_text: {
             type: "string",
             description:
-              "Canonical text of the new parent (§3): a claim's proposition, a " +
+              "Canonical text of the new parent (§II.3): a claim's proposition, a " +
               "question's neutral wording, or a quantity's definition in words",
           },
           kind: {
             type: "string",
             enum: [...TEXT_NODE_KINDS],
             description:
-              "The new parent's kind (§2, §7a): claim (the default); quantity " +
+              "The new parent's kind (§II.1, §II.5): claim (the default); quantity " +
               "when your node bears on what a value is (pass definition); or " +
               "question when your node is an answer to it, a subquestion of " +
               "it, or something it presupposes.",
@@ -1228,7 +1228,7 @@ export function getStewardToolDefinitions(): Tool[] {
         "of, the quantity it bears on, or the question it answers, is part " +
         "of, or is presupposed by, when match_claim found it already in the " +
         "graph but the edge is missing. Edges into another node's " +
-        "decomposition are its Steward's to write (Part VIII), so this " +
+        "decomposition are its Steward's to write (Part VII), so this " +
         "enqueues that Steward with your case; it writes nothing itself.",
       input_schema: {
         type: "object" as const,
@@ -1280,7 +1280,7 @@ export function getStewardToolDefinitions(): Tool[] {
           importance: {
             type: "number",
             description:
-              "Importance score in [0, 1]. Anchor against constitution §19: " +
+              "Importance score in [0, 1]. Anchor against constitution §VI.2: " +
               "~0.9 central, ~0.6 major, ~0.35 notable, ~0.15 minor/settled.",
           },
           contestation: {
@@ -1462,7 +1462,7 @@ export async function executeStewardTool(
   } = {}
 ): Promise<string> {
   try {
-    // Only the owner writes (Part VIII): a write aimed at another node is
+    // Only the owner writes (Part VII): a write aimed at another node is
     // refused with the route that reaches it (#757).
     const notOwn = await ownershipRefusal(toolName, input);
     if (notOwn) return notOwn;
@@ -1498,7 +1498,7 @@ export async function executeStewardTool(
           });
         }
         const confidence = input.confidence as number;
-        // The other reading (§10): optional, normalized like the status, and
+        // The other reading (§IV.2): optional, normalized like the status, and
         // bounced back when it is not a status or repeats the one chosen, so
         // the record never holds a reading that names nothing or the verdict
         // itself.
@@ -1529,7 +1529,7 @@ export async function executeStewardTool(
           }
         }
         // Optional: only recorded where a probability of truth is meaningful
-        // (constitution §10). null, not 0 — "no credence stated" is a distinct
+        // (constitution §IV.2). null, not 0 — "no credence stated" is a distinct
         // signal from "credence that the claim is false".
         const claimCredence =
           typeof input.claim_credence === "number" ? input.claim_credence : null;
@@ -1643,7 +1643,7 @@ export async function executeStewardTool(
           // Which model produced this verdict (#294). Null only when the run
           // context doesn't carry it (e.g. legacy call sites).
           model: run.model ?? null,
-          // Funding disclosure (§19): if this run is paid work (an assessment
+          // Funding disclosure (§VI.3): if this run is paid work (an assessment
           // order or a grant's budget job), the usage context carries the
           // payer's job id — stamped mechanically, never by the agent.
           fundedByJobId: getUsageContext().jobId ?? null,
@@ -1794,7 +1794,7 @@ export async function executeStewardTool(
           });
         }
         // A figure is an instance of its quantity, and a question is asked or
-        // answered (§4, §7a): each has its own tool.
+        // answered (§II.7, §II.5): each has its own tool.
         if (claimRows[0]!.kind === "quantity") {
           return JSON.stringify({
             success: false,
@@ -1807,7 +1807,7 @@ export async function executeStewardTool(
             message: `Node ${claimId} is a question: record where a source asks or answers it with record_question_instance.`,
           });
         }
-        // A probability the source itself states for the claim (§4): what
+        // A probability the source itself states for the claim (§II.7): what
         // the source said, kept with its instance.
         const statedProbability =
           input.stated_probability === undefined || input.stated_probability === null
@@ -2089,7 +2089,7 @@ export async function executeStewardTool(
           });
         }
         // A question's instances ask or answer it and a quantity's state a
-        // figure (§7a, §10); the proposition stances would overwrite that
+        // figure (§II.5, §IV.2); the proposition stances would overwrite that
         // role and drop the instance from its page (#711). Its other
         // fields correct as on any instance.
         if (
@@ -2426,7 +2426,7 @@ export async function executeStewardTool(
         const name = input.name as string;
         const stance = input.stance as "for" | "against";
         const description = input.description as string;
-        // An argument about a quantity has no for or against (§7): it shows
+        // An argument about a quantity has no for or against (§III.2): it shows
         // something about the value, recorded as `shows`.
         const [node] = await rawQuery<{ kind: string }>(`SELECT kind FROM claims WHERE id = $1`, [claimId]);
         if (node?.kind === "question") {
@@ -2467,7 +2467,7 @@ export async function executeStewardTool(
             argument_id: argument.id,
           });
         }
-        // An argument's conclusion is the claim or its denial (§7); a
+        // An argument's conclusion is the claim or its denial (§III.2); a
         // "neutral" line has no conclusion for its evaluation to rate.
         if (stance !== "for" && stance !== "against") {
           return JSON.stringify({
@@ -2545,7 +2545,7 @@ export async function executeStewardTool(
         // the claim itself, the same targets evaluate_argument accepts; and
         // when the argument has attached subclaims, the form must reference
         // them. An argument whose settled premises live in the prose has no
-        // attached subclaims and needs no links (§6, §7; #747). Unknown
+        // attached subclaims and needs no links (§III.1, §III.2; #747). Unknown
         // links fail; unreferenced subclaims only warn, so a steward
         // mid-restructure is nudged, not wedged.
         const links = parseClaimLinks(content);
@@ -3050,7 +3050,7 @@ export async function executeStewardTool(
           }
         }
 
-        // The new node's kind (§2, §7a), and a quantity's definition, checked
+        // The new node's kind (§II.1, §II.5), and a quantity's definition, checked
         // before anything is written.
         const childKind = typeof input.kind === "string" && input.kind.trim() ? input.kind.trim().toLowerCase() : "claim";
         if (!(TEXT_NODE_KINDS as readonly string[]).includes(childKind)) {
@@ -3227,7 +3227,7 @@ export async function executeStewardTool(
           });
         }
 
-        // The new parent's kind (§2, §7a), and a quantity's definition,
+        // The new parent's kind (§II.1, §II.5), and a quantity's definition,
         // checked before anything is written, as add_decomposition_edge does
         // for a child.
         const parentKind = (
@@ -3490,7 +3490,7 @@ export async function executeStewardTool(
                   : "add_relationship_edge";
         // The same handoff the Curator's suggest_edge_to_steward makes: the
         // parent's Steward is enqueued with the case and decides; nothing is
-        // written across the boundary (Part VIII, "Working Together").
+        // written across the boundary (Part VII, "Working Together").
         await enqueueSteward({
           claimId: parentId,
           trigger: "edge_proposal",

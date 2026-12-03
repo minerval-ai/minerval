@@ -11,7 +11,7 @@
  * sources make, attack or mention it).
  *
  * The view carries no count of instances outside the instances section:
- * how widely an argument is made is not a measure of its standing (§7).
+ * how widely an argument is made is not a measure of its standing (§III.2).
  */
 import { evaluationsInForce, severalEvaluationsNote } from "./judgment-version-service.js";
 import { loadConfig } from "../config.js";
@@ -28,7 +28,7 @@ export const MAX_INSTANCES_PAGE = 100;
 
 export const ARGUMENT_VIEW_DESCRIPTION =
   "Open one argument: a line of reasoning to a conclusion, canonical like a claim and belonging to " +
-  "no one who makes it (§7). Every read returns `argument`: its page_url, the conclusion it reaches (the claim " +
+  "no one who makes it (§III.2). Every read returns `argument`: its page_url, the conclusion it reaches (the claim " +
   "or quantity, with its page_url), its name, `stance` (for or against the claim; `neutral` on a " +
   "quantity, with `shows`, what it shows about the value), the written form (inline " +
   "[[claim:<id>]] references are its premises), and `retired` (when and why its Steward retired " +
@@ -95,7 +95,7 @@ export async function getArgumentView(
       has_written_form: hasWrittenForm(argument),
       created_at: iso(argument.createdAt),
       retired: argument.retiredAt ? { at: iso(argument.retiredAt), reason: argument.retiredReason } : null,
-      // An alias the Curator merged into another argument (§5): its record
+      // An alias the Curator merged into another argument (§II.9): its record
       // is history, and its instances and premises are on that one.
       merged_into: argument.mergedInto ?? null,
     },

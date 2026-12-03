@@ -93,11 +93,11 @@ export const assessmentResponse = z.object({
   status: assessmentStatusEnum,
   // Verdict confidence — how sure the Steward is of the status, not P(true).
   confidence: z.number(),
-  // The other reading (§10): the status the evidence could otherwise be read
+  // The other reading (§IV.2): the status the evidence could otherwise be read
   // as; null where none was named. Optional so pre-deploy responses parse.
   alternative_status: assessmentStatusEnum.nullable().optional(),
   // Credence that the claim is true; null where one number would be false
-  // precision (constitution §7). Optional so pre-deploy responses still parse.
+  // precision (constitution §III.2). Optional so pre-deploy responses still parse.
   claim_credence: z.number().nullable().optional(),
   summary: z.string(),
   reasoning_trace: z.string(),
@@ -137,7 +137,7 @@ export const treeNodeResponse: z.ZodType<TreeNode> = z.lazy(() =>
     assessment_status: assessmentStatusEnum.nullable(),
     assessment_confidence: z.number().nullable(),
     // Credence that the node's claim is true (#238); null where the Steward
-    // stated none (constitution §10: the omission is itself information).
+    // stated none (constitution §IV.2: the omission is itself information).
     // Optional so pre-deploy responses still parse.
     assessment_credence: z.number().nullable().optional(),
     // Steward-seeded prior credence (#285): the parent claim's Steward's
@@ -169,7 +169,7 @@ export const treeNodeResponse: z.ZodType<TreeNode> = z.lazy(() =>
     argument_verdict: z.string().nullable(),
     argument_decisive: z.boolean().nullable().optional(),
     argument_evaluation: z.string().nullable(),
-    // Kinds (constitution §2, §7a): what an argument about a quantity shows
+    // Kinds (constitution §II.1, §II.5): what an argument about a quantity shows
     // about its value, the node's kind, a quantity's current estimate and
     // unit, and a question's standing. Optional so older payloads parse.
     argument_shows: z.unknown().nullable().optional(),
@@ -177,7 +177,7 @@ export const treeNodeResponse: z.ZodType<TreeNode> = z.lazy(() =>
     estimate: z.unknown().nullable().optional(),
     unit: z.unknown().nullable().optional(),
     standing: z.string().nullable().optional(),
-    // An artifact (constitution §7b): which one, its fidelity, and a safety
+    // An artifact (constitution §II.6): which one, its fidelity, and a safety
     // case's verdict. Neither is a status. Present only on an artifact.
     artifact_subtype: z.string().nullable().optional(),
     fidelity: z.string().nullable().optional(),

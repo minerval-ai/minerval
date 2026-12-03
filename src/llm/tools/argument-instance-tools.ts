@@ -1,14 +1,14 @@
 /**
  * record_argument_instance (#541): record where a source makes, attacks or
  * mentions one of the node's arguments, the counterpart of
- * record_claim_instance for the argument layer (§4, §7).
+ * record_claim_instance for the argument layer (§II.7, §III.2).
  *
  * The Steward records and corrects instances on its own node's arguments; a
  * researcher it launched records on the run's node and reports, and the
  * Steward owns the set. An instance is provenance: the reading records how
  * well the passage states the argument and never changes the written form,
  * and instances do not rate the inference or decide whether the argument
- * stays on the claim (§7). Retired arguments take instances too, since a
+ * stays on the claim (§III.2). Retired arguments take instances too, since a
  * passage that makes a retired argument belongs on it, not on a duplicate.
  *
  * executeArgumentInstanceTool returns null for a name it does not own, so
@@ -104,7 +104,7 @@ const PROPERTIES = {
     type: "string",
     enum: [...ARGUMENT_READINGS],
     description:
-      "How well the passage states the argument, a fact about the passage (§4): full (the " +
+      "How well the passage states the argument, a fact about the passage (§II.7): full (the " +
       "inference with what it needs), premise_unstated (it leaves a premise the inference needs " +
       "unspoken), strawman (it states a weaker version, usually to attack it). Omit for a " +
       "mention. It never changes the argument's written form. A passage that rests on a " +
@@ -121,13 +121,13 @@ const PROPERTIES = {
 } as const;
 
 const STEWARD_DESCRIPTION =
-  "Record where a source makes, attacks or mentions one of your node's arguments (§4, §7), with " +
+  "Record where a source makes, attacks or mentions one of your node's arguments (§II.7, §III.2), with " +
   "the passage as it states it, or correct one you recorded (instance_id). An argument is the " +
   "inference, not anyone's statement of it: match a passage to the argument that reaches the " +
   "same conclusion through the same inference, however it is worded, and record a passage that " +
   "rests on a different premise on that other argument (add_argument if the graph lacks it). " +
   "Instances are provenance. They do not change the written form or the rating, and how widely " +
-  "an argument is made bears only weakly on whether it belongs on the claim (§7). A retired " +
+  "an argument is made bears only weakly on whether it belongs on the claim (§III.2). A retired " +
   "argument takes instances too; recording one does not bring it back. One instance per " +
   "(argument, source, speaker): re-recording is deduplicated.";
 
@@ -146,7 +146,7 @@ export function getArgumentInstanceToolDefinition(): Tool {
 /**
  * place_argument_passage (#541): the Steward's decision on a passage
  * ingestion left unplaced on its node. Only the Steward creates arguments
- * (Part VIII), so a passage that matched none of them waits here.
+ * (Part VII), so a passage that matched none of them waits here.
  */
 export function getPlaceArgumentPassageToolDefinition(): Tool {
   return {
@@ -157,7 +157,7 @@ export function getPlaceArgumentPassageToolDefinition(): Tool {
       "lists them as unplaced_argument_passages). Place it on the argument it makes or attacks " +
       "(argument_id; create the argument first with add_argument when the claim's page should " +
       "carry it and the graph lacks it), or dismiss it with dismiss_reason: it makes no argument, " +
-      "or one the claim's page should not carry by §7's test. A dismissed passage is kept as " +
+      "or one the claim's page should not carry by §III.2's test. A dismissed passage is kept as " +
       "provenance with your reason. Placing records an instance of the argument; it does not " +
       "change the argument's written form or rating.",
     input_schema: {
@@ -277,7 +277,7 @@ export async function executeArgumentInstanceTool(
   const retiredNote = argument.retiredAt
     ? ` The argument is retired (${argument.retiredReason ?? "no reason recorded"}); the instance is ` +
       `kept on its record and does not bring it back. If what the source shows means it belongs ` +
-      `on the claim again, weigh that by §7's test.`
+      `on the claim again, weigh that by §III.2's test.`
     : "";
 
   // ---- correcting an instance (the Steward's) -----------------------------

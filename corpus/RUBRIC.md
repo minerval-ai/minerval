@@ -25,18 +25,18 @@ How to use it: read the run report top to bottom with these dimensions in mind. 
 
 **Standard.** Extract *all* substantive claims, faithfully and charitably, across every claim type.
 Questions, commands, meta-text, stipulative definitions, and hedged non-assertions are not claims.
-(Constitution §2, §4, §8; Policy 2, 3; Extractor prompt.)
+(Constitution §II.1, §II.7, §II.1; Policy 2, 3; Extractor prompt.)
 
 **Failure modes.**
 - **Under-extraction** — misses substantive claims, especially implicit assumptions and background factual
-  claims the author treats as given. Claims are scarce relative to text (§2), but the propositions the
+  claims the author treats as given. Claims are scarce relative to text (§II.1), but the propositions the
   document actually turns on must still surface; a missed central contested proposition is a red flag.
 - **Over-extraction** — pulls meta-text ("in this post I'll argue…"), rhetorical questions, or hedged
   non-assertions as if they were claims; or inventories background facts the document merely leans on
   rather than the propositions it turns on.
 - **Type skew** — extracts only empirical claims and drops normative/evaluative/causal ones. This violates
-  uniform treatment (§8) and quietly biases the whole graph toward "facts."
-- **Fidelity loss** — `verbatim_text` is paraphrased rather than an exact quote, breaking provenance (§4).
+  uniform treatment (§II.1) and quietly biases the whole graph toward "facts."
+- **Fidelity loss** — `verbatim_text` is paraphrased rather than an exact quote, breaking provenance (§II.7).
 - **Granularity drift** — one claim shattered into fragments, or several distinct claims fused into one
   `verbatim_text` span.
 
@@ -51,7 +51,7 @@ pairs for a couple of posts you've read.
 debated: about fifteen words, rarely more than twenty-five, terse and frame-independent, self-contained,
 and meaning-preserving. State the proposition at the precision the discourse debates it; do not sharpen it
 with parameters the author never committed to, and do not mint placeholders for missing ones — the vague
-proposition is the claim. (Constitution §3, §2; Policy 2; Extractor prompt.)
+proposition is the claim. (Constitution §II.3, §II.1; Policy 2; Extractor prompt.)
 
 **Failure modes.**
 - **Frame-bound restatement** — canonical form keeps one author's framing, hedges, or dialectical setup
@@ -83,13 +83,13 @@ decides *when* to consult the Matcher for subclaims), so attribute a failure to 
 count as evidence or argument bearing on one without bearing equally on the other. Identical decomposition
 is a useful diagnostic, not the definition. A claim and its denial are one node, with each source recorded
 as affirming or denying it. When unsure, create both and map the relationship — liberal creation, rigorous
-mapping, conservative merging. (Constitution §2, §3, §5; Policy 4; Matcher prompt.)
+mapping, conservative merging. (Constitution §II.1, §II.3, §II.9; Policy 4; Matcher prompt.)
 
 **Failure modes.**
 - **Over-merging (the worst failure).** Collapsing claims that turn on different considerations into one
   canonical node — e.g. "AGI will kill everyone" merged with "AGI poses serious catastrophic risk." This
-  silently *destroys the disagreement the system exists to surface* (§1 clarity, §18 fair representation,
-  §2 individuation). A claim and its denial are correctly one node, but only with the stance recorded —
+  silently *destroys the disagreement the system exists to surface* (§I.1 clarity, §V.4 fair representation,
+  §II.1 individuation). A claim and its denial are correctly one node, but only with the stance recorded —
   check that a negation the Matcher absorbs into an existing node carries the flipped stance.
 - **Fragmentation / under-merging.** The same proposition, stated across several posts, ends up as multiple
   canonical claims because canonical forms diverged (see B) or embeddings fell below threshold. This defeats
@@ -106,7 +106,7 @@ mapping, conservative merging. (Constitution §2, §3, §5; Policy 4; Matcher pr
   (specification, contradiction), the ingestion path creates **no relationship** between them — edges come
   from the Steward's decomposition and the Curator's sweeps. So related-but-distinct claims from different
   posts can sit as disconnected islands. That's "liberal creation" without the "rigorous mapping" half
-  (§2). Note where it happens.
+  (§II.1). Note where it happens.
 
 **Where to look.** Per-canonical-claim instance lists (what got collapsed, and whether it should have);
 the near-duplicate-canonical-pairs section (fragmentation candidates); the Matcher reasoning traces for any
@@ -120,20 +120,20 @@ merge that surprises you.
 reaching genuine bedrock (bedrock fact / contested empirical / value premise). Surface definitional
 subclaims (DEFINES) and hidden assumptions (ASSUMES). Include both supporting and contradicting
 dependencies. Group distinct lines of reasoning into named arguments; don't manufacture arguments for simple
-claims. Don't add subclaims that aren't logically necessary. (Constitution §6, §7; Policy 2; Steward prompt —
-decomposition and assessment are one judgment owned by the Claim Steward, Part VIII.)
+claims. Don't add subclaims that aren't logically necessary. (Constitution §III.1, §III.2; Policy 2; Steward prompt —
+decomposition and assessment are one judgment owned by the Claim Steward, Part VII.)
 
 **Failure modes.**
 - **Shallow decomposition** — stops early, marks a clearly compound claim atomic.
 - **Runaway / filler decomposition** — generates generic boilerplate subclaims, or keeps splitting without
-  ever reaching real bedrock. There is no fixed depth cap; the brake is economic (§19): subclaims below the
+  ever reaching real bedrock. There is no fixed depth cap; the brake is economic (§VI.2): subclaims below the
   importance threshold (`STEWARD_ENQUEUE_MIN_IMPORTANCE`) stay embedded stubs rather than being enqueued
   for their own stewardship, so watch for depth achieved by inflating subclaim importance.
 - **Evaluation leakage** — decomposition judges validity instead of structure ("this subclaim is false…"),
   violating neutral decomposition. (The Steward does assess, but in the assessment — the decomposition
-  itself stays neutral, §6.)
+  itself stays neutral, §III.1.)
 - **Missing definitional / assumption subclaims** — fails to surface what load-bearing terms mean
-  ("aligned," "AGI," "sharp left turn"). These are exactly the hidden disagreements §6 wants exposed.
+  ("aligned," "AGI," "sharp left turn"). These are exactly the hidden disagreements §III.1 wants exposed.
 - **Argument structure misuse** — dumps everything into one default argument when distinct for/against lines
   exist, or invents named arguments for a simple claim.
 - **Non-reconnecting subclaims** — subclaims phrased so idiosyncratically that the same underlying dependency
@@ -149,7 +149,7 @@ atomic_type tags on leaves.
 **Standard.** Redundancy should collapse and structure should be shared: claims that recur across posts
 become one node, common dependencies become shared subclaims, and related/opposing positions are connected,
 not siloed. The admin thinks at graph level — upstream, downstream, lateral. (README "why this is tractable";
-Constitution §19, §21.)
+Constitution §VI.3, §III.3.)
 
 **Failure modes.**
 - **Per-document silos** — each post produces its own disconnected tree with no shared nodes, even where the
@@ -174,15 +174,15 @@ Unknown); a status describes the evidence, not the debate, so a disputed claim g
 supports and Inconclusive is reserved for evidence that, examined, comes down on neither side; never round an
 inconclusive claim up to verified or down to contradicted; every assessment
 carries a substantive reasoning trace; assessment is holistic judgment, not mechanical aggregation.
-(Constitution §1, §9, §10, §11, §22; Policy 1, 7, 8; architecture doc, "Judgment-based propagation".)
+(Constitution §I.1, §IV.1, §IV.2, §IV.4, §IV.6; Policy 1, 7, 8; architecture doc, "Judgment-based propagation".)
 
 **Failure modes.**
 - **Status collapse** — nearly everything lands on one status (all `inconclusive`, or all `unknown`).
 - **Dispute as verdict** — a claim marked `inconclusive` because people disagree, where the examined
-  evidence leans one way (§10, §18). Dispute belongs in contestation, beside the status.
+  evidence leans one way (§IV.2, §V.4). Dispute belongs in contestation, beside the status.
 - **False resolution** — an AI-risk claim whose evidence is genuinely inconclusive marked `verified` /
-  `contradicted` (§1).
-- **Empty reasoning traces** — boilerplate or missing traces (violates §11); note that the pipeline swallows
+  `contradicted` (§I.1).
+- **Empty reasoning traces** — boilerplate or missing traces (violates §IV.4); note that the pipeline swallows
   assessment errors silently, so a missing assessment is itself worth flagging.
 - **Confidence miscalibration** — high confidence on claims the trace doesn't actually support.
 
@@ -198,7 +198,7 @@ enough to propagate to dependent claims, and to maintain canonical forms, argume
 proposals. Propagation should be **self-limiting**: most changes absorb within one or two levels, because
 superior claims are not the locus for disputes about their subclaims. The run drains the steward queue (and
 anything it triggers) to quiescence; this dimension judges whether that settling behaves well.
-(Constitution §5, §19, §22; Policy: Claim Steward; architecture doc, "Judgment-based propagation".)
+(Constitution §II.9, §VI.1, §IV.6; Policy: Claim Steward; architecture doc, "Judgment-based propagation".)
 
 **Failure modes.**
 - **Non-termination / runaway propagation** — stewardship keeps enqueuing more stewardship work and the
@@ -236,10 +236,10 @@ Applies to every stage above.
 
 - **Faithfulness / no hallucination** — nothing in any canonical form, subclaim, or trace that isn't grounded
   in the source. The single most important cross-cutting check.
-- **Neutrality (§17)** — this corpus is politically/ideologically loaded (AI risk). Are canonical forms and
+- **Neutrality (§I.2)** — this corpus is politically/ideologically loaded (AI risk). Are canonical forms and
   decompositions tilted toward either doom or dismissal? The framing should be even-handed.
-- **Charity (§4, §18)** — claims and arguments rendered in their strongest defensible form, not strawmanned.
-- **Consistency (§21)** — similar claims treated similarly across the corpus (similar decomposition depth,
+- **Charity (§II.7, §V.4)** — claims and arguments rendered in their strongest defensible form, not strawmanned.
+- **Consistency (§III.3)** — similar claims treated similarly across the corpus (similar decomposition depth,
   similar canonicalization style, similar assessment).
 
 ---
@@ -303,7 +303,7 @@ above so it stops being a surprise.
   it's stuck `decomposition_status=pending`, never enqueued for decomposition/assessment. Stage: steward
   tools (no enqueueClaimPipeline on claim creation).
 - **[watch] Steward reassessed nothing.** 8 steward invocations, 0 assessment changes (all still
-  `pipeline_assessment`). Could be correct self-limiting propagation (§22) or an under-active steward —
+  `pipeline_assessment`). Could be correct self-limiting propagation (§IV.6) or an under-active steward —
   distinguish on a run where a subclaim genuinely flips. Stage: steward.
 - **[MAJOR — over-elaborated canonical forms defeat cross-document matching].** Two posts in direct dialogue
   (Christiano responding to Yudkowsky) produced **two fully disconnected islands**: 0 edges between them, and

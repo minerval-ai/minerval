@@ -1,5 +1,5 @@
 /**
- * Only a node's own Steward writes to it (Part VIII, "Working Together"):
+ * Only a node's own Steward writes to it (Part VII, "Working Together"):
  * writes across a boundary are proposals. The Steward's write tools take
  * the target node from the model's input, so this module checks that
  * target against the node the run stewards and refuses the rest with the
@@ -70,7 +70,7 @@ export function notYourNode(nodeId: string, what: string): string | null {
     success: false,
     message:
       `Not written: ${what} is on node ${nodeId}, not on ${own}, the node you steward. Only a node's own ` +
-      `Steward writes to it (Part VIII). If you think its judgment or structure is wrong, say so ` +
+      `Steward writes to it (Part VII). If you think its judgment or structure is wrong, say so ` +
       `in your reasoning and route it there: propose an edge into it with propose_parent_edge, ` +
       `file a request on it (file_request), or raise a structural concern with ` +
       `escalate_to_curator. A figure or a reading you met in a source goes on any quantity with ` +

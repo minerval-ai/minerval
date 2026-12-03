@@ -1,6 +1,6 @@
 /**
  * The standing mandate a deployment sets up for itself: General
- * (constitution §19; docs/allocation.md, "Platform mandates").
+ * (constitution §VI.3; docs/allocation.md, "Platform mandates").
  *
  * General pays for the upkeep whose value is spread across the whole graph,
  * the audits of the graph's decisions among it, and never for an audit

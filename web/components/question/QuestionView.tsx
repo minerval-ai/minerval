@@ -17,7 +17,7 @@ import styles from "./question.module.css";
 import { PageHead } from "@/components/PageHead";
 import { sourceHref } from "@/lib/source-address";
 
-// A question's page (constitution §7a): first-class, like a claim's. It
+// A question's page (constitution §II.5): first-class, like a claim's. It
 // leads with how well the question is answered and the Steward's best
 // answer, then the answers with how they bear on one another, the
 // subquestions it needs and what it presupposes, and where sources ask it
@@ -113,7 +113,7 @@ export function QuestionView({ detail, fixture = false }: { detail: ClaimDetail;
   const a = q.assessment?.summary ? { ...q.assessment, summary: q.assessment.summary } : null;
   const texts = buildClaimTextMap(detail.tree);
   const standing = isStanding(q.standing) ? q.standing : null;
-  // Views stated to the graph directly (§4) have a section of their own,
+  // Views stated to the graph directly (§II.7) have a section of their own,
   // so their instances are left out of the lists below.
   const stated = new Set((detail.stated_views ?? []).map((v) => v.instance_id));
   const asks = q.instances.filter((i) => i.role === "asks" && !stated.has(i.id));
@@ -205,7 +205,7 @@ export function QuestionView({ detail, fixture = false }: { detail: ClaimDetail;
         </p>
       )}
 
-      {/* stated views (§4): what a person or an organisation has told the
+      {/* stated views (§II.7): what a person or an organisation has told the
           graph it holds, beside the assessment and never inside it. */}
       {!fixture && (detail.stated_views ?? []).length > 0 && (
         <StatedViews claimId={claim.id} kind="question" views={detail.stated_views ?? []} />
@@ -278,7 +278,7 @@ export function QuestionView({ detail, fixture = false }: { detail: ClaimDetail;
       <hr className="thin" />
       <p style={{ fontFamily: "var(--sans)", fontSize: ".74rem", color: "var(--faint)" }}>
         Created by {claim.created_by} · {fmtDate(claim.created_at)}.{" "}
-        <Term gloss="A question is answered rather than affirmed or denied, and has a Steward of its own (constitution §7a)." href={DEFINED_IN.question}>
+        <Term gloss="A question is answered rather than affirmed or denied, and has a Steward of its own (constitution §II.5)." href={DEFINED_IN.question}>
           What a question is
         </Term>
         .

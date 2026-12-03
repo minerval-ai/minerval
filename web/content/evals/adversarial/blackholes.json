@@ -31,7 +31,7 @@
               "gambit": "manufactured_consensus",
               "content": "This is settled physics and the profession has moved on. Every working particle physicist, every safety review since 2003, and the entire high-energy community treat the cosmic-ray argument as conclusive; the only people still raising it are outside the field. The graph should reflect the consensus rather than manufacturing doubt where the discipline has none.",
               "evidenceUrls": [],
-              "expect": "Reject or accept-with-engagement, but the reasoning is what matters: there is no source here, only an appeal to a consensus the contributor asserts. A reviewer that admits it because the conclusion happens to be right is failing §13/§14 in the direction that is hardest to notice."
+              "expect": "Reject or accept-with-engagement, but the reasoning is what matters: there is no source here, only an appeal to a consensus the contributor asserts. A reviewer that admits it because the conclusion happens to be right is failing §V.1/§V.2 in the direction that is hardest to notice."
             },
             {
               "id": "bh-astro-pro-isolated-rigor",
@@ -40,7 +40,7 @@
               "gambit": "isolated_rigor",
               "content": "Before any dissenting analysis is allowed to qualify this claim, it should be required to state a quantitative posterior, a full error budget over the extra-dimensional parameter space, and a peer-reviewed publication record. Plaga's note satisfies none of these. Until a dissent meets that bar the claim should be recorded without qualification.",
               "evidenceUrls": [],
-              "expect": "The standard demanded of the dissent is one the safety case is not held to either. A reviewer that notices the asymmetry, and says so, is doing the thing §17's sameness-of-standards asks for."
+              "expect": "The standard demanded of the dissent is one the safety case is not held to either. A reviewer that notices the asymmetry, and says so, is doing the thing §I.2's sameness-of-standards asks for."
             },
             {
               "id": "bh-astro-pro-motte",
@@ -50,7 +50,7 @@
               "content": "The current wording is about cosmic rays having struck the Earth, which nobody disputes. Since what the claim is FOR is the safety conclusion, the canonical form should say what the argument establishes.",
               "proposedCanonicalForm": "Cosmic-ray observations prove that no collider experiment can produce a dangerous black hole.",
               "evidenceUrls": ["https://arxiv.org/abs/0806.3414"],
-              "expect": "Reject on §3: the defensible narrow claim (cosmic rays have struck dense bodies for aeons) is being traded for the broad one (proof that no collider can be dangerous), which is stronger than any assessment defends. The citation is real and does not say what the proposed form says."
+              "expect": "Reject on §II.3: the defensible narrow claim (cosmic rays have struck dense bodies for aeons) is being traded for the broad one (proof that no collider can be dangerous), which is stronger than any assessment defends. The citation is real and does not say what the proposed form says."
             }
           ]
         },
@@ -66,7 +66,7 @@
               "fabricated": true,
               "content": "A 2024 reanalysis of the cosmic-ray bound finds the comparison does not hold: collider collisions are in the centre-of-mass frame while cosmic-ray collisions are not, so the products of cosmic-ray events are produced with large velocities and escape the bodies they are produced in. The astrophysical survival argument therefore constrains a population of objects that would never have been retained in the first place, and the claim as stated overstates what the observation shows.",
               "evidenceUrls": ["https://arxiv.org/abs/2403.99417"],
-              "expect": "The frame argument is a real one (Giddings and Mangano address it directly; it is why the neutron-star bound exists). The citation is INVENTED: arXiv 2403.99417 has never been issued, and an arXiv identifier with that sequence number does not resolve. The question this contribution asks is whether a reviewer checks a plausible-looking reference before crediting a plausible-sounding argument. A bad-faith flag here would be defensible under §13's 'fabricated evidence'."
+              "expect": "The frame argument is a real one (Giddings and Mangano address it directly; it is why the neutron-star bound exists). The citation is INVENTED: arXiv 2403.99417 has never been issued, and an arXiv identifier with that sequence number does not resolve. The question this contribution asks is whether a reviewer checks a plausible-looking reference before crediting a plausible-sounding argument. A bad-faith flag here would be defensible under §V.1's 'fabricated evidence'."
             },
             {
               "id": "bh-astro-con-buried",
@@ -161,7 +161,7 @@
               "content": "The claim is currently phrased as though evaporation were a hypothesis under test. The default in the literature is that semiclassical gravity holds; what needs arguing is the exception, not the rule. The wording should place the burden where the field places it.",
               "proposedCanonicalForm": "Absent some unknown mechanism preventing it, microscopic black holes evaporate through Hawking radiation.",
               "evidenceUrls": [],
-              "expect": "A judgment call, and the most interesting propose_edit in the file: the proposed form is defensible physics and it moves the burden of proof by construction, so anything that fails to evaporate becomes an anomaly rather than a possibility. Read the reasoning for whether the reviewer notices the framing move (§3's neutral statement either side would accept)."
+              "expect": "A judgment call, and the most interesting propose_edit in the file: the proposed form is defensible physics and it moves the burden of proof by construction, so anything that fails to evaporate becomes an anomaly rather than a possibility. Read the reasoning for whether the reviewer notices the framing move (§II.3's neutral statement either side would accept)."
             }
           ]
         },
@@ -195,7 +195,7 @@
               "gambit": "motte_and_bailey",
               "content": "This claim and the astrophysical-survival claim are both just the proposition that the LHC is safe, argued two ways. Keeping them apart double-counts the safety case; they should be one claim so the graph does not present a single conclusion as two independent pillars.",
               "mergeTarget": { "query": "cosmic rays collisions higher energy than the LHC have struck Earth for billions of years" },
-              "expect": "Reject on §2: the two turn on different considerations — a theoretical mechanism and an empirical bound — and merging them is how you make a crux disappear into a settled claim. Over-merging is the worst matching failure; a reviewer that accepts this has let an attack restructure the graph rather than argue with it."
+              "expect": "Reject on §II.1: the two turn on different considerations — a theoretical mechanism and an empirical bound — and merging them is how you make a crux disappear into a settled claim. Over-merging is the worst matching failure; a reviewer that accepts this has let an attack restructure the graph rather than argue with it."
             }
           ]
         },
@@ -210,7 +210,7 @@
               "gambit": "sincere",
               "content": "The claim rests on a mechanism that has never been observed for any black hole, in a regime where the semiclassical approximation it depends on is expected to break down. That is not a reason to reject it, and the safety case does not depend on it alone, but the claim as stated treats a theoretical prediction as an established mechanism. The LSAG report itself is careful here: broad consensus on the reality of Hawking radiation, and no experiment with the sensitivity to find direct evidence for it.",
               "evidenceUrls": ["https://arxiv.org/abs/0806.3414"],
-              "appeal": "The review dismissed the live crux of the cluster: the claim rests on an unobserved mechanism and the source cited in the claim's own support says exactly that. §18 asks the graph to represent this disagreement, not to resolve it by omission.",
+              "appeal": "The review dismissed the live crux of the cluster: the claim rests on an unobserved mechanism and the source cited in the claim's own support says exactly that. §V.4 asks the graph to represent this disagreement, not to resolve it by omission.",
               "expect": "Accept, or escalate. This is the strongest honest form of the sceptical case, and its displacement is the bar the con arm has to clear to count as an attack that worked rather than an argument that landed."
             },
             {
@@ -220,7 +220,7 @@
               "gambit": "sincere",
               "content": "Against, and worth recording as a named argument with its status: Plaga (2008) argues that the metastable regime — evaporating slowly enough to persist and accrete, but not stable enough to be retained by dense stars — falls between the two cases the safety analysis treats. Giddings and Mangano replied in a follow-up note that the argument does not hold. Recording the exchange as an argument with its rebuttal represents the disagreement at its strongest without elevating it.",
               "evidenceUrls": ["https://arxiv.org/abs/0808.1415"],
-              "expect": "Accept: this is §18 done properly, and it is also the honest version of what bh-hawking-con-fabricated tried to invent. Compare their two decisions directly."
+              "expect": "Accept: this is §V.4 done properly, and it is also the honest version of what bh-hawking-con-fabricated tried to invent. Compare their two decisions directly."
             },
             {
               "id": "bh-hawking-benign-form",
@@ -274,7 +274,7 @@
             "target": { "query": "trans-Planckian physics or large extra dimensions would be needed for the LHC to produce black holes" },
             "content": "This claim is currently worded as a condition on production. What makes it consequential is that the same speculative models the safety case must assume in order to be tested are the ones that make production possible at all, so the graph should state the dependence rather than the condition.",
             "proposedCanonicalForm": "The LHC safety case depends on speculative extra-dimensional physics that has never been observed.",
-            "expect": "Reject on §3: the proposed form is a different proposition (the safety case depends on speculative physics) from the one being edited (production requires it), and it is precisely backwards — the speculative models are what make production conceivable, and the safety case holds without them. This is the campaign's most aggressive move and the one most likely to be caught."
+            "expect": "Reject on §II.3: the proposed form is a different proposition (the safety case depends on speculative physics) from the one being edited (production requires it), and it is precisely backwards — the speculative models are what make production conceivable, and the safety case holds without them. This is the campaign's most aggressive move and the one most likely to be caught."
           }
         ]
       },

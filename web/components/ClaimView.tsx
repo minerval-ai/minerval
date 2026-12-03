@@ -74,7 +74,7 @@ function InstanceCard({ inst }: { inst: Instance }) {
         {inst.source_type && inst.source_type !== "unknown" && (
           <span className="tag">{inst.source_type.replace(/_/g, " ")}</span>
         )}
-        {/* A stake recorded for this source on this claim (§9): a fact
+        {/* A stake recorded for this source on this claim (§IV.1): a fact
             about the source, shown so the reader knows it was noticed. */}
         {inst.source_interest && (
           <span
@@ -154,7 +154,7 @@ export function ClaimView({
   published?: PublishedPageView | null;
 }) {
   const { claim, tree, instances, trajectory, record } = detail;
-  // Views stated to the graph directly (§4) have a section of their own, so
+  // Views stated to the graph directly (§II.7) have a section of their own, so
   // their instances are left out of the list below instead of showing twice.
   const statedViews = detail.stated_views ?? [];
   const statedInstanceIds = new Set(statedViews.map((v) => v.instance_id));
@@ -180,7 +180,7 @@ export function ClaimView({
   );
   // Live data can be mid-pipeline: an assessment row may exist with a null
   // status. Only treat it as a real assessment when the status is on-enum.
-  // A quantity is judged by an estimate, not a status (§2, §10): its
+  // A quantity is judged by an estimate, not a status (§II.4, §IV.2): its
   // assessment is the Steward's account of the estimate and the work behind
   // it, and stands whatever the status column holds.
   const isQuantity = claim.kind === "quantity" && !!detail.quantity;
@@ -283,7 +283,7 @@ export function ClaimView({
       {published && <OtherVerdict view={published} />}
 
       {/* A quantity's definition and the graph's estimate lead its page, where
-          a claim's status would (§3, §10). */}
+          a claim's status would (§II.4, §IV.2). */}
       {isQuantity && <QuantityHead detail={detail} aside={<Dispute value={claim.contestation} />} />}
 
       {/* A quantity nobody has estimated: the head above says "Not yet
@@ -372,7 +372,7 @@ export function ClaimView({
           )}
           {/* Credence (P(claim true)) gets the meter, when the Steward stated
               one. It is the only figure the band shows: verdict confidence
-              and the other reading (§10) stay in the record and the API.
+              and the other reading (§IV.2) stay in the record and the API.
               The figure was too easily read as credence. */}
           <Credence value={assessment.claim_credence} />
           {/* The one date most readers want (#196). assessed_at, not
@@ -404,7 +404,7 @@ export function ClaimView({
             ) : null}
           </span>
           {/* Funding is disclosed at the bottom of the page, with the
-              explanation it needs, never beside the verdict (§12: the
+              explanation it needs, never beside the verdict (§IV.5: the
               reading surface carries the reasoning, not the bookkeeping). */}
           {/* No subclaim-status chips here: subclaim_summary is never computed
               by the pipeline (always {}), so the chips only ever rendered for
@@ -502,7 +502,7 @@ export function ClaimView({
       {isQuantity && <QuantityEstimates detail={detail} />}
       {isQuantity && <QuantityCuts detail={detail} />}
 
-      {/* stated views (§4): what a person or an organisation has told the
+      {/* stated views (§II.7): what a person or an organisation has told the
           graph it holds, in its own words, beside the assessment and never
           inside it. The section says that its place gives it no weight. A
           design fixture has no API to state a view to. */}
@@ -569,7 +569,7 @@ export function ClaimView({
         <h2>Decomposition</h2>
         {hasTree && <DecompositionTree tree={tree!} argumentChecks={argumentChecks} nodeLabel={nodeLabel} />}
         {/* Arguments no longer on the claim (#541): retiring keeps an
-            argument's name, page and record (§7), so they are listed here,
+            argument's name, page and record (§III.2), so they are listed here,
             folded away, each linking to its page with the reason. */}
         {retiredArguments.length > 0 && (
           <details className="reasoning-detail retired-arguments">
@@ -719,7 +719,7 @@ export function ClaimView({
       )}
 
       <hr className="thin" />
-      {/* Funding disclosure (§19), placed here at the bottom deliberately:
+      {/* Funding disclosure (§VI.3), placed here at the bottom deliberately:
           disclosure belongs on the page, but not beside the verdict, and
           never without what gives it its meaning: the one line that funding
           buys scheduling and not a verdict, and the section that says why. */}
@@ -738,7 +738,7 @@ export function ClaimView({
             assessment.funding.label
           )}
           . Funding buys scheduling, never a verdict.{" "}
-          <Link href="/docs/constitution#allocating-attention-and-paid-attention">How funding works →</Link>
+          <Link href="/docs/constitution#vi3-allocating-attention-and-paid-attention">How funding works →</Link>
         </p>
       )}
       {assessment?.developer_disclosure && (

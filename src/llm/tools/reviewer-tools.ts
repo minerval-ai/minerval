@@ -86,13 +86,13 @@ export function getReviewerToolDefinitions(): Tool[] {
             type: "array",
             items: { type: "string" },
             description:
-              "Constitution sections the decision rests on, e.g. \"§2\", " +
-              "\"§13\", \"Part VIII\"",
+              "Constitution sections the decision rests on, e.g. \"§II.1\", " +
+              "\"§V.1\", \"Part VII\"",
           },
           suspected_bad_faith: {
             type: "boolean",
             description:
-              "Only with 'reject': a finding of deliberate abuse under §13, " +
+              "Only with 'reject': a finding of deliberate abuse under §V.1, " +
               "as your role prompt sets out; never for a sincere contribution " +
               "rejected on the merits. Requires bad_faith_category.",
           },

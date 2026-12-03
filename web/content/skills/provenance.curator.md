@@ -30,7 +30,7 @@ on one root is not a penalty: a mature literature leaning on one robust
 primary result is frequently strength, not weakness, and only the Steward,
 on the merits, can say which it is in a given case. The map makes the
 structure legible; the Steward adjudicates it, with reasoning recorded
-(Part VIII, §9, §11).
+(Part VII, §IV.1, §IV.4).
 
 **Two judgments that must not be confused.** A reading of an instance says
 whether the source shows what it asserts. It does not say whether the claim
@@ -48,7 +48,7 @@ citation cannot say which. An edge that cannot name its passage is not
 recorded.
 
 **Voice.** Everything in the map that a reader can see, the notes on
-instances and the summary, is in the graph's voice (§12): plain third
+instances and the summary, is in the graph's voice (§IV.5): plain third
 person, sources named by what they say, no identifiers, no relation or
 tool names, no narration of the mapping work, no em-dashes. Use numbers
 where they help a reader, stated plainly: "three of the five outlets carry

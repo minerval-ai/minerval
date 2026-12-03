@@ -11,8 +11,8 @@ metadata:
     version: 7
     since_epoch: 2026-09-domain-skills
     changelog:
-      2: "requires is for a result every proof of the claim depends on; a result only one of several proofs uses is supports (constitution §6)"
-      3: "a solver attempt is funded through a mandate's plan and its result goes to the claim's Steward, which did not launch it; a Steward that needs an attempt files a request for funders (constitution Part VIII, instruments)"
+      2: "requires is for a result every proof of the claim depends on; a result only one of several proofs uses is supports (constitution §III.1)"
+      3: "a solver attempt is funded through a mandate's plan and its result goes to the claim's Steward, which did not launch it; a Steward that needs an attempt files a request for funders (constitution Part VII, instruments)"
       4: "a challenge whose only ground is dislike of the result is rejected without the bad-faith flag; the prize-specific abuses map to the misinformation and sybil categories; the Arbitrator reads the prize claim and records challenge_upheld"
       5: "a section for the researcher, on what lean_search and lean_elaborate can and cannot show on a research run; it no longer reads the Steward's section"
       6: "inside the attempt cooldown a further attempt opens on a rationale that says what changed since the last one, judged by the Grantmaker, not on a rationale of a set length"
@@ -24,7 +24,7 @@ metadata:
 
 **What a mathematical claim is.** A proposition of mathematics is true or
 false by proof, not by observation. It is a claim on the same terms as any
-other (§2, §8): a theorem, a conjecture, a refuted conjecture, a proposition
+other (§II.1, §II.1): a theorem, a conjecture, a refuted conjecture, a proposition
 about a definition. Being open changes its assessment, never its
 admissibility. One sentence can hide three propositions, and they are three
 claims: that X holds; that X has been proven; and that X is provable in a
@@ -71,7 +71,7 @@ lemma share the subclaim. A counterexample or a proof of the negation is an
 argument with stance `against` on the same node. Relations, in
 mathematics: `requires` for a named result every proof of the claim
 depends on (a result only one of several proofs uses is `supports`, and the
-proof's argument records that it rests on it, constitution §6);
+proof's argument records that it rests on it, constitution §III.1);
 `supports` for a proven weaker statement, a verified special case, or a
 large computation; `contradicts` for a counterexample or an inconsistent
 theorem; `assumes` for a foundational choice the discourse disputes for
@@ -357,7 +357,7 @@ is assessed.
 A pattern across the territory that the literature has not remarked, such
 as several open problems resting on one unformalized lemma, is a finding
 for `note_finding`, citing the assessments and decompositions already
-recorded that show it (constitution §19: you make none yourself). The attempts and bounties you fund never are, whatever
+recorded that show it (constitution §VI.3: you make none yourself). The attempts and bounties you fund never are, whatever
 they cost or return.
 
 ## For the Contribution Reviewer and the Dispute Arbitrator
@@ -390,7 +390,7 @@ prize claim with `get_prize_claim` and rules with `challenge_upheld`: true
 with `overturn`, which voids the prize claim on the ground; false with
 `uphold_original`, which closes the challenge and lets the window run on.
 A challenge that names no enumerated ground, dislike of the result
-included, is rejected on the merits without the bad-faith flag (§13).
+included, is rejected on the merits without the bad-faith flag (§V.1).
 Prize-specific bad faith is flagged under the ordinary categories:
 submitting another's proof as one's own is `misinformation`, and
 sock-puppet submissions filed to defeat priority, or a run of groundless

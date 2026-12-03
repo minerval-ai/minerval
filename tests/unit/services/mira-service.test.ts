@@ -2,9 +2,9 @@
  * MIRA export (#515): a node and the structure around it as a MIRA graph in
  * JSON-LD. Every export is validated against MIRA's own SHACL shapes
  * (docs/mira/, pinned from MIRA-science/schema). The disciplines under test
- * are the nanopub's: credence omitted where the graph omits it (§10), no
- * [[claim:...]] machinery in exported prose (§12), CC0 stated; and a
- * mandate's request names no party (§12/§19).
+ * are the nanopub's: credence omitted where the graph omits it (§IV.2), no
+ * [[claim:...]] machinery in exported prose (§IV.5), CC0 stated; and a
+ * mandate's request names no party (§IV.5/§VI.3).
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
@@ -193,7 +193,7 @@ describe("buildMiraDocument: a claim", () => {
     });
   });
 
-  it("keeps the assessment beside the claim, and omits credence where the graph omits it (§10)", () => {
+  it("keeps the assessment beside the claim, and omits credence where the graph omits it (§IV.2)", () => {
     const rec = byId(buildMiraDocument(input(), opts), `${uri(CLAIM_ID)}#record`);
     expect(rec).toMatchObject({
       "mv:describes": { "@id": uri(CLAIM_ID) },
@@ -210,7 +210,7 @@ describe("buildMiraDocument: a claim", () => {
     });
   });
 
-  it("resolves [[claim:...]] machinery in every piece of prose (§12)", async () => {
+  it("resolves [[claim:...]] machinery in every piece of prose (§IV.5)", async () => {
     const doc = buildMiraDocument(input({ requests: [request()] }), opts);
     expect(JSON.stringify(doc)).not.toContain("[[claim:");
     expect(await miraToNQuads(doc)).not.toContain("[[claim:");
@@ -269,7 +269,7 @@ describe("buildMiraDocument: a claim", () => {
     expect(byId(doc, `${uri(Q_ID)}#record`)).toMatchObject({ "mv:standing": "leaning" });
   });
 
-  it("exports requests: claims as request_target, everything else on the record, a mandate unnamed (§12/§19)", () => {
+  it("exports requests: claims as request_target, everything else on the record, a mandate unnamed (§IV.5/§VI.3)", () => {
     const doc = buildMiraDocument(input({ requests: [request()] }), opts);
     const req = byId(doc, `${WEB}/requests/${REQ_ID}`);
     expect(req).toMatchObject({

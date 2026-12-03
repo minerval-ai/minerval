@@ -156,7 +156,7 @@ label already holds: the run read an organization's data through a
 connection or ran a command over its files, redacted a page written at the
 label, or checked that redaction. That material is at the run's label, and
 inside a private graph an assessment's reasoning and its run are open to
-every member cleared to read them (constitution §26). So a member who reads
+every member cleared to read them (constitution §VIII.1). So a member who reads
 the run's label reads a run whose every reason is one of those
 (`REASONS_A_LABEL_COVERS`): the Steward's or Researcher's run that examined
 the evidence, a Redactor's run, and Audit's check of a redaction. A run with

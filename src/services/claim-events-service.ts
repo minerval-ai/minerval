@@ -54,7 +54,7 @@ export type ClaimEvent =
       assessment_id: string;
       status: string;
       confidence: number;
-      // The other reading (§10); null where the Steward named none.
+      // The other reading (§IV.2); null where the Steward named none.
       alternative_status: string | null;
       claim_credence: number | null;
       summary: string;
@@ -186,7 +186,7 @@ export interface LeanCheckEvent {
 }
 
 /**
- * A bounty or a prize claim moved (§8). The prize slice emits these as
+ * A bounty or a prize claim moved (§II.1). The prize slice emits these as
  * they happen; the read model derives them from the rows.
  */
 export interface PrizeEvent {
@@ -211,7 +211,7 @@ export interface PrizeEvent {
   rules_version: string | null;
 }
 
-/** The house solver started or finished an attempt (§7). */
+/** The house solver started or finished an attempt (§III.2). */
 export interface AttemptEvent {
   kind: "attempt";
   id: string;

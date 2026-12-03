@@ -425,7 +425,7 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const review = await getReviewForContribution(contribution.id);
-      // A view stated to the graph (§4) carries more than its text: how the
+      // A view stated to the graph (§II.7) carries more than its text: how the
       // speaker stands, its stake, and what became of its reasons.
       const statedView =
         contribution.contributionType === STATED_VIEW_CONTRIBUTION_TYPE

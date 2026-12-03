@@ -294,12 +294,12 @@ async function runMandateReviewImpl(input: {
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model, mandate: true });
   const mandateTools = createMandateTools({ grantId: grant.id });
-  // Contributions through the Reviewer, paid from the escrow (§19).
+  // Contributions through the Reviewer, paid from the escrow (§VI.3).
   const contributionTools = createGrantContributionTools(grant.id);
   // The delegation channel (#298, #683): the same instrument and the same
   // request funding the management chat carries. The pass is where a
   // mandate is stewarded, so it holds the affordances its prompt describes
-  // (§19); research commissions and fund_request refuse past the uncommitted
+  // (§VI.3); research commissions and fund_request refuse past the uncommitted
   // budget, and the move caps below are for money leaving the mandate.
   const researchTools = createResearchTools({ requestedBy: "grantmaker", grantId: grant.id });
   // A decomposition's Grantmaker share, in owls (0 for every other mandate).

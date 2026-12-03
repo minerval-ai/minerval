@@ -34,7 +34,7 @@ export function parseClaimLinks(writtenForm: string): ClaimLink[] {
  * start with their label (`description`) copied into `content`, so the
  * written form (issue #129) is content that is no longer that label. Links
  * are not the test (#747): an argument whose settled premises live in the
- * prose (§6, §7) has a written form with nothing to link. An argument with
+ * prose (§III.1, §III.2) has a written form with nothing to link. An argument with
  * no label (one a user posted through the API) is its own written form.
  * LACKS_WRITTEN_FORM_SQL is its negation in SQL.
  */
@@ -149,7 +149,7 @@ export async function setArgumentContent(argumentId: string, content: string) {
 // ---------------------------------------------------------------------------
 
 /**
- * How far the conclusion follows if the premises hold (constitution §7,
+ * How far the conclusion follows if the premises hold (constitution §III.2,
  * #540). The rating is of the inference, never of the conclusion: whether
  * the premises do hold is read from their own assessments. "certain": it
  * follows necessarily; "likely": much more likely, not guaranteed; "slight":
@@ -188,7 +188,7 @@ export async function setArgumentEvaluation(input: {
   argumentId: string;
   verdict: ArgumentVerdict;
   content: string;
-  /** The argument settles its conclusion as its premises now stand (§7). */
+  /** The argument settles its conclusion as its premises now stand (§III.2). */
   decisive?: boolean;
   assessmentId?: string | null;
   /** On a quantity: the estimate the evaluation was made under. */
@@ -231,7 +231,7 @@ export async function setArgumentEvaluation(input: {
 /**
  * Whether an evaluation (alias `ae`) predates its claim's current judgment:
  * the current assessment (alias `ca`) for a proposition, the current
- * estimate (alias `cq`) for a quantity (§10). The claim row is alias `c`.
+ * estimate (alias `cq`) for a quantity (§IV.2). The claim row is alias `c`.
  */
 export const EVALUATION_STALE_SQL = `(CASE WHEN c.kind = 'quantity'
     THEN (cq.id IS NULL OR ae.estimate_id IS DISTINCT FROM cq.id)
@@ -282,7 +282,7 @@ export async function getEvaluationStateForClaim(
 
 /**
  * Rename an argument, or flip its stance (#670). A flip changes the
- * conclusion the argument reaches (§7: an argument against has the claim's
+ * conclusion the argument reaches (§III.2: an argument against has the claim's
  * denial as its conclusion), so the current evaluation, which rated the
  * inference to the old conclusion, stops being current. Returns whether an
  * evaluation was retired.

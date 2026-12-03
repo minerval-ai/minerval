@@ -17,7 +17,7 @@
  * pangramMaxWords, a call the run's budget cannot cover is declined before
  * it is sent, and every call Pangram accepted is metered into llm_usage like
  * any other external spend.
- * Failures degrade gracefully (§20): an error tool-result the agent routes
+ * Failures degrade gracefully (§VI.4): an error tool-result the agent routes
  * around, never a crashed run.
  *
  * Null-delegate convention: `execute` returns null for any other tool name,
@@ -357,7 +357,7 @@ export function createPangramTools(opts: {
       } catch (err) {
         return failure(
           `Pangram is unavailable (${err instanceof Error ? err.message : String(err)}). ` +
-            `Do not retry blindly; proceed with the evidence you have (§20).`
+            `Do not retry blindly; proceed with the evidence you have (§VI.4).`
         );
       }
     },

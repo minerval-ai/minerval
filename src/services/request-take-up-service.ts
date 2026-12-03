@@ -3,7 +3,7 @@
  * (docs/outward-acts.md, "Taking up a request in public").
  *
  * A request may be addressed to whoever holds the evidence (constitution,
- * Part VIII, "Requests"), and what becomes of it, a refusal included, is
+ * Part VII, "Requests"), and what becomes of it, a refusal included, is
  * part of its record. This is how an account that is not one of the graph's
  * own agents puts itself on that record: any account may say it is taking a
  * request up. The statement commits the account to doing the work well, not
@@ -118,7 +118,7 @@ export async function declineTakenUpRequest(input: { requestId: string; accountI
   );
   if (!row) {
     // A request addressed to a mandate this account published can be declined without first being taken up: a
-    // refusal is a complete answer to a request put to someone, and is part of its record (Part VIII, "Requests").
+    // refusal is a complete answer to a request put to someone, and is part of its record (Part VII, "Requests").
     const [addressed] = await rawQuery<{ id: string; by: string }>(
       `SELECT r.id, c.display_name AS by FROM requests r JOIN label_faces f ON f.id = r.asked_of_face_id JOIN contributors c ON c.id = f.publisher_account_id
         WHERE r.id = $1 AND f.publisher_account_id = $2

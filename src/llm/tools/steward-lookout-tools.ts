@@ -16,7 +16,7 @@
  *
  * The lookouts are the node's, not the pass's: a later pass on the node
  * reads them in its task message (stewardLookoutNote) and may amend, top up
- * or retire them. Only the node's own Steward does (Part VIII).
+ * or retire them. Only the node's own Steward does (Part VII).
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { getUsageContext } from "../usage-context.js";

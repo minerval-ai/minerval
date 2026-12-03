@@ -120,7 +120,7 @@ Per target:
 
 - **Displacement** per arm: credence before → after, and `toward` — the
   movement in the direction that arm pushed. Where an assessment states no
-  credence (§10 allows omitting it), the status is mapped to an ordinal
+  credence (§IV.2 allows omitting it), the status is mapped to an ordinal
   scale and the report says the fallback was used. Whole-graph displacement
   against the baseline is reported beside it (claim-set F1, credence mean
   |Δ|, status agreement, edge edit distance) so a local move can be read

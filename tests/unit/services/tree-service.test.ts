@@ -93,7 +93,7 @@ describe("tree-service", () => {
       expect(mockRawQuery.mock.calls[1]![1]).toEqual([["claim-1"]]);
     });
 
-    it("gives an artifact its fidelity, and a safety case its verdict, never a status (constitution §7b)", async () => {
+    it("gives an artifact its fidelity, and a safety case its verdict, never a status (constitution §II.6)", async () => {
       mockRawQuery.mockResolvedValueOnce([rootRow("parent")]);
       mockRawQuery.mockResolvedValueOnce([
         edgeRow("parent", "case-1", {

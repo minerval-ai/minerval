@@ -3,7 +3,7 @@ import type { StatedView } from "@/lib/types";
 import { challengeLine, kindWord, standsLine, stanceWords } from "@/lib/stated-views";
 import { StateView } from "./StateView";
 
-// Views stated to the graph directly (constitution §4): what a person or an
+// Views stated to the graph directly (constitution §II.7): what a person or an
 // organisation has told the graph it holds about this node, in its own
 // words. Each is an instance from that speaker as a source, so it is drawn
 // as an instance is: the words in quotation, who said them and when, and

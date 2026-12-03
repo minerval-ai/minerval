@@ -10,7 +10,7 @@
  * place. Every row is a recorded judgment of the agent that wrote it, never
  * an import of a citation index, and nothing here computes a verdict: no
  * independence score, no concentration index, no discount. The map makes
- * structure visible; the Steward adjudicates it (Part VIII, §9).
+ * structure visible; the Steward adjudicates it (Part VII, §IV.1).
  *
  * The one mechanical thing in this module is the quote check: whether an
  * instance's recorded passage is actually in the stored text of its source.
@@ -19,7 +19,7 @@
  *
  * Every write here validates its inputs and throws a SourceMapError with a
  * message written for the agent; the tool executors turn that into a
- * structured refusal (§20).
+ * structured refusal (§VI.4).
  */
 import { MAX_CUT_CHARS, hasCut, placePieces, quotePieces, substringsFrom } from "./quote-elision.js";
 import { layered, oneForKeySql, oneReadingForInstanceSql, oneSourceForAddressSql, refuseWhereHeldBelow } from "./layer-service.js";
@@ -818,12 +818,12 @@ export async function writeSourceMap(input: WriteSourceMapInput): Promise<{
   const summary = requiredText(input.summary, "summary", 6000);
   if (summary.includes("—")) {
     throw new SourceMapError(
-      "The summary is reader-facing prose in the graph's voice: no em-dashes (§12). Use a comma, a colon, or a new sentence."
+      "The summary is reader-facing prose in the graph's voice: no em-dashes (§IV.5). Use a comma, a colon, or a new sentence."
     );
   }
   if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(summary)) {
     throw new SourceMapError(
-      "The summary must refer to sources by what they say, never by identifier (§12)."
+      "The summary must refer to sources by what they say, never by identifier (§IV.5)."
     );
   }
   const [counts] = await rawQuery<{
@@ -1122,7 +1122,7 @@ export async function getClaimSourceMap(claimId: string): Promise<ClaimSourceMap
  * the source's id and whether it has stored text, and any reading already
  * recorded. Built for the Steward's read tool. Only instances that belong
  * to the claim; the caller orders them (orderClaimInstances). Each source
- * carries the interest recorded for it on this claim (§9), or null: the
+ * carries the interest recorded for it on this claim (§IV.1), or null: the
  * claim's own record where there is one, else the source-wide one.
  */
 export async function listInstancesForMapping(claimId: string): Promise<

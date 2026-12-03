@@ -1,5 +1,5 @@
 /**
- * How a stated view is set beside the judgment in force (§4): what counts as
+ * How a stated view is set beside the judgment in force (§II.7): what counts as
  * differing and in which direction, what counts as agreeing, and the cases
  * that are reported as not assessed or not comparable instead of being
  * forced onto a scale.

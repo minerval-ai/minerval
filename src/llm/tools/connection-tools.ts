@@ -98,17 +98,17 @@ export const NO_CONNECTION_TOOLS: ConnectionToolBundle = {
 
 /**
  * The one sentence every connection tool carries about personal detail.
- * The rule is the constitution's (§2) and binds wherever an agent records;
+ * The rule is the constitution's (§II.8) and binds wherever an agent records;
  * it is said here, on the tools that return such detail, and in no role
  * prompt.
  */
 export const PRIVATE_PERSONS_REMINDER =
   "A result may carry personal detail about staff or customers: the constitution's rule on " +
-  "private persons (§2) applies to anything you record from it.";
+  "private persons (§II.8) applies to anything you record from it.";
 
 /** The same rule for a tool that writes: it binds what is sent as well as what is recorded. */
 export const PRIVATE_PERSONS_REMINDER_FOR_WRITES =
-  "The constitution's rule on private persons (§2) applies to what you send through it, and to anything " +
+  "The constitution's rule on private persons (§II.8) applies to what you send through it, and to anything " +
   "you record from what comes back.";
 
 /** A price as an agent is told it, like every paid tool's. */

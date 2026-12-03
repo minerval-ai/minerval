@@ -37,7 +37,7 @@
  * connection, ran a command over its files, or redacted a page written at a
  * label, is private here because that material is not the public's. It is
  * at the run's label, and a member who reads that label reads what the
- * agents wrote there, their runs included (constitution §26, §11).
+ * agents wrote there, their runs included (constitution §VIII.1, §IV.4).
  * REASONS_A_LABEL_COVERS lists those reasons; a run all of whose reasons
  * are on it is served to members who read its label
  * (services/run-view-service.ts), with source text held to `read_sources`

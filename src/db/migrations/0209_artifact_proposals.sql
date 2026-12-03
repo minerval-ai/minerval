@@ -1,4 +1,4 @@
--- Artifacts are proposed like every other node (§7b, Part VIII): through
+-- Artifacts are proposed like every other node (§II.6, Part VII): through
 -- the Contribution Reviewer, with the Matcher deciding identity, from a
 -- specification that may be a single sentence.
 --

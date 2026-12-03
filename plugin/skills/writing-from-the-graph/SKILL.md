@@ -17,19 +17,19 @@ Facts specific to Minerval that bear on making a document from it.
 - **Someone may already make it.** `list_correspondents` shows the
   Correspondents covering a node; their updates are free to read.
 - **Importance.** Each node carries `importance` (roughly consequence if
-  wrong times how live it is, §19) and, separately, `contestation`.
+  wrong times how live it is, §VI.2) and, separately, `contestation`.
   Importance is not how much depends on a node: settled facts hold up a
   great deal and score low, and dependent counts over-rate niche claims.
   `marginal_yield` on an assessment is the Steward's estimate of how
   much another pass would add.
 - **Four kinds, four judgments.** A claim has a status, a quantity an
   estimate with an interval, a question a standing and best answer, and a
-  list (kind `artifact`, §7b) a judgment of how far it can be relied on
+  list (kind `artifact`, §II.6) a judgment of how far it can be relied on
   under its stated criteria, which is not a verdict on its entries. A safety
   case is an artifact too, with a second judgment: whether the case
   establishes its conclusion to its stated standard, which is a statement
   about the case and is not the conclusion's own status. Normative claims are assessed like any
-  other (§8, §25). A list is a ready-made table for a document: its
+  other (§II.1, §I.3). A list is a ready-made table for a document: its
   entries come in its Steward's order with why each qualifies and what was
   left out, and `{{nodes ...}}` of its entries shows their verdicts live.
 - **Pinned citations.** `cite_claim` returns a citation tied to the
@@ -49,6 +49,6 @@ Facts specific to Minerval that bear on making a document from it.
   each bears its assertion.
 - **Requests.** The graph's form for an evidence ask is a request: what
   is asked, what the judgment would become under each outcome, and what
-  would satisfy it (Part VIII). `list_requests` finds open ones and
+  would satisfy it (Part VII). `list_requests` finds open ones and
   `get_request` shows a budget and whether work is commissioned;
   anyone can fund the work on one.

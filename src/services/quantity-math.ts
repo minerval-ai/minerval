@@ -1,6 +1,6 @@
 /**
  * What a quantity's estimate implies about a claim on one side of a figure
- * (constitution §21): the probability that the value lies above or below it.
+ * (constitution §III.3): the probability that the value lies above or below it.
  * Read from the estimate's quantiles, linearly interpolated, the same way
  * the web app reads them (web/lib/quantity.ts). An interval with a stated
  * coverage reads as its two tail quantiles and its central figure as the

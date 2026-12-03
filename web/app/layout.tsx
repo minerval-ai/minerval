@@ -82,7 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {/* open problems the graph wants worked on: to take up, fund or answer */}
               <Link href="/requests">requests</Link>
               {/* what people and organisations have told the graph they hold,
-                  beside what the graph assesses (constitution §4) */}
+                  beside what the graph assesses (constitution §II.7) */}
               <Link href="/stated-views">stated views</Link>
               {/* pages organisations published from their own graphs, each theirs and not the graph's (docs/published-pages.md) */}
               <Link href="/published">published pages</Link>

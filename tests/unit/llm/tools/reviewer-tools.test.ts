@@ -205,7 +205,7 @@ describe("escalation", () => {
         reasoning: "Two credible sources conflict on the figure.",
         escalation_reason: "credible sources conflict; needs deeper adjudication",
         confidence: 0.5,
-        policy_citations: ["§9"],
+        policy_citations: ["§IV.1"],
       })
     );
 

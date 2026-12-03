@@ -147,7 +147,7 @@ export async function countClaimInstances(claimId: string): Promise<number> {
  * The claim's instances in reading order, for the claim page, the public
  * API and the MCP read: the rows that belong, no paging, no readings. The
  * shape matches what those surfaces have always served, plus the rank and
- * the interest recorded for the instance's source on this claim (§9): the
+ * the interest recorded for the instance's source on this claim (§IV.1): the
  * claim's own record where there is one, else the source-wide one, else null.
  */
 export async function listOrderedClaimInstances(claimId: string): Promise<
@@ -315,7 +315,7 @@ export async function getClaimInstancePage(
         source_authors: r.source_authors ?? [],
         source_publisher: r.source_publisher,
         source_doi: r.source_doi,
-        // The stake recorded for this source on this claim (§9), or null: a
+        // The stake recorded for this source on this claim (§IV.1), or null: a
         // fact about the source, never a finding against it.
         source_interest: interests.get(r.source_id) ?? null,
         recorded_by: r.created_by,

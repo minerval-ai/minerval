@@ -40,7 +40,7 @@ export function ArgumentVerdictTag({ verdict }: { verdict: string | null }) {
   );
 }
 
-// The decisive mark (§7, #540), in the argument's head: the one label on an
+// The decisive mark (§III.2, #540), in the argument's head: the one label on an
 // argument that speaks to whether its conclusion is true.
 export function DecisiveTag({ decisive }: { decisive: boolean }) {
   if (!decisive) return null;
@@ -292,7 +292,7 @@ export function ArgumentBlock({
           <DecisiveTag decisive={group.decisive} />
           <LayerMark label={group.label} nodeLabel={nodeLabel} />
           {group.shows && (
-            <span className="arg-shows" title="What this argument shows about the quantity's value (constitution §7).">
+            <span className="arg-shows" title="What this argument shows about the quantity's value (constitution §III.2).">
               <span className="sc">shows</span>
               <span className="arg-shows-mark" aria-hidden>{showsMark(group.shows)?.glyph}</span> {group.shows.text}
             </span>

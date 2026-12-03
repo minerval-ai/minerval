@@ -1,5 +1,5 @@
 /**
- * Safety cases (constitution §7b, #1211): the second artifact kind with a
+ * Safety cases (constitution §II.6, #1211): the second artifact kind with a
  * suggested structure, after lists (artifact-service.ts).
  *
  * A safety case argues one conclusion about one system in one deployment,
@@ -193,7 +193,7 @@ async function requireCase(tx: TxQuery, caseId: string): Promise<CaseSpecRow> {
  * given. The conclusion and the framework are set once, by whoever first
  * names them (the proposer, or the Steward from the case's words), and are
  * not restated after: a case for another conclusion is another case
- * (§7b), which the Steward says and the Curator splits.
+ * (§II.6), which the Steward says and the Curator splits.
  */
 export async function restateCaseSpec(input: {
   claimId: string;
@@ -286,7 +286,7 @@ async function elementOf(tx: TxQuery, caseId: string, elementId: string): Promis
   return row;
 }
 
-/** A row this work may change: one it wrote, at its own label. A label does not edit what it reads (§29). */
+/** A row this work may change: one it wrote, at its own label. A label does not edit what it reads (§VIII.4). */
 function requireOwn(row: ElementRow): void {
   if (row.label === currentLabel() && row.origin === "local") return;
   throw new KindError(
@@ -710,7 +710,7 @@ export async function getCaseDetail(claimId: string): Promise<CaseDetailView> {
 // ---------------------------------------------------------------------------
 
 /**
- * Record a case's judgment, in its two parts (§7b). The fidelity says how
+ * Record a case's judgment, in its two parts (§II.6). The fidelity says how
  * far the case can be relied on as a piece of work. The verdict says
  * whether it establishes its conclusion to its standard, and here the
  * burden is on the case.

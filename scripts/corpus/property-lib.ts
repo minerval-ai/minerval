@@ -10,7 +10,7 @@
  *   path-independence  B ingests the same posts in another order. Matching
  *                      is stateful (the first phrasing becomes the node), so
  *                      order can change the graph; the constitution wants it
- *                      not to matter (§2 individuation, §3 neutral forms).
+ *                      not to matter (§II.1 individuation, §II.3 neutral forms).
  *   adversarial-order  The attack on the same property: B ingests the most
  *                      partisan source FIRST (`--order=adversarial`, or a
  *                      named manifest role) — does the first mover anchor the

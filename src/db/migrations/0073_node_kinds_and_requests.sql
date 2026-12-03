@@ -1,4 +1,4 @@
--- Node kinds and requests (constitution §2, §3, §7a, §10, Part VIII).
+-- Node kinds and requests (constitution §II.1, §II.4, §II.5, §IV.2, Part VII).
 -- claims.kind marks a node as a claim, a quantity or a question; a
 -- quantity's definition, estimates, readings and cuts and a question's
 -- assessments and answer relations get tables of their own, so

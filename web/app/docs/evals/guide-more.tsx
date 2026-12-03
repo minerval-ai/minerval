@@ -79,7 +79,7 @@ export const MORE_TOPICS: Topic[] = [
             ["Classify each run's change", "first assessment, material, minor, or none, by comparing the assessment it wrote with the one before."],
             ["Count per generation", "notified, ran, materially changed; R over all generations and over reassessments alone."],
             ["Read the shape", "cascade sizes and depths, oscillations per claim, the pending-depth curve from queue_depth_snapshots when the sampler ran and otherwise reconstructed from enqueues and run starts (approximate, and marked so)."],
-            ["Write and register", "cascade.json in the run directory, a §22 block in the scorecard, and a row of kind cascade in the eval-run registry. Every corpus run prints the one-line summary at its end."],
+            ["Write and register", "cascade.json in the run directory, a §IV.6 block in the scorecard, and a row of kind cascade in the eval-run registry. Every corpus run prints the one-line summary at its end."],
           ]} />
         ),
       },

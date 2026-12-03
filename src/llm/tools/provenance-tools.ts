@@ -10,7 +10,7 @@
  *    take.
  *  - `provenance_read_source` returns a source's text, windowed, fetching
  *    and storing it when the graph holds no copy: the way a Steward opens
- *    a document and reads it whole (§9).
+ *    a document and reads it whole (§IV.1).
  *  - `provenance_record_reading`, `provenance_record_edge`, and
  *    `provenance_record_source_relationship` record judgments about one
  *    instance, one dependency, and one pair of documents.
@@ -20,7 +20,7 @@
  *  - `provenance_write_map` records the reader-facing account and whether
  *    it is material enough to show.
  *  - `record_source_interest` records a stake a source's author or
- *    publisher has in what it says (§9): a fact about the source, never a
+ *    publisher has in what it says (§IV.1): a fact about the source, never a
  *    finding against it.
  *
  * Every executor returns a string and never throws, like the other tool
@@ -233,7 +233,7 @@ export const executeReadSource: SkillToolExecutor = async (input) =>
               events: facts.events.map((e) => ({ kind: e.kind, occurred_at: e.occurred_at, notice_url: e.notice_url, note: e.note })),
               versions: facts.versions,
               copy_of: facts.copy_of,
-              // A stake recorded for the source (§9): a fact about it, not
+              // A stake recorded for the source (§IV.1): a fact about it, not
               // a finding against it.
               ...(facts.interests.length > 0 ? { interests: facts.interests } : {}),
             },

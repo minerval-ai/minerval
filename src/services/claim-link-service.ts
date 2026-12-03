@@ -1,7 +1,7 @@
 /**
  * Lateral links between claims (#436): symmetric, non-evaluative relations
  * for claims that are neither premise nor conclusion of each other
- * (constitution §19's third direction). They live in `claim_links`, not in
+ * (constitution §VI.1's third direction). They live in `claim_links`, not in
  * `claim_relationships`, so nothing that walks the dependency graph can
  * mistake a see-also for a premise.
  *

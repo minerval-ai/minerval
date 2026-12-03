@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * The Steward's code-execution sandbox (constitution §9: an assessment may
+ * The Steward's code-execution sandbox (constitution §IV.1: an assessment may
  * rest on the admin's own analysis). It is an Anthropic server tool, so the
  * Steward has it, and is told its price, only when its model is
  * Anthropic-served; on any other provider the tool is absent and the task

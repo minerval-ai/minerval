@@ -1,5 +1,5 @@
 /**
- * The form of a safety case (constitution §7b, #1211), checked.
+ * The form of a safety case (constitution §II.6, #1211), checked.
  *
  * Form is checked; content is judged. Whether a case is well formed under
  * its framework (every step is a known block, every step has a side claim,
@@ -50,7 +50,7 @@ export interface CaseExportElement {
   statement: string;
   /** The graph node the element presents. Absent on a step. */
   node?: CaseNodeRef | null;
-  /** A step: the argument (§7) it reads, where the graph holds one. */
+  /** A step: the argument (§III.2) it reads, where the graph holds one. */
   argument_id?: string | null;
   /** A defeater: where it stands in the case, and why. */
   standing?: string | null;

@@ -150,7 +150,7 @@ describe("Audit toolset with the mathematics domain", () => {
   });
 });
 
-describe("Audit research (Part VIII, Instruments)", () => {
+describe("Audit research (Part VII, Instruments)", () => {
   it("commissions research (kind research) and reads earlier runs; it launches nothing inline", async () => {
     mocks.researcherEnabled = true;
     try {

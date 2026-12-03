@@ -117,13 +117,13 @@ const tagItemProperties = {
 const tagFilterProperties = {
   tag: { type: "string", description: "Only claims carrying this tag (slug)" },
 } as const;
-// Kinds (constitution §2, §7a): every list/search item says whether it is a
+// Kinds (constitution §II.1, §II.5): every list/search item says whether it is a
 // claim, a quantity or a question, and carries what stands where a claim's
 // status would — a question's standing, a quantity's estimate and unit.
 const kindItemProperties = {
   kind: { type: "string", enum: [...NODE_KINDS] },
   standing: { type: "string", nullable: true },
-  // An artifact's fidelity (constitution §7b); absent on every other kind.
+  // An artifact's fidelity (constitution §II.6); absent on every other kind.
   fidelity: { type: "string", nullable: true },
   // Which artifact: list or safety_case. Absent on every other kind.
   artifact_subtype: { type: "string", nullable: true },
@@ -181,7 +181,7 @@ export const claimSchema = {
   type: "object",
   properties: {
     id: { type: "string", format: "uuid" },
-    // claim | quantity | question (constitution §2, §7a).
+    // claim | quantity | question (constitution §II.1, §II.5).
     kind: { type: "string" },
     text: { type: "string" },
     claim_type: { type: "string" },
@@ -212,11 +212,11 @@ export const assessmentSchema = {
     status: { type: "string" },
     // Verdict confidence — how sure the Steward is of the status, not P(true).
     confidence: { type: "number" },
-    // The other reading (§10): the status the evidence could otherwise be
+    // The other reading (§IV.2): the status the evidence could otherwise be
     // read as; null where the Steward named none.
     alternative_status: { type: "string", nullable: true },
     // Credence that the claim is true; null where one number would be false
-    // precision (constitution §7).
+    // precision (constitution §III.2).
     claim_credence: { type: "number", nullable: true },
     summary: { type: "string" },
     reasoning_trace: { type: "string" },
@@ -246,7 +246,7 @@ export const assessmentSchema = {
         matched: { type: "array", items: { type: "string" } },
       },
     },
-    // Funding disclosure (§19): present when the assessing run was paid work
+    // Funding disclosure (§VI.3): present when the assessing run was paid work
     // (an assessment order or a named grant); absent for system work.
     funding: {
       type: "object",
@@ -799,7 +799,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               // Research runs (#298): the investigations the Steward
               // delegated, disclosed with their brief, model, and cost.
               research_runs: looseArray,
-              // Kinds (constitution §2, §7a), served at every depth. A
+              // Kinds (constitution §II.1, §II.5), served at every depth. A
               // quantity's definition, estimate (with `assessed`, the record
               // of who estimated it and why), the estimates sources state,
               // readings and cuts; for a claim about which side of a figure a
@@ -812,14 +812,14 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               threshold_of: looseObject,
               question: looseObject,
               // A list's specification, entries, what it left out, its
-              // fidelity, and whether it is stale (constitution §7b).
+              // fidelity, and whether it is stale (constitution §II.6).
               // Absent on every other kind.
               list: looseObject,
               // A safety case's specification, structure, form, verdict and
-              // whether it is stale (constitution §7b, #1211). Absent on
+              // whether it is stale (constitution §II.6, #1211). Absent on
               // every other kind.
               safety_case: looseObject,
-              // Requests that bear on this node (Part VIII), live ones and
+              // Requests that bear on this node (Part VII), live ones and
               // closed ones alike, newest first.
               requests: { type: "array", items: REQUEST_SCHEMA },
               // What has arrived for the node's Steward since its last pass
@@ -972,7 +972,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           })),
         };
 
-        // Funding disclosure (§19): when the current assessment was paid
+        // Funding disclosure (§VI.3): when the current assessment was paid
         // work — an assessment order or a grant — say so, by name. The
         // stamp is mechanical (usage context), never agent-written.
         if (assessment?.fundedByJobId) {
@@ -1077,7 +1077,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           // reads has set aside (services/overlay-service.ts). Nothing is
           // added on a graph with one label.
           response.arguments = await withSetAside("arguments", await withLayer("arguments", listedArguments, (a) => a.id), (a) => a.id);
-          // Retired arguments keep their pages (§7: retiring preserves the
+          // Retired arguments keep their pages (§III.2: retiring preserves the
           // name, page and record); the claim page lists them apart.
           const retired = await getRetiredArgumentsForClaim(claim_id);
           response.retired_arguments = retired.map((a) => ({
@@ -1230,8 +1230,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   // same evidence record as /citation, serialized as RDF in the nanopub shape
   // (assertion / provenance / publication-info) for scholarly-web and
   // linked-data consumers. TriG by default, JSON-LD on request. Read-only;
-  // credence is omitted exactly where the graph omits it (§10), and exported
-  // prose resolves [[claim:...]] machinery to canonical text (§12). No
+  // credence is omitted exactly where the graph omits it (§IV.2), and exported
+  // prose resolves [[claim:...]] machinery to canonical text (§IV.5). No
   // response schema: both formats are opaque serializations, not
   // field-mapped JSON.
   app.get<{ Params: { claim_id: string }; Querystring: { format?: string } }>(
@@ -1364,7 +1364,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   // or a question) and the evidence, sources, neighbouring nodes and requests
   // around it, as a MIRA graph in JSON-LD (docs/mira.md). The same evidence
   // record as /nanopub, so the same rules: credence omitted where the graph
-  // omits it (§10), [[claim:...]] resolved in prose (§12), CC0 stated. No
+  // omits it (§IV.2), [[claim:...]] resolved in prose (§IV.5), CC0 stated. No
   // response schema, as for /nanopub: JSON-LD is an opaque serialization,
   // checked against MIRA's SHACL shapes in the tests.
   // GET /claims/:claim_id/lookouts — the standing watches the node's
@@ -1530,7 +1530,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     id: { type: "string", format: "uuid" },
                     text: { type: "string" },
                     claim_type: { type: "string" },
-                    // claim | quantity | question | artifact (constitution §2, §7a, §7b).
+                    // claim | quantity | question | artifact (constitution §II.1, §II.5, §II.6).
                     node_kind: { type: "string" },
                     // On an artifact only: which one, its fidelity, and a safety case's verdict.
                     artifact_subtype: { type: "string", nullable: true },
@@ -1801,7 +1801,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           // and arguing about it are separate acts. The case for or against
           // it goes on the node, once it exists, as a reviewed contribution.
           claim: { type: "string", minLength: 1, maxLength: 2000 },
-          // A starting guess (§7a): the Matcher settles the node's kind, and
+          // A starting guess (§II.5): the Matcher settles the node's kind, and
           // review never rejects a proposal for arriving as the wrong one.
           kind: {
             type: "string",
@@ -1947,9 +1947,9 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  // POST /claims/propose-artifact — propose an artifact (constitution §7b):
+  // POST /claims/propose-artifact — propose an artifact (constitution §II.6):
   // a list or a safety case, by its specification. An artifact is a node,
-  // and enters the graph as every node from outside does (Part VIII): the
+  // and enters the graph as every node from outside does (Part VII): the
   // proposal is stored as a pending contribution, the Contribution Reviewer
   // decides whether to admit it, and on acceptance the Matcher decides
   // whether the graph already holds an artifact with the same specification
@@ -2065,7 +2065,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         }
       }
       const auth = request.auth;
-      // Governed intake (Part VIII): the proposal is a suggestion, not a
+      // Governed intake (Part VII): the proposal is a suggestion, not a
       // write, as POST /claims/propose's is.
       const contributor = await gateContributor(request, reply, { priced: assess });
       if (!contributor) return;
@@ -2798,10 +2798,10 @@ export function formatAssessment(a: { id: string; status: string; confidence: nu
     status: a.status,
     // Verdict confidence — how sure the Steward is of the status, not P(true).
     confidence: a.confidence,
-    // The other reading (§10); null where the Steward named none.
+    // The other reading (§IV.2); null where the Steward named none.
     alternative_status: a.alternativeStatus ?? null,
     // Credence that the claim is true; null where one number would be false
-    // precision (constitution §7).
+    // precision (constitution §III.2).
     claim_credence: a.claimCredence ?? null,
     // Reader-facing body; fall back to the reasoning trace for assessments
     // written before the summary/reasoning split (nullable column).

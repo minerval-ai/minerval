@@ -28,7 +28,7 @@
  * A seeded prediction enters the graph the way an API-proposed claim does:
  * a claim row, a claim_pipeline job, and the onboarding message that hands
  * it to its Steward. In production it then sits in the queue until a
- * mandate's allocator funds its assessment (§19 as amended: a checkable
+ * mandate's allocator funds its assessment (§VI.3 as amended: a checkable
  * statement submitted for assessment enters as a stub the same economics
  * govern). With --corpus, --drain runs the local queues to quiescence so the
  * corpus Steward assesses them now (LLM spend).

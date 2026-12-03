@@ -5,11 +5,11 @@
  * note or kind of a lateral link (#1189).
  *
  * The add-only tools in steward-tools.ts let a Steward build its node's
- * decomposition (Part VIII: it owns the node's structure), but a wrong edge
+ * decomposition (Part VII: it owns the node's structure), but a wrong edge
  * or a poor argument could never be undone, and re-adding an edge with
  * another relation made a second edge rather than retyping the first. Each
  * tool here acts only on the run's own node, and each writes an audit_log
- * row saying what it changed and why (§5: every operation is logged).
+ * row saying what it changed and why (§II.9: every operation is logged).
  *
  * executeStewardStructureTool returns null for a name it does not own, so
  * executeStewardTool can delegate to it.
@@ -56,7 +56,7 @@ export const STEWARD_STRUCTURE_TOOL_NAMES = [
   "set_related_link",
 ] as const;
 
-/** The structure tools that act on arguments, which a question does not have (§7a). */
+/** The structure tools that act on arguments, which a question does not have (§II.5). */
 export const ARGUMENT_STRUCTURE_TOOL_NAMES = new Set(["ungroup_subclaim", "revise_argument", "retire_argument"]);
 
 /**
@@ -189,7 +189,7 @@ export function getStewardStructureToolDefinitions(): Tool[] {
       name: "retire_argument",
       description:
         "Retire one of your node's arguments: one that no longer belongs, because a Steward mapping " +
-        "the claim from scratch today would not put it there (§7), one that duplicates another, or " +
+        "the claim from scratch today would not put it there (§III.2), one that duplicates another, or " +
         "one created by mistake. Its name and record are no reason to keep it: retiring preserves " +
         "them, and it is kept in history with your reason, " +
         "and leaves the page and the arguments get_claim lists. Its subclaims keep their edges and " +
@@ -416,7 +416,7 @@ export async function executeStewardStructureTool(
       if (typeof edge === "string") return edge;
       if (edge.relation_type === "answers" || edge.relation_type === "part_of") {
         return refuse(
-          `A ${edge.relation_type} edge is part of a question's structure (§7a); it changes through ` +
+          `A ${edge.relation_type} edge is part of a question's structure (§II.5); it changes through ` +
             `the question tools, not by retyping.`
         );
       }

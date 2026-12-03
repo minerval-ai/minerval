@@ -24,7 +24,7 @@ import { RequestFunding } from "./RequestFunding";
 import { TakeUp } from "./TakeUp";
 import styles from "./request.module.css";
 
-// Requests (constitution Part VIII, Requests): something someone could do
+// Requests (constitution Part VII, Requests): something someone could do
 // that would improve what the graph knows. Shown in a node's right margin,
 // on a page of their own, and in an index that includes requests no node
 // holds yet.

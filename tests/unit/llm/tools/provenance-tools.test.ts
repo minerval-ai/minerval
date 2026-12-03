@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // The Provenance skill's executors (#286) over a mocked service: each takes
 // the claim from the run's context, stamps the writer from the role, turns
 // a SourceMapError into a structured refusal, and never throws.
-// record_source_interest (§9) is the same over the interest service.
+// record_source_interest (§IV.1) is the same over the interest service.
 
 const mocks = vi.hoisted(() => ({
   getClaimSourceMap: vi.fn(),
@@ -394,7 +394,7 @@ describe("the write tools", () => {
   });
 });
 
-describe("record_source_interest (§9)", () => {
+describe("record_source_interest (§IV.1)", () => {
   const SOURCE = "bbbbbbbb-0000-4000-8000-000000000002";
   const recorded = (claimId: string | null, supersedes = false) => ({
     id: "n1", source_id: SOURCE, claim_id: claimId, party: "Acme Labs",

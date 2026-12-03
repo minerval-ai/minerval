@@ -130,7 +130,7 @@ describe("composeClaimEvents", () => {
           decision: "reject",
           reasoning: "Does not engage the cited sources.",
           confidence: 0.8,
-          policyCitations: ["§7"],
+          policyCitations: ["§III.2"],
           suspectedBadFaith: false,
           reviewedAt: new Date("2025-08-01T00:00:00.000Z"),
           reviewedBy: "contribution_reviewer",

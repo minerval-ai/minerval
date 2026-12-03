@@ -1,11 +1,11 @@
 /**
  * Argument instances (#541): where a source makes, attacks or mentions an
- * argument, the argument layer's counterpart of claim_instances (§4, §7).
+ * argument, the argument layer's counterpart of claim_instances (§II.7, §III.2).
  *
  * An instance is provenance. It records one passage's use of the argument
  * and how well that passage states it; it never changes the argument's
  * written form or rating, and how many instances an argument has bears only
- * weakly on whether it belongs on its claim (§7). Retired arguments take
+ * weakly on whether it belongs on its claim (§III.2). Retired arguments take
  * instances too: retiring preserves an argument's record, and a passage that
  * makes a retired argument belongs on it rather than on a duplicate.
  */
@@ -127,7 +127,7 @@ export async function updateArgumentInstance(input: {
 /**
  * An argument's instances, ordered by the date the source made the
  * statement where one is known, then by when it was recorded. No order says
- * one instance has precedence over another (§4): the first source to make
+ * one instance has precedence over another (§II.7): the first source to make
  * an argument is one voice among the rest.
  */
 export async function listArgumentInstances(

@@ -1,4 +1,4 @@
--- Argument membership as a relation (#437). Constitution §7: different
+-- Argument membership as a relation (#437). Constitution §III.2: different
 -- arguments may share subclaims while arranging them differently. The single
 -- argument_id column on claim_relationships could group an edge under at most
 -- one argument, and the second grouping was silently lost. Membership now

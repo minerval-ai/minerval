@@ -34,7 +34,7 @@ describe("mergeClaims", () => {
     expect(all.some((s) => /SET parent_claim_id = \$1 WHERE parent_claim_id = \$2/.test(s))).toBe(true);
     // the loser becomes a merged alias pointing at the survivor
     expect(all.some((s) => /UPDATE claims SET merged_into = \$1, state = 'merged'/.test(s))).toBe(true);
-    // and the operation is logged as a reversible reconciliation event (§18)
+    // and the operation is logged as a reversible reconciliation event (§V.4)
     const logCall = rawQuery.mock.calls.find((c) =>
       /INSERT INTO reconciliation_events/.test(String(c[0]))
     );

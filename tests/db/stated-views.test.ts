@@ -1,5 +1,5 @@
 /**
- * A view stated to the graph directly (constitution §4), against real SQL.
+ * A view stated to the graph directly (constitution §II.7), against real SQL.
  *
  *  - Filing one stores the statement as a source and a pending contribution
  *    and puts nothing on the node.
@@ -46,7 +46,7 @@ async function accept(contributionId: string): Promise<Record<string, unknown>> 
       decision: "accept",
       reasoning: "A view on this node, in good faith.",
       confidence: 0.9,
-      policy_citations: ["§4"],
+      policy_citations: ["§II.7"],
     })
   );
 }
@@ -163,7 +163,7 @@ describe("stating a view", () => {
     const inbox = await openInbox(claim);
     expect(inbox.ids).toHaveLength(1);
     expect(inbox.brief).toContain("contribution_accepted");
-    expect(inbox.brief).toContain("a view stated to the graph directly (§4)");
+    expect(inbox.brief).toContain("a view stated to the graph directly (§II.7)");
     expect(inbox.brief).toContain("Our own trial found no effect.");
     expect(inbox.brief).toContain("We make the competing product.");
     expect(inbox.brief).toContain("nobody has checked who is behind it");
@@ -297,7 +297,7 @@ describe("stating a view", () => {
         decision: "reject",
         reasoning: "Promotion, not a view on this claim.",
         confidence: 0.9,
-        policy_citations: ["§13"],
+        policy_citations: ["§V.1"],
       })
     );
     expect(result.success).toBe(true);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ContributionExchange } from "@/lib/types";
+import { citationNow } from "@/lib/constitution-citations";
 
 // The public contribution record (issue #171): each exchange renders as
 // history — the contributor's own words, then the review decision and
@@ -73,7 +74,7 @@ function Exchange({ exchange }: { exchange: ContributionExchange }) {
           <Paras text={review.reasoning} />
           {review.policy_citations.length > 0 && (
             <div className="exchange-cite">
-              cites {review.policy_citations.join(" · ")}
+              cites {review.policy_citations.map(citationNow).join(" · ")}
             </div>
           )}
         </div>

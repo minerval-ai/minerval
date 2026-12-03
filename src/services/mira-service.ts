@@ -32,8 +32,8 @@ import { listRequests, type RequestView } from "./request-service.js";
 // MIRA nodes they describe (docs/mira.md, docs/vocab.md). A MIRA consumer
 // reads a valid MIRA graph and can ignore them; one that reads mv: loses
 // nothing. The export rules are the nanopub's: credence is omitted where the
-// graph omits it (§10), [[claim:...]] machinery resolves to canonical text
-// (§12), and the CC0 dedication is stated.
+// graph omits it (§IV.2), [[claim:...]] machinery resolves to canonical text
+// (§IV.5), and the CC0 dedication is stated.
 
 /** MIRA's published JSON-LD context (the schema README's transport format). */
 export const MIRA_CONTEXT_URL = "https://purl.org/mira-science/mira.jsonld";
@@ -100,7 +100,7 @@ export function buildMiraDocument(input: MiraInput, opts: MiraOpts): MiraDocumen
   const nodeUri = opts.claimUri;
   const rootUri = nodeUri(record.claim.id);
 
-  // Canonical texts for resolving [[claim:...]] references in prose (§12):
+  // Canonical texts for resolving [[claim:...]] references in prose (§IV.5):
   // every node the export names.
   const textById = new Map<string, string>([[record.claim.id, record.claim.text]]);
   for (const a of record.arguments) for (const s of a.subclaims) textById.set(s.id, s.text);
@@ -212,7 +212,7 @@ export function buildMiraDocument(input: MiraInput, opts: MiraOpts): MiraDocumen
     const a = record.assessment;
     rootRecord["mv:status"] = a.status;
     rootRecord["mv:confidence"] = decimal(a.confidence);
-    // Credence: absent exactly where the graph declines to state one (§10).
+    // Credence: absent exactly where the graph declines to state one (§IV.2).
     if (a.claim_credence != null) rootRecord["mv:credence"] = decimal(a.claim_credence);
     rootRecord["rdfs:comment"] = prose(a.summary);
     rootRecord["mv:reasoningTrace"] = prose(a.reasoning_trace);
@@ -394,7 +394,7 @@ export function buildMiraDocument(input: MiraInput, opts: MiraOpts): MiraDocumen
       title: prose(r.ask),
       description: { "@type": "Item", content: prose(r.why) },
       created: iso(r.filed_at),
-      // §12/§19: a mandate's request names no party; its filer label is the
+      // §IV.5/§VI.3: a mandate's request names no party; its filer label is the
       // arrangement ("a funded mandate").
       creator: [{ "@type": "UserAccount", accountName: r.filed_by.label }, minervalAccount],
     });

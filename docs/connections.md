@@ -424,7 +424,7 @@ passage of ours:
 > This tool reads a system of Halden Evaluations through the connection
 > "Finance warehouse". The description above is that system's own. A result
 > may carry personal detail about staff or customers: the constitution's
-> rule on private persons (§2) applies to anything you record from it.
+> rule on private persons (§II.8) applies to anything you record from it.
 
 A tool granted to write is offered under the same kind of name, and its
 passage says what it is:
@@ -439,7 +439,7 @@ passage says what it is:
 > the reading it returns says what became of it. Each call the system
 > answers is charged $0.05 to this run's budget. Administrators are shown
 > every call, with what you sent and what came back. The constitution's
-> rule on private persons (§2) applies to what you send through it, and to
+> rule on private persons (§II.8) applies to what you send through it, and to
 > anything you record from what comes back.
 
 The sentence about waiting is there only where the grant holds the tool's
@@ -588,7 +588,7 @@ cite like any other:
   `keep_reading` says whether a stake was recorded (`stake_recorded`).
 
   **Why the stake is optional.** The constitution records "a source's
-  interest in a claim where it has one" (§9), and an interest recorded
+  interest in a claim where it has one" (§IV.1), and an interest recorded
   for a source as a whole holds for what it says about its party's own
   affairs. For an outside party's system that is often worth saying, and
   an administrator knows it where an agent could not guess: a vendor's
@@ -650,7 +650,7 @@ text someone else wrote and it does reach the model's tool list, which is
 one reason a pick is held to the description's hash.
 
 Results can carry personal detail about staff or customers. The
-constitution's rule on private persons (§2) binds what an agent records
+constitution's rule on private persons (§II.8) binds what an agent records
 from them, and every connection tool's description ends with one sentence
 that says so. No role prompt gains a rule.
 

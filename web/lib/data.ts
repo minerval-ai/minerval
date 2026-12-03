@@ -162,7 +162,7 @@ function fixtureRequestsPage(view: RequestsView): { requests: RequestItem[]; tot
   };
 }
 
-// Requests (Part VIII). Offline, the fixtures stand in so the pages can be
+// Requests (Part VII). Offline, the fixtures stand in so the pages can be
 // seen. Live, a failure shows none rather than the design fixtures, which
 // would read as real requests; `failed` says so.
 export async function loadRequestsPage(view: RequestsView): Promise<{

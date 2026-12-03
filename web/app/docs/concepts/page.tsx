@@ -26,14 +26,14 @@ export default function Page() {
     >
       <h2 id="nodes">Claims, quantities, questions and lists</h2>
       <ul>
-        <li><b>A claim</b> is a single, reusable proposition about the world, stored once under a short, neutral canonical wording. The wording says everything its meaning depends on, such as the period, place or population. A claim and its denial are one node: sources that deny it are recorded as denying it, on the same page (constitution §2, §3).</li>
-        <li><b>A quantity</b> is a value the graph estimates: how much, how many, how often, how long, or when. Its canonical form is its definition: what it measures, in which population, under which conditions, and in what unit (§2, §3).</li>
-        <li><b>A question</b> asks what, why, how or which, and is answered rather than affirmed or denied. It links to its candidate answers, its subquestions and what it presupposes (§7a). A question that asks whether something is so is normally stated as a claim, and one that asks how much as a quantity.</li>
-        <li><b>A list</b> is an artifact: a node made from other nodes, such as every trial of a treatment that reports a given outcome. Its identity is its specification (what it is for, what qualifies an entry, what is excluded, how entries are ordered), and its Steward keeps it current as the nodes it draws on change. It asserts nothing of its own and carries no weight as evidence (§7b).</li>
+        <li><b>A claim</b> is a single, reusable proposition about the world, stored once under a short, neutral canonical wording. The wording says everything its meaning depends on, such as the period, place or population. A claim and its denial are one node: sources that deny it are recorded as denying it, on the same page (constitution §II.2, §II.4).</li>
+        <li><b>A quantity</b> is a value the graph estimates: how much, how many, how often, how long, or when. Its canonical form is its definition: what it measures, in which population, under which conditions, and in what unit (§II.1, §II.4).</li>
+        <li><b>A question</b> asks what, why, how or which, and is answered rather than affirmed or denied. It links to its candidate answers, its subquestions and what it presupposes (§II.5). A question that asks whether something is so is normally stated as a claim, and one that asks how much as a quantity.</li>
+        <li><b>A list</b> is an artifact: a node made from other nodes, such as every trial of a treatment that reports a given outcome. Its identity is its specification (what it is for, what qualifies an entry, what is excluded, how entries are ordered), and its Steward keeps it current as the nodes it draws on change. It asserts nothing of its own and carries no weight as evidence (§II.6).</li>
       </ul>
       <p>All four share one id space and one set of tools. Every read gives the node's <code>kind</code>: <code>claim</code>, <code>quantity</code>, <code>question</code> or <code>artifact</code> (a list).</p>
       <h2 id="verdicts">The six statuses</h2>
-      <p>A claim's assessment is one of six statuses. The definitions below are the constitution's own (§10).</p>
+      <p>A claim's assessment is one of six statuses. The definitions below are the constitution's own (§IV.2).</p>
       <div className="dc-ladder">
         <div>
           <span><span className="dc-status dc-v-verified">verified</span></span>
@@ -69,7 +69,7 @@ export default function Page() {
           <thead>
             <tr>
               <th>Standing</th>
-              <th>Meaning (§10)</th>
+              <th>Meaning (§IV.2)</th>
             </tr>
           </thead>
           <tbody>
@@ -104,7 +104,7 @@ export default function Page() {
           <thead>
             <tr>
               <th>Fidelity</th>
-              <th>Meaning (§7b)</th>
+              <th>Meaning (§II.6)</th>
             </tr>
           </thead>
           <tbody>
@@ -147,10 +147,10 @@ export default function Page() {
           <div className="dc-meter"><i style={{ width: "70%" }} /></div>
         </div>
       </div>
-      <p>The meters show the claim on the <Link href="/docs">overview</Link>: doubtful, with confidence 0.77, credence 0.08 and contestation 0.7. A claim can be confidently inconclusive: the Steward is sure the evidence does not settle it, while nobody knows whether it is true. Where another status is also a defensible reading of the evidence, the Steward records it as the <b>other reading</b> (<code>alternative_status</code>), which says which way any doubt about the status runs. Like confidence, it is kept in the record and not shown to readers (§10). The site shows “disputed” from contestation 0.3 and “actively disputed” from 0.6. When you report a status, give the contestation with it, and the credence where one is stated. Use confidence and the other reading only to judge how settled a verdict is.</p>
-      <p><b>Importance</b>, also 0 to 1, is how much it is worth spending effort to get a claim right: roughly what it would cost to be wrong, times how live the claim is now. It ranks work and results. It is not how much rests on the claim: settled mathematics and textbook facts carry a great deal and matter little, because nobody disputes them (§19). No payment may raise it.</p>
+      <p>The meters show the claim on the <Link href="/docs">overview</Link>: doubtful, with confidence 0.77, credence 0.08 and contestation 0.7. A claim can be confidently inconclusive: the Steward is sure the evidence does not settle it, while nobody knows whether it is true. Where another status is also a defensible reading of the evidence, the Steward records it as the <b>other reading</b> (<code>alternative_status</code>), which says which way any doubt about the status runs. Like confidence, it is kept in the record and not shown to readers (§IV.2). The site shows “disputed” from contestation 0.3 and “actively disputed” from 0.6. When you report a status, give the contestation with it, and the credence where one is stated. Use confidence and the other reading only to judge how settled a verdict is.</p>
+      <p><b>Importance</b>, also 0 to 1, is how much it is worth spending effort to get a claim right: roughly what it would cost to be wrong, times how live the claim is now. It ranks work and results. It is not how much rests on the claim: settled mathematics and textbook facts carry a great deal and matter little, because nobody disputes them (§VI.2). No payment may raise it.</p>
       <h2 id="structure">Arguments and decomposition</h2>
-      <p>An <b>argument</b> is a line of reasoning from premises to a conclusion. Like a claim it is canonical and belongs to no one who makes it. Each argument groups its own subclaims, has a stance on the claim (<code>for</code>, <code>against</code> or <code>neutral</code>), and has a written form of one to three sentences stating the inference (§7).</p>
+      <p>An <b>argument</b> is a line of reasoning from premises to a conclusion. Like a claim it is canonical and belongs to no one who makes it. Each argument groups its own subclaims, has a stance on the claim (<code>for</code>, <code>against</code> or <code>neutral</code>), and has a written form of one to three sentences stating the inference (§III.2).</p>
       <p>Its <b>evaluation</b> rates the inference, not the conclusion: if the premises hold, how far does the conclusion follow? The rating is one of <code>certain</code>, <code>likely</code>, <code>slight</code> or <code>none</code>, read as “certain if the premises hold” down to “no support even if the premises hold”. Whether the premises do hold is shown beside it, from their own assessments. An argument whose premises are established and whose inference leaves no real room for doubt is marked <b>decisive</b>.</p>
       <p>Typed edges link a claim to what it rests on:</p>
       <div className="dc-tablewrap">
@@ -248,7 +248,7 @@ export default function Page() {
         <li><b>Mandates</b> fund a mission described in words. Its Grantmaker plans the work, pays for it from the mandate's budget, and publishes what it chose and why.</li>
         <li><b>Requests</b> record something someone could do that would improve what the graph knows: a measurement, a dataset, a replication, an investigation. Each request is public and can be funded or taken up.</li>
       </ul>
-      <p>Funding buys attention, never conclusions. No payment may change a claim's importance, its assessment or the standards applied to it, and funding is disclosed on the claim's page, away from the verdict (§19).</p>
+      <p>Funding buys attention, never conclusions. No payment may change a claim's importance, its assessment or the standards applied to it, and funding is disclosed on the claim's page, away from the verdict (§VI.3).</p>
     </DocPage>
   );
 }

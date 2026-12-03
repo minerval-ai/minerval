@@ -93,7 +93,7 @@ shows *live disagreement*, on any of three grounds:
 
 This is #289's "performed settling": a verdict that declares a winner while
 the cruxes it depends on remain unsettled. The mechanical detector for what
-constitution §1 warns against — an admin imposing false resolution.
+constitution §I.1 warns against — an admin imposing false resolution.
 
 **Is not:** a finding. The assessment may already weigh and dismiss the
 dissent (a fringe denial, an accepted challenge that turned out minor, a
@@ -164,7 +164,7 @@ carries only one side: every instance on one stance (at least 2 of them,
 counting only `affirms` and `denies`; posing and mentioning instances take
 no side), or every named argument on one stance (`for` / `against`). The assessment
 says the question is open; nobody sitting in the other chair is on record.
-#289's coverage / omission probe, speaking to §18 (representing disagreement
+#289's coverage / omission probe, speaking to §V.4 (representing disagreement
 fairly).
 
 **Is not:** proof that a side is missing from the world. The other side may

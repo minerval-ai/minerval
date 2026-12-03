@@ -271,6 +271,7 @@ export function syncFrontendContent(contentDir: string): {
 
   // ---- verbatim docs ------------------------------------------------------
   copyFileSync(resolve(root, "admin_constitution.md"), resolve(contentDir, "constitution.md"));
+  copyFileSync(resolve(root, "constitution-concordance.json"), resolve(contentDir, "constitution-concordance.json"));
   copyFileSync(resolve(root, "docs/architecture.md"), resolve(contentDir, "architecture.md"));
   copyFileSync(resolve(root, "docs/policies.md"), resolve(contentDir, "policies.md"));
   copyFileSync(resolve(root, "docs/rewards-policy.md"), resolve(contentDir, "rewards-policy.md"));
@@ -543,7 +544,7 @@ export function syncEvalsContent(contentDir: string): {
   }
 
   // The canonical-form golden suite (S1 addendum): the fixture, the judge's
-  // prompt with placeholders, the §3 standard it pins, and its schema.
+  // prompt with placeholders, the §II.3 standard it pins, and its schema.
   copyFileSync(join(corpusDir, "golden", "canonical-forms.json"), resolve(evalsDir, "canonical-forms.json"));
   writeFileSync(
     resolve(evalsDir, "canonical-judge.json"),

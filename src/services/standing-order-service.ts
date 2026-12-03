@@ -166,7 +166,7 @@ interface StandingOrderInput {
   tier: CommissionTier | null;
   /** The item's budget_owls, when it names one; else the row's estimate. */
   budgetMicroUsd?: number | null;
-  /** What the Steward reads. Never the mandate or its reasons (§19). */
+  /** What the Steward reads. Never the mandate or its reasons (§VI.3). */
   brief: string;
   /** The look this order is part of, when it is one of several. */
   queue?: OrderQueue;

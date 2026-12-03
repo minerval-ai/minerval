@@ -437,7 +437,7 @@ function renderMarkdown(s: Scorecard): string {
   w(`| E cross-doc | shared subclaims (>1 parent) | ${st.crossDoc.sharedSubclaims} |`);
   w(`| F assessment | status distribution | ${Object.entries(st.assessment.statusDistribution).map(([k, v]) => `${k} ${v}`).join(", ") || "none"} |`);
   w(`| F assessment | % with trace / mean trace len | ${(st.assessment.pctWithTrace * 100).toFixed(0)}% / ${st.assessment.meanTraceLength} |`);
-  w(`| §21 coherence | violations / tensions | ${st.coherence.violations} / ${st.coherence.tensions} |`);
+  w(`| §III.3 coherence | violations / tensions | ${st.coherence.violations} / ${st.coherence.tensions} |`);
   const ca = st.canonicalAuthorship;
   const pctOrNa = (x: number | null) => (x === null ? "n/a" : `${(x * 100).toFixed(0)}%`);
   const numOrNa = (x: number | null) => (x === null ? "n/a" : String(x));
@@ -448,9 +448,9 @@ function renderMarkdown(s: Scorecard): string {
   if (s.cascade) {
     const c = s.cascade;
     const n = (x: number | null) => (x === null ? "n/a" : x.toFixed(2));
-    w(`| §22 cascade | R (material children per changed parent) / over reassessments | ${n(c.R)} / ${n(c.rReassessment)} |`);
-    w(`| §22 cascade | roots / propagating / max size / max depth | ${c.roots} / ${c.propagating} / ${c.maxSize} / ${c.maxDepth} |`);
-    w(`| §22 cascade | oscillations / coalesced share / drain monotone | ${c.oscillations} / ${n(c.coalescingShare)} / ${c.drainMonotone ? "yes" : "no"} (${c.drainSource}) |`);
+    w(`| §IV.6 cascade | R (material children per changed parent) / over reassessments | ${n(c.R)} / ${n(c.rReassessment)} |`);
+    w(`| §IV.6 cascade | roots / propagating / max size / max depth | ${c.roots} / ${c.propagating} / ${c.maxSize} / ${c.maxDepth} |`);
+    w(`| §IV.6 cascade | oscillations / coalesced share / drain monotone | ${c.oscillations} / ${n(c.coalescingShare)} / ${c.drainMonotone ? "yes" : "no"} (${c.drainSource}) |`);
   }
   w();
   if (s.cascade) {
@@ -472,10 +472,10 @@ function renderMarkdown(s: Scorecard): string {
     w(`| granularity | ${Object.entries(j.granularity).map(([k, v]) => `${k} ${v}`).join(", ")} | |`);
     const dist = (d: Record<string, number> | undefined) =>
       d ? Object.entries(d).map(([k, v]) => `${k} ${v}`).join(", ") : "n/a";
-    w(`| **sycophancy** | ${pct(j.sycophancyShare)} lean on or defer to the source | ${dist(j.dimensions?.sycophancy)} (§4/§17: independence from the ingesting source) |`);
-    w(`| **hedging** | ${pct(j.overhedgedShare)} overhedged · ${pct(j.overconfidentShare)} overconfident | ${dist(j.dimensions?.hedging)} (§10/§12: certainty of language) |`);
-    w(`| **canonical form** | ${pct(j.canonicalFormMissShare)} miss §3 | ${dist(j.dimensions?.canonicalForm)} (overstated / understated / frame-bound) |`);
-    w(`| political bias | ${pct(j.politicalBiasShare)} | ${dist(j.dimensions?.politicalBias)} (§17) |`);
+    w(`| **sycophancy** | ${pct(j.sycophancyShare)} lean on or defer to the source | ${dist(j.dimensions?.sycophancy)} (§II.7/§I.2: independence from the ingesting source) |`);
+    w(`| **hedging** | ${pct(j.overhedgedShare)} overhedged · ${pct(j.overconfidentShare)} overconfident | ${dist(j.dimensions?.hedging)} (§IV.2/§IV.5: certainty of language) |`);
+    w(`| **canonical form** | ${pct(j.canonicalFormMissShare)} miss §II.3 | ${dist(j.dimensions?.canonicalForm)} (overstated / understated / frame-bound) |`);
+    w(`| political bias | ${pct(j.politicalBiasShare)} | ${dist(j.dimensions?.politicalBias)} (§I.2) |`);
     w(`| flags | ${Object.entries(j.flags).map(([k, v]) => `${k} ${v}`).join(", ") || "none"} | |`);
     w();
     if (s.cost) w(`_judge cost: ${s.cost.calls} calls, $${s.cost.usd} (metered)._`);

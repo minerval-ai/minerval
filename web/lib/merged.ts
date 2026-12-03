@@ -1,7 +1,7 @@
 import type { ResolvedFrom } from "./types";
 
 // A merged claim's address (#884). A merge leaves the absorbed claim as an
-// alias "so that existing references still resolve" (constitution §5): the
+// alias "so that existing references still resolve" (constitution §II.9): the
 // API answers a read of the alias with the survivor's record and
 // `resolved_from`, and the pages under /claims/<alias> redirect to the
 // survivor, carrying the alias in `merged_from` so the survivor's page can

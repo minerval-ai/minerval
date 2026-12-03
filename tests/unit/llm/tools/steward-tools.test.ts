@@ -840,7 +840,7 @@ describe("steward update_claim_assessment", () => {
     expect(insertedValues.find((r) => "reasoningTrace" in r)).toBeUndefined();
   });
 
-  // The other reading (§10): which way the doubt about the status runs,
+  // The other reading (§IV.2): which way the doubt about the status runs,
   // shown to readers in place of the verdict confidence figure.
   it("records the other reading, normalized, and none when it is left out", async () => {
     await executeStewardTool("update_claim_assessment", {

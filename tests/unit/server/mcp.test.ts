@@ -1436,7 +1436,7 @@ describe("MCP tools", () => {
   });
 });
 
-describe("MCP tools on quantities and questions (§7a)", () => {
+describe("MCP tools on quantities and questions (§II.5)", () => {
   const QUANTITY_ID = "44444444-4444-4444-8444-444444444444";
   const QUESTION_ID = "55555555-5555-4555-8555-555555555555";
   const QUANTITY_ROW = {

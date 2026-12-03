@@ -144,7 +144,7 @@ export type ActionKind =
   // (curation-service.requestCuration) and run once some mandate values and
   // funds it. Maintenance is chosen, never induced: nothing bills a
   // Curator run to whoever happened to be nearby. A request the Curator
-  // keeps (Part VIII) has a row of its own, group `curate:request:<id>`,
+  // keeps (Part VII) has a row of its own, group `curate:request:<id>`,
   // claim_id null and target_ref the request, opened when work on it comes
   // back: a request on several nodes or on none has no anchor claim (#722).
   | "curate"
@@ -154,7 +154,7 @@ export type ActionKind =
   // for a prize audit, from the bounty's prize-review reserve. A mandate never
   // values or funds an audit whose subject it is (audit_runs.subject_grant_id).
   | "audit"
-  // Take up one request (Part VIII): a Researcher run on the request as
+  // Take up one request (Part VII): a Researcher run on the request as
   // filed, its outcome recorded as work for the keeper to judge. Group
   // `request:<request_id>`, target_ref the request id, one open variant at
   // a time: `scope` (a cheap pass that returns a quote) while the request
@@ -467,7 +467,7 @@ export async function ensureAuditAction(input: {
 }
 
 /**
- * Open the request's row for its next piece of work (Part VIII): the
+ * Open the request's row for its next piece of work (Part VII): the
  * `full` row at its budget when it has one, else the `scope` row, whose
  * pass returns the quote that becomes the budget. Called when a request is
  * filed, when its budget is set or revised, and when a scoping pass
@@ -2231,7 +2231,7 @@ async function materializePlanItem(
         budgetMicroUsd,
         // The kind of pass and nothing else: a Steward serves the graph, so
         // neither which mandate paid nor the Grantmaker's reasons reach it.
-        // What a mandate's agents find goes in as a contribution (§19).
+        // What a mandate's agents find goes in as a contribution (§VI.3).
         brief:
           `A funded mandate scheduled a ${kind} pass on this claim.` +
           (kind === "deepen" ? " Its deferred subclaims were released into the queue." : ""),
@@ -2552,7 +2552,7 @@ async function fileProposal(
   index: number,
   item: MaterializablePlanItem
 ): Promise<{ contributionId: string } | { problem: string }> {
-  // An artifact is proposed with its own intake type (§7b); every other
+  // An artifact is proposed with its own intake type (§II.6); every other
   // kind with the type for that kind.
   const isArtifact = item.kind === "artifact";
   const type = isArtifact ? "propose_artifact" : PROPOSAL_TYPE_FOR_KIND[item.kind as TextNodeKind];
@@ -2575,7 +2575,7 @@ async function fileProposal(
     );
     let contributionId = prior?.id;
     if (!contributionId) {
-      // The Grantmaker's own door (§19): the same checks, the same escrow
+      // The Grantmaker's own door (§VI.3): the same checks, the same escrow
       // reservation for the review, the same public record.
       const filed = await submitGrantContribution({
         grantId,
@@ -3145,7 +3145,7 @@ export async function completeAction(
   opts: {
     meteredJobId?: string | null;
     /**
-     * What came of the run (§19, #1027): for a Steward pass, what it
+     * What came of the run (§VI.3, #1027): for a Steward pass, what it
      * concluded (llm/agents/pass-outcome.ts). Stored on the row and told in
      * run_settled; left out by kinds that do not report one yet.
      */

@@ -82,7 +82,7 @@ export function SourceHead({
           <Link href={`/sources/${v.id}`}>{v.title}</Link>
         </div>
       ))}
-      {/* A recorded interest (§9) is a fact about the source, so it takes the
+      {/* A recorded interest (§IV.1) is a fact about the source, so it takes the
           plain notice and not the colour of a correction or a retraction. */}
       {interests.map((it, i) => (
         <div key={`interest-${i}`} className={`${s.notice} ${s.plain}`}>

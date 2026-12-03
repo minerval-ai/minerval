@@ -1,5 +1,5 @@
 /**
- * Merging and splitting arguments (§5, §7, #541), against real SQL.
+ * Merging and splitting arguments (§II.9, §III.2, #541), against real SQL.
  *
  *  - merge_arguments moves the absorbed argument's instances and premise
  *    groupings to the survivor, keeps the written form the Curator names,

@@ -40,7 +40,7 @@ vi.mock("../../../../src/db/client.js", () => {
   };
 });
 
-// A question parent's edge is the one the question tools write (§7a).
+// A question parent's edge is the one the question tools write (§II.5).
 vi.mock("../../../../src/services/question-service.js", () => ({
   addAnswer: vi.fn(async () => ({ id: EDGE_ID })),
   addSubquestion: vi.fn(async () => ({ id: EDGE_ID })),
@@ -241,7 +241,7 @@ describe("steward propose_parent_edge", () => {
   });
 });
 
-describe("steward add_parent_claim: parents of every kind (§2, §7a)", () => {
+describe("steward add_parent_claim: parents of every kind (§II.1, §II.5)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     insertedValues.length = 0;

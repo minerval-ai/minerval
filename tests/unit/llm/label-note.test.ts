@@ -29,7 +29,7 @@ const INTERNAL_STEWARD =
   "A node can carry a judgment at each label, each made by a run at that label from what that label reads. This run records the one at `internal`.\n\n" +
   "Yours does not replace the judgments you read at `public`: readers at those labels go on reading them, and each is reassessed on its own inputs. A node that carries another label keeps its wording, which is its own Steward's. What you add to it (an argument, a subclaim, a source) is recorded at `internal`, and so is what you hold differently for readers at `internal`: on a row at a label below, set_claim_importance records your importance for the node, and remove_subclaim_edge, set_edge_relation and retire_argument set the edge or argument aside, at `internal` only.\n\n" +
   "On a node that carries another label you record your own judgment at `internal`, or you may leave the judgment you read standing (leave_judgment_standing). Leaving it standing is a complete outcome: readers at `internal` go on reading that judgment, and the node's page shows them that it was examined at `internal`, when, and your reasons.\n\n" +
-  "Where you read a judgment at another label, read its reasoning as you would a colleague's. Yours is your own assessment of everything you read, and owes the other coherence, not deference (§21). The Steward at the other label does not read what is written at `internal`, so a point against its judgment or its structure is recorded as a request (file_request), which the people who direct this graph can act on.\n\n" +
+  "Where you read a judgment at another label, read its reasoning as you would a colleague's. Yours is your own assessment of everything you read, and owes the other coherence, not deference (§III.3). The Steward at the other label does not read what is written at `internal`, so a point against its judgment or its structure is recorded as a request (file_request), which the people who direct this graph can act on.\n\n" +
   "Your judgment records the judgment it was made beside at each label `internal` reads. When one of those is replaced, readers at `internal` are shown that, and a reassessment at `internal` is opened, which runs when it is funded. Whether the change matters is your judgment then. The same is done when a judgment you left standing is replaced.\n\n" +
   "get_claim lists the judgments you can read under `versions`, each with its label, and marks which are in force for this run: one is in force unless another you can read was made at a label that reads its label. A read that gives a single judgment gives the one in force, or the most recent where two labels that do not read each other each have one.\n\n" +
   "## Releasing a page to readers who do not read its label\n\n" +
@@ -58,7 +58,7 @@ describe("labelNote", () => {
     expect(note).not.toContain("attached");
     expect(note).not.toMatch(/only when|only where/);
     // It is the run's own assessment of everything it reads, and says which part of a difference its label's material makes.
-    expect(note).toContain("Yours is your own assessment of everything you read, and owes the other coherence, not deference (§21).");
+    expect(note).toContain("Yours is your own assessment of everything you read, and owes the other coherence, not deference (§III.3).");
     expect(note).not.toContain("not a version of your own");
     // The reason it may not change another label's rows is the one that matters: what it read here.
     expect(note).toContain("reaches readers who are not cleared for `internal` only as a page released to them");

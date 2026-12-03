@@ -159,7 +159,7 @@ export async function buildHandoff(
     );
     decisionLines = [
       "Admitted by the Contribution Reviewer. Admission is a hearing, not a " +
-        "verdict (§14): change the page only where the material meets the " +
+        "verdict (§V.2): change the page only where the material meets the " +
         "standard anything else on it meets.",
       `The Reviewer's reasoning: ${review?.reasoning ?? "(none recorded)"}`,
     ];
@@ -207,7 +207,7 @@ export async function buildHandoff(
  * What the Steward is told when the contribution is about one of its
  * node's arguments (#541), and what an accepted propose_argument asks of
  * it beyond adding the argument. Instances are the Steward's to record;
- * merges and splits of arguments are the Curator's (§5).
+ * merges and splits of arguments are the Curator's (§II.9).
  */
 function argumentLines(c: HandoffRow): string[] {
   const named = (id: string, name: string | null) => `argument ${id}${name ? ` ("${name}")` : ""}`;
@@ -217,21 +217,21 @@ function argumentLines(c: HandoffRow): string[] {
       return [
         `About ${about}: a source said to make, attack or mention it. If you read the source and it does, ` +
           `record it with record_argument_instance, with how well the passage states the argument. If it rests ` +
-          `on a different premise it makes a different argument (§7). An instance is provenance: it does not ` +
+          `on a different premise it makes a different argument (§III.2). An instance is provenance: it does not ` +
           `change the argument's written form or rating.`,
       ];
     }
     if (c.contribution_type === "propose_merge" && c.merge_target_argument_id) {
       return [
         `Proposed merge of ${about} with ${named(c.merge_target_argument_id, c.merge_target_argument_name)}, as ` +
-          `one inference to the same conclusion. Merging arguments is the Curator's (§5): if the case has ` +
+          `one inference to the same conclusion. Merging arguments is the Curator's (§II.9): if the case has ` +
           `merit, take it there with escalate_to_curator, naming both arguments.`,
       ];
     }
     if (c.contribution_type === "propose_split") {
       return [
         `Proposed split of ${about}, as several lines of reasoning. Splitting an argument is the Curator's ` +
-          `(§5): if the case has merit, take it there with escalate_to_curator, naming the argument and the ` +
+          `(§II.9): if the case has merit, take it there with escalate_to_curator, naming the argument and the ` +
           `lines the contribution distinguishes.`,
       ];
     }
@@ -240,7 +240,7 @@ function argumentLines(c: HandoffRow): string[] {
   if (c.contribution_type === "propose_argument") {
     return [
       "If you add this argument and a source in the evidence makes it, record that source on the argument " +
-        "with record_argument_instance. Whether the argument belongs on the page is §7's test, not the " +
+        "with record_argument_instance. Whether the argument belongs on the page is §III.2's test, not the " +
         "contributor's or the source's standing.",
     ];
   }

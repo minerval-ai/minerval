@@ -237,14 +237,14 @@ describe("loadConfig mathematics keys (docs/mathematics.md Appendix E)", () => {
   it("ships the design's defaults", async () => {
     const { loadConfig } = await import("../../src/config.js");
     const c = loadConfig();
-    // §5: the checker, off until a URL is set.
+    // §II.9: the checker, off until a URL is set.
     expect(c.leanCheckerUrl).toBe("");
     expect(c.leanCheckerToken).toBe("");
     expect(c.leanCpuHourCostMicroUsd).toBe(200_000);
     expect(c.leanCheckOverheadMicroUsd).toBe(20_000);
     expect(c.formalizationReviewPeriodDays).toBe(14);
     expect(c.formalizationReviewAwardOwls).toBe(100);
-    // §7: the solver, on the frontier tier, off by default.
+    // §III.2: the solver, on the frontier tier, off by default.
     expect(c.solverModel).toBe(MODELS.frontier);
     expect(c.solverEnabled).toBe(false);
     expect(c.solverDailyCapOwls).toBe(400);

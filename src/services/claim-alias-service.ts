@@ -2,7 +2,7 @@
  * Merged ids resolve to their survivor (#884).
  *
  * A merge leaves the absorbed node "as an alias so that existing references
- * still resolve" (constitution §5). The row was kept and `merged_into`
+ * still resolve" (constitution §II.9). The row was kept and `merged_into`
  * pointed at the survivor, but nothing followed the pointer: a read of an
  * absorbed id returned the dead row (`state: "merged"`, a stale verdict, no
  * instances) with nothing to say where the claim had gone, and a write

@@ -1,6 +1,6 @@
 # Safety cases
 
-A safety case is an artifact (constitution §7b) that argues one conclusion
+A safety case is an artifact (constitution §II.6) that argues one conclusion
 about one system in one deployment, to a stated standard. It is the second
 kind of artifact with a suggested structure, after lists. Its Steward builds
 it from what the graph holds and keeps it current as that changes.
@@ -60,7 +60,7 @@ Under Assurance 2.0 CAE a case is a tree.
 | Element (`element_type`) | Hangs under | In the graph |
 | --- | --- | --- |
 | `claim` | The step it is a premise of, or the defeater its subcase answers. The top claim hangs under nothing and is the conclusion | A claim |
-| `step` | The claim (or side claim) it argues for | An argument (§7), named in `argument_id` where the graph holds one. Its `block` is the case's own reading of it |
+| `step` | The claim (or side claim) it argues for | An argument (§III.2), named in `argument_id` where the graph holds one. Its `block` is the case's own reading of it |
 | `side_claim` | Its step | The premise the inference needs, stated as a proposition about the world |
 | `evidence` | An evidence incorporation step | An evidence claim, with its source as an instance on that claim |
 | `defeater` | The claim, step, side claim or evidence it doubts | An ordinary claim |
@@ -285,6 +285,6 @@ like any other part of a page.
   no copy of another case's structure and no relation between two cases.
 - **Acceptance by a stated view.** Who accepted a residual doubt is the
   Steward's record of what that party said, in words. It is not tied to a
-  stated view (§4) by that party.
+  stated view (§II.7) by that party.
 - **`query_sql`.** The read-only SQL views do not show artifacts, lists or
   cases.

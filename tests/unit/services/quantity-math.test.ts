@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { credenceGap, impliedProbability } from "../../../src/services/quantity-math.js";
 
-// What an estimate implies about a claim on one side of a figure (§21).
+// What an estimate implies about a claim on one side of a figure (§III.3).
 
 describe("impliedProbability", () => {
   const dist = { form: "distribution" as const, quantiles: [{ p: 0.05, v: 10 }, { p: 0.5, v: 30 }, { p: 0.95, v: 100 }] };

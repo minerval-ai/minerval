@@ -11,21 +11,21 @@ import { orderByMention } from "./claim-links";
 // relation vocabulary is enumerated only in the Claim Steward's instructions,
 // so it links there instead.
 export const DEFINED_IN = {
-  claim: "/docs/constitution#2-what-a-claim-is",
-  status: "/docs/constitution#10-explicit-uncertainty",
-  // Dispute is defined beside the statuses (§10), as what they are not.
-  dispute: "/docs/constitution#10-explicit-uncertainty",
-  confidence: "/docs/constitution#10-explicit-uncertainty",
-  claimType: "/docs/constitution#8-uniformity-across-claim-types",
+  claim: "/docs/constitution#ii1-what-a-claim-is",
+  status: "/docs/constitution#iv2-explicit-uncertainty",
+  // Dispute is defined beside the statuses (§IV.2), as what they are not.
+  dispute: "/docs/constitution#iv2-explicit-uncertainty",
+  confidence: "/docs/constitution#iv2-explicit-uncertainty",
+  claimType: "/docs/constitution#ii1-what-a-claim-is",
   relation: "/docs/agents/claim-steward#decomposition",
-  argument: "/docs/constitution#7-arguments",
-  quantity: "/docs/constitution#2-what-a-claim-is",
-  question: "/docs/constitution#7a-questions",
-  list: "/docs/constitution#7b-artifacts",
-  standing: "/docs/constitution#10-explicit-uncertainty",
-  request: "/docs/constitution#instruments",
-  importance: "/docs/constitution#claim-importance-and-proportional-effort",
-  effect: "/docs/constitution#6-decomposition",
+  argument: "/docs/constitution#iii2-arguments",
+  quantity: "/docs/constitution#ii4-quantities",
+  question: "/docs/constitution#ii5-questions",
+  list: "/docs/constitution#ii6-artifacts",
+  standing: "/docs/constitution#iv2-explicit-uncertainty",
+  request: "/docs/constitution#vii3-instruments",
+  importance: "/docs/constitution#vi2-claim-importance-and-proportional-effort",
+  effect: "/docs/constitution#iii1-decomposition",
   // The prize vocabulary is defined by the official rules, not the
   // constitution (docs/mathematics.md §8.10).
   prize: "/prizes/rules",
@@ -39,7 +39,7 @@ export const RULES_SOURCE = "prize rules";
 // terms show this label next to the link so the reader knows where they land.
 export const STEWARD_SOURCE = "steward instructions";
 
-// Status metadata. Definitions follow the Admin Constitution §10 so the UI
+// Status metadata. Definitions follow the Admin Constitution §IV.2 so the UI
 // teaches the same vocabulary the agents reason in. The statuses form an
 // evidential ladder (#524): verified and supported for the claim, inconclusive
 // between, doubtful and contradicted against, unknown for "couldn't assess".
@@ -184,7 +184,7 @@ export function isAssumesRelation(rel: string | null | undefined): boolean {
   return rel === "assumes" || rel === "presupposes";
 }
 
-// Claim types (constitution §2 and §8: the system treats all of these
+// Claim types (constitution §II.1 and §II.1: the system treats all of these
 // uniformly). The two empirical variants are the pipeline's split of the
 // constitution's "factual" family: checkable directly, or only by inference.
 export const CLAIM_TYPE: Record<ClaimType, { label: string; gloss: string }> = {
@@ -229,7 +229,7 @@ export function claimTypeMeta(t: unknown): { label: string; gloss: string } | nu
 }
 
 // The default decomposition (#204): the subclaims a claim rests on directly that
-// are not (yet) gathered into a named line of reasoning (constitution §7, "a
+// are not (yet) gathered into a named line of reasoning (constitution §III.2, "a
 // simple claim with one natural line of support ... no explicit grouping is
 // needed"). Naming it stops the argument-less skeleton from reading as a
 // mysterious unnamed argument, in both the centre tree and the left compass.
@@ -243,7 +243,7 @@ export const STANCE_LABEL: Record<Stance, string> = {
 };
 
 // What an argument's stance says about its bearing on the claim it hangs from
-// (constitution §7).
+// (constitution §III.2).
 export const STANCE_GLOSS: Record<Stance, string> = {
   for: "This argument, if it holds, bears in favour of the claim.",
   against: "This argument, if it holds, weighs against the claim.",
@@ -291,7 +291,7 @@ export function argumentVerdictMeta(v: unknown) {
   return isArgumentVerdict(v) ? ARGUMENT_VERDICT[v] : null;
 }
 
-// The Steward's decisive mark (§7): the argument, taken alone and with its
+// The Steward's decisive mark (§III.2): the argument, taken alone and with its
 // premises as they are now assessed, settles its conclusion. The one label on
 // an argument that speaks to whether the conclusion is true.
 export const DECISIVE = {
@@ -356,7 +356,7 @@ export function confidenceLabel(c: number): string {
 }
 
 // Credence is the one number an assessment shows; every surface that shows
-// it must say what it is. Verdict confidence and the other reading (§10) are
+// it must say what it is. Verdict confidence and the other reading (§IV.2) are
 // kept in the record and the API, not shown to readers.
 export const CREDENCE_GLOSS =
   "Credence, from 0 to 1: the Steward's probability that the claim, as stated, is true. Stated only where a single number is an honest summary; normative and evaluative claims usually carry none.";
@@ -713,7 +713,7 @@ export interface ArgumentGroup {
   // The Steward's decisive mark (#540); false or null when not marked.
   decisive: boolean;
   evaluation: string | null;
-  // On a quantity (§7): what the argument shows about the value, in place of
+  // On a quantity (§III.2): what the argument shows about the value, in place of
   // a for/against stance.
   shows: ValueShown | null;
   // The checker record when the argument is machine-checked (mathematics);
@@ -771,7 +771,7 @@ export function groupByArgument(scored: ScoredNode[]): ArgumentGroup[] {
   return groups;
 }
 
-// How well answered a question is (constitution §7a, §10). Its own visual
+// How well answered a question is (constitution §II.5, §IV.2). Its own visual
 // family, round and in ink, so it is never read as a claim's verdict: a
 // question is answered, not affirmed or denied.
 export const QUESTION_STANDING: Record<QuestionStanding, { label: string; glyph: string; def: string }> = {
@@ -801,7 +801,7 @@ export function isStanding(s: unknown): s is QuestionStanding {
   return typeof s === "string" && s in QUESTION_STANDING;
 }
 
-// A list's fidelity (constitution §7b): whether it faithfully represents
+// A list's fidelity (constitution §II.6): whether it faithfully represents
 // what it draws on under its stated criteria. Never "verified": the judgment
 // is of the list, not of its entries, whose own verdicts show beside them.
 export const LIST_FIDELITY: Record<ListFidelity, { label: string; glyph: string; def: string }> = {
@@ -827,7 +827,7 @@ export function isFidelity(s: unknown): s is ListFidelity {
   return typeof s === "string" && s in LIST_FIDELITY;
 }
 
-// A safety case's fidelity (constitution §7b): the same four words every
+// A safety case's fidelity (constitution §II.6): the same four words every
 // artifact carries, said of a case. It is how far the case can be relied on
 // as a piece of work, and is neither the case's verdict nor the assessment of
 // its conclusion.
@@ -857,7 +857,7 @@ export const CASE_FRAMEWORK: Record<string, string> = {
   none: "No named framework",
 };
 
-// A request's life and what came back from work on it (Part VIII, Requests;
+// A request's life and what came back from work on it (Part VII, Requests;
 // the Researcher role). Every outcome is a complete one.
 export const REQUEST_STATE: Record<RequestState, { label: string; def: string }> = {
   open:        { label: "Open",        def: "Open to anyone who can do what it asks." },
@@ -878,7 +878,7 @@ export const REQUEST_OUTCOME: Record<RequestOutcome, { label: string; def: strin
   revise:        { label: "revise the request", def: "The work recommends asking for something different, and says what." },
 };
 
-// The mark for an argument about a quantity (§7), by what it shows about the
+// The mark for an argument about a quantity (§III.2), by what it shows about the
 // value: = a figure, ≈ about a figure, ↔ a range, > < ≥ ≤ a side of a
 // figure, and ? for an argument that bears on whether the value can be pinned
 // down at all, which has no place on the axis.

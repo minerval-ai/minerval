@@ -112,11 +112,11 @@ describe("caller skills", () => {
   it("cites only constitution sections that exist", () => {
     const constitution = readFileSync(join(root, "admin_constitution.md"), "utf-8");
     const sections = new Set(
-      [...constitution.matchAll(/^###\s+(\d+a?)\./gm)].map((m) => m[1]!)
+      [...constitution.matchAll(/^###\s+([IVX]+\.\d+) /gm)].map((m) => m[1]!)
     );
-    expect(sections.has("7a")).toBe(true);
+    expect(sections.has("II.5")).toBe(true);
     for (const s of listCallerSkills().filter((x) => x.name !== "administrator-skills")) {
-      for (const m of s.text.matchAll(/§(\d+a?)/g)) {
+      for (const m of s.text.matchAll(/§([IVX]+\.\d+)/g)) {
         expect(sections.has(m[1]!), `${s.name} cites §${m[1]}, not in the constitution`).toBe(
           true
         );

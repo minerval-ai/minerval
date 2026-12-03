@@ -1,5 +1,5 @@
 /**
- * The tools of a list's Steward (constitution §7b, #845): keep the
+ * The tools of a list's Steward (constitution §II.6, #845): keep the
  * specification clear, put nodes on the list and take them off, and judge
  * the list's fidelity. Each acts on the run's own node and takes no node id
  * for the list, so a Steward cannot write to another node's list (Part
@@ -58,7 +58,7 @@ export function getListToolDefinitions(): Tool[] {
     {
       name: "restate_list_spec",
       description:
-        "Write this list's specification out in its parts, or restate it in clearer words, keeping its criteria (§7b). " +
+        "Write this list's specification out in its parts, or restate it in clearer words, keeping its criteria (§II.6). " +
         "A list proposed without its parts has its words alone: write the purpose and criteria those words commit to, " +
         "no more. The specification is the list's identity: if the criteria themselves should change, that is " +
         "another list; say so with escalate_to_curator rather than change them here.",
@@ -109,7 +109,7 @@ export function getListToolDefinitions(): Tool[] {
     {
       name: LIST_ASSESSMENT_TOOL,
       description:
-        "Record this list's judgment: how far it can be relied on under its specification (§7b). " +
+        "Record this list's judgment: how far it can be relied on under its specification (§II.6). " +
         "fidelity is one of: faithful (every entry meets the criteria and is presented accurately, " +
         "every node the graph holds that meets them is on it or accounted for in left_out, and the " +
         "order and notes present the entries fairly); incomplete (qualifying entries are known to be " +

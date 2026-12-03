@@ -7,20 +7,20 @@ import { KIND_CLAIMS, KIND_INDEX } from "./fixtures-kinds";
 
 // Fixture data for design iteration before the API is wired in. A worked
 // example built to the constitution's structural rules: "inflation was high"
-// canonicalised (§3), decomposing into a verified bedrock fact and an
-// inconclusive definitional threshold (§6), which is exactly why the parent lands on
-// SUPPORTED rather than VERIFIED (§10). The fixtures double as the sample
+// canonicalised (§II.3), decomposing into a verified bedrock fact and an
+// inconclusive definitional threshold (§III.1), which is exactly why the parent lands on
+// SUPPORTED rather than VERIFIED (§IV.2). The fixtures double as the sample
 // claim linked from empty states, so every field models current spec: the
-// arithmetic step lives in the argument's prose rather than as a node (§6),
+// arithmetic step lives in the argument's prose rather than as a node (§III.1),
 // the argument carries its written form (#129) and the steward's evaluation
-// (#173), credence is omitted where it would be false precision (§10), and
+// (#173), credence is omitted where it would be false precision (§IV.2), and
 // the contribution record and the events timeline tell one coherent story.
 
 // The "Direct measurement" argument's written form (issue #129): brief prose
 // stating how its attached subclaims combine, each referenced inline so
 // renderers link them. One string, threaded onto each of the argument's edges
 // (as the tree API does) and into the argument record itself. The comparison
-// of the two figures is a derivation step, not a claim (§6), so it lives here
+// of the two figures is a derivation step, not a claim (§III.1), so it lives here
 // in the prose.
 export const ARG_DIRECT_WRITTEN =
   "Because [[claim:bls-cpi|the BLS measured 6.5% CPI growth for 2022]] and " +
@@ -42,7 +42,7 @@ const FLAGSHIP: ClaimDetail = {
     claim_type: "empirical_derived",
     state: "active",
     decomposition_status: "complete",
-    // §19: real consequence within a domain and actively argued, but the only
+    // §VI.2: real consequence within a domain and actively argued, but the only
     // live question is definitional — a major claim, not a central one.
     importance: 0.6,
     // Dispute, shown beside the verdict (#524): the definitional question is
@@ -70,7 +70,7 @@ const FLAGSHIP: ClaimDetail = {
     // Kept in the record, not shown on the page.
     confidence: 0.78,
     // No credence: the claim's one open question is definitional, and a single
-    // probability would be false precision (§10). The omission is information.
+    // probability would be false precision (§IV.2). The omission is information.
     claim_credence: null,
     // Assessment prose carries the same inline conventions as written forms
     // (issue #203): [[claim:<id>]] references link to subclaims, bare source
@@ -96,7 +96,7 @@ const FLAGSHIP: ClaimDetail = {
     total_assessments: 3,
     status_transitions: 2,
   },
-  // A single natural line of support needs no named argument (§7, #204), but
+  // A single natural line of support needs no named argument (§III.2, #204), but
   // naming one is permitted, and the fixture does so deliberately: it is the
   // only offline data exercising the written-form (#129) and evaluation
   // (#173) surfaces. The threshold claim's children below stay ungrouped, so
@@ -211,7 +211,7 @@ const FLAGSHIP: ClaimDetail = {
         reasoning:
           "The challenge engages the decomposition directly: the threshold subclaim is already assessed as inconclusive, and a status of Verified says the evidence, examined directly, establishes the claim. Where the conclusion turns on an unsettled definitional choice, Supported states the position honestly. Accepted; the claim's steward will revisit the assessment with the definitional dependence weighed explicitly.",
         confidence: 0.86,
-        policy_citations: ["EU", "§10 (explicit uncertainty)"],
+        policy_citations: ["EU", "§IV.2 (explicit uncertainty)"],
         reviewed_at: "2026-03-17T09:05:00Z",
         reviewed_by: "contribution_reviewer",
       },
@@ -235,7 +235,7 @@ const FLAGSHIP: ClaimDetail = {
         reasoning:
           "The challenge disputes CPI methodology, not the reported figure. The claim references the index as published; the shelter-lag critique belongs on a separate methodological claim rather than undermining this one. No cited source disputes that the BLS reported 6.5%.",
         confidence: 0.84,
-        policy_citations: ["CI", "§2 (what a claim is)"],
+        policy_citations: ["CI", "§II.1 (what a claim is)"],
         reviewed_at: "2025-08-14T20:15:00Z",
         reviewed_by: "contribution_reviewer",
       },
@@ -366,7 +366,7 @@ const FLAGSHIP: ClaimDetail = {
         // Edge confidence is confidence in the relationship, not in the
         // subclaim: the definitional dependence itself is clear-cut.
         confidence: 0.9,
-        // Confidently inconclusive (§10): the steward is near-certain the
+        // Confidently inconclusive (§IV.2): the steward is near-certain the
         // evidence on usage does not settle the definition. No credence on a
         // definition.
         assessment_status: "inconclusive", assessment_confidence: 0.8,
@@ -397,7 +397,7 @@ const FLAGSHIP: ClaimDetail = {
             confidence: 0.85,
             // Inconclusive, not doubtful: credible usage sits on both sides of
             // the question, which is what keeps the parent threshold claim
-            // inconclusive (§21).
+            // inconclusive (§III.3).
             assessment_status: "inconclusive", assessment_confidence: 0.6,
             argument_id: null, argument_name: null, argument_stance: null,
             argument_content: null, argument_verdict: null, argument_evaluation: null,
@@ -448,7 +448,7 @@ const FLAGSHIP_EVENTS: ClaimEventsPage = {
       reasoning:
         "The challenge engages the decomposition directly: the threshold subclaim is already assessed as inconclusive, and a status of Verified says the evidence, examined directly, establishes the claim. Where the conclusion turns on an unsettled definitional choice, Supported states the position honestly. Accepted; the claim's steward will revisit the assessment with the definitional dependence weighed explicitly.",
       confidence: 0.86,
-      policy_citations: ["EU", "§10 (explicit uncertainty)"],
+      policy_citations: ["EU", "§IV.2 (explicit uncertainty)"],
       suspected_bad_faith: false,
     },
     {
@@ -510,7 +510,7 @@ const FLAGSHIP_EVENTS: ClaimEventsPage = {
       reasoning:
         "The challenge disputes CPI methodology, not the reported figure. The claim references the index as published; the shelter-lag critique belongs on a separate methodological claim rather than undermining this one. No cited source disputes that the BLS reported 6.5%.",
       confidence: 0.84,
-      policy_citations: ["CI", "§2 (what a claim is)"],
+      policy_citations: ["CI", "§II.1 (what a claim is)"],
       suspected_bad_faith: false,
     },
     {
@@ -578,7 +578,7 @@ const FLAGSHIP_EVENTS: ClaimEventsPage = {
   ],
 };
 
-// Importance values follow §19's cross-domain anchors: the minimum-wage
+// Importance values follow §VI.2's cross-domain anchors: the minimum-wage
 // employment claim is the constitution's own "major" (≈0.6) example, and the
 // settled, uncontested age of the universe scores low even though much
 // depends on it.
@@ -1062,7 +1062,7 @@ const BERTRAND: ClaimDetail = {
     claim_type: "mathematical",
     state: "active",
     decomposition_status: "complete",
-    // Settled (§19): uncontested, so low even though much depends on it.
+    // Settled (§VI.2): uncontested, so low even though much depends on it.
     importance: 0.12,
     steward_state: "done",
     domains: ["mathematics", "number theory"],
@@ -1271,7 +1271,7 @@ const CLAIMS: Record<string, ClaimDetail> = {
   [LEGENDRE.claim.id]: LEGENDRE,
   [BERTRAND.claim.id]: BERTRAND,
   // A quantity, a claim about where its value lies, and a question
-  // (constitution §2, §7a).
+  // (constitution §II.1, §II.5).
   ...Object.fromEntries(KIND_CLAIMS.map((c) => [c.claim.id, c])),
 };
 

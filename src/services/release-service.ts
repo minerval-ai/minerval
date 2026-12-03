@@ -145,7 +145,7 @@ const JUDGMENT_TABLES: Record<string, { table: string; kind: "assessment" | "qua
   claim: { table: "assessments", kind: "assessment" },
   quantity: { table: "quantity_estimates", kind: "quantity_estimate" },
   question: { table: "question_assessments", kind: "question_assessment" },
-  // An artifact's page (§7b): a list, or a safety case with its structure (#1211).
+  // An artifact's page (§II.6): a list, or a safety case with its structure (#1211).
   artifact: { table: "artifact_assessments", kind: "artifact_assessment" },
 };
 const judgmentOf = (nodeKind: string) => JUDGMENT_TABLES[nodeKind] ?? JUDGMENT_TABLES.claim!;
@@ -756,7 +756,7 @@ async function readPage(
   for (const p of paragraphsOf(version.summary as string | null)) whole("summary", p);
   for (const p of paragraphsOf((version.reasoning_trace ?? version.work) as string | null)) whole("reasoning", p);
   for (const p of paragraphsOf(version.incomplete as string | null)) whole("gap", p);
-  // An artifact (§7b): what its Steward knows is missing. A safety case's second judgment (#1211): what its
+  // An artifact (§II.6): what its Steward knows is missing. A safety case's second judgment (#1211): what its
   // verdict rests on is part of the summary a reader is given, and what would change it is what remains open.
   if (judgmentKind === "artifact_assessment") {
     for (const p of paragraphsOf(version.verdict_basis as string | null)) whole("summary", p);

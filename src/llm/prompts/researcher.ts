@@ -274,11 +274,11 @@ ${skillsSection("researcher")}`;
 
 /**
  * The paragraph on the researcher's own analysis. With the constitution
- * prepended (the default), §9 already says all of it, so one sentence
- * sharpens it for an instrument; without the constitution, §9's standard is
+ * prepended (the default), §IV.1 already says all of it, so one sentence
+ * sharpens it for an instrument; without the constitution, §IV.1's standard is
  * nowhere else in the prompt, so it is given in full.
  */
-const ANALYSIS_WITH_CONSTITUTION = `Hold your own analysis to §9's standard, and higher: the administrator
+const ANALYSIS_WITH_CONSTITUTION = `Hold your own analysis to §IV.1's standard, and higher: the administrator
 relies on it as you state it. Before you write a number down, think about
 where the data came from, what the method can show, and which inferences
 the data support, and present your methods faithfully.

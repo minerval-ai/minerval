@@ -1,5 +1,5 @@
 -- A mandate's research submits contributions against a dollar budget its
--- Grantmaker delegates (Part VIII): the budget on the run, the submitting
+-- Grantmaker delegates (Part VII): the budget on the run, the submitting
 -- run on the contribution, and what each review cost.
 ALTER TABLE "contributions" ADD COLUMN "research_run_id" uuid;--> statement-breakpoint
 ALTER TABLE "contributions" ADD COLUMN "review_cost_micro_usd" bigint;--> statement-breakpoint
