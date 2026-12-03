@@ -275,7 +275,7 @@ describe("the first administrator", () => {
 
     const mine = (await as(admin, { url: "/permissions/mine" })).json();
     expect(mine.member).toBe(true);
-    expect(mine.permissions).toEqual(["direct", "consent", "fund", "read", "read_sources", "administer", "clear_providers"]);
+    expect(mine.permissions).toEqual(["direct", "consent", "fund", "read", "read_sources", "administer", "clear_providers", "support"]);
   });
 
   it("is established once: signing in again grants nothing more", async () => {
@@ -625,6 +625,26 @@ describe("what a permission guards", () => {
       // A deployment's own copy of the list of Minerval's releases (tests/db/product-releases.test.ts).
       "POST /setup/releases/upload": ["administer"],
       "POST /setup/releases/steps": ["administer"],
+      // Supporting accounts (tests/db/support.test.ts, docs/support.md).
+      "GET /support/accounts": ["support"],
+      "GET /support/accounts/:account_id": ["support"],
+      "GET /support/accounts/:account_id/ledger": ["support"],
+      "GET /support/accounts/:account_id/purchases": ["support"],
+      "GET /support/accounts/:account_id/work": ["support"],
+      "GET /support/accounts/:account_id/credentials": ["support"],
+      "GET /support/accounts/:account_id/contributions": ["support"],
+      "GET /support/accounts/:account_id/acts": ["support"],
+      "GET /support/ceilings": ["support"],
+      "POST /support/accounts/:account_id/corrections": ["support"],
+      "POST /support/accounts/:account_id/jobs/:job_id/release": ["support"],
+      "POST /support/accounts/:account_id/orders/:order_id/release": ["support"],
+      "POST /support/accounts/:account_id/purchases/:session_id/fulfil": ["support"],
+      "POST /support/accounts/:account_id/api-keys/:key_id/revoke": ["support"],
+      "POST /support/accounts/:account_id/oauth-grants/:grant_id/revoke": ["support"],
+      "POST /support/accounts/:account_id/hold": ["support"],
+      "POST /support/accounts/:account_id/hold/lift": ["support"],
+      "GET /support/help-requests": ["support"],
+      "GET /support/help-requests/:id/shared": ["support"],
     });
     // The routes that any one of several permissions opens: the reads of
     // the file sets, for a person who directs, who uploads sets, or an
@@ -917,7 +937,7 @@ describe("an MCP caller and the Assistant", () => {
     const wider = await openAccountTools(app, assistantAuth({ id: reader.id, externalId: reader.externalId }), "t2");
     expect(wider.definitions.map((d) => d.name)).toEqual(expect.arrayContaining(["fund_mandate", "start_grant_conversation", "submit_source"]));
     // Releasing is granted for one party, and this person holds it for none.
-    expect(wider.withheld!.every((w) => w.permission === "administer" || w.permission === "consent")).toBe(true);
+    expect(wider.withheld!.every((w) => ["administer", "consent", "support"].includes(w.permission))).toBe(true);
     await wider.close();
 
     const everything = await openAccountTools(app, assistantAuth({ id: admin.id, externalId: admin.externalId }), "t3");

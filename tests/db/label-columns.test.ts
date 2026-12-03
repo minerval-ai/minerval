@@ -193,6 +193,9 @@ describe("the label column, in the catalog", () => {
       "api_keys",
       // A per-account allowance: a number.
       "assistant_allowances",
+      // The Stripe Checkout Sessions an account started: an id, owls and a price, so support can find a paid one never credited (docs/support.md).
+      "checkout_sessions",
+      // The accounts themselves.
       "contributors",
       // Connected deployments: who a signed request is, what it may do, and the writes it signed (docs/organizations.md).
       "deployment_connect_requests",
@@ -216,6 +219,9 @@ describe("the label column, in the catalog", () => {
       // Hosting tokens for deployments Minerval provisions, kept as hashes (docs/organizations.md, "Hosted by Minerval").
       // A guest's pass on /ask: an account, what it was given, an address hashed with its day (docs/accounts.md, "Guests").
       "guest_passes",
+      // Requests for help and their threads: the account's own, about its account and items of its own (docs/support.md).
+      "help_request_messages",
+      "help_requests",
       "hosted_deployment_tokens",
       // The labels themselves.
       "label_reads",
@@ -269,6 +275,8 @@ describe("the label column, in the catalog", () => {
       "release_steps_done",
       // Database time used by query_sql, per account and day.
       "sql_usage",
+      // What support did to an account, with its reason: the account's own record (docs/support.md).
+      "support_acts",
       // The usage reports a deployment prepares and the ones a public graph is sent: a day, counts and
       // totals across every label, naming none, and no text (docs/usage-report.md).
       "usage_reports",
