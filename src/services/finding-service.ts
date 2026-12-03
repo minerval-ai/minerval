@@ -60,8 +60,13 @@ export interface FindingRef {
   id: string;
 }
 
-/** Write-time caps: a finding is a record, not an essay. */
-export const FINDING_HEADLINE_MAX_CHARS = 300;
+/**
+ * Write-time limits: a finding is a record, not an essay. The headline is
+ * the page's title, so it is held to what reads as one. Both are stated in
+ * note_finding's description, and a note over either is refused with its
+ * length so the agent can rewrite it; nothing is cut.
+ */
+export const FINDING_HEADLINE_MAX_CHARS = 200;
 export const FINDING_ACCOUNT_MAX_CHARS = 6000;
 /** How many findings a search returns by default, and at most. */
 export const FINDING_SEARCH_DEFAULT_LIMIT = 5;
@@ -195,8 +200,19 @@ function validate(input: NoteFindingInput): {
 } {
   const headline = String(input.headline ?? "").trim();
   if (!headline) throw new FindingValidationError("headline is required");
+  if (headline.length > FINDING_HEADLINE_MAX_CHARS) {
+    throw new FindingValidationError(
+      `headline is ${headline.length} characters, over the limit of ${FINDING_HEADLINE_MAX_CHARS}; ` +
+        `shorten it to the finding itself and move the detail into the account`
+    );
+  }
   const account = String(input.account ?? "").trim();
   if (!account) throw new FindingValidationError("account is required");
+  if (account.length > FINDING_ACCOUNT_MAX_CHARS) {
+    throw new FindingValidationError(
+      `account is ${account.length} characters, over the limit of ${FINDING_ACCOUNT_MAX_CHARS}; shorten it`
+    );
+  }
   const claimId = uuidOrNull(input.claimId);
   if (!claimId) throw new FindingValidationError("claim_id must be a claim id");
   const importance = Number(input.importance);
@@ -206,8 +222,8 @@ function validate(input: NoteFindingInput): {
   const agent = String(input.agent ?? "").trim();
   if (!agent) throw new FindingValidationError("agent is required");
   return {
-    headline: headline.slice(0, FINDING_HEADLINE_MAX_CHARS),
-    account: account.slice(0, FINDING_ACCOUNT_MAX_CHARS),
+    headline,
+    account,
     claimId,
     importance,
     agent: agent.slice(0, 64),

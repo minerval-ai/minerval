@@ -21,6 +21,7 @@ import {
   parseFindingRefs,
   formatFinding,
   FINDING_ACCOUNT_MAX_CHARS,
+  FINDING_HEADLINE_MAX_CHARS,
   type AgentFindingRow,
 } from "../../../src/services/finding-service.js";
 
@@ -281,6 +282,14 @@ describe("noteFinding", () => {
       [{ claimId: "nope" }, /claim_id must be a claim id/],
       [{ headline: "  " }, /headline is required/],
       [{ account: "" }, /account is required/],
+      [
+        { headline: "h".repeat(FINDING_HEADLINE_MAX_CHARS + 1) },
+        new RegExp(`headline is ${FINDING_HEADLINE_MAX_CHARS + 1} characters, over the limit of ${FINDING_HEADLINE_MAX_CHARS}`),
+      ],
+      [
+        { account: "x".repeat(FINDING_ACCOUNT_MAX_CHARS + 1) },
+        new RegExp(`account is ${FINDING_ACCOUNT_MAX_CHARS + 1} characters, over the limit of ${FINDING_ACCOUNT_MAX_CHARS}`),
+      ],
     ] as const) {
       const result = await noteFinding({ ...GOOD, ...patch });
       expect(result.outcome).toBe("not_recorded");
@@ -289,9 +298,9 @@ describe("noteFinding", () => {
     expect(callsMatching("INSERT INTO agent_findings")).toHaveLength(0);
   });
 
-  it("caps the account and never throws on a database failure", async () => {
+  it("never throws on a database failure", async () => {
     mocks.rawQuery.mockRejectedValue(new Error("connection refused"));
-    const result = await noteFinding({ ...GOOD, account: "x".repeat(FINDING_ACCOUNT_MAX_CHARS + 500) });
+    const result = await noteFinding({ ...GOOD });
     expect(result).toEqual({
       outcome: "not_recorded",
       problem: "the finding could not be persisted right now",
