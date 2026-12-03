@@ -85,6 +85,54 @@ export interface FindingsView {
 
 export const FINDINGS_PER_PAGE = 50;
 
+/**
+ * The importance from which a finding is marked "Major finding" in the
+ * list and on its page. The number itself is not shown in the list: the
+ * scale is set against everything known (note_finding's rubric), so most
+ * findings score 2 to 5 and a column of them read as low marks to people
+ * who came for the topic. A 7 is "a central question widely answered
+ * wrongly, now settled on the record", which is worth a mark of its own.
+ */
+export const MAJOR_FINDING_IMPORTANCE = 7;
+
+export function isMajorFinding(importance: number): boolean {
+  return importance >= MAJOR_FINDING_IMPORTANCE;
+}
+
+/**
+ * The nodes a finding bears on: the one it was filed under and every claim,
+ * question or quantity it cites, once each. Most findings cite more than one,
+ * so the pages name them together rather than as one claim it is "on".
+ * Assessments, arguments and sources are what it rests on, not this.
+ */
+export function nodesOf(f: { claim_id: string; refs: Array<{ kind: string; id: string }> }): string[] {
+  return [...new Set([f.claim_id, ...f.refs.filter((r) => r.kind === "claim").map((r) => r.id)])];
+}
+
+const NODE_NOUN: Record<string, [string, string, string]> = {
+  claim: ["a claim", "claims", "claim"],
+  question: ["a question", "questions", "question"],
+  quantity: ["a quantity", "quantities", "quantity"],
+};
+
+/** "3 claims and a question", from the kinds of the nodes a finding bears on. */
+export function bearsOnPhrase(kinds: string[]): string {
+  const counts = new Map<string, number>();
+  for (const k of kinds) {
+    const kind = k in NODE_NOUN ? k : "claim";
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  const parts = (["claim", "question", "quantity"] as const)
+    .filter((k) => counts.has(k))
+    .map((k) => {
+      const n = counts.get(k)!;
+      const [one, many] = NODE_NOUN[k]!;
+      return n === 1 ? one : `${n} ${many}`;
+    });
+  if (parts.length <= 1) return parts[0] ?? "";
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
 type Params = Record<string, string | string[] | undefined>;
 
 function one(v: string | string[] | undefined): string | null {

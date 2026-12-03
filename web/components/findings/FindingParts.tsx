@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ClaimCard, Finding } from "@/lib/types";
-import { agentLabel, type FindingsView, findingsHref } from "@/lib/findings";
+import { agentLabel, bearsOnPhrase, type FindingsView, findingsHref, isMajorFinding, nodesOf } from "@/lib/findings";
 import { StatusBadge, StandingBadge } from "../Assessment";
 import { QUESTION_STANDING, isStanding, statusMeta } from "@/lib/ontology";
 import { fmtDate } from "../Findings";
@@ -9,13 +9,23 @@ import { fmtDate } from "../Findings";
 // finding's importance is drawn, how the claim it is about is shown with
 // where it stands now, and one entry of the index.
 
-/** Ten ticks, the first `value` of them inked: importance at a glance. */
+/** Ten ticks, the first `value` of them inked: importance at a glance (requests). */
 export function ImportanceTicks({ value }: { value: number }) {
   return (
     <span className="fnd-ticks" role="img" aria-label={`importance ${value} of 10`}>
       {Array.from({ length: 10 }, (_, i) => (
         <span key={i} className={i < value ? "on" : undefined} />
       ))}
+    </span>
+  );
+}
+
+/** The mark a finding of importance 7 or more carries; nothing below that. */
+export function MajorMark({ importance }: { importance: number }) {
+  if (!isMajorFinding(importance)) return null;
+  return (
+    <span className="fnd-major" title={`Importance ${importance} of 10`}>
+      Major finding
     </span>
   );
 }
@@ -53,45 +63,34 @@ export function Standing({ card, plain = false }: { card: ClaimCard | undefined;
 }
 
 /**
- * One finding in the index, kept short so a screen holds many: its importance
- * in a narrow rail, the headline, the claim it is about with where that claim
- * stands, and one line of who noted it, when, and its topics. The headline is
- * the way in; the account is on the finding's own page.
+ * One finding in the index, kept short so a screen holds many: the headline,
+ * how many claims, questions and quantities it bears on, and one line of who
+ * noted it, when, and its topics. The headline is the way in; the account is
+ * on the finding's own page. Its importance is not printed: the list can be
+ * sorted and filtered by it, and a major finding carries a mark
+ * (MAJOR_FINDING_IMPORTANCE in web/lib/findings.ts says why).
  */
 export function FindingListItem({
   finding: f,
-  card,
+  cards,
   view,
 }: {
   finding: Finding;
-  card: ClaimCard | undefined;
+  /** Cards for the nodes it bears on, to tell a question from a claim. */
+  cards: Map<string, ClaimCard>;
   view: FindingsView;
 }) {
+  const bearsOn = bearsOnPhrase(nodesOf(f).map((id) => cards.get(id)?.kind ?? "claim"));
   return (
     <article className="fnd-item" id={f.id}>
-      <div
-        className="fnd-rail"
-        title={`Importance ${f.importance} of 10: the importance of the finding, not of the claim.`}
-      >
-        <div className="fnd-rail-n">
-          {f.importance}
-          <span> / 10</span>
-        </div>
-        <ImportanceTicks value={f.importance} />
-      </div>
       <div className="fnd-body">
+        <MajorMark importance={f.importance} />
         <h2 className="fnd-headline">
           <Link href={`/findings/${f.id}`} className="plain">
             {f.headline}
           </Link>
         </h2>
-        {f.claim_text && (
-          <p className="fnd-on">
-            <span className="sc">On</span>
-            <Link href={`/claims/${f.claim_id}`}>{f.claim_text}</Link>
-            <Standing card={card} />
-          </p>
-        )}
+        <p className="fnd-on fnd-bears">Bears on {bearsOn}</p>
         <p className="fnd-foot">
           <span>
             {agentLabel(f.agent)} · {fmtDate(f.first_noted_at)}
