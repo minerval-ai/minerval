@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   })),
   recordOwlEntry: vi.fn(async () => true),
   listOwlLedger: vi.fn(async () => []),
+  rawQuery: vi.fn(async (_sql: string, _params?: unknown[]): Promise<unknown[]> => []),
   getContributorById: vi.fn(async () => ({
     id: "u-1",
     email: "buyer@example.com",
@@ -42,6 +43,10 @@ vi.mock("../../../src/services/owl-ledger-service.js", async (importOriginal) =>
     listOwlLedger: mocks.listOwlLedger,
   };
 });
+vi.mock("../../../src/db/client.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/db/client.js")>()),
+  rawQuery: mocks.rawQuery,
+}));
 vi.mock("../../../src/services/contributor-service.js", () => ({
   getContributorById: mocks.getContributorById,
 }));
@@ -155,6 +160,9 @@ describe("POST /billing/checkout", () => {
       email: "buyer@example.com",
       returnTo: null,
     });
+    // Kept, so a supporter can find a paid session the webhook never credited (docs/support.md).
+    const kept = mocks.rawQuery.mock.calls.find(([sql]) => sql.includes("INSERT INTO checkout_sessions"));
+    expect(kept?.[1]).toEqual(["cs_test_1", "u-1", 5, expect.any(Number)]);
   });
 
   it("passes a return path through, for coming back to what the reader was funding", async () => {

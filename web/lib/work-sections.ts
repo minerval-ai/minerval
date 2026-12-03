@@ -138,6 +138,8 @@ export const WORK_SECTIONS: WorkSection[] = [
       // How the deployment works: models, features, owls, keys (docs/settings.md).
       { href: "/admin/settings", name: "Settings", icon: "settings", shown: administers },
       { href: "/admin/activity", name: "Activity log", icon: "log" },
+      // A supporter's reads and acts on an account, and the queue of requests for help (docs/support.md).
+      { href: "/support/desk", name: "Support", icon: "people", shown: (m) => has(m, "support") },
     ],
   },
 ];

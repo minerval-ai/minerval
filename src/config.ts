@@ -564,6 +564,12 @@ const configSchema = z.object({
   // trickle so returning users always have something. 0 disables either.
   signupGrantOwls: z.coerce.number().default(10),
   monthlyGrantOwls: z.coerce.number().default(1),
+  // Support (docs/support.md, "How much a supporter may return"): the most
+  // owls one supporter's correction may return, and the most one supporter
+  // may return in a rolling 24 hours. A larger correction takes the operator
+  // key, which is held outside the web deployment.
+  supportActMaxOwls: z.coerce.number().min(0).default(25),
+  supportDayMaxOwls: z.coerce.number().min(0).default(100),
   // Guests on /ask (docs/accounts.md, "Guests"): a visitor with no account
   // may talk to the Assistant on owls the platform gives, up to
   // guestAskOwls each. The platform's money is what bounds it, so the whole
@@ -1924,6 +1930,8 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     auditRunBudgetOwls: env.AUDIT_RUN_BUDGET_OWLS,
     signupGrantOwls: env.SIGNUP_GRANT_OWLS,
     monthlyGrantOwls: env.MONTHLY_GRANT_OWLS,
+    supportActMaxOwls: env.SUPPORT_ACT_MAX_OWLS,
+    supportDayMaxOwls: env.SUPPORT_DAY_MAX_OWLS,
     guestAskOwls: env.GUEST_ASK_OWLS,
     guestAskDailyOwls: env.GUEST_ASK_DAILY_OWLS,
     guestAskPerAddressPerDay: env.GUEST_ASK_PER_ADDRESS_PER_DAY,

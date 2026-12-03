@@ -504,6 +504,8 @@ still fix it. A machine setting always applies at a restart.
 | `accounts.first_administrator` | `FIRST_ADMINISTRATOR` | the machine | restart | empty | The sign-in identity made the first administrator, for an install that is scripted. |
 | `accounts.members_label` | `MEMBERS_LABEL` | the machine | restart | empty | The name of the label for the organization's own material that every member reads. Left empty, it is members. |
 | `accounts.published_label` | `PUBLISHED_LABEL` | the machine | restart | empty | The name of the label for what the organization released outside. Left empty, it is published. |
+| `accounts.support_act_max_owls` | `SUPPORT_ACT_MAX_OWLS` | the machine | restart | `25` | The most owls one supporter's correction may return. A larger one takes the operator key. |
+| `accounts.support_day_max_owls` | `SUPPORT_DAY_MAX_OWLS` | the machine | restart | `100` | The most owls one supporter may return in a rolling 24 hours. |
 | `accounts.sign_in_valid_hours` | `SIGN_IN_VALID_HOURS` | the machine | restart | `12` | How many hours a sign-in vouches for the groups it carried. The web app reads the same variable. |
 
 #### `budgets`

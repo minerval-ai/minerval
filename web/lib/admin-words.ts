@@ -66,6 +66,7 @@ const PERMISSION_WORDS: Record<string, { name: string; to: string }> = {
   read: { name: "Read at a label", to: "read at a label" },
   read_sources: { name: "Open raw sources at a label", to: "open raw sources at a label" },
   administer: { name: "Administer the deployment", to: "administer the deployment" },
+  support: { name: "Support accounts", to: "support accounts" },
   clear_providers: {
     name: "Clear providers for a label",
     to: "clear model providers and outside services for a label",
@@ -84,6 +85,7 @@ const PERMISSION_SHORT: Record<string, string> = {
   read: "Read",
   read_sources: "Raw sources",
   administer: "Administer",
+  support: "Support",
   clear_providers: "Clear providers",
 };
 

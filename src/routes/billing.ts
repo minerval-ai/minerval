@@ -40,6 +40,7 @@ import {
 } from "../services/owl-ledger-service.js";
 import { getOwlPack, owlPacks, owlsCreatedHere, owlsToMicroUsd } from "../services/owl.js";
 import { getContributorById } from "../services/contributor-service.js";
+import { rawQuery } from "../db/client.js";
 
 /** Credit a paid Checkout Session to its buyer's ledger. Idempotent. */
 async function creditCheckoutSession(
@@ -148,6 +149,15 @@ export async function billingRoutes(app: FastifyInstance): Promise<void> {
         email: user?.email ?? null,
         returnTo: return_to ?? null,
       });
+      // Kept so a paid purchase that was never credited can be found and
+      // its credit retried by a supporter (docs/support.md). The webhook
+      // credits the purchase without it, so a failure to keep it is logged
+      // and the buyer still goes to Checkout.
+      await rawQuery(
+        `INSERT INTO checkout_sessions (id, user_id, owls, price_cents) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO NOTHING`,
+        [session.sessionId, userId, pack.owls, pack.priceCents]
+      ).catch((err) => request.log.error({ err, session_id: session.sessionId }, "checkout session not recorded"));
       return reply.send({
         checkout_url: session.url,
         session_id: session.sessionId,

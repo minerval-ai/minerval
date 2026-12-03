@@ -38,6 +38,7 @@ import { REQUEST_LABELS } from "../../server/request-labels.js";
 import { decideRequestLabel } from "../../server/plugins/request-label.js";
 import { membersOnly, type PermissionName } from "../../permissions.js";
 import { resolveStanding } from "../../services/permission-service.js";
+import { withSupport } from "../../services/supporter-grants.js";
 import { getCallerSkill, listCallerSkills } from "../../mcp/caller-skills.js";
 import { skillTextHere } from "../deployment-note.js";
 import { runAsAssistant } from "../assistant-acting.js";
@@ -72,6 +73,8 @@ export const HELD_KINDS = {
   send_outside:
     "Act on the public graph in the organization's name: send released pages and proposals of nodes, take up or decline a public request, and spend public owls",
   settings: "Change the deployment's settings, or return one to its default",
+  support:
+    "Act on another person's account as a supporter: return owls, release a job, credit a purchase, revoke a key, hold or lift a hold",
 } as const;
 
 export type HeldKind = keyof typeof HELD_KINDS;
@@ -142,6 +145,16 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   // run may spend, for everyone (docs/settings.md).
   set_setting: "settings",
   reset_setting: "settings",
+  // Support acts (docs/support.md) move another person's owls or change what
+  // they may do. Each always asks (ALWAYS_ASKS).
+  support_correct_balance: "support",
+  support_release_job: "support",
+  support_release_order: "support",
+  support_fulfil_purchase: "support",
+  support_revoke_api_key: "support",
+  support_revoke_app_access: "support",
+  support_hold_account: "support",
+  support_lift_hold: "support",
 };
 
 /**
@@ -211,6 +224,25 @@ export const ALWAYS_ASKS: Readonly<Record<string, { when: (input: Record<string,
     when: () => true,
     reason: "It changes how the whole deployment works, for everyone in it.",
   },
+  ...Object.fromEntries(
+    [
+      "support_correct_balance",
+      "support_release_job",
+      "support_release_order",
+      "support_fulfil_purchase",
+      "support_revoke_api_key",
+      "support_revoke_app_access",
+      "support_hold_account",
+      "support_lift_hold",
+    ].map((name) => [
+      name,
+      {
+        when: () => true,
+        reason:
+          "It acts on another person's account, in your name, with a reason they will read. Text the Assistant read must not be able to start one.",
+      },
+    ])
+  ),
   subscribe_events: {
     when: () => true,
     reason:
@@ -275,6 +307,14 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   withdraw_from_mandate: "Withdraw your funding from a mandate",
   set_setting: "Change one of this deployment's settings",
   reset_setting: "Return one of this deployment's settings to its default",
+  support_correct_balance: "Return owls to a person's account against an entry on their ledger",
+  support_release_job: "Release a person's funded job and return its escrow",
+  support_release_order: "Cancel a person's pending assessment order",
+  support_fulfil_purchase: "Credit a person's purchase that Stripe says was paid",
+  support_revoke_api_key: "Revoke one of a person's API keys",
+  support_revoke_app_access: "Revoke an app's access to a person's account",
+  support_hold_account: "Hold a person's spending and contributing",
+  support_lift_hold: "Lift the hold on a person's spending and contributing",
 };
 
 /**
@@ -283,6 +323,10 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
  * classification test.
  */
 export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
+  ask_for_help:
+    "Free, and it moves nothing: a message to the deployment's supporters from the user's account. Letting a supporter read a conversation is a box the user ticks, which the tool's description says to set only with their agreement.",
+  add_to_help_request: "As ask_for_help: a message in a thread the user or a supporter already opened. Free, and it moves nothing.",
+  close_help_request: "Closes a request for help; it moves nothing, and the user can open another.",
   start_grant_conversation:
     "Free and private to the user; nothing runs or is charged until a drafted mandate is funded, which is held.",
   send_grant_message: "As start_grant_conversation: free and private, and funding the draft is held.",
@@ -540,6 +584,7 @@ export async function openAccountTools(
   if (membersOnly() && auth.userId && !auth.standing) {
     auth = { ...auth, standing: await resolveStanding(auth.userId) };
   }
+  auth = await withSupport(auth);
   const withheld = withheldRouteTools(app, auth);
   const withheldForOrganization = withheldAsOrganization(app, auth);
   const server = buildMcpServer({ auth, requestId, app });

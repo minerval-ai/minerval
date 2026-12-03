@@ -53,6 +53,22 @@ export const OWL_REASONS = {
   prizeAward: "prize_award",
 } as const;
 
+/**
+ * Refused because a supporter put the account's spending on hold. The error
+ * handler answers it as 403 SPENDING_HELD with the reason the supporter gave.
+ */
+export class SpendingHeldError extends Error {
+  readonly code = "SPENDING_HELD";
+  constructor(readonly holdReason: string | null) {
+    super(
+      "This account's spending is on hold" +
+        (holdReason ? `: ${holdReason.replace(/[.\s]+$/, "")}.` : ".") +
+        " It can still read its account and ask for help from /account."
+    );
+    this.name = "SpendingHeldError";
+  }
+}
+
 /** Spendable balance in face-value micro-USD. Can be 0, never negative in
  * normal operation (charges are balance-guarded). */
 export async function getOwlBalanceMicroUsd(userId: string): Promise<number> {
@@ -93,6 +109,14 @@ export async function withOwlBalanceLock<T>(
       `SELECT pg_advisory_xact_lock(hashtextextended('owl-balance:' || $1, 0))`,
       [userId]
     );
+    // A supporter's hold on the account's spending (docs/support.md,
+    // "Suspending an account"). Every debit passes through here, so this is
+    // the one place it is checked.
+    const [held] = await tx.query<{ spending_hold_reason: string | null }>(
+      `SELECT spending_hold_reason FROM contributors WHERE id = $1 AND spending_held_at IS NOT NULL`,
+      [userId]
+    );
+    if (held) throw new SpendingHeldError(held.spending_hold_reason);
     const result = await fn(tx);
     // A debit made as an organization by a member or deployment with an
     // allowance counts against it, or is rolled back (organization-spending.ts).

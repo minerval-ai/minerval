@@ -88,6 +88,10 @@ describe("the Assistant's tools", () => {
       "set_setting",
       "reset_setting",
     ]);
+    // The support acts are offered only to a supporter (src/permissions.ts,
+    // "support"), which this test's account is not, and are classified all
+    // the same.
+    for (const name of Object.keys(HELD_TOOLS)) if (name.startsWith("support_")) membersOnly.add(name);
     for (const name of membersOnly) expect(Object.values(ROUTE_TOOLS).map((t) => t.name)).toContain(name);
     const stale = [...Object.keys(HELD_TOOLS), ...Object.keys(RUNS_WITHOUT_ASKING)].filter(
       (name) => !names.has(name) && !membersOnly.has(name)
