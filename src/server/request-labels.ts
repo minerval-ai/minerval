@@ -147,6 +147,12 @@ const SETTINGS =
   "A setting is the deployment's, not any row's. The route checks the administrator, and the setting and its entry in the administrators' log are written on the database owner's connection, to tables that carry no label (services/settings-service.ts).";
 const ACCOUNT = "Writes only to the account's own tables, which carry no label.";
 const OAUTH = "The OAuth server's own tables, which carry no label.";
+const SUPPORT =
+  "A supporter's act on an account: the account's own tables, the owl ledger and support_acts, which carry no label (services/support-service.ts).";
+const SUPPORT_RELEASE =
+  "Cancels an account's job or order whatever label it is at, as its owner could: the row's status and the refund, written on the owner's connection once the route has checked the supporter, and no new row at any label (services/support-service.ts).";
+const HELP =
+  "A request for help and its messages are the account's own, and carry no label. A request names an item by id, and a supporter reads its words only where the person shared them (services/help-request-service.ts).";
 const ORGANIZATION =
   "Writes only to accounts, an organization's members, grants, invitations and log, and a converted account's keys and tokens, which carry no label.";
 
@@ -321,6 +327,21 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     why: "A key is the account's own and carries no label of the kind a reader is held to. The label the key will work at is named in this request and checked by the route (routes/api-keys.ts).",
   },
   "DELETE /api-keys/:key_id": { rule: "none", why: ACCOUNT },
+  // Support (docs/support.md): acts on accounts and money, and requests for help.
+  "POST /support/accounts/:account_id/corrections": { rule: "none", why: SUPPORT },
+  "POST /support/accounts/:account_id/jobs/:job_id/release": { rule: "none", why: SUPPORT_RELEASE },
+  "POST /support/accounts/:account_id/orders/:order_id/release": { rule: "none", why: SUPPORT_RELEASE },
+  "POST /support/accounts/:account_id/purchases/:session_id/fulfil": { rule: "none", why: SUPPORT },
+  "POST /support/accounts/:account_id/api-keys/:key_id/revoke": { rule: "none", why: SUPPORT },
+  "POST /support/accounts/:account_id/oauth-grants/:grant_id/revoke": { rule: "none", why: SUPPORT },
+  "POST /support/accounts/:account_id/hold": { rule: "none", why: SUPPORT },
+  "POST /support/accounts/:account_id/hold/lift": { rule: "none", why: SUPPORT },
+  "POST /operator/supporters": { rule: "none", why: OPERATOR },
+  "DELETE /operator/supporters/:grant_id": { rule: "none", why: OPERATOR },
+  "POST /operator/support/accounts/:account_id/corrections": { rule: "none", why: OPERATOR },
+  "POST /help-requests": { rule: "none", why: HELP },
+  "POST /help-requests/:id/messages": { rule: "none", why: HELP },
+  "POST /help-requests/:id/close": { rule: "none", why: HELP },
   "POST /billing/checkout": { rule: "none", why: "Starts a payment with the payment provider. Nothing is written to the graph." },
   "POST /billing/webhook": { rule: "none", why: "Credits a purchase to the owl ledger, which carries no label." },
   // Organizations (docs/organizations.md): accounts, their members, invitations and log.

@@ -172,6 +172,32 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "A row for the version the API started as, with the time. Nothing read from a labelled table.",
     ],
   ],
+  "src/services/support-service.ts": [
+    [
+      "A supporter reads the facts of an account's rows (ids, status, money, times) at every label, and none of their text.",
+      "Nothing. The reads return ids, statuses, money and times to a supporter, never a row's text (docs/support.md); a mandate's name is left out on a members-only deployment.",
+    ],
+    [
+      "A supporter cancels an account's job or order at whatever label it is, as its owner could: the row's status and the refund, nothing else.",
+      "The job's or order's own status, its mandate's, and the refund on the owl ledger, which carries no label: what the owner's own cancel writes. Nothing moves between rows.",
+    ],
+  ],
+  "src/services/help-request-service.ts": [
+    [
+      "Whose a row is, read from its owner column alone, to check that a request for help names a row of the person's own.",
+      "Nothing. It compares one owner column with the person asking.",
+    ],
+    [
+      "A conversation its person shared in an open request for help, read for a supporter, whatever label it was at; the reading is a support act the person is shown.",
+      "One support_acts row, which carries no label, naming the conversation by id. The text goes to the supporter alone, by the person's leave.",
+    ],
+  ],
+  "src/services/supporter-grants.ts": [
+    [
+      "Removing a grant is written on the owner's connection. The route has checked the operator key.",
+      "The grant's own row, marked removed. Nothing read from a labelled table.",
+    ],
+  ],
   "src/services/settings-service.ts": [
     [
       "The deployment's settings are the owner's alone, sealed keys among them, so they are read and written on the owner's connection. A write's caller has checked that the actor administers the deployment.",

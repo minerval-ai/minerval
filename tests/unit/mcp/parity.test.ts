@@ -84,6 +84,37 @@ function excludedByPrefix(key: string): boolean {
 }
 
 describe("MCP parity with the REST API", () => {
+  it("offers the support tools on the public graph only to a supporter", async () => {
+    const toolsFor = async (supporter: boolean) => {
+      const server = buildMcpServer({
+        auth: {
+          method: "api_key",
+          userId: "u",
+          apiKeyId: "k",
+          contributorExternalId: "x:u",
+          isService: false,
+          isSession: false,
+          supporter,
+        },
+        requestId: "r",
+        app,
+      });
+      return Object.keys((server as unknown as { _registeredTools: Record<string, unknown> })._registeredTools);
+    };
+    const supportTools = Object.entries(ROUTE_TOOLS)
+      .filter(([key]) => /^(GET|POST) \/support\/(?!record$)/.test(key))
+      .map(([, tool]) => tool.name);
+    expect(supportTools).toContain("support_correct_balance");
+    const asSupporter = await toolsFor(true);
+    const asAnyone = await toolsFor(false);
+    for (const name of supportTools) {
+      expect(asSupporter).toContain(name);
+      expect(asAnyone).not.toContain(name);
+    }
+    // What a person asks for themselves is offered to everyone.
+    for (const name of ["ask_for_help", "get_my_support_acts", "get_support_record"]) expect(asAnyone).toContain(name);
+  });
+
   it("sees the whole route table", () => {
     // An empty catalog would make every check below pass vacuously.
     expect(keys.length).toBeGreaterThan(100);
@@ -211,6 +242,9 @@ describe("MCP parity with the REST API", () => {
         contributorExternalId: "x:u",
         isService: false,
         isSession: false,
+        // The support tools are offered to a supporter alone, on the public
+        // graph too (src/permissions.ts, BINDS_IN_BOTH_MODES).
+        supporter: true,
       },
       requestId: "r",
       app,
@@ -236,6 +270,9 @@ describe("MCP parity with the REST API", () => {
         contributorExternalId: "x:u",
         isService: false,
         isSession: false,
+        // The support tools are offered to a supporter alone, on the public
+        // graph too (src/permissions.ts, BINDS_IN_BOTH_MODES).
+        supporter: true,
       },
       requestId: "r",
       app,
@@ -510,7 +547,7 @@ describe("in a members-only deployment", () => {
   });
 
   it("offers a caller who holds every permission every tool", () => {
-    const tools = toolsOf(["direct", "fund", "administer", "consent"]);
+    const tools = toolsOf(["direct", "fund", "administer", "consent", "support"]);
     for (const [key, tool] of Object.entries(ROUTE_TOOLS)) {
       if (createdOwlsRoute(key)) expect(tools, tool.name).not.toContain(tool.name);
       else expect(tools, tool.name).toContain(tool.name);

@@ -120,6 +120,13 @@ export interface RequestAuth {
    */
   standing?: Standing;
   /**
+   * On the public graph, whether the account holds a live grant of support
+   * (src/permissions.ts, BINDS_IN_BOTH_MODES), resolved where the tools an
+   * agent is offered are decided (mcp/route-tools.ts, withSupport). The
+   * route's own guard asks the database again on every call.
+   */
+  supporter?: boolean;
+  /**
    * Set when the request came with a credential an agent can hold: an API
    * key, an access token, or the Assistant acting in one conversation. Such
    * a credential works at one label, fixed by the person when it was made:

@@ -43,6 +43,7 @@ import { membersOnly } from "../../lib/members";
 import { listMyOrganizations, type OrganizationView } from "../../lib/organizations-api";
 import { actingOrganization, type ActingOrganization } from "../../lib/acting-as";
 import { switchActingAction } from "./acting-actions";
+import { fetchSupportCeilings, listMyHelpRequests, listMySupportActs, type HelpRequest, type SupportAct } from "../../lib/support-api";
 
 export const metadata: Metadata = { title: "Account · Minerval" };
 export const dynamic = "force-dynamic";
@@ -138,8 +139,16 @@ export default async function AccountPage({
     myLabels:
       standing.state === "signed_in" ? await fetchMyLabels(externalId).catch(() => null) : null,
   }));
+  // Requests for help, what support has done to the account, and whether the
+  // person supports accounts themselves (docs/support.md). None is needed for
+  // the rest of the page, so a failure leaves the section empty.
+  const supportRead = Promise.all([
+    listMyHelpRequests(externalId).catch(() => [] as HelpRequest[]),
+    listMySupportActs(externalId).catch(() => [] as SupportAct[]),
+    fetchSupportCeilings(externalId).catch(() => null),
+  ]);
   // Read whether or not the account read fails, so none is left unhandled.
-  for (const p of [profileRead, listsRead, featuresRead, standingRead, organizationsRead]) p.catch(() => {});
+  for (const p of [profileRead, listsRead, featuresRead, standingRead, organizationsRead, supportRead]) p.catch(() => {});
   try {
     const [account, usageSummary, keyList] = await Promise.all([
       accountRead,
@@ -167,13 +176,9 @@ export default async function AccountPage({
 
   // The user's own contribution history, from the same public profile data
   // anyone can see; absence (no contributions yet) just hides the table.
-  const [profile, [ledger, orders, jobs, grants], features, { standing, myLabels }, { orgs, acting }] = await Promise.all([
-    profileRead,
-    listsRead,
-    featuresRead,
-    standingRead,
-    organizationsRead,
-  ]);
+  const [profile, [ledger, orders, jobs, grants], features, { standing, myLabels }, { orgs, acting }, [helpRequests, supportActs, supporter]] =
+    await Promise.all([profileRead, listsRead, featuresRead, standingRead, organizationsRead, supportRead]);
+  const openHelp = helpRequests.filter((r) => r.status === "open");
 
   // Purchases are possible only when the API deployment has Stripe on; the
   // ledger (grants, charges, awards) exists either way.
@@ -258,6 +263,8 @@ export default async function AccountPage({
           <>
             {/* Organizations are minerval.ai's (docs/organizations.md); a members-only deployment is an organization's own. */}
             {!membersOnly() && <Link href="/account/organizations">organizations</Link>}
+            <Link href="/account/help">help</Link>
+            {supporter && <Link href="/support/desk">support</Link>}
             <form action={signOutAction}>
               <button className="linklike" type="submit">
                 sign out
@@ -277,6 +284,14 @@ export default async function AccountPage({
         <p className="acct-prose acct-measure" id="permissions">
           In this deployment you hold the permission to {listed([...new Set(held.map(grantText))])}.{" "}
           <a href="/admin/people">Who may do what, and the log of every grant →</a>
+        </p>
+      )}
+
+      {user.spending_hold && (
+        <p className="key-reveal" role="status">
+          <strong>Spending held:</strong> since {dateish(user.spending_hold.held_at)} this account cannot spend owls or
+          contribute. {user.spending_hold.reason && <>The reason given: {user.spending_hold.reason}. </>}
+          <Link href="/account/help">Ask for help</Link> if you think it is wrong.
         </p>
       )}
 
@@ -850,6 +865,39 @@ export default async function AccountPage({
             </p>
           </aside>
         </div>
+      </section>
+
+      <section className="acct-section" id="help">
+        <div className="acct-head">
+          <h2>Help</h2>
+          <nav className="acct-links" aria-label="Help with your account">
+            <a href="/account/help">Ask for help →</a>
+          </nav>
+        </div>
+        {openHelp.length === 0 && supportActs.length === 0 && (
+          <p className="account-empty">
+            Something wrong with your owls, a purchase, a job or a key? The people who run this deployment can look into
+            it. They cannot change a judgment of the graph.
+          </p>
+        )}
+        {openHelp.map((r) => (
+          <div className="acct-line" key={r.id}>
+            <div>
+              <a href={`/account/help/${r.id}`}>{r.subject ?? "Your account"}</a>
+            </div>
+            <div className="acct-note">
+              open since {dateish(r.opened_at)}
+              {r.last_from_support && " · support replied"}
+            </div>
+          </div>
+        ))}
+        {supportActs.length > 0 && (
+          <p className="acct-prose">
+            Support has acted on your account {supportActs.length === 1 ? "once" : `${supportActs.length} times`}, most
+            recently on {dateish(supportActs[0].created_at)}: {supportActs[0].what.toLowerCase()}.{" "}
+            <a href="/account/help">Every act, with its reason →</a>
+          </p>
+        )}
       </section>
     </div>
   );

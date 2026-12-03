@@ -208,6 +208,8 @@ export interface AccountUser {
   contributions_escalated: number;
   is_verified: boolean;
   is_suspended: boolean;
+  /** A supporter's hold on spending and contributing (docs/support.md); absent from an older API. */
+  spending_hold?: { held_at: string; reason: string | null } | null;
   created_at: string;
   last_active_at: string;
   // Owls granted as prizes (docs/mathematics.md §8.7), kept apart from

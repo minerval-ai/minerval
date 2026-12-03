@@ -88,6 +88,35 @@ export async function createOwlPackCheckoutSession(input: {
   return { url: session.url, sessionId: session.id };
 }
 
+/** What a supporter needs to know of one Checkout Session (docs/support.md). */
+export interface CheckoutSessionFacts {
+  id: string;
+  paid: boolean;
+  userId: string | null;
+  owls: number;
+}
+
+/**
+ * Ask Stripe whether a Checkout Session was paid, for whom and for how many
+ * owls: how a supporter retries the credit of a purchase the webhook never
+ * delivered. Null when Stripe knows no such session.
+ */
+export async function retrieveCheckoutSession(sessionId: string): Promise<CheckoutSessionFacts | null> {
+  try {
+    const session = await getStripe().checkout.sessions.retrieve(sessionId);
+    return {
+      id: session.id,
+      paid: session.payment_status === "paid",
+      userId: session.metadata?.user_id ?? session.client_reference_id ?? null,
+      owls: Number(session.metadata?.owls ?? 0),
+    };
+  } catch (err) {
+    const status = (err as { statusCode?: number } | null)?.statusCode;
+    if (status === 404) return null;
+    throw err;
+  }
+}
+
 /** The path with `purchase=success` added to its query, before any fragment. */
 function withPurchaseParam(path: string): string {
   const hash = path.indexOf("#");

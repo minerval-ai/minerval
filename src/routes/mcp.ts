@@ -12,6 +12,7 @@
  * only send an Authorization header. Full OAuth (dynamic client
  * registration) is a documented follow-up.
  */
+import { withSupport } from "../services/supporter-grants.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { loadConfig } from "../config.js";
@@ -64,7 +65,9 @@ export async function mcpRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       const server = buildMcpServer({
-        auth: request.auth!,
+        // On the public graph, whether the caller supports accounts decides
+        // whether the support tools are offered (mcp/route-tools.ts).
+        auth: await withSupport(request.auth!),
         requestId: request.id,
         app,
       });

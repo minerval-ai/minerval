@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   insertReturns: [] as Array<Array<{ id: string }>>,
   /** Owl-balance lock statements, in order, as [sql, params]. */
   locks: [] as Array<[string, unknown[] | undefined]>,
+  /** The account's spending hold, as the lock reads it: null for none. */
+  held: null as null | { spending_hold_reason: string | null },
 }));
 
 // Drizzle insert chain stub: .insert().values().onConflictDoNothing().returning()
@@ -22,6 +24,8 @@ vi.mock("../../../src/db/client.js", () => ({
           mocks.locks.push([sql, params]);
           return [];
         }
+        // The hold check the lock makes (docs/support.md), answered on its own too.
+        if (sql.includes("spending_held_at")) return mocks.held ? [mocks.held] : [];
         return mocks.rawQuery(sql, params);
       },
     }),
@@ -56,9 +60,18 @@ beforeEach(() => {
   mocks.inserted.length = 0;
   mocks.insertReturns.length = 0;
   mocks.locks.length = 0;
+  mocks.held = null;
 });
 
 describe("chargeOwls", () => {
+  it("refuses an account whose spending a supporter held, and writes nothing", async () => {
+    mocks.held = { spending_hold_reason: "abusing the shared budget" };
+    await expect(
+      chargeOwls({ userId: "u-1", priceOwls: 1, op: "claim_proposal", claimId: null, contributionId: null })
+    ).rejects.toMatchObject({ code: "SPENDING_HELD" });
+    expect(mocks.rawQuery).not.toHaveBeenCalled();
+  });
+
   it("debits the price behind a balance guard and returns the entry id", async () => {
     mocks.rawQuery.mockResolvedValueOnce([{ id: "charge-1" }]);
     const result = await chargeOwls({

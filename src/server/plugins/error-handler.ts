@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { ZodError } from "zod";
+import { SpendingHeldError } from "../../services/owl-ledger-service.js";
 import { loadConfig } from "../../config.js";
 import { LlmBudgetExceededError, LlmRefusalError } from "../../llm/errors.js";
 import { refusalForCaller } from "../../db/clearance.js";
@@ -24,6 +25,14 @@ export async function registerErrorHandler(
           })),
           request_id: requestId,
         },
+      });
+    }
+
+    // A supporter held the account's spending (docs/support.md): an
+    // answer, with the reason they gave, not a fault.
+    if (error instanceof SpendingHeldError) {
+      return reply.code(403).send({
+        error: { code: "SPENDING_HELD", message: error.message, request_id: requestId },
       });
     }
 

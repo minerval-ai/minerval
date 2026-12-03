@@ -147,6 +147,10 @@ const PERSONAL = "A person's own credentials and settings: they are the person's
 const MANAGING =
   "Running the organization, not acting on the public graph in its name: an admin does it as themselves, on the organization's pages.";
 const SERVICE = "Not a caller's route: the service, the operator key or a provider's callback calls it, for no organization.";
+const SUPPORTING =
+  "A supporter acts on another account as themselves, with a reason the account reads, and the log names them (docs/support.md); never in an organization's name.";
+const HELP =
+  "A request for help is the person's own conversation with a supporter about their account (docs/support.md, \"Asking for help\").";
 const PRIZES =
   "The prize rules name natural persons (docs/prizes.md, \"What a winner must do\"). An organization files under claim_prizes once a version of the rules allows it.";
 
@@ -174,6 +178,21 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "POST /pages/:id/share": "A saved page is its person's notebook, not an act on the public graph.",
   "DELETE /pages/:id/share": "A saved page is its person's notebook, not an act on the public graph.",
   "POST /extension/analyze": "The browser extension acts as the person whose key it holds.",
+
+  "POST /support/accounts/:account_id/corrections": SUPPORTING,
+  "POST /support/accounts/:account_id/jobs/:job_id/release": SUPPORTING,
+  "POST /support/accounts/:account_id/orders/:order_id/release": SUPPORTING,
+  "POST /support/accounts/:account_id/purchases/:session_id/fulfil": SUPPORTING,
+  "POST /support/accounts/:account_id/api-keys/:key_id/revoke": SUPPORTING,
+  "POST /support/accounts/:account_id/oauth-grants/:grant_id/revoke": SUPPORTING,
+  "POST /support/accounts/:account_id/hold": SUPPORTING,
+  "POST /support/accounts/:account_id/hold/lift": SUPPORTING,
+  "POST /operator/supporters": SERVICE,
+  "DELETE /operator/supporters/:grant_id": SERVICE,
+  "POST /operator/support/accounts/:account_id/corrections": SERVICE,
+  "POST /help-requests": HELP,
+  "POST /help-requests/:id/messages": HELP,
+  "POST /help-requests/:id/close": HELP,
 
   "PUT /assistant/allowance": "What the Assistant may do without asking is the person's own choice, wherever they are acting.",
 

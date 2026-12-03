@@ -193,7 +193,7 @@ Trust levels, enforced by route guards:
 | `requireUser` | a resolved account | `GET /users/me`, `GET /usage`, `GET /api-keys` |
 | `requireSession` | service caller acting for a signed-in user (the dashboard) | `POST/DELETE /api-keys` — a leaked consumer key can never mint or revoke keys |
 | `requireService` | first-party only | `POST /users/provision`, `GET /usage/system` |
-| `requireOperator` | the operator key, held outside the web deployment | the prize routes: bounty confirmation, prize-claim sign-off, void, screening, owl grant, check retry, and the operator page (below); and the platform-mandate routes: funding a pinned draft (`POST /operator/platform-mandates/fund`) and minting, listing and revoking platform-grantmaking keys (`/operator/platform-grantmaking-keys`); and the deployment's preflight (`GET /setup/preflight`, docs/deployment.md), which moves no money but reports the deployment's configuration |
+| `requireOperator` | the operator key, held outside the web deployment | the prize routes: bounty confirmation, prize-claim sign-off, void, screening, owl grant, check retry, and the operator page (below); and the platform-mandate routes: funding a pinned draft (`POST /operator/platform-mandates/fund`) and minting, listing and revoking platform-grantmaking keys (`/operator/platform-grantmaking-keys`); and the deployment's preflight (`GET /setup/preflight`, docs/deployment.md), which moves no money but reports the deployment's configuration; and support: granting and removing the permission to support accounts (`/operator/supporters`) and a correction above a supporter's ceilings (`POST /operator/support/accounts/:account_id/corrections`, [support.md](support.md)) |
 
 Reads (`GET /claims…`, search, trees, jobs) remain open and free.
 
@@ -224,7 +224,11 @@ that posted it. A platform mandate's escrow is funded either by the seed
 `POST /operator/platform-mandates/fund`, which the Platform mandates
 workflow calls with the operator key (held in GitHub secrets) once a
 merged pull request pins the Grantmaker's draft (#529). The service key
-alone moves no money.
+alone moves no money, except what a supporter returns within the ceilings
+([support.md](support.md), "How much a supporter may return"): never more
+than is still out on a debit of the account's, at most `SUPPORT_ACT_MAX_OWLS`
+at a time and `SUPPORT_DAY_MAX_OWLS` a day per supporter, each act logged and
+shown to the account.
 
 ## Members-only deployments
 
@@ -264,7 +268,7 @@ for no person, and `403 NOT_A_MEMBER` to an account that holds no grant.
 
 ### Permissions
 
-Six permissions, each granted on its own, to an account, to a group the
+Eight permissions, each granted on its own, to an account, to a group the
 identity provider names, or to a verified email domain ("Granting to an
 email domain", below). One person may hold several, and nothing in the
 code decides who should hold which.
@@ -278,6 +282,7 @@ code decides who should hold which.
 | `read_sources` | at one label | open the sources themselves at that label | change a source |
 | `administer` | | grant and remove permissions, define labels and which reads which, add parties, say whose material a source is, save the redaction policy of a boundary, sign the statement that registers the deployment's key to an account on the public graph, connect the deployment to an organization's systems and pick which of their tools agents are offered, register a directory on the deployment's disk as a set of files, set up the General mandate, create owls where the deployment creates its own, read and send the usage reports | act under a permission they have not also been granted, or change who may do what without a log entry |
 | `clear_providers` | | choose, for each label besides `public`, which model providers and outside services may be sent the text of work at it, on the labels page, where the deployment's settings (`PROVIDER_LABELS`) do not fix that ([architecture.md](architecture.md), "Providers cleared by label") | read at a label they have not been granted, or clear a provider where the settings fix the clearance |
+| `support` | | find an account and read its owls, purchases, paid work, keys and contributions; answer its requests for help; return owls against a debit on its ledger within the ceilings, release a stuck job, credit a purchase Stripe says was paid, revoke a key or an app's access, and hold its spending ([support.md](support.md)). The one permission that binds on the public graph too, where only the operator key grants it | change a node's status, an assessment, a contribution's decision or an appeal's outcome; return owls not against a debit, or above the ceilings; read what a person wrote unless they shared it in an open request for help |
 
 A request's **standing** is resolved once, when it arrives: the live grants
 that reach its account (its own, those made to a group its latest sign-in
@@ -1739,7 +1744,11 @@ what is still held in escrow by running work, the metered cost of the last
 ## Deletion
 
 The privacy policy promises to delete an account and its records on
-request, by email. No deletion job exists yet; this is the scope one would
+request, by email. Once the job exists, carrying a request out is a support
+act ([support.md](support.md)); `help_requests` and their messages and
+`checkout_sessions` are rows keyed to the account it deletes, and the
+`support_acts` about the account are kept with the account detached, since
+the public record of support counts them. No deletion job exists yet; this is the scope one would
 have to cover (#356), so the promise stays keepable as tables are added.
 
 - **Nothing to delete, by construction.** Page text and chat from the
