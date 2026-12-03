@@ -1,5 +1,5 @@
 /**
- * Requests (constitution Part VIII, Requests): something someone could do
+ * Requests (constitution Part VII, Requests): something someone could do
  * that would improve what the graph knows. A request says what is asked,
  * why it matters (what the judgments it bears on would become under its
  * possible outcomes), and what would satisfy it.
@@ -658,7 +658,7 @@ function filerLabel(r: RequestRowJoined): string {
     case "contributor":
       return r.contributor_name ?? "a contributor";
     case "mandate":
-      // §12/§19: the arrangement, never the party.
+      // §IV.5/§VI.3: the arrangement, never the party.
       return "a funded mandate";
   }
 }

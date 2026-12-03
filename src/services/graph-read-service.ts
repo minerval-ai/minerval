@@ -200,7 +200,7 @@ export function graphReadDefinitions(audience: GraphReadAudience): GraphReadDefi
         "chain, ranked by importance, with how many edges away each sits. It " +
         "answers 'what would move if this verdict changed'. Being load-bearing " +
         "is not the same as being important: a settled claim can carry much " +
-        "and still need little attention (constitution §19). The mirror of " +
+        "and still need little attention (constitution §VI.2). The mirror of " +
         "get_decomposition. On a quantity, `cuts` lists the claims that say " +
         "which side of a figure it lies, whose credence must agree with its " +
         "estimate." +

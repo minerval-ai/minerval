@@ -26,7 +26,7 @@ export interface ExtractedClaim {
   proposed_canonical_form: string;
   claim_type: string;
   /**
-   * claim, quantity, or question (constitution §2, §7a). For a quantity the
+   * claim, quantity, or question (constitution §II.1, §II.5). For a quantity the
    * canonical form is its definition, with its unit, and verbatim_text the
    * figure as the document states it.
    */
@@ -45,10 +45,10 @@ export interface ExtractedClaim {
   domains: string[];
   /**
    * For a quantity: the figure as the document states it, in the estimate
-   * shape (quantityEstimateSchema), recorded on the instance (§4, #744).
+   * shape (quantityEstimateSchema), recorded on the instance (§II.7, #744).
    */
   stated_value?: QuantityEstimate | null;
-  /** A probability the document gives for the claim (§4, #744). */
+  /** A probability the document gives for the claim (§II.7, #744). */
   stated_probability?: number | null;
   /**
    * Where the document reasons about this claim (#541): passages that make
@@ -229,7 +229,7 @@ function claimProblem(raw: unknown, domains: ReadonlySet<string>): string | null
   if (c.argument_passages != null) {
     if (!Array.isArray(c.argument_passages)) return "argument_passages must be an array (empty when none)";
     if (c.kind === "question" && c.argument_passages.length > 0) {
-      return "a question has no arguments of its own (§7a): give argument_passages as an empty array";
+      return "a question has no arguments of its own (§II.5): give argument_passages as an empty array";
     }
     for (const a of c.argument_passages as unknown[]) {
       const ap = (a ?? {}) as Record<string, unknown>;

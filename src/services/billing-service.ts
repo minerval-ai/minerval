@@ -63,7 +63,7 @@ export interface Entitlement {
   owlCostMicroUsd: number;
   /** Per-run caps, in owls: the MOST each operation can cost. The actual
    * charge is metered cost-plus, settled after the run — legible before
-   * anything is spent (§15). */
+   * anything is spent (§V.3). */
   capsOwls: Record<PricedOp, number>;
   /** Whether this deployment can sell owls (drives the 402 message + UI). */
   creditsEnabled: boolean;

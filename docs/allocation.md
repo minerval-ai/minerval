@@ -4,7 +4,7 @@ The living design document for Minerval's resource-allocation stack: how the
 system decides where to spend scarce intelligence, how users and funders
 direct it, and what the money mechanics may and may not touch. The vision it
 implements is the essay *Allocating Attention in Claimspace*; the
-constitutional frame is §19's "Allocating Attention and Paid Attention"
+constitutional frame is §VI.3's "Allocating Attention and Paid Attention"
 section.
 
 ## The standard
@@ -878,7 +878,7 @@ Assistant is told which.
 ## Consistency sweeps: reading assessments against each other
 
 Each Steward reads its own claim, its subclaims and its evidence; nobody
-reads the neighbors' reasoning against each other. §21 asks for sweeps
+reads the neighbors' reasoning against each other. §III.3 asks for sweeps
 that do, and the **Consistency Checker** is that sweep
 (llm/agents/consistency-checker.ts, services/consistency-service.ts,
 issue #330). Flatly opposed verdicts are rare and easy; what it looks for
@@ -1173,7 +1173,7 @@ seeded never takes it.
 
 ## Requests on the ledger
 
-A request (constitution Part VIII) is work like any other: what meeting it
+A request (constitution Part VII) is work like any other: what meeting it
 would change is why it is worth doing, and doing it has a cost. So the
 work on a request is a ledger row, commissioned like an assessment, and
 anyone may commission it.
@@ -1410,7 +1410,7 @@ important, or a standard pass already failed to settle it. Paid orders
 
 ### What came of a pass
 
-The ledger records what a run spent and what came of it (§19). For a
+The ledger records what a run spent and what came of it (§VI.3). For a
 Steward pass, what came of it is its outcome (`actions.outcome`, and
 `assessment_orders.outcome` for a paid order;
 src/llm/agents/pass-outcome.ts), worked out when the pass ends from the
@@ -1421,7 +1421,7 @@ one, which is also what the one nudge on an empty end_turn reads.
 | Outcome | When |
 |---|---|
 | `recorded` | the task's judgment tool succeeded: an assessment, an estimate, a list's judgment, a formal statement, a prize decision. The outcome keeps the status before and after. |
-| `stood` | the pass logged a decision that the judgment in force stands (`log_stewardship_decision` with `judgment_stands` true, or `no_action_needed` where that field is left out). Part VIII: "concluding that nothing needs to change is a legitimate outcome, recorded and done." |
+| `stood` | the pass logged a decision that the judgment in force stands (`log_stewardship_decision` with `judgment_stands` true, or `no_action_needed` where that field is left out). Part VII: "concluding that nothing needs to change is a legitimate outcome, recorded and done." |
 | `left_standing` | it left the judgment it reads at another label standing for its own (`leave_judgment_standing`). |
 | `logged` | a task whose conclusion is a logged decision of another kind: a formalization that could not proceed, an attempt that settled nothing. |
 | `waiting` | nothing concluded yet, and the session paused on what it asked for. It resumes when that is answered, paid from what it had left. A pass that concluded and also waits is `also_waiting`. |
@@ -2117,7 +2117,7 @@ Design principles, in force in the implementation:
   the contribution's public record. Other items name it by its `ref`
   (`claim_ref` in place of `claim_id`), and the mandate's scope may too
   (`scope_ref` in place of `scope_claim_id`). A mandate's agents still
-  write nothing to the graph (§19): drafting the plan files nothing and
+  write nothing to the graph (§VI.3): drafting the plan files nothing and
   charges nothing, and once the mandate is live the plan materializer
   files the proposal through the Grantmaker's own contribution door
   (`submitGrantContribution`), once, with its review reserved against and
@@ -2403,9 +2403,9 @@ the moment the Grantmaker enters into it. A person may weigh private
 information in deciding what to fund, but they do that with their own
 Assistant, whose conversations are theirs alone (docs/accounts.md), or
 inside a private graph, where it is weighed behind a gate before anything
-from it reaches the public graph (constitution §31, §32). Once they talk to
+from it reaches the public graph (constitution §VIII.6, §VIII.7). Once they talk to
 a Grantmaker, or make a contribution, it is on the record. The reason is
-§19's: "why was this paid for and not that" must always be answerable, and
+§VI.3's: "why was this paid for and not that" must always be answerable, and
 an answer whose reasons are hidden is not one.
 
 So a granting conversation is public from its first message, whether or
@@ -2446,7 +2446,7 @@ live, and its funder's notes and conversation to its funder alone.
 
 Inside a private graph the same rule applies at each label: a
 conversation and a mandate at a label are open to every member who reads
-it (constitution §30), and are not served on the public route.
+it (constitution §VIII.5), and are not served on the public route.
 
 ## Mandates are public
 
@@ -2618,7 +2618,7 @@ company until revoked with equal publicity, and the review pass reads the
 open web in the same context as the tool; that is why a binding offer, and
 only that, waits on a person. The work (assessments, formalizations,
 attempts) proceeds without anyone's signature, so this is not the human
-bottleneck §19 forbids. Mechanical bounds besides: the posting mandate is
+bottleneck §VI.3 forbids. Mechanical bounds besides: the posting mandate is
 active with its escrow running; a `published` statement past its review
 period that the solver has attempted without settling; the amount within
 the mandate's headroom and within per-pass and per-day fractions of its

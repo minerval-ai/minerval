@@ -38,7 +38,7 @@
  * that party's stake, it is recorded on it (source_interests), as a fact
  * about it and never a finding against it. Where none was given, none is
  * recorded: an interest that bears on one claim is the Steward's to record
- * for that claim (§9).
+ * for that claim (§IV.1).
  *
  * The one limit on calls is a rate an administrator may set on a
  * connection. There is no count of calls per run: a run is bounded by its

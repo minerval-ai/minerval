@@ -87,18 +87,18 @@ describe("computeStructuralMetrics", () => {
     expect(Number.isFinite(cyc.decomposition.maxDepth)).toBe(true);
   });
 
-  it("finds no §21 coherence problems in the clean fixture", () => {
+  it("finds no §III.3 coherence problems in the clean fixture", () => {
     expect(m.coherence.violations).toBe(0);
     expect(m.coherence.tensions).toBe(0);
   });
 });
 
-// §21's crisp rules (#334 S3 tier 2): verified cannot rest on a contradicted
+// §III.3's crisp rules (#334 S3 tier 2): verified cannot rest on a contradicted
 // `requires` premise; a `contradicts` edge cannot join two verified claims.
 // Supported-grade near-misses are tensions, not violations. `assumes` and
 // `supports` children never fire the premise rule, and unassessed endpoints
 // never fire anything.
-describe("§21 coherence rules", () => {
+describe("§III.3 coherence rules", () => {
   const base = (): GraphSnapshot => ({
     claims: [
       { id: "p", text: "Parent claim", claimType: "causal", importance: 0.5, createdBy: "x" },

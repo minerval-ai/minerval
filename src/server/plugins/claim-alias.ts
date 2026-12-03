@@ -2,7 +2,7 @@
  * Merged ids on the REST routes under /claims/:claim_id (#884).
  *
  * A merge leaves the absorbed node as an alias "so that existing references
- * still resolve" (constitution §5). services/claim-alias-service.ts follows
+ * still resolve" (constitution §II.9). services/claim-alias-service.ts follows
  * the pointer; this plugin applies it to every route addressed to a node,
  * in one place, so no route can forget it and MCP's route tools (which
  * dispatch to these routes) inherit it:

@@ -7,8 +7,8 @@ file is hashed when it is added, and the agents that weigh evidence explore
 the set the way a coding agent explores a repository: listing, searching,
 reading, and running their own analysis, in a sandbox with no network. The
 scripts and outputs an assessment rests on are kept with it, so a reader
-can see what was run and what came back (constitution §9 on the integrity
-of analysis, §11 on showing the work). It is one of the three ways material
+can see what was run and what came back (constitution §IV.1 on the integrity
+of analysis, §IV.4 on showing the work). It is one of the three ways material
 comes into a graph, beside a document or an address and a connection
 ([connections.md](connections.md)), and it follows the connection's shape
 wherever the same question arises.
@@ -310,7 +310,7 @@ to the agent. A Steward whose session resumes is told again.
 Results can carry personal detail about staff or customers. `run_command`,
 `keep_analysis` and `keep_file` each end with the sentence a connection's
 tools carry: *A result may carry personal detail about staff or customers:
-the constitution's rule on private persons (§2) applies to anything you
+the constitution's rule on private persons (§II.8) applies to anything you
 record from it.* No role prompt gains a rule.
 
 A run that calls any of the four is not public

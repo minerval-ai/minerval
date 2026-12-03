@@ -3,7 +3,7 @@
  * (#1027). The ledger row already carries the outcome and run_settled says
  * it; this puts it in front of the mandate's program officers, who decide
  * under the operating policy whether to commission the node again, with a
- * different budget or brief, or to leave it (§19: paying again is the
+ * different budget or brief, or to leave it (§VI.3: paying again is the
  * payer's judgment). Nothing here re-queues or spends.
  *
  * One open item per node and mandate: a node whose passes keep ending

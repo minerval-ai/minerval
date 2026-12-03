@@ -106,7 +106,7 @@ describe("POST /claims/:claim_id/stated-views", () => {
       decision: "accept",
       reasoning: "A view on this node, in good faith.",
       confidence: 0.9,
-      policy_citations: ["§4"],
+      policy_citations: ["§II.7"],
     });
     const after = await app.inject({ method: "GET", url: `/stated-views?claim_id=${claim}` });
     const list = after.json();
@@ -193,7 +193,7 @@ describe("MCP", () => {
       decision: "accept",
       reasoning: "A view on this node, in good faith.",
       confidence: 0.9,
-      policy_citations: ["§4"],
+      policy_citations: ["§II.7"],
     });
     const status = parse(
       await client.callTool({ name: "get_contribution_status", arguments: { contribution_id: filed.contribution.id } })

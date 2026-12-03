@@ -33,7 +33,7 @@ export const CLAIM_CARDS_MAX_IDS = 100;
 
 export interface ClaimCard {
   id: string;
-  /** claim | quantity | question (constitution §2, §7a). */
+  /** claim | quantity | question (constitution §II.1, §II.5). */
   kind: string;
   /** The node's canonical wording. */
   text: string;
@@ -53,7 +53,7 @@ export interface ClaimCard {
    */
   assessment_confidence: number | null;
   /**
-   * The other reading (§10): the status the evidence could otherwise be read
+   * The other reading (§IV.2): the status the evidence could otherwise be read
    * as, where the Steward named one. Null when none was named, when
    * unassessed, and for a quantity or a question.
    */

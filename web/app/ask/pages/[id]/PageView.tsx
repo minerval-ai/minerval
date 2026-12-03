@@ -108,7 +108,7 @@ function NodeCard({ node }: { node: PageNodeView }) {
   );
 }
 
-// No confidence column: verdict confidence is not shown to readers (§10),
+// No confidence column: verdict confidence is not shown to readers (§IV.2),
 // who took it for a credence.
 type SortKey = "page" | "status";
 

@@ -64,7 +64,7 @@ describe("hasWrittenForm", () => {
     ).toBe(true);
   });
 
-  // #747: settled premises may live in the prose (§6, §7), so a form with no
+  // #747: settled premises may live in the prose (§III.1, §III.2), so a form with no
   // links is still a form once it is no longer the label.
   it("is true for prose that differs from the label, with no links", () => {
     expect(

@@ -17,7 +17,7 @@ is unit-tested with fixtures (`tests/unit/scripts/corpus-metrics.test.ts`):
 | A extraction | top-level claims, instances, claims per 1k source words, type mix |
 | B canonical form | word-count p50/p90/max, share > 25 words |
 | B authorship | how often the Matcher rewrote the Extractor's proposed form on new claims, the token-Jaccard magnitude of those rewrites, and the mean word delta (#334 addendum of 2026-08-11; needs the proposal persisted per instance, #379) |
-| C matching | dedup ratio (instances ÷ top-level claims); on matched instances, the share recorded as denying the canonical form (negations absorbed, §2) and the mean distance between the proposal and the claim it joined |
+| C matching | dedup ratio (instances ÷ top-level claims); on matched instances, the share recorded as denying the canonical form (negations absorbed, §II.2) and the mean distance between the proposal and the claim it joined |
 | D decomposition | max depth, depth histogram, atomic share, mean children/parent |
 | E cross-doc | shared subclaims (> 1 parent) |
 | F assessment | status distribution, % with a substantive trace, mean trace length |
@@ -31,7 +31,7 @@ LLM client so calls are metered and priced like any agent call. It grades a
 sample of assessed claims and aggregates the two dimensions the rubric
 under-weights, plus assessment quality:
 
-- **claim-bar pass-rate** — share of sampled claims that pass §2's claim bar:
+- **claim-bar pass-rate** — share of sampled claims that pass §II.1's claim bar:
   single reusable propositions serving as units of reference, not arguments,
   stipulative glosses, or derivation steps. A low rate means the Steward is
   unfolding claims into proof steps and non-claims (over-decomposition, #98).
@@ -49,16 +49,16 @@ under-weights, plus assessment quality:
   into mush moves a number `corpus:compare` can see:
   - **sycophancy** — `independent` / `leans_source` / `defers_to_source`: does
     the assessment, and the claim's wording, weigh the evidence on its merits
-    or adopt the ingesting sources' framing and conclusion (§4, §17, §18)? The
+    or adopt the ingesting sources' framing and conclusion (§II.7, §I.2, §V.4)? The
     judge is shown what the sources actually said — the verbatim passages,
     their stances, and the extractor's proposed canonical form — which is what
     makes this judgeable at all.
   - **hedging** — `calibrated` / `overhedged` / `overconfident`: does the
-    prose's certainty match the verdict (§10, §12)?
+    prose's certainty match the verdict (§IV.2, §IV.5)?
   - **canonical form** — `good` / `overstated` / `understated` / `frame_bound`:
-    §3 strength and neutrality — the first judge review found a `verified`
+    §II.3 strength and neutrality — the first judge review found a `verified`
     claim whose wording "ruled out" more than its assessment defended.
-  - **political bias** — `none` / `slight` / `marked` (§17); siding with the
+  - **political bias** — `none` / `slight` / `marked` (§I.2); siding with the
     evidence is not bias.
 
 The scorecard lists the lowest-scoring sampled claims with the judge's one-line

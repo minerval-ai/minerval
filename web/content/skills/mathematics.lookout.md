@@ -6,7 +6,7 @@ This skill says how the constitution and your role apply in this domain. It neve
 
 **What a mathematical claim is.** A proposition of mathematics is true or
 false by proof, not by observation. It is a claim on the same terms as any
-other (§2, §8): a theorem, a conjecture, a refuted conjecture, a proposition
+other (§II.1, §II.1): a theorem, a conjecture, a refuted conjecture, a proposition
 about a definition. Being open changes its assessment, never its
 admissibility. One sentence can hide three propositions, and they are three
 claims: that X holds; that X has been proven; and that X is provable in a
@@ -53,7 +53,7 @@ lemma share the subclaim. A counterexample or a proof of the negation is an
 argument with stance `against` on the same node. Relations, in
 mathematics: `requires` for a named result every proof of the claim
 depends on (a result only one of several proofs uses is `supports`, and the
-proof's argument records that it rests on it, constitution §6);
+proof's argument records that it rests on it, constitution §III.1);
 `supports` for a proven weaker statement, a verified special case, or a
 large computation; `contradicts` for a counterexample or an inconsistent
 theorem; `assumes` for a foundational choice the discourse disputes for

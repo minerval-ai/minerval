@@ -36,7 +36,7 @@ describe("the committed canonical-form fixture", () => {
     expect(fixture.cases.length).toBeGreaterThanOrEqual(20);
   });
 
-  it("keeps expected forms in §3's length band", () => {
+  it("keeps expected forms in §II.3's length band", () => {
     for (const c of fixture.cases) {
       expect(c.expected.trim().split(/\s+/).length, c.id).toBeLessThanOrEqual(25);
     }
@@ -126,9 +126,9 @@ describe("summarizeCanonical", () => {
 });
 
 describe("the pair-judge prompt and schema", () => {
-  it("pins the §3 standard and the three questions, with the case's fields in place", () => {
+  it("pins the §II.3 standard and the three questions, with the case's fields in place", () => {
     const prompt = buildCanonicalJudgePrompt({ excerpt: "EXCERPT", expected: "EXPECTED", proposed: "PROPOSED" });
-    expect(prompt).toContain("constitution §3");
+    expect(prompt).toContain("constitution §II.3");
     expect(prompt).toContain("## Source excerpt\nEXCERPT");
     expect(prompt).toContain("## Expected canonical form\nEXPECTED");
     expect(prompt).toContain("## Proposed canonical form\nPROPOSED");

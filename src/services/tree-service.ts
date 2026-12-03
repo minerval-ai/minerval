@@ -35,7 +35,7 @@ export interface TreeNodeMathFields {
 export type MathTreeNode = TreeNode & TreeNodeMathFields;
 
 /**
- * The kinds' fields every node carries (constitution §2, §7a): what kind of
+ * The kinds' fields every node carries (constitution §II.1, §II.5): what kind of
  * node it is, a quantity's current estimate and unit for the map's chip, and
  * a question's standing. Null where they do not apply.
  */
@@ -49,7 +49,7 @@ interface KindRowFields {
   artifact_subtype: string | null;
 }
 
-// An artifact's fidelity and a safety case's verdict (constitution §7b), and
+// An artifact's fidelity and a safety case's verdict (constitution §II.6), and
 // which artifact it is: its subtype is the same at every layer that holds its
 // specification, so any row of it answers.
 const ARTIFACT_SELECT_SQL = `aa.fidelity, aa.verdict AS case_verdict,
@@ -108,7 +108,7 @@ interface TreeEdgeRow extends MathRowFields, KindRowFields, StewardParkRow {
   argument_verdict: string | null;
   argument_decisive: boolean | null;
   argument_evaluation: string | null;
-  // What the argument shows about a quantity's value (§7), in place of a stance.
+  // What the argument shows about a quantity's value (§III.2), in place of a stance.
   argument_shows: unknown | null;
   assessment_status: string | null;
   assessment_confidence: number | null;
@@ -351,10 +351,10 @@ export interface DependentClaim {
   id: string;
   text: string;
   claim_type: string;
-  // The dependent's kind (constitution §2, §7a): a question depends on its
+  // The dependent's kind (constitution §II.1, §II.5): a question depends on its
   // answers ('answers') and subquestions ('part_of') too.
   node_kind: "claim" | "quantity" | "question" | "artifact";
-  /** On an artifact only (constitution §7b): which one, its fidelity, and a safety case's verdict. */
+  /** On an artifact only (constitution §II.6): which one, its fidelity, and a safety case's verdict. */
   artifact_subtype?: string | null;
   fidelity?: string | null;
   case_verdict?: string | null;
@@ -433,8 +433,8 @@ export interface QuantityCut {
 /**
  * The claims that cut a quantity. A cut joins a claim to the quantity by a
  * cut, not an edge, yet the claim's credence must agree with the quantity's
- * estimate (§21), so it is a dependent the quantity's Steward tells when the
- * estimate moves (§22; #767). Empty for anything but a quantity.
+ * estimate (§III.3), so it is a dependent the quantity's Steward tells when the
+ * estimate moves (§IV.6; #767). Empty for anything but a quantity.
  */
 export async function getQuantityCuts(quantityId: string): Promise<QuantityCut[]> {
   return rawQuery<QuantityCut>(

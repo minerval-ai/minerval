@@ -1,5 +1,5 @@
 /**
- * Requests on the action ledger (Part VIII), against real Postgres: a
+ * Requests on the action ledger (Part VII), against real Postgres: a
  * filed request opens its row (a scoping pass without a budget, the full
  * work at its budget), readers and mandates put money on it within what
  * the row lacks, a closed request returns its funders' money, the request

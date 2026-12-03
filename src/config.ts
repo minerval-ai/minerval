@@ -1067,7 +1067,7 @@ const configSchema = z.object({
   formalizationReviewPeriodDays: z.coerce.number().min(0).default(14),
   formalizationReviewAwardOwls: z.coerce.number().min(0).default(100),
 
-  // --- Mathematics: the solver (§7) ---
+  // --- Mathematics: the solver (§III.2) ---
   // The solver runs on the frontier tier (Fable 5.2: a multi-hour proof
   // attempt is the long-horizon work that model is for, and the attempt's
   // dollar ceiling bounds what it spends) and only on a long-run family: the
@@ -1210,7 +1210,7 @@ const configSchema = z.object({
   // operator's circuit breaker) and the wall-clock backstop below.
   researcherDailyCapOwls: z.coerce.number().min(0).default(50),
   // The review cost each contribution from a mandate's research reserves
-  // against the budget its Grantmaker delegated (Part VIII) until its review
+  // against the budget its Grantmaker delegated (Part VII) until its review
   // has run and its real cost is known, used until there are reviews to
   // average.
   contributionReviewEstimateUsd: z.coerce.number().min(0).default(0.25),

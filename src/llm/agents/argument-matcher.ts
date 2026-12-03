@@ -7,7 +7,7 @@
  * One structured call with no search: the candidates are the claim's own
  * arguments, which the caller reads. A claim with no arguments needs no
  * call at all: the passage is left unplaced for the claim's Steward, who
- * alone creates arguments (Part VIII). A failed call leaves it unplaced
+ * alone creates arguments (Part VII). A failed call leaves it unplaced
  * too, so a passage is never lost to an error.
  */
 import { completeStructured } from "../client.js";

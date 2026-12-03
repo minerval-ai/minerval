@@ -1,7 +1,7 @@
 /**
  * Consistency sweeps (#330; docs/allocation.md, "Consistency sweeps").
  *
- * The constitution asks for it (Part VII, §21): the graph's assessments
+ * The constitution asks for it (§III.3): the graph's assessments
  * must cohere, and periodic sweeps hunt for incoherence. The incoherence
  * worth hunting is rarely two verdicts flatly opposed; it is reasoning in
  * one assessment that conflicts with reasoning in a neighbor's, evidence
@@ -53,7 +53,7 @@ export const CONSISTENCY_FLAG_KINDS = [
   // Something established elsewhere in the graph (a decisive argument, a
   // well-supported finding, a framework shown unsound, a measurement),
   // often in another field, bears directly on an assessment that does not
-  // weigh it: the flag is how it reaches the fields it affects (§21).
+  // weigh it: the flag is how it reaches the fields it affects (§III.3).
   "unweighed_consideration",
   // Two assessments rest on reasoning that cannot both hold: one treats as
   // established what the other argues is doubtful, or they read the same
@@ -68,13 +68,13 @@ export const CONSISTENCY_FLAG_KINDS = [
   "dependency_mismatch",
   // An assessment that rests on a neighbor's verdict that has since changed.
   "stale_premise",
-  // Figures that do not agree (§21): a claim about which side of a figure
+  // Figures that do not agree (§III.3): a claim about which side of a figure
   // a quantity lies whose credence the quantity's estimate does not bear
   // out, or a quantity whose estimate disagrees with those it is defined
   // from or rests on one instrument's readings without weighing them.
   "numeric_mismatch",
   // A question whose standing or favored answer does not agree with the
-  // assessments of the answers it draws on (§7a).
+  // assessments of the answers it draws on (§II.5).
   "answer_mismatch",
   "other",
 ] as const;
@@ -139,11 +139,11 @@ function normalizeClaimIds(primary: string, raw: unknown): string[] {
 }
 
 /**
- * A node's current record of its own kind (constitution §2, §7a): a
+ * A node's current record of its own kind (constitution §II.1, §II.5): a
  * claim's verdict (assessments), a quantity's estimate (quantity_estimates),
  * a question's standing (question_assessments). `assessments` holds verdicts
  * on propositions only, so a sweep that read it alone would never see a
- * quantity or a question, and the §21 figure and answer checks would have
+ * quantity or a question, and the §III.3 figure and answer checks would have
  * no node to flag (#735). Joined on a claims row aliased `c`; the record's
  * id is what a flag snapshots (assessment_id_at_flag carries no foreign
  * key, so it holds any of the three).
@@ -729,7 +729,7 @@ export async function compareAssessments(
   // Where a node carries a judgment at more than one label the sweep reads,
   // the one given above is the one in force for it, and the others are
   // given beside it: a judgment made on more owes the one made on less
-  // coherence (§29), so a sweep at a label reads the two against each other.
+  // coherence (§VIII.4), so a sweep at a label reads the two against each other.
   const beside = await judgedBeside(known).catch(() => new Map<string, JudgedBeside[]>());
   for (const c of claims) {
     const others = beside.get(c.claim_id);
@@ -968,7 +968,7 @@ export async function checkFlagInput(
   }
   const claimIds = normalizeClaimIds(input.primaryClaimId, input.claimIds);
   // A dependency mismatch can sit inside one judgment: a verdict that does
-  // not follow from its own direct evidence (§21). Requiring a second node
+  // not follow from its own direct evidence (§III.3). Requiring a second node
   // there only invites one named for the sake of the rule (#997). Every
   // other kind is a relation between nodes.
   if (claimIds.length < 2 && !SINGLE_NODE_FLAG_KINDS.has(input.kind)) {
@@ -1163,7 +1163,7 @@ export interface ConsistencyFlagRow {
    * ...and it changed status (a question's standing), credence by more than
    * 0.1, or a quantity's estimate. A pass that ran without moving may still
    * have repaired the reasoning (weighed what was overlooked and kept the
-   * verdict), which §21 also wants; this record cannot tell, so `ran` is
+   * verdict), which §III.3 also wants; this record cannot tell, so `ran` is
    * the read of whether a flag was acted on, and `moved` only of how often
    * acting changed the outcome.
    */
@@ -1353,7 +1353,7 @@ export async function listSweeps(limit = 20): Promise<Array<{
 }
 
 // ---------------------------------------------------------------------------
-// Figures and answers (§7a, §21): candidates for the checker to read
+// Figures and answers (§II.5, §III.3): candidates for the checker to read
 // ---------------------------------------------------------------------------
 
 export interface CutCheck {

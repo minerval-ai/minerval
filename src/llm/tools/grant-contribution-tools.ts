@@ -1,5 +1,5 @@
 /**
- * submit_contribution for a live mandate's Grantmaker (constitution §19, Part
+ * submit_contribution for a live mandate's Grantmaker (constitution §VI.3, Part
  * VIII: a mandate's agents write nothing to the graph directly, and like
  * anyone may contribute through the Contribution Reviewer, paying for the
  * review). Offered in the live-mandate chat and on review passes, where the

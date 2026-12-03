@@ -1,12 +1,12 @@
 /**
- * A source's recorded interest (§9): a stake its author or publisher has in
+ * A source's recorded interest (§IV.1): a stake its author or publisher has in
  * what the source says. A developer describing its own system, a company
  * reporting on its own product, the funder of a study.
  *
  * The record is a fact about the source and nothing more. It moves no
  * status, discounts nothing, and is never a finding against the source: what
  * the source says stays evidence, and each claim's Steward weighs it knowing
- * the stake (§7, §9). It exists so that the stake is noticed once and shown,
+ * the stake (§III.2, §IV.1). It exists so that the stake is noticed once and shown,
  * instead of being noticed afresh, or not, on every pass.
  *
  * Scope. A record with no claim holds for whatever the source says about
@@ -19,7 +19,7 @@
  *
  * The write validates its input and throws a SourceInterestError with a
  * message written for the agent; the tool executor turns that into a
- * structured refusal (§20).
+ * structured refusal (§VI.4).
  */
 import { rawQuery } from "../db/client.js";
 import { currentLabel, getUsageContext } from "../llm/usage-context.js";

@@ -146,13 +146,13 @@ const MAP_KEY = {
 } as const;
 
 // An artifact is judged as a piece of work, never given a status
-// (constitution §7b): the map names which artifact it is and shows its
+// (constitution §II.6): the map names which artifact it is and shows its
 // fidelity, and a safety case's verdict, where a claim shows its status.
 const ARTIFACT_GLOSS = {
   safety_case:
-    "A safety case: it argues one conclusion about one system in one deployment, to a stated standard. It is judged for how far it can be relied on, and for whether it establishes that conclusion, which is not the conclusion's own status (constitution §7b).",
+    "A safety case: it argues one conclusion about one system in one deployment, to a stated standard. It is judged for how far it can be relied on, and for whether it establishes that conclusion, which is not the conclusion's own status (constitution §II.6).",
   list:
-    "A list: made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth (constitution §7b).",
+    "A list: made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
 } as const;
 
 /** What a node is, in a word: a claim, a quantity, a question, a list or a safety case. */
@@ -181,7 +181,7 @@ function ArtifactMarks({ c }: { c: ClaimBits }) {
 }
 
 // The head of a node's chip: a claim's status glyph, a quantity's estimate,
-// or a question's standing glyph (constitution §2, §7a, §10).
+// or a question's standing glyph (constitution §II.1, §II.5, §IV.2).
 function KindHead({ bits, size }: { bits: ClaimBits; size?: string }) {
   if (bits.kind === "quantity") {
     return bits.estimate && bits.unit
@@ -908,7 +908,7 @@ export function GraphView({
           <>
             {/* on a quantity, an argument places the value rather than
                 arguing for or against: =, > or < for where it puts the
-                value, ? where it bears on whether the value can be known (§7) */}
+                value, ? where it bears on whether the value can be known (§III.2) */}
             {n.pill!.shows && <span className={styles.pillStance} title={showsMark(n.pill!.shows)?.label} aria-hidden>{showsMark(n.pill!.shows)?.glyph} </span>}
             <span>{n.pill!.name}</span>
             {!n.pill!.shows && !n.pill!.question && <span className={styles.pillStance}>· {n.pill!.stance}</span>}
@@ -1216,7 +1216,7 @@ export function GraphView({
                       {/* Credence beside the badge (#238): the reader's number,
                           P(claim true), mirroring the claim page's hierarchy.
                           Labelled and meterless (#160); rendered only when the
-                          Steward stated one — per constitution §10 the omission
+                          Steward stated one — per constitution §IV.2 the omission
                           is itself information, so no placeholder. */}
                       {c.credence != null && (
                         <span className={styles.confNum} title={CREDENCE_GLOSS}>

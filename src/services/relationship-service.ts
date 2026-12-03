@@ -4,7 +4,7 @@
  * `claim_relationships` is the dependency graph propagation walks: one row
  * per (parent, child, relation). Which named argument(s) an edge belongs to
  * is a separate relation, `argument_subclaims`, so a subclaim can be grouped
- * under several arguments of the same claim (constitution §7) and an edge
+ * under several arguments of the same claim (constitution §III.2) and an edge
  * with no membership row is part of the claim's ungrouped basis.
  *
  * Both writers here are honest about what they did: a duplicate edge or a
@@ -19,7 +19,7 @@ import { RELATION_TYPES } from "../schemas/common.js";
 import { KIND_RELATION_TYPES } from "../schemas/kinds.js";
 import { asRunner, type Runner } from "./query-runner.js";
 
-/** Every relation an edge may carry: the decomposition relations and the kinds' own (§7a). */
+/** Every relation an edge may carry: the decomposition relations and the kinds' own (§II.5). */
 export const EDGE_RELATION_TYPES: readonly string[] = [...RELATION_TYPES, ...KIND_RELATION_TYPES];
 
 /** An edge write named a relation outside EDGE_RELATION_TYPES. */
@@ -227,7 +227,7 @@ export async function getEdgeArguments(
 /**
  * A claim's ungrouped basis (#434): the subclaims of its edges that no named
  * argument groups — the dependencies it rests on directly, before any are
- * gathered under an argument (constitution §7).
+ * gathered under an argument (constitution §III.2).
  */
 export async function getClaimBasisSubclaims(
   claimId: string

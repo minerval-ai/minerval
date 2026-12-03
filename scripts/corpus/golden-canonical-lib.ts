@@ -1,6 +1,6 @@
 /**
  * Canonical-form golden fixtures (#334 S1, addendum of 2026-08-11) — the
- * pure half. Pinned (source excerpt → expected §3 canonical form) cases, the
+ * pure half. Pinned (source excerpt → expected §II.3 canonical form) cases, the
  * proposal-selection arithmetic, the pair-judge prompt and schema, and the
  * grading/summary, with no DB or LLM dependency so the unit suite can pin
  * (a) that the committed fixture stays well-formed and (b) exactly what
@@ -41,7 +41,7 @@ export interface CanonicalCase {
   sourceTitle: string;
   /** 2–4 sentences, verbatim from the committed corpus post. */
   excerpt: string;
-  /** The §3 canonical form the excerpt's central proposition should take. */
+  /** The §II.3 canonical form the excerpt's central proposition should take. */
   expected: string;
   note: string;
 }
@@ -74,9 +74,9 @@ export function validateCanonicalFixture(fixture: CanonicalFixture): string[] {
     }
     const words = c.expected?.trim().split(/\s+/).length ?? 0;
     if (!c.expected) problems.push(`${where}: missing expected form`);
-    else if (words > 30) problems.push(`${where}: expected form is ${words} words; §3 wants ~15, rarely over 25`);
+    else if (words > 30) problems.push(`${where}: expected form is ${words} words; §II.3 wants ~15, rarely over 25`);
     if (/\[[^\]]*\]/.test(c.expected ?? "")) {
-      problems.push(`${where}: expected form carries a placeholder like "[year]" — §3 forbids them`);
+      problems.push(`${where}: expected form carries a placeholder like "[year]" — §II.3 forbids them`);
     }
     if (!c.note) problems.push(`${where}: missing note (the why matters)`);
   }
@@ -121,8 +121,8 @@ export function pickClosest(
 
 // --- the pair judge -----------------------------------------------------------
 
-/** The §3 standard the pair judge grades against, pinned verbatim into the prompt. */
-export const CANONICAL_FORM_STANDARD = `Canonical form (Minerval constitution §3): the shortest neutral statement of the proposition as it is actually debated, about fifteen words and rarely more than twenty-five, stated at the precision the discourse debates it. It strips the frame — the author's name, the document's dialectical setup, document-relative references — and is worded so that anyone discussing the proposition, whichever answer they give, would accept it as a fair statement of what is in dispute. It is written in the direction the discourse poses the question (the affirmative form of what is argued, as a debate motion or neutral headline would put it) even when the source argues against it; the source's stance is recorded on the instance, never by bending the form. It is not sharpened with parameters, thresholds or dates the author never committed to, and a vague proposition stays vague. Qualifications and hedges belong to the source's wording, not to the form.`;
+/** The §II.3 standard the pair judge grades against, pinned verbatim into the prompt. */
+export const CANONICAL_FORM_STANDARD = `Canonical form (Minerval constitution §II.3): the shortest neutral statement of the proposition as it is actually debated, about fifteen words and rarely more than twenty-five, stated at the precision the discourse debates it. It strips the frame — the author's name, the document's dialectical setup, document-relative references — and is worded so that anyone discussing the proposition, whichever answer they give, would accept it as a fair statement of what is in dispute. It is written in the direction the discourse poses the question (the affirmative form of what is argued, as a debate motion or neutral headline would put it) even when the source argues against it; the source's stance is recorded on the instance, never by bending the form. It is not sharpened with parameters, thresholds or dates the author never committed to, and a vague proposition stays vague. Qualifications and hedges belong to the source's wording, not to the form.`;
 
 export interface CanonicalJudgeVerdict {
   same_proposition: boolean;

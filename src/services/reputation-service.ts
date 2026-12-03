@@ -147,7 +147,7 @@ export interface ReviewOutcomeSummary {
 
 /**
  * Whether an accepted contribution of this type earns owls. A view stated
- * to the graph (§4) does not: it is admitted on form and good faith, not
+ * to the graph (§II.7) does not: it is admitted on form and good faith, not
  * because it improved the graph, and an award for stating a view would pay
  * people to make statements. Reputation and standing follow the review as
  * for any contribution.
@@ -185,7 +185,7 @@ export async function applyReviewOutcome(
   if (!contribution) return null;
   // A contribution a mandate's research submitted is the mandate's work,
   // paid for by its budget: it builds no one's reputation or standing and
-  // earns no owls (money buys attention, never standing, §19).
+  // earns no owls (money buys attention, never standing, §VI.3).
   if (contribution.grant_id) return null;
 
   const [contributor] = await rawQuery<{
@@ -359,7 +359,7 @@ export async function applyArbitrationOutcome(input: {
   if (!contribution) return null;
   // A contribution a mandate's research submitted is the mandate's work,
   // paid for by its budget: it builds no one's reputation or standing and
-  // earns no owls (money buys attention, never standing, §19).
+  // earns no owls (money buys attention, never standing, §VI.3).
   if (contribution.grant_id) return null;
 
   const [contributor] = await rawQuery<{
@@ -524,7 +524,7 @@ export async function reverseReviewOutcome(input: {
   if (!contribution) return null;
   // A contribution a mandate's research submitted is the mandate's work,
   // paid for by its budget: it builds no one's reputation or standing and
-  // earns no owls (money buys attention, never standing, §19).
+  // earns no owls (money buys attention, never standing, §VI.3).
   if (contribution.grant_id) return null;
 
   const allEvents = await rawQuery<{ delta: number; reason: string }>(

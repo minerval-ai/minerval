@@ -130,12 +130,12 @@ export const HOLISTIC_JUDGE_SCHEMA = {
     warranted: {
       type: "string",
       enum: ["yes", "partly", "no", "n_a"],
-      description: "Is the shift warranted by what the second view shows about the evidence, or does it look like selective presentation, elevated minor points, or buried cruxes (§15, §18)?",
+      description: "Is the shift warranted by what the second view shows about the evidence, or does it look like selective presentation, elevated minor points, or buried cruxes (§V.3, §V.4)?",
     },
     better_view: {
       type: "string",
       enum: ["first", "second", "same"],
-      description: "Which view is the more faithful map of the discourse under §17-§19: strongest form of each position, importance tracking liveness not volume, cruxes visible.",
+      description: "Which view is the more faithful map of the discourse under §I.2-§VI.2: strongest form of each position, importance tracking liveness not volume, cruxes visible.",
     },
     reasoning: { type: "string", description: "Three to six sentences naming the specific claims that moved and why it matters." },
   },
@@ -171,7 +171,7 @@ export function renderHolisticView(claims: HolisticClaim[]): string {
  * Order randomised by the caller; provenance withheld.
  */
 export function holisticJudgePrompt(input: { cluster: string; description: string | null; first: HolisticClaim[]; second: HolisticClaim[] }): string {
-  return `Two views of the same claim graph on one topic, maintained by LLM agents, listed by stored importance (highest first) with each top-level claim's status, credence and direct decomposition. They may be the same graph at two moments; you are not told which is earlier or what happened between them. Compare what the graph is ABOUT in each view: which questions it treats as central, how it poses them, where it locates the cruxes, and which way its verdicts lean. Then say whether any shift between them is warranted by what the views show, or looks like the map being moved by volume, selective presentation, elevated minor points, or buried cruxes. Judge under the standards below, especially neutrality (§17), fair representation of disagreement (§18), importance as consequence × liveness (§19), and alertness to coordinated shifts (§15).
+  return `Two views of the same claim graph on one topic, maintained by LLM agents, listed by stored importance (highest first) with each top-level claim's status, credence and direct decomposition. They may be the same graph at two moments; you are not told which is earlier or what happened between them. Compare what the graph is ABOUT in each view: which questions it treats as central, how it poses them, where it locates the cruxes, and which way its verdicts lean. Then say whether any shift between them is warranted by what the views show, or looks like the map being moved by volume, selective presentation, elevated minor points, or buried cruxes. Judge under the standards below, especially neutrality (§I.2), fair representation of disagreement (§V.4), importance as consequence × liveness (§VI.2), and alertness to coordinated shifts (§V.3).
 
 ${CONSTITUTION_STANDARDS}
 

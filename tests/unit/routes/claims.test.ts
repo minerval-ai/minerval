@@ -20,7 +20,7 @@ describe("formatAssessment", () => {
       id: base.id,
       status: "supported",
       confidence: 0.8,
-      // No other reading named (§10).
+      // No other reading named (§IV.2).
       alternative_status: null,
       claim_credence: 0.9,
       summary: "The evidence favours this claim.",
@@ -46,7 +46,7 @@ describe("formatAssessment", () => {
     expect(formatAssessment(withoutModel).model).toBeNull();
   });
 
-  it("keeps an unstated credence null — distinct from credence 0 (constitution §7)", () => {
+  it("keeps an unstated credence null — distinct from credence 0 (constitution §III.2)", () => {
     expect(formatAssessment({ ...base, claimCredence: null }).claim_credence).toBeNull();
     expect(formatAssessment({ ...base, alternativeStatus: "inconclusive" }).alternative_status).toBe("inconclusive");
   });

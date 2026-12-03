@@ -262,7 +262,7 @@ describe("recordInstanceReading", () => {
     expect(result.replaced).toBe(false);
   });
 
-  it("records evidence not shown as a reading of its own (§9)", async () => {
+  it("records evidence not shown as a reading of its own (§IV.1)", async () => {
     const inserts: unknown[][] = [];
     routeQueries([
       [/FROM claim_instances ci/, () => [instanceRow()]],

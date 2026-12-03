@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 /**
- * Who hears that work on a request came back (Part VIII; #718, #722): the
+ * Who hears that work on a request came back (Part VII; #718, #722): the
  * keeper, to judge it, and the Steward of every node it bears on, to weigh
  * it for that node. A Curator keeper is woken by its request's curate row.
  * Each is told the work as recorded and the research run whose full

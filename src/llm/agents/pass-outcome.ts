@@ -1,14 +1,14 @@
 /**
  * What a Steward pass concluded, said from the task's own definition of
  * concluding (#1027). The ledger records "what it spent and what came of it"
- * (§19); this is the second half, computed when the pass ends, and stored on
+ * (§VI.3); this is the second half, computed when the pass ends, and stored on
  * the ledger row that paid for it (actions.outcome, assessment_orders.outcome).
  *
  * Five outcomes:
  * - recorded: the task's judgment tool succeeded (an assessment, an
  *   estimate, a list's judgment, a formal statement, a prize decision).
  * - stood: the pass logged a decision that the judgment in force stands
- *   (log_stewardship_decision with judgment_stands). Part VIII: "concluding
+ *   (log_stewardship_decision with judgment_stands). Part VII: "concluding
  *   that nothing needs to change is a legitimate outcome, recorded and done."
  * - left_standing: it left the judgment it reads at another label standing
  *   for its own label (leave_judgment_standing).

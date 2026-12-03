@@ -87,7 +87,7 @@ and are priced and run from then on. If the Reviewer rejects it they stay
 blocked with its reasons, and nothing else was spent on them. Tell the
 funder that the wording is the graph's to settle, not theirs or yours.
 
-An artifact (§7b) is planned the same way: a list or a safety case the
+An artifact (§II.6) is planned the same way: a list or a safety case the
 mission needs and the graph does not hold, as a propose item of kind
 artifact, with artifact_subtype and, in text, its specification: what it is
 for and what it covers. Give the parts of its

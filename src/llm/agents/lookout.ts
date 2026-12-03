@@ -32,7 +32,7 @@
  *    limit or raised to the officers), propose_ingest (the same for a
  *    source), leave_note (for the next review);
  *  - submit_contribution: what it found, through the Contribution Reviewer
- *    like anyone's, the review paid from the mandate's escrow (§19).
+ *    like anyone's, the review paid from the mandate's escrow (§VI.3).
  *
  * What it cannot do is the point: it writes no assessment and sets no
  * importance. It spends only within its limit; the rest is the officers'
@@ -283,7 +283,7 @@ async function runLookoutImpl(input: {
       })
     : null;
 
-  // Contributions through the Reviewer, paid from the mandate's escrow (§19).
+  // Contributions through the Reviewer, paid from the mandate's escrow (§VI.3).
   // A Steward's lookout brings evidence to its Steward instead (leave_note).
   const contributionTools = grantId
     ? createGrantContributionTools(grantId)

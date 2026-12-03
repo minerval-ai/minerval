@@ -185,11 +185,11 @@ function formatAssessment(
     status: a.status,
     // Verdict confidence — how sure the Steward is of the status, not P(true).
     confidence: a.confidence,
-    // The other reading (§10): the status the evidence could otherwise be
+    // The other reading (§IV.2): the status the evidence could otherwise be
     // read as; null where the Steward named none.
     alternative_status: a.alternativeStatus ?? null,
     // Credence that the claim is true; null where one number would be false
-    // precision (constitution §10).
+    // precision (constitution §IV.2).
     claim_credence: a.claimCredence ?? null,
     // Reader-facing body first; fall back to the trace for pre-split rows.
     summary: a.summary ?? a.reasoningTrace,
@@ -351,7 +351,7 @@ async function matchAssertion(
     extractedText: assertion,
     proposedCanonical: proposedCanonical?.trim() || assertion,
     context: context ?? null,
-    // The kind of node proposed (§2, §7a): a figure is matched to the
+    // The kind of node proposed (§II.1, §II.5): a figure is matched to the
     // quantity it is a value of, a question to the question it asks.
     kind,
     domains:
@@ -384,7 +384,7 @@ async function matchAssertion(
   const claim = await getClaimById(decision.matched_claim_id);
   const nodeKind: NodeKind = nodeKindEnum.safeParse(claim?.kind).data ?? "claim";
   // Each kind has its own judgment: a proposition's assessment, a
-  // quantity's estimate, a question's standing (§7a). Only the matched
+  // quantity's estimate, a question's standing (§II.5). Only the matched
   // kind's is read; the others are null.
   const [assessment, estimate, standing] = await Promise.all([
     claim && nodeKind === "claim" ? getCurrentAssessment(claim.id) : null,

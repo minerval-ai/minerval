@@ -148,7 +148,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /claims/:claim_id/cae": {
     name: "export_safety_case",
     note:
-      "For a safety case only (constitution §7b); any other node is NOT_FOUND. Each element carries the graph node it " +
+      "For a safety case only (constitution §II.6); any other node is NOT_FOUND. Each element carries the graph node it " +
       "presents and the graph's own judgment of that node, unchanged. A defeater is the case's name for the part an " +
       "ordinary claim plays in it, and its standing is the case's, not the claim's assessment. `verdict` says whether " +
       "the case establishes its conclusion to its standard: report it as a statement about the case, beside the " +
@@ -180,7 +180,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "POST /claims/propose-artifact": {
     name: "propose_artifact",
     note:
-      "An artifact (constitution §7b) is a node for knowledge not best held as a single claim, quantity or question: a list " +
+      "An artifact (constitution §II.6) is a node for knowledge not best held as a single claim, quantity or question: a list " +
       "made from nodes the graph holds, judged for fidelity to its criteria rather than for truth, or a safety case arguing one " +
       "conclusion about one system in one deployment to a stated standard. Propose it by its specification, which may be one " +
       "sentence: say what it is for and what it covers clearly enough that a reader could check a candidate against it, whichever " +
@@ -306,7 +306,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /sources/:source_id/document": { name: "get_source_document" },
   "GET /jobs/:job_id": { name: "get_job" },
 
-  // ---- views stated to the graph directly (constitution §4) ----
+  // ---- views stated to the graph directly (constitution §II.7) ----
   "POST /claims/:claim_id/stated-views": {
     name: "state_view",
     // A getter, so the limits are read from the configuration when the tool

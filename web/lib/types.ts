@@ -1,7 +1,7 @@
 // Mirrors the Minerval API (src/schemas/*). Kept hand-written for now; will be
 // replaced by a client generated from the Fastify OpenAPI spec.
 
-// The evidential ladder (constitution §10, #524). How actively a claim is
+// The evidential ladder (constitution §IV.2, #524). How actively a claim is
 // disputed is not a status: it is ClaimCore.contestation, shown beside it.
 export type AssessmentStatus =
   | "verified" | "supported" | "inconclusive"
@@ -23,7 +23,7 @@ export type Stance = "for" | "against" | "neutral";
 export type RelationType =
   | "requires" | "supports" | "contradicts"
   | "specifies" | "defines" | "assumes"
-  // Across kinds (constitution §2, §7a): a claim about which side of a figure
+  // Across kinds (constitution §II.1, §II.5): a claim about which side of a figure
   // a quantity lies cuts that quantity (rare: most such statements are
   // estimates on the quantity itself); an answer answers a question; a
   // subquestion is part of a question.
@@ -79,7 +79,7 @@ export interface TreeNode {
   assessment_status: AssessmentStatus | null;
   assessment_confidence: number | null;
   // Credence that this node's claim is true (#238); null where the Steward
-  // stated none (the omission is information, constitution §10). Optional so
+  // stated none (the omission is information, constitution §IV.2). Optional so
   // a frontend deploy ahead of the API degrades to no figure.
   assessment_credence?: number | null;
   // Steward-seeded prior credence (#285): the parent claim's Steward's
@@ -106,7 +106,7 @@ export interface TreeNode {
   // the written form. Null until the steward has evaluated the argument;
   // optional while API deploys race the frontend.
   argument_verdict?: ArgumentVerdict | string | null;
-  // The Steward's decisive mark (§7, #540): the argument settles its
+  // The Steward's decisive mark (§III.2, #540): the argument settles its
   // conclusion as its premises now stand. Optional while API deploys race
   // the frontend.
   argument_decisive?: boolean | null;
@@ -115,12 +115,12 @@ export interface TreeNode {
   // argument's evidence is a lean_checks row the checker accepted. Threaded
   // onto each of the argument's edges like the other argument_* fields.
   argument_lean_check?: LeanCheckSummary | null;
-  // Kinds (constitution §2, §7a). A quantity node carries its estimate and
+  // Kinds (constitution §II.1, §II.5). A quantity node carries its estimate and
   // unit for the map's chip, a question its standing; an argument about a
   // quantity carries what it shows about the value in place of a for/against
   // stance.
   node_kind?: NodeKind;
-  // An artifact (constitution §7b): which one, its fidelity, and a safety
+  // An artifact (constitution §II.6): which one, its fidelity, and a safety
   // case's verdict, which is not a status. Present only on an artifact.
   artifact_subtype?: "list" | "safety_case" | null;
   fidelity?: ListFidelity | string | null;
@@ -153,13 +153,13 @@ export interface Assessment {
   // claim can be confidently inconclusive. Kept for the record and the API,
   // not shown to readers, who took it for a credence.
   confidence: number;
-  // The other reading (§10): the status the evidence could otherwise be read
+  // The other reading (§IV.2): the status the evidence could otherwise be read
   // as, where the Steward named one; null where none was named. In the API
   // for callers; not shown on the page. Optional while deploys race.
   alternative_status?: AssessmentStatus | null;
   // Credence: the Steward's probability that the claim, as stated, is true.
   // Null where one number would be false precision (normative/evaluative
-  // claims, entangled composites) — constitution §7. Optional while API
+  // claims, entangled composites) — constitution §III.2. Optional while API
   // deploys race the frontend.
   claim_credence?: number | null;
   // Reader-facing body shown front-and-centre. The API falls back to
@@ -184,7 +184,7 @@ export interface Assessment {
   // status over from (#524, #848). Set only until the node is re-judged: the
   // status is provisional, not a finding. Null/absent otherwise.
   relabeled_from?: string | null;
-  // Funding disclosure (§19): present when this assessment was paid work —
+  // Funding disclosure (§VI.3): present when this assessment was paid work —
   // a user's assessment order or a named grant. Stamped mechanically by the
   // API; absent for ordinary system work.
   // Developer disclosure (#534): present when the claim names the developer
@@ -195,7 +195,7 @@ export interface Assessment {
     model: string;
     matched: string[];
   } | null;
-  // The funding disclosure (§19). A mandate is named by its neutral title
+  // The funding disclosure (§VI.3). A mandate is named by its neutral title
   // and linked to its page, where its funder and their declared stake are.
   funding?: {
     type: "grant" | "user_order" | "job";
@@ -207,7 +207,7 @@ export interface Assessment {
 export interface ClaimCore {
   id: string;
   // A claim about a proposition, a claim about a quantity's value, or a
-  // question (constitution §2, §7a). Absent means "claim": every node an API
+  // question (constitution §II.1, §II.5). Absent means "claim": every node an API
   // served before kinds existed was a proposition.
   kind?: NodeKind;
   text: string;
@@ -246,7 +246,7 @@ export interface RetiredArgumentItem {
   stance: Stance;
   retired_at: string | null;
   reason: string | null;
-  // The argument it was merged into, when the Curator merged it (§5).
+  // The argument it was merged into, when the Curator merged it (§II.9).
   merged_into: string | null;
 }
 
@@ -261,7 +261,7 @@ export interface ArgumentItem {
   verdict?: ArgumentVerdict | string | null;
   decisive?: boolean | null;
   evaluation?: string | null;
-  // What an argument about a quantity shows about its value (§7).
+  // What an argument about a quantity shows about its value (§III.2).
   shows?: ValueShown | null;
   // The checker record when this argument is a machine-checked proof or
   // disproof (docs/mathematics.md §2.3); null or absent otherwise.
@@ -283,7 +283,7 @@ export type InstanceSupport =
   | "unclear";
 export type QuoteCheck = "verbatim" | "normalized_match" | "elided_match" | "not_found" | "no_stored_content";
 
-// A stake recorded for a source (§9): who has it and what it is. A fact
+// A stake recorded for a source (§IV.1): who has it and what it is. A fact
 // about the source, never a finding against it: what the source says is
 // evidence, and each claim's Steward weighs it knowing the stake. `claim_id`
 // is null when the record holds for the source as a whole.
@@ -455,7 +455,7 @@ export interface DependentClaim {
   formal?: boolean;
   // Kinds: a dependent that cuts this quantity says where (relation "cuts").
   node_kind?: NodeKind;
-  // An artifact (constitution §7b): which one, its fidelity, and a safety
+  // An artifact (constitution §II.6): which one, its fidelity, and a safety
   // case's verdict, which is not a status. Present only on an artifact.
   artifact_subtype?: "list" | "safety_case" | null;
   fidelity?: ListFidelity | string | null;
@@ -708,7 +708,7 @@ export interface ClaimDetail {
   // The public contribution record (#171); absent when the API predates the
   // /claims/:id/record endpoint or the fetch fails.
   record?: ContributionExchange[];
-  // Views stated to the graph directly on this node (constitution §4),
+  // Views stated to the graph directly on this node (constitution §II.7),
   // newest first, earlier statements of a speaker included; absent when the
   // API predates them or the fetch fails.
   stated_views?: StatedView[];
@@ -733,21 +733,21 @@ export interface ClaimDetail {
   research_runs?: ResearchRunSummary[];
   /** The claim's provenance read from its origins down (#507); absent until the API serves it. */
   provenance_story?: ProvenanceStory | null;
-  // --- kinds (constitution §2, §7a) -----------------------------------------
+  // --- kinds (constitution §II.1, §II.5) -----------------------------------------
   /** A quantity's definition, the graph's estimate, the estimates sources state, and the readings that bear on it. */
   quantity?: QuantityDetail | null;
   /** A claim about which side of a figure a quantity lies: the quantity, and where. Its credence must agree with that estimate. */
   threshold_of?: ThresholdOf | null;
   /** A question's standing, presuppositions, subquestions, answers and instances. */
   question?: QuestionDetail | null;
-  /** A list's specification, entries, what it left out, its fidelity and whether it is stale (constitution §7b). */
+  /** A list's specification, entries, what it left out, its fidelity and whether it is stale (constitution §II.6). */
   list?: ListDetail | null;
   /**
-   * A safety case's specification, conclusion, structure, form, fidelity and verdict (constitution §7b).
+   * A safety case's specification, conclusion, structure, form, fidelity and verdict (constitution §II.6).
    * An artifact carries this or `list`, never both.
    */
   safety_case?: SafetyCaseDetail | null;
-  /** Requests that bear on this node (Part VIII, Requests). */
+  /** Requests that bear on this node (Part VII, Requests). */
   requests?: RequestItem[];
   /** What has arrived for the node's Steward since its last pass and has not yet been weighed. */
   waiting_messages?: WaitingMessage[];
@@ -765,13 +765,13 @@ export interface WaitingMessage {
 }
 
 // ---------------------------------------------------------------------------
-// Node kinds: quantities and questions (constitution §2, §3, §4, §7a, §10)
+// Node kinds: quantities and questions (constitution §II.1, §II.4, §II.7, §II.5, §IV.2)
 // ---------------------------------------------------------------------------
 
 export type NodeKind = "claim" | "quantity" | "question" | "artifact";
 
 // ---------------------------------------------------------------------------
-// Artifacts: lists (constitution §7b)
+// Artifacts: lists (constitution §II.6)
 // ---------------------------------------------------------------------------
 
 // A list's judgment is its fidelity to what it draws on under its
@@ -840,7 +840,7 @@ export interface ListDetail {
 }
 
 // ---------------------------------------------------------------------------
-// Artifacts: safety cases (constitution §7b, #1211)
+// Artifacts: safety cases (constitution §II.6, #1211)
 // ---------------------------------------------------------------------------
 
 // A safety case argues one conclusion about one system in one deployment, to
@@ -1006,7 +1006,7 @@ export interface QuantityDefinition {
 /** A point of the distribution: P(value <= v) = p. */
 export interface Quantile { p: number; v: number }
 
-// The precision the evidence supports (§10): a distribution, an interval, a
+// The precision the evidence supports (§IV.2): a distribution, an interval, a
 // bound, an order of magnitude, a single figure, or no figure with a reason.
 export type EstimateForm = "distribution" | "interval" | "bound" | "magnitude" | "point" | "none";
 
@@ -1024,7 +1024,7 @@ export interface QuantityEstimate {
   magnitude?: number | null;
   shape?: string | null;
   reason?: string | null;
-  // The share of probability that lies outside every value (§10), and what
+  // The share of probability that lies outside every value (§IV.2), and what
   // it stands for: "the event does not happen", "the quantity proves
   // undefined".
   outside?: { share: number; meaning: string } | null;
@@ -1043,7 +1043,7 @@ export interface ValueRange {
   inclusive?: boolean | null;
 }
 
-// What an argument about a quantity shows about its value (§7). Most argue
+// What an argument about a quantity shows about its value (§III.2). Most argue
 // for a value or a range; some argue that the value is higher or lower than
 // something; some argue that the quantity is ill defined or cannot be known,
 // and have no place on the axis. The words are the Steward's.
@@ -1052,7 +1052,7 @@ export interface ValueShown {
   range?: ValueRange | null;
 }
 
-/** A source's statement of a quantity's value: an instance of the quantity (§4). */
+/** A source's statement of a quantity's value: an instance of the quantity (§II.7). */
 export interface EstimateInstance {
   id: string;
   argument_id: string | null;
@@ -1068,7 +1068,7 @@ export interface EstimateInstance {
 
 // A reading of an instrument (a survey, a test, a register, a model) taken
 // to indicate the quantity: evidence about it, recorded in its provenance with
-// what was actually measured (§3). How far it speaks to the quantity is the
+// what was actually measured (§II.4). How far it speaks to the quantity is the
 // Steward's judgment, and a claim when disputed or load-bearing.
 export interface QuantityReading {
   id: string;
@@ -1121,12 +1121,12 @@ export interface ThresholdOf {
   value: number;
 }
 
-// How well answered a question is (§10). Like a claim's status, it describes
+// How well answered a question is (§IV.2). Like a claim's status, it describes
 // the evidence, not the debate: "open" means examined and level, "unknown"
 // that too little is known to say.
 export type QuestionStanding = "answered" | "leaning" | "open" | "ill_posed" | "unknown";
 
-/** A candidate answer: a claim or a quantity (§7a). */
+/** A candidate answer: a claim or a quantity (§II.5). */
 export interface QuestionAnswer {
   id: string;
   // Only where more than one judgment of the node is in force for the reader: how many.
@@ -1139,11 +1139,11 @@ export interface QuestionAnswer {
   unit?: QuantityUnit | null;
   // Whether the question's assessment favors this answer.
   favored?: boolean;
-  // Why the answer is in the set: its quality, its prominence, or both (§7).
+  // Why the answer is in the set: its quality, its prominence, or both (§III.2).
   basis?: "quality" | "prominence" | "both" | null;
 }
 
-/** How two answers bear on each other, recorded pair by pair (§7a). */
+/** How two answers bear on each other, recorded pair by pair (§II.5). */
 export interface AnswerRelation {
   a: string;
   b: string;
@@ -1159,7 +1159,7 @@ export interface QuestionNodeRef {
   standing?: QuestionStanding | null;
 }
 
-/** Where a source asks the question or answers it (§4, §7a). */
+/** Where a source asks the question or answers it (§II.7, §II.5). */
 export interface QuestionInstance {
   id: string;
   role: "asks" | "answers";
@@ -1202,7 +1202,7 @@ export interface QuestionDetail {
   incomplete?: string | null;
 }
 
-// A request's life (Part VIII, Requests). "Addressed" means asked of a
+// A request's life (Part VII, Requests). "Addressed" means asked of a
 // particular party; "in progress" that someone has taken it up.
 export type RequestState =
   | "open" | "addressed" | "in_progress" | "met" | "declined" | "withdrawn" | "moot";
@@ -1224,7 +1224,7 @@ export interface RequestWork {
   run_id?: string | null;
 }
 
-/** Something someone could do that would improve what the graph knows (Part VIII, Requests). */
+/** Something someone could do that would improve what the graph knows (Part VII, Requests). */
 /** What each filter of the requests index would leave, under the others (GET /requests?facets=true). */
 export interface RequestFacets {
   states: { state: RequestState; count: number }[];
@@ -1300,7 +1300,7 @@ export interface SearchResultItem {
   id: string;
   // Only where more than one judgment of the node is in force for the reader: how many.
   judgments_in_force?: number;
-  // A claim, a quantity or a question (constitution §2, §7a); absent from an
+  // A claim, a quantity or a question (constitution §II.1, §II.5); absent from an
   // API older than kinds, which listed claims only.
   kind?: NodeKind;
   text: string;
@@ -1321,7 +1321,7 @@ export interface SearchResultItem {
   label?: string;
   // What stands where a claim's status would: a question's standing, a
   // quantity's estimate and unit. Present only on that kind.
-  // An artifact's fidelity (constitution §7b): a list's to its criteria, a safety case's to what it draws on.
+  // An artifact's fidelity (constitution §II.6): a list's to its criteria, a safety case's to what it draws on.
   fidelity?: ListFidelity | null;
   // Which artifact the row is: a list or a safety case. Present only on an artifact.
   artifact_subtype?: "list" | "safety_case" | null;
@@ -1457,7 +1457,7 @@ export type ClaimEvent =
       assessment_id: string;
       status: AssessmentStatus;
       confidence: number;
-      // The other reading (§10); optional while API deploys race the frontend.
+      // The other reading (§IV.2); optional while API deploys race the frontend.
       alternative_status?: AssessmentStatus | null;
       claim_credence: number | null;
       summary: string;
@@ -1632,7 +1632,7 @@ export interface ContributionDetail {
     reviewed_at: string;
     reviewed_by: string;
   } | null;
-  // Present on a view stated to the graph directly (§4).
+  // Present on a view stated to the graph directly (§II.7).
   stated_view?: ContributionStatedView;
 }
 
@@ -2309,7 +2309,7 @@ export interface ClaimCard {
   assessment_status: string | null;
   /** How sure the Steward is of the status (or a question's standing), 0..1. Not shown to readers. */
   assessment_confidence: number | null;
-  /** The other reading (§10): the status the evidence could otherwise be read as; null where none was named. Optional while API deploys race the frontend. */
+  /** The other reading (§IV.2): the status the evidence could otherwise be read as; null where none was named. Optional while API deploys race the frontend. */
   assessment_alternative_status?: string | null;
   /** A question's standing; null for the other kinds and until judged. */
   standing: string | null;
@@ -2325,7 +2325,7 @@ export interface ClaimCard {
   resolved_from?: ResolvedFrom | null;
 }
 
-// --- views stated to the graph directly (constitution §4) --------------------
+// --- views stated to the graph directly (constitution §II.7) --------------------
 
 export type StatedViewRelation = "differs" | "agrees" | "not_assessed" | "not_comparable";
 

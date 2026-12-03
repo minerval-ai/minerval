@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
 /**
- * The Curator may commission research (Part VIII, Instruments): when the
+ * The Curator may commission research (Part VII, Instruments): when the
  * researcher is on and the pass has a budget, delegate_research and
  * get_research_run join its toolset, paid from the pass's own budget, and
  * the research it launches reads and reports, writing nothing to the graph.

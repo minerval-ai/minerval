@@ -169,7 +169,7 @@ const RECORD_QUESTION_INSTANCE_TOOL: Tool = getResearcherQuestionInstanceToolDef
 
 /**
  * record_argument_instance (#541), on the run's node's arguments: a claim's
- * or a quantity's, since a question has no arguments of its own (§7a).
+ * or a quantity's, since a question has no arguments of its own (§II.5).
  */
 const RECORD_ARGUMENT_INSTANCE_TOOL: Tool = getResearcherArgumentInstanceToolDefinition();
 import {
@@ -199,7 +199,7 @@ type ToolUnion = Anthropic.Messages.ToolUnion;
 const PROVENANCE_PREFIX = "provenance_";
 /**
  * The Provenance skill's one tool without the prefix: it records a stake a
- * source has in what it says (§9). It is offered and withheld with the
+ * source has in what it says (§IV.1). It is offered and withheld with the
  * provenance tools that write.
  */
 const SOURCE_INTEREST_TOOL = "record_source_interest";
@@ -348,7 +348,7 @@ export const RESEARCH_REPORT_TOOL: Tool = {
 
 /**
  * The report a run that takes up a request ends with: the ordinary report,
- * plus the request's outcome (Part VIII). Every outcome is a complete one.
+ * plus the request's outcome (Part VII). Every outcome is a complete one.
  */
 export const REQUEST_REPORT_TOOL: Tool = {
   ...RESEARCH_REPORT_TOOL,
@@ -449,7 +449,7 @@ export interface ResearcherInput {
     job_id?: string | null;
     /**
      * For research a mandate funds: USD (micro) its Grantmaker delegated for
-     * reviewing what it submits (Part VIII). 0 or absent offers no
+     * reviewing what it submits (Part VII). 0 or absent offers no
      * submit_contribution tool.
      */
     contribution_budget_micro_usd?: number;

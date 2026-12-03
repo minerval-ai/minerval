@@ -1,5 +1,5 @@
 /**
- * Proposing an artifact (constitution §7b, Part VIII) against a real
+ * Proposing an artifact (constitution §II.6, Part VII) against a real
  * database. An artifact is a node, and enters the graph as every node from
  * outside does: proposed as a contribution, admitted by the Contribution
  * Reviewer, matched by the Matcher, and only then minted. Its specification

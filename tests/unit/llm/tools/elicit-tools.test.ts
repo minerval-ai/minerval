@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock the MCP SDK client so no network is dialed. The adapter (#299) is a
 // thin proxy; what we verify is the gating, the allowlist/prefixing, and the
-// graceful-degradation contract (§20) — never the provider itself.
+// graceful-degradation contract (§VI.4) — never the provider itself.
 const mockConnect = vi.fn();
 const mockListTools = vi.fn();
 const mockCallTool = vi.fn();
@@ -101,7 +101,7 @@ describe("getElicitToolDefinitions", () => {
     expect(defs[0]!.description).toBe("Search papers\n\nEach call costs $0.10 against the run's budget.");
   });
 
-  it("degrades to [] when the provider is unreachable (§20)", async () => {
+  it("degrades to [] when the provider is unreachable (§VI.4)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mockConnect.mockRejectedValueOnce(new Error("ECONNREFUSED"));
     expect(await getElicitToolDefinitions(baseConfig)).toEqual([]);
@@ -178,7 +178,7 @@ describe("executeElicitTool", () => {
     expect(out.message).toContain("quota exceeded");
   });
 
-  it("returns a structured error instead of throwing when the call fails (§20)", async () => {
+  it("returns a structured error instead of throwing when the call fails (§VI.4)", async () => {
     mockCallTool.mockRejectedValueOnce(new Error("socket hang up"));
     const out = JSON.parse(
       await executeElicitTool("elicit_search_papers", { query: "q" }, baseConfig)

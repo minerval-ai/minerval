@@ -8,7 +8,7 @@ import { fmtDate } from "./format";
 // The graph's judgment of a node, as a link preview states it: the page's
 // metadata description and the generated card (lib/og/card.tsx) both read
 // this, so a pasted link says what the page says. The rule is the page's own
-// (§10): the status describes the evidence, the credence goes with it,
+// (§IV.2): the status describes the evidence, the credence goes with it,
 // dispute is reported beside it and never in its place (verdict confidence
 // and the other reading, which the page does not show, are not here), and a
 // node with no current assessment reads as unassessed, not as a verdict.

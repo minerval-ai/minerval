@@ -1,5 +1,5 @@
 /**
- * Requests (constitution Part VIII) against real Postgres: the keeper fixed
+ * Requests (constitution Part VII) against real Postgres: the keeper fixed
  * from the targets, the filer labels (a mandate never named), work moving a
  * request into progress, closed states staying closed, the list filters, and
  * the /requests routes.

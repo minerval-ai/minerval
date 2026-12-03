@@ -10,6 +10,7 @@ import {
 } from "../../../lib/api";
 import { loadClaim } from "../../../lib/data";
 import { PageHead } from "@/components/PageHead";
+import { citationNow } from "@/lib/constitution-citations";
 
 // The public record of a single contribution (#174): the submission, and once
 // review lands, the decision with its reasoning. This is where "the reasons
@@ -100,7 +101,7 @@ export default async function ContributionPage({
   const contributor = await fetchContributorProfile(c.contributor_id);
 
   const typeLabel = TYPE_LABELS[c.contribution_type] ?? c.contribution_type.replace(/_/g, " ");
-  // A view stated to the graph directly (§4). Its review admits it or does
+  // A view stated to the graph directly (§II.7). Its review admits it or does
   // not: an accept says the statement met the bar of form and good faith,
   // never that the view is right, so the page says "admitted".
   const sv = detail.stated_view ?? null;
@@ -274,7 +275,7 @@ export default async function ContributionPage({
                 Grounds:{" "}
                 {review.policy_citations.map((p) => (
                   <span className="tag" key={p} style={{ marginRight: ".35rem" }}>
-                    {p}
+                    {citationNow(p)}
                   </span>
                 ))}
               </p>
@@ -303,7 +304,7 @@ export default async function ContributionPage({
         )}
       </section>
 
-      {/* What became of a stated view's reasons (§14): they go to the
+      {/* What became of a stated view's reasons (§V.2): they go to the
           Steward when the view is admitted, and its answer is kept here,
           in the record, and not on the claim's page. */}
       {sv?.reasons && (
@@ -356,7 +357,7 @@ export default async function ContributionPage({
 }
 
 // A view is stated of a claim, a quantity or a question; a list asserts
-// nothing, so none is ever stated of one (constitution §7b).
+// nothing, so none is ever stated of one (constitution §II.6).
 function statedOn(kind: NodeKind | undefined): Exclude<NodeKind, "artifact"> {
   return kind && kind !== "artifact" ? kind : "claim";
 }

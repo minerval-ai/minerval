@@ -2,7 +2,7 @@
  * The one line every agent's task message uses to state what it has to work
  * with (#474). When the run has a budget (runBudget), that is the binding
  * constraint and the line leads with it; the turn cap is a halting guard in
- * the constitution's sense (Part IX), so the line says so: a backstop, not a
+ * the constitution's sense (§VII.3), so the line says so: a backstop, not a
  * target. The loop appends a running spend and turn line to every tool
  * result and a notice near the end, so the agent is told the numbers once
  * here and then kept current.

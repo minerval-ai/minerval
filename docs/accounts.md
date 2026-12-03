@@ -325,7 +325,7 @@ The routes a permission guards, in each mode (`requirePermission` in
 
 Taking money back asks for no permission in either mode: withdrawing from a
 mandate, cancelling a grant, a job or an order. A funder may take back
-their share at any time (constitution §19), and a permission removed later
+their share at any time (constitution §VI.3), and a permission removed later
 must not stand between a person and their own owls. Proposing, contributing
 and appealing ask for none either: any member may.
 
@@ -1092,7 +1092,7 @@ the meter has the real cost (`meter_settlement` ledger rows); a run that
 exceeds its cap is absorbed by the platform. The cap list lives in
 `src/services/owl.ts` and rides on every entitlement and 402 body
 (`caps_owls`), so the ceiling on everything is legible before anything is
-spent (§15):
+spent (§V.3):
 
 | operation | cap (default) | config |
 |---|---|---|
@@ -1794,7 +1794,7 @@ have to cover (#356), so the promise stays keepable as tables are added.
   `external_id`, `display_name`, `email`, and `avatar_url` so the row
   survives as an anonymous contributor, rather than unpublishing the
   exchange; the same treatment Wikipedia gives a vanished editor.
-- **Stated views** (constitution §4). An account that states its view on a
+- **Stated views** (constitution §II.7). An account that states its view on a
   node publishes a statement under its own name: the source's title and
   author and the instance's speaker carry the name the account had then. The
   form says so before anything is submitted, and that a statement is not
@@ -1804,5 +1804,5 @@ have to cover (#356), so the promise stays keepable as tables are added.
   `stated_views` holds what was submitted and is keyed to the contribution.
 - **The claim layer** carries no account identity: claims, instances, and
   assessments name sources and speakers, never users. Personal detail there
-  is a constitutional violation (§2), handled as a correction to the graph,
+  is a constitutional violation (§II.8), handled as a correction to the graph,
   not as account erasure.

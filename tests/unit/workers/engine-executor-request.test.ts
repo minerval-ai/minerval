@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 /**
- * A request on the engine executor (Part VIII). A run taking up a request
+ * A request on the engine executor (Part VII). A run taking up a request
  * on one node runs with that node, so it records provenance on it, and one
  * on several is told which nodes it may record on (#728); every run opens
  * with the latest earlier run's notebook and report (#730); a scoping run

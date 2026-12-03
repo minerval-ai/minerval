@@ -19,7 +19,7 @@ const PRIZE_SEGMENTS: { value: PrizeFilter; label: string; title: string }[] = [
   { value: "with", label: "With a prize", title: "Claims with a live prize for a machine-checked proof or disproof" },
 ];
 
-// Every kind lives in the one graph (constitution §2, §7a), so search reaches
+// Every kind lives in the one graph (constitution §II.1, §II.5), so search reaches
 // all three; this narrows to one. "all" is the default and stays off the URL.
 type KindFilter = "all" | NodeKind;
 

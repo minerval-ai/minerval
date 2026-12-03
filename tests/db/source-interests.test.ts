@@ -1,5 +1,5 @@
 /**
- * A source's recorded interest (§9) over real SQL: the append-only rows, the
+ * A source's recorded interest (§IV.1) over real SQL: the append-only rows, the
  * newest record standing for its scope while the older ones are kept, the
  * facts read, and the instance reads taking a claim's own record before the
  * source-wide one.

@@ -21,7 +21,7 @@
  * a section for the public graph and one for each label below.
  *
  * Like the note it joins, it states what moved and nothing about what that
- * means. A node's judgment is of the node as worded (constitution §3), so
+ * means. A node's judgment is of the node as worded (constitution §II.3), so
  * a version recorded before a rewording was made of other words; whether
  * the difference matters is the Steward's to judge. Nothing is opened when
  * the layer below changes a node in one of these ways: the note is read on

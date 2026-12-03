@@ -17,7 +17,7 @@ export const createContributionBody = z
   .object({
     // Required except for a propose_request, which may bear on several
     // nodes, on sources, or on something the graph does not hold yet
-    // (Part VIII, #724): its bearing is settled at review.
+    // (Part VII, #724): its bearing is settled at review.
     claim_id: uuidSchema.optional(),
     contributor_display_name: z.string().min(1).optional(),
     contribution_type: contributionTypeEnum,

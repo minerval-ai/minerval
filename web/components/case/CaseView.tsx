@@ -18,7 +18,7 @@ import { PageHead } from "@/components/PageHead";
 import listStyles from "@/components/list/list.module.css";
 import styles from "./case.module.css";
 
-// A safety case's page (constitution §7b, #1211). It leads with what the case
+// A safety case's page (constitution §II.6, #1211). It leads with what the case
 // is about: the system, the deployment, the standard and whose it is. Then
 // two judgments, side by side and never merged: the graph's own assessment of
 // the conclusion as an ordinary claim, and the case's verdict, which says
@@ -652,7 +652,7 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
       <p className={listStyles.foot}>
         Created by {claim.created_by} · {fmtDate(claim.created_at)}.{" "}
         <Term
-          gloss="A safety case argues one conclusion about one system in one deployment, to a stated standard, from nodes the graph holds. It is judged for how far it can be relied on and for whether it establishes its conclusion to that standard. Neither judgment changes the assessment of any claim it presents (constitution §7b)."
+          gloss="A safety case argues one conclusion about one system in one deployment, to a stated standard, from nodes the graph holds. It is judged for how far it can be relied on and for whether it establishes its conclusion to that standard. Neither judgment changes the assessment of any claim it presents (constitution §II.6)."
           href={DEFINED_IN.list}
         >
           What a safety case is

@@ -115,10 +115,10 @@ export const CLAIM_VIEW_DESCRIPTION =
   "`question`: standing with its confidence and marginal_yield " +
   "(`assessment.id` is what a finding cites, `assessment.run_id` the run that wrote it), answers, presuppositions, " +
   "subquestions; " +
-  "`list` on a list (§7b): its specification, its entries in order with each entry's verdict and why it qualifies, " +
+  "`list` on a list (§II.6): its specification, its entries in order with each entry's verdict and why it qualifies, " +
   "what was considered and left out, its fidelity with the assessment (`assessment.id` is what a finding cites), " +
   "and `stale`, true when an entry moved, joined or left since the list was judged; a list's fidelity is never a verdict on its entries; " +
-  "`safety_case` on a safety case (§7b): its specification (system, deployment, standard, framework), `conclusion` with the graph's own " +
+  "`safety_case` on a safety case (§II.6): its specification (system, deployment, standard, framework), `conclusion` with the graph's own " +
   "assessment of it, its structure (`elements`: claims, steps with their building block, side claims, evidence, and defeaters with where each " +
   "stands, each presenting a graph node with that node's own judgment), `form` (where it fails its framework's form), `counts_against`, its " +
   "fidelity, and `verdict`: whether the case establishes its conclusion to its standard, which is a statement about the case and is not the " +
@@ -214,10 +214,10 @@ export function formatClaimViewAssessment(
     status: a.status,
     // Verdict confidence: how sure the Steward is of the status, not P(true).
     confidence: a.confidence,
-    // The other reading (§10); null where none was named.
+    // The other reading (§IV.2); null where none was named.
     alternative_status: a.alternativeStatus ?? null,
     // Credence that the claim is true; null where one number would be false
-    // precision (constitution §10).
+    // precision (constitution §IV.2).
     claim_credence: a.claimCredence ?? null,
     // Reader-facing body first; fall back to the trace for pre-split rows.
     summary: a.summary ?? a.reasoningTrace,
@@ -268,7 +268,7 @@ export async function getClaimView(
   requestedId: string,
   opts: ClaimViewOptions = {}
 ): Promise<Record<string, unknown> | null> {
-  // A merged id resolves to its survivor (#884, constitution §5): the view
+  // A merged id resolves to its survivor (#884, constitution §II.9): the view
   // below is the survivor's, and `resolved_from` says which id was asked.
   const resolution = await resolveClaimId(requestedId);
   if (!resolution) return null;
@@ -305,7 +305,7 @@ export async function getClaimView(
     // reviewed version awaiting publication, every version's status, and the
     // newest checks. One cheap query for a claim with no statement.
     getClaimFormalizationRecord(claimId),
-    // The kinds' records (constitution §2, §7a), as GET /claims/:id serves them.
+    // The kinds' records (constitution §II.1, §II.5), as GET /claims/:id serves them.
     kind === "quantity" ? getQuantityDetail(claimId) : null,
     kind === "claim" ? getThresholdOf(claimId) : null,
     kind === "question" ? getQuestionDetail(claimId) : null,
@@ -604,7 +604,7 @@ export async function getClaimView(
           reasoning: r.reasoning,
           assessment_status: r.assessment_status,
           assessment_confidence: r.assessment_confidence,
-          // §21: rival explanations' credences must be jointly tenable.
+          // §III.3: rival explanations' credences must be jointly tenable.
           assessment_credence: r.assessment_credence,
         }));
       })()

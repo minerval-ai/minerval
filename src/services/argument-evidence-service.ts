@@ -6,7 +6,7 @@
  *   argument machine-checked (docs/mathematics.md §2.3). It lives in
  *   arguments.lean_check_id.
  * - Any other URL is a source someone attached to the argument with no
- *   passage and no stance. That is not an instance: §4 asks for the passage
+ *   passage and no stance. That is not an instance: §II.7 asks for the passage
  *   and how it stands toward the argument, read from the source. Each such
  *   URL waits in argument_evidence_backlog, and the claim's Steward is sent
  *   the list, to read each source and record an instance where it makes,
@@ -73,9 +73,9 @@ export function evidenceBacklogMessage(input: {
   return (
     `Argument ${name} on your node had these sources attached to it, with no passage and no stance:\n` +
     input.urls.map((u) => `- ${u}`).join("\n") +
-    `\n\nA URL is not an instance (§4). Read each source. Where it makes, attacks or mentions this ` +
+    `\n\nA URL is not an instance (§II.7). Read each source. Where it makes, attacks or mentions this ` +
     `argument, record it with record_argument_instance, with the passage and how well it states the ` +
-    `argument; a source that rests on a different premise makes a different argument (§7). Where it ` +
+    `argument; a source that rests on a different premise makes a different argument (§III.2). Where it ` +
     `does none of these, record nothing. How many sources an argument has is no measure of it.`
   );
 }

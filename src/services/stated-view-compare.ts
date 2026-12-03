@@ -1,5 +1,5 @@
 /**
- * How a stated view stands beside the judgment in force on its node (§4).
+ * How a stated view stands beside the judgment in force on its node (§II.7).
  *
  * A stated view is one source's instance, in the speaker's own terms. The
  * graph's judgment is the Steward's. This module sets the two side by side

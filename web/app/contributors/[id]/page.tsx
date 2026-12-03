@@ -118,7 +118,7 @@ export default async function ContributorPage({
         </div>
       </section>
 
-      {/* Views this account has stated to the graph directly (§4), each
+      {/* Views this account has stated to the graph directly (§II.7), each
           beside the assessment of what it was stated on. */}
       <section>
         <h2>Stated views</h2>

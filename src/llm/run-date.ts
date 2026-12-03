@@ -1,7 +1,7 @@
 /**
  * Today's date, told to every model call that has a system prompt (#771).
  *
- * Constitution §9: "the admin knows today's date and reads every source
+ * Constitution §IV.1: "the admin knows today's date and reads every source
  * against the world as it now stands". Only the Claim Steward's task
  * message carried it, so the Researcher dating sources, the Lookout judging
  * what is a recent retraction, the Checker flagging a stale premise and the

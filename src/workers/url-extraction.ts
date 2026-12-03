@@ -8,7 +8,7 @@ const NODE_KIND_SET: ReadonlySet<string> = new Set(NODE_KINDS);
 
 /**
  * The instance's stance from what the source proposed and what it matched
- * (§4, §7a). A source that gives a figure states its quantity's value; one
+ * (§II.7, §II.5). A source that gives a figure states its quantity's value; one
  * that asks the question asks it, and one that asks a question about a claim
  * or a quantity poses it; a claim matched to a question answers it.
  */
@@ -462,7 +462,7 @@ async function processUrlExtraction(
         proposedCanonical: claim.proposed_canonical_form,
         kind: proposedKind,
         // The passage around the span (#721): the stance this instance
-        // records is judged from context (§4).
+        // records is judged from context (§II.7).
         context: claim.context,
         // The Matcher receives the domains its caller knows: here, the
         // Extractor's prior for this claim.
@@ -508,7 +508,7 @@ async function processUrlExtraction(
       matchResult: MatchDecision
     ): Promise<void> => {
       let claimId: string;
-      // The node's kind decides the instance's stance (§4, §7a): a figure is
+      // The node's kind decides the instance's stance (§II.7, §II.5): a figure is
       // a statement of its quantity's value, and a question is asked.
       let nodeKind: NodeKind = proposedKind;
 
@@ -625,7 +625,7 @@ async function processUrlExtraction(
         context: claim.context,
         stance,
         confidence: claim.confidence,
-        // What the source states, read while the document was in hand (§4,
+        // What the source states, read while the document was in hand (§II.7,
         // #744): a figure on an instance of a quantity, a probability on an
         // instance of a claim.
         ...statedFigures(claim, nodeKind, stance),
@@ -800,7 +800,7 @@ export async function requestNearMissCuration(
 }
 
 /**
- * The figures a source states, for its instance (§4, #744): a stated value
+ * The figures a source states, for its instance (§II.7, #744): a stated value
  * on an instance of a quantity, a stated probability on an instance of a
  * claim. The Extractor gives the probability for the proposition as it
  * proposed it, in the direction the discourse poses it; when the Matcher

@@ -22,7 +22,7 @@
  *     node is examined. `evidence_not_shown` joins it when at least one
  *     source the judgment was recorded against (judgment_inputs) had been
  *     read, by the time the judgment was written, as reporting a result from
- *     evidence it has not published (constitution §9; the reading kind of
+ *     evidence it has not published (constitution §IV.1; the reading kind of
  *     the same name). That is the public graph's form of "examined on
  *     evidence the reader cannot inspect".
  *

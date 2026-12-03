@@ -917,7 +917,7 @@ export async function getPublicMandate(
 
 /**
  * The house solver's attempts under this mandate (docs/mathematics.md
- * §7, §8.3), newest first, as the mandate page's Prizes section lists
+ * §III.2, §8.3), newest first, as the mandate page's Prizes section lists
  * them. Each goes through the attempt log's own serializer, so an
  * unpublished attempt on a claim with a live bounty stays opaque here
  * exactly as it does on the claim page.
@@ -1458,7 +1458,7 @@ export const FUNDER_RAISE_SUMMARY = "A funder of this mandate asks for a fresh a
 /**
  * A funder puts a node in front of a mandate's officers
  * (docs/outward-acts.md, "Keeping the public version current"; constitution
- * §19: "the work the system puts in front of it"). Money moves between
+ * §VI.3: "the work the system puts in front of it"). Money moves between
  * funders and mandates and command never does, so this asks: the officers
  * decide under the operating policy. Only an account with money held in
  * the mandate may ask, and the item is fixed words with the node: nothing

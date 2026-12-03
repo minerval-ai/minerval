@@ -12,7 +12,7 @@
  * The tools are not given to the Assistant, the MCP surface, the
  * Extractor, the Matcher, or the solver: findings are the administrators'
  * to note, and an outside agent's discovery is a contribution. A mandate's
- * Grantmaker notes them too (constitution §19, Part VIII), with its own
+ * Grantmaker notes them too (constitution §VI.3, Part VII), with its own
  * description: it makes no assessment, so its finding cites records
  * already on the graph, and never mentions the mandate or its funder.
  */
@@ -43,7 +43,7 @@ export interface FindingTools {
 
 /**
  * What a mandate's agent is told in place of "make the assessment first"
- * (constitution §19, Part VIII): it makes no assessment, argument, or merge,
+ * (constitution §VI.3, Part VII): it makes no assessment, argument, or merge,
  * so its finding cites only what is already recorded, and like every
  * finding it never mentions the mandate or who funds it.
  */

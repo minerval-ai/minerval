@@ -1,5 +1,5 @@
 /**
- * Quantities (constitution §2, §3, §10): nodes whose subject is a value. A
+ * Quantities (constitution §II.1, §II.4, §IV.2): nodes whose subject is a value. A
  * quantity has a definition (what it measures, in which population, under
  * which conditions, in what unit), an estimate the graph keeps current, the
  * estimates sources state (instances with stance 'states'), readings of
@@ -158,7 +158,7 @@ async function requireArgumentOf(tx: TxQuery, argumentId: string, claimId: strin
   }
 }
 
-/** Record what an argument about a quantity shows about its value (§7). */
+/** Record what an argument about a quantity shows about its value (§III.2). */
 export async function setArgumentShows(input: { argumentId: string; shows: ValueShown | null }): Promise<void> {
   const shows = input.shows === null ? null : valueShownSchema.parse(input.shows);
   await withTransaction(async (tx) => {
@@ -175,7 +175,7 @@ export async function setArgumentShows(input: { argumentId: string; shows: Value
   });
 }
 
-/** Record a reading of an instrument taken to indicate the quantity (§3). */
+/** Record a reading of an instrument taken to indicate the quantity (§II.4). */
 export async function addReading(input: {
   claimId: string;
   sourceId: string;

@@ -15,7 +15,7 @@ scasp --tree --human claim.pl
 The export renders existing state, like the nanopublication export
 (docs/vocab.md). It walks the same tree `get_decomposition` returns, with the
 same depth bound (1 to 8, default 3) and node cap. Exported text resolves
-`[[claim:...]]` references to claim text (§12), and the content is CC0.
+`[[claim:...]]` references to claim text (§IV.5), and the content is CC0.
 
 ## The encoding
 

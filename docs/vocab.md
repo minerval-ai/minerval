@@ -38,7 +38,7 @@ out under.
 | `mv:claimType` | string | The claim-type ontology label (e.g. `empirical_derived`). |
 | `mv:status` | string | The current assessment status (e.g. `supported`, `inconclusive`). |
 | `mv:confidence` | `xsd:decimal` | Verdict confidence — how sure the Steward is of the status, not P(true). |
-| `mv:credence` | `xsd:decimal` | The Steward's probability the claim is true. **Omitted exactly where the graph declines to state one (§10)** — an absent triple is information, never a gap to fill with 0. |
+| `mv:credence` | `xsd:decimal` | The Steward's probability the claim is true. **Omitted exactly where the graph declines to state one (§IV.2)** — an absent triple is information, never a gap to fill with 0. |
 
 ## Decomposition relations (assertion graph)
 
@@ -153,7 +153,7 @@ and exporting it beside the assertion would suggest a bearing it does not
 have. A solver attempt likewise enters the export only through what it
 produced, a machine-checked argument, never as a fact of its own.
 
-## Voice discipline (§12)
+## Voice discipline (§IV.5)
 
 Exported prose (labels, comments, reasoning) is the graph's voice: internal
 `[[claim:<uuid>]]` references are resolved to display or canonical text

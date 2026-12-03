@@ -49,7 +49,7 @@ vi.mock("../../src/llm/client.js", async (orig) => ({
           decision: "accept",
           reasoning: "A well-formed question, asked in good faith.",
           confidence: 0.9,
-          policy_citations: ["§4"],
+          policy_citations: ["§II.7"],
         })
       );
       // The model's next turn: the wrapper ends the run before it.

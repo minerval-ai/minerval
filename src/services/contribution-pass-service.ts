@@ -39,8 +39,8 @@ import { capOwls, type PricedOp } from "./owl.js";
 /**
  * The contribution types whose acceptance is a reason for a fresh pass on
  * the node they are about: each reaches its Steward with notify_claim_steward
- * and asks it to weigh something. Merges and splits are the Curator's (§5),
- * requests have their own money (Part VIII), and proposals and stated views
+ * and asks it to weigh something. Merges and splits are the Curator's (§II.9),
+ * requests have their own money (Part VII), and proposals and stated views
  * have their own doors.
  */
 export const PASS_ON_ACCEPT_TYPES: ReadonlySet<string> = new Set([

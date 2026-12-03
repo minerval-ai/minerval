@@ -74,14 +74,14 @@ describe("POLICY_BOUNDS (mathematics keys, §10.5)", () => {
   });
 });
 
-// Requests (Part VIII): the work on a request is a ledger row costed at the
+// Requests (Part VII): the work on a request is a ledger row costed at the
 // request's own budget; a request with none gets a scoping pass, and this
 // is that pass's cost prior.
 const REQUEST_KEYS = ["est_request_scope_cost_owls"];
 // An ingest row's cost prior, until the ledger holds enough finished ingests.
 const INGEST_KEYS = ["est_ingest_cost_owls"];
 
-describe("POLICY_BOUNDS (request keys, Part VIII)", () => {
+describe("POLICY_BOUNDS (request keys, Part VII)", () => {
   it("bounds the scoping pass's cost prior", () => {
     expect(POLICY_BOUNDS.est_request_scope_cost_owls).toEqual({ min: 0.01, max: 20 });
   });

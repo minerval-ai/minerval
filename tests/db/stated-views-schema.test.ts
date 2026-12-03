@@ -1,5 +1,5 @@
 /**
- * The stated_views table (constitution §4) against real SQL: one row per
+ * The stated_views table (constitution §II.7) against real SQL: one row per
  * contribution, a probability held to 0..1, public unless the write names a
  * defined label, gone with its contribution, and left standing with no
  * instance when its instance is deleted.

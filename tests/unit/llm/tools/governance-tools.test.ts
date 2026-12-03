@@ -226,7 +226,7 @@ describe("decision → contribution link", () => {
       decision: "reject",
       reasoning: "Spam.",
       confidence: 0.9,
-      policyCitations: ["§13"],
+      policyCitations: ["§V.1"],
       suspectedBadFaith: true,
       badFaithCategory: "spam",
       reviewedAt: new Date("2026-07-02T00:00:00Z"),

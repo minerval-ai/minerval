@@ -11,7 +11,7 @@ import { fmtDate } from "@/lib/format";
 import styles from "./argument.module.css";
 import { PageHead } from "@/components/PageHead";
 
-// How a passage stands toward the argument (§4, §7). A mention is
+// How a passage stands toward the argument (§II.7, §III.2). A mention is
 // provenance and counts in neither camp.
 const STANCE_WORDS: Record<string, string> = {
   advances: "makes it",
@@ -20,7 +20,7 @@ const STANCE_WORDS: Record<string, string> = {
 };
 
 // How well a passage states the argument: a fact about the passage, never
-// about the argument (§4).
+// about the argument (§II.7).
 const READING_WORDS: Record<string, { label: string; gloss: string }> = {
   full: { label: "states it fully", gloss: "The passage states the inference with what it needs." },
   premise_unstated: {
@@ -39,7 +39,7 @@ function isStance(s: string): s is Stance {
 
 /**
  * An argument's own page (#541). An argument is canonical and belongs to no
- * one who makes it (§7), so the page leads with the inference: its written
+ * one who makes it (§III.2), so the page leads with the inference: its written
  * form, the rating worded conditionally beside whether the premises hold,
  * and the premises themselves. Where sources make, criticize or mention it
  * comes after, as provenance, in no order of precedence and with no count
@@ -218,7 +218,7 @@ function Instance({ item }: { item: ArgumentInstanceItem }) {
         <Link href={`/sources/${item.source.id}`}>{item.source.title ?? item.source.url ?? "a source"}</Link>
         <span className={styles.instanceStance}>{STANCE_WORDS[item.stance] ?? item.stance}</span>
         {reading && (
-          <Term gloss={reading.gloss} href="/docs/constitution#4-instances" className={styles.reading}>
+          <Term gloss={reading.gloss} href="/docs/constitution#ii7-instances" className={styles.reading}>
             {reading.label}
           </Term>
         )}

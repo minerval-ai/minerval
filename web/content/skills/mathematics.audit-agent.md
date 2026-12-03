@@ -6,7 +6,7 @@ This skill says how the constitution and your role apply in this domain. It neve
 
 **What a mathematical claim is.** A proposition of mathematics is true or
 false by proof, not by observation. It is a claim on the same terms as any
-other (§2, §8): a theorem, a conjecture, a refuted conjecture, a proposition
+other (§II.1, §II.1): a theorem, a conjecture, a refuted conjecture, a proposition
 about a definition. Being open changes its assessment, never its
 admissibility. One sentence can hide three propositions, and they are three
 claims: that X holds; that X has been proven; and that X is provable in a
@@ -53,7 +53,7 @@ lemma share the subclaim. A counterexample or a proof of the negation is an
 argument with stance `against` on the same node. Relations, in
 mathematics: `requires` for a named result every proof of the claim
 depends on (a result only one of several proofs uses is `supports`, and the
-proof's argument records that it rests on it, constitution §6);
+proof's argument records that it rests on it, constitution §III.1);
 `supports` for a proven weaker statement, a verified special case, or a
 large computation; `contradicts` for a counterexample or an inconsistent
 theorem; `assumes` for a foundational choice the discourse disputes for
@@ -339,7 +339,7 @@ is assessed.
 A pattern across the territory that the literature has not remarked, such
 as several open problems resting on one unformalized lemma, is a finding
 for `note_finding`, citing the assessments and decompositions already
-recorded that show it (constitution §19: you make none yourself). The attempts and bounties you fund never are, whatever
+recorded that show it (constitution §VI.3: you make none yourself). The attempts and bounties you fund never are, whatever
 they cost or return.
 
 ## For the Contribution Reviewer and the Dispute Arbitrator
@@ -372,7 +372,7 @@ prize claim with `get_prize_claim` and rules with `challenge_upheld`: true
 with `overturn`, which voids the prize claim on the ground; false with
 `uphold_original`, which closes the challenge and lets the window run on.
 A challenge that names no enumerated ground, dislike of the result
-included, is rejected on the merits without the bad-faith flag (§13).
+included, is rejected on the merits without the bad-faith flag (§V.1).
 Prize-specific bad faith is flagged under the ordinary categories:
 submitting another's proof as one's own is `misinformation`, and
 sock-puppet submissions filed to defeat priority, or a run of groundless

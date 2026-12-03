@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { instanceStanceFor } from "../../../src/workers/url-extraction.js";
 
 // The stance an ingested instance takes from what the source proposed and
-// the kind of node it matched (§4, §7a).
+// the kind of node it matched (§II.7, §II.5).
 
 describe("instanceStanceFor", () => {
   it("records a figure as a statement of its quantity's value", () => {

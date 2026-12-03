@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 /**
  * A mandate's structural proposals (#699): a Grantmaker or lookout may
  * propose a merge, a split or an edit through the Contribution Reviewer,
- * like anyone (§19). A merge names the other node; an edit carries its
+ * like anyone (§VI.3). A merge names the other node; an edit carries its
  * proposed wording; both land on the row the Reviewer reads.
  */
 

@@ -536,7 +536,7 @@ export const claims = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     text: text("text").notNull(),
-    // What kind of node this is (constitution §2, §7a, §7b): a claim about a
+    // What kind of node this is (constitution §II.1, §II.5, §II.6): a claim about a
     // proposition, a quantity (a value the discourse estimates), a
     // question, or an artifact (a list made from other nodes). NODE_KINDS in
     // src/schemas/kinds.ts. A quantity's definition and estimates live in
@@ -576,7 +576,7 @@ export const claims = pgTable(
     // contestation) + user/grant stakes + staleness + provenance with legible
     // config weights (src/services/priority-service.ts). Deliberately a
     // SEPARATE column from importance: money and demand may buy queue
-    // position, never epistemic standing (§19 as amended). Refreshed at
+    // position, never epistemic standing (§VI.3 as amended). Refreshed at
     // enqueue and by the allocation scheduler's sweep.
     queuePriority: real("queue_priority").notNull().default(0.5),
     // --- Steward work-queue state: the claim row IS the queue ---
@@ -841,11 +841,11 @@ export const claimRelationships = pgTable(
     relationType: text("relation_type").notNull().default("requires"),
     // On an 'answers' edge (KIND_RELATION_TYPES in src/schemas/kinds.ts):
     // why the answer is in the question's set, its quality, its prominence,
-    // or both (§7a). NULL on every other edge.
+    // or both (§II.5). NULL on every other edge.
     answerBasis: text("answer_basis"),
     // Which named argument(s) an edge belongs to is NOT a column here: it is
     // the argument_subclaims relation below, so one edge can be grouped under
-    // several arguments of the same claim (constitution §7, #437). An edge
+    // several arguments of the same claim (constitution §III.2, #437). An edge
     // with no membership row is part of the claim's ungrouped basis.
     reasoning: text("reasoning").notNull(),
     confidence: real("confidence").notNull().default(1.0),
@@ -888,7 +888,7 @@ export const claimRelationships = pgTable(
 // claim_links (#436)
 // ---------------------------------------------------------------------------
 // Lateral, symmetric, non-evaluative relations between claims (constitution
-// §19's third direction). Kept OUT of claim_relationships on purpose: that
+// §VI.1's third direction). Kept OUT of claim_relationships on purpose: that
 // table is the dependency graph propagation walks, and a see-also must never
 // be read as a premise. The pair is stored in canonical order (a < b), so
 // one row represents the link in both directions and the unique index
@@ -952,7 +952,7 @@ export const assessments = pgTable(
     // reading of the evidence. Meta by design; NOT the probability that the
     // claim is true (a claim can be confidently inconclusive).
     confidence: real("confidence").notNull(),
-    // The other reading (§10): the status the evidence could otherwise be
+    // The other reading (§IV.2): the status the evidence could otherwise be
     // read as, named where another reading is live, so a reader of a status
     // that is not certain sees which way the doubt runs. One of
     // assessmentStatusEnum and never `status` itself. NULL = the Steward
@@ -960,7 +960,7 @@ export const assessments = pgTable(
     // before the column existed.
     alternativeStatus: text("alternative_status"),
     // Credence: the Steward's probability that the claim, as stated, is true.
-    // Nullable by design (constitution §7): where a single number would be
+    // Nullable by design (constitution §III.2): where a single number would be
     // false precision (normative/evaluative claims, entangled composites) no
     // credence is stated, and the omission is itself information.
     claimCredence: real("claim_credence"),
@@ -985,7 +985,7 @@ export const assessments = pgTable(
     // the assessor is recorded on the verdict, not just in llm_usage. Nullable:
     // legacy rows predate the column and degrade gracefully (date only in UI).
     model: text("model"),
-    // Funding disclosure (§19 "Queue Priority and Paid Attention"): when the
+    // Funding disclosure (§VI.3 "Allocating Attention and Paid Attention"): when the
     // run that wrote this assessment was paid for — an assessment order or a
     // grant's budget job — the payer's job id is stamped here MECHANICALLY
     // from the usage context (never by the agent), so "who funded this
@@ -1073,7 +1073,7 @@ export const arguments_ = pgTable(
     name: text("name"),
     description: text("description"),
     stance: text("stance").notNull(),
-    // What an argument about a quantity shows about its value (§7): the
+    // What an argument about a quantity shows about its value (§III.2): the
     // Steward's words and, where the argument places the value on its axis,
     // a range ({side: at|about|between|above|below, low, high, inclusive}).
     // valueShownSchema in src/schemas/kinds.ts. NULL for arguments about
@@ -1092,14 +1092,14 @@ export const arguments_ = pgTable(
       .notNull()
       .defaultNow(),
     // Soft retirement by the claim's Steward (retire_argument, #741): an
-    // argument that no longer belongs on the claim (§7) is retired, but
+    // argument that no longer belongs on the claim (§III.2) is retired, but
     // the row and its evaluations stay as history. Readers that list a
     // claim's arguments skip retired ones; its subclaims were released to
     // the basis (or their other arguments) when it was retired.
     retiredAt: timestamp("retired_at", { withTimezone: true }),
     retiredReason: text("retired_reason"),
     // Set when the Curator merges this argument into another on the same
-    // claim (§5, #541): the two were one inference to one conclusion. The
+    // claim (§II.9, #541): the two were one inference to one conclusion. The
     // absorbed row is kept as an alias, retired with the reason, its
     // evaluations as history; its instances and premise groupings moved to
     // the survivor. Cleared by the merge's undo.
@@ -1121,7 +1121,7 @@ export const arguments_ = pgTable(
 // ---------------------------------------------------------------------------
 // Source URLs that were attached to an argument without a passage or a
 // stance: the old arguments.evidence_urls column, and URLs PATCH
-// /claims/:id is still given. A URL is not an instance (§4 asks for the
+// /claims/:id is still given. A URL is not an instance (§II.7 asks for the
 // passage and how it stands), so each is sent to the claim's Steward, who
 // reads the source and records an instance if it makes, attacks or
 // mentions the argument. sent_at marks the message; the row stays as the
@@ -1149,12 +1149,12 @@ export const argumentEvidenceBacklog = pgTable(
 // argument_instances (#541)
 // ---------------------------------------------------------------------------
 // Where a source makes, attacks or mentions an argument: the counterpart of
-// claim_instances for the argument layer (§4, §7). An argument is canonical
+// claim_instances for the argument layer (§II.7, §III.2). An argument is canonical
 // and belongs to no one who makes it; each row is one passage's use of it.
 // Instances are provenance. They do not set the written form (fidelity
 // governs the passage's reading, recorded here, not the argument), do not
 // rate the inference, and bear only weakly on whether the argument belongs
-// on its claim (§7). A retired argument keeps its instances, and new ones
+// on its claim (§III.2). A retired argument keeps its instances, and new ones
 // may still be recorded on it: retiring preserves its record.
 export const argumentInstances = pgTable(
   "argument_instances",
@@ -1163,7 +1163,7 @@ export const argumentInstances = pgTable(
     // The argument the passage makes, attacks or mentions. Null while the
     // passage is unplaced: ingestion found reasoning about a claim that
     // matched none of the claim's arguments, and only the claim's Steward
-    // creates arguments (Part VIII), so the passage waits on the claim
+    // creates arguments (Part VII), so the passage waits on the claim
     // (claim_id) for the Steward to place or dismiss. Exactly one of the
     // two is set (ck_argument_instances_placed).
     argumentId: uuid("argument_id").references((): AnyPgColumn => arguments_.id, {
@@ -1197,7 +1197,7 @@ export const argumentInstances = pgTable(
     // On an argument about a quantity: what the source says the argument
     // shows, as stated, in the valueShownSchema shape. The argument's own
     // `shows` is the graph's judgment; a source's different range from the
-    // same inference is recorded here, as §4 records a source's figure.
+    // same inference is recorded here, as §II.7 records a source's figure.
     statedShows: jsonb("stated_shows"),
     speaker: text("speaker"),
     publication: text("publication"),
@@ -1233,7 +1233,7 @@ export const argumentInstances = pgTable(
 // argument_subclaims
 // ---------------------------------------------------------------------------
 // Argument membership (#437): which decomposition edges a named argument
-// groups. Many-to-many on purpose — constitution §7 says different arguments
+// groups. Many-to-many on purpose — constitution §III.2 says different arguments
 // may share subclaims while arranging them differently, which a single
 // argument_id on the edge could not express. Membership points at the EDGE
 // (not the child claim) so the relation type travels with it and a grouping
@@ -1293,10 +1293,10 @@ export const argumentEvaluations = pgTable(
     // (is_current = false since migration 0072).
     verdict: text("verdict").notNull(),
     // The Steward's judgment that the argument, taken alone and with its
-    // premises as they are now assessed, settles its conclusion (§7). Lapses
+    // premises as they are now assessed, settles its conclusion (§III.2). Lapses
     // with its premises: reconsidered whenever one of them is reassessed.
     decisive: boolean("decisive").notNull().default(false),
-    // Reader-facing prose (2–4 sentences, §12 voice): whether the inference
+    // Reader-facing prose (2–4 sentences, §IV.5 voice): whether the inference
     // goes through and which premises, given their current assessments, the
     // argument lives or dies on — those premises referenced inline as
     // [[claim:<uuid>]], same syntax as the written form.
@@ -1308,7 +1308,7 @@ export const argumentEvaluations = pgTable(
     assessmentId: uuid("assessment_id").references(() => assessments.id, {
       onDelete: "set null",
     }),
-    // On a quantity, the estimate the evaluation was made under (§7, §10):
+    // On a quantity, the estimate the evaluation was made under (§III.2, §IV.2):
     // a quantity has no verdict, so its evaluations are dated against its
     // estimates instead of its assessments.
     estimateId: uuid("estimate_id").references((): AnyPgColumn => quantityEstimates.id, {
@@ -1685,13 +1685,13 @@ export const claimInstances = pgTable(
       .notNull()
       .references(() => sources.id, { onDelete: "cascade" }),
     // The passage as THIS source stated it: provenance, the author's wording
-    // and framing (§4). Every source's excerpt is equally verbatim to itself;
+    // and framing (§II.7). Every source's excerpt is equally verbatim to itself;
     // the column was `original_text` until #360, a name that implied the
     // first source's wording had precedence over the others' and that the
     // canonical form derived from it. Neither is true: the canonical form
     // states the proposition, and each instance records one voice on it.
     verbatimText: text("verbatim_text").notNull(),
-    // The canonical form the EXTRACTOR proposed for this passage (§3), kept
+    // The canonical form the EXTRACTOR proposed for this passage (§II.3), kept
     // next to the verbatim text it was proposed for. The Matcher has the
     // last word on a new claim's wording (url-extraction.ts stores its
     // rewrite as claims.text), and until this column existed the proposal
@@ -1712,7 +1712,7 @@ export const claimInstances = pgTable(
     // mirror-image pages. Values are INSTANCE_STANCES in schemas/common.ts;
     // the column is free text, so a new value needs no migration.
     stance: text("stance").notNull().default("affirms"),
-    // Kinds (§4, §7a). An instance of a quantity states its value
+    // Kinds (§II.7, §II.5). An instance of a quantity states its value
     // (stance 'states'): the figure as the source gives it, in the estimate
     // shape (quantityEstimateSchema in src/schemas/kinds.ts), and the
     // quantity's argument that rests on it, if one does. An instance of a
@@ -1721,7 +1721,7 @@ export const claimInstances = pgTable(
     // a table has no sentence: its verbatim_text is empty, and read paths
     // serve it as null.
     statedEstimate: jsonb("stated_estimate"),
-    // A probability the source states for the claim (§4): what the source
+    // A probability the source states for the claim (§II.7): what the source
     // said, recorded with its instance, never the graph's own credence.
     statedProbability: real("stated_probability"),
     argumentId: uuid("argument_id").references((): AnyPgColumn => arguments_.id, {
@@ -1819,7 +1819,7 @@ export const claimProvenanceEdges = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // The asserting side: this source's assertion of this claim. The claim
     // is reached through the instance and is deliberately not denormalized
-    // here: a merge or a split moves instances between claims (§5), and an
+    // here: a merge or a split moves instances between claims (§II.9), and an
     // edge is a property of the assertion, so it must move with it rather
     // than keep a stale claim of its own.
     fromInstanceId: uuid("from_instance_id")
@@ -1853,7 +1853,7 @@ export const claimProvenanceEdges = pgTable(
     confidence: real("confidence").notNull().default(0.5),
     // Whether the agent opened the target document, or judged the edge from
     // the asserting source's own description of it. Recorded rather than
-    // used to cap confidence (Part VIII): the fact is what the Steward and
+    // used to cap confidence (Part VII): the fact is what the Steward and
     // the reader need, and the confidence stays the agent's.
     targetRead: boolean("target_read").notNull().default(false),
     // The agent key of the writer: the Steward, or an instrument it launched.
@@ -1948,13 +1948,13 @@ export const claimInstanceReadings = pgTable(
       .references(() => claimInstances.id, { onDelete: "cascade" }),
     // INSTANCE_SUPPORT_READINGS: whether the source's OWN evidence bears the
     // assertion it makes. Explicitly not whether the claim is true — that
-    // judgment stays with the Steward (§9).
+    // judgment stays with the Steward (§IV.1).
     support: text("support").notNull().default("unclear"),
     // What this source is USING the claim for: the context of deployment.
     // Prose, because the interesting cases are not enumerable ("cited in
     // passing to motivate a policy proposal it does not otherwise argue for").
     deployment: text("deployment"),
-    // The reader's note on this appearance, in reader-facing register (§12).
+    // The reader's note on this appearance, in reader-facing register (§IV.5).
     note: text("note"),
     // QUOTE_CHECK_RESULTS — mechanical, never model-written.
     quoteCheck: text("quote_check").notNull().default("no_stored_content"),
@@ -2023,7 +2023,7 @@ export const claimInstanceReadingLog = pgTable(
 // claim_source_maps (#286)
 //
 // The per-claim READING: what the support rests on, in the graph's voice
-// (§12). One row per claim, refreshed in place — it is a derived account of
+// (§IV.5). One row per claim, refreshed in place — it is a derived account of
 // the current edges, and the edges plus readings are the durable record.
 //
 // `material` is the gate on the claim page: most claims' provenance is
@@ -2039,7 +2039,7 @@ export const claimSourceMaps = pgTable(
       .notNull()
       .references(() => claims.id, { onDelete: "cascade" }),
     // Reader-facing account of what the support rests on. Plain prose, no
-    // edge-type names (§12). Figures are fine where they inform; what #286
+    // edge-type names (§IV.5). Figures are fine where they inform; what #286
     // rules out is a figure deciding in place of the Steward's reasoning.
     summary: text("summary").notNull(),
     // Whether the structure is worth surfacing on the claim page at all.
@@ -2115,7 +2115,7 @@ export const claimProvenanceRoots = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// source_interests (§9)
+// source_interests (§IV.1)
 //
 // A stake a source's author or publisher has in what the source says: a
 // developer describing its own system, a company reporting on its own
@@ -2195,7 +2195,7 @@ export const sourceInterests = pgTable(
 //     shows, and is recorded on every reading kept in source_interests.
 //     NULL records none: for an organization's own system it is usually
 //     nothing the party does not already say, and an interest that bears on
-//     one claim is the Steward's to record for that claim (§9).
+//     one claim is the Steward's to record for that claim (§IV.1).
 //   - its one label (sensitivity_label): who may read what comes through it.
 //     A run is offered the connection only when its label reads this one.
 //     The column has the shared default like every labelled table; the
@@ -3629,7 +3629,7 @@ export const llmUsage = pgTable(
 // production monitors.
 //
 // Deliberately span-shaped (run → ordered steps with timestamps) so an
-// OTel/Langfuse exporter stays an adapter, never a migration (#334 §4).
+// OTel/Langfuse exporter stays an adapter, never a migration (#334 §II.7).
 //
 // Writes are fire-and-forget from the hot path by default (like llm_usage):
 // tracing does not fail or slow an agent run, so there are no FKs to domain
@@ -4353,7 +4353,7 @@ export const actions = pgTable(
     // open | running | done | superseded | cancelled
     status: text("status").notNull().default("open"),
     meteredCostMicroUsd: bigint("metered_cost_micro_usd", { mode: "number" }),
-    // What came of the run, beside what it spent (§19, #1027): for a
+    // What came of the run, beside what it spent (§VI.3, #1027): for a
     // Steward pass, what it concluded (llm/agents/pass-outcome.ts). Null for
     // kinds that do not report one yet.
     outcome: jsonb("outcome"),
@@ -4668,7 +4668,7 @@ export const budgetJobs = pgTable(
 // Grant work runs on the grant's own budget (steward runs metered to the
 // budget job) and records claim_stakes (source 'grant') for attribution and
 // background-priority subsidy. Assessments produced under a grant carry
-// funded_by_job_id — the §19 disclosure that funding is visible, while the
+// funded_by_job_id — the §VI.3 disclosure that funding is visible, while the
 // verdict's standards never change.
 // ---------------------------------------------------------------------------
 export const grants = pgTable(
@@ -4683,7 +4683,7 @@ export const grants = pgTable(
       .references(() => budgetJobs.id, { onDelete: "cascade" }),
     // The mandate's working title, shown ONLY on the funder's own dashboard.
     // Never rendered on claim surfaces: funding disclosures there describe
-    // the arrangement ("a funded mandate"), not the party (§12/§19).
+    // the arrangement ("a funded mandate"), not the party (§IV.5/§VI.3).
     name: text("name").notNull(),
     // Scope: a subtree root and/or a keyword query — at least one.
     scopeClaimId: uuid("scope_claim_id").references(() => claims.id, {
@@ -5996,8 +5996,8 @@ export const contributions = pgTable(
     content: text("content").notNull(),
     evidenceUrls: text("evidence_urls").array().notNull().default([]),
     // Research a mandate funds submits what it finds as contributions
-    // (Part VIII): the mandate, shown as "a funded mandate" and never by
-    // name (§12/§19), and the budget job its review is metered to. A
+    // (Part VII): the mandate, shown as "a funded mandate" and never by
+    // name (§IV.5/§VI.3), and the budget job its review is metered to. A
     // mandate's contribution builds no one's reputation and earns no owls.
     grantId: uuid("grant_id").references((): AnyPgColumn => grants.id, {
       onDelete: "set null",
@@ -6025,7 +6025,7 @@ export const contributions = pgTable(
     escalationReason: text("escalation_reason"),
     // Why the Arbitrator sent the contribution to humans with
     // flag_for_human_review (#713): a human opening the case reads why, and
-    // the action is not a quiet one (§11, §15).
+    // the action is not a quiet one (§IV.4, §V.3).
     humanReviewReason: text("human_review_reason"),
     mergeTargetClaimId: uuid("merge_target_claim_id").references(
       () => claims.id
@@ -6110,7 +6110,7 @@ export const contributions = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// stated_views (§4)
+// stated_views (§II.7)
 //
 // A view an account states on a node to the graph directly: what the
 // speaker submitted, in its own terms. It is filed as a contribution
@@ -6157,7 +6157,7 @@ export const statedViews = pgTable(
     // The view, in the speaker's words.
     statement: text("statement").notNull(),
     // The speaker's reasons, when it gave any. Admitted reasons go to the
-    // node's Steward and are heard as §14 requires.
+    // node's Steward and are heard as §V.2 requires.
     reasons: text("reasons"),
     // What the speaker says it stands to gain or lose by the answer. Null
     // when it declared that it has no stake.
@@ -6403,7 +6403,7 @@ export type CurationRequest = typeof curationRequests.$inferSelect;
 // ---------------------------------------------------------------------------
 // reconciliation_events
 //
-// An append-only audit log of the Curator's re-individuation surgery (§18):
+// An append-only audit log of the Curator's re-individuation surgery (§V.4):
 // every merge and split primitive records what it changed, in enough detail to
 // be reversed. `reversed` flags an event that has been undone.
 // ---------------------------------------------------------------------------
@@ -6472,7 +6472,7 @@ export const claimStateChanges = pgTable(
 //
 // The durable stewardship audit trail (#100). The constitution and the
 // Steward's prompt promise one ("Log All Changes", "maintain an accurate audit
-// trail", §8/§11), and log_stewardship_decision is where the Steward records
+// trail", §II.1/§IV.4), and log_stewardship_decision is where the Steward records
 // its reasoning — so those records must outlive the tool result. Append-only:
 // one row per logged decision. Distinct from reconciliation_events (the
 // Curator's reversible-surgery snapshots) — this is reasoning, not undo state.
@@ -6892,7 +6892,7 @@ export const researchRuns = pgTable(
     claimId: uuid("claim_id").references(() => claims.id, { onDelete: "cascade" }),
     // The mandate whose Grantmaker launched it, when one did.
     grantId: uuid("grant_id"),
-    // The request the run takes up, when a mandate funded one (Part VIII):
+    // The request the run takes up, when a mandate funded one (Part VII):
     // the request's text is the brief, and the outcome is recorded as work
     // on the request for its keeper to judge.
     requestId: uuid("request_id").references((): AnyPgColumn => requests.id, {
@@ -6921,7 +6921,7 @@ export const researchRuns = pgTable(
     tools: jsonb("tools").notNull().default([]),
     ceilingMicroUsd: bigint("ceiling_micro_usd", { mode: "number" }).notNull(),
     // For research a mandate funds: the budget its Grantmaker delegated for
-    // reviewing the contributions it submits (Part VIII). 0 = it submits none.
+    // reviewing the contributions it submits (Part VII). 0 = it submits none.
     contributionBudgetMicroUsd: bigint("contribution_budget_micro_usd", { mode: "number" })
       .notNull()
       .default(0),
@@ -7720,7 +7720,7 @@ export type Tagging = typeof taggings.$inferSelect;
 export type NewTagging = typeof taggings.$inferInsert;
 
 // ---------------------------------------------------------------------------
-// Node kinds: quantities (constitution §2, §3, §10)
+// Node kinds: quantities (constitution §II.1, §II.4, §IV.2)
 //
 // A quantity is a node whose subject is a value: what it measures, in which
 // population and under which conditions, and in what unit. The graph's
@@ -7812,7 +7812,7 @@ export const quantityEstimates = pgTable(
 
 // A reading of an instrument (a survey, a test, a register, a model) taken
 // to indicate the quantity: evidence about it, recorded with what was
-// actually measured (§3). How far it speaks to the quantity is the
+// actually measured (§II.4). How far it speaks to the quantity is the
 // Steward's `bearing`, and a claim of its own (bearing_claim_id) when that
 // is disputed or load-bearing.
 export const quantityReadings = pgTable(
@@ -7880,7 +7880,7 @@ export const quantityCuts = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Node kinds: questions (constitution §7a, §10)
+// Node kinds: questions (constitution §II.5, §IV.2)
 //
 // A question's answers, subquestions and presuppositions are edges in
 // claim_relationships from the question ('answers', 'part_of', and the
@@ -7947,16 +7947,16 @@ export const questionAssessments = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Artifacts (constitution §7b, #845)
+// Artifacts (constitution §II.6, #845)
 //
 // An artifact is a node made from other nodes: a list, or a safety case. Its
 // identity is its specification (artifact_specs); the nodes it draws on are
 // ordinary edges in claim_relationships with relation_type 'draws_on', the
 // artifact the parent and each entry the child, so propagation reaches the
 // artifact when an entry changes and judgment_inputs records the entries a
-// judgment was made against. A 'draws_on' edge is not decomposition (§6):
+// judgment was made against. A 'draws_on' edge is not decomposition (§III.1):
 // nothing reads it as evidence for or against either end. The judgment
-// (artifact_assessments) says how far the artifact can be relied on (§7b).
+// (artifact_assessments) says how far the artifact can be relied on (§II.6).
 // ---------------------------------------------------------------------------
 
 // What an artifact is. For a list: what it is for, what qualifies an entry,
@@ -7964,7 +7964,7 @@ export const questionAssessments = pgTable(
 // (#1211): the system and the deployment it is about, the claim it argues
 // for, the standard that conclusion has to meet and whose standard it is,
 // the framework it follows, and what it does not cover. Two artifacts with
-// different specifications are two artifacts (§7b). One row for each
+// different specifications are two artifacts (§II.6). One row for each
 // artifact in each layer, as quantity_definitions.
 export const artifactSpecs = pgTable("artifact_specs", {
   claimId: uuid("claim_id")
@@ -7973,7 +7973,7 @@ export const artifactSpecs = pgTable("artifact_specs", {
   // ARTIFACT_SUBTYPES in src/schemas/kinds.ts.
   subtype: text("subtype").notNull().default("list"),
   // The specification in words: what the artifact is for and what it
-  // covers (§7b). Every artifact has one.
+  // covers (§II.6). Every artifact has one.
   // The parts below are the suggested structure for its subtype, which its
   // Steward writes out from these words where the proposer did not; until
   // then they are null. Identity is matched on these words and the parts.
@@ -7984,7 +7984,7 @@ export const artifactSpecs = pgTable("artifact_specs", {
   inclusion: text("inclusion"),
   // What is ruled out even where it would otherwise qualify. Null when nothing is.
   exclusion: text("exclusion"),
-  // The stated basis of the order, never which way an entry points (§7b).
+  // The stated basis of the order, never which way an entry points (§II.6).
   ordering: text("ordering"),
   // Which kinds of node may be entries; empty means any.
   entryKinds: text("entry_kinds").array().notNull().default([]),
@@ -8015,7 +8015,7 @@ export const artifactSpecs = pgTable("artifact_specs", {
 }, (table) => [
   originCheck("ck_artifact_specs_origin", table.origin),
   check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'safety_case')`),
-  // A specification may be its words alone (§7b): the parts of its subtype's
+  // A specification may be its words alone (§II.6): the parts of its subtype's
   // suggested structure are written by its Steward, or given by the
   // proposer. What is required is that a structure, once written, is whole:
   // a list's criteria come with its purpose, a case's system with its
@@ -8064,7 +8064,7 @@ export const caseElements = pgTable(
     parentId: uuid("parent_id").references((): AnyPgColumn => caseElements.id, { onDelete: "cascade" }),
     // The graph node the element presents. Null for a step.
     nodeId: uuid("node_id").references(() => claims.id, { onDelete: "cascade" }),
-    // A step: the argument (§7) it is the case's reading of, where the graph holds one.
+    // A step: the argument (§III.2) it is the case's reading of, where the graph holds one.
     argumentId: uuid("argument_id").references(() => arguments_.id, { onDelete: "set null" }),
     // A step: which of the framework's building blocks it is (CASE_BLOCKS). The case's own reading.
     block: text("block"),
@@ -8076,7 +8076,7 @@ export const caseElements = pgTable(
     // A sustained defeater the case proceeds past is a residual doubt: who accepted it, and why.
     acceptedBy: text("accepted_by"),
     acceptance: text("acceptance"),
-    // Where the element departs from the framework, in the Steward's words (§7b). Null where it does not.
+    // Where the element departs from the framework, in the Steward's words (§II.6). Null where it does not.
     departure: text("departure"),
     // Whether the developer's own published case raises this element. Null where no published case is being read in.
     raisedInPublished: boolean("raised_in_published"),
@@ -8113,7 +8113,7 @@ export const caseElements = pgTable(
 );
 
 // An artifact's judgment: whether it faithfully and currently represents
-// what it draws on under its specification (§7b). The fifth table of
+// what it draws on under its specification (§II.6). The fifth table of
 // judgments, kept as the others are: one current row for each node (and
 // label), read through artifact_assessments_in_force. Beside the fidelity
 // it holds the rendering it judged: the order of the entries and the nodes
@@ -8182,7 +8182,7 @@ export const artifactAssessments = pgTable(
   ]
 );
 
-// How two of a question's answers bear on each other (§7a): whether they
+// How two of a question's answers bear on each other (§II.5): whether they
 // exclude each other or can both hold. Stored in canonical order (a < b), as
 // claim_links is, so one row covers both directions.
 export const answerRelations = pgTable(
@@ -8223,7 +8223,7 @@ export const answerRelations = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// requests (constitution Part VIII, Requests)
+// requests (constitution Part VII, Requests)
 //
 // Something someone could do that would improve what the graph knows: a
 // measurement, a document, a proof, an expert's reading. Filed by an
@@ -8247,7 +8247,7 @@ export const requests = pgTable(
     // What it bears on that the graph does not yet hold, in words.
     bearsOnText: text("bears_on_text"),
     // admin | contributor | mandate. A mandate's request names no party on
-    // public surfaces (§12/§19): the label read paths serve is "a funded
+    // public surfaces (§IV.5/§VI.3): the label read paths serve is "a funded
     // mandate", and filer_grant_id is for the funder's own dashboard.
     filerKind: text("filer_kind").notNull(),
     // The administrator role that filed it (claim_steward, curator, ...).

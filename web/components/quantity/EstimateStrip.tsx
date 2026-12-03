@@ -78,7 +78,7 @@ export function EstimateMark({
   }
 }
 
-/** Where an argument places the value (§7): an open box for a range or a side, an open ring for a figure. */
+/** Where an argument places the value (§III.2): an open box for a range or a side, an open ring for a figure. */
 export function RangeMark({ scale, range }: { scale: ValueScale; range: ValueRange }) {
   if ((range.side === "at" || range.side === "about") && range.low != null) {
     // a figure: an open ring, hollow where an estimate's dot is solid

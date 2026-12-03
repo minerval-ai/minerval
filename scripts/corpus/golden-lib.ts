@@ -8,7 +8,7 @@
  *
  * Grading is exact-match on (is_match, matched claim, stance). That is
  * appropriate HERE and almost nowhere else: matching is the one saturating
- * task (§19) with stable enough judgments for golden labels — assessments
+ * task (§VI.2) with stable enough judgments for golden labels — assessments
  * and decompositions are judged, never exact-matched.
  */
 import { readFileSync } from "node:fs";

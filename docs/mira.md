@@ -4,7 +4,7 @@
 the graph, and the structure around it, as a [MIRA](https://www.mira.science/)
 graph (Modular Interoperable Research Attribution) in JSON-LD: questions,
 claims, evidence, source documents, and requests, each with its creator.
-Since questions (§7a) and requests (Part VIII) became first-class here,
+Since questions (§II.5) and requests (Part VII) became first-class here,
 every one of those MIRA classes has a counterpart in our graph.
 
 It sits beside the nanopublication export (#292, docs/vocab.md) and reads
@@ -76,7 +76,7 @@ opposes, addresses). So the export has two layers:
 | Request bearing on the node | `Request` | `title` is the ask, `description` the why, `request_target` the claims it bears on. A question or source it bears on, what would satisfy it, its state, keeper, and work are on its `mv:RequestRecord` and `mv:RequestWork`. MIRA's `request_for` (a Study) has no counterpart yet. |
 | Assessment: status, confidence, credence, summary, reasoning | `mv:NodeRecord` | With `mv:assessmentId` and `mv:assessmentVersion`, the reproducible reference. A question's standing, favored answers, and incompleteness note likewise. |
 | More than one assessment in force for the caller | `mv:Assessment`, one for each | Only inside a private deployment, for a reader who holds two labels that do not read each other. The export carries each whole and does not choose; the node record's own status is the most recently made. A neighbour in the same position carries `mv:judgmentsInForce`. |
-| Who made it | `creator` (`UserAccount`) | Minerval on every node; a request also names its filer: an administrator role, a contributor's display name, or "a funded mandate", which names no party (§12/§19). |
+| Who made it | `creator` (`UserAccount`) | Minerval on every node; a request also names its filer: an administrator role, a contributor's display name, or "a funded mandate", which names no party (§IV.5/§VI.3). |
 
 Neighbouring nodes (premises, answers, subquestions, presuppositions, the
 questions a claim answers, a request's other targets) are included with
@@ -100,9 +100,9 @@ a claim `addresses` the real ones.
 
 The nanopub export's rules hold here too:
 
-- **Credence is omitted exactly where the graph omits it (§10).** No
+- **Credence is omitted exactly where the graph omits it (§IV.2).** No
   `mv:credence`, never a null or 0 standing in for one.
-- **No machinery in prose (§12).** `[[claim:<uuid>]]` references in
+- **No machinery in prose (§IV.5).** `[[claim:<uuid>]]` references in
   summaries, reasoning, arguments, and requests resolve to display or
   canonical text.
 - **CC0.** The `mv:MiraExport` node states the content license

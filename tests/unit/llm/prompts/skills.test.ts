@@ -183,7 +183,7 @@ describe("the Provenance skill", () => {
     for (const t of p.tools.slice(7, 10)) expect(t.roles).toEqual(["researcher"]);
     expect(p.tools[10]!.roles).toEqual(["claim-steward"]);
     expect(p.tools[11]!.roles).toEqual(["audit-agent"]);
-    // A source's interest (§9) is recorded by whoever reads the source for
+    // A source's interest (§IV.1) is recorded by whoever reads the source for
     // the claim: the Steward, and the researcher mapping on its behalf.
     expect(p.tools[12]!.roles).toEqual(["claim-steward", "researcher"]);
   });

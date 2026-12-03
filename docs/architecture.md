@@ -240,7 +240,7 @@ subclaim edge in the argument should appear in the written form, and every
 reference must be an edge in the argument or the claim's ungrouped basis (the
 Steward's `write_argument` tool enforces the latter and warns on the former).
 Settled premises that are not claims of their own may live in the prose
-(constitution §7), so an argument with no attached subclaims needs no links;
+(constitution §III.2), so an argument with no attached subclaims needs no links;
 an argument "has a written form" once its content is no longer the
 creation-time label (#747).
 
@@ -325,11 +325,11 @@ claims that is *not* a dependency (a rival explanation, two halves of one
 position, two formulations kept apart because identity was unclear) is a
 **claim link** in its own table, symmetric and non-evaluative, rendered as a
 see-also on both claim pages and invisible to the tree. The relation types
-are (their meanings are set in constitution §6):
+are (their meanings are set in constitution §III.1):
 
 | Relation | Meaning |
 |----------|---------|
-| `requires` | The parent is false if the child is, whatever else supports it. A premise of one argument among independent lines of support is `supports` (or `contradicts`), not `requires` (constitution §6). |
+| `requires` | The parent is false if the child is, whatever else supports it. A premise of one argument among independent lines of support is `supports` (or `contradicts`), not `requires` (constitution §III.1). |
 | `supports` | The child provides evidence for the parent without being logically required. |
 | `contradicts` | The child weighs against the parent. |
 | `specifies` | The child narrows or makes precise part of the parent. |
@@ -425,7 +425,7 @@ and nothing records that the party declined or did not answer.
 
 ### Node kinds: quantities and questions
 
-A node in the graph is one of three kinds (constitution §2, §7a), recorded in
+A node in the graph is one of three kinds (constitution §II.1, §II.5), recorded in
 `claims.kind`: a **claim** about a proposition, a **quantity** whose subject
 is a value, or a **question**. Every node written before kinds existed is a
 claim. A fresh claim can become a quantity or a question until it holds an
@@ -464,7 +464,7 @@ offer them until the tools that write them exist.
 
 ### Requests
 
-A **request** (constitution Part VIII) is something someone could do that
+A **request** (constitution Part VII) is something someone could do that
 would improve what the graph knows: what is asked, why (what the judgments it
 bears on would become under its outcomes), and what would satisfy it. An
 administrator, a contributor, or a mandate files it; a mandate's request is
@@ -697,7 +697,7 @@ substrate for judgment, never a mechanism that produces one: no independence
 score, no effective sample size, no concentration index, no automatic
 discount, and no status ever moves because of the map's shape. Concentration
 on one root is frequently strength, not weakness, and only the Steward can
-say which in a given case (Part VIII, §9).
+say which in a given case (Part VII, §IV.1).
 
 Four tables carry it. `claim_instance_readings` is what the Steward concluded
 from opening one instance's source against the claim: `support`, whether the
@@ -742,7 +742,7 @@ voice, one row refreshed in place, with `material` gating whether it appears
 on the claim page at all; most claims' provenance is unremarkable and the
 row says so without cluttering the page. Readings and edges hang off the
 instance rather than carrying a claim id of their own, so a merge or a split
-moves them with the instance they describe (§5); the map is the one row that
+moves them with the instance they describe (§II.9); the map is the one row that
 goes stale across a merge, and the Curator's notification says so.
 
 The work is the Claim Steward's, under the **Provenance** skill
@@ -756,7 +756,7 @@ holds no copy of is fetched through the guarded ingestion path and stored,
 so the quote check sees what the Steward read), `provenance_record_reading`,
 `provenance_record_edge`, `provenance_record_source_relationship`, and
 `provenance_write_map`. The Audit Agent carries the two reads. The skill
-text carries the judgment about when the work is worth doing (§19): a claim
+text carries the judgment about when the work is worth doing (§VI.3): a claim
 with two primary instances needs a sentence and an immaterial map; a claim
 whose verdict leans on many secondary instances warrants the full procedure.
 No per-run cap sits on these tools beyond the iteration budget; the rows are
@@ -768,7 +768,7 @@ beside each instance, and the edges behind a disclosure, in words), on
 `get_claim` tool with `include: ["provenance"]`, and in the Steward's own
 `get_claim_instances`.
 
-A source may also carry a recorded **interest** (§9): a stake its author or
+A source may also carry a recorded **interest** (§IV.1): a stake its author or
 publisher has in what it says, as with a lab's own system card or a
 company's account of its own product. An agent that notices one records it
 with `record_source_interest` (the Steward, and the researcher wherever it
@@ -788,7 +788,7 @@ There a claim's own record is preferred to the source-wide one. The source
 page shows it as a notice, and the claim page marks the instance. There is
 no REST route that writes one.
 
-**A view stated to the graph directly** (constitution §4). An organization
+**A view stated to the graph directly** (constitution §II.7). An organization
 or a person may say what it holds about a claim, a quantity or a question,
 and nobody edits an assessment to match. The statement is not a new kind of
 object: it is a source (the statement itself, attributed to the account
@@ -819,7 +819,7 @@ speaker's declared stake recorded as that source's interest.
   overturn) the instance is created with `created_by` `speaker`, the stake
   goes to `source_interests` scoped to the node, and `stated_views.instance_id`
   is set. An accepted stated view earns no owls.
-- **Reasons are a challenge** (§14). Where the statement gives reasons,
+- **Reasons are a challenge** (§V.2). Where the statement gives reasons,
   admission puts them in the node's inbox (`node_messages`, trigger
   `contribution_accepted`, the contribution as sender), as any admitted
   contribution reaches its Steward. The pass that reads the message answers
@@ -1093,7 +1093,7 @@ These act through tools over the life of a claim and the graph:
   (`update_question_assessment`).
 - **Curator** is the graph-level counterpart: it owns the connective tissue
   *between* claims, merging duplicates and counterparts the Matcher missed,
-  splitting conflated claims (§5), and suggesting cross-claim edges for the
+  splitting conflated claims (§II.9), and suggesting cross-claim edges for the
   owning Stewards to adopt. It runs as a funded `curate` ledger action
   (docs/allocation.md, "Maintenance and audit"): a Steward's escalation,
   the bounded reconcile-candidate scan, or an operator records a curation
@@ -1200,7 +1200,7 @@ These act through tools over the life of a claim and the graph:
   neighbor's, evidence one claim records that another never weighed,
   verdicts that are not a defensible function of what they rest on, and
   what is established in one place (often another field) bearing on
-  assessments elsewhere that never weighed it (§21). It may reason about
+  assessments elsewhere that never weighed it (§III.3). It may reason about
   anything that bears on whether assessments fit together, including which
   reading of the evidence is right; what it writes is a flag on the node
   that looks wrong, anywhere in the graph: the tension goes to its Steward's
@@ -1321,8 +1321,8 @@ importance of its own from 1 to 10, and is published as written on the
 public findings page (`/findings`), where the platform's later writing draws
 from it. The Grantmaker, a mandate's agent, makes no assessment, argument,
 or merge itself, so its description says to cite only what is already
-recorded and never to mention the mandate or its funder (constitution §19,
-Part VIII). There is no cap and no triage queue. Beside it, `search_findings`
+recorded and never to mention the mandate or its funder (constitution §VI.3,
+Part VII). There is no cap and no triage queue. Beside it, `search_findings`
 searches the published findings by meaning, optionally on one node, so an
 agent can see whether what it found is already noted; when it is, the agent
 passes `joins` to `note_finding` and its account is added as a sighting,
@@ -1564,11 +1564,11 @@ provenance or instance call that names a claim other than the run's, so a
 name read off a page or invented by the model runs nothing. A unit test
 holds the line. Its report is the instrument's narrative and is data: the
 launcher reads it against the sources it names and records what it
-concludes in its own reasoning (§9, §11). Provenance rows it recorded are
+concludes in its own reasoning (§IV.1, §IV.4). Provenance rows it recorded are
 reviewed by the Steward with `provenance_get_map`, and the map's reader-
 facing summary stays the Steward's to write. A run a Grantmaker launched
 writes only its notebook: a Grantmaker serves its mandate as well as the
-graph, and funding is kept apart from what the graph says (§19), so
+graph, and funding is kept apart from what the graph says (§VI.3), so
 research a mandate commissions has no node and no
 `examine_source_id`, and the researcher withholds the provenance and
 examination tools from any run whose launcher is not a Claim Steward or a
@@ -1578,7 +1578,7 @@ same way: the Curator owns structure, not sources, and the Audit Agent
 judges the record rather than adding to it. Both pay from their run's own
 action budget, as the Steward does from its pass's, and read back the runs
 their role launched with `get_research_run`. A run that takes up a request
-records as Part VIII has the Researcher record, since its brief is the
+records as Part VII has the Researcher record, since its brief is the
 request as filed and whoever funded it adds nothing: on a request bearing
 on one node it runs with that node (its provenance, its instances, its
 domain skills); on one bearing on several, its node provenance tools take a
@@ -2670,7 +2670,7 @@ reader (docs/run-log.md, "Work the best-effort log leaves out, and record
 mode does not"); it still writes no sources and no instances from them.
 Only source submission, where
 the fetched document is public by construction, produces provenance and a
-transcript. The claim layer carries its own guard: the constitution (§2)
+transcript. The claim layer carries its own guard: the constitution (§II.8)
 holds that a claim is about the world, not a private person, and the
 Extractor is where that binds.
 
@@ -3142,8 +3142,8 @@ is the first case. The others are built the same way
   label's own edge with the relation it means and sets the one below aside.
 - **A cut or a reading of its own.** Each layer has its own row under the
   key, so the label's own row is its overlay. A quantity's definition is
-  not one of these: it is the quantity's canonical form (constitution §3),
-  and a label that needs another definition needs another node (§6).
+  not one of these: it is the quantity's canonical form (constitution §II.4),
+  and a label that needs another definition needs another node (§III.1).
 
 One rule composes all of them, the rule that says which judgment is in
 force: a reader, or work at a label, goes by the live row of the nearest

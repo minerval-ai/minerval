@@ -1,4 +1,4 @@
--- Safety cases (constitution §7b, #1211): the second artifact kind with a
+-- Safety cases (constitution §II.6, #1211): the second artifact kind with a
 -- suggested structure. artifact_specs admits subtype 'safety_case' with the
 -- case's own specification (system, deployment, the claim it argues for, the
 -- standard and whose it is, the framework, what it does not cover), and a

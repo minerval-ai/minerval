@@ -1,7 +1,7 @@
 /**
  * notify_steward: one tool, shared by the Steward and the Curator, that
- * sends a node's Steward a message and enqueues it (Part VIII, "Working
- * Together"; §22). Nothing is written across the boundary: the receiving
+ * sends a node's Steward a message and enqueues it (Part VII, "Working
+ * Together"; §IV.6). Nothing is written across the boundary: the receiving
  * Steward runs when funding covers it and decides for itself whether
  * anything should change.
  *

@@ -15,7 +15,7 @@ the public graph has admitted a page, the page comes back with the mirror at
 was sent. This document is the rest of the way: out of the deployment in a
 form anyone can check, onto the public graph as its publisher's own page,
 and, where the public graph holds the node, in front of a reader of the
-public node's page as a source its publisher submits (constitution §32).
+public node's page as a source its publisher submits (constitution §VIII.7).
 
 Publishing and submitting are two acts. A page that checks out is public
 on the public graph as its publisher's own, on its publisher's record,

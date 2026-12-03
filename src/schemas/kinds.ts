@@ -1,5 +1,5 @@
 /**
- * Node kinds and requests (constitution §2, §3, §7a, §10, Part VIII): the
+ * Node kinds and requests (constitution §II.1, §II.3, §II.5, §IV.2, Part VII): the
  * vocabularies and the shapes of the JSON the kinds tables hold. Every write
  * path validates through these schemas, so a stored estimate, unit or
  * value-shown always reads back in the shape the API serves.
@@ -20,7 +20,7 @@ export const nodeKindEnum = z.enum(NODE_KINDS);
  * alone, and so the kinds the Matcher may move a proposal between, a
  * Steward mints as a subclaim, and the Curator changes a node to. An
  * artifact is the fourth kind, and is none of these: its identity is its
- * specification (§7b), what it is for and what it covers. It is proposed through the same review (intake
+ * specification (§II.6), what it is for and what it covers. It is proposed through the same review (intake
  * type propose_artifact) and matched by the same Matcher, against other
  * artifacts only.
  */
@@ -28,12 +28,12 @@ export const TEXT_NODE_KINDS = ["claim", "quantity", "question"] as const;
 export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
 
 // ---------------------------------------------------------------------------
-// Artifacts (constitution §7b)
+// Artifacts (constitution §II.6)
 // ---------------------------------------------------------------------------
 
 /**
- * The kinds of artifact with a suggested structure the code knows (§7b):
- * lists (#845) and safety cases (#1211). Models are planned. §7b allows an
+ * The kinds of artifact with a suggested structure the code knows (§II.6):
+ * lists (#845) and safety cases (#1211). Models are planned. §II.6 allows an
  * artifact of no recurring kind, but the code does not hold one yet: each
  * kind here has the content its Steward keeps (a list's entries, a case's
  * structure) and the tools to keep it, and an artifact of no kind would
@@ -43,14 +43,14 @@ export const ARTIFACT_SUBTYPES = ["list", "safety_case"] as const;
 export type ArtifactSubtype = (typeof ARTIFACT_SUBTYPES)[number];
 
 /**
- * An artifact's judgment (§7b): how far it can be relied on under its
+ * An artifact's judgment (§II.6): how far it can be relied on under its
  * specification, whether accurate, complete, current and fair. Staleness is
  * not one of these: it is read from what changed since the judgment.
  */
 export const ARTIFACT_FIDELITIES = ["faithful", "incomplete", "misleading", "ill_specified"] as const;
 export type ArtifactFidelity = (typeof ARTIFACT_FIDELITIES)[number];
 
-/** The edge from an artifact to a node it draws on. Propagation follows it; it is not decomposition (§6), and nothing reads it as support. */
+/** The edge from an artifact to a node it draws on. Propagation follows it; it is not decomposition (§III.1), and nothing reads it as support. */
 export const DRAWS_ON = "draws_on" as const;
 
 /**
@@ -71,7 +71,7 @@ export const listSpecSchema = z
 export type ListSpecInput = z.infer<typeof listSpecSchema>;
 
 // ---------------------------------------------------------------------------
-// Safety cases (§7b, #1211)
+// Safety cases (§II.6, #1211)
 // ---------------------------------------------------------------------------
 
 /**
@@ -271,7 +271,7 @@ const quantileSchema = z.object({ p: z.number().gt(0).lt(1), v: finite }).strict
 
 /**
  * The graph's estimate of a quantity, or a source's statement of it, at the
- * precision the evidence supports (§10). Each form requires its own figures;
+ * precision the evidence supports (§IV.2). Each form requires its own figures;
  * `outside` is the share of probability on no value at all.
  */
 export const quantityEstimateSchema = z
@@ -362,7 +362,7 @@ export const valueRangeSchema = z
     }
   });
 
-/** What an argument about a quantity shows about its value (§7): the Steward's words, and a range where there is one. */
+/** What an argument about a quantity shows about its value (§III.2): the Steward's words, and a range where there is one. */
 export const valueShownSchema = z
   .object({ text: z.string().trim().min(1), range: valueRangeSchema.nullish() })
   .strict();

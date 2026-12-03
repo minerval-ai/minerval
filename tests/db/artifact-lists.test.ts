@@ -1,5 +1,5 @@
 /**
- * Lists (constitution §7b, #845) against real Postgres: a list is a node of
+ * Lists (constitution §II.6, #845) against real Postgres: a list is a node of
  * kind 'artifact' with its specification, its entries as 'draws_on' edges,
  * and its fidelity in artifact_assessments, read through
  * artifact_assessments_in_force. What the Steward judged against is

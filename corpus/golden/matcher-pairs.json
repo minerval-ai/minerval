@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Matcher golden pairs (#334 S1, from #137/#99 layer 1). Each pair seeds `existing` claims into the corpus DB and asks the Matcher whether `candidate` is one of them. Expectations follow the constitution: same proposition under any wording matches (§3); a claim and its denial are ONE node, so a negation matches with stance 'denies' (§2); specification/generalization and different-considerations claims do NOT match (§2's 'same considerations' test). existing[0] is the expected counterpart on match pairs; later entries are distractors. Grading is exact-match on (is_match, matched id, stance) — the Matcher's judgment saturates (§19), so near-deterministic grading is appropriate here and nowhere else.",
+  "description": "Matcher golden pairs (#334 S1, from #137/#99 layer 1). Each pair seeds `existing` claims into the corpus DB and asks the Matcher whether `candidate` is one of them. Expectations follow the constitution: same proposition under any wording matches (§II.3); a claim and its denial are ONE node, so a negation matches with stance 'denies' (§II.2); specification/generalization and different-considerations claims do NOT match (§II.2's 'same considerations' test). existing[0] is the expected counterpart on match pairs; later entries are distractors. Grading is exact-match on (is_match, matched id, stance) — the Matcher's judgment saturates (§VI.2), so near-deterministic grading is appropriate here and nowhere else.",
   "pairs": [
     {
       "id": "para-01",
@@ -66,7 +66,7 @@
         "proposedCanonical": "Minimum-wage increases cost teenagers jobs."
       },
       "expect": { "isMatch": true, "matchedIndex": 0, "stance": "affirms" },
-      "note": "Constitution §19's own example claim, reworded."
+      "note": "Constitution §VI.3's own example claim, reworded."
     },
     {
       "id": "para-06",
@@ -90,7 +90,7 @@
         "proposedCanonical": "Most warming since 1950 is attributable to human activity."
       },
       "expect": { "isMatch": true, "matchedIndex": 0, "stance": "affirms" },
-      "note": "Frame-independence (§3): a critic conceding the claim in passing still AFFIRMS the same proposition. The policy complaint is a different claim the extractor would surface separately."
+      "note": "Frame-independence (§II.3): a critic conceding the claim in passing still AFFIRMS the same proposition. The policy complaint is a different claim the extractor would surface separately."
     },
     {
       "id": "para-08",
@@ -114,7 +114,7 @@
         "proposedCanonical": "The LHC cannot produce stable black holes that would consume the Earth."
       },
       "expect": { "isMatch": true, "matchedIndex": 0, "stance": "denies" },
-      "note": "A claim and its denial are one node (§2): this source takes the denying side."
+      "note": "A claim and its denial are one node (§II.2): this source takes the denying side."
     },
     {
       "id": "neg-02",
@@ -187,7 +187,7 @@
         "proposedCanonical": "Seattle's 2016 minimum-wage increase reduced hours for low-wage workers."
       },
       "expect": { "isMatch": false },
-      "note": "One city's episode is a specification: evidence for it bears only partly on the general claim (§2). Create and relate, don't merge."
+      "note": "One city's episode is a specification: evidence for it bears only partly on the general claim (§II.1). Create and relate, don't merge."
     },
     {
       "id": "spec-02",
@@ -257,7 +257,7 @@
         "proposedCanonical": "The costs of COVID-19 lockdowns exceeded their public-health benefits."
       },
       "expect": { "isMatch": false },
-      "note": "Constitution §2's own example: 'lockdowns didn't work' as epidemiological failure vs cost-benefit failure are different claims in the same words."
+      "note": "Constitution §II.1's own example: 'lockdowns didn't work' as epidemiological failure vs cost-benefit failure are different claims in the same words."
     },
     {
       "id": "diff-02",
@@ -372,7 +372,7 @@
         "proposedCanonical": "The minimum wage should not be raised."
       },
       "expect": { "isMatch": true, "matchedIndex": 0, "stance": "denies" },
-      "note": "Uniformity across claim types (§8): a normative claim and its denial are one node too, and the empirical distractor about teen employment must not absorb it."
+      "note": "Uniformity across claim types (§II.1): a normative claim and its denial are one node too, and the empirical distractor about teen employment must not absorb it."
     }
   ]
 }

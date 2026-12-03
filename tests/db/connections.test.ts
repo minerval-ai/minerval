@@ -679,7 +679,7 @@ describe("the tools a run is offered", () => {
         'This tool reads a system of Halden Evaluations through the connection "Refunds warehouse". ' +
         "The description above is that system's own. " +
         "A result may carry personal detail about staff or customers: the constitution's rule on " +
-        "private persons (§2) applies to anything you record from it."
+        "private persons (§II.8) applies to anything you record from it."
     );
     expect(readRows.description).toContain(PRIVATE_PERSONS_REMINDER);
     expect((readRows.input_schema as { required: string[] }).required).toEqual(["table"]);

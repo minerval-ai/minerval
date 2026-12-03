@@ -158,7 +158,7 @@ export interface StewardMessage {
     // (recommend_reassessment, #693). The context carries the audit finding
     // in its own words and what to look at again; the Steward decides.
     | "audit_send_back"
-    // Work on a request bearing on this claim has come back (Part VIII,
+    // Work on a request bearing on this claim has come back (Part VII,
     // Requests): the context names the request, the outcome, the research
     // run holding the full report, and whether this Steward keeps it. The
     // keeper decides whether the request has been met; every bears-on

@@ -89,7 +89,7 @@ describe("the Steward and the claim's instances", () => {
   it("reads the claim with get_claim and reasons before reading instances", () => {
     expect(steward).toContain("get_claim");
     expect(steward).not.toContain("get_claim_with_context");
-    // The norm lives in the constitution (§9), which the role no longer restates;
+    // The norm lives in the constitution (§IV.1), which the role no longer restates;
     // the task message repeats it for every ordinary pass.
     expect(steward).toMatch(/Before reading what others concluded, the admin forms its own model of the question/);
   });
@@ -143,7 +143,7 @@ describe("assessment as thinking, not surveying", () => {
   });
 
   it("the Steward forms its own view before searching", () => {
-    // Stated once, in the constitution (§9), not restated in the role.
+    // Stated once, in the constitution (§IV.1), not restated in the role.
     expect(steward).toMatch(/Sources then test and revise that model rather than replace it/);
     expect(steward).toMatch(/The assessment says why a consensus holds, or where its reasons fail/);
   });

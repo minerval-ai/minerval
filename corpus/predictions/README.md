@@ -16,7 +16,7 @@ scored longitudinally.
 `manifest.json` holds the pinned set: 22 predictions across nine domains with
 horizons from one to sixteen months from authoring (2026-09-02). Each entry is
 written so a human — or a future resolution watcher — can settle it without
-judgment: what counts as YES, by when, and where to look. Wording follows §3,
+judgment: what counts as YES, by when, and where to look. Wording follows §II.3,
 in the direction the criterion resolves YES.
 
 Two entries are there by construction rather than for their interest: a
@@ -49,7 +49,7 @@ A seeded prediction enters the graph the way an API-proposed claim does: a
 claim row (`created_by = prediction_seed`, type `empirical_verifiable`), a
 `claim_pipeline` job, and the onboarding message that hands it to its Steward.
 In production it then waits for a mandate's allocator to fund its assessment,
-like any other claim (§19 as amended). Seeding is idempotent on fixture id.
+like any other claim (§VI.3 as amended). Seeding is idempotent on fixture id.
 
 Resolution is manual for now: when the world settles a question, run
 `resolve` with a note saying how (the operationalization tells you where to

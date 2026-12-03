@@ -36,7 +36,7 @@ describe("propose plan items", () => {
   it("is a plan kind the Grantmaker's tools offer, for every kind of node alike", () => {
     const props = PLAN_ITEM_SCHEMA.properties as Record<string, { enum?: string[] }>;
     expect(props.action!.enum).toContain("propose");
-    // An artifact is a node like any other (§7b), and is proposed the same way.
+    // An artifact is a node like any other (§II.6), and is proposed the same way.
     expect(props.kind!.enum).toEqual([...NODE_KINDS]);
     expect(PLAN_KIND_RULES).toContain("propose:");
     for (const kind of TEXT_NODE_KINDS) {

@@ -1,6 +1,6 @@
 # Artifacts: how one enters the graph
 
-An artifact (constitution §7b) is a node for knowledge not best held as a
+An artifact (constitution §II.6) is a node for knowledge not best held as a
 single claim, quantity or question: a list made from nodes the graph holds,
 or a safety case arguing one conclusion about one system in one deployment.
 Each has its own Steward, and is judged for how far it can be relied on.
@@ -20,7 +20,7 @@ an artifact with the same specification. Only then is one minted
 | Step | What happens |
 | --- | --- |
 | Proposal | `POST /claims/propose-artifact` (MCP `propose_artifact`, the Assistant's, held for the user under "propose"), or a mandate's plan item or contribution (below). The proposal carries the specification's words in `proposed_canonical_form`, and its subtype and any parts it gave in `contributions.proposed_artifact` |
-| Review | The Contribution Reviewer judges the specification against §7b: does it say what the artifact is for and what it covers, clearly enough that a reader could tell what belongs in it; is it an artifact and not a claim, quantity or question in another form; is its scope about the world and not a private person; and can a fair specification be recovered from it. Missing parts of the suggested structure are never a ground to reject. A rejected good-faith proposal is refunded |
+| Review | The Contribution Reviewer judges the specification against §II.6: does it say what the artifact is for and what it covers, clearly enough that a reader could tell what belongs in it; is it an artifact and not a claim, quantity or question in another form; is its scope about the world and not a private person; and can a fair specification be recovered from it. Missing parts of the suggested structure are never a ground to reject. A rejected good-faith proposal is refunded |
 | Identity | The Matcher, given the specification and its kind, searches only artifacts of that kind (`searchArtifacts`) and decides whether one has the same specification. It names a new artifact's title. A "new" it reaches on balance opens a curation request on each near-miss it names, as at ingestion |
 | Mint or land | A match lands the proposal on that artifact and tells its Steward what was proposed. Otherwise the artifact is minted with the specification's words and the parts given, and handed to its Steward |
 
@@ -90,7 +90,7 @@ a Steward's pass on a node like any other, on the same ledger
   mandate's officers where a published verdict rests on what changed.
 ## Not built
 
-- **An artifact of no recurring kind.** §7b allows one, but every artifact
+- **An artifact of no recurring kind.** §II.6 allows one, but every artifact
   the code holds is a list or a safety case: each kind has the content its
   Steward keeps and the tools to keep it, and an artifact of no kind needs
   both before one can be proposed.

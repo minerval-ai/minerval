@@ -11,7 +11,7 @@ import { EstimateStrip, ValueAxis } from "./EstimateStrip";
 import styles from "./quantity.module.css";
 import { sourceHref } from "@/lib/source-address";
 
-// The quantity's page (constitution §2, §3, §4, §7, §10): its definition,
+// The quantity's page (constitution §II.1, §II.4, §II.7, §III.2, §IV.2): its definition,
 // the graph's estimate, every figure a source states grouped under the
 // argument it belongs to, the readings that bear on it, and, rarely, claims
 // about which side of a figure it lies that have nodes of their own.
@@ -181,7 +181,7 @@ export function QuantityEstimates({ detail }: { detail: ClaimDetail }) {
   );
 }
 
-/** Readings of instruments taken to indicate the quantity: evidence about it, kept in its provenance (§3). */
+/** Readings of instruments taken to indicate the quantity: evidence about it, kept in its provenance (§II.4). */
 export function QuantityReadings({ detail }: { detail: ClaimDetail }) {
   const readings = detail.quantity?.readings ?? [];
   if (!readings.length) return null;

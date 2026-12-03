@@ -5,7 +5,7 @@
  * The rows are the durable side of a delegation: the brief, the model, the
  * ceiling, the spend, how the run ended, the report, and the notebook. The
  * judgment about whether to delegate, on which model, and with what budget
- * is the launching administrator's (Part VIII); what lives here is
+ * is the launching administrator's (Part VII); what lives here is
  * bookkeeping and the mechanical bounds that guarantee a delegation halts:
  * a durable daily cap on researcher spend across every process, and an
  * operator pause flag polled each turn, both copied from the solver's
@@ -90,7 +90,7 @@ export interface ResearchRunRow {
   id: string;
   claim_id: string | null;
   grant_id: string | null;
-  /** The request the run takes up or scopes (Part VIII); null for a delegated run. */
+  /** The request the run takes up or scopes (Part VII); null for a delegated run. */
   request_id: string | null;
   /** The examination of a document the run carries out, when it carries one out (#507, #865). */
   examination_id: string | null;
@@ -147,7 +147,7 @@ export async function openResearchRun(input: {
   effort: string | null;
   includeConstitution: boolean;
   ceilingMicroUsd: number;
-  /** The request the run takes up, when a mandate funded one (Part VIII). */
+  /** The request the run takes up, when a mandate funded one (Part VII). */
   requestId?: string | null;
   /** For a mandate's research: the delegated budget for reviewing its contributions. */
   contributionBudgetMicroUsd?: number;
@@ -368,11 +368,11 @@ export const RESEARCH_LAUNCHERS = [
 /**
  * Launchers whose research runs may record on the graph (provenance rows,
  * examinations). A Grantmaker serves its mandate as well as the graph, and
- * funding is kept apart from what the graph says (constitution §19), so the
+ * funding is kept apart from what the graph says (constitution §VI.3), so the
  * runs it launches read and report and write nothing but their notebook.
  * The Curator owns structure, not sources, and the Audit Agent judges the
  * record rather than adding to it, so their research reads and reports too.
- * A run taking up a request does record (#728): Part VIII has the
+ * A run taking up a request does record (#728): Part VII has the
  * Researcher write its own sources and provenance, and its brief is the
  * request as filed, to which whoever funded it adds nothing. A scoping run
  * does not do the work, so it records nothing.

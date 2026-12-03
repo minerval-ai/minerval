@@ -17,7 +17,7 @@ Intro text.
 ## A. Extraction — what got pulled out of the document
 
 **Standard.** Extract *all* substantive claims, faithfully.
-Second line of the standard (Constitution §2).
+Second line of the standard (Constitution §II.1).
 
 **Failure modes.**
 - Under-extraction
@@ -121,7 +121,7 @@ describe("evals content index", () => {
       letter: "A",
       title: "A. Extraction — what got pulled out of the document",
       slug: "a-extraction-what-got-pulled-out-of-the-document",
-      standard: "Extract all substantive claims, faithfully. Second line of the standard (Constitution §2).",
+      standard: "Extract all substantive claims, faithfully. Second line of the standard (Constitution §II.1).",
     });
     expect(r[1]!.title).toBe("C. Matching / canonicalization / dedup — the core test");
     expect(r[1]!.standard).toBe("Two formulations are the same claim when they turn on the same considerations.");

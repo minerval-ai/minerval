@@ -1,5 +1,5 @@
 /**
- * The kinds' agents against real Postgres (constitution §2, §7a, §21, Part
+ * The kinds' agents against real Postgres (constitution §II.1, §II.5, §III.3, Part
  * VIII): the Curator's kind change and cross-kind merges with their
  * reversals, request keeping, the Consistency Checker's figure and answer
  * candidates, the tools as an agent calls them, and a mandate funding a

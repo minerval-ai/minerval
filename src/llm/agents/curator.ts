@@ -91,7 +91,7 @@ async function runCuratorImpl(input: {
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model });
   // The researcher, for an identity or structure call that turns on what a
-  // literature does (Part VIII, Instruments), paid from this pass's budget;
+  // literature does (Part VII, Instruments), paid from this pass's budget;
   // what it finds comes back as a report and writes nothing to the graph.
   // Offered only when the pass has a budget and the researcher is enabled.
   const researchTools = createResearchTools({ requestedBy: "curator" });
@@ -128,7 +128,7 @@ async function runCuratorImpl(input: {
     ...getSpendToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
-    // Kinds and requests (§2, §7a, Part VIII): correcting a node's kind, and
+    // Kinds and requests (§II.1, §II.5, Part VII): correcting a node's kind, and
     // keeping the requests that bear on several nodes or on none.
     getChangeKindToolDefinition(),
     ...getRequestToolDefinitions("curator"),

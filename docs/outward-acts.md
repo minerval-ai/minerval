@@ -96,7 +96,7 @@ deployment published, once the public graph's own review has admitted
 them. One whose text is the same as an earlier one's on the node is
 recorded as a repeat of it and opens nothing: repeats count once. The check
 is exact, on the text. Whether a contribution in other words says what an
-earlier one said is the Steward's judgment (constitution §14).
+earlier one said is the Steward's judgment (constitution §V.2).
 
 **To the Steward.** `deliverPublicContributions` gives the contribution
 itself to the node's Steward at the label the page came from: its text as

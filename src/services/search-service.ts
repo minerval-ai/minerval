@@ -23,8 +23,8 @@ import { importanceSql } from "./overlay-service.js";
 
 export interface SearchResult {
   id: string;
-  // A claim about a proposition, a quantity, or a question (constitution §2,
-  // §7a): every kind lives in `claims`, so search reaches all three.
+  // A claim about a proposition, a quantity, or a question (constitution §II.1,
+  // §II.5): every kind lives in `claims`, so search reaches all three.
   kind: NodeKind;
   text: string;
   claim_type: string;
@@ -45,7 +45,7 @@ export interface SearchResult {
   standing?: string | null;
   estimate?: unknown | null;
   unit?: unknown | null;
-  // An artifact's fidelity (§7b): never a verdict on what it draws on.
+  // An artifact's fidelity (§II.6): never a verdict on what it draws on.
   fidelity?: string | null;
   // Which artifact: a list or a safety case. Absent on every other kind.
   artifact_subtype?: string | null;
@@ -80,7 +80,7 @@ export interface SearchFilters {
 const PRIZE_JOIN_SQL = `LEFT JOIN bounties pb ON pb.claim_id = c.id AND ${liveBountySql("pb")}`;
 const PRIZE_SELECT_SQL = `pb.amount_micro_usd AS prize_micro_usd, ${checkedKindSql("c.id")} AS checked`;
 
-// The kinds' verdicts (constitution §2, §7a), joined as the tree joins them:
+// The kinds' verdicts (constitution §II.1, §II.5), joined as the tree joins them:
 // at most one current estimate and one current standing per node, by their
 // partial unique indexes, and one definition per quantity.
 // (Where two layers each hold a definition, the join takes one: layer-service.ts.)
@@ -384,7 +384,7 @@ export async function findSimilarClaims(
 
   const params: unknown[] = [embeddingStr, minSimilarity, limit];
   // An artifact is never the same node as a claim, quantity or question
-  // (§7b): the Matcher judging one of those is not shown artifacts.
+  // (§II.6): the Matcher judging one of those is not shown artifacts.
   let excludeClause = options.excludeArtifacts ? "AND c.kind <> 'artifact'" : "";
   if (excludeId) {
     excludeClause += " AND c.id != $4";
@@ -432,7 +432,7 @@ export interface ArtifactSearchHit {
 
 /**
  * The artifacts of one kind for the Matcher to judge an artifact's
- * proposal against (§7b): by meaning when `embedding` is given, by the
+ * proposal against (§II.6): by meaning when `embedding` is given, by the
  * words of the title or the specification when `keywords` is. Retrieval,
  * not decision: the Matcher decides whether any of them is the same.
  */

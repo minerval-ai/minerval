@@ -1,7 +1,7 @@
 ALTER TABLE "research_runs" ADD COLUMN "questions" jsonb;--> statement-breakpoint
 ALTER TABLE "research_runs" ADD COLUMN "answers" jsonb;--> statement-breakpoint
 -- A source is whatever an agent read, fixed as it was when it was read
--- (constitution §9; #547). Its stored text, once stored, is not replaced by
+-- (constitution §IV.1; #547). Its stored text, once stored, is not replaced by
 -- other text: text that differs is a new source. The application only ever
 -- fills text where none is held; this makes a direct overwrite fail too, so
 -- that what a judgment or a shown page's fingerprint rests on cannot be

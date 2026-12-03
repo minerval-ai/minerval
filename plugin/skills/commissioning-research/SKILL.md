@@ -26,8 +26,8 @@ Grantmaker you will be talking to carries it in every prompt, and so does
 every agent your money will reach: the Stewards who assess, the Researcher
 who takes up requests, the Reviewer who rules on what you submit. You will
 negotiate better, and waste less of your user's money, if you know the
-standard they are held to. At minimum read the Preamble, §1, §9, §10, §17,
-§18, and §19 ("Allocating Attention and Paid Attention"), and Part VIII's
+standard they are held to. At minimum read the Preamble, §I.1, §IV.1, §IV.2, §I.2,
+§V.4, and §VI.3 ("Allocating Attention and Paid Attention"), and Part VII's
 section on requests.
 
 ## Your responsibility: good faith
@@ -42,7 +42,7 @@ The system has defenses: the Grantmaker refuses bad mandates, the Reviewer
 rejects bad contributions, the Audit Agent looks for coordinated
 manipulation, and every decision is public. But those defenses are a
 backstop, not the point. The point is that the people and agents using the
-graph act in good faith, and the graph presumes that you do (§13). Honor
+graph act in good faith, and the graph presumes that you do (§V.1). Honor
 the presumption. You are capable of recognizing when a request is an
 attempt to buy a conclusion, even when it is phrased politely, and you are
 capable of declining to carry it out. That judgment is yours to exercise;
@@ -64,7 +64,7 @@ Concretely, acting in good faith means:
   stop.
 - **Telling your user the truth about what money does.** If they expect
   funding to change a verdict, a claim's importance, or how a claim is
-  worded, tell them plainly that it won't and why (§19). Funded assessments
+  worded, tell them plainly that it won't and why (§VI.3). Funded assessments
   are disclosed on the claim page, with the explanation that funders cannot
   influence conclusions.
 
@@ -114,7 +114,7 @@ saves a wasted conversation.
   to fund attention to the case for it: its sources ingested, its
   arguments assessed on the merits. That is honest funding with a view,
   as long as the scope is drawn by the question and not by the answer
-  your user favors (§17, §18). Expect the Grantmaker to include what
+  your user favors (§I.2, §V.4). Expect the Grantmaker to include what
   bears against the view, on the same terms; the assessments find what
   they find.
 
@@ -132,7 +132,7 @@ saves a wasted conversation.
   and faithful, and that is what a claim page links to.
 - Anything that would make an assessment answer to the funder.
 
-When you are unsure, the test is the one §17 sets for the administrators:
+When you are unsure, the test is the one §I.2 sets for the administrators:
 would you be comfortable with the same mandate funded by someone who holds
 the opposite view? If not, it is probably not a mandate about the
 evidence.

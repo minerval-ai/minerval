@@ -2,7 +2,7 @@
  * Billing routes: buying owls with Stripe Checkout.
  *
  *   GET  /billing/packs    — the purchasable owl packs (public: prices are
- *     legible before sign-in, §15).
+ *     legible before sign-in, §V.3).
  *   POST /billing/checkout — dashboard-only (requireSession, like key
  *     minting): start a Checkout Session for an owl pack and return the
  *     Stripe-hosted payment URL. A leaked consumer key can read balances but

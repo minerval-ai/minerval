@@ -12,7 +12,7 @@ import {
 } from "../../lib/stated-views";
 import { PageHead } from "@/components/PageHead";
 
-// Where stated views and the graph's assessments differ (constitution §4).
+// Where stated views and the graph's assessments differ (constitution §II.7).
 // A person or an organisation may tell the graph what it holds about a
 // claim, and the statement is shown beside the assessment in its own words.
 // This page lists those statements, for one speaker or for all, each set

@@ -1,5 +1,5 @@
 /**
- * Safety cases (constitution §7b, #1211) against real Postgres: a case is a
+ * Safety cases (constitution §II.6, #1211) against real Postgres: a case is a
  * node of kind 'artifact' with its specification, its structure in
  * case_elements, a 'draws_on' edge to each node an element points at, and a
  * judgment in two parts in artifact_assessments.

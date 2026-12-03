@@ -1,6 +1,6 @@
 /**
- * Tools for the kinds of node and for requests (constitution §2, §3, §7,
- * §7a, §10, Part VIII).
+ * Tools for the kinds of node and for requests (constitution §II.1, §II.4, §III.2,
+ * §II.5, §IV.2, Part VII).
  *
  * - Quantity tools, for the Steward of a quantity and for any Steward that
  *   meets a figure: set_quantity_definition, record_estimate,
@@ -105,7 +105,7 @@ export interface KindToolContext {
 export const ESTIMATE_SCHEMA = {
   type: "object",
   description:
-    "A value at the precision the evidence supports (§10). form is one of: distribution " +
+    "A value at the precision the evidence supports (§IV.2). form is one of: distribution " +
     "(quantiles, at least two, as {p, v} with P(value <= v) = p, p strictly between 0 and 1, " +
     "increasing), interval (low and high, with level the coverage, 0.9 for a 90% interval), " +
     "bound (bound: {side: above|below, value}), magnitude (magnitude: the power of ten), point " +
@@ -166,7 +166,7 @@ const UNIT_SCHEMA = {
 const SHOWS_SCHEMA = {
   type: "object",
   description:
-    "What the argument shows about the value (§7): text in your words, and range where the " +
+    "What the argument shows about the value (§III.2): text in your words, and range where the " +
     "argument places the value on its axis. range.side: at (a figure, in low), about (roughly " +
     "a figure, in low), between (low and high), above (low; inclusive for 'at least'), below " +
     "(high; inclusive for 'at most'). Omit range for an argument that the value is ill defined " +
@@ -232,7 +232,7 @@ export function getQuantityToolDefinitions(): Tool[] {
     {
       name: "set_quantity_definition",
       description:
-        "Set or revise the definition of a quantity you steward (§3): what its value is a value " +
+        "Set or revise the definition of a quantity you steward (§II.4): what its value is a value " +
         "of, for what population, under what conditions, in what unit. A definition change that " +
         "different considerations would bear on makes a different quantity: escalate it instead.",
       input_schema: {
@@ -245,7 +245,7 @@ export function getQuantityToolDefinitions(): Tool[] {
       name: "record_estimate",
       description:
         "Record a source's statement of a quantity's value (a figure, a range, a bound) as an " +
-        "instance of that quantity (§4): what the source said, as it said it, never your own " +
+        "instance of that quantity (§II.7): what the source said, as it said it, never your own " +
         "estimate. Pass instance_id to record the figure on an instance already recorded; " +
         "otherwise url and the passage. verbatim_text may be omitted for a figure read from a " +
         "table. argument_id names the quantity's argument that rests on this figure, if one does.",
@@ -269,7 +269,7 @@ export function getQuantityToolDefinitions(): Tool[] {
       name: "update_quantity_estimate",
       description:
         "Record your assessment of a quantity you steward: your own probability distribution " +
-        "over its value, all things considered, not an average of the sources (§10), at the " +
+        "over its value, all things considered, not an average of the sources (§IV.2), at the " +
         "resolution the evidence supports. State intervals as 90% intervals. assessment is the " +
         "reader-facing account; work shows which figures and arguments the estimate rests on, how " +
         "you combined them, and the arithmetic. Both may link nodes as [[claim:<uuid>|phrase]], " +
@@ -290,7 +290,7 @@ export function getQuantityToolDefinitions(): Tool[] {
       name: "record_quantity_reading",
       description:
         "Record a reading of an instrument (a survey, a test, a register, a model) taken to " +
-        "indicate a quantity (§3): evidence about it, not its value. measured is what the " +
+        "indicate a quantity (§II.4): evidence about it, not its value. measured is what the " +
         "instrument actually measured; figure is its reading; bearing is how far that speaks to " +
         "the quantity. Where that connection is disputed or carries weight, state it as a claim " +
         "and pass bearing_claim_id.",
@@ -310,7 +310,7 @@ export function getQuantityToolDefinitions(): Tool[] {
     {
       name: "set_argument_shows",
       description:
-        "Record what an argument about a quantity shows about its value (§7). An argument about " +
+        "Record what an argument about a quantity shows about its value (§III.2). An argument about " +
         "a quantity has no for or against: it argues for a value or a range, that the value is " +
         "higher or lower than something, or that the quantity is ill defined or cannot be known.",
       input_schema: {
@@ -324,7 +324,7 @@ export function getQuantityToolDefinitions(): Tool[] {
       description:
         "Record that the claim you steward says which side of a figure a quantity lies (\"the " +
         "toll exceeded 50 million\"), so its credence is read against the quantity's estimate " +
-        "(§21). Only for a claim that has standing of its own; a statement about a value " +
+        "(§III.3). Only for a claim that has standing of its own; a statement about a value " +
         "otherwise belongs on the quantity as an estimate.",
       input_schema: {
         type: "object" as const,
@@ -345,7 +345,7 @@ export function getQuestionToolDefinitions(): Tool[] {
     {
       name: "add_presupposition",
       description:
-        "Record what the question presupposes, as a claim (§7a). Pass claim_id for an existing " +
+        "Record what the question presupposes, as a claim (§II.5). Pass claim_id for an existing " +
         "claim, or new_text after match_claim found none.",
       input_schema: {
         type: "object" as const,
@@ -384,7 +384,7 @@ export function getQuestionToolDefinitions(): Tool[] {
     {
       name: "add_answer",
       description:
-        "Add a candidate answer, a claim or a quantity, to the question's set (§7a), or change " +
+        "Add a candidate answer, a claim or a quantity, to the question's set (§II.5), or change " +
         "why it is there. basis: quality (a serious answer whoever holds it), prominence (widely " +
         "held or cited), or both. Pass answer_id for an existing node, or new_text (with new_kind " +
         "and, for a quantity, new_definition) after match_claim found none.",
@@ -435,7 +435,7 @@ export function getQuestionToolDefinitions(): Tool[] {
       name: "update_question_assessment",
       description:
         "Record your assessment of the question you steward: your best answer, as directly as a " +
-        "claim's assessment, and how well answered the question is (§10). standing: answered " +
+        "claim's assessment, and how well answered the question is (§IV.2). standing: answered " +
         "(favor exactly one answer), leaning (favor one or more), open (examined and level), " +
         "ill_posed (a presupposition fails or the question has no answer of the kind it asks " +
         "for), or unknown (too little is known to say). favored_answer_ids go with answered and " +
@@ -461,7 +461,7 @@ export function getQuestionToolDefinitions(): Tool[] {
     {
       name: "record_question_instance",
       description:
-        "Record where a source asks the question or answers it (§4, §7a), as the source puts it. " +
+        "Record where a source asks the question or answers it (§II.7, §II.5), as the source puts it. " +
         "For an answering source, answer_id names the answer node its answer matches. Pass " +
         "instance_id to reclassify an instance already recorded; otherwise url and the passage.",
       input_schema: {
@@ -514,7 +514,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
     {
       name: "file_request",
       description:
-        "File a request (Part VIII): something that would improve what the graph knows and that " +
+        "File a request (Part VII): something that would improve what the graph knows and that " +
         "you are not doing in this run, beside your work, not in place of it. ask: what is " +
         "asked for. why: what your judgment would become under its possible outcomes. " +
         "satisfied_by: what would satisfy it. A request asks for what would decide the matter " +
@@ -679,7 +679,7 @@ export function getChangeKindToolDefinition(): Tool {
   return {
     name: "change_node_kind",
     description:
-      "Correct a node created as the wrong kind (§2, §7a), keeping its identity: a question that " +
+      "Correct a node created as the wrong kind (§II.1, §II.5), keeping its identity: a question that " +
       "asks whether X is so becomes the claim X, one that asks for a value becomes the quantity, " +
       "a claim that names a value becomes the quantity. The old kind's verdict, estimate or " +
       "standing is retired to history, instance stances are mapped, and the node's Steward is " +
@@ -922,7 +922,7 @@ export async function executeKindTool(
 ): Promise<string | null> {
   if (!KIND_TOOL_NAMES.has(name)) return null;
   try {
-    // A Steward writes only to its own node (Part VIII; #757). Other roles
+    // A Steward writes only to its own node (Part VII; #757). Other roles
     // (Curator, Grantmaker, researcher) are bounded by their own toolsets.
     if (ctx.role === "claim_steward" || ctx.role === "question_steward" || ctx.role === "artifact_steward") {
       const notOwn = await ownershipRefusal(name, input);
@@ -1122,8 +1122,8 @@ async function executeKindToolImpl(
       const questionId = str(input.question_id);
       const answerId = str(input.answer_id);
       const reasoning = str(input.reasoning);
-      // The answer set is the question's Steward's to keep (Part VIII), and
-      // the removal is logged with its reason (§5; #741).
+      // The answer set is the question's Steward's to keep (Part VII), and
+      // the removal is logged with its reason (§II.9; #741).
       if (ctx.claimId && questionId !== ctx.claimId) {
         return refuse(
           `Question ${questionId} is not the node you steward. Its answer set is its own Steward's to ` +

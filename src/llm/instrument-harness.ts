@@ -7,7 +7,7 @@
  * gets one wrap-up notice when most of the ceiling is spent, is halted by an
  * operator flag polled every turn, and pays for the code-execution sandbox
  * by the wall-clock second. None of that is judgment; all of it is the
- * mechanism that guarantees a run halts (Part VIII). The solver was the
+ * mechanism that guarantees a run halts (Part VII). The solver was the
  * first instrument and the researcher is the general case; the pieces
  * they share live here so the two cannot drift.
  */

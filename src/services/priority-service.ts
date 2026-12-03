@@ -5,7 +5,7 @@
  * It decides nothing about funding. Mandates decide what to fund through
  * their agents and their written operating policies (program-officer.ts),
  * not through a formula; this column only orders a list, by the claim's
- * importance, which its Steward judges (§19). Money never touches it.
+ * importance, which its Steward judges (§VI.3). Money never touches it.
  */
 import { rawQuery } from "../db/client.js";
 import { loadConfig } from "../config.js";
@@ -46,7 +46,7 @@ export async function refreshPendingQueuePriorities(): Promise<number> {
 
 /**
  * The value inputs for one claim, serialized for the transparency surfaces
- * (§15): the claim page's scheduling disclosure and GET /queue. Includes
+ * (§V.3): the claim page's scheduling disclosure and GET /queue. Includes
  * the claim's unspent reader contributions (the cost-side input).
  */
 export async function getPriorityBreakdown(claimId: string): Promise<{

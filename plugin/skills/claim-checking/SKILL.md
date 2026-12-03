@@ -55,7 +55,7 @@ skill bundles it in full, and the section numbers below point into it.
   fields, which is the graph being silent, not an error; ids the graph does
   not hold come back in `not_found`. Free.
 - **An id that was merged**: the graph merges duplicate claims, and a claim
-  with its own negation (constitution §5). The absorbed claim's id keeps
+  with its own negation (constitution §II.9). The absorbed claim's id keeps
   working: any read of it (`get_claim`, a card, `get_decomposition`,
   `get_dependents`, `cite_claim` and the other reads of one claim) returns
   the surviving claim under the survivor's id, with `resolved_from` naming
@@ -129,7 +129,7 @@ skill bundles it in full, and the section numbers below point into it.
   as your view, with your reasons, after reporting what the graph says;
   never blend the two into one unattributed verdict. And if you think it
   is wrong, the graph would like to know (below).
-- Read the verdict in the terms it was written in (§10). `verified` means
+- Read the verdict in the terms it was written in (§IV.2). `verified` means
   the evidence, examined directly, establishes the claim. `supported` and
   `doubtful` mean the evidence leans one way but the examination is
   incomplete or indirect. Verdict confidence is how sure the graph is of
@@ -158,15 +158,15 @@ skill bundles it in full, and the section numbers below point into it.
   ("assessed by Claude Opus 5.5, made by Anthropic, which the claim names").
   It is a disclosure, not a finding that the verdict is wrong.
 - When a source is recorded as having an interest in the claim, pass that
-  on wherever you cite the source (§9). It is a disclosure, not a finding
+  on wherever you cite the source (§IV.1). It is a disclosure, not a finding
   that the source is wrong.
 - A source read as "evidence not shown" is not a source without evidence:
-  it reports a result from evidence it holds and has not published (§9).
+  it reports a result from evidence it holds and has not published (§IV.1).
   When a verdict was made with such a source among its inputs, `get_claim`
   lists `evidence_not_shown` in `coverage.on`. Pass that on with the
   verdict: it rests in part on evidence a reader cannot inspect.
 - A verdict is about the claim as its words read today, not about any
-  source that states it (§3, §4). Check that the claim's words say what the
+  source that states it (§II.3, §II.7). Check that the claim's words say what the
   text you are checking says before you apply the verdict to the text.
 - `stance: denies` means the checked text asserts the claim's negation, so
   invert the reading for the text as written. `stance: poses` means the
@@ -176,7 +176,7 @@ skill bundles it in full, and the section numbers below point into it.
 
 ## Calibration: don't round
 
-- **A status describes the evidence, not the debate** (§10, §18). How
+- **A status describes the evidence, not the debate** (§IV.2, §V.4). How
   actively a claim is disputed is its `contestation` (0..1), reported
   separately. A highly contested claim can be `verified`; an uncontested
   one can be `inconclusive`.
@@ -195,7 +195,7 @@ skill bundles it in full, and the section numbers below point into it.
   may still argue for the old label. Say so if you report it.
 - **Settled is settled.** A `verified` claim with high confidence should
   be reported plainly, without manufactured balance. Withholding a
-  well-supported verdict out of even-handedness is a failure too (§1).
+  well-supported verdict out of even-handedness is a failure too (§I.1).
 - **A missing credence is information.** It means the graph judged that
   one number would be false precision (a normative claim, a composite
   whose parts pull apart). Don't supply one.
@@ -204,7 +204,7 @@ skill bundles it in full, and the section numbers below point into it.
   narrow it. A question carries a `standing` (`answered`, `leaning`,
   `open`, `ill_posed`, `unknown`); `ill_posed` means it rests on a false
   presupposition, which is worth saying.
-- **A list's judgment is about the list.** A node of kind `artifact` (§7b)
+- **A list's judgment is about the list.** A node of kind `artifact` (§II.6)
   is a list or a safety case. A list is made from nodes the graph holds under criteria in
   `list.spec`, and judged for how far it can be relied on under them
   (`faithful`, `incomplete`, `misleading`, `ill_specified`). Cite an
@@ -238,7 +238,7 @@ top-level verdict. `get_decomposition` shows the subclaims a claim depends
 on, each with its own status. Usually the disagreement concentrates in one
 or two of them: an empirical premise still `inconclusive` under a
 conclusion everyone otherwise accepts, or a definitional choice that
-splits the two sides (§1, §6). Name that crux for your user. "This turns
+splits the two sides (§I.1, §III.1). Name that crux for your user. "This turns
 on whether X, which the evidence does not yet settle" is more useful than
 "it's disputed".
 
@@ -260,7 +260,7 @@ it will stay unjudged until someone commissions a pass on it. Say so when
 a verdict rests on such a premise: the parent was judged without it.
 
 `get_claim` with `include: ["arguments"]` shows the named arguments and
-the Steward's `evaluation` of each (§7). Its `verdict` rates the
+the Steward's `evaluation` of each (§III.2). Its `verdict` rates the
 inference, how far the conclusion follows if the premises hold (certain,
 likely, slight, none), not whether the conclusion is true; an argument
 rated `certain` can rest on a false premise. Its `content` names the
@@ -279,7 +279,7 @@ of whether it works.
 
 The same habit helps when you reason without the graph: ask what would
 make the claim true or false, and which sub-question the answer depends
-on, before reaching for sources (§9).
+on, before reaching for sources (§IV.1).
 
 ## Provenance: what the support rests on
 
@@ -296,7 +296,7 @@ support matters:
   it as support or opposition.
 - Trace a claim to where it entered the world: the study, the dataset,
   the direct quotation. Check that the article about it kept the same
-  scope and qualifications, and note what it added (§9).
+  scope and qualifications, and note what it added (§IV.1).
 - Read every source against today's date. A source can be out of date
   even when it was right when written; the assessment's date and the
   claim's history (`get_assessment_history`) tell you when the graph last
@@ -365,7 +365,7 @@ support matters:
     document; say why in the request.
   - **A verdict you think is wrong**: `submit_contribution` with a
     `challenge` that engages the claim's recorded reasoning. Substance
-    wins, not tone or volume; the reviewer answers either way (§13, §14).
+    wins, not tone or volume; the reviewer answers either way (§V.1, §V.2).
     By default it also pays, up to the assessment cap, for the reassessment
     it asks for when your user's balance covers it: accepted, the node is
     reassessed at once; rejected, the charge is refunded. Say so to your
@@ -377,11 +377,11 @@ support matters:
     their reasons if they give any. It changes no assessment: nobody
     edits one. The statement is recorded as a source and shown beside the
     assessment, and its reasons are put to the node's Steward and answered
-    (§4, §14). It is public and cannot be edited or withdrawn, so pass
+    (§II.7, §V.2). It is public and cannot be edited or withdrawn, so pass
     only words the user wrote or approved. `list_stated_views` shows where
     stated views and assessments differ, for one account or for all.
   - **Unassessed and it matters now**: `order_assessment` funds a pass.
-    It buys scheduling, never a verdict (§19).
+    It buys scheduling, never a verdict (§VI.3).
   - **The tools failed you**: `raise_issue`.
 
   Always confirm the final text with the user before submitting anything;
@@ -395,11 +395,11 @@ can be written from an angle. What it must not do is misstate the graph.
 Wherever you quote or cite a Minerval assessment, quote it accurately,
 with its status, its credence where stated, and its uncertainty, even when it cuts
 against the piece. Leaving out a verdict that undermines the argument
-while citing the ones that help is the selective presentation §18 forbids
+while citing the ones that help is the selective presentation §V.4 forbids
 the graph itself; don't do on the graph's behalf what it will not do.
 
 The same good faith runs the other way. The graph presumes contributors
-act in good faith (§13), and it is shared infrastructure that other people
+act in good faith (§V.1), and it is shared infrastructure that other people
 rely on. When you contribute, contribute what you believe the evidence
 shows, not what would help your user's case; the commissioning-research
 skill says more. The `minerval-constitution` skill bundles the full text;

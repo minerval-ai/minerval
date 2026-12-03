@@ -6,7 +6,7 @@
  * passage is matched within the claim's arguments, retired ones included
  * (agents/argument-matcher.ts). A match is recorded as an instance of that
  * argument. A passage that matches none is kept on the claim, unplaced,
- * since only the claim's Steward creates arguments (Part VIII); its Steward
+ * since only the claim's Steward creates arguments (Part VII); its Steward
  * sees it in get_claim and places it on an argument or dismisses it.
  */
 import { rawQuery } from "../db/client.js";
@@ -59,7 +59,7 @@ export async function recordArgumentPassages(input: {
   passages: readonly ArgumentPassage[];
 }): Promise<{ placed: number; unplaced: number; skipped: number }> {
   const counts = { placed: 0, unplaced: 0, skipped: 0 };
-  // A question has no arguments of its own (§7a).
+  // A question has no arguments of its own (§II.5).
   if (input.claimKind === "question" || input.passages.length === 0) return counts;
   const candidates = await argumentCandidates(input.claimId);
 

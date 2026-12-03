@@ -2,6 +2,7 @@ import { getDoc } from "@/lib/content";
 import { Markdown } from "@/components/Markdown";
 import { DocLayout } from "@/components/DocLayout";
 import { extractToc } from "@/lib/toc";
+import { anchorAliases } from "@/lib/constitution-citations";
 
 export const metadata = { title: "The Administrator Constitution · Minerval" };
 
@@ -20,7 +21,7 @@ export default function ConstitutionPage() {
           </aside>
         }
       >
-        <Markdown>{text}</Markdown>
+        <Markdown aliases={anchorAliases()}>{text}</Markdown>
       </DocLayout>
     </div>
   );

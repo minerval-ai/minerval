@@ -668,7 +668,7 @@ async function runGrantmakerTurnImpl(input: {
     requestedBy: "grantmaker",
     grantId: input.grantId ?? null,
   });
-  // Contributions are paid from the escrow: a live mandate only (§19).
+  // Contributions are paid from the escrow: a live mandate only (§VI.3).
   const contributionTools = managed ? createGrantContributionTools(input.grantId!) : null;
   // What the review passes left for the funder (#701), newest last: the
   // chat is where the funder hears it.

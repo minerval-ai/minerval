@@ -72,7 +72,7 @@ cofounders. If you like the vision and want to work on it, please
 person, please put us in touch!
 
 [^claims]: Claims are canonical forms of public claims about the world. More
-    details in [part II of our constitution](admin_constitution.md#part-ii-the-claim-layer).
+    details in [part II of our constitution](admin_constitution.md#part-ii-what-the-graph-holds).
 [^llms]: Nobody will use this, and no one should use it, if the outputs are
     noticeably worse than what they could get by opening a new tab and simply
     asking their own frontier model.
@@ -113,14 +113,14 @@ single time, then reused everywhere it appears.
 
 The [constitution](admin_constitution.md) sets out how that works. Claims
 decompose until they reach what no informed person actually disputes
-([§6](admin_constitution.md#6-decomposition)). Two formulations are the same claim when
+([§III.1](admin_constitution.md#iii1-decomposition)). Two formulations are the same claim when
 they turn on the same considerations, and a claim and its denial are one
-node ([§2](admin_constitution.md#2-what-a-claim-is), [§3](admin_constitution.md#3-canonical-forms)).
+node ([§II.2](admin_constitution.md#ii1-what-a-claim-is), [§II.3](admin_constitution.md#ii3-canonical-forms)).
 Independent lines of reasoning are recorded as arguments, whose soundness
-is itself a claim ([§7](admin_constitution.md#7-arguments)). Every assessment is one of six
+is itself a claim ([§III.2](admin_constitution.md#iii2-arguments)). Every assessment is one of six
 graded statuses with its reasoning attached, so a disagreement that can't
 be settled is mapped rather than forced to a verdict
-([§10](admin_constitution.md#10-explicit-uncertainty)). A status describes the
+([§IV.2](admin_constitution.md#iv2-explicit-uncertainty)). A status describes the
 evidence, not the debate: how actively a claim is disputed is recorded
 separately and shown beside it.
 

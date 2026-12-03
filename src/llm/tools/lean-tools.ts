@@ -4,7 +4,7 @@
  * lean_elaborate, lean_check, and publish_formalization, over the checker
  * client. The contract mirrors the Elicit adapter's: always a JSON string,
  * a checker that cannot be reached is a structured result the agent routes
- * around (§20), and a check that times out is a verdict of `error`, never
+ * around (§VI.4), and a check that times out is a verdict of `error`, never
  * an exception that kills the run.
  *
  * Every call meters real money (§6.3) from the checker's own wall time, so

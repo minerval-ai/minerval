@@ -90,14 +90,14 @@ export function getArbitratorToolDefinitions(): Tool[] {
             type: "array",
             items: { type: "string" },
             description:
-              "Constitution sections the decision rests on, e.g. \"§13\", " +
-              "\"§14\", \"§24\"",
+              "Constitution sections the decision rests on, e.g. \"§V.1\", " +
+              "\"§V.2\", \"§I.5\"",
           },
           suspected_bad_faith: {
             type: "boolean",
             description:
               "Only with 'uphold_original': a finding of deliberate abuse " +
-              "under §13, as your role prompt sets out. Its consequences apply " +
+              "under §V.1, as your role prompt sets out. Its consequences apply " +
               "on an escalated case; on an appeal of a rejection already " +
               "applied it is recorded without a late penalty. Requires " +
               "bad_faith_category.",
@@ -521,7 +521,7 @@ export async function executeArbitratorTool(
         }
 
         // The reason is stored (#713): a human opening the case reads why,
-        // and no action on a contribution is a quiet one (§11, §15).
+        // and no action on a contribution is a quiet one (§IV.4, §V.3).
         const db = getDb();
         await db
           .update(contributions)

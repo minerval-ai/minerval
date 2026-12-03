@@ -91,7 +91,7 @@ async function runAuditImpl(input: {
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model });
   // The researcher, for checking what a decision rests on further than a
-  // run should read inline (Part VIII, Instruments), paid from this run's
+  // run should read inline (Part VII, Instruments), paid from this run's
   // budget; it reads and reports and writes nothing to the graph. Offered
   // only when the run has a budget and the researcher is enabled.
   const researchTools = createResearchTools({ requestedBy: "audit" });

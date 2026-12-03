@@ -16,7 +16,7 @@ import { CiteClaim } from "@/components/claim/CiteClaim";
 import { PageHead } from "@/components/PageHead";
 import styles from "./list.module.css";
 
-// A list's page (constitution §7b). It leads with what the list is for and
+// A list's page (constitution §II.6). It leads with what the list is for and
 // what qualifies an entry, then how faithful the list is to those criteria,
 // then the entries in the Steward's order, each with its own verdict and why
 // it is on the list, then what was considered and left out. The list's
@@ -245,7 +245,7 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
       <p className={styles.foot}>
         Created by {claim.created_by} · {fmtDate(claim.created_at)}.{" "}
         <Term
-          gloss="A list is made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth, and carries no weight as evidence (constitution §7b)."
+          gloss="A list is made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth, and carries no weight as evidence (constitution §II.6)."
           href={DEFINED_IN.list}
         >
           What a list is

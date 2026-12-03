@@ -43,7 +43,7 @@ describe("directions and gated metrics", () => {
     for (const m of HEADLINE_METRICS) expect(m.label in METRIC_DIRECTIONS, m.label).toBe(true);
     for (const g of DEFAULT_GATED) expect(METRIC_DIRECTIONS[g]).not.toBeNull();
     expect(resolveGated(undefined)).toEqual(DEFAULT_GATED);
-    expect(resolveGated("claim-bar,coherence")).toEqual(["judge · claim-bar pass-rate", "§21 · coherence violations"]);
+    expect(resolveGated("claim-bar,coherence")).toEqual(["judge · claim-bar pass-rate", "§III.3 · coherence violations"]);
     expect(() => resolveGated("nope")).toThrow(/matches no headline metric/);
     expect(() => resolveGated("judge")).toThrow(/ambiguous/);
     expect(() => resolveGated("max depth")).toThrow(/no direction/);
@@ -115,9 +115,9 @@ describe("evaluateGate", () => {
     expect(r.status).toBe("gated");
     expect(r.passed).toBe(false);
     // In HEADLINE_METRICS order.
-    expect(r.regressions).toEqual(["§21 · coherence violations", "judge · claim-bar pass-rate"]);
+    expect(r.regressions).toEqual(["§III.3 · coherence violations", "judge · claim-bar pass-rate"]);
     expect(r.rows.find((x) => x.label === "C · dedup ratio")?.gateVerdict).toBe("improved");
-    expect(r.reading).toMatch(/Gate FAILED: §21 · coherence violations; judge · claim-bar pass-rate regressed/);
+    expect(r.reading).toMatch(/Gate FAILED: §III.3 · coherence violations; judge · claim-bar pass-rate regressed/);
     expect(r.reading).toMatch(/Improved beyond the band: C · dedup ratio/);
   });
 

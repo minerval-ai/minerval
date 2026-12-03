@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-// The quantity library on the web side (constitution §2, §10): one place
+// The quantity library on the web side (constitution §II.4, §IV.2): one place
 // that states any estimate in words and fits any value to an axis, whatever
 // its unit and however wide its uncertainty.
 import {

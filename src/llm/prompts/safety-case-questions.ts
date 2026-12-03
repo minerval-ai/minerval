@@ -1,5 +1,5 @@
 /**
- * The starting set of questions for a safety case (constitution §7a, §7b,
+ * The starting set of questions for a safety case (constitution §II.5, §II.6,
  * #1211): what a careful reader of any case for an AI system's deployment
  * would ask, kept as a starting point for the kind.
  *
@@ -12,7 +12,7 @@
  * Each names where it comes from. The sources are cited by author, title
  * and year, as they were known when this was written; they were not opened
  * and checked against this list then, and a Steward that relies on one
- * reads it (§9).
+ * reads it (§IV.1).
  */
 export interface StartingQuestion {
   question: string;
@@ -84,12 +84,12 @@ export const SAFETY_CASE_STARTING_QUESTIONS: readonly StartingQuestion[] = [
   },
   {
     question: "What was looked for and not found, and how hard was the search?",
-    bears_on: "Evidence of absence, which weighs as much as the search behind it (§10).",
+    bears_on: "Evidence of absence, which weighs as much as the search behind it (§IV.2).",
     sources: [DEFEATERS, MANIFESTO],
   },
   {
     question: "What evidence does the developer report without showing, who else has examined it, and what was the examiner allowed to see?",
-    bears_on: "Evidence items: evidence not shown is testimony about evidence (§9).",
+    bears_on: "Evidence items: evidence not shown is testimony about evidence (§IV.1).",
     sources: [BUHL, INTERNATIONAL],
   },
   {

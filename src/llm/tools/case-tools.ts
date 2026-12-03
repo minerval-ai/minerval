@@ -1,9 +1,9 @@
 /**
- * The tools of a safety case's Steward (constitution §7b, #1211): keep the
+ * The tools of a safety case's Steward (constitution §II.6, #1211): keep the
  * specification clear, write and revise the structure, record where each
  * defeater stands, and judge the case. Each acts on the run's own node and
  * takes no node id for the case, so a Steward cannot write to another
- * node's case (Part VIII, "Working Together").
+ * node's case (Part VII, "Working Together").
  *
  * safety-case-service.ts holds the invariants and case-form.ts the check of
  * form; these tools turn a model's call into a service call and a refusal
@@ -55,7 +55,7 @@ export function getCaseToolDefinitions(): Tool[] {
       name: "restate_case_spec",
       description:
         "Write this case's specification out in its parts, or restate it in clearer words, for the same system, " +
-        "deployment and standard (§7b). A case proposed without its parts has its words alone: write the parts those words " +
+        "deployment and standard (§II.6). A case proposed without its parts has its words alone: write the parts those words " +
         "commit to, no more. The specification is the case's identity. The claim it argues for and the framework are " +
         "set once: name them here where the specification does not yet (find or propose the conclusion with " +
         "match_claim first), and they are not restated after. A case for another conclusion is another case; say so " +
@@ -105,7 +105,7 @@ export function getCaseToolDefinitions(): Tool[] {
           parent_id: { type: "string", description: "The element this one hangs under. Required when adding; an element keeps its place when revised." },
           node_id: { type: "string", description: "The claim (or quantity) the element presents. Required for every element but a step." },
           block: { type: "string", enum: [...CASE_BLOCKS], description: "A step's building block: the case's own reading of the inference." },
-          argument_id: { type: "string", description: "A step: the argument (§7) it is the case's reading of, where the graph holds one." },
+          argument_id: { type: "string", description: "A step: the argument (§III.2) it is the case's reading of, where the graph holds one." },
           statement: {
             type: "string",
             description:
@@ -160,7 +160,7 @@ export function getCaseToolDefinitions(): Tool[] {
     {
       name: CASE_ASSESSMENT_TOOL,
       description:
-        "Record this case's judgment, in two parts (§7b). fidelity says how far the case can be relied on as a piece " +
+        "Record this case's judgment, in two parts (§II.6). fidelity says how far the case can be relied on as a piece " +
         "of work: faithful (the structure is accurate to what it draws on, complete for its specification, current, " +
         "and fair in what it selects and presents); incomplete (parts the specification calls for are known to be " +
         "missing: say which in gaps); misleading (the selection or framing would lead a reader to a conclusion the " +

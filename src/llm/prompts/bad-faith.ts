@@ -2,7 +2,7 @@
  * The bad-faith categories as the Reviewer and Arbitrator prompts describe
  * them. Built from the enum the tools validate against, so a category
  * cannot exist in the schema without a description in the prompt, or vice
- * versa. Constitution §13 carries the doctrine; this is the vocabulary the
+ * versa. Constitution §V.1 carries the doctrine; this is the vocabulary the
  * suspected_bad_faith parameter takes.
  */
 import {

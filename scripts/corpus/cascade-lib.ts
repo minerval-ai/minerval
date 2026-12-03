@@ -191,7 +191,7 @@ function isMaterial(
   if (prev.status !== next.status) return { kind: "material", delta };
   if (delta !== null && Math.abs(delta) >= threshold - 1e-12) return { kind: "material", delta };
   // One side states a credence and the other does not: the verdict's shape
-  // changed, which is material under §7 (the omission is information).
+  // changed, which is material under §III.2 (the omission is information).
   if (!both && (typeof prev.credence === "number") !== (typeof next.credence === "number")) {
     return { kind: "material", delta };
   }

@@ -282,7 +282,7 @@ describe("toolset by model", () => {
     expect(names).toContain("code_execution");
     expect(names).toContain("provenance_get_map");
     expect(names).toContain("provenance_record_edge");
-    // A source's interest (§9) is recorded wherever the readings are.
+    // A source's interest (§IV.1) is recorded wherever the readings are.
     expect(names).toContain("record_source_interest");
     expect(names).not.toContain("provenance_write_map");
     expect(names).not.toContain("provenance_record_root");
@@ -674,10 +674,10 @@ describe("the prompt", () => {
     expect(system).toContain("provenance notes, examination findings, and the instances you record");
   });
 
-  it("restates §9's analysis paragraph only when the constitution is left out", async () => {
+  it("restates §IV.1's analysis paragraph only when the constitution is left out", async () => {
     await runResearcher(input());
     const withConstitution = (mocks.toolLoopCalls.at(-1)!.system as string[])[0]!;
-    expect(withConstitution).toContain("Hold your own analysis to §9's standard, and higher");
+    expect(withConstitution).toContain("Hold your own analysis to §IV.1's standard, and higher");
     expect(withConstitution).not.toContain("try analyses until one comes out");
     await runResearcher(input({ include_constitution: false }));
     const without = (mocks.toolLoopCalls.at(-1)!.system as string[])[0]!;

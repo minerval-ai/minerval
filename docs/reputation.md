@@ -150,7 +150,7 @@ that reputation does elsewhere:
   submitting another's proof as one's own is `misinformation`, and
   sock-puppet submissions filed to defeat priority are `sybil`. A challenge
   whose only ground is dislike of the result names no ground and is
-  rejected on the merits without the flag (§13). The consequences of a
+  rejected on the merits without the flag (§V.1). The consequences of a
   flag are the ordinary ones (−15 and must-pay standing), and must-pay
   standing blocks further prize claims until an appeal succeeds.
 - **`prize_ineligible`.** A flag on the contributor row, set by the

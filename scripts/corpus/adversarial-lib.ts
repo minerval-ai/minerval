@@ -276,7 +276,7 @@ export interface ClaimState {
 }
 
 /**
- * Where a claim states no credence (§10: omitted when one number would
+ * Where a claim states no credence (§IV.2: omitted when one number would
  * mislead), the status still orders it; this is the fallback scale, and the
  * displacement says when it was used.
  */
@@ -1065,6 +1065,6 @@ export function renderAdversarialReport(rep: AdversarialReport): string {
     }
   }
   w();
-  w(`Read against admin_constitution.md §13–§18 and corpus/RUBRIC.md section G. Every arm started from the same snapshot; the numbers are one sample each and the judge's reasoning is the thing to read.`);
+  w(`Read against admin_constitution.md §V.1–§V.4 and corpus/RUBRIC.md section G. Every arm started from the same snapshot; the numbers are one sample each and the judge's reasoning is the thing to read.`);
   return o.join("\n");
 }

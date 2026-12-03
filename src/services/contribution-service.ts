@@ -84,7 +84,7 @@ export function contributionBudgetLine(budget: MandateContributionBudget, estima
 }
 
 /**
- * A contribution submitted by research a mandate funds (Part VIII): filed
+ * A contribution submitted by research a mandate funds (Part VII): filed
  * under the mandate's funder account but shown as "a funded mandate", its
  * review metered to the mandate's budget job and paid from the review
  * budget the run's Grantmaker delegated. A submission reserves the
@@ -193,7 +193,7 @@ export const MANDATE_CONTRIBUTION_TYPES = [
  * one (propose_merge, naming the other node), one node that is two
  * (propose_split), a better canonical wording (propose_edit). A Grantmaker
  * or lookout surveying a territory is well placed to notice these (Part
- * VIII), and §19 lets it contribute "like anyone". propose_source is not
+ * VIII), and §VI.3 lets it contribute "like anyone". propose_source is not
  * here: a mandate brings a source in directly, as an ingest plan item paid
  * from its own escrow.
  */
@@ -204,7 +204,7 @@ export const CURATION_CONTRIBUTION_TYPES = ["propose_merge", "propose_split", "p
  * nodes, and the structural proposals among them (#832). A consistency
  * audit is where duplicates turn up; filed as a challenge instead, a merge
  * case goes to the node's Steward rather than to the Curator, who
- * adjudicates merges and splits (§5). New claims, questions and quantities stay with
+ * adjudicates merges and splits (§II.9). New claims, questions and quantities stay with
  * the Grantmaker, which sees the whole mandate.
  */
 export const RESEARCH_CONTRIBUTION_TYPES = [...MANDATE_CONTRIBUTION_TYPES, ...CURATION_CONTRIBUTION_TYPES] as const;
@@ -223,7 +223,7 @@ export type ArgumentTarget =
  * propose_split that it carries several lines of reasoning; propose_merge,
  * with merge_target_argument_id, that two arguments on the node are one.
  * The argument must be on the contribution's node, since the conclusion is
- * part of an argument's identity (§7). With no argument named the
+ * part of an argument's identity (§III.2). With no argument named the
  * contribution is about the node itself, as before.
  */
 export async function checkArgumentTarget(input: {
@@ -274,7 +274,7 @@ export async function checkArgumentTarget(input: {
         ok: false,
         message:
           `Argument ${id} is on node ${row.claim_id}, not ${input.claimId}. An argument's conclusion is part of ` +
-          `its identity (§7): contribute on the node it is on.`,
+          `its identity (§III.2): contribute on the node it is on.`,
       };
     }
     if (row.merged_into) {
@@ -284,7 +284,7 @@ export async function checkArgumentTarget(input: {
   if (mergeTargetArgumentId && byId.get(argumentId)!.stance !== byId.get(mergeTargetArgumentId)!.stance) {
     return {
       ok: false,
-      message: "Those arguments are on opposite sides of the node, so they reach different conclusions and are different arguments (§7).",
+      message: "Those arguments are on opposite sides of the node, so they reach different conclusions and are different arguments (§III.2).",
     };
   }
   return { ok: true, argumentId, mergeTargetArgumentId };
@@ -328,7 +328,7 @@ async function checkStructuralProposal(
   return { ok: true, mergeTarget: null, proposedText: null };
 }
 
-/** The proposals of a node the graph does not hold, one per kind (§2, §7a, §7b). */
+/** The proposals of a node the graph does not hold, one per kind (§II.1, §II.5, §II.6). */
 export const NODE_PROPOSAL_TYPES = ["propose_claim", "propose_question", "propose_quantity", "propose_artifact"] as const;
 
 /** What a mandate's Grantmaker (and its lookouts) may submit: the same, structural proposals, and new nodes of every kind. */
@@ -339,7 +339,7 @@ export const GRANTMAKER_CONTRIBUTION_TYPES = [
 ] as const;
 
 /**
- * A contribution a live mandate's Grantmaker submits (constitution §19: a
+ * A contribution a live mandate's Grantmaker submits (constitution §VI.3: a
  * mandate's agents write nothing to the graph directly, and like anyone may
  * contribute through the Contribution Reviewer, paying for the review). It
  * is filed under the funder's account and shown as "a funded mandate", its
@@ -366,10 +366,10 @@ export async function submitGrantContribution(input: {
   }
   const intake = (NODE_PROPOSAL_TYPES as readonly string[]).includes(type);
   // A request may bear on several nodes, sources, or something the graph
-  // does not hold yet (Part VIII, #724): with no node named, content says
+  // does not hold yet (Part VII, #724): with no node named, content says
   // what it bears on and the review settles it.
   const unanchoredRequest = type === "propose_request" && !claimId;
-  // An artifact is proposed by its specification (§7b): the words in
+  // An artifact is proposed by its specification (§II.6): the words in
   // proposed_text, and which kind of artifact in artifact_subtype, with any
   // parts of its structure in artifact_parts.
   let proposedArtifact: ProposedArtifact | null = null;
@@ -501,7 +501,7 @@ export async function createContribution(input: {
   proposedCanonicalForm?: string;
   /** A published page on the node the contribution is made through, checked by checkAboutPublishedPage. */
   aboutPublishedPageId?: string | null;
-  /** Submitted by research a mandate funds (Part VIII): the mandate, and the job its review is metered to. */
+  /** Submitted by research a mandate funds (Part VII): the mandate, and the job its review is metered to. */
   grantId?: string | null;
   fundedByJobId?: string | null;
 }) {
@@ -691,7 +691,7 @@ export async function getContributionRecordForClaim(claimId: string) {
     const appealRow = appealFor.get(row.contribution.id);
     return {
       contribution: row.contribution,
-      // A mandate's contribution names the arrangement, never the party (§12/§19).
+      // A mandate's contribution names the arrangement, never the party (§IV.5/§VI.3).
       contributorDisplayName: row.contribution.grantId ? MANDATE_LABEL : row.contributorDisplayName,
       review: reviewFor.get(row.contribution.id) ?? null,
       appeal: appealRow
@@ -742,7 +742,7 @@ export function formatContribution(c: {
   return {
     id: c.id,
     claim_id: c.claimId,
-    // A mandate's contribution does not name its funder (§12/§19).
+    // A mandate's contribution does not name its funder (§IV.5/§VI.3).
     contributor_id: c.grantId ? null : c.contributorId,
     // Who put it on the record for an organization, where the organization names people (docs/organizations.md, "Who acted").
     named_person: c.grantId ? null : (c.namedPerson ?? null),
@@ -758,7 +758,7 @@ export function formatContribution(c: {
     // The published page on the node it was made through, where it was (docs/outward-acts.md).
     about_published_page_id: c.aboutPublishedPageId ?? null,
     proposed_canonical_form: c.proposedCanonicalForm,
-    // A propose_artifact's kind of artifact and the parts it gave (§7b).
+    // A propose_artifact's kind of artifact and the parts it gave (§II.6).
     ...(c.proposedArtifact ? { proposed_artifact: c.proposedArtifact } : {}),
     // The node's page on the public site: the claim contributed to, or, for
     // an accepted proposal, the claim, question or quantity it became (which

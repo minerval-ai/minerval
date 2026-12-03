@@ -8,7 +8,7 @@
  * decisions under review), mandate-scoped runs read `grants.skills`. A
  * pointer never loads a skill; the run loads what its work calls for with
  * load_skill. A lookup that fails degrades to a run pointed to nothing, with
- * a warning, rather than a failed run (§20).
+ * a warning, rather than a failed run (§VI.4).
  */
 import { rawQuery } from "../../db/client.js";
 import {

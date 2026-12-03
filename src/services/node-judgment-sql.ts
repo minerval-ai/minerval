@@ -1,5 +1,5 @@
 /**
- * A node's current judgment lives in the table its kind keeps (§10): a
+ * A node's current judgment lives in the table its kind keeps (§IV.2): a
  * proposition's verdict in `assessments`, a quantity's estimate in
  * `quantity_estimates`, a question's standing in `question_assessments`,
  * an artifact's fidelity in `artifact_assessments`.

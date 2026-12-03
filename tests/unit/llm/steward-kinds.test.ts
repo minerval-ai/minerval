@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * The Steward runner by node kind (constitution §2, §7a): a question gets
+ * The Steward runner by node kind (constitution §II.1, §II.5): a question gets
  * the Question Steward's role and tools and owes update_question_assessment;
  * a quantity keeps the Claim Steward's role, gains the quantity tools, and
  * owes update_quantity_estimate; every kind can file requests.

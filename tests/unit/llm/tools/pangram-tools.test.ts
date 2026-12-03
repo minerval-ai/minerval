@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // No network: fetch is stubbed per test, the page reader and the meter are
 // mocked. What we verify is the gating, the budget check, the word cap and
-// metering, the result shaping, and the graceful-degradation contract (§20).
+// metering, the result shaping, and the graceful-degradation contract (§VI.4).
 const { mockMeterExternal, mockReadPage } = vi.hoisted(() => ({
   mockMeterExternal: vi.fn(async () => undefined),
   mockReadPage: vi.fn(),

@@ -17,7 +17,7 @@
  * only when an ELICIT_API_KEY is configured; each definition states the
  * per-call price, and a call the run's budget cannot cover is declined
  * before it is sent, so whether a claim warrants a scholarly search is the
- * agent's judgment, priced. Failures degrade gracefully (§20): a down or
+ * agent's judgment, priced. Failures degrade gracefully (§VI.4): a down or
  * erroring provider yields an error tool-result the agent routes around,
  * never a crashed stewardship run.
  */
@@ -93,7 +93,7 @@ export function resetElicitClientForTests(): void {
  * provider (use, don't rebuild — we never hand-maintain a copy that can
  * drift). Returns [] when the connector is unconfigured or the provider is
  * unreachable — a missing domain tool is a degraded run, not a failed one
- * (§20).
+ * (§VI.4).
  */
 export async function getElicitToolDefinitions(
   config: Config = loadConfig()
@@ -123,7 +123,7 @@ export async function getElicitToolDefinitions(
 /**
  * Execute an `elicit_*` tool call by proxying it to the Elicit MCP server.
  * Always returns a string tool-result; provider failures come back as a
- * structured error the agent can read and route around (§20), never a throw
+ * structured error the agent can read and route around (§VI.4), never a throw
  * that would kill the stewardship run.
  */
 export async function executeElicitTool(
@@ -168,7 +168,7 @@ export async function executeElicitTool(
         success: false,
         message:
           `Elicit returned an error: ${text || "(no detail)"}. Do not retry ` +
-          `blindly; proceed with web_search and the evidence you have (§20).`,
+          `blindly; proceed with web_search and the evidence you have (§VI.4).`,
       });
     }
     // Where the run is held to addresses it was given, the ones Elicit
@@ -186,7 +186,7 @@ export async function executeElicitTool(
       success: false,
       message:
         `Elicit is unavailable (${err instanceof Error ? err.message : String(err)}). ` +
-        `Proceed without it: assess with web_search and the evidence you have (§20).`,
+        `Proceed without it: assess with web_search and the evidence you have (§VI.4).`,
     });
   }
 }

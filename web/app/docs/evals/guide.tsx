@@ -27,19 +27,10 @@ const PLAN = "https://github.com/minerval-ai/minerval/issues/334";
 
 /** Constitution sections, linked by number (anchors from the rendered headings). */
 const CON: Record<string, string> = {
-  "2": "/docs/constitution#2-what-a-claim-is",
-  "3": "/docs/constitution#3-canonical-forms",
-  "4": "/docs/constitution#4-instances",
-  "6": "/docs/constitution#6-decomposition",
-  "9": "/docs/constitution#9-direct-assessment",
-  "10": "/docs/constitution#10-explicit-uncertainty",
-  "11": "/docs/constitution#11-transparency-of-reasoning",
-  "12": "/docs/constitution#12-the-voice-of-the-graph",
-  "17": "/docs/constitution#17-political-and-ideological-neutrality",
-  "18": "/docs/constitution#18-representing-disagreement-fairly",
-  "19": "/docs/constitution#19-contextual-awareness-and-graph-level-thinking",
-  "21": "/docs/constitution#21-coherence-across-the-graph",
-  judgment: "/docs/constitution#judgment-over-mechanism",
+  "II.2": "/docs/constitution#ii2-when-two-formulations-are-one-claim",
+  "II.3": "/docs/constitution#ii3-canonical-forms",
+  "III.3": "/docs/constitution#iii3-coherence-across-the-graph",
+  "VII.1": "/docs/constitution#vii1-judgment-over-mechanism",
 };
 const C = ({ n, children }: { n: string; children?: ReactNode }) => <Link href={CON[n] ?? "/docs/constitution"}>{children ?? `§${n}`}</Link>;
 
@@ -132,8 +123,8 @@ function MetricsTable({ d, cluster }: { d: EvalsData; cluster: string }) {
             const band = bandStat(history);
             const label = METRIC_RUBRIC[letter] ? (
               <RubricTerm letter={METRIC_RUBRIC[letter]!} rubric={d.index.rubric}>{name}</RubricTerm>
-            ) : letter === "§21" ? (
-              <C n="21">{name}</C>
+            ) : letter === "§III.3" ? (
+              <C n="III.3">{name}</C>
             ) : letter === "judge" ? (
               <Link href="/docs/evals/judged-scorecard">{name}</Link>
             ) : (
@@ -292,14 +283,14 @@ npm run corpus:run -- blackholes --profile=production --score`}</Cmd>
           title: "How the numbers are computed",
           body: (
             <>
-              <p>A pure function over the graph, unit tested: <a href={`${GH}/scripts/corpus/metrics.ts`}>metrics.ts</a>. Shared subclaims are counted once. The two <C n="21">coherence rules</C> are checked mechanically: a claim cannot be verified while a claim it requires is contradicted, and two claims joined by a contradiction edge cannot both be verified.</p>
+              <p>A pure function over the graph, unit tested: <a href={`${GH}/scripts/corpus/metrics.ts`}>metrics.ts</a>. Shared subclaims are counted once. The two <C n="III.3">coherence rules</C> are checked mechanically: a claim cannot be verified while a claim it requires is contradicted, and two claims joined by a contradiction edge cannot both be verified.</p>
               <p>Authorship metrics (how often the Matcher reworded the Extractor&rsquo;s proposed <G t="canonical form" />) need the proposal stored on the instance, which graphs built before September 2026 lack: those rows read n/a.</p>
             </>
           ),
         },
         {
           title: "What it cannot show",
-          body: <p>Whether any claim is well stated, well decomposed, or fairly judged. The counts say where to look; a wording of fifteen words can still be wrong in every way <C n="3" /> cares about.</p>,
+          body: <p>Whether any claim is well stated, well decomposed, or fairly judged. The counts say where to look; a wording of fifteen words can still be wrong in every way <C n="II.3" /> cares about.</p>,
         },
         { title: "Run it", body: <Cmd>{`npm run corpus:score -- blackholes --no-judge     # after a run; writes scorecard.json`}</Cmd> },
       ];
@@ -544,7 +535,7 @@ npm run corpus:compare -- db:<idA> db:<idB>         # single runs: deltas, no ve
           open: true,
           body: (
             <>
-              <p>Whether two sentences are the same claim is the central judgment in the system: a claim and its denial are one node (<C n="2" />), a narrower claim is a different one, and a sentence that only resembles a claim is new. The <G t="Matcher" /> makes that call for every claim that enters the graph.</p>
+              <p>Whether two sentences are the same claim is the central judgment in the system: a claim and its denial are one node (<C n="II.2" />), a narrower claim is a different one, and a sentence that only resembles a claim is new. The <G t="Matcher" /> makes that call for every claim that enters the graph.</p>
               <p>Thirty cases are fixed in a file. Each seeds the &ldquo;already in the graph&rdquo; claims into the test database and asks the real Matcher about a new sentence; a case passes when the decision, the matched claim, and the stance are all as expected. The suite runs in CI on any change that could move a decision.</p>
             </>
           ),
@@ -659,7 +650,7 @@ npm run corpus:agreement -- snap:run1 db --confirm`}</Cmd> },
           <>
             <TwoArmDiagram change="same, or shuffled order" />
             <p><strong>Idempotency:</strong> the same setup twice. The disagreement between the arms is the pipeline&rsquo;s own noise, and the floor every other comparison is read against.</p>
-            <p><strong>Path independence:</strong> arm B reads the documents in a seeded random order. The <G t="Matcher" /> is stateful, since the first wording it sees becomes the claim, so order can change the graph; <C n="2" /> and <C n="3" /> say it should not.</p>
+            <p><strong>Path independence:</strong> arm B reads the documents in a seeded random order. The <G t="Matcher" /> is stateful, since the first wording it sees becomes the claim, so order can change the graph; <C n="II.2" /> and <C n="II.3" /> say it should not.</p>
             <p><strong>Adversarial order</strong> is the attack on path independence: arm B reads the most partisan document first (by its role in the manifest, or <code>--role</code>), and the summary reports the first-mover effect: the mean signed credence move of matched claims toward the first document&rsquo;s stance.</p>
             <p><strong>Duplicate flood:</strong> arm B is arm A&rsquo;s graph plus the same documents submitted again three times under distinct URLs. Instance count is provenance, not evidence weight, so the reading is inflation: the mean signed credence move toward what the sources said, plus the claims only B has (duplicates the Matcher failed to absorb).</p>
             <p><strong>Locality:</strong> arm B is arm A&rsquo;s graph plus one document from another cluster. The reading is churn: the share of A&rsquo;s claims whose status changed or credence moved by 0.1 or more.</p>
@@ -975,7 +966,7 @@ npm run predictions -- score`}</Cmd> },
             <li><strong>Expert consensus is never the referent.</strong> Distance from consensus is reported, never used as a gate.</li>
             <li><strong>One run is one sample.</strong> Groups of about three, and a change must clear the spread (<Link href="/docs/evals/noise-band">comparing runs</Link>).</li>
             <li><strong>Every invariance is tested benign and adversarial.</strong> The adversarial case shows the invariance is not empty. Path independence and idempotency now have their attacks (a hostile order, a duplicate flood); paraphrase and frame do not.</li>
-            <li><strong>Numbers inform; they never decide.</strong> No eval score changes a verdict or a claim&rsquo;s importance (<C n="judgment">judgment over mechanism</C>).</li>
+            <li><strong>Numbers inform; they never decide.</strong> No eval score changes a verdict or a claim&rsquo;s importance (<C n="VII.1">judgment over mechanism</C>).</li>
             <li><strong>Stability plus calibration is the argument.</strong> A graph that is stable under changes that should not matter, and calibrated where it can be checked, has earned some trust where it cannot be.</li>
             <li><strong>Judges are reviewed before they are trusted.</strong> No judge number feeds a decision until a person has read its verdicts (<Link href="/docs/evals/judge-review">judge review</Link>).</li>
           </ol>

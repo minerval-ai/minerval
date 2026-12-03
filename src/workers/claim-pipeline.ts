@@ -127,7 +127,7 @@ async function onboardClaim(claimId: string): Promise<void> {
   await enqueueSteward({
     claimId,
     trigger: "structure_and_assess",
-    // How much structure a claim needs is a question of its importance (§6),
+    // How much structure a claim needs is a question of its importance (§III.1),
     // so the context asks for the judgment rather than prescribing a split.
     context:
       "New claim onboarded. Give it the structure and assessment its importance " +

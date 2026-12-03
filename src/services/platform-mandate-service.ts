@@ -227,7 +227,7 @@ export async function fundPlatformConversation(input: {
  * on the routes they read it by, and to no one here.
  *
  * The funder is named only as they chose on the mandate the conversation
- * made (funder_named, constitution §19 and terms 7.5(c)); before they choose,
+ * made (funder_named, constitution §VI.3 and terms 7.5(c)); before they choose,
  * and if they chose not to be named, they are "a reader". The platform is
  * "Minerval". Whose account it is is never served.
  */

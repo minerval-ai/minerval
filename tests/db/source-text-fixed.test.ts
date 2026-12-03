@@ -1,5 +1,5 @@
 /**
- * A source's stored text is fixed once stored (#547; constitution §9: "A
+ * A source's stored text is fixed once stored (#547; constitution §IV.1: "A
  * source is whatever the admin read, fixed as it was when it was read").
  * The application only ever fills text where none is held; the database
  * refuses other text in its place (`minerval_source_text_fixed`, MVL08), so

@@ -1,6 +1,6 @@
 /**
  * Intake service (#157): user suggestions that would mint NEW graph content:
- * a claim, quantity or question, an artifact (§7b), or a source.
+ * a claim, quantity or question, an artifact (§II.6), or a source.
  *
  * The constitution's governance principle is "suggestions, not writes": no
  * user-submitted content becomes part of the graph until it has passed
@@ -117,7 +117,7 @@ export function isIntakeContributionType(
 export async function createClaimProposal(input: {
   claimText: string;
   contributorId: string;
-  /** A question or a quantity proposed directly is a propose_question or a propose_quantity (§7a). */
+  /** A question or a quantity proposed directly is a propose_question or a propose_quantity (§II.5). */
   kind?: TextNodeKind;
   /**
    * Whether the node's first assessment runs as soon as review accepts it
@@ -149,7 +149,7 @@ export async function createClaimProposal(input: {
 }
 
 /**
- * Store a proposed artifact (§7b) as a pending intake contribution and
+ * Store a proposed artifact (§II.6) as a pending intake contribution and
  * enqueue it for review. Writes nothing to the claims table: an artifact is
  * a node like any other, and enters only once the Contribution Reviewer has
  * admitted it and the Matcher has found the graph does not already hold it.
@@ -289,7 +289,7 @@ async function materializeProposedClaim(contribution: {
   proposedCanonicalForm: string | null;
 }): Promise<IntakeMaterializationResult> {
   // A question proposed directly enters as a question unless the Matcher
-  // finds it asks whether something is so, or for a value (§7a); a quantity
+  // finds it asks whether something is so, or for a value (§II.5); a quantity
   // proposed directly enters as a quantity unless the Matcher finds otherwise.
   //
   // Only the wording enters the graph. A mandate's proposal carries a
@@ -438,7 +438,7 @@ async function materializeProposedClaim(contribution: {
 }
 
 /**
- * An accepted artifact proposal (§7b), materialized as a claim proposal is:
+ * An accepted artifact proposal (§II.6), materialized as a claim proposal is:
  * the Matcher decides whether the graph already holds an artifact with the
  * same specification, searching only artifacts of the proposal's kind. A
  * match lands the proposal on that artifact and tells its Steward what was
@@ -447,7 +447,7 @@ async function materializeProposedClaim(contribution: {
  * handed to its Steward, who writes out the rest on its first pass. A
  * "new" decided on balance opens a curation request on each near-miss the
  * Matcher names, as extraction does (#738): a duplicate artifact is merged
- * like a duplicate claim (§5, §7b).
+ * like a duplicate claim (§II.9, §II.6).
  */
 async function materializeProposedArtifact(contribution: {
   id: string;

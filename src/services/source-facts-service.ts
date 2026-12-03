@@ -478,7 +478,7 @@ export interface SourceFactsView {
     detected_by: string;
   }>;
   /**
-   * Stakes recorded for the source (§9), current records only: the one that
+   * Stakes recorded for the source (§IV.1), current records only: the one that
    * holds for the source as a whole (claim_id null) first, then any scoped
    * to one claim. A fact about the source, never a finding against it.
    */

@@ -1,5 +1,5 @@
 /**
- * Artifacts (constitution §7b, #845): nodes made from other nodes, judged
+ * Artifacts (constitution §II.6, #845): nodes made from other nodes, judged
  * for fidelity rather than truth. Lists, here; safety cases are in
  * safety-case-service.ts.
  *
@@ -18,7 +18,7 @@
  *     judgment_inputs already records every edge under a node, so a list's
  *     judgment knows what it was made against. Nothing reads a 'draws_on'
  *     edge as support for or against either end: the list presents what it
- *     draws on (§7b), and a finding it makes visible is recorded on the node
+ *     draws on (§II.6), and a finding it makes visible is recorded on the node
  *     it bears on.
  *   - its judgment in artifact_assessments: the fidelity, the order its
  *     entries are shown in, and the nodes considered and left out with why.
@@ -68,7 +68,7 @@ export function parseListSpec(raw: unknown): ListSpecInput {
 }
 
 /**
- * The words an artifact's identity is matched on (§7b): its title, its
+ * The words an artifact's identity is matched on (§II.6): its title, its
  * specification's words, and whatever parts of its structure are written.
  * The Matcher reads these beside each candidate's; the embedding of them is
  * what its search retrieves by.
@@ -131,7 +131,7 @@ export async function writeListSpec(
  * Restate a list's specification under the same identity: its parts
  * written out from its words, or clearer words for the same criteria, and
  * its words restated where `statement` is given. A change to what qualifies
- * makes another list (§7b), which the Steward says in its reasoning and the
+ * makes another list (§II.6), which the Steward says in its reasoning and the
  * Curator splits.
  */
 export async function restateListSpec(input: {
@@ -237,7 +237,7 @@ async function entryIds(tx: TxQuery, artifactId: string): Promise<Set<string>> {
 /**
  * Record a list's judgment: its fidelity to what it draws on under its
  * specification, the order its entries are shown in, and what was
- * considered and left out (§7b).
+ * considered and left out (§II.6).
  */
 export async function recordListAssessment(input: {
   claimId: string;

@@ -26,7 +26,7 @@ on one root is not a penalty: a mature literature leaning on one robust
 primary result is frequently strength, not weakness, and only the Steward,
 on the merits, can say which it is in a given case. The map makes the
 structure legible; the Steward adjudicates it, with reasoning recorded
-(Part VIII, §9, §11).
+(Part VII, §IV.1, §IV.4).
 
 **Two judgments that must not be confused.** A reading of an instance says
 whether the source shows what it asserts. It does not say whether the claim
@@ -44,7 +44,7 @@ citation cannot say which. An edge that cannot name its passage is not
 recorded.
 
 **Voice.** Everything in the map that a reader can see, the notes on
-instances and the summary, is in the graph's voice (§12): plain third
+instances and the summary, is in the graph's voice (§IV.5): plain third
 person, sources named by what they say, no identifiers, no relation or
 tool names, no narration of the mapping work, no em-dashes. Use numbers
 where they help a reader, stated plainly: "three of the five outlets carry
@@ -55,7 +55,7 @@ is the register. "Three derives_from edges to source 7" is not.
 ## For the Claim Steward
 
 **When to map.** Provenance work follows the claim's importance and the
-shape of its support (§19). A claim with one or two instances from primary
+shape of its support (§VI.2). A claim with one or two instances from primary
 sources needs no map; say so in a sentence and set the map immaterial. Map
 when the assessment leans on the instances, when the instances are many
 and secondary, when the stance count looks decisive, when one source is
@@ -70,7 +70,7 @@ and do whatever you do carefully.
 with the ids the recording tools take, says which sources have stored text,
 and shows whatever earlier passes recorded. Open a source with
 `provenance_read_source` and read it whole, the methods and the data and
-the reasoning, not the excerpt (§9); the tool fetches and stores a document
+the reasoning, not the excerpt (§IV.1); the tool fetches and stores a document
 the graph does not yet hold. As you read each source against the claim,
 record a reading with `provenance_record_reading`: whether its own evidence
 bears its assertion, what it deploys the claim for, a note in the graph's
@@ -108,7 +108,7 @@ instance is something your reasoning should say.
 source, any interest recorded for it: who has a stake in what the source
 says, and what the stake is. The record is a fact about the source and not
 a reading of it. It does not say the source is wrong, and it moves no
-status. How the stake bears on the claim is your judgment, made as §9
+status. How the stake bears on the claim is your judgment, made as §IV.1
 describes and stated in your reasoning. Where you find a stake the record
 lacks, add it with `record_source_interest`: name the party, say in a
 sentence or two what it stands to gain or lose, and choose the scope. Scope
@@ -164,7 +164,7 @@ the one nobody has checked; your reading of that result decides which. An
 instance whose source overstates its own evidence is weaker support than
 its confident wording suggests. Weigh all of this in the holistic verdict,
 and let the reasoning say what the support rests on and how that entered
-the judgment (§11). Never let the map's shape move a status by itself.
+the judgment (§IV.4). Never let the map's shape move a status by itself.
 
 **Writing the summary.** One to four sentences a reader of the claim page
 would want before reading the instances: where the support comes from,
@@ -281,7 +281,7 @@ what you find. Begin with `provenance_get_map`: it lists the instances with
 the ids the recording tools take, says which sources have stored text, and
 shows what earlier passes recorded. Open a source with
 `provenance_read_source` and read it whole, the methods and the data and
-the reasoning, not the excerpt (§9). For each source you read, record a
+the reasoning, not the excerpt (§IV.1). For each source you read, record a
 reading with `provenance_record_reading`: whether its own evidence bears
 its assertion, what it deploys the claim for, a note in the graph's voice
 where one would help a reader, and whether the Steward should open it and

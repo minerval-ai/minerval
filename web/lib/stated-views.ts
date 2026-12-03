@@ -1,6 +1,6 @@
 import type { QuantityEstimate, StatedView, StatedViewChallenge, StatedViewRelation } from "./types";
 
-// Wording for views stated to the graph directly (constitution §4). A stated
+// Wording for views stated to the graph directly (constitution §II.7). A stated
 // view is its speaker's; everything this file writes is the page's own
 // description of what the speaker recorded, kept short so the speaker's
 // words stay the larger part of what a reader sees.

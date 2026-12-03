@@ -1,4 +1,4 @@
--- The kinds' agents (constitution §4, Part VIII): a probability a source
+-- The kinds' agents (constitution §II.7, Part VII): a probability a source
 -- states for a claim is recorded on its instance, and a research run that
 -- takes up a funded request names the request.
 ALTER TABLE "claim_instances" ADD COLUMN "stated_probability" real;--> statement-breakpoint

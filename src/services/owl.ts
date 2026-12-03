@@ -110,7 +110,7 @@ export function microUsdToOwls(microUsd: number): number {
 /**
  * The canonical cap list, in owls: the MOST each operation can cost.
  * Serialized into entitlements and 402 bodies so the ceiling on everything
- * is legible before it is incurred (§15); the actual charge is the metered
+ * is legible before it is incurred (§V.3); the actual charge is the metered
  * cost, settled after the run.
  */
 export function capListOwls(): Record<PricedOp, number> {

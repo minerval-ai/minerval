@@ -1,6 +1,6 @@
 /**
  * Action tools for the Curator — the graph-level agent that owns the connective
- * tissue between claims (constitution Part VIII; merges and splits per §5).
+ * tissue between claims (constitution Part VII; merges and splits per §II.9).
  *
  * Two kinds of action:
  *  - **Re-individuation surgery** (merge/split): the Curator mutates nodes, edges,
@@ -73,7 +73,7 @@ export function getCuratorToolDefinitions(): Tool[] {
       name: "merge_claims",
       description:
         "Merge two claims that are one node into one (a duplicate the Matcher " +
-        "missed, or a claim and its plain denial, §2). Moves the loser's instances, " +
+        "missed, or a claim and its plain denial, §II.2). Moves the loser's instances, " +
         "arguments, and edges onto the survivor and marks the loser a merged alias. " +
         "Set stance_relation='opposed' when the loser is the survivor's negation; " +
         "moved instance/argument stances are then flipped. A contrary (both could " +
@@ -109,7 +109,7 @@ export function getCuratorToolDefinitions(): Tool[] {
       description:
         "Merge two arguments on the same node that are one argument: they reach the same " +
         "conclusion through the same inference, so that whatever would break one would break the " +
-        "other, however they are worded (§7). Arguments on different nodes, or on opposite sides of " +
+        "other, however they are worded (§III.2). Arguments on different nodes, or on opposite sides of " +
         "one, are different arguments. The absorbed argument's instances and premise groupings move " +
         "to the survivor, and it stays as an alias with its evaluations as history. written_form_from " +
         "says whose written form the survivor keeps: whichever states the inference better, not " +
@@ -135,7 +135,7 @@ export function getCuratorToolDefinitions(): Tool[] {
       name: "split_argument",
       description:
         "Split an argument that conflates several lines of reasoning, each of which could succeed or " +
-        "fail without the others (§7). Each part becomes a new argument on the same node with the " +
+        "fail without the others (§III.2). Each part becomes a new argument on the same node with the " +
         "same stance, taking the premise edges (edge ids, from get_claim's subclaims) and instances " +
         "(from get_argument) named for it; the original keeps the rest and its current evaluation " +
         "stops being current. Give each part a name by its reasoning and a written form referencing " +
@@ -189,7 +189,7 @@ export function getCuratorToolDefinitions(): Tool[] {
           },
           definition: {
             type: "object",
-            description: "Required for a quantity: what its value is a value of (§3).",
+            description: "Required for a quantity: what its value is a value of (§II.4).",
             properties: DEFINITION_PROPERTIES,
             required: ["measures", "unit"],
           },
@@ -237,7 +237,7 @@ export function getCuratorToolDefinitions(): Tool[] {
       name: "reassign_instance",
       description:
         "Put a source's passage on the node it is about (a claim, a quantity or a " +
-        "question): the one operation for redistributing instances in a split (§4, §5). " +
+        "question): the one operation for redistributing instances in a split (§II.7, §II.9). " +
         "By default the instance moves. With copy, it stays where it is and a second " +
         "instance of the same passage (same source, text, context, speaker, date) is " +
         "recorded on the target: for a passage that states several nodes' content, " +
@@ -293,9 +293,9 @@ export function getCuratorToolDefinitions(): Tool[] {
       name: "link_claims",
       description:
         "Record a lateral link between two claims that are neither premise nor " +
-        "conclusion of each other (§19): rival explanations, two halves of one " +
+        "conclusion of each other (§VI.1): rival explanations, two halves of one " +
         "position, or two formulations kept apart because their identity was " +
-        "unclear (§5). Symmetric and non-evaluative: it renders as a see-also on " +
+        "unclear (§II.9). Symmetric and non-evaluative: it renders as a see-also on " +
         "both claim pages and never enters propagation or assessment. Connective " +
         "tissue between claims is yours, so this is a direct write, logged and " +
         "reversible. Do NOT use it for a dependency; that is the Steward's edge " +
@@ -342,7 +342,7 @@ export function getCuratorToolDefinitions(): Tool[] {
       name: "complete_quantity_definition",
       description:
         "Complete or correct the definition of an existing quantity whose " +
-        "definition leaves its value open (Part VIII), where one completion is " +
+        "definition leaves its value open (Part VII), where one completion is " +
         "plainly what the discourse means: what its value is a value of, for " +
         "what population, under what conditions, in what unit. Where several " +
         "completions are in use, split instead (create_claim a quantity for each). " +
@@ -400,7 +400,7 @@ export function getCuratorToolDefinitions(): Tool[] {
     {
       name: "reverse_reconciliation",
       description:
-        "Undo a logged operation (§5: structure is always recoverable): a merge " +
+        "Undo a logged operation (§II.9: structure is always recoverable): a merge " +
         "un-merges the loser and moves back what moved, a kind change restores " +
         "the old kind and its records, a created node is deprecated, an edge, " +
         "instance, link, definition or classification goes back as it was. " +

@@ -84,10 +84,10 @@ export function ClaimMargins({
       </div>
     );
   }
-  // A question is a node of its own kind (constitution §7a), with a page of
+  // A question is a node of its own kind (constitution §II.5), with a page of
   // its own shape in the same frame.
   const isQuestion = detail.claim.kind === "question" && !!detail.question;
-  // A list is an artifact (constitution §7b): made from other nodes and
+  // A list is an artifact (constitution §II.6): made from other nodes and
   // judged for fidelity, with a page of its own shape in the same frame.
   const isList = detail.claim.kind === "artifact" && !!detail.list;
   // A safety case is the other artifact (#1211): an argument for one

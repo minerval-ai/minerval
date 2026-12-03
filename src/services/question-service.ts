@@ -1,5 +1,5 @@
 /**
- * Questions (constitution §7a, §10). A question's candidate answers are
+ * Questions (constitution §II.5, §IV.2). A question's candidate answers are
  * claims or quantities joined to it by 'answers' edges, its subquestions by
  * 'part_of' edges, and its presuppositions by the ordinary 'assumes' and
  * 'requires' edges. How two answers bear on each other is recorded pair by

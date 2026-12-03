@@ -51,7 +51,7 @@ export interface MatchDecision {
    */
   direction_note?: string | null;
   /**
-   * For a new node: the kind it should have (§2, §7a), which may differ from
+   * For a new node: the kind it should have (§II.1, §II.5), which may differ from
    * the kind proposed (a question that asks how much is a quantity). Null
    * leaves the proposed kind. On a match, the matched node keeps its own.
    */
@@ -88,7 +88,7 @@ const MATCH_DECISION_SCHEMA = {
 };
 
 /**
- * The decision for an artifact's proposal (§7b): the same fields, less what
+ * The decision for an artifact's proposal (§II.6): the same fields, less what
  * does not apply. An artifact stays an artifact, and no source stands
  * toward it, so neither kind nor stance is asked for.
  */
@@ -167,7 +167,7 @@ async function matchClaimImpl(input: {
    * in some domains.
    */
   domains?: readonly string[];
-  /** The kind of node proposed (§2, §7a, §7b); claim when absent. */
+  /** The kind of node proposed (§II.1, §II.5, §II.6); claim when absent. */
   kind?: NodeKind;
   /**
    * For an artifact (kind 'artifact'): which kind of artifact, and the parts
@@ -179,7 +179,7 @@ async function matchClaimImpl(input: {
   /**
    * The passage around the source text, when the caller has it (#721). The
    * stance recorded on the instance is the reading the author most
-   * plausibly meant, judged from context (§4).
+   * plausibly meant, judged from context (§II.7).
    */
   context?: string | null;
   model?: string;
@@ -278,7 +278,7 @@ async function matchClaimImpl(input: {
     kind?: NodeKind;
     /** How the hit was found when not by meaning alone (#725). */
     found_by?: "keywords";
-    /** An artifact's specification in words, which is its identity (§7b). */
+    /** An artifact's specification in words, which is its identity (§II.6). */
     statement?: string;
   };
   const searchLog: Array<{ query: string; results: SearchHit[] }> = [];

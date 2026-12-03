@@ -23,7 +23,7 @@
  *    curation request, rather than through a Steward pass bought only to
  *    forward it (#742);
  *  - note_finding: a pattern across many claims, beyond the flags it
- *    warrants (Part VIII);
+ *    warrants (Part VII);
  *  - finish_sweep: the note that closes the sweep and briefs the next
  *    sweep of the same partition.
  *
@@ -81,7 +81,7 @@ import {
 export const ALSO_JUDGED_NOTE =
   "`also_judged_at` lists a node's current judgments at the other labels this sweep reads; the fields beside it " +
   "are the judgment in force at this sweep's label. A judgment made on more owes the one made on less " +
-  "coherence, and where the two differ its reasoning says why (§29).";
+  "coherence, and where the two differ its reasoning says why (§VIII.4).";
 
 export interface ProposedFlag {
   kind: string;
@@ -228,7 +228,7 @@ async function runConsistencyCheckerImpl(input: {
     {
       name: "list_figure_and_answer_checks",
       description:
-        "Where figures and answers in this partition may disagree (§7a, §21): claims about which " +
+        "Where figures and answers in this partition may disagree (§II.5, §III.3): claims about which " +
         "side of a figure a quantity lies whose credence sits well away from the probability the " +
         "quantity's estimate implies, and questions whose standing or favored answer does not " +
         "agree with their answers' assessments. Candidates to read, not findings: compare the " +

@@ -23,7 +23,7 @@ export type BedrockKind = "fact" | "unsettled" | "value" | "theorem";
 
 // Bedrock is a property of the ontology, not a column: an atomic claim bottoms
 // out as a checkable fact, a genuinely open empirical question, a value
-// premise (constitution §2), or, in mathematics, a theorem whose proof a
+// premise (constitution §II.1), or, in mathematics, a theorem whose proof a
 // machine has checked (docs/mathematics.md §8.3). We infer the flavour from
 // claim type + status (+ the check) and only for leaves, so the marking never
 // overstates what the graph knows.
@@ -49,7 +49,7 @@ export const BEDROCK: Record<BedrockKind, { tag: string; note: string }> = {
     note: "Bedrock: a verified fact. It is checked directly against sources; nothing lies beneath it.",
   },
   // "Unsettled", not "open question": questions are nodes of their own
-  // (constitution §7a), and this is a claim the evidence leaves level.
+  // (constitution §II.5), and this is a claim the evidence leaves level.
   unsettled: {
     tag: "bedrock · unsettled",
     note: "Bedrock: an unsettled empirical claim. The evidence, examined, does not come down on either side, and the graph records that rather than forcing a resolution.",
@@ -68,14 +68,14 @@ export const BEDROCK: Record<BedrockKind, { tag: string; note: string }> = {
 // the focus claim all normalise into this shape.
 export interface ClaimBits {
   id: string;
-  // A proposition, a quantity, or a question (constitution §2, §7a). A
+  // A proposition, a quantity, or a question (constitution §II.1, §II.5). A
   // quantity shows its estimate where a claim shows its status; a question
   // shows how well answered it is.
   kind?: NodeKind;
   estimate?: QuantityEstimate | null;
   unit?: QuantityUnit | null;
   standing?: QuestionStanding | null;
-  // An artifact (constitution §7b): which one, its fidelity, and a safety
+  // An artifact (constitution §II.6): which one, its fidelity, and a safety
   // case's verdict. Neither is a status, so an artifact never shows one.
   artifactSubtype?: "list" | "safety_case" | null;
   fidelity?: string | null;
@@ -126,7 +126,7 @@ export interface LNode {
   h: number;
   claim?: ClaimBits;
   node?: TreeNode;                 // the subtree, for optimistic recentering
-  // `shows`: on a quantity, what the argument shows about the value (§7),
+  // `shows`: on a quantity, what the argument shows about the value (§III.2),
   // in place of a stance.
   // `question`: the pill groups a question's answers or subquestions rather
   // than naming an argument.
@@ -363,7 +363,7 @@ export function computeLayout(detail: ClaimDetail, opts: LayoutOptions): Layout 
   const byGroup = new Map<string, ChildEntry[]>();
   const groupMeta = new Map<string, { name: string; stance: Stance; shows: ValueShown | null; question?: boolean }>();
   // A question's children are its candidate answers and its subquestions,
-  // each drawn as a group of its own under a pill (§7a).
+  // each drawn as a group of its own under a pill (§II.5).
   const QGROUP: Record<string, { name: string }> = {
     answers: { name: "Candidate answers" },
     part_of: { name: "Subquestions" },

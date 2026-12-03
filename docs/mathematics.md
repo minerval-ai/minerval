@@ -16,7 +16,7 @@ this document turns it into mechanism, and where the two seem to disagree the
 constitution wins and this document is defective.
 
 Reader-facing copy drafted here is in the voice of the graph (constitution
-§12). The appendices carry the texts that become files: the Mathematics skill
+§IV.5). The appendices carry the texts that become files: the Mathematics skill
 (A), the mandates (B), the solver prompt (C), a sketch of the prize rules for
 counsel (D), the glossary of names used throughout (E), and three proposed
 constitution amendments (F).
@@ -58,7 +58,7 @@ mathematical knowledge, holding independent proofs of the same result side by
 side, and allocating attention across the open problems that actually
 matter." Lean 4 with Mathlib is the verification backend, and a proof that
 compiles is evidence of a very high grade that the Steward still records as
-evidence it weighed (§9, §11, Part VIII). The founder's instructions add six
+evidence it weighed (§IV.1, §IV.4, Part VII). The founder's instructions add six
 things: a Mathematics skill and the general skills framework it is the first
 instance of; a posted prize on the claim page and the map; a claim-prize
 button leading to an evidence form with uploads; mechanical prize
@@ -192,9 +192,9 @@ each:
 
 ## 2. How mathematics fits the graph
 
-The constitution already contains most of what mathematics needs. §2 lists
-"a proven theorem" as the first example of a claim; §7 describes independent
-arguments under one node; §19 names settled mathematics as "load-bearing
+The constitution already contains most of what mathematics needs. §II.1 lists
+"a proven theorem" as the first example of a claim; §III.2 describes independent
+arguments under one node; §VI.2 names settled mathematics as "load-bearing
 almost everywhere and important almost nowhere." What the skill must add is
 the domain reading of each rule, and what the code must add is one new record,
 the formal statement. This section fixes the model; Appendix A carries the
@@ -203,7 +203,7 @@ agent-facing text.
 ### 2.1 Claim kinds
 
 A mathematical sentence can hide three propositions, and they are three claims
-because different considerations bear on each (§2):
+because different considerations bear on each (§II.1):
 
 - **The proposition itself**: "every even integer greater than 2 is the sum
   of two primes." This is the canonical node. It is true or false by proof,
@@ -220,9 +220,9 @@ because different considerations bear on each (§2):
   is a verified theorem; "the continuum hypothesis holds" is a question on
   which set theorists disagree about whether it has an answer.
 
-A definition is setup, not a claim (§2). A proposition about a definition
+A definition is setup, not a claim (§II.1). A proposition about a definition
 enters only when disputed and load-bearing. A proof step that no source
-outside one proof refers to is not a claim (§6); a lemma becomes a claim when
+outside one proof refers to is not a claim (§III.1); a lemma becomes a claim when
 the discourse names and reuses it.
 
 **Schema.** Two fields carry two different judgments:
@@ -253,7 +253,7 @@ The Steward sets both: a new tool `set_claim_domains` and an optional
 ### 2.2 Canonical form, plus the formal statement
 
 The canonical form of a mathematical claim is its shortest neutral English
-statement at the precision the discourse uses (§3): "there are infinitely many
+statement at the precision the discourse uses (§II.3): "there are infinitely many
 primes p such that p + 2 is prime," never a symbol string and never a paper's
 exact wording. Standard names appear where the discourse uses them.
 
@@ -262,8 +262,8 @@ The formal statement is a separate record, `claim_formalizations` (section
 elaborated against a named Mathlib revision and toolchain, with a
 reader-facing correspondence note saying how the formal and informal
 statements relate and what the formal one leaves out. It is not the canonical
-text, because §3 asks for a sentence any author would accept, and it is not
-an instance (§4), because no source asserted it. A paper's theorem statement,
+text, because §II.3 asks for a sentence any author would accept, and it is not
+an instance (§II.7), because no source asserted it. A paper's theorem statement,
 a problem-list entry, and a question-site post are instances. One claim has
 at most one published formal statement at a time; a canonical-form change
 that could change the proposition returns the published statement to
@@ -286,7 +286,7 @@ it lives or dies on. Two proofs by different methods are parallel arguments
 and corroborate each other without being merged; two proofs that share a
 lemma share the subclaim, a diamond the tree service already handles. A
 counterexample is an argument with stance `against` on the same node, since a
-claim and its denial are one node (§2).
+claim and its denial are one node (§II.2).
 
 A machine-checked proof is an argument whose evidence is a `lean_checks` row
 the checker accepted (section 5.2). The Steward names it so a reader can tell
@@ -295,7 +295,7 @@ written form, links as subclaims only the lemmas that are themselves claims,
 and evaluates it as holding with prose saying what was checked against what.
 The claim page derives a **machine-checked badge** at read time from these
 artifacts (section 11.4). It is not a seventh status: the six statuses are
-constitutional (§10) and closed in code (`src/schemas/common.ts:31-38`).
+constitutional (§IV.2) and closed in code (`src/schemas/common.ts:31-38`).
 
 The relation vocabulary, read in mathematics: `requires` for a named result
 the argument depends on; `supports` for a proven weaker statement, a verified
@@ -310,7 +310,7 @@ bear on the other.
 ### 2.4 Statuses and credence
 
 The six statuses map onto mathematics as follows, and the mapping is what lets
-two Stewards assess like cases alike (§21):
+two Stewards assess like cases alike (§III.3):
 
 - `verified`: a theorem whose proof the graph has examined by one of two
   routes, and the reasoning says which. Machine-checked: a formal proof of the
@@ -343,13 +343,13 @@ and the Riemann hypothesis carry credences well above 0.9 in the field's view.
 Verdict confidence is separate and often near certain where credence is not:
 an open conjecture with no evidence beyond plausibility is confidently
 `unknown`. Credences on a claim, its
-special cases, and its equivalents must be jointly tenable (§21). Whether a
+special cases, and its equivalents must be jointly tenable (§III.3). Whether a
 proposition has been proven and whether it is true are different questions:
 the status answers the first, the credence the second.
 
 ### 2.5 Importance and liveness
 
-§19's anchors apply directly. A settled theorem sits near 0.15 however much
+§VI.2's anchors apply directly. A settled theorem sits near 0.15 however much
 rests on it. An open problem is live when the discourse consults, attacks,
 cites, or prices it: recent partial results, problem lists, third-party
 prizes (Erdős's, the Millennium Prizes), formalization efforts. Liveness is
@@ -363,7 +363,7 @@ Two rules are absolute and tested (section 12.4): no prize posted on Minerval
 moves importance, contestation, or any valuation of an assessment; and
 assessments, argument evaluations, and reasoning traces never mention money.
 The constitution says importance "must never be inflated, by anyone, for any
-reason, including payment" (§19), and `docs/allocation.md` restates it as a
+reason, including payment" (§VI.3), and `docs/allocation.md` restates it as a
 hard line.
 
 ### 2.6 Matching
@@ -377,7 +377,7 @@ and the Riemann hypothesis) are one claim or two by how the discourse treats
 them, not by whether a proof connects them; where they stay two, the Curator
 records the equivalence as an argument on each. A problem-list number is a
 strong identity signal the Matcher checks before concluding a claim is new.
-Matching saturates (§19), so the Matcher's gloss is short (Appendix A,
+Matching saturates (§VI.2), so the Matcher's gloss is short (Appendix A,
 "For the Matcher").
 
 ### 2.7 Where mathematical claims come from
@@ -397,7 +397,7 @@ skill encourages the Steward to invent claims, and the standards for what
 is worth a node do not loosen because the platform noticed it first.
 Directing attention is the mandate's ordinary work: the Mathematics
 mandate orders existing open problems and funds attempts, which is the
-judgment §19 invites.
+judgment §VI.3 invites.
 
 ---
 
@@ -577,7 +577,7 @@ where the judgment naturally lives.
 
 The selector is deliberately not the funding mandate. The largest funder of
 an action is an accounting outcome (`largestActionFunder`,
-`src/services/action-service.ts:561`), and §19 forbids letting payment move
+`src/services/action-service.ts:561`), and §VI.3 forbids letting payment move
 "the standards applied to" a claim. A user order or the General mandate
 funding a mathematics claim gets the same skilled run as a Mathematics-mandate
 allocation.
@@ -1114,7 +1114,7 @@ Four tools travel with the Mathematics skill (`skills/mathematics/tools.json`,
 role `claim-steward`; the first three also `math-solver`) and are executed by
 `src/llm/tools/lean-tools.ts`, which mirrors the Elicit adapter's contract
 (`src/llm/tools/elicit-tools.ts`): always a string result, provider failures
-returned as structured errors the agent routes around (§20), never a throw
+returned as structured errors the agent routes around (§VI.4), never a throw
 that kills the run.
 
 - `lean_search {query, backend?: "pattern" | "natural", limit?}`: Mathlib
@@ -1321,7 +1321,7 @@ until the live series exists.
 Who starts an attempt (#768): only a mandate's plan. No admin launches the
 solver on its own judgment, the Steward included, because an attempt can
 cost a hundred owls or more and the money for it is a funder's choice; the
-constitution's instruments paragraph (Part VIII) says so. The result goes
+constitution's instruments paragraph (Part VII) says so. The result goes
 to the claim's Steward (`attempt_completed`, section 7.9), which did not
 launch it and judges it as the launching admin of any instrument would. A
 Steward whose verdict turns on an attempt that no plan funds files a
@@ -1638,7 +1638,7 @@ read it:
   claim page's attempt strip links each attempt to its report.
 
 The record is public because the constitution puts the platform's own
-judgment under the same scrutiny as anyone's (§4), and because the number
+judgment under the same scrutiny as anyone's (§II.7), and because the number
 that matters most for the program, what an attempt on an open problem
 actually buys, is one the founder cannot set by policy and can only
 learn. The Grantmaker reads the record in its review pass and revises the
@@ -1745,7 +1745,7 @@ confirmation (`POST /bounties/:id/confirm`, operator key, or the founder in
 the management chat). The reason is that a public reward offer is a
 unilateral contract binding until revoked with equal publicity (section
 9.1), and the review pass reads the open web in the same context as the
-tool. This is not the human bottleneck §19 forbids: the work (assessments,
+tool. This is not the human bottleneck §VI.3 forbids: the work (assessments,
 formalizations, attempts) proceeds without anyone's signature; only an
 offer that binds the company to pay waits, and amendment F.1 says so.
 Every opened bounty at or above `PRIZE_HUMAN_SIGNOFF_OWLS` also triggers
@@ -2328,7 +2328,7 @@ spent. Both readings are shown.
 **Reversal.** A post-payout voiding after fraud is recorded on the payout
 row (`reversed`); the clawback is a negative `prize_award` row mirroring
 `clawbackContributionOwls`, which may push a balance negative. The graph is
-corrected immediately (§24).
+corrected immediately (§I.5).
 
 ### 8.8 Cash payouts, designed for later
 
@@ -2415,11 +2415,11 @@ names the founder and New York but no corporate name or address today
 The claim page publishes the winner's name or chosen pseudonym, the proof,
 and the checker record as a matter of record. Failed submissions are listed
 too, with the checker's gate summary, under the pseudonym the claimant
-chose (§14 makes every outcome part of the record); their sources become
+chose (§V.2 makes every outcome part of the record); their sources become
 public when the bounty closes (section 8.4). An erasure request against a public
 submission is answered by pseudonymization (the credit name becomes "a
 contributor") and never by deleting the record, which the constitution makes
-permanent (§5); the privacy policy says so. Use of a winner's name or
+permanent (§II.9); the privacy policy says so. Use of a winner's name or
 likeness in marketing needs separate written consent, never a condition of
 payment.
 
@@ -3332,7 +3332,7 @@ cited.
    dispute the mechanical design exists to avoid. The Grantmaker's
    selection procedure is where this is prevented, not the payout.
 9. **The constitution amendments** (Appendix F). Recommended: adopt F.2
-   before the solver's first run in Phase 2, since Part VIII otherwise
+   before the solver's first run in Phase 2, since Part VII otherwise
    binds every agent as an admin, and F.1 and F.3 before the first bounty,
    with a corpus run on the amended prompts.
 10. **Problems carrying a third-party prize** (section 10.4). Recommended:
@@ -3375,7 +3375,7 @@ metadata:
 
 **What a mathematical claim is.** A proposition of mathematics is true or
 false by proof, not by observation. It is a claim on the same terms as any
-other (§2, §8): a theorem, a conjecture, a refuted conjecture, a proposition
+other (§II.1, §II.1): a theorem, a conjecture, a refuted conjecture, a proposition
 about a definition. Being open changes its assessment, never its
 admissibility. One sentence can hide three propositions, and they are three
 claims: that X holds; that X has been proven; and that X is provable in a
@@ -3655,7 +3655,7 @@ prize claim with `get_prize_claim` and rules with `challenge_upheld`: true
 with `overturn`, which voids the prize claim on the ground; false with
 `uphold_original`, which closes the challenge and lets the window run on.
 A challenge that names no enumerated ground, dislike of the result
-included, is rejected on the merits without the bad-faith flag (§13).
+included, is rejected on the merits without the bad-faith flag (§V.1).
 Prize-specific bad faith is flagged under the ordinary categories:
 submitting another's proof as one's own is `misinformation`, and
 sock-puppet submissions filed to defeat priority, or a run of groundless
@@ -4005,7 +4005,7 @@ the founding text does not yet name, and a gloss in a skill is the wrong
 place for a founding commitment. The wording keeps the constitution's
 register.
 
-**F.1 §19, after "Paid attention is legitimate and bounded."** Add:
+**F.1 §VI.3, after "Paid attention is legitimate and bounded."** Add:
 
 > A prize is legitimate on the same terms. The graph may offer money for an
 > answer to a question it has posed precisely, paid only for a result the
@@ -4015,7 +4015,7 @@ register.
 > pay may wait on a person's confirmation; that is not a bottleneck on the
 > work, which proceeds without it.
 
-**F.2 Part VIII, "The Roles," after the Audit role.** Add:
+**F.2 Part VII, "The Roles," after the Audit role.** Add:
 
 > - **Instruments**: the checker and the solver are not admins. They exercise
 >   no judgment and hold no standing. The checker answers one mechanical
@@ -4023,7 +4023,7 @@ register.
 >   statement and reports what it found. What either produces is evidence
 >   an admin weighs. Neither writes to the graph.
 
-**F.3 §8, after "all can be supported, doubted, or disputed."** Add:
+**F.3 §II.1, after "all can be supported, doubted, or disputed."** Add:
 
 > Propositions of mathematics are claims like any other, settled by proof
 > rather than by observation. A proof the discourse accepts, or a proof a

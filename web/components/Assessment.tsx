@@ -17,7 +17,7 @@ export function StatusBadge({
   );
 }
 
-// How well answered a question is (§7a, §10): round and in ink, a family of
+// How well answered a question is (§II.5, §IV.2): round and in ink, a family of
 // its own beside the claim statuses.
 export function StandingBadge({
   standing, size = "sm", linkTo,
@@ -93,7 +93,7 @@ export function Importance({
 // Credence — the Steward's probability that the claim is true. The one number
 // that earns a meter; deliberately neutral-coloured so it never reads as a
 // restatement of the verdict. Renders nothing when no credence was stated:
-// per constitution §7 the absence is a signal, not a gap to paper over.
+// per constitution §III.2 the absence is a signal, not a gap to paper over.
 export function Credence({ value }: { value: number | null | undefined }) {
   if (typeof value !== "number") return null;
   return (

@@ -1,6 +1,6 @@
 -- A published page is its publisher's own record, public whether or not
 -- the public graph holds its node or admits it (docs/published-pages.md,
--- constitution §31 and §32).
+-- constitution §VIII.6 and §VIII.7).
 --
 -- On the public graph, published_pages.node_id becomes nullable: a page of a
 -- node held only in the publisher's graph is kept under its publisher and

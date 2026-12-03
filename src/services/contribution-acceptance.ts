@@ -3,10 +3,10 @@
  * place (#724). The Reviewer's accept and the Arbitrator's overturn both
  * accept a contribution, so both run these effects: a proposed request is
  * filed in the request's own form, material offered to meet a request is
- * recorded as work on it for its keeper (Part VIII), and an intake proposal
+ * recorded as work on it for its keeper (Part VII), and an intake proposal
  * is materialized through the Matcher (#157), and a view stated to the graph
  * becomes an instance of its node, with its reasons put to the node's
- * Steward (§4, stated-view-service.ts). Before this lived only in the
+ * Steward (§II.7, stated-view-service.ts). Before this lived only in the
  * Reviewer's tool, an overturned propose_request read "accepted" with no
  * request on the graph.
  *
@@ -38,7 +38,7 @@ export function acceptanceSchemaProperties(): NonNullable<SchemaProperty> {
       type: "object",
       description:
         "Required to accept a propose_request: the request as it will be filed, in your " +
-        "words from the contributor's (Part VIII). ask, why (what the judgments it bears " +
+        "words from the contributor's (Part VII). ask, why (what the judgments it bears " +
         "on would become under its outcomes), satisfied_by; who_could and addressed_to " +
         "where known. A request that asks for a particular result is restated to ask for " +
         "what would decide the matter either way. bears_on: the nodes and sources it bears " +
@@ -136,7 +136,7 @@ export async function applyAcceptanceEffects(
     const claimIds = named.length > 0 ? named : c.claimId ? [c.claimId] : [];
     const sourceIds = ids(bears.source_ids);
     // A request bears on what it names; where it names nothing the graph
-    // holds, it says so in words (Part VIII), from the contribution itself
+    // holds, it says so in words (Part VII), from the contribution itself
     // when the reviewer gave none.
     const bearsOnText =
       text(bears.text) ||
@@ -152,7 +152,7 @@ export async function applyAcceptanceEffects(
         claimIds,
         sourceIds,
         bearsOnText: bearsOnText || null,
-        // A mandate proposes under the mandate (Part VIII).
+        // A mandate proposes under the mandate (Part VII).
         filer: c.grantId
           ? { kind: "mandate", grantId: c.grantId }
           : { kind: "contributor", contributorId: c.contributorId },
@@ -204,7 +204,7 @@ export async function applyAcceptanceEffects(
       note =
         ` The view is recorded as instance ${admitted.instanceId} of its node, with the speaker's declared stake.` +
         (admitted.reasonsSent
-          ? " Its reasons are in the inbox of the node's Steward, which answers them (§14); do not call notify_claim_steward."
+          ? " Its reasons are in the inbox of the node's Steward, which answers them (§V.2); do not call notify_claim_steward."
           : " It gave no reasons, so nothing goes to the node's Steward; do not call notify_claim_steward.");
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };

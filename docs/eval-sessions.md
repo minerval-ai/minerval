@@ -9,7 +9,7 @@ can be measured. Its work is shown in code: the evals it built and ran are
 kept as a branch, and many of them belong in the codebase. It was built for
 #1183.
 
-It is an instrument in the constitution's sense (Part VIII,
+It is an instrument in the constitution's sense (Part VII,
 "Instruments"), like the Researcher: funded, briefed, working to a budget
 it can see, owning nothing, deciding nothing about what the graph says, and
 reporting back. Research on anything other than Minerval is the

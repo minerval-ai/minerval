@@ -8,7 +8,7 @@ import {
 import { gettingOwlsFor } from "../../../../lib/load-owl-source";
 
 // Propose-a-claim intake (#174 → #157): a signed-in reader suggests something
-// the graph does not hold (the Matcher decides its kind, §7a), with or without saying why. Nothing is written directly; the proposal is queued for
+// the graph does not hold (the Matcher decides its kind, §II.5), with or without saying why. Nothing is written directly; the proposal is queued for
 // the Contribution Reviewer, and acceptance materializes it through the Matcher.
 
 export const runtime = "nodejs";
