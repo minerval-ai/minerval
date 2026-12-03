@@ -355,6 +355,14 @@ export const SETTINGS: readonly Setting[] = [
     "The name of the label for the organization's own material that every member reads. Left empty, it is members.", T),
   machine("accounts.published_label", "PUBLISHED_LABEL", "text", "publishedLabel",
     "The name of the label for what the organization released outside. Left empty, it is published.", T),
+  // On the machine: they bound the owls a supporter returns from the web
+  // app, where the credential that acts for any user lives. Whoever could
+  // raise them in the app could move owls without the operator key, which is
+  // the trust root they exist to keep (docs/support.md).
+  machine("accounts.support_act_max_owls", "SUPPORT_ACT_MAX_OWLS", "number", "supportActMaxOwls",
+    "The most owls one supporter's correction may return. A larger one takes the operator key.", T),
+  machine("accounts.support_day_max_owls", "SUPPORT_DAY_MAX_OWLS", "number", "supportDayMaxOwls",
+    "The most owls one supporter may return in a rolling 24 hours.", T),
   // The web app ends a session at the same age and reads the same variable
   // from its own environment (web/auth.ts), which the app cannot change.
   machine("accounts.sign_in_valid_hours", "SIGN_IN_VALID_HOURS", "number", "signInValidHours",

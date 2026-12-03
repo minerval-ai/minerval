@@ -5,8 +5,10 @@
  * among its preHandlers, after `app.authenticate`. What it does depends on
  * the one setting that says who a deployment serves:
  *
- *  - Open (the public graph): nothing. The act keeps exactly the rules its
- *    route already carries, and nobody holds a permission.
+ *  - Open (the public graph): nothing, for every permission but the ones
+ *    that bind in both modes (support, src/permissions.ts), whose grants are
+ *    read from the database. Otherwise the act keeps exactly the rules its
+ *    route already carries.
  *  - Members-only: the request's standing, resolved when it arrived
  *    (server/plugins/members-only.ts), must hold the permission, or the
  *    answer is a 403 that names it and says who grants it.
@@ -23,12 +25,14 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   anyPermissionRefusal,
+  bindsInBothModes,
   holdsPermission,
   membersOnly,
   permissionRefusal,
   standingOf,
   type PermissionName,
 } from "../permissions.js";
+import { accountHoldsSupport } from "../services/supporter-grants.js";
 
 type Guard = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
@@ -56,8 +60,14 @@ const anyOfGuard = new WeakMap<object, readonly PermissionName[]>();
  */
 export function requirePermission(permission: PermissionName, because?: string): Guard {
   const guard: Guard = async (request, reply) => {
-    if (!membersOnly()) return;
-    if (holdsPermission(standingOf(request.auth), permission)) return;
+    if (!membersOnly()) {
+      // Most permissions bind only on a members-only deployment. One that
+      // binds in both modes (support) is asked of the database here, where
+      // no standing is resolved.
+      if (!bindsInBothModes(permission)) return;
+      const userId = request.auth?.userId;
+      if (userId && (await accountHoldsSupport(userId))) return;
+    } else if (holdsPermission(standingOf(request.auth), permission)) return;
     return refuse(reply, 403, {
       error: because ? `${permissionRefusal(permission)} ${because}` : permissionRefusal(permission),
       code: "PERMISSION_REQUIRED",

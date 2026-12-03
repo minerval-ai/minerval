@@ -42,11 +42,7 @@ describe("constitution citations", () => {
 
   it("no live file cites the old numbering", () => {
     const bad = files.flatMap(({ f, text }) =>
-      findOldCitations(text, concordance)
-        // "Part VII" and "Part VIII" name a Part in either numbering; only
-        // the Parts that no longer exist are caught here.
-        .filter((c) => !/^Part (VI|VII|VIII)$/.test(c.old))
-        .map((c) => `${f}:${c.line} ${c.old} (now ${c.next})`)
+      findOldCitations(text, concordance).map((c) => `${f}:${c.line} ${c.old} (now ${c.next})`)
     );
     expect(bad).toEqual([]);
   });
@@ -61,6 +57,11 @@ describe("constitution citations", () => {
       for (const t of targets) expect(ids.has(t.slice(1))).toBe(true);
     }
     for (const a of Object.values(concordance.anchors)) expect(anchors.has(a)).toBe(true);
+  });
+
+  it("leaves Parts that exist in both numberings alone", () => {
+    expect(findOldCitations("the roles (Part VII); attention (Part VI)", concordance)).toEqual([]);
+    expect(findOldCitations("bounded (Part IX)", concordance).map((c) => c.next)).toEqual(["Part I"]);
   });
 
   it("a split section is resolved from the sentence around it", () => {

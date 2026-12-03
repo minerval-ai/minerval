@@ -19,6 +19,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import {
+  FINDING_ACCOUNT_MAX_CHARS,
+  FINDING_HEADLINE_MAX_CHARS,
   FINDING_REF_KINDS,
   FINDING_SEARCH_MAX_LIMIT,
   noteFinding,
@@ -80,8 +82,12 @@ export function getFindingToolDefinitions(options: { mandate?: boolean } = {}): 
           headline: {
             type: "string",
             description:
-              "One sentence stating what you found, as a claim about the " +
-              "world: what is so, not that something was done.",
+              "One short sentence stating what you found, as a claim about " +
+              "the world: what is so, not that something was done. It is the " +
+              "finding's title on its page, so keep it to the finding itself " +
+              "and put the figures, caveats and sources in the account. At " +
+              `most ${FINDING_HEADLINE_MAX_CHARS} characters; a longer one is ` +
+              "refused and you can write it again.",
           },
           account: {
             type: "string",
@@ -93,7 +99,9 @@ export function getFindingToolDefinitions(options: { mandate?: boolean } = {}): 
               "argument or a source the same way, as [[argument:<uuid>|...]] " +
               "or [[source:<uuid>|...]]. Link what a reader would want to " +
               "follow, not every node, and keep bare ids out of the prose: " +
-              "those go in refs. Published as written.",
+              "those go in refs. Published as written. At most " +
+              `${FINDING_ACCOUNT_MAX_CHARS} characters; a longer one is ` +
+              "refused.",
           },
           claim_id: {
             type: "string",

@@ -44,6 +44,7 @@ export const PERMISSIONS = [
   "read_sources",
   "administer",
   "clear_providers",
+  "support",
 ] as const;
 
 export type PermissionName = (typeof PERMISSIONS)[number];
@@ -146,7 +147,33 @@ export const PERMISSION_DEFINITIONS: Record<PermissionName, PermissionDefinition
       "Read at a label they have not been granted, or clear a provider where the deployment's settings " +
       "(PROVIDER_LABELS) fix the clearance.",
   },
+  support: {
+    scope: "none",
+    phrase: "support accounts",
+    covers:
+      "Find an account and read its owls, purchases, paid work, keys and tokens, contributions and organizations; answer its " +
+      "requests for help. Return owls against an entry on its ledger, release a stuck job's escrow, credit a purchase Stripe " +
+      "says was paid, revoke a key or token, and hold an account's spending. Each act takes a reason, is logged, and is " +
+      "shown to the account. Granted on the public graph only with the operator key.",
+    never:
+      "Change a node's status, an assessment, a contribution's decision or an appeal's outcome; return more owls than the " +
+      "ceilings allow, or any not against a debit on the account's ledger; read what a person wrote unless they shared it " +
+      "in a request for help that is still open.",
+  },
 };
+
+/**
+ * The permissions that bind on the public graph too. Every other permission
+ * binds only where READS=members; support is how the public graph's
+ * operators help its users, so a grant of it is checked in both modes
+ * (server/require-permission.ts). On the public graph only the operator key
+ * grants it.
+ */
+export const BINDS_IN_BOTH_MODES: readonly PermissionName[] = ["support"];
+
+export function bindsInBothModes(permission: PermissionName): boolean {
+  return BINDS_IN_BOTH_MODES.includes(permission);
+}
 
 /** One live grant that reaches an account, directly or through a group or an email domain. */
 export interface HeldGrant {
@@ -255,6 +282,12 @@ export function anyPermissionRefusal(permissions: readonly PermissionName[]): st
 
 /** What a refusal for a missing permission says. */
 export function permissionRefusal(permission: PermissionName): string {
+  if (permission === "support" && !membersOnly()) {
+    return (
+      "This needs the permission to support accounts, which this account does not hold. " +
+      "On the public graph it is granted only with the operator key."
+    );
+  }
   return (
     `This needs the permission to ${PERMISSION_DEFINITIONS[permission].phrase}, which this ` +
     `account does not hold. An administrator of this deployment grants it.`

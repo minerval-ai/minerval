@@ -14,6 +14,8 @@ vi.mock("../../../../src/services/finding-service.js", () => ({
   noteFinding: mocks.noteFinding,
   searchFindings: mocks.searchFindings,
   FINDING_SEARCH_MAX_LIMIT: 20,
+  FINDING_HEADLINE_MAX_CHARS: 200,
+  FINDING_ACCOUNT_MAX_CHARS: 6000,
   FINDING_REF_KINDS: [
     "claim",
     "assessment",
@@ -72,6 +74,9 @@ describe("note_finding tool", () => {
     expect(props.refs.description).toContain("`quantity.assessed.id`");
     expect(props.importance.minimum).toBe(1);
     expect(props.importance.maximum).toBe(10);
+    // The limits note_finding enforces are stated to the agent writing it.
+    expect(props.headline.description).toContain("At most 200 characters");
+    expect(props.account.description).toContain("At most 6000 characters");
     expect(props.joins).toBeDefined();
     expect(props.distinct_from).toBeUndefined();
     expect(tool!.input_schema.required).toEqual([

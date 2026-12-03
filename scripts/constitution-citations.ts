@@ -1,14 +1,16 @@
 /**
  * Find citations of the constitution in its old numbering and print what
  * each becomes; with --write, rewrite them. Use it on a branch that still
- * cites §2, §19, Part VIII and the like (scripts/constitution-citations-lib.ts).
+ * cites §2, §19, Part IX and the like (scripts/constitution-citations-lib.ts).
  *
  *   npm run constitution:citations            # report
  *   npm run constitution:citations -- --write # rewrite
  *
  * Read the lines marked "split": an old section that became several new
  * ones is resolved from the sentence around it, and a keyword can choose
- * wrongly.
+ * wrongly. Part VI, VII and VIII are left alone, since each names a Part in
+ * both numberings: a branch that cites "Part VIII" for the roles should say
+ * Part VII, and only a person reading it can tell.
  */
 import { readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";

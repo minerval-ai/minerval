@@ -52,6 +52,21 @@ export async function gateContributor(
     return null;
   }
 
+  // A supporter's hold on the account (docs/support.md, "Suspending an
+  // account") stops it contributing as well as spending.
+  if (contributor.spendingHeldAt) {
+    await reply.code(403).send({
+      error: {
+        code: "SPENDING_HELD",
+        message:
+          "This account's spending and contributing are on hold" +
+          (contributor.spendingHoldReason ? `: ${contributor.spendingHoldReason}` : ".") +
+          " It can still ask for help from /account.",
+      },
+    });
+    return null;
+  }
+
   // Good-faith-free / bad-faith-pay (#71): a suspected-bad-faith flag put
   // this contributor in must-pay standing. The deposit rail doesn't exist
   // yet (mirrors the consumer credits seam), so contributing is blocked

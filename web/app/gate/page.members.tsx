@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArgumentText } from "@/components/ArgumentText";
 import type { ReactNode } from "react";
 import { NeedsPermission, can, viewer } from "@/components/admin/access";
 import { Icon } from "@/components/work/icons";
@@ -89,7 +90,10 @@ function crossingOf(item: QueueItem): { from: string | null; to: string } {
   return { from: item.from ?? null, to: item.to_outside ? "outside" : item.to };
 }
 
-/** A part as it would be released: each removed passage struck through in front of the mark that replaces it, where the person may see it. */
+/**
+ * A part as it would be released: each removed passage struck through in front of the mark that replaces it, where the person may see it.
+ * The text between marks goes through ArgumentText, as on the released page, so a [[claim:<id>|phrase]] reference reads as its phrase, linked.
+ */
 function Shown({ item }: { item: QueueItem }) {
   const shown = item.as_it_would_be_released ?? "";
   const removals = item.removals ?? [];
@@ -102,7 +106,7 @@ function Shown({ item }: { item: QueueItem }) {
               {run.text}
             </span>
           ) : (
-            <span key={i}>{run.text}</span>
+            <ArgumentText key={i} content={run.text} />
           )
         )}
       </>
@@ -114,7 +118,7 @@ function Shown({ item }: { item: QueueItem }) {
     const mark = `[redacted: ${r.category}]`;
     const found = shown.indexOf(mark, at);
     if (found === -1) return;
-    out.push(shown.slice(at, found));
+    out.push(<ArgumentText key={`t${i}`} content={shown.slice(at, found)} />);
     out.push(
       <del key={`d${i}`} className="w-removed" title={r.redactor_note ? `The Redactor's note: ${r.redactor_note}` : undefined}>
         {r.passage}
@@ -126,7 +130,7 @@ function Shown({ item }: { item: QueueItem }) {
     );
     at = found + mark.length;
   });
-  out.push(shown.slice(at));
+  out.push(<ArgumentText key="t" content={shown.slice(at)} />);
   return <>{out}</>;
 }
 

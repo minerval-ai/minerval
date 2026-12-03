@@ -73,8 +73,13 @@ export function liveFiles(root = ROOT): string[] {
 const OLD_SECTION = /§\s?(\d{1,2}[ab]?)(?![\d.]?\d)(?![a-z])/g;
 /** A link into the constitution by heading anchor. */
 const ANCHOR_LINK = /((?:admin_constitution\.md|\/docs\/constitution|constitution\.md)#)([a-z0-9-]+)/g;
-/** Parts that were renumbered or no longer exist. */
-const OLD_PART = /\bPart (VIII|VII|VI|IX|X)\b/g;
+/**
+ * Parts that no longer exist. Part VI, VII and VIII name a Part in both
+ * numberings (old Part VIII, the roles, is now Part VII), so a citation of
+ * one cannot be told apart by its text and is not rewritten: read a branch's
+ * own additions that cite them by hand.
+ */
+const OLD_PART = /\bPart (IX|X)\b/g;
 
 /** Does the text just before `at` name another document whose sections these are? */
 function citesOtherDocument(text: string, at: number): boolean {

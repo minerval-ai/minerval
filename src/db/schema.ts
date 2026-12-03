@@ -338,7 +338,7 @@ export const permissionGrants = pgTable(
   (table) => [
     check(
       "ck_permission_grants_permission",
-      sql`${table.permission} IN ('direct', 'consent', 'fund', 'read', 'read_sources', 'administer', 'clear_providers')`
+      sql`${table.permission} IN ('direct', 'consent', 'fund', 'read', 'read_sources', 'administer', 'clear_providers', 'support')`
     ),
     check(
       "ck_permission_grants_subject",
@@ -2784,6 +2784,13 @@ export const contributors = pgTable("contributors", {
   // find suspensions that have stood unexamined for too long. Cleared on
   // unsuspension so it always describes the live suspension.
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  // A hold a supporter put on the account's spending and contributing
+  // (docs/support.md, "Suspending an account"). Apart from is_suspended,
+  // which is the reputation process's and locks the account out: a held
+  // account still signs in, reads its own account and asks for help. Set
+  // and lifted only through support_acts, which keeps who and why.
+  spendingHeldAt: timestamp("spending_held_at", { withTimezone: true }),
+  spendingHoldReason: text("spending_hold_reason"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -3999,6 +4006,129 @@ export const owlLedger = pgTable(
     // A job's escrow holds: its backers, on every mandate list row and page.
     index("idx_owl_ledger_job").on(table.jobId, table.reason).where(sql`job_id IS NOT NULL`),
   ]
+);
+
+// ---------------------------------------------------------------------------
+// support_acts: what a supporter did to an account (docs/support.md)
+//
+// Append-only, one row per act, each with the reason the supporter gave.
+// The account it concerns reads every row about it (GET /users/me/support-acts),
+// and the public record of support (GET /support/record) counts them without
+// names. actor_id is the supporter; null when the operator key acted (`via`
+// says which). owls_micro_usd is what the act returned to the account's
+// balance: a correction's refund, a released job's escrow, a purchase
+// credited. ledger_entry_id is the entry a correction wrote and
+// corrects_entry_id the entry it corrects, which is what holds the
+// refunds-only rule: a correction is never free-standing.
+// ---------------------------------------------------------------------------
+export const supportActs = pgTable(
+  "support_acts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references((): AnyPgColumn => contributors.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id").references((): AnyPgColumn => contributors.id),
+    via: text("via").notNull().default("supporter"),
+    act: text("act").notNull(),
+    reason: text("reason").notNull(),
+    owlsMicroUsd: bigint("owls_micro_usd", { mode: "number" }).notNull().default(0),
+    ledgerEntryId: uuid("ledger_entry_id"),
+    correctsEntryId: uuid("corrects_entry_id"),
+    subjectKind: text("subject_kind"),
+    subjectId: text("subject_id"),
+    helpRequestId: uuid("help_request_id"),
+    detail: jsonb("detail").notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("ck_support_acts_via", sql`${table.via} IN ('supporter', 'operator')`),
+    check("ck_support_acts_actor", sql`(${table.actorId} IS NOT NULL) = (${table.via} = 'supporter')`),
+    check("ck_support_acts_reason", sql`length(btrim(${table.reason})) > 0`),
+    check("ck_support_acts_owls", sql`${table.owlsMicroUsd} >= 0`),
+    index("idx_support_acts_account").on(table.accountId, table.createdAt),
+    index("idx_support_acts_actor").on(table.actorId, table.createdAt),
+    index("idx_support_acts_corrects").on(table.correctsEntryId).where(sql`corrects_entry_id IS NOT NULL`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
+// checkout_sessions: the Stripe Checkout sessions this deployment started
+//
+// Written when POST /billing/checkout creates one, so a supporter can see a
+// purchase that was paid and never credited: a session here with no
+// `stripe:<id>` row in owl_ledger. Stripe is still the record of payment;
+// retrying a fulfilment asks Stripe whether the session was paid.
+// ---------------------------------------------------------------------------
+export const checkoutSessions = pgTable(
+  "checkout_sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references((): AnyPgColumn => contributors.id, { onDelete: "cascade" }),
+    owls: integer("owls").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("idx_checkout_sessions_user").on(table.userId, table.createdAt)]
+);
+
+// ---------------------------------------------------------------------------
+// help_requests: a person asking the deployment's supporters for help
+//
+// Started from /account, optionally about one item of the account's (an
+// owl entry, an order, a job, a mandate, a purchase, a key, a conversation).
+// shares_content is the person's leave for a supporter to read what that
+// item quotes of what they wrote (an Assistant or granting conversation);
+// without it, and once the request is closed, a supporter sees the item's
+// facts and none of its words.
+// ---------------------------------------------------------------------------
+export const helpRequests = pgTable(
+  "help_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references((): AnyPgColumn => contributors.id, { onDelete: "cascade" }),
+    subjectKind: text("subject_kind"),
+    subjectId: text("subject_id"),
+    sharesContent: boolean("shares_content").notNull().default(false),
+    status: text("status").notNull().default("open"),
+    openedAt: timestamp("opened_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closedBy: uuid("closed_by").references((): AnyPgColumn => contributors.id),
+  },
+  (table) => [
+    check("ck_help_requests_status", sql`${table.status} IN ('open', 'closed')`),
+    check("ck_help_requests_closed", sql`(${table.status} = 'closed') = (${table.closedAt} IS NOT NULL)`),
+    check("ck_help_requests_subject", sql`(${table.subjectKind} IS NULL) = (${table.subjectId} IS NULL)`),
+    index("idx_help_requests_account").on(table.accountId, table.openedAt),
+    index("idx_help_requests_open").on(table.openedAt).where(sql`status = 'open'`),
+  ]
+);
+
+export const helpRequestMessages = pgTable(
+  "help_request_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    helpRequestId: uuid("help_request_id")
+      .notNull()
+      .references(() => helpRequests.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id").references((): AnyPgColumn => contributors.id, { onDelete: "set null" }),
+    fromSupport: boolean("from_support").notNull().default(false),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("idx_help_request_messages_request").on(table.helpRequestId, table.createdAt)]
 );
 
 // ---------------------------------------------------------------------------

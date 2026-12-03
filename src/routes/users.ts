@@ -51,6 +51,11 @@ export function serializeUser(user: Contributor) {
     contributions_escalated: user.contributionsEscalated,
     is_verified: user.isVerified,
     is_suspended: user.isSuspended,
+    // A supporter's hold on spending and contributing (docs/support.md,
+    // "Suspending an account"), with the reason the account reads.
+    spending_hold: user.spendingHeldAt
+      ? { held_at: user.spendingHeldAt.toISOString(), reason: user.spendingHoldReason ?? null }
+      : null,
     created_at: user.createdAt?.toISOString(),
     last_active_at: user.lastActiveAt?.toISOString(),
   };
