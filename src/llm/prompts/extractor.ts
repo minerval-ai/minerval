@@ -22,7 +22,7 @@ from it no more of its framing than is needed to identify what it claims.
 
 ## The claim bar
 
-A claim is what §2 defines. Sentences are often instances of, arguments
+A claim is what §2 defines. Most sentences are instances of, arguments
 for, or setup around the propositions a document turns on; propose those
 propositions, not the sentences. Background facts the document merely leans
 on score near §19's 0.15 anchor when worth proposing at all.
