@@ -13,7 +13,7 @@ import { FindingAccount, type LinkedRecords } from "../../../components/findings
 import { Standing } from "../../../components/findings/FindingParts";
 import { StatusBadge } from "../../../components/Assessment";
 import { PageHead } from "@/components/PageHead";
-import { agentLabel, firstParagraph, numberAccount } from "@/lib/findings";
+import { agentLabel, firstParagraph, isMajorFinding, numberAccount } from "@/lib/findings";
 import type { ArgumentPage, SourceFacts } from "@/lib/types";
 
 export const revalidate = 60;
@@ -87,15 +87,12 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
     <div className="fnd fnd-one">
       <PageHead
         back={{ href: "/findings", label: "findings" }}
-        kicker="Finding"
+        kicker={isMajorFinding(f.importance) ? "Major finding" : "Finding"}
         title={f.headline}
         variant="statement"
         meta={
           <>
-            noted by the {agentLabel(f.agent)} · {fmtDate(f.first_noted_at)} ·{" "}
-            <span title="The importance of the finding, not of the claim.">
-              importance {f.importance} of 10
-            </span>
+            noted by the {agentLabel(f.agent)} · {fmtDate(f.first_noted_at)}
             {f.sighting_count > 1 && ` · met ${f.sighting_count} times`}
           </>
         }
@@ -184,6 +181,11 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
           </section>
         )}
         <FindingSightings sightings={sightings} />
+        {/* Kept out of the heading: the scale is set against everything known,
+            so most findings score low (web/lib/findings.ts). */}
+        <p className="finding-footing fnd-importance">
+          Importance {f.importance} of 10; from 7, a major finding.
+        </p>
       </div>
     </div>
   );

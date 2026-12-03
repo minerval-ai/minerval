@@ -85,6 +85,20 @@ export interface FindingsView {
 
 export const FINDINGS_PER_PAGE = 50;
 
+/**
+ * The importance from which a finding is marked "Major finding" in the
+ * list and on its page. The number itself is not shown in the list: the
+ * scale is set against everything known (note_finding's rubric), so most
+ * findings score 2 to 5 and a column of them read as low marks to people
+ * who came for the topic. A 7 is "a central question widely answered
+ * wrongly, now settled on the record", which is worth a mark of its own.
+ */
+export const MAJOR_FINDING_IMPORTANCE = 7;
+
+export function isMajorFinding(importance: number): boolean {
+  return importance >= MAJOR_FINDING_IMPORTANCE;
+}
+
 type Params = Record<string, string | string[] | undefined>;
 
 function one(v: string | string[] | undefined): string | null {

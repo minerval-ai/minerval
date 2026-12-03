@@ -868,6 +868,12 @@ a.fnd-chip:hover { text-decoration: none; border-color: var(--ink-soft); }
 .fnd-ticks span { width: 0.26rem; height: 0.38rem; border-radius: 1px; background: var(--rule); }
 .fnd-ticks span.on { background: var(--ink-soft); }
 .fnd-body { flex: 1 1 0; min-width: 0; }
+.fnd-major {
+  display: inline-block; margin: 0 0 0.3rem; padding: 0.05rem 0.4rem; border-radius: 2px;
+  font-family: var(--sans); font-size: 0.62rem; font-weight: 600; letter-spacing: 0.02em;
+  color: var(--paper); background: var(--ink);
+}
+.fnd-importance { color: var(--muted); }
 .fnd-headline {
   margin: 0; padding: 0; border: 0;
   font-size: 0.98rem; font-weight: 600; line-height: 1.32; letter-spacing: -0.004em;

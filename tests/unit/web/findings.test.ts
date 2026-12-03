@@ -8,6 +8,7 @@ import {
   findingsHref,
   firstParagraph,
   hasFilters,
+  isMajorFinding,
   numberAccount,
   orderInForce,
   parseFindingsView,
@@ -110,5 +111,13 @@ describe("an account", () => {
     expect(targets).toEqual([]);
     expect(paragraphs.every((p) => p.notes.length === 0)).toBe(true);
     expect(paragraphs).toHaveLength(2);
+  });
+});
+
+describe("a major finding", () => {
+  it("is one of importance 7 or more, and nothing below", () => {
+    expect(isMajorFinding(6)).toBe(false);
+    expect(isMajorFinding(7)).toBe(true);
+    expect(isMajorFinding(10)).toBe(true);
   });
 });

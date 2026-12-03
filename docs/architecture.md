@@ -1336,7 +1336,11 @@ same way (`[[argument:…]]`, `[[source:…]]`); the tool's description says so
 in a sentence and asks for no more linking than a reader would follow. The
 finding's page sets each linked record beside the paragraph that links it,
 as a margin card with the record's wording and where it stands now; the
-index (`/findings`) lists findings a few lines each, with a search by words
+index (`/findings`) lists findings a few lines each, without their
+importance: the scale is set against everything known, so most findings
+score low to someone who came for the topic. A finding of 7 or more carries
+a "Major finding" mark, the list sorts newest or most important, and a
+finding's own page gives its number in a footing line. The index has a search by words
 and by meaning and filters on topic, the claim's status, importance, the
 role that noted it and how recently (`GET /findings`: `q`, `tag`,
 `claim_status`, `min_importance`, `agent`, `since`, with `total` and, on
