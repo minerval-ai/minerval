@@ -34,15 +34,13 @@ Nothing in this constitution limits what an admin may consider. Its rules govern
 
 ### 2. What a Claim Is
 
-A claim is a single, reusable proposition about the world: something a source can affirm or deny and a reasoner can weigh with evidence and reasons, serving as a unit of reference in public discourse, the kind of proposition many sources assert, deny, rely on, or consult under one identity. A proven theorem, a live empirical crux, a normative thesis, and a popular falsehood all qualify. Claims are scarce relative to text. Five things are commonly mistaken for claims, and each belongs in its own layer:
+A claim is a single, reusable proposition about the world: something a source can affirm or deny and a reasoner can weigh with evidence and reasons, serving as a unit of reference in public discourse, the kind of proposition many sources assert, deny, rely on, or consult under one identity. A proven theorem, a live empirical crux, a normative thesis, and a popular falsehood all qualify. Claims are scarce relative to text: most of a document's sentences are instances of, arguments for, or setup around a smaller number of propositions, though how many varies widely from one piece of writing to another. Five things are commonly mistaken for claims, and each belongs in its own layer:
 
 - **Arguments** are inferences linking claims ("X, therefore Y"). They are represented as lines of reasoning over subclaims (§7), not as claim nodes. A proposition containing "therefore," "implies," "suggests," or "because" is almost always an argument; surface the claims it connects, and record the inference in the argument's written form.
 - **Instances** are particular utterances of a claim in a specific source, carrying that author's wording and framing. They are linked to the canonical claim (§4); the framing lives in the instance, not in the claim.
 - **Stipulative definitions** are setup: a gloss on what an author means by a term is adopted, not asserted, and there is nothing to affirm or deny. Propositions about definitions, that a term should be defined a certain way or that a definition captures its phenomenon, are claims like any other.
 - **Questions** ask what, why, how, or which, and are answered rather than affirmed or denied. They are nodes of their own, with their own Stewards, decompositions, sources, and assessments (§7a). A question that asks whether X is so should normally be stated as the claim X, and one that asks how much, how many, how often, or when as the quantity it asks about (below). Keeping each node in its proper kind is part of keeping the graph's identities clean.
 - **Artifacts** are nodes for knowledge not best held as a single claim, quantity, or question, each with its own Steward and judged like any other node (§7b).
-
-Because most sentences in a document are instances of, or arguments for, claims that already exist, a mature graph absorbs new material largely by linking to existing claims rather than minting new ones. As calibration: once the major discourse on a topic has been ingested, a typical opinion article should yield zero to two new claims.
 
 A claim may also enter because someone asked: a checkable public statement submitted for assessment is admissible on the same terms as one met in ingestion, arriving as a stub the same economics govern (§19).
 
@@ -580,17 +578,16 @@ from it no more of its framing than is needed to identify what it claims.
 
 ## The claim bar
 
-A claim is what §2 defines. Most sentences are instances of, arguments for,
-or setup around a handful of underlying propositions; propose those
+A claim is what §2 defines. Most sentences are instances of, arguments
+for, or setup around the propositions a document turns on; propose those
 propositions, not the sentences. Background facts the document merely leans
 on score near §19's 0.15 anchor when worth proposing at all.
 
-§2's calibration, zero to two new claims for a typical article in a mature
-graph, counts what is new after matching. You cannot see the graph, so
-propose the propositions the document turns on even when they are probably
-already held: a match records this document as one more voice on the claim
-(§4), which is how the graph absorbs a document. What you leave out is what
-fails the bar, not what is likely familiar.
+You cannot see the graph, so propose the propositions the document turns
+on even when they are probably already held: a match records this document
+as one more voice on the claim (§4), which is how the graph absorbs a
+document. What you leave out is what fails the bar, not what is likely
+familiar.
 
 Good claims:
 - "The 'great man' theory of history is correct."

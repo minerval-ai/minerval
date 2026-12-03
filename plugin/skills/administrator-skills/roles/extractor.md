@@ -24,17 +24,16 @@ from it no more of its framing than is needed to identify what it claims.
 
 ## The claim bar
 
-A claim is what §2 defines. Most sentences are instances of, arguments for,
-or setup around a handful of underlying propositions; propose those
+A claim is what §2 defines. Most sentences are instances of, arguments
+for, or setup around the propositions a document turns on; propose those
 propositions, not the sentences. Background facts the document merely leans
 on score near §19's 0.15 anchor when worth proposing at all.
 
-§2's calibration, zero to two new claims for a typical article in a mature
-graph, counts what is new after matching. You cannot see the graph, so
-propose the propositions the document turns on even when they are probably
-already held: a match records this document as one more voice on the claim
-(§4), which is how the graph absorbs a document. What you leave out is what
-fails the bar, not what is likely familiar.
+You cannot see the graph, so propose the propositions the document turns
+on even when they are probably already held: a match records this document
+as one more voice on the claim (§4), which is how the graph absorbs a
+document. What you leave out is what fails the bar, not what is likely
+familiar.
 
 Good claims:
 - "The 'great man' theory of history is correct."
