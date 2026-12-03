@@ -29,6 +29,7 @@ import {
   writeCaseElement,
 } from "../../src/services/safety-case-service.js";
 import { markQuestion } from "../../src/services/question-service.js";
+import { getClaimDependents, getClaimTree } from "../../src/services/tree-service.js";
 
 const BY = "dbtest";
 
@@ -85,6 +86,30 @@ describe("safety cases", () => {
       [caseId]
     );
     expect(edges).toEqual([{ child_claim_id: conclusion, relation_type: "draws_on" }]);
+  });
+
+  it("show on the map as a case, with its fidelity and verdict and no status, above and below a claim", async () => {
+    const { caseId, conclusion } = await seedCase();
+    await rawQuery(
+      `INSERT INTO artifact_assessments (claim_id, fidelity, reasoning_trace, verdict, verdict_basis, is_current)
+       VALUES ($1, 'faithful', 'dbtest', 'not_established', 'dbtest', true)`,
+      [caseId]
+    );
+    const parent = await seedClaim("leans on the case");
+    await rawQuery(
+      `INSERT INTO claim_relationships (parent_claim_id, child_claim_id, relation_type, reasoning) VALUES ($1, $2, 'requires', 'dbtest')`,
+      [parent, caseId]
+    );
+    const below = (await getClaimTree(parent))!.children.find((c) => c.id === caseId)!;
+    expect(below).toMatchObject({
+      node_kind: "artifact", artifact_subtype: "safety_case", fidelity: "faithful", case_verdict: "not_established", assessment_status: null,
+    });
+    // The case's own tree: it is the root, and the conclusion it draws on is an ordinary claim beneath it.
+    const root = (await getClaimTree(caseId))!;
+    expect(root).toMatchObject({ node_kind: "artifact", fidelity: "faithful", case_verdict: "not_established" });
+    expect(root.children.find((c) => c.id === conclusion)).not.toHaveProperty("fidelity");
+    const above = (await getClaimDependents(conclusion)).find((d) => d.id === caseId)!;
+    expect(above).toMatchObject({ node_kind: "artifact", artifact_subtype: "safety_case", fidelity: "faithful", case_verdict: "not_established" });
   });
 
   it("leaves lists as they were", async () => {

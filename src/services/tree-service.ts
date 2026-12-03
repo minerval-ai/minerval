@@ -40,13 +40,21 @@ export type MathTreeNode = TreeNode & TreeNodeMathFields;
  * a question's standing. Null where they do not apply.
  */
 interface KindRowFields {
-  node_kind: "claim" | "quantity" | "question";
+  node_kind: "claim" | "quantity" | "question" | "artifact";
   estimate: unknown | null;
   unit: unknown | null;
   standing: string | null;
+  fidelity: string | null;
+  case_verdict: string | null;
+  artifact_subtype: string | null;
 }
 
-const NODE_KIND_SELECT_SQL = `c.kind AS node_kind, qe.estimate, qd.unit, qa.standing`;
+// An artifact's fidelity and a safety case's verdict (constitution §7b), and
+// which artifact it is: its subtype is the same at every layer that holds its
+// specification, so any row of it answers.
+const ARTIFACT_SELECT_SQL = `aa.fidelity, aa.verdict AS case_verdict,
+            CASE WHEN c.kind = 'artifact' THEN (SELECT s.subtype FROM artifact_specs s WHERE s.claim_id = c.id LIMIT 1) END AS artifact_subtype`;
+const NODE_KIND_SELECT_SQL = `c.kind AS node_kind, qe.estimate, qd.unit, qa.standing, ${ARTIFACT_SELECT_SQL}`;
 
 /**
  * The parked marker (#846) for the tree's queries, which join the current
@@ -61,7 +69,8 @@ const NODE_PARK_SELECT_SQL = stewardParkSelectSql(
 // One definition for a quantity where two layers each hold one (layer-service.ts).
 const nodeKindJoinSql = () => `LEFT JOIN quantity_estimates_in_force qe ON qe.claim_id = c.id
          LEFT JOIN quantity_definitions qd ON qd.claim_id = c.id${oneDefinitionForQuantitySql("qd")}
-         LEFT JOIN question_assessments_in_force qa ON qa.claim_id = c.id`;
+         LEFT JOIN question_assessments_in_force qa ON qa.claim_id = c.id
+         LEFT JOIN artifact_assessments_in_force aa ON aa.claim_id = c.id`;
 
 interface MathRowFields {
   bounty_micro_usd?: number | string | null;
@@ -161,6 +170,16 @@ function mathFields(row: MathRowFields): Omit<TreeNodeMathFields, "argument_lean
   };
 }
 
+/** An artifact's kind fields: which artifact, its fidelity, and a safety case's verdict. */
+function artifactFields(row: Pick<KindRowFields, "fidelity" | "case_verdict" | "artifact_subtype">) {
+  return {
+    node_kind: "artifact" as const,
+    artifact_subtype: row.artifact_subtype,
+    fidelity: row.fidelity,
+    ...(row.artifact_subtype === "safety_case" ? { case_verdict: row.case_verdict } : {}),
+  };
+}
+
 /**
  * The kinds' fields, present only where they apply: agents read trees and
  * pay for every field in context, and a node without `node_kind` is a claim.
@@ -175,6 +194,8 @@ function kindFields(node: KindRowFields, edge: TreeEdgeRow | null): Partial<Tree
   } else if (node.node_kind === "question") {
     out.node_kind = "question";
     out.standing = node.standing;
+  } else if (node.node_kind === "artifact") {
+    Object.assign(out, artifactFields(node));
   }
   return out;
 }
@@ -332,7 +353,11 @@ export interface DependentClaim {
   claim_type: string;
   // The dependent's kind (constitution §2, §7a): a question depends on its
   // answers ('answers') and subquestions ('part_of') too.
-  node_kind: "claim" | "quantity" | "question";
+  node_kind: "claim" | "quantity" | "question" | "artifact";
+  /** On an artifact only (constitution §7b): which one, its fidelity, and a safety case's verdict. */
+  artifact_subtype?: string | null;
+  fidelity?: string | null;
+  case_verdict?: string | null;
   relation_type: string;
   // Why the dependent leans on this claim, per the edge (issue #199).
   reasoning: string;
@@ -368,17 +393,27 @@ export async function getClaimDependents(claimId: string): Promise<DependentClai
             cr.relation_type, cr.reasoning, ${importanceSql("c")} AS importance,
             a.status AS assessment_status, a.confidence AS assessment_confidence,
             a.claim_credence AS assessment_credence,
-            ${NODE_MATH_SELECT_SQL}
+            ${NODE_MATH_SELECT_SQL},
+            ${ARTIFACT_SELECT_SQL}
      FROM claim_relationships cr
      JOIN claims c ON c.id = cr.parent_claim_id
      LEFT JOIN assessments_in_force a ON a.claim_id = cr.parent_claim_id
+     LEFT JOIN artifact_assessments_in_force aa ON aa.claim_id = c.id
      ${NODE_MATH_JOIN_SQL}
      WHERE cr.child_claim_id = $1 AND c.state = 'active'
      ORDER BY ${importanceSql("c")} DESC, a.confidence DESC NULLS LAST, c.text`,
     [claimId]
   );
+  // An artifact's fields only on an artifact: agents pay for every field.
   // Where more than one judgment of a dependent is in force for the asker, the row says so.
-  const out = rows.map(dependentRow);
+  const out = rows.map(({ fidelity, case_verdict, artifact_subtype, ...r }) =>
+    dependentRow({
+      ...r,
+      ...(r.node_kind === "artifact"
+        ? artifactFields({ fidelity: fidelity ?? null, case_verdict: case_verdict ?? null, artifact_subtype: artifact_subtype ?? null })
+        : {}),
+    })
+  );
   await markSeveralInForce(out, (r) => r.id);
   return out;
 }

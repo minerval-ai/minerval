@@ -213,6 +213,9 @@ export function computeLayout(detail: ClaimDetail, opts: LayoutOptions): Layout 
   const treeBits = (n: TreeNode): ClaimBits => ({
     id: n.id,
     kind: n.node_kind ?? "claim",
+    artifactSubtype: n.artifact_subtype ?? null,
+    fidelity: n.fidelity ?? null,
+    caseVerdict: n.case_verdict ?? null,
     estimate: n.estimate ?? null,
     unit: n.unit ?? null,
     standing: n.standing ?? null,
@@ -291,6 +294,9 @@ export function computeLayout(detail: ClaimDetail, opts: LayoutOptions): Layout 
         claim: {
           id: r.dep.id,
           kind: r.dep.node_kind ?? "claim",
+          artifactSubtype: r.dep.artifact_subtype ?? null,
+          fidelity: r.dep.fidelity ?? null,
+          caseVerdict: r.dep.case_verdict ?? null,
           text: r.dep.text,
           claimType: r.dep.claim_type,
           status: r.dep.assessment_status,
