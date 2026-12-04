@@ -2009,3 +2009,71 @@ export async function submitStatedView(
     },
   });
 }
+
+// --- following correspondents (#1281) -----------------------------------------
+// An account's own follows and saved outputs. They are the person's, never an
+// organization's they act for (the follow is a reader's choice), so each acts
+// as the person.
+
+import type { Follow, ListedOutput } from "./correspondents";
+
+export async function listFollowedCorrespondents(externalId: string): Promise<Follow[]> {
+  return (await accountFetch<{ following: Follow[] }>(`/correspondents/following`, { actingUser: externalId })).following;
+}
+
+export async function followCorrespondent(
+  externalId: string,
+  correspondentId: string,
+  opts: { paused?: boolean } = {}
+): Promise<{ follow: Follow }> {
+  return accountFetch(`/correspondents/${pathSegment(correspondentId)}/follow`, {
+    method: "PUT",
+    body: opts,
+    actingUser: externalId,
+  });
+}
+
+export async function unfollowCorrespondent(externalId: string, correspondentId: string): Promise<{ unfollowed: boolean }> {
+  return accountFetch(`/correspondents/${pathSegment(correspondentId)}/follow`, {
+    method: "DELETE",
+    actingUser: externalId,
+  });
+}
+
+/** Outputs from what the account follows (paused ones left out), or that it saved. */
+export async function listMyOutputs(
+  externalId: string,
+  which: "following" | "saved",
+  opts: { before?: string; limit?: number } = {}
+): Promise<{ updates: ListedOutput[]; next: string | null }> {
+  const p = new URLSearchParams({ [which]: "true", limit: String(opts.limit ?? 20) });
+  if (opts.before) p.set("before", opts.before);
+  return accountFetch(`/correspondent-updates?${p}`, { actingUser: externalId });
+}
+
+export async function saveOutput(externalId: string, updateId: string, saved: boolean): Promise<{ saved: boolean }> {
+  return accountFetch(`/correspondent-updates/${pathSegment(updateId)}/save`, {
+    method: saved ? "PUT" : "DELETE",
+    actingUser: externalId,
+  });
+}
+
+/** A new address for the account's combined feed; the old one stops working. Shown once. */
+export async function resetFollowingFeedKey(externalId: string): Promise<{ key: string; feed_url: string }> {
+  return accountFetch(`/correspondents/following/feed-key`, { method: "POST", actingUser: externalId });
+}
+
+/** The OPML list of the account's follows, for importing into a feed reader. */
+export async function followsOpml(externalId: string): Promise<string> {
+  if (!BASE) throw new Error("MINERVAL_API_URL is not set");
+  const res = await fetch(`${BASE}/correspondents/following/opml`, {
+    headers: {
+      ...(KEY ? { "x-api-key": KEY } : {}),
+      [WEB_VERSION_HEADER]: WEB_VERSION,
+      "x-acting-user": externalId,
+    },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new AccountApiError(`Minerval API ${res.status} for the follows list`, res.status);
+  return res.text();
+}

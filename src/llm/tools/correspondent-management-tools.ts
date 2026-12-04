@@ -104,6 +104,10 @@ export function getCorrespondentManagementToolDefinitions(): Tool[] {
         type: "object" as const,
         properties: {
           title: { type: "string", description: "A few words: the feed's title." },
+          name: {
+            type: "string",
+            description: "Optional: a short name readers know it by in the reading room, up to 60 characters. Without one the title is shown.",
+          },
           brief: { type: "string", description: "Its whole instruction set, in your words." },
           ...SHARED_PROPERTIES,
         },
@@ -135,13 +139,14 @@ export function getCorrespondentManagementToolDefinitions(): Tool[] {
     {
       name: "update_correspondent",
       description:
-        "Amend a correspondent: its brief, audience, scope, cadence, triggers, model, " +
+        "Amend a correspondent: its name, brief, audience, scope, cadence, triggers, model, " +
         "or status (active, paused, retired; retiring is final). Only the fields you give change.",
       input_schema: {
         type: "object" as const,
         properties: {
           correspondent_id: { type: "string" },
           title: { type: "string" },
+          name: { type: "string", description: "A short name for the reading room; empty clears it." },
           brief: { type: "string" },
           status: { type: "string", enum: ["active", "paused", "retired"] },
           ...SHARED_PROPERTIES,
@@ -179,6 +184,7 @@ export async function executeCorrespondentManagementTool(
     const res = await createCorrespondent({
       grantId,
       title: String(toolInput.title ?? ""),
+      name: typeof toolInput.name === "string" ? toolInput.name : null,
       brief: String(toolInput.brief ?? ""),
       audience: String(toolInput.audience ?? ""),
       scopeClaimIds: toolInput.scope_claim_ids,
@@ -259,6 +265,7 @@ export async function executeCorrespondentManagementTool(
       grantId,
       correspondentId: id,
       ...(toolInput.title !== undefined ? { title: String(toolInput.title) } : {}),
+      ...(toolInput.name !== undefined ? { name: String(toolInput.name) } : {}),
       ...(toolInput.brief !== undefined ? { brief: String(toolInput.brief) } : {}),
       ...(toolInput.audience !== undefined ? { audience: String(toolInput.audience) } : {}),
       ...(toolInput.status !== undefined ? { status: String(toolInput.status) } : {}),

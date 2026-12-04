@@ -105,7 +105,7 @@ describe("the label column, in the catalog", () => {
         WHERE c.table_schema = 'public' AND c.column_name = 'sensitivity_label' AND t.table_type = 'BASE TABLE'
         ORDER BY c.table_name`
     );
-    expect(columns).toHaveLength(147);
+    expect(columns).toHaveLength(150);
     for (const column of columns) {
       expect(column, column.table_name).toMatchObject({ column_default: "minerval_default_label()", is_nullable: "NO", data_type: "text" });
     }
@@ -197,6 +197,9 @@ describe("the label column, in the catalog", () => {
       "checkout_sessions",
       // The accounts themselves.
       "contributors",
+      // The hash of the key an account's combined feed of the Correspondents it follows is fetched with
+      // (#1281). The account's own, as an API key is; the feed is read at the published label each time.
+      "correspondent_feed_keys",
       // Connected deployments: who a signed request is, what it may do, and the writes it signed (docs/organizations.md).
       "deployment_connect_requests",
       // The operator's record of a provider fault: a class, a provider and counts.

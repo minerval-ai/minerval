@@ -64,6 +64,7 @@ export const CARRIERS = {
   order: { table: "assessment_orders", noun: "order" },
   budget_job: { table: "budget_jobs", noun: "funded job" },
   correspondent: { table: "correspondents", noun: "Correspondent" },
+  correspondent_update: { table: "correspondent_updates", noun: "Correspondent's output" },
   mandate: { table: "grants", noun: "mandate" },
   grant_conversation: { table: "grant_conversations", noun: "granting conversation" },
   assistant_conversation: { table: "assistant_conversations", noun: "conversation" },
@@ -240,6 +241,19 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     "Funds the mandate drafted in this conversation, which takes the conversation's label."
   ),
   "POST /correspondents/:id/poke": from("correspondent", "id", "A note to this Correspondent."),
+  "PUT /correspondents/:id/follow": from(
+    "correspondent",
+    "id",
+    "The account's follow of this Correspondent, kept at its label: whoever follows reads it there."
+  ),
+  "DELETE /correspondents/:id/follow": from("correspondent", "id", "Ends a follow kept at this Correspondent's label."),
+  "POST /correspondents/following/feed-key": { rule: "none", why: ACCOUNT },
+  "PUT /correspondent-updates/:id/save": from(
+    "correspondent_update",
+    "id",
+    "The account's bookmark on this output, kept at the output's label."
+  ),
+  "DELETE /correspondent-updates/:id/save": from("correspondent_update", "id", "Removes a bookmark kept at this output's label."),
 
   // ---- the Assistant and pages ----
   "POST /assistant/conversations": {

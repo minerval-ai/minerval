@@ -172,7 +172,7 @@ describe("runCorrespondent", () => {
     vi.mocked(rawQuery).mockClear();
     await runCorrespondent({ correspondentId: CORR });
     const read = vi.mocked(rawQuery).mock.calls.map((c) => String(c[0])).find((q) => q.includes("FROM correspondents c JOIN grants g"))!;
-    expect(read).toContain("SELECT c.id, c.grant_id, c.title, c.brief, c.audience,");
+    expect(read).toContain("SELECT c.id, c.grant_id, c.title, c.name, c.brief, c.audience,");
     expect(read).not.toMatch(/\bc\.\*/);
     expect(read).not.toContain("sensitivity_label");
   });

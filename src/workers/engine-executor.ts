@@ -710,7 +710,7 @@ async function runResumeAction(action: RunnableAction): Promise<EngineProcessRes
               const run = await runCorrespondent(input, resume);
               const correspondentId = (session.context?.input as { correspondentId?: string } | undefined)?.correspondentId;
               if (correspondentId) {
-                await recordCorrespondentRun({ correspondentId, note: run.note, cursorTo: null }).catch(() => {});
+                await recordCorrespondentRun({ correspondentId, note: run.note, cursorTo: null, updateId: run.updateId }).catch(() => {});
               }
               return;
             }
@@ -1538,6 +1538,7 @@ async function runCorrespondentAction(
   try {
     let note: string | null = null;
     let cursorTo: string | null = null;
+    let updateId: string | null = null;
     const { billedMicroUsd } = await runWithUsageContext(
       { userId: row.funder_user_id, jobId: funder.jobId ?? null },
       () =>
@@ -1545,9 +1546,10 @@ async function runCorrespondentAction(
           const run = await runCorrespondent({ correspondentId: row.id, model: opts.model });
           note = run.note;
           cursorTo = run.cursorTo;
+          updateId = run.updateId;
         })
     );
-    await recordCorrespondentRun({ correspondentId: row.id, note, cursorTo }).catch(() => {});
+    await recordCorrespondentRun({ correspondentId: row.id, note, cursorTo, updateId }).catch(() => {});
     await completeAction(action.id, billedMicroUsd, { meteredJobId: funder.jobId ?? null }).catch((err) =>
       console.error(`[engine] completeAction failed for ${action.id}: ${err instanceof Error ? err.message : err}`)
     );

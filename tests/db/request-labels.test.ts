@@ -1439,6 +1439,29 @@ describe("every route that writes, driven against a private target", () => {
     );
   };
 
+  /** A Correspondent at `label`, on a mandate `both` manages. */
+  async function correspondentAt(label: string): Promise<string> {
+    const { grantId } = await mandateAt(label, both);
+    const [c] = await rawQuery<{ id: string }>(
+      `INSERT INTO correspondents (grant_id, title, brief, audience, heartbeat_hours, created_by, sensitivity_label)
+       VALUES ($1, 'The first partner, weekly', $2, 'The partner team', 168, 'grantmaker', $3) RETURNING id`,
+      [grantId, "Report what changed on the first partner's nodes, plainly, for the people who manage the account.", label]
+    );
+    return c!.id;
+  }
+
+  /** One output of a Correspondent at `label`. */
+  async function correspondentUpdateAt(label: string): Promise<string> {
+    const correspondentId = await correspondentAt(label);
+    const [u] = await rawQuery<{ id: string }>(
+      `INSERT INTO correspondent_updates (correspondent_id, grant_id, title, body, sensitivity_label)
+       SELECT id, grant_id, 'This week', 'Nothing on the first partner moved this week.', sensitivity_label
+         FROM correspondents WHERE id = $1 RETURNING id`,
+      [correspondentId]
+    );
+    return u!.id;
+  }
+
   const FROM_A_ROW: Record<string, () => Promise<Drive>> = {
     // Mounted only where the deployment creates its own owls (OWLS=created), which this one does not, so the
     // request is answered as not found here. tests/db/created-owls.test.ts creates owls into a mandate at a
@@ -1643,13 +1666,28 @@ describe("every route that writes, driven against a private target", () => {
       return () => post(both, `/grant-conversations/${id}/fund`, { budget_owls: 5 });
     },
     "POST /correspondents/:id/poke": async () => {
-      const { grantId } = await mandateAt(A, both);
-      const [c] = await rawQuery<{ id: string }>(
-        `INSERT INTO correspondents (grant_id, title, brief, audience, heartbeat_hours, created_by, sensitivity_label)
-         VALUES ($1, 'The first partner, weekly', $2, 'The partner team', 168, 'grantmaker', $3) RETURNING id`,
-        [grantId, "Report what changed on the first partner's nodes, plainly, for the people who manage the account.", A]
-      );
-      return () => post(both, `/correspondents/${c!.id}/poke`, { note: "An update now, please." });
+      const id = await correspondentAt(A);
+      return () => post(both, `/correspondents/${id}/poke`, { note: "An update now, please." });
+    },
+    "PUT /correspondents/:id/follow": async () => {
+      const id = await correspondentAt(A);
+      return () => as(both, { method: "PUT", url: `/correspondents/${id}/follow`, payload: {} });
+    },
+    "DELETE /correspondents/:id/follow": async () => {
+      const id = await correspondentAt(A);
+      const followed = await as(both, { method: "PUT", url: `/correspondents/${id}/follow`, payload: {} });
+      expect(followed.statusCode, followed.body).toBe(200);
+      return () => as(both, { method: "DELETE", url: `/correspondents/${id}/follow` });
+    },
+    "PUT /correspondent-updates/:id/save": async () => {
+      const id = await correspondentUpdateAt(A);
+      return () => as(both, { method: "PUT", url: `/correspondent-updates/${id}/save` });
+    },
+    "DELETE /correspondent-updates/:id/save": async () => {
+      const id = await correspondentUpdateAt(A);
+      const saved = await as(both, { method: "PUT", url: `/correspondent-updates/${id}/save` });
+      expect(saved.statusCode, saved.body).toBe(200);
+      return () => as(both, { method: "DELETE", url: `/correspondent-updates/${id}/save` });
     },
     "POST /assistant/conversations/:id/messages": async () => {
       const id = await assistantConversationAt(A);
@@ -1868,6 +1906,10 @@ describe("every route that writes, driven against a private target", () => {
     "POST /releases/:release_id/pages/:page_id/commission",
     "POST /grant-conversations/:id/fund",
     "POST /correspondents/:id/poke",
+    "PUT /correspondents/:id/follow",
+    "DELETE /correspondents/:id/follow",
+    "PUT /correspondent-updates/:id/save",
+    "DELETE /correspondent-updates/:id/save",
     "DELETE /assistant/conversations/:id",
     "POST /assistant/conversations/:id/held/:action_id",
     "DELETE /pages/:id",

@@ -254,6 +254,17 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /correspondents": { name: "list_correspondents" },
   "GET /correspondents/:id": { name: "get_correspondent" },
   "GET /correspondents/:id/updates": { name: "list_correspondent_updates" },
+  "GET /correspondents/:id/runs": { name: "list_correspondent_runs" },
+  "GET /correspondent-updates": { name: "list_latest_correspondent_updates" },
+  "GET /correspondents/following": { name: "list_followed_correspondents" },
+  "PUT /correspondents/:id/follow": { name: "follow_correspondent" },
+  "DELETE /correspondents/:id/follow": { name: "unfollow_correspondent" },
+  "POST /correspondents/following/feed-key": {
+    name: "reset_following_feed_address",
+    note: "Gives your person a new address; tell them the old one stops working.",
+  },
+  "PUT /correspondent-updates/:id/save": { name: "save_correspondent_update" },
+  "DELETE /correspondent-updates/:id/save": { name: "unsave_correspondent_update" },
   // ---- events for outside clients (docs/events.md) ----
   "GET /events": { name: "list_event_types" },
   "POST /events/poll": {
@@ -995,6 +1006,9 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
     "result is text. Attachment metadata comes with get_prize_claim.",
   "GET /prizes.atom": "The Atom feed rendering of list_prizes.",
   "GET /correspondents/:id/feed": "The Atom feed rendering of list_correspondent_updates.",
+  "GET /correspondents/following/feed":
+    "The Atom feed rendering of list_latest_correspondent_updates with following, fetched by a feed reader with a key instead of credentials.",
+  "GET /correspondents/following/opml": "The OPML rendering of list_followed_correspondents, a file for a feed reader.",
 
   "POST /extension/analyze":
     "The browser extension's page protocol (content hashing, polling, " +

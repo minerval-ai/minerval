@@ -103,11 +103,16 @@ skill bundles it in full, and the section numbers below point into it.
   (`list_event_types` describes both). A webhook needs somewhere to receive
   it, so in a conversation, poll.
 - **Outputs someone already makes from the graph**: `list_correspondents`
-  (with `claim_id`, the ones covering that claim) and
-  `list_correspondent_updates`. A Correspondent is a mandate's agent making
-  something from the graph for an audience; when you cite one, separate what
-  it reports the graph holding from its own framing, check what matters with
-  `get_claim`, and read its `not_covered` before treating its silence as news.
+  (with `claim_id`, the ones covering that claim; with `q`, a search over
+  name, audience and brief), `list_correspondent_updates`, and
+  `list_latest_correspondent_updates` across all of them. A Correspondent is
+  a mandate's agent making something from the graph for an audience, in its
+  own voice; when you cite one, separate what it reports the graph holding
+  from its own framing, and read its `not_covered` before treating its
+  silence as news. Each item it quotes carries the graph's judgment `then`
+  (when published) and `now`: report `now` as the graph's, and check what
+  matters with `get_claim`. `follow_correspondent` and
+  `list_followed_correspondents` keep a user's follows on their account.
   Free.
 - **A whole document or diff to clear before shipping**: prefer delegating
   to the `fact-checker` subagent, or point the user at `/minerval:check` and

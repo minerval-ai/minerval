@@ -128,6 +128,16 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "GET /events/subscriptions": { member: "admin" },
   "DELETE /events/subscriptions/:id": { member: "admin" },
 
+  // ---- following Correspondents as the organization's account (#1281) ----
+  // Following and saving are free, private and undone in one step: any live
+  // member may. The combined feed's address is where its reading goes, and
+  // a new one ends the old, so it is an administrator's, as webhooks are.
+  "PUT /correspondents/:id/follow": { member: "member" },
+  "DELETE /correspondents/:id/follow": { member: "member" },
+  "PUT /correspondent-updates/:id/save": { member: "member" },
+  "DELETE /correspondent-updates/:id/save": { member: "member" },
+  "POST /correspondents/following/feed-key": { member: "admin" },
+
   // ---- the organization's own state ----
   "GET /billing/ledger": { member: "admin" },
   "GET /organizations/me": { deployment: "self" },

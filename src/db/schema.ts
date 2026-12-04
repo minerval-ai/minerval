@@ -5357,6 +5357,8 @@ export const correspondents = pgTable(
       .notNull()
       .references(() => grants.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    // A short name for the reading room (a few words); null shows the title.
+    name: text("name"),
     // The brief in the Grantmaker's words: what it covers, what matters to
     // its readers, how to read the graph for them, what to leave alone, how
     // to present it. Public, as mandates are.
@@ -5395,6 +5397,8 @@ export const correspondents = pgTable(
       .defaultNow(),
     runs: integer("runs").notNull().default(0),
     updates: integer("updates").notNull().default(0),
+    // When it last published, for ordering the directory by what is fresh.
+    lastUpdateAt: timestamp("last_update_at", { withTimezone: true }),
     // 'grantmaker:chat' | 'grantmaker:review' | 'seed'
     createdBy: text("created_by"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -5502,9 +5506,13 @@ export const correspondentUpdates = pgTable(
       .notNull()
       .references(() => grants.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    // An optional line under the title, the correspondent's own.
+    summary: text("summary"),
     // The prose rendering, in Markdown.
     body: text("body").notNull(),
-    // [{ claim_id, reason, change_ids: [] }]
+    // [{ claim_id, reason, change_ids: [], then: { status, confidence, standing, assessed_at } }]
+    // `then` is the node's judgment as it stood when the update was
+    // published, so a reader can be shown what it said beside what holds now.
     items: jsonb("items").notNull().default([]),
     // { changes: [{ change_id, claim_id, kind }], changes_total, unexamined }
     notCovered: jsonb("not_covered").notNull().default({}),
@@ -5520,10 +5528,92 @@ export const correspondentUpdates = pgTable(
   },
   (table) => [
     index("idx_correspondent_updates_feed").on(table.correspondentId, table.createdAt),
+    // Latest outputs across every correspondent (GET /correspondent-updates).
+    index("idx_correspondent_updates_latest").on(table.createdAt),
   ]
 );
 
 export type CorrespondentUpdate = typeof correspondentUpdates.$inferSelect;
+
+// One run of a correspondent, published or not: when, whether it failed,
+// the update it published if any, and the note it ended on. A run that
+// publishes nothing is a decision its readers may want to see ("Every run").
+export const correspondentRuns = pgTable(
+  "correspondent_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    correspondentId: uuid("correspondent_id")
+      .notNull()
+      .references(() => correspondents.id, { onDelete: "cascade" }),
+    updateId: uuid("update_id").references(() => correspondentUpdates.id, { onDelete: "set null" }),
+    failed: boolean("failed").notNull().default(false),
+    // The note the run ended on; null for a failed run, whose error is not
+    // its readers' business.
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // The correspondent's label (src/labels.ts).
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [index("idx_correspondent_runs").on(table.correspondentId, table.createdAt)]
+);
+
+// An account following a correspondent (#1281). Kept at the correspondent's
+// label: whoever follows reads it there, and the row says no more than that.
+export const correspondentFollows = pgTable(
+  "correspondent_follows",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => contributors.id, { onDelete: "cascade" }),
+    correspondentId: uuid("correspondent_id")
+      .notNull()
+      .references(() => correspondents.id, { onDelete: "cascade" }),
+    // A paused follow stays listed but its outputs leave Following.
+    paused: boolean("paused").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.correspondentId] }),
+    index("idx_correspondent_follows_correspondent").on(table.correspondentId),
+  ]
+);
+
+// An output an account saved to read again, at the output's label.
+export const correspondentSavedUpdates = pgTable(
+  "correspondent_saved_updates",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => contributors.id, { onDelete: "cascade" }),
+    updateId: uuid("update_id")
+      .notNull()
+      .references(() => correspondentUpdates.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.updateId] })]
+);
+
+// The key an account's combined feed of what it follows is fetched with, by
+// a feed reader that cannot sign in. Only its hash is kept; resetting it
+// ends the old address. The account's own record, as an API key is: it
+// carries no label, and the feed it serves is read at the published label.
+export const correspondentFeedKeys = pgTable("correspondent_feed_keys", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references(() => contributors.id, { onDelete: "cascade" }),
+  keyHash: text("key_hash").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 // ---------------------------------------------------------------------------
 // consistency_sweeps

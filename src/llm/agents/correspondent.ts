@@ -230,17 +230,24 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
       name: "publish_update",
       description:
         "Publish this run's output to your feed (at most one a run), in whatever form your " +
-        "brief asks for. `title` and `body` (Markdown) are what people read. `items` are the " +
+        "brief asks for. `title`, the optional `summary` under it, and `body` (Markdown) are " +
+        "what people read; the reading room shows a short body whole and a long one by its " +
+        "summary or opening, so a long output reads better with a summary. `items` are the " +
         "nodes it draws on, for agents and for the record: each with why it is there and the " +
         "change ids from your window behind it, if any; leave it empty when the form has no " +
         "use for it. `unexamined` is what in your scope you have not looked at or could not " +
         "judge. Every change in your window that no item cites, by change id or by its node, " +
-        "is listed on the output as not covered. The output is public and says which mandate " +
-        "funded it.",
+        "is listed on the output as not covered. Readers are shown each item's judgment as the " +
+        "graph holds it when you publish, and as it holds it whenever they read, marked as the " +
+        "graph's; the rest is shown as yours. The output is public and says which mandate funded it.",
       input_schema: {
         type: "object" as const,
         properties: {
           title: { type: "string", description: `Up to ${CORRESPONDENT_BOUNDS.updateTitleChars} characters` },
+          summary: {
+            type: "string",
+            description: `Optional: one line under the title, up to ${CORRESPONDENT_BOUNDS.updateSummaryChars} characters`,
+          },
           body: { type: "string", description: "The prose rendering, in Markdown" },
           items: {
             type: "array",
@@ -498,6 +505,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
             correspondentId: c.id,
             grantId: c.grant_id,
             title,
+            summary: typeof toolInput.summary === "string" ? toolInput.summary : null,
             body,
             items: checked.items,
             notCovered,

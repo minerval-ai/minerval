@@ -1506,6 +1506,13 @@
       "when": 1796319900591,
       "tag": "0214_support",
       "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1796341083705,
+      "tag": "0215_correspondent_reading_room",
+      "breakpoints": true
     }
   ]
 }
