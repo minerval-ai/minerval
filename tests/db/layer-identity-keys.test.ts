@@ -53,6 +53,8 @@ const KEPT: Record<string, string> = {
   uq_inbound_contributions_public: "A contribution delivered from the public graph, keyed by its id there and always written at `public` by the worker that fetches it (inbound-service.ts).",
   ingest_focuses_pkey: "The ledger key of an ingest, which carries the label in its text (groupAtLabel).",
   uq_lookout_feeds_url: PINNED,
+  correspondent_follows_account_id_correspondent_id_pk: PINNED,
+  correspondent_saved_updates_account_id_update_id_pk: PINNED,
   uq_mandate_events_ref: PINNED,
   mandate_valuations_grant_id_action_id_pk: PINNED,
   uq_outbound_packages_hash: OWN_PARENT,

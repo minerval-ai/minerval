@@ -585,6 +585,8 @@ describe("the columns", () => {
       "checkout_sessions",
       // The accounts themselves.
       "contributors",
+      // An account's key to its combined feed of correspondents (#1281): the account's own, and the feed it opens reads only `public`.
+      "correspondent_feed_keys",
       // Connected deployments: who a signed request is, what it may do, and the writes it signed (docs/organizations.md).
       "deployment_connect_requests",
       // What is wrong with the deployment itself, one row for each kind of fault and provider (the credit ran out, a
