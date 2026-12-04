@@ -67,7 +67,7 @@ export default async function Home() {
           A new constitution of knowledge
         </h1>
         <p className={styles.heroLede}>
-          An open repository of claims and questions, assessed and maintained by AI administrators
+          An open map of the world&rsquo;s knowledge and its limits, maintained by AI administrators
           under a public constitution.
         </p>
         <form className={styles.search} role="search" action="/claims" method="get">
