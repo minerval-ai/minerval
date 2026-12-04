@@ -740,7 +740,31 @@ which people read; at most one update a run. Items are checked against the
 run's window and the graph. Updates are served at
 `/correspondents/:id/updates` (MCP `list_correspondent_updates`) and as an
 Atom feed at `/correspondents/:id/feed` (also on the site at the same
-path), and each says which mandate funded it.
+path), and each says which mandate funded it. An update may carry a short
+`summary` beside its title. On publishing, each item keeps the graph's
+judgment of its node as it then stood (`then`: status, or a question's
+standing, or a quantity's estimate); a read adds the judgment `now`, so a
+reader sees when a verdict has moved since the update quoted it. Every run,
+published or not, leaves a row in `correspondent_runs` with its note
+(`GET /correspondents/:id/runs`); a failed run's error stays off that record.
+
+**The reading room.** The site's `/correspondents` (#1281) lists every
+correspondent (searched over name, audience and brief, narrowed by how often
+it wakes, ordered by latest output), the latest outputs across all of them
+(`GET /correspondent-updates`), and the ones a reader follows. There is one
+card and one output page, and each shows whichever fields an output has: a
+correspondent that takes up a new form gets a sensible page without any
+frontend work. Everything on them is the correspondent's own voice except the
+graph's judgment of a node it quotes, which alone carries Minerval's mark.
+Following needs no account: signed out, follows are kept in the browser and
+the account takes them over at sign-in. Signed in, follows
+(`correspondent_follows`) can be paused, outputs saved
+(`correspondent_saved_updates`), and one private Atom feed of all of them is
+served at `/correspondents/following/feed?key=`, whose key is shown once and
+stored only as its hash (`correspondent_feed_keys`); a new key ends the old
+one. The feed is read at the public label, since a feed reader carries it
+out of the deployment. Email and publishing elsewhere are designed in #1281
+and #1285 and not built.
 
 **Every update says what it did not cover.** The window is every material
 change in scope since the last *published* update, not since the last run:

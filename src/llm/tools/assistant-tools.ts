@@ -338,6 +338,13 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
   put_back_public_request: "Undoes pass_on_public_request; free, and it says nothing outside.",
   query_sql: "A read; priced by database time past a free daily allowance, which its description states.",
   poll_events: "A read: events after a cursor the caller keeps. Free, and nothing is held for the caller.",
+  follow_correspondent:
+    "Private to the user and free: it changes what their Following list shows, spends nothing and publishes nothing, and unfollowing undoes it.",
+  unfollow_correspondent: "As follow_correspondent: private, free, and following again undoes it.",
+  save_correspondent_update: "Private to the user and free: a bookmark on an output, undone by unsave_correspondent_update.",
+  unsave_correspondent_update: "As save_correspondent_update: private, free, and saving again undoes it.",
+  reset_following_feed_address:
+    "Private to the user and free: a new address for their own feed of what they follow. It sends nothing anywhere; the old address stops working and the new one is shown to the user.",
   match_claim: "A private analysis, metered and charged as its description states; it writes nothing to the graph.",
   extract_claims: "As match_claim: private, metered, and it writes nothing to the graph.",
   assess_text: "As match_claim: private, metered, and it writes nothing to the graph.",

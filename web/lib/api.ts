@@ -1021,3 +1021,74 @@ export interface PublisherRecord {
   record_note?: string;
   note: string;
 }
+
+// --- correspondents (#1281) ----------------------------------------------------
+
+import type {
+  Correspondent,
+  CorrespondentRun,
+  ListedOutput,
+  Output,
+} from "./correspondents";
+
+export async function fetchCorrespondentDirectory(opts: {
+  q?: string;
+  tagId?: string;
+  cadence?: string;
+  sort?: "recent" | "newest";
+  includeRetired?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<{ correspondents: Correspondent[]; total: number }> {
+  const p = new URLSearchParams();
+  if (opts.q) p.set("q", opts.q);
+  if (opts.tagId) p.set("tag_id", opts.tagId);
+  if (opts.cadence) p.set("cadence", opts.cadence);
+  if (opts.sort) p.set("sort", opts.sort);
+  if (opts.includeRetired) p.set("include_retired", "true");
+  p.set("limit", String(opts.limit ?? 25));
+  if (opts.offset) p.set("offset", String(opts.offset));
+  return apiGet(`/correspondents?${p}`);
+}
+
+export async function fetchCorrespondent(id: string): Promise<Correspondent | null> {
+  try {
+    return (await apiGet<{ correspondent: Correspondent }>(`/correspondents/${pathSegment(id)}`)).correspondent;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+/** Outputs newest first: across every correspondent, or those given. */
+export async function fetchLatestOutputs(opts: {
+  correspondentIds?: string[];
+  before?: string;
+  limit?: number;
+}): Promise<{ updates: ListedOutput[]; next: string | null }> {
+  const p = new URLSearchParams();
+  if (opts.correspondentIds?.length) p.set("correspondent_ids", opts.correspondentIds.join(","));
+  if (opts.before) p.set("before", opts.before);
+  p.set("limit", String(opts.limit ?? 20));
+  return apiGet(`/correspondent-updates?${p}`);
+}
+
+export async function fetchOutput(correspondentId: string, updateId: string): Promise<Output | null> {
+  try {
+    return (
+      await apiGet<{ update: Output }>(
+        `/correspondents/${pathSegment(correspondentId)}/updates/${pathSegment(updateId)}`
+      )
+    ).update;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export async function fetchCorrespondentRuns(
+  id: string,
+  opts: { limit?: number; offset?: number } = {}
+): Promise<{ runs: CorrespondentRun[]; total: number }> {
+  return apiGet(`/correspondents/${pathSegment(id)}/runs?limit=${opts.limit ?? 50}&offset=${opts.offset ?? 0}`);
+}

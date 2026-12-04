@@ -96,7 +96,7 @@ describe("an upsert onto a labelled table", () => {
   const tables = labelledTables();
 
   it("writes its words only into a row at its writer's own label, or is listed here with why it writes none", () => {
-    expect(tables.sql.size).toBe(147);
+    expect(tables.sql.size).toBe(150);
     const unheld = new Set<string>();
     let held = 0;
     for (const path of sourceFiles(join(repo, "src"))) {
@@ -109,8 +109,9 @@ describe("an upsert onto a labelled table", () => {
     // The quantity's definition (three writers), a claim's cut of a
     // quantity, the three question edges, the five rows of a node's source
     // map, a page's shared analysis, a list's specification and entries,
-    // and a safety case's specification and the edges to what it draws on.
-    expect(held).toBe(17);
+    // and a safety case's specification and the edges to what it draws on, and
+    // a follow of a Correspondent.
+    expect(held).toBe(18);
   });
 
   it("never takes a row's label from the incoming row: a ledger row reopened takes the new work's text and target, and keeps its label", () => {

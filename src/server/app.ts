@@ -50,7 +50,7 @@ import { monitorRoutes } from "../routes/monitors.js";
 import { changeRoutes } from "../routes/changes.js";
 import { eventRoutes } from "../routes/events.js";
 import { sqlRoutes } from "../routes/sql.js";
-import { correspondentRoutes } from "../routes/correspondents.js";
+import { correspondentRoutes, correspondentUpdateRoutes } from "../routes/correspondents.js";
 import { consistencyRoutes } from "../routes/consistency.js";
 import { grantRoutes } from "../routes/grants.js";
 import { grantConversationRoutes } from "../routes/grant-conversations.js";
@@ -162,6 +162,7 @@ export async function buildApp() {
   await app.register(eventRoutes, { prefix: "/events" });
   await app.register(sqlRoutes, { prefix: "/sql" });
   await app.register(correspondentRoutes, { prefix: "/correspondents" });
+  await app.register(correspondentUpdateRoutes, { prefix: "/correspondent-updates" });
   // The Consistency Checker's record (#330): sweeps, flags, precision.
   await app.register(consistencyRoutes, { prefix: "/consistency" });
   await app.register(grantRoutes, { prefix: "/grants" });

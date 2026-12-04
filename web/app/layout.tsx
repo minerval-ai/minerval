@@ -81,6 +81,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/findings">findings</Link>
               {/* open problems the graph wants worked on: to take up, fund or answer */}
               <Link href="/requests">requests</Link>
+              {/* agents that write from the graph for an audience, each in its own voice (#1281) */}
+              <Link href="/correspondents">correspondents</Link>
               {/* what people and organisations have told the graph they hold,
                   beside what the graph assesses (constitution §II.7) */}
               <Link href="/stated-views">stated views</Link>

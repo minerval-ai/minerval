@@ -50,6 +50,8 @@ export type CorrespondentStatus = (typeof CORRESPONDENT_STATUSES)[number];
 /** Bounds the brief cannot enforce; every write clamps to these. */
 export const CORRESPONDENT_BOUNDS = {
   titleChars: { min: 3, max: 200 },
+  /** A short name for the reading room; empty clears it. */
+  nameChars: { max: 60 },
   briefChars: { min: 40, max: 20_000 },
   audienceChars: { min: 3, max: 1_000 },
   /** 0 = event-only; at most monthly. */
@@ -60,6 +62,7 @@ export const CORRESPONDENT_BOUNDS = {
   workspaceChars: 50_000,
   noteChars: 2_000,
   updateTitleChars: 200,
+  updateSummaryChars: 300,
   updateBodyChars: 30_000,
   updateItems: 100,
   itemReasonChars: 2_000,
@@ -76,6 +79,7 @@ export interface CorrespondentRow {
   id: string;
   grant_id: string;
   title: string;
+  name: string | null;
   brief: string;
   audience: string;
   scope_claim_ids: string[];
@@ -92,6 +96,7 @@ export interface CorrespondentRow {
   next_due_at: Date;
   runs: number;
   updates: number;
+  last_update_at: Date | null;
   created_by: string | null;
   created_at: Date;
   updated_at: Date;
@@ -103,10 +108,10 @@ export interface CorrespondentRow {
  * brief or a route's reply. Every read of a whole correspondent uses these.
  */
 export const CORRESPONDENT_COLUMNS = [
-  "id", "grant_id", "title", "brief", "audience", "scope_claim_ids", "scope_tag_ids",
+  "id", "grant_id", "title", "name", "brief", "audience", "scope_claim_ids", "scope_tag_ids",
   "status", "heartbeat_hours", "triggers", "min_wake_hours", "model", "changes_cursor",
   "workspace", "last_note", "last_run_at", "next_due_at", "runs", "updates",
-  "created_by", "created_at", "updated_at",
+  "last_update_at", "created_by", "created_at", "updated_at",
 ] as const;
 
 const SELECT = `
@@ -124,6 +129,12 @@ function clampInt(v: unknown, min: number, max: number, dflt: number): number {
   const n = Number(v);
   if (v === undefined || v === null || !Number.isFinite(n)) return dflt;
   return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+/** A short name, trimmed and cut to its bound; empty or absent is none. */
+function shortName(raw: unknown): string | null {
+  const n = typeof raw === "string" ? raw.trim() : "";
+  return n ? n.slice(0, CORRESPONDENT_BOUNDS.nameChars.max) : null;
 }
 
 function normalizeTriggers(raw: unknown): CorrespondentTriggerKind[] | string {
@@ -182,6 +193,7 @@ export function cursorAt(at: Date): string {
 export async function createCorrespondent(input: {
   grantId: string;
   title: string;
+  name?: string | null;
   brief: string;
   audience: string;
   scopeClaimIds?: unknown;
@@ -237,8 +249,8 @@ export async function createCorrespondent(input: {
   const [row] = await rawQuery<{ id: string }>(
     `INSERT INTO correspondents
        (grant_id, title, brief, audience, scope_claim_ids, scope_tag_ids,
-        heartbeat_hours, min_wake_hours, triggers, model, changes_cursor, created_by, sensitivity_label)
-     VALUES ($1, $2, $3, $4, $5::uuid[], $6::uuid[], $7, $8, $9::jsonb, $10, $11, $12, $13)
+        heartbeat_hours, min_wake_hours, triggers, model, changes_cursor, created_by, sensitivity_label, name)
+     VALUES ($1, $2, $3, $4, $5::uuid[], $6::uuid[], $7, $8, $9::jsonb, $10, $11, $12, $13, $14)
      RETURNING id`,
     [
       input.grantId,
@@ -254,6 +266,7 @@ export async function createCorrespondent(input: {
       cursorAt(new Date()),
       input.createdBy,
       currentLabel(),
+      shortName(input.name),
     ]
   );
   return {
@@ -268,6 +281,7 @@ export async function updateCorrespondent(input: {
   grantId: string;
   correspondentId: string;
   title?: string;
+  name?: string | null;
   brief?: string;
   audience?: string;
   scopeClaimIds?: unknown;
@@ -295,6 +309,7 @@ export async function updateCorrespondent(input: {
     if (t.length < B.titleChars.min) return { ok: false, code: "TITLE", message: "Title too short" };
     set("title", t.slice(0, B.titleChars.max));
   }
+  if (input.name !== undefined) set("name", shortName(input.name));
   if (input.brief !== undefined) {
     const b = String(input.brief).trim();
     if (b.length < B.briefChars.min) return { ok: false, code: "BRIEF", message: "Brief too short" };
@@ -595,6 +610,8 @@ export async function correspondentWindow(
 export async function recordCorrespondentRun(input: {
   correspondentId: string;
   note: string | null;
+  /** The update the run published, if it published one. */
+  updateId?: string | null;
   /** Where the change cursor moves; null leaves it (a failed run). */
   cursorTo: string | null;
   failed?: boolean;
@@ -616,6 +633,19 @@ export async function recordCorrespondentRun(input: {
       input.note ? input.note.slice(0, CORRESPONDENT_BOUNDS.noteChars) : null,
       input.cursorTo,
       input.failed === true,
+    ]
+  );
+  // The run's line on the correspondent's record ("Every run"), at the
+  // correspondent's label. A failed run's error is the operator's, not its
+  // readers', so its note is left out.
+  await rawQuery(
+    `INSERT INTO correspondent_runs (correspondent_id, update_id, failed, note, sensitivity_label)
+     SELECT id, $2, $3, $4, sensitivity_label FROM correspondents WHERE id = $1`,
+    [
+      input.correspondentId,
+      input.updateId ?? null,
+      input.failed === true,
+      input.failed === true || !input.note ? null : input.note.slice(0, CORRESPONDENT_BOUNDS.noteChars),
     ]
   );
 }
@@ -716,6 +746,37 @@ export interface UpdateItem {
   claim_id: string;
   reason: string;
   change_ids: string[];
+  /** The node's judgment when the update was published (the graph's, not the correspondent's). */
+  then?: ItemJudgment | null;
+}
+
+/** A node's judgment as a reader is shown it: what the graph holds, at a moment. */
+export interface ItemJudgment {
+  kind: string;
+  status: string | null;
+  confidence: number | null;
+  standing: string | null;
+  estimate: Record<string, unknown> | null;
+  assessed_at: string | null;
+}
+
+/** The judgment part of a claim card (claim-card-service.ts). */
+export function judgmentOf(card: {
+  kind: string;
+  assessment_status: string | null;
+  assessment_confidence: number | null;
+  standing: string | null;
+  estimate: Record<string, unknown> | null;
+  assessed_at: string | null;
+}): ItemJudgment {
+  return {
+    kind: card.kind,
+    status: card.assessment_status,
+    confidence: card.assessment_confidence,
+    standing: card.standing,
+    estimate: card.estimate,
+    assessed_at: card.assessed_at,
+  };
 }
 
 export interface NotCovered {
@@ -786,30 +847,41 @@ export async function publishCorrespondentUpdate(input: {
   correspondentId: string;
   grantId: string;
   title: string;
+  summary?: string | null;
   body: string;
   items: UpdateItem[];
   notCovered: NotCovered;
   changesFrom: string;
   changesTo: string;
 }): Promise<{ updateId: string }> {
+  // Each item keeps the node's judgment as it stands now, so a reader who
+  // comes later is shown what the update rested on beside what holds then.
+  const { getClaimCards } = await import("./claim-card-service.js");
+  const cards = input.items.length > 0 ? await getClaimCards(input.items.map((i) => i.claim_id)) : new Map();
+  const items = input.items.map((i) => {
+    const card = cards.get(i.claim_id);
+    return { ...i, then: card ? judgmentOf(card) : null };
+  });
+  const summary = input.summary?.trim() ? input.summary.trim().slice(0, CORRESPONDENT_BOUNDS.updateSummaryChars) : null;
   const [row] = await rawQuery<{ id: string }>(
     `INSERT INTO correspondent_updates
-       (correspondent_id, grant_id, title, body, items, not_covered, changes_from, changes_to, sensitivity_label)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9)
+       (correspondent_id, grant_id, title, body, items, not_covered, changes_from, changes_to, sensitivity_label, summary)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10)
      RETURNING id`,
     [
       input.correspondentId,
       input.grantId,
       input.title.slice(0, CORRESPONDENT_BOUNDS.updateTitleChars),
       input.body.slice(0, CORRESPONDENT_BOUNDS.updateBodyChars),
-      JSON.stringify(input.items),
+      JSON.stringify(items),
       JSON.stringify(input.notCovered),
       input.changesFrom,
       input.changesTo,
       currentLabel(),
+      summary,
     ]
   );
-  await rawQuery(`UPDATE correspondents SET updates = updates + 1, updated_at = now() WHERE id = $1`, [
+  await rawQuery(`UPDATE correspondents SET updates = updates + 1, last_update_at = now(), updated_at = now() WHERE id = $1`, [
     input.correspondentId,
   ]);
   // Outside accounts following this Correspondent by webhook have news
@@ -824,6 +896,7 @@ export interface CorrespondentUpdateRow {
   correspondent_id: string;
   grant_id: string;
   title: string;
+  summary: string | null;
   body: string;
   items: UpdateItem[];
   not_covered: NotCovered;
@@ -831,6 +904,10 @@ export interface CorrespondentUpdateRow {
   changes_to: string | null;
   created_at: Date;
 }
+
+/** The columns an update is read with, named, so its label does not ride along. */
+export const UPDATE_COLUMNS =
+  "id, correspondent_id, grant_id, title, summary, body, items, not_covered, changes_from, changes_to, created_at";
 
 export async function listCorrespondentUpdates(
   correspondentId: string,
@@ -840,8 +917,7 @@ export async function listCorrespondentUpdates(
   const offset = Math.max(0, opts.offset ?? 0);
   const [updates, [count]] = await Promise.all([
     rawQuery<CorrespondentUpdateRow>(
-      `SELECT id, correspondent_id, grant_id, title, body, items, not_covered,
-              changes_from, changes_to, created_at
+      `SELECT ${UPDATE_COLUMNS}
          FROM correspondent_updates WHERE correspondent_id = $1
         ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
       [correspondentId, limit, offset]
@@ -938,6 +1014,8 @@ export interface CorrespondentPublic {
   id: string;
   mandate_id: string;
   title: string;
+  /** A short name for the reading room; null where none was given (show the title). */
+  name: string | null;
   brief: string;
   audience: string;
   scope_claim_ids: string[];
@@ -949,6 +1027,7 @@ export interface CorrespondentPublic {
   model: string | null;
   runs: number;
   updates: number;
+  last_update_at: string | null;
   last_run_at: string | null;
   last_note: string | null;
   feed_path: string;
@@ -962,6 +1041,7 @@ export function correspondentPublic(c: CorrespondentRow): CorrespondentPublic {
     id: c.id,
     mandate_id: c.grant_id,
     title: c.title,
+    name: c.name ?? null,
     brief: c.brief,
     audience: c.audience,
     scope_claim_ids: c.scope_claim_ids ?? [],
@@ -973,6 +1053,7 @@ export function correspondentPublic(c: CorrespondentRow): CorrespondentPublic {
     model: c.model,
     runs: c.runs,
     updates: c.updates,
+    last_update_at: c.last_update_at ? new Date(c.last_update_at).toISOString() : null,
     last_run_at: c.last_run_at ? new Date(c.last_run_at).toISOString() : null,
     last_note: c.last_note,
     feed_path: `/correspondents/${c.id}/feed`,
