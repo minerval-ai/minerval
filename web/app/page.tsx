@@ -10,12 +10,16 @@ import type { ClaimDetail } from "@/lib/types";
 import { topicHref } from "@/components/Topics";
 import { SearchInput } from "@/components/home/SearchInput";
 import { Surfaces } from "@/components/home/Surfaces";
+import { Explainer } from "@/components/home/Explainer";
 import styles from "@/components/home/home.module.css";
 
 // The home page (issue #80): show the graph, don't describe it. Hero + search,
 // the three-surface tabs (live claim map / extension demo / MCP & API), and a
 // closing triptych into the documentation. Explanation lives on the docs pages;
-// the triptych links into /docs (#112). A corpus-counters row was considered
+// the triptych links into /docs (#112). Above the triptych, the public site
+// shows one explainer video (components/home/Explainer.tsx): a real mandate
+// followed start to finish, so it shows the graph at work rather than
+// describing it. A corpus-counters row was considered
 // and cut:
 // too early while the corpus is in flux and there is no stats endpoint to
 // report real figures.
@@ -130,6 +134,9 @@ export default async function Home() {
             </>
           )}
         </p>
+        {/* The explainer is about the public graph's own mandate, so a
+            members-only deployment does not show it. */}
+        {members ? null : <Explainer />}
         <div className={styles.triptych}>
           <Link className={styles.panelLink} href="/docs/constitution">
             <span className="sc">The constitution</span>
