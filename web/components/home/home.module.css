@@ -271,8 +271,31 @@
 }
 .panelLink:hover .go { text-decoration: underline; text-underline-offset: 2px; }
 
+/* ----- the explainer video (components/home/Explainer.tsx) ----- */
+.explainer { margin: 1.6rem 0 2rem; max-width: 52rem; }
+.explainerFrame {
+  position: relative; aspect-ratio: 16 / 9; background: var(--paper-sunk);
+  border: 1px solid var(--rule); border-radius: 4px; overflow: hidden;
+}
+.explainerFrame iframe, .explainerPoster { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.explainerPoster { appearance: none; padding: 0; margin: 0; background: none; cursor: pointer; display: block; }
+.explainerPoster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.explainerPlay {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font-family: var(--sans); font-size: 0.9rem; font-weight: 600; letter-spacing: 0.02em;
+  color: #fff; background: #063f1d; padding: 0.7rem 1.3rem; border-radius: 999px; white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.explainerPoster:hover .explainerPlay, .explainerPoster:focus-visible .explainerPlay { filter: brightness(1.15); }
+.explainerPoster:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.explainerNote {
+  font-family: var(--sans); font-size: 0.8rem; color: var(--muted);
+  margin-top: 0.6rem; max-width: 40rem; line-height: 1.5;
+}
+
 /* ----- responsive ----- */
 @media (max-width: 720px) {
+  .explainerPlay { font-size: 0.78rem; padding: 0.5rem 0.95rem; }
   .pagebody { grid-template-columns: 1fr; }
   .mcards { min-height: 0; }
   .mcard { position: static; display: none; }
