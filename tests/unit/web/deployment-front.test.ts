@@ -55,8 +55,8 @@ describe("the home page's private hero", () => {
     expect(hero.length).toBeGreaterThan(0);
     expect(hero).not.toMatch(/TERRITORIES|territoryHref|FLAGSHIP_ID|LIVE_FLAGSHIP_ID/);
     expect(hero).not.toMatch(/\bopen repository\b|public constitution/i);
-    // Its search box passes its own placeholder, so none of the rotating
+    // Its ask box passes its own placeholder, so none of the rotating
     // public suggestions is shown.
-    expect(hero).toMatch(/<SearchInput placeholder=/);
+    expect(hero).toMatch(/<AskInput placeholder=/);
   });
 });

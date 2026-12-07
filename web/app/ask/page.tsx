@@ -38,13 +38,15 @@ const LEDE = (
 
 // A new conversation with the Assistant (#646). ?node= opens it from a node's
 // page, which the Assistant is told; ?q= carries a question written on
-// another page's ask box, not yet sent.
+// another page's ask box, not yet sent; with ?send=1 (the home page's box) it
+// is sent as the page opens, where nothing is left for the person to choose.
 export default async function AskPage({
   searchParams,
 }: {
-  searchParams: Promise<{ node?: string; q?: string }>;
+  searchParams: Promise<{ node?: string; q?: string; send?: string }>;
 }) {
-  const { node, q } = await searchParams;
+  const { node, q, send } = await searchParams;
+  const sendOnOpen = send === "1" && !!q?.trim();
   const session = await auth();
 
   let home: AssistantHome | null = null;
@@ -78,7 +80,13 @@ export default async function AskPage({
   }
   // Where signing in returns to: the question written on another page.
   const here = `/ask${
-    node || q ? `?${new URLSearchParams({ ...(q ? { q } : {}), ...(node ? { node } : {}) })}` : ""
+    node || q
+      ? `?${new URLSearchParams({
+          ...(q ? { q } : {}),
+          ...(node ? { node } : {}),
+          ...(sendOnOpen ? { send: "1" } : {}),
+        })}`
+      : ""
   }`;
 
   // A visitor with no account may try the Assistant as a guest
@@ -104,6 +112,7 @@ export default async function AskPage({
           guest={terms}
           {...(node && /^[0-9a-f-]{36}$/i.test(node) ? { nodeId: node } : {})}
           {...(q ? { question: q.slice(0, 2000) } : {})}
+          sendOnOpen={sendOnOpen}
         >
           <div className="ask-welcome">
             <h2>What do you want to know or do?</h2>
@@ -155,6 +164,7 @@ export default async function AskPage({
       owlSource={owlSource}
       {...(node && /^[0-9a-f-]{36}$/i.test(node) ? { nodeId: node } : {})}
       {...(q ? { question: q.slice(0, 2000) } : {})}
+          sendOnOpen={sendOnOpen}
     >
       <div className="ask-welcome">
         <h2>What do you want to know or do?</h2>

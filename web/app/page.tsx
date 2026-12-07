@@ -8,12 +8,12 @@ import { mcpAddress } from "@/lib/mcp-address";
 import { TERRITORIES, territoryHref } from "@/lib/territories";
 import type { ClaimDetail } from "@/lib/types";
 import { topicHref } from "@/components/Topics";
-import { SearchInput } from "@/components/home/SearchInput";
+import { AskInput } from "@/components/home/AskInput";
 import { Surfaces } from "@/components/home/Surfaces";
 import { Explainer } from "@/components/home/Explainer";
 import styles from "@/components/home/home.module.css";
 
-// The home page (issue #80): show the graph, don't describe it. Hero + search,
+// The home page (issue #80): show the graph, don't describe it. Hero + ask box,
 // the three-surface tabs (live claim map / extension demo / MCP & API), and a
 // closing triptych into the documentation. Explanation lives on the docs pages;
 // the triptych links into /docs (#112). Above the triptych, the public site
@@ -74,8 +74,13 @@ export default async function Home() {
           An open map of the world&rsquo;s knowledge and its limits, maintained by AI administrators
           under a public constitution.
         </p>
-        <form className={styles.search} role="search" action="/claims" method="get">
-          <SearchInput />
+        {/* The hero's box asks the Assistant, which says what the graph holds
+            and where it holds nothing; the graph covers a few areas so far, and
+            a search outside them returned only unrelated claims. The question
+            is sent as the Ask page opens (?send=1). */}
+        <form className={styles.search} action="/ask" method="get">
+          <AskInput />
+          <input type="hidden" name="send" value="1" />
         </form>
         {/* coverage caption (#246): the corpus is a few investigations so far, and
             search makes a broader promise than that. Name what's mapped, at the
@@ -91,14 +96,12 @@ export default async function Home() {
               <Link href={territoryHref(t)}>{t.name}</Link>
             </span>
           ))}
-          . The graph grows as claims are ingested; a search outside these areas
-          may miss for now.
+          . The graph grows as claims are ingested.
         </p>
-        {/* the Assistant's door on the home page (#646): a link, so the hero
-            keeps one input */}
         <p className={styles.coverage}>
-          Or <Link href="/ask">ask the Assistant</Link>, which reads the graph for you and can
-          propose, contribute and commission work with your account.
+          The Assistant reads the graph for you, says where it holds nothing yet, and can
+          propose, contribute and commission work with your account. Or{" "}
+          <Link href="/claims">search the claims</Link> yourself.
         </p>
       </div>
       )}
@@ -185,8 +188,9 @@ function DeploymentHero({ front }: { front: DeploymentFront }) {
         A private deployment of Minerval: claims and questions, assessed and maintained by AI
         administrators, read only by its signed-in members, each as far as their labels reach.
       </p>
-      <form className={styles.search} role="search" action="/claims" method="get">
-        <SearchInput placeholder="Search this deployment’s claims and questions" />
+      <form className={styles.search} action="/ask" method="get">
+        <AskInput placeholder="Ask a question of this deployment’s graph" />
+        <input type="hidden" name="send" value="1" />
       </form>
       {/* coverage caption: the deployment's own topics (GET /tags), most-used
           first, counted over what the reader may read. None until it has some. */}
@@ -199,8 +203,7 @@ function DeploymentHero({ front }: { front: DeploymentFront }) {
               <Link href={topicHref(t.slug)}>{t.name}</Link>
             </span>
           ))}
-          . The graph grows as this deployment&rsquo;s material is read; a search outside these
-          topics may miss for now.
+          . The graph grows as this deployment&rsquo;s material is read.
         </p>
       ) : (
         <p className={styles.coverage}>
@@ -211,8 +214,9 @@ function DeploymentHero({ front }: { front: DeploymentFront }) {
         </p>
       )}
       <p className={styles.coverage}>
-        Or <Link href="/ask">ask the Assistant</Link>, which reads this deployment&rsquo;s graph for
-        you and can propose, contribute and commission work with your account.
+        The Assistant reads this deployment&rsquo;s graph for you, says where it holds nothing yet,
+        and can propose, contribute and commission work with your account. Or{" "}
+        <Link href="/claims">search the claims</Link> yourself.
       </p>
     </div>
   );
