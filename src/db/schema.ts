@@ -6136,6 +6136,10 @@ export const contributions = pgTable(
     // What reviewing it cost, metered across every attempt. NULL until a
     // review has run.
     reviewCostMicroUsd: bigint("review_cost_micro_usd", { mode: "number" }),
+    // The Contribution Reviewer's run on it: the latest attempt's, written
+    // when that run opens, so its progress can be followed live
+    // (services/work-progress.ts). No FK, like llm_usage.run_id.
+    reviewRunId: uuid("review_run_id"),
     submittedAt: timestamp("submitted_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

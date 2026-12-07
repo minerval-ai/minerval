@@ -43,7 +43,8 @@ import {
   ownerCoversRun,
   returnsSourceText,
 } from "../llm/run-visibility.js";
-import { withheldRunSourceText, type WithheldSourceText } from "../raw-sources.js";
+import { rawSourceLabelsOf, withheldRunSourceText, type WithheldSourceText } from "../raw-sources.js";
+import { membersOnly, standingOf, type Standing } from "../permissions.js";
 import { labelsReadableFrom } from "./permission-service.js";
 import { chainChecker, RUN_LOG_FORMAT, type ChainedStep, type ChainProblem } from "./run-log.js";
 import type { SetupRecord } from "./setup-split.js";
@@ -427,6 +428,95 @@ export async function listRunSteps(
       return { steps: out, next_after: rows.length === limit ? cursor : null };
     }
   }
+}
+
+/**
+ * Who is reading a run, for a read that shows one without being a /runs
+ * route (a contribution's progress, on REST and MCP): never with a service caller's reach
+ * to private runs, which the web tier holds for everyone.
+ */
+export function runReaderOf(auth: { userId?: string | null; standing?: Standing } | null | undefined): RunReader {
+  return {
+    isService: false,
+    memberReads: membersOnly() ? standingOf(auth).clearance : null,
+    accountId: auth?.userId ?? null,
+    rawSourceLabels: rawSourceLabelsOf(auth),
+  };
+}
+
+/** What a run has been doing, as a person following it reads it. */
+export interface RunActivity {
+  id: string;
+  agent: string;
+  started_at: string;
+  finished_at: string | null;
+  /** 'ok' | 'error'; null while the run is open. */
+  outcome: string | null;
+  /** The run is not one this reader may read: only that it exists and its times. */
+  withheld: boolean;
+  /** The latest model turns, oldest first: what the agent said and the tools it called. */
+  turns: Array<{
+    seq: number;
+    at: string;
+    said: string | null;
+    calls: Array<{ tool: string; about: string | null }>;
+  }>;
+}
+
+/** The input fields that say what a call is about, most telling first. */
+const ABOUT_FIELDS = ["query", "url", "q", "decision", "claim_id", "node_id", "source_id", "skill", "name", "text", "statement"];
+
+function callAbout(input: unknown): string | null {
+  if (!input || typeof input !== "object") return null;
+  const fields = input as Record<string, unknown>;
+  for (const key of ABOUT_FIELDS) {
+    const v = fields[key];
+    if (typeof v === "string" && v.trim()) return preview(v, 100);
+  }
+  return null;
+}
+
+/**
+ * A run's latest model turns, for following it live (the Assistant's card
+ * for a contribution, services/work-progress.ts). Read under the
+ * same rule as the rest of the log: a run this reader may not read answers
+ * with its times and nothing of what it did. A model turn holds the model's
+ * own words and calls, never a source's text, so nothing in it is withheld
+ * for source text. Null when no run has this id.
+ */
+export async function getRunActivity(runId: string, opts: { limit?: number } & RunReader = {}): Promise<RunActivity | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(runId)) return null;
+  const run = await loadRun(runId);
+  if (!run) return null;
+  const head = {
+    id: run.id,
+    agent: run.agent,
+    started_at: new Date(run.started_at).toISOString(),
+    finished_at: run.finished_at ? new Date(run.finished_at).toISOString() : null,
+    outcome: run.outcome,
+  };
+  if (!servable(run, opts)) return { ...head, withheld: true, turns: [] };
+  const limit = Math.min(Math.max(opts.limit ?? 8, 1), 50);
+  const rows = await rawQuery<{ seq: number; content: unknown; created_at: Date }>(
+    `SELECT seq, content, created_at FROM agent_steps
+      WHERE run_id = $1 AND kind = 'assistant'
+      ORDER BY seq DESC LIMIT $2`,
+    [run.id, limit]
+  );
+  const turns = rows.reverse().map((r) => {
+    const c = (r.content ?? {}) as Record<string, unknown>;
+    const blocks = Array.isArray(c.content) ? (c.content as Array<Record<string, unknown>>) : [];
+    const said = preview(blocks.filter((b) => b.type === "text").map((b) => String(b.text ?? "")).join(" "), 400);
+    return {
+      seq: r.seq,
+      at: new Date(r.created_at).toISOString(),
+      said: said || null,
+      calls: blocks
+        .filter((b) => b.type === "tool_use" || b.type === "server_tool_use")
+        .map((b) => ({ tool: String(b.name), about: callAbout(b.input) })),
+    };
+  });
+  return { ...head, withheld: false, turns };
 }
 
 /** One step in full. Null when the run or the step does not exist. */

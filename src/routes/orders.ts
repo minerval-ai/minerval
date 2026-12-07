@@ -8,6 +8,8 @@
  *
  * Order CREATION is claim-scoped: POST /claims/:claim_id/order (claims.ts).
  */
+import { getOrderProgress } from "../services/work-progress.js";
+import { runReaderOf } from "../services/run-view-service.js";
 import type { FastifyInstance } from "fastify";
 import {
   listOrders,
@@ -56,13 +58,25 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  app.get<{ Params: { id: string } }>("/:id", {
+  app.get<{ Params: { id: string }; Querystring: { progress?: boolean } }>("/:id", {
     schema: {
       tags: ["orders"],
       summary: "Get one of the authenticated user's orders",
       params: {
         type: "object",
         properties: { id: { type: "string", format: "uuid" } },
+      },
+      querystring: {
+        type: "object",
+        properties: {
+          progress: {
+            type: "boolean",
+            default: false,
+            description:
+              "Also return progress: the card of the node as it reads now and what the Steward's run for the " +
+              "order is doing or did. For following the pass live; read it again for each update.",
+          },
+        },
       },
     },
     preHandler: [app.authenticate, app.requireUser],
@@ -83,7 +97,10 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
           .code(404)
           .send({ error: "Order not found", code: "NOT_FOUND" });
       }
-      return reply.send({ order: (await serializeOrders([order]))[0] });
+      const progress = request.query.progress
+        ? await getOrderProgress(order, runReaderOf(request.auth))
+        : null;
+      return reply.send({ order: (await serializeOrders([order]))[0], ...(progress ? { progress } : {}) });
     },
   });
 

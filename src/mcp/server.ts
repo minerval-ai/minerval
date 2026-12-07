@@ -22,6 +22,8 @@
  *     from the route and dispatched into it in-process (route-tools.ts),
  *     so MCP keeps parity with the REST API.
  */
+import { getContributionProgress } from "../services/work-progress.js";
+import { runReaderOf } from "../services/run-view-service.js";
 import { z } from "zod";
 import { publicContributionRefusal } from "../services/mirrored-node-service.js";
 import { mergedAliasRefusal, resolveClaimId } from "../services/claim-alias-service.js";
@@ -1356,12 +1358,16 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         "carries became_claim_id and page_url, the node it became. A " +
         "state_view carries stated_view: the view as stated, the instance it " +
         "became once admitted, and what the node's Steward answered to its " +
-        "reasons. Lost the " +
+        "reasons. With progress: true it also returns progress: the stage " +
+        "it has reached, what the Contribution Reviewer's run is doing or " +
+        "did, the card of the node it is about or became, and the first " +
+        "assessment its charge paid for with what the Steward's run is " +
+        "doing. Lost the " +
         "id? list_contributions with mine: true lists yours. Free.",
-      inputSchema: { contribution_id: z.guid() },
+      inputSchema: { contribution_id: z.guid(), progress: z.boolean().optional() },
       annotations: { readOnlyHint: true },
     },
-    async ({ contribution_id }) => {
+    async ({ contribution_id, progress: wantsProgress }) => {
       const contribution = await getContributionById(contribution_id);
       if (!contribution) {
         return errorResult("NOT_FOUND", "Contribution not found");
@@ -1371,10 +1377,14 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         contribution.contributionType === STATED_VIEW_CONTRIBUTION_TYPE
           ? await statedViewForContribution(contribution_id)
           : null;
+      const progress = wantsProgress
+        ? await getContributionProgress(contribution, runReaderOf(ctx.auth))
+        : null;
       return jsonResult({
         // The same shape GET /contributions/:id serves (#723).
         contribution: formatContribution(contribution),
         ...(statedView ? { stated_view: statedView } : {}),
+        ...(progress ? { progress } : {}),
         review: review
           ? {
               decision: review.decision,

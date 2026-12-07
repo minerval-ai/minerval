@@ -1,6 +1,7 @@
 import "server-only";
 import { WEB_VERSION, WEB_VERSION_HEADER } from "./version";
 import type { LabelLayers } from "./label-layers";
+import type { OrderProgress } from "./types";
 import type {
   AttemptSummary, BountyStatus, OpenPrizeClaim, PrizeClaimStatus,
 } from "./types";
@@ -524,6 +525,17 @@ export async function listAssessmentOrders(
     actingUser: externalId, ...(await actingAs(as)),
   });
   return r.orders;
+}
+
+/** One of the account's orders with its progress: the node's card and what the Steward's run is doing. */
+export async function getAssessmentOrderProgress(
+  externalId: string,
+  orderId: string,
+  as: ActAs = "switch"
+): Promise<{ order: AssessmentOrderView; progress?: OrderProgress }> {
+  return accountFetch(`/orders/${pathSegment(orderId)}?progress=true`, {
+    actingUser: externalId, ...(await actingAs(as)),
+  });
 }
 
 /** Cancel a pending order (free — pending orders are uncharged). */

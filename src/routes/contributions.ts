@@ -21,6 +21,8 @@ import {
 } from "../services/contribution-service.js";
 import { getClaimById } from "../services/claim-service.js";
 import { enqueueContribution } from "../services/queue-service.js";
+import { getContributionProgress } from "../services/work-progress.js";
+import { runReaderOf } from "../services/run-view-service.js";
 import { gateContributor } from "../server/contributor-gate.js";
 import {
   planPassCharge,
@@ -379,7 +381,7 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // GET /contributions/:id
-  app.get<{ Params: { id: string } }>("/:id", {
+  app.get<{ Params: { id: string }; Querystring: { progress?: boolean } }>("/:id", {
     schema: {
       tags: ["contributions"],
       summary: "Get contribution details",
@@ -387,6 +389,19 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
         type: "object",
         properties: {
           id: { type: "string", format: "uuid" },
+        },
+      },
+      querystring: {
+        type: "object",
+        properties: {
+          progress: {
+            type: "boolean",
+            default: false,
+            description:
+              "Also return progress: the stage it has reached, what the Contribution Reviewer's run is doing or did, " +
+              "the card of the node it is about or became, and the first assessment its charge paid for with what " +
+              "the Steward's run is doing. For following a contribution live; read it again for each update.",
+          },
         },
       },
       response: {
@@ -400,6 +415,7 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
             contribution: { type: "object", additionalProperties: true },
             review: { type: "object", nullable: true, additionalProperties: true },
             stated_view: { type: "object", additionalProperties: true },
+            progress: { type: "object", additionalProperties: true },
           },
         },
         404: {
@@ -416,6 +432,11 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
         },
       },
     },
+    // Reads stay open; credentials are read when presented, so progress
+    // reads a run the way the reader may (routes/runs.ts).
+    preHandler: optionalAuthHook(async (request: FastifyRequest, reply: FastifyReply) => {
+      if (presentsCredentials(request)) await app.authenticate(request, reply);
+    }),
     handler: async (request, reply) => {
       const contribution = await getContributionById(request.params.id);
       if (!contribution) {
@@ -437,8 +458,13 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
         ? await (await import("../services/publisher-record-service.js")).answerToContribution(contribution.id)
         : null;
 
+      const progress = request.query.progress
+        ? await getContributionProgress(contribution, runReaderOf(request.auth))
+        : null;
+
       return reply.send({
         contribution: { ...formatContribution(contribution), ...(through ? { through_published_page: through } : {}) },
+        ...(progress ? { progress } : {}),
         ...(statedView ? { stated_view: statedView } : {}),
         review: review
           ? {
