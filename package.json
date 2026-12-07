@@ -83,6 +83,7 @@
     "fast-xml-parser": "^5.12.1",
     "fastify": "^5.12.8",
     "libpg-query": "16.7.3",
+    "marked": "^18.4.0",
     "openai": "^7.65.0",
     "pg": "^8.13.0",
     "pino": "^10.4.0",
