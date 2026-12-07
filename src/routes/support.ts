@@ -24,6 +24,12 @@
  *   POST /support/accounts/:account_id/hold, POST /support/accounts/:account_id/hold/lift
  *   GET  /support/help-requests, GET /support/help-requests/:id
  *   GET  /support/help-requests/:id/shared        the conversation a person shared
+ *   POST /support/help-requests/:id/hand-over     pass a request to a person on the team
+ *
+ * Everything a supporter does at the desk is a route here, and so an MCP
+ * tool: an agent holding a supporter's credential can work the queue
+ * (docs/support.md, "Agents at the desk"). What it makes is recorded as
+ * made through that credential, and the person is told.
  *
  * The operator key:
  *   GET    /operator/supporters, POST /operator/supporters,
@@ -42,6 +48,7 @@
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { requirePermission } from "../server/require-permission.js";
+import { howRequestActs, type RequestAuth } from "../server/plugins/auth.js";
 import { isSupporter } from "../services/supporter-grants.js";
 import {
   grantSupportByOperator,
@@ -60,6 +67,7 @@ import {
   findAccounts,
   fulfilPurchase,
   getAccountOverview,
+  madeThroughOf,
   releaseJob,
   releaseOrder,
   revokeAccountApiKey,
@@ -76,6 +84,8 @@ import {
   addHelpMessage,
   closeHelpRequest,
   getHelpRequest,
+  handOverHelpRequest,
+  HANDOVER_NOTE_MAX_CHARS,
   listHelpRequests,
   listMyHelpRequests,
   openHelpRequest,
@@ -129,6 +139,8 @@ function statusOf(code: string): number {
     case "CLOSED":
     case "TOO_MANY_OPEN":
       return 409;
+    case "NOTE_REQUIRED":
+      return 400;
     case "NOT_PAID":
       return 402;
     case "PAYMENTS_OFF":
@@ -138,6 +150,17 @@ function statusOf(code: string): number {
   }
 }
 
+/** The caller's ceilings and what is left of them: what GET /support/ceilings answers, and every act with it. */
+async function ceilingsOf(userId: string) {
+  const c = await supporterCeilings(userId);
+  return {
+    act_max_owls: c.act_max_owls,
+    day_max_owls: c.day_max_owls,
+    returned_last_24h_owls: c.returned_last_24h_owls,
+    left_today_owls: c.left_today_owls,
+  };
+}
+
 function sendFailure(reply: FastifyReply, failure: { code: string; message: string }) {
   return reply.code(statusOf(failure.code)).send({ error: failure.message, code: failure.code });
 }
@@ -145,7 +168,26 @@ function sendFailure(reply: FastifyReply, failure: { code: string; message: stri
 export async function supportRoutes(app: FastifyInstance): Promise<void> {
   const supporter = [app.authenticate, app.requireUser, requirePermission("support")];
   const signedIn = [app.authenticate, app.requireUser];
-  const actor = (userId: string): SupportActor => ({ kind: "supporter", id: userId });
+  /** How the caller acts: at the desk, or an agent holding their credential (docs/support.md, "Agents at the desk"). */
+  const through = (auth: RequestAuth | null | undefined) => madeThroughOf(auth ? howRequestActs(auth) : "page");
+  const actor = (request: { auth?: RequestAuth | null }): SupportActor => ({
+    kind: "supporter",
+    id: request.auth!.userId!,
+    through: through(request.auth),
+  });
+  /**
+   * An act's answer carries the caller's ceilings as they stand after it, so
+   * an agent knows what is left without asking (CLAUDE.md, "Constraints on
+   * agents").
+   */
+  const sendAct = async (
+    reply: FastifyReply,
+    request: { auth?: RequestAuth | null },
+    result: { ok: true; value: unknown } | { ok: false; code: string; message: string }
+  ) => {
+    if (!result.ok) return sendFailure(reply, result);
+    return reply.code(201).send({ act: result.value, ceilings: await ceilingsOf(request.auth!.userId!) });
+  };
 
   // ---- finding and reading an account ----
 
@@ -262,15 +304,7 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
       summary: "The most owls the caller may return in one correction and in 24 hours, and what is left (supporters)",
     },
     preHandler: supporter,
-    handler: async (request, reply) => {
-      const c = await supporterCeilings(request.auth!.userId!);
-      return reply.send({
-        act_max_owls: c.act_max_owls,
-        day_max_owls: c.day_max_owls,
-        returned_last_24h_owls: c.returned_last_24h_owls,
-        left_today_owls: c.left_today_owls,
-      });
-    },
+    handler: async (request, reply) => reply.send(await ceilingsOf(request.auth!.userId!)),
   });
 
   // ---- acts ----
@@ -301,14 +335,13 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
       handler: async (request, reply) => {
         const result = await correctBalance({
           accountId: request.params.account_id,
-          actor: actor(request.auth!.userId!),
+          actor: actor(request),
           entryId: request.body.entry_id,
           owls: request.body.owls,
           reason: request.body.reason,
           helpRequestId: request.body.help_request_id ?? null,
         });
-        if (!result.ok) return sendFailure(reply, result);
-        return reply.code(201).send({ act: result.value });
+        return sendAct(reply, request, result);
       },
     }
   );
@@ -333,13 +366,12 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
       handler: async (request, reply) => {
         const result = await releaseJob({
           accountId: request.params.account_id,
-          actor: actor(request.auth!.userId!),
+          actor: actor(request),
           jobId: request.params.job_id,
           reason: request.body.reason,
           helpRequestId: request.body.help_request_id ?? null,
         });
-        if (!result.ok) return sendFailure(reply, result);
-        return reply.code(201).send({ act: result.value });
+        return sendAct(reply, request, result);
       },
     }
   );
@@ -361,13 +393,12 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
       handler: async (request, reply) => {
         const result = await releaseOrder({
           accountId: request.params.account_id,
-          actor: actor(request.auth!.userId!),
+          actor: actor(request),
           orderId: request.params.order_id,
           reason: request.body.reason,
           helpRequestId: request.body.help_request_id ?? null,
         });
-        if (!result.ok) return sendFailure(reply, result);
-        return reply.code(201).send({ act: result.value });
+        return sendAct(reply, request, result);
       },
     }
   );
@@ -392,13 +423,12 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
       handler: async (request, reply) => {
         const result = await fulfilPurchase({
           accountId: request.params.account_id,
-          actor: actor(request.auth!.userId!),
+          actor: actor(request),
           sessionId: request.params.session_id,
           reason: request.body.reason,
           helpRequestId: request.body.help_request_id ?? null,
         });
-        if (!result.ok) return sendFailure(reply, result);
-        return reply.code(201).send({ act: result.value });
+        return sendAct(reply, request, result);
       },
     }
   );
@@ -420,13 +450,12 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
       handler: async (request, reply) => {
         const result = await revokeAccountApiKey({
           accountId: request.params.account_id,
-          actor: actor(request.auth!.userId!),
+          actor: actor(request),
           keyId: request.params.key_id,
           reason: request.body.reason,
           helpRequestId: request.body.help_request_id ?? null,
         });
-        if (!result.ok) return sendFailure(reply, result);
-        return reply.code(201).send({ act: result.value });
+        return sendAct(reply, request, result);
       },
     }
   );
@@ -448,30 +477,28 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
       handler: async (request, reply) => {
         const result = await revokeAccountOAuthGrant({
           accountId: request.params.account_id,
-          actor: actor(request.auth!.userId!),
+          actor: actor(request),
           grantId: request.params.grant_id,
           reason: request.body.reason,
           helpRequestId: request.body.help_request_id ?? null,
         });
-        if (!result.ok) return sendFailure(reply, result);
-        return reply.code(201).send({ act: result.value });
+        return sendAct(reply, request, result);
       },
     }
   );
 
   const holdRoute = (hold: boolean) => async (
-    request: { params: { account_id: string }; body: { reason: string; help_request_id?: string }; auth?: { userId?: string | null } | null },
+    request: { params: { account_id: string }; body: { reason: string; help_request_id?: string }; auth?: RequestAuth | null },
     reply: FastifyReply
   ) => {
     const result = await setSpendingHold({
       accountId: request.params.account_id,
-      actor: actor(request.auth!.userId!),
+      actor: actor(request),
       hold,
       reason: request.body.reason,
       helpRequestId: request.body.help_request_id ?? null,
     });
-    if (!result.ok) return sendFailure(reply, result);
-    return reply.code(201).send({ act: result.value });
+    return sendAct(reply, request, result);
   };
 
   app.post<{ Params: { account_id: string }; Body: { reason: string; help_request_id?: string } }>(
@@ -507,16 +534,36 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
 
   // ---- the supporters' queue ----
 
-  app.get<{ Querystring: { status?: "open" | "closed"; account_id?: string; limit?: number } }>("/support/help-requests", {
+  app.get<{
+    Querystring: {
+      status?: "open" | "closed";
+      account_id?: string;
+      limit?: number;
+      waiting_on?: "support" | "person";
+      handed_over?: boolean;
+    };
+  }>("/support/help-requests", {
     schema: {
       tags: ["support"],
       summary: "Requests for help: open ones oldest first, closed ones newest first, or one account's (supporters)",
+      description:
+        "An agent working the queue asks for waiting_on=support&handed_over=false: the open requests whose person " +
+        "wrote last and that nobody has passed to a person on the team. Open each with GET /help-requests/:id.",
       querystring: {
         type: "object",
         properties: {
           status: { type: "string", enum: ["open", "closed"], default: "open" },
           account_id: UUID,
           limit: { type: "integer", minimum: 1, maximum: 500, default: 100 },
+          waiting_on: {
+            type: "string",
+            enum: ["support", "person"],
+            description: "Open requests only: whose turn it is. \"support\" when the person wrote last.",
+          },
+          handed_over: {
+            type: "boolean",
+            description: "Open requests only: true for those passed to a person on the team, false for the rest.",
+          },
         },
       },
     },
@@ -527,6 +574,8 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
           status: request.query.status,
           accountId: request.query.account_id,
           limit: request.query.limit,
+          waitingOn: request.query.waiting_on,
+          handedOver: request.query.handed_over,
         }),
       }),
   });
@@ -542,9 +591,41 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
     },
     preHandler: supporter,
     handler: async (request, reply) => {
-      const result = await readSharedContent({ requestId: request.params.id, supporterId: request.auth!.userId! });
+      const result = await readSharedContent({
+        requestId: request.params.id,
+        supporterId: request.auth!.userId!,
+        madeThrough: through(request.auth),
+      });
       if (!result.ok) return sendFailure(reply, result);
       return reply.send({ shared: result.value });
+    },
+  });
+
+  app.post<{ Params: { id: string }; Body: { note: string } }>("/support/help-requests/:id/hand-over", {
+    schema: {
+      tags: ["support"],
+      summary: "Pass an open request for help to a person on the support team, with a note saying why (supporters)",
+      description:
+        "For an agent working the queue: hand over what you cannot or should not settle (a correction above your " +
+        "ceilings, a judgment you are unsure of, a person who asks for a human). The note is for supporters and is not " +
+        "shown to the person: tell them in a reply that a person will pick it up. It leaves the queue an agent reads " +
+        "(handed_over=false) until a supporter answers at the desk.",
+      params: { type: "object", required: ["id"], properties: { id: UUID } },
+      body: {
+        type: "object",
+        required: ["note"],
+        properties: { note: { type: "string", minLength: 1, maxLength: HANDOVER_NOTE_MAX_CHARS } },
+      },
+    },
+    preHandler: supporter,
+    handler: async (request, reply) => {
+      const result = await handOverHelpRequest({
+        requestId: request.params.id,
+        by: request.auth!.userId!,
+        note: request.body.note,
+      });
+      if (!result.ok) return sendFailure(reply, result);
+      return reply.send({ help_request: result.value });
     },
   });
 
@@ -663,6 +744,7 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
         subjectKind: request.body.subject_kind ?? null,
         subjectId: request.body.subject_id ?? null,
         shareContent: request.body.share_content ?? false,
+        madeThrough: through(request.auth),
       });
       if (!result.ok) return sendFailure(reply, result);
       return reply.code(201).send({ help_request: result.value });
@@ -719,6 +801,7 @@ export async function supportRoutes(app: FastifyInstance): Promise<void> {
         authorId: request.auth!.userId!,
         asSupport: found.asSupport,
         body: request.body.body,
+        madeThrough: through(request.auth),
       });
       if (!result.ok) return sendFailure(reply, result);
       return reply.code(201).send({ help_request: result.value });

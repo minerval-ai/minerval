@@ -333,6 +333,8 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
     "Free, and it moves nothing: a message to the deployment's supporters from the user's account. Letting a supporter read a conversation is a box the user ticks, which the tool's description says to set only with their agreement.",
   add_to_help_request: "As ask_for_help: a message in a thread the user or a supporter already opened. Free, and it moves nothing.",
   close_help_request: "Closes a request for help; it moves nothing, and the user can open another.",
+  support_hand_over_request:
+    "Passes a request for help to a person on the support team, with a note for them; it moves nothing and acts on no account.",
   start_grant_conversation:
     "Free and private to the user; nothing runs or is charged until a drafted mandate is funded, which is held.",
   send_grant_message: "As start_grant_conversation: free and private, and funding the draft is held.",

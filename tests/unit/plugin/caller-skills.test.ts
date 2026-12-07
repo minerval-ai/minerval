@@ -63,6 +63,7 @@ describe("caller skills", () => {
       "commissioning-research",
       "minerval-constitution",
       "sql",
+      "supporting-accounts",
       "using-minerval",
       "writing-from-the-graph",
     ]);

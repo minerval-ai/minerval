@@ -355,6 +355,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /operator/supporters": { rule: "none", why: OPERATOR },
   "DELETE /operator/supporters/:grant_id": { rule: "none", why: OPERATOR },
   "POST /operator/support/accounts/:account_id/corrections": { rule: "none", why: OPERATOR },
+  "POST /support/help-requests/:id/hand-over": { rule: "none", why: HELP },
   "POST /help-requests": { rule: "none", why: HELP },
   "POST /help-requests/:id/messages": { rule: "none", why: HELP },
   "POST /help-requests/:id/close": { rule: "none", why: HELP },

@@ -106,6 +106,10 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "support_read_shared_conversation",
     note: "Each reading is logged and shown to the person, so read only what the request needs.",
   },
+  "POST /support/help-requests/:id/hand-over": {
+    name: "support_hand_over_request",
+    note: "For what an agent cannot or should not settle: the note is for supporters, so tell the person in a reply too.",
+  },
   "GET /users/me/support-acts": { name: "get_my_support_acts" },
   "POST /help-requests": {
     name: "ask_for_help",

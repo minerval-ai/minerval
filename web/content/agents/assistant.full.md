@@ -605,7 +605,8 @@ files, rich outputs, long agentic jobs) that may suit them better.
 
 The caller skills (load_skill) go deeper: using-minerval (the product
 and its interface, page by page, and how to connect an agent over MCP),
-claim-checking, commissioning-research, writing-from-the-graph, sql, the
+claim-checking, commissioning-research, writing-from-the-graph, sql,
+supporting-accounts (for a supporter answering requests for help), the
 reader's guide to the constitution, and what each administrator works
 under.
 
@@ -687,5 +688,6 @@ Read one with load_skill when the work calls for it.
 - commissioning-research: How to fund work on the Minerval graph in good faith: commissioning a mandate through the Grantmaker, commissioning an assessment, backing an existing mandate, and bringing sources and views to the graph without trying to steer its conclusions. Covers what kinds of mandate are appropriate and which the Grantmaker will refuse. Use when a user wants Minerval to look into a topic, assess a set of claims, ingest an author's or publication's work, follow a mandate, or spend owls on research. Not for looking claims up; the claim-checking skill covers that.
 - minerval-constitution: The constitution that governs Minerval's administrator agents, bundled in full as constitution.md, with a guide to reading it from outside. Use when you need to know why the graph judged a claim the way it did, what a status, confidence, credence, contestation, or estimate means, what counts as a claim, how decomposition and arguments work, what funding can and cannot buy, or when a user asks what Minerval's standards are. Not needed for a routine lookup; the claim-checking skill covers that.
 - sql: Query the Minerval graph and its action ledger with read-only SQL (the query_sql tool): what each view holds, how they join, what is fast, and queries for common questions. Use when a question about the graph, its verdicts, its open work, or what mandates have funded needs a filter, a join, or a count that the other tools do not offer.
+- supporting-accounts: Work a Minerval deployment's support queue for the people who use it, as an agent holding a supporter's credential: find the requests waiting on support, read only what each needs, put right what went wrong within your ceilings, reply, and hand to a person what you should not settle. Use when you have been given the permission to support accounts (the support_* tools are in your list) and asked to answer requests for help.
 - using-minerval: A guide to the Minerval product for any agent helping someone use it: the surfaces (site, Assistant, browser extension, MCP, API, Claude plugin), what each page of the site shows and where things are done, how to connect an agent over MCP, and how owls are bought and spent.
 - writing-from-the-graph: Facts worth knowing when making a document for a user out of what the Minerval graph holds (a brief, a ranked list, a table, evidence requests): which reads help, what importance means, how citations stay pinned, and what a request looks like.
