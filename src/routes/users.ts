@@ -4,7 +4,7 @@
  */
 import type { FastifyInstance } from "fastify";
 import type { Contributor } from "../db/schema.js";
-import { provisionUser, getContributorById } from "../services/contributor-service.js";
+import { provisionSignIn, getContributorById, listSignIns } from "../services/contributor-service.js";
 import { isOrganizationExternalId } from "../services/organization-service.js";
 import {
   getEntitlement,
@@ -76,6 +76,11 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
           external_id: { type: "string", minLength: 1 },
           display_name: { type: "string", minLength: 1 },
           email: { type: "string" },
+          // Whether the provider vouched, at this sign-in, that the address is
+          // the person's. A sign-in reaches an account another provider made
+          // only on an address both have vouched for (docs/accounts.md,
+          // "Signing in more than one way"). Absent is false.
+          email_verified: { type: "boolean" },
           avatar_url: { type: "string" },
           // The group names the identity provider put in this sign-in's
           // claims. A field of a members-only deployment alone, where a
@@ -103,6 +108,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         external_id: string;
         display_name: string;
         email?: string;
+        email_verified?: boolean;
         avatar_url?: string;
         groups?: string[];
         email_domain?: string | null;
@@ -120,12 +126,23 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
           code: "NOT_A_SIGN_IN_IDENTITY",
         });
       }
-      const user = await provisionUser({
+      const signedIn = await provisionSignIn({
         externalId: body.external_id,
         displayName: body.display_name,
         email: body.email ?? null,
+        emailVerified: body.email_verified === true,
         avatarUrl: body.avatar_url ?? null,
+        mayLink: !membersOnly(),
       });
+      if (!signedIn.ok) {
+        return reply.code(409).send({
+          error:
+            "This email address belongs to an account that signs in another way, and this sign-in cannot be joined to it.",
+          code: signedIn.code,
+          providers: signedIn.providers,
+        });
+      }
+      const user = signedIn.user;
       if (membersOnly()) {
         if (body.groups !== undefined) await recordSignInGroups(user.id, body.groups);
         if (body.email_domain !== undefined) await recordSignInEmailDomain(user.id, body.email_domain);
@@ -143,7 +160,11 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
           }
         );
       }
-      return reply.send({ user: serializeUser(user), ...(carried > 0 ? { carried_conversations: carried } : {}) });
+      return reply.send({
+        user: serializeUser(user),
+        ...(signedIn.linked ? { linked: true } : {}),
+        ...(carried > 0 ? { carried_conversations: carried } : {}),
+      });
     },
   });
 
@@ -212,8 +233,15 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       if (!user) {
         return reply.code(404).send({ error: "Account not found" });
       }
+      // The ways this account signs in (docs/accounts.md, "Signing in more
+      // than one way"). A failure here must not hide the account.
+      const signIns = await listSignIns(user).catch((err) => {
+        console.error("[users] sign-ins for /users/me failed:", err instanceof Error ? err.message : err);
+        return null;
+      });
       return reply.send({
         user: serializeUser(user),
+        ...(signIns ? { sign_ins: signIns } : {}),
         entitlement: serializeEntitlement(entitlement),
         packs: serializeOwlPacks(),
         open_prize_claims: openPrizeClaims,

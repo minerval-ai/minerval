@@ -5,7 +5,10 @@
  * use OAuth providers only (GitHub, Google — enabled by env), so we never
  * store credentials. On sign-in we derive a stable external subject
  * "<provider>:<providerAccountId>", provision the account on the API
- * (contributors.externalId), and carry the subject in the JWT session. Every
+ * (contributors.externalId), and carry the account's subject in the JWT
+ * session. Where a second provider is joined to an account another made
+ * (docs/accounts.md, "Signing in more than one way"), the session carries
+ * the account's subject, not this sign-in's. Every
  * dashboard call to the API is made server-side with the service key plus
  * x-acting-user: <externalId>.
  *
@@ -26,7 +29,8 @@ import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import type { Provider } from "next-auth/providers";
-import { provisionUser } from "./lib/account-api";
+import { AccountApiError, provisionUser } from "./lib/account-api";
+import { emailVerifiedAtSignIn } from "./lib/sign-in";
 import { groupsFromClaims, membersOnly, signInValidSeconds, verifiedEmailDomain } from "./lib/members";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -129,43 +133,69 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     process.env.AUTH_SECRET ??
     (isProduction ? undefined : "minerval-dev-secret-not-for-production"),
   callbacks: {
-    async jwt({ token, account, user, profile }) {
-      // First sign-in: derive the stable subject and provision the account
-      // on the API so the acting-user header resolves from the first request.
+    // Every sign-in makes or finds its account on the API before a session
+    // exists. One the API refuses ends here, back on /signin with what to
+    // do, rather than as a session no account answers to.
+    async signIn({ user, account, profile }) {
+      if (!account) return true;
+      const externalId = `${account.provider}:${account.providerAccountId}`;
+      // A visitor who used the Assistant as a guest keeps those
+      // conversations: the API carries them to this account (lib/guest.ts).
+      const { currentGuest, forgetGuest } = await import("./lib/guest");
+      const guestExternalId = await currentGuest();
+      const claims = profile as Record<string, unknown> | undefined;
+      try {
+        const provisioned = await provisionUser({
+          guestExternalId,
+          externalId,
+          displayName: user.name ?? externalId,
+          email: user.email ?? null,
+          // Whether the provider vouched for the address: a sign-in reaches
+          // an account another provider made only on an address both have
+          // vouched for (lib/sign-in.ts).
+          emailVerified: await emailVerifiedAtSignIn({
+            provider: account.provider,
+            email: user.email,
+            claims,
+            accessToken: account.access_token,
+          }),
+          avatarUrl: user.image ?? null,
+          // The identity provider's groups, from this sign-in's claims. Sent
+          // for a single sign-on only, and then always, so that a person
+          // who has left every group is recorded as in none.
+          ...(account.provider === "oidc" ? { groups: groupsFromClaims(claims) } : {}),
+          // The email domain the provider vouched for, or null: a grant to
+          // an email domain is matched against it (lib/members.ts). Sent
+          // on a members-only deployment alone, where such a grant exists.
+          ...(membersOnly() ? { emailDomain: verifiedEmailDomain(account.provider, claims) } : {}),
+        });
+        if (guestExternalId) await forgetGuest();
+        // The account this sign-in reached, which is another provider's
+        // subject where the two are joined. The jwt callback below is
+        // handed this same user.
+        (user as { accountExternalId?: string }).accountExternalId = provisioned.external_id ?? externalId;
+        return true;
+      } catch (err) {
+        if (err instanceof AccountApiError && err.code === "EMAIL_HELD_BY_ANOTHER_SIGN_IN") {
+          const providers = Array.isArray(err.payload?.providers)
+            ? (err.payload.providers as unknown[]).filter((p): p is string => typeof p === "string")
+            : [];
+          return `/signin?error=EmailHeld&with=${encodeURIComponent(providers.join(","))}`;
+        }
+        console.error("[auth] account provisioning failed:", err);
+        return "/signin?error=AccountUnavailable";
+      }
+    },
+    async jwt({ token, account, user }) {
+      // First sign-in: carry the account's subject, which the sign-in
+      // callback above found or made, so the acting-user header resolves
+      // from the first request.
       if (account && user) {
-        const externalId = `${account.provider}:${account.providerAccountId}`;
-        token.externalId = externalId;
+        token.externalId =
+          (user as { accountExternalId?: string }).accountExternalId ??
+          `${account.provider}:${account.providerAccountId}`;
         // When this sign-in happened, for the fixed age below.
         if (membersOnly()) token.signedInAt = Date.now();
-        // A visitor who used the Assistant as a guest keeps those
-        // conversations: the API carries them to this account (lib/guest.ts).
-        const { currentGuest, forgetGuest } = await import("./lib/guest");
-        const guestExternalId = await currentGuest();
-        try {
-          await provisionUser({
-            guestExternalId,
-            externalId,
-            displayName: user.name ?? externalId,
-            email: user.email ?? null,
-            avatarUrl: user.image ?? null,
-            // The identity provider's groups, from this sign-in's claims. Sent
-            // for a single sign-on only, and then always, so that a person
-            // who has left every group is recorded as in none.
-            ...(account.provider === "oidc"
-              ? { groups: groupsFromClaims(profile as Record<string, unknown> | undefined) }
-              : {}),
-            // The email domain the provider vouched for, or null: a grant to
-            // an email domain is matched against it (lib/members.ts). Sent
-            // on a members-only deployment alone, where such a grant exists.
-            ...(membersOnly()
-              ? { emailDomain: verifiedEmailDomain(account.provider, profile as Record<string, unknown> | undefined) }
-              : {}),
-          });
-          if (guestExternalId) await forgetGuest();
-        } catch (err) {
-          // Keep the session; the dashboard surfaces provisioning problems.
-          console.error("[auth] account provisioning failed:", err);
-        }
         return token;
       }
       // A members-only deployment ends a session at a fixed age after the

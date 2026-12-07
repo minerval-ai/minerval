@@ -299,6 +299,8 @@ export async function provisionUser(input: {
   externalId: string;
   displayName: string;
   email?: string | null;
+  // Whether the provider vouched that the address is the person's.
+  emailVerified?: boolean;
   avatarUrl?: string | null;
   // The groups a single sign-on's claims carried: all of them, or absent
   // for a sign-in that names no groups at all.
@@ -317,6 +319,7 @@ export async function provisionUser(input: {
       external_id: input.externalId,
       display_name: input.displayName,
       ...(input.email ? { email: input.email } : {}),
+      ...(input.emailVerified ? { email_verified: true } : {}),
       ...(input.avatarUrl ? { avatar_url: input.avatarUrl } : {}),
       ...(input.groups ? { groups: input.groups } : {}),
       ...(input.emailDomain !== undefined ? { email_domain: input.emailDomain } : {}),
@@ -364,8 +367,20 @@ export async function fetchMyPermissions(externalId: string): Promise<MyPermissi
   return accountFetch<MyPermissions>("/permissions/mine", { actingUser: externalId });
 }
 
+// One way an account signs in (docs/accounts.md, "Signing in more than one
+// way"). last_sign_in_at is null for the account's own sign-in where it has
+// not signed in since sign-ins were kept.
+export interface AccountSignIn {
+  provider: string;
+  email: string | null;
+  email_verified: boolean;
+  linked_at: string;
+  last_sign_in_at: string | null;
+}
+
 export async function fetchAccount(externalId: string): Promise<{
   user: AccountUser;
+  sign_ins?: AccountSignIn[];
   entitlement: Entitlement;
   packs: OwlPack[];
   // The signed-in claimant's prize claims (§8.7), live and settled; empty
@@ -374,6 +389,7 @@ export async function fetchAccount(externalId: string): Promise<{
 }> {
   const r = await accountFetch<{
     user: AccountUser;
+    sign_ins?: AccountSignIn[];
     entitlement: Entitlement;
     packs: OwlPack[];
     open_prize_claims?: OpenPrizeClaim[];

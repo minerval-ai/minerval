@@ -45,6 +45,43 @@ production builds); with no keys configured the API likewise runs a dev bypass
 acting as the `dev:local` account, so the whole dashboard works with zero
 setup.
 
+### Signing in more than one way
+
+An account is made by its first sign-in and keeps that sign-in's subject
+(`github:123`) as its `externalId`. Every sign-in that reaches an account is
+kept in `sign_in_identities`, with the address it last carried and when it
+last vouched for that address. A sign-in never seen before whose address an
+account already holds (an account holds an address once) reaches that
+account only when both have vouched for it:
+
+- the new sign-in's provider marks the address verified: Google's and the
+  deployment's own provider's `email_verified` claim, or GitHub's list of
+  the person's addresses (`/user/emails`), which says which are verified;
+- and a sign-in of the account's own vouched for it the last time it signed
+  in.
+
+Then the new sign-in is joined to the account, and the session carries the
+account's `externalId`, not the new sign-in's. Otherwise `/users/provision`
+answers 409 `EMAIL_HELD_BY_ANOTHER_SIGN_IN` with the providers that do reach
+the account, no account is made, and `/signin` tells the person which to use.
+An account made before sign-ins were kept has no record of its address being
+vouched for: it signs in once more its own way, and from then on the second
+provider is joined. The account page lists the ways an account signs in
+(`sign_ins` on `GET /users/me`).
+
+A members-only deployment joins no second provider: there a single sign-on
+carries the person's groups, and a sign-in through another provider, which
+carries none, would keep the last single sign-on's groups for as long as it
+was used. A sign-in whose address an account holds is refused there.
+
+Converting a shared account to an organization's removes every sign-in
+kept for it, so neither the shared login nor one joined to it reaches the
+organization afterwards.
+
+A sign-in whose account cannot be made or found for any other reason (the
+API is down, say) is turned back to `/signin` as well, rather than leaving a
+session no account answers to.
+
 ## Organizations
 
 An account is a person, an organization, or the platform account
