@@ -14,7 +14,7 @@ import {
   postMessage,
   waitingMessages,
 } from "../../src/services/inbox-service.js";
-import { seedClaim } from "./helpers.js";
+import { seedClaim, seedUser } from "./helpers.js";
 
 async function unread(nodeId: string): Promise<number> {
   const [r] = await rawQuery<{ n: number }>(
@@ -110,5 +110,28 @@ describe("node inbox", () => {
     expect(await unread(node)).toBe(1);
     const waiting = await waitingMessages(node);
     expect(waiting.map((w) => w.summary)).toEqual(["arrived during the pass"]);
+  });
+
+  it("names a contribution's handoff by its kind for readers, not by the Steward's brief", async () => {
+    const node = await seedClaim("handoff target");
+    const user = await seedUser("contributor");
+    const [c] = await rawQuery<{ id: string }>(
+      `INSERT INTO contributions (claim_id, contributor_id, contribution_type, content, review_status)
+       VALUES ($1, $2, 'challenge', 'The detector misreads this.', 'accepted') RETURNING id`,
+      [node, user]
+    );
+    await postMessage({
+      nodeId: node,
+      trigger: "contribution_accepted",
+      body: `Contribution ${c!.id} (challenge).\nAdmitted by the Contribution Reviewer. Admission is a hearing, not a verdict.`,
+      sender: { kind: "contribution_reviewer", ref: c!.id },
+    });
+    await postMessage({ nodeId: node, trigger: "steward_note", body: `${"word ".repeat(60)}end` });
+    const [handoff, note] = await waitingMessages(node);
+    expect(handoff!.summary).toBe("A challenge, admitted for a hearing.");
+    expect(handoff!.contribution_id).toBe(c!.id);
+    expect(note!.contribution_id).toBeNull();
+    expect(note!.summary).toMatch(/word…$/);
+    expect(note!.summary.length).toBeLessThanOrEqual(201);
   });
 });

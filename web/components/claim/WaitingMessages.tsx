@@ -34,12 +34,16 @@ export function WaitingMessagesRail({ messages }: { messages: WaitingMessage[] }
         {messages.map((m, i) => (
           <li key={`${m.sent_at}-${i}`}>
             <span className={styles.railAsk}>
+              {m.contribution_id ? <Link href={`/contributions/${m.contribution_id}`}>{m.summary}</Link> : m.summary}
+            </span>
+            <span className={styles.railMeta}>
               {m.sender_node_id ? (
                 <Link href={`/claims/${m.sender_node_id}`}>From {m.from}</Link>
               ) : (
                 <>From {m.from}</>
               )}
-              , {age(m.sent_at)}: {m.summary}
+              {" · "}
+              {age(m.sent_at)}
             </span>
           </li>
         ))}
