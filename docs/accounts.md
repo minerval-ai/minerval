@@ -1841,7 +1841,7 @@ act ([support.md](support.md)); `help_requests` and their messages and
 `checkout_sessions` are rows keyed to the account it deletes, and the
 `support_acts` about the account are kept with the account detached, since
 the public record of support counts them. No deletion job exists yet; this is the scope one would
-have to cover (#356), so the promise stays keepable as tables are added.
+have to cover (#1309), so the promise stays keepable as tables are added.
 
 - **Nothing to delete, by construction.** Page text and chat from the
   browser extension, and text sent to the MCP's on-demand analysis tools,

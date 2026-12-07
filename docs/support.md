@@ -169,4 +169,5 @@ ticks.
 ## Not built here
 
 Carrying out a deletion request waits for the deletion job (docs/accounts.md,
-"Deletion"). Once it exists, it is a support act like the others.
+"Deletion"; designed in #1309). Once it exists, it is a support act like the
+others.
