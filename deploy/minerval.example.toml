@@ -241,14 +241,14 @@ cap_text_analysis_owls = 0.1
 # pays toward it (metered or flat). It reaches it over its connection, made on
 # the Overview.
 # [public_graph]
-# api_url = "https://api.minerval.ai"
+# api_url = "https://api.claimgraph.io"
 # acts_by = "direct"
 # price = "metered"
 
 # Where a metered deployment's usage reports go, where not over its
 # connection: another address, or a directory, never both.
 # [usage_report]
-# url = "https://api.minerval.ai/usage-reports"
+# url = "https://api.claimgraph.io/usage-reports"
 # dir = "/var/lib/minerval/usage-reports"
 # from = "2026-11-01"
 
