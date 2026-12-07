@@ -204,7 +204,7 @@ function checkPublicGraph({ config, deployment }: DeploymentCheckFacts): Deploym
     ? ` ${retired.join(", ")} ${retired.length === 1 ? "is" : "are"} set and no longer read: remove ${retired.length === 1 ? "it" : "them"}.`
     : "";
   if (url && !httpsUrl(url)) {
-    return fail(`public_graph.api_url is "${url}", which is not an https address; it is the public graph's API, for example "https://api.minerval.ai".`);
+    return fail(`public_graph.api_url is "${url}", which is not an https address; it is the public graph's API, "https://api.claimgraph.io".`);
   }
   if (connection?.state === "connected") {
     const at = url && url.replace(/\/+$/, "") !== connection.apiUrl ? ` public_graph.api_url (${url}) overrides the connection's address, ${connection.apiUrl}.` : "";

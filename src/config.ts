@@ -242,7 +242,7 @@ const configSchema = z.object({
       {
         message:
           "USAGE_REPORT_URL must be the http or https address of the receiving route on Minerval's " +
-          'server, for example "https://api.minerval.ai/usage-reports".',
+          'server, for example "https://api.claimgraph.io/usage-reports".',
       }
     )
     .default(""),
