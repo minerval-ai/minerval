@@ -1249,6 +1249,40 @@ A node's page says when a pass on it is under way, to every reader:
 while an order for it waits, anyone's), and the page shows "Being
 assessed" in place of the button until the verdict lands.
 
+## Following work as it goes
+
+A person who sets work going can watch it happen. `GET /contributions/:id`
+and `GET /orders/:id` take `progress=true` (MCP's `get_contribution_status`
+takes `progress: true`; `get_order` the same) and add a `progress` object
+(`src/services/work-progress.ts`):
+
+- **For a contribution**: its `stage` (`waiting_for_review`, `reviewing`,
+  or the review status once decided); `review`, the Contribution
+  Reviewer's latest run on it (`contributions.review_run_id`, written when
+  each attempt's run opens); `node`, the card of the node it is about or
+  became; and `assessment`, the pass its charge paid for (the order whose
+  `contribution_id` is the contribution's) with the Steward's run for it.
+- **For an order**: `node`, the card of its node, and `assessment`, the
+  same pass.
+
+A run is given as `RunActivity`: its times, its outcome, and its latest
+model turns, each with what the agent said and the tools it called with
+what each call was about (a search's query, a page's address). It is read
+under the run log's own rule (`getRunActivity`,
+`src/services/run-view-service.ts`): a run the reader may not read comes
+back `withheld`, with its times and nothing of what it did. A model turn
+holds the model's own words and calls, never a source's text.
+
+The Assistant's card for an action that ran shows this live
+(`web/app/ask/WorkProgress.tsx`): it reads the record again every few
+seconds while a run is open and less often while the work waits on a
+queue or a person, and stops once nothing more will change. A
+contribution's card goes through being sent, the review (what the
+Reviewer is doing, then its decision with its reasoning folded under
+it), the node's card as soon as there is a node (a link to its page,
+re-read until the verdict shows on it), and the Steward's pass. The
+result as the tool returned it stays in the card, folded.
+
 ## Deep decomposition — a mandate on one claim
 
 `POST /claims/:id/decompose` `{budget_owls}` (5 owls or more) funds a

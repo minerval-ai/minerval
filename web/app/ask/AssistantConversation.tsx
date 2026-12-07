@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ClaimPreview, Cited, Owls, Prose } from "./prose";
 import { PageView } from "./pages/[id]/PageView";
+import { WorkProgress, workOf } from "./WorkProgress";
 import { PUBLIC_GRAPH_CHOICE, StartAtLabel, labelReady } from "../../components/inside/StartAtLabel";
 import type { MyLabels } from "../../lib/admin-api";
 import { GettingOwls } from "../../components/GettingOwls";
@@ -104,6 +105,8 @@ function HeldCard({
   };
 
   const waiting = action.status === "held";
+  // What the action set going in the graph, followed live in the card.
+  const work = action.status === "done" ? workOf(action.result?.text) : null;
   const state = waiting
     ? "Waiting for you"
     : action.status === "running"
@@ -160,9 +163,12 @@ function HeldCard({
           You allow this kind of action to run without asking ({action.kind_label.toLowerCase()}).
         </span>
       )}
+      {work && <WorkProgress work={work} />}
       {action.result?.text && (
         <details className="ask-result">
-          <summary>{action.status === "failed" ? "What came back" : "The result"}</summary>
+          <summary>
+            {action.status === "failed" ? "What came back" : work ? "The record as returned" : "The result"}
+          </summary>
           <pre>{resultText(action)}</pre>
         </details>
       )}

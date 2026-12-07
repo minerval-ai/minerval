@@ -1634,6 +1634,49 @@ export interface ContributionDetail {
   } | null;
   // Present on a view stated to the graph directly (§II.7).
   stated_view?: ContributionStatedView;
+  // Asked for with progress=true: where it has got to, for following it live.
+  progress?: ContributionProgress;
+}
+
+/** What a run has been doing, as GET /contributions/:id?progress=true shows it. */
+export interface RunActivity {
+  id: string;
+  agent: string;
+  started_at: string;
+  finished_at: string | null;
+  outcome: string | null;
+  /** The reader may not read the run: only its times. */
+  withheld: boolean;
+  turns: Array<{
+    seq: number;
+    at: string;
+    said: string | null;
+    calls: Array<{ tool: string; about: string | null }>;
+  }>;
+}
+
+/** A Steward pass an order bought, as it goes. */
+export interface PassProgress {
+  order_id: string;
+  /** pending | running | done | cancelled | failed */
+  status: string;
+  outcome: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  run: RunActivity | null;
+}
+
+/** GET /orders/:id?progress=true */
+export interface OrderProgress {
+  node: ClaimCard | null;
+  assessment: PassProgress;
+}
+
+export interface ContributionProgress {
+  stage: "waiting_for_review" | "reviewing" | "accepted" | "rejected" | "escalated" | "human_review" | "checking";
+  review: RunActivity | null;
+  node: ClaimCard | null;
+  assessment: PassProgress | null;
 }
 
 // "Cite this claim" (#290): the conventional citation served by

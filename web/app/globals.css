@@ -2624,6 +2624,32 @@ body:has(.ask-shell) footer.site { display: none; }
 .ask-queued-note { margin: 4px 0 0; font-size: 0.8rem; color: var(--faint); }
 .ask-activity-note { font-style: italic; }
 
+/* what an action the Assistant ran set going, followed live (ask/WorkProgress.tsx) */
+.ask-progress { list-style: none; margin: 0.1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.55rem; }
+.ask-stage { display: grid; grid-template-columns: 0.9rem minmax(0, 1fr); gap: 0.55rem; align-items: start; }
+.ask-stage-mark {
+  width: 0.55rem; height: 0.55rem; margin-top: 0.38rem; border-radius: 50%;
+  border: 1.5px solid var(--muted); box-sizing: border-box; justify-self: center;
+}
+.ask-stage-done .ask-stage-mark { background: var(--ink-soft); border-color: var(--ink-soft); }
+.ask-stage-current .ask-stage-mark { background: var(--ink); border-color: var(--ink); animation: under-way-pulse 1.6s ease-in-out infinite; }
+.ask-stage-failed .ask-stage-mark { border-radius: 1px; height: 0.15rem; margin-top: 0.58rem; background: var(--muted); border: none; }
+@media (prefers-reduced-motion: reduce) { .ask-stage-current .ask-stage-mark { animation: none; } }
+.ask-stage-body { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.ask-stage-title { margin: 0; font-size: 0.86rem; color: var(--ink); }
+.ask-stage-done .ask-stage-title { color: var(--ink-soft); }
+.ask-stage-since { margin-left: 0.35rem; font-size: 0.74rem; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ask-stage-reason { margin: 0.25rem 0 0; font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft); white-space: pre-wrap; }
+.ask-stage-more { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; align-items: baseline; }
+.ask-stage-more details { flex-basis: 100%; }
+.ask-stage-more summary { font-size: 0.76rem; color: var(--muted); cursor: pointer; }
+.ask-stage-log { font-size: 0.74rem; color: var(--muted); }
+.ask-stage-note { margin: 0; font-size: 0.78rem; font-style: italic; color: var(--muted); }
+.ask-stage-feed li.ask-stage-said { font-family: var(--serif); font-style: italic; color: var(--ink-soft); }
+.ask-activity.ask-activity-done li:last-child::after { content: none; }
+.ask-stage-node { display: flex; flex-direction: column; gap: 0.2rem; margin-left: 1.45rem; }
+.ask-stage-on { margin: 0; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
 .ask-dock { max-width: 44rem; width: 100%; margin: 0 auto; padding: 0.4rem 1.6rem 0.9rem; display: flex; flex-direction: column; gap: 0.4rem; }
 .ask-composer {
   border: 1px solid var(--rule); border-radius: 12px; background: var(--paper-card);
