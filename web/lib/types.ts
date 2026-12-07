@@ -759,6 +759,8 @@ export interface WaitingMessage {
   /** Who sent it, in a reader's terms. */
   from: string;
   sender_node_id: string | null;
+  /** The contribution it hands over, when a Reviewer or Arbitrator sent it. */
+  contribution_id?: string | null;
   sent_at: string;
   paid: boolean;
   summary: string;

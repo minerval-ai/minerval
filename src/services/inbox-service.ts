@@ -32,6 +32,7 @@
  * wait on the nodes it pays for (mandate-reflection-service.ts).
  */
 import { rawQuery } from "../db/client.js";
+import { STATED_VIEW_CONTRIBUTION_TYPE } from "../schemas/common.js";
 import { currentLabel } from "../llm/usage-context.js";
 import { oneLabelOnly } from "./judgment-version-service.js";
 
@@ -584,10 +585,38 @@ export interface WaitingMessage {
   from: string;
   /** The sending node, when a Steward sent it. */
   sender_node_id: string | null;
+  /** The contribution it hands over, when the Contribution Reviewer or the Dispute Arbitrator sent it. */
+  contribution_id: string | null;
   sent_at: string;
   paid: boolean;
-  /** The first 200 characters. */
+  /**
+   * What it is, for a reader. A contribution's handoff is named by its kind
+   * ("A challenge, admitted for a hearing."): its body is a brief written
+   * for the Steward, with ids and instructions a reader has no use for.
+   * Any other message gives the head of its text, cut at a word.
+   */
   summary: string;
+}
+
+/** A contribution's kind, as a reader names it. */
+const CONTRIBUTION_WORDS: Record<string, string> = {
+  challenge: "a challenge",
+  support: "supporting evidence",
+  propose_edit: "a proposed edit",
+  propose_merge: "a proposed merge",
+  propose_split: "a proposed split",
+  propose_argument: "a proposed argument",
+  add_instance: "a source said to make one of its arguments",
+  [STATED_VIEW_CONTRIBUTION_TYPE]: "a stated view",
+};
+
+/** The head of a message's text, cut at a word. */
+function headForReader(text: string, max = 200): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.(]+$/, "")}…`;
 }
 
 /** Who sent a message, for a reader of the node's page rather than its Steward. */
@@ -608,15 +637,40 @@ function describeSenderForReader(m: MessageRow): string {
 
 /** The messages waiting on a node, for its page, for funders and for callers. */
 export async function waitingMessages(nodeId: string): Promise<WaitingMessage[]> {
-  const rows = await unreadMessages(nodeId);
-  return rows
-    .filter((m) => m.trigger !== "message_reply")
-    .map((m) => ({
+  const rows = (await unreadMessages(nodeId)).filter((m) => m.trigger !== "message_reply");
+  const handoff = (m: MessageRow) =>
+    (m.sender_kind === "contribution_reviewer" || m.sender_kind === "dispute_arbitrator") && m.sender_ref
+      ? m.sender_ref
+      : null;
+  const ids = [...new Set(rows.map(handoff).filter((id): id is string => id !== null))];
+  const types = new Map(
+    ids.length === 0
+      ? []
+      : (
+          await rawQuery<{ id: string; contribution_type: string }>(
+            `SELECT id, contribution_type FROM contributions WHERE id = ANY($1::uuid[])`,
+            [ids]
+          )
+        ).map((c) => [c.id, c.contribution_type] as const)
+  );
+  return rows.map((m) => {
+    const contributionId = handoff(m);
+    let summary = headForReader(m.body);
+    if (contributionId) {
+      const kind = CONTRIBUTION_WORDS[types.get(contributionId) ?? ""] ?? "a contribution";
+      summary =
+        m.sender_kind === "contribution_reviewer"
+          ? `${kind.charAt(0).toUpperCase()}${kind.slice(1)}, admitted for a hearing.`
+          : `A ruling on ${kind}.`;
+    }
+    return {
       trigger: m.trigger,
       from: describeSenderForReader(m),
       sender_node_id: m.sender_kind === "steward" ? m.sender_node_id : null,
+      contribution_id: contributionId,
       sent_at: m.created_at,
       paid: m.paid,
-      summary: quoteHead(m.body, 200),
-    }));
+      summary,
+    };
+  });
 }

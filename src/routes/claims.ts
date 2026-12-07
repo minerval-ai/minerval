@@ -832,6 +832,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     trigger: { type: "string" },
                     from: { type: "string" },
                     sender_node_id: { type: ["string", "null"] },
+                    contribution_id: { type: ["string", "null"] },
                     sent_at: { type: "string" },
                     paid: { type: "boolean" },
                     summary: { type: "string" },
