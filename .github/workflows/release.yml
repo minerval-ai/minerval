@@ -70,4 +70,4 @@ jobs:
       - name: Put it on the list
         env:
           MINERVAL_OPERATOR_KEY: ${{ secrets.MINERVAL_OPERATOR_KEY }}
-        run: npm run --silent release:sign -- post release-entries.json --url="${{ vars.MINERVAL_API_URL || 'https://api.minerval.ai' }}"
+        run: npm run --silent release:sign -- post release-entries.json --url="${{ vars.MINERVAL_API_URL || 'https://api.claimgraph.io' }}"
