@@ -37,6 +37,7 @@ import { featureOn } from "../features.js";
 import { getConstitution } from "../llm/prompts/constitution.js";
 import {
   getCallerSkill,
+  getCallerSkillFile,
   listCallerSkills,
   MCP_INSTRUCTIONS,
 } from "./caller-skills.js";
@@ -1525,6 +1526,37 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
           { uri: uri.href, mimeType: "text/markdown", text: skillTextHere(skill.text) },
         ],
       };
+    }
+  );
+
+  // The files a skill bundles beside its SKILL.md, which it names by path:
+  // administrator-skills points to the role prompts and the administrators'
+  // own skills (roles/curator.md, skills/search.md), and a caller without
+  // the plugin on disk has no other way to open them.
+  server.registerResource(
+    "caller-skill-file",
+    new ResourceTemplate("minerval://skills/{name}/{+file}", {
+      list: async () => ({
+        resources: listCallerSkills().flatMap((s) =>
+          s.files.map((file) => ({
+            uri: `minerval://skills/${s.name}/${file}`,
+            name: `${s.name}/${file}`,
+            mimeType: "text/markdown",
+          }))
+        ),
+      }),
+    }),
+    {
+      title: "Files the skills bundle",
+      description:
+        "The files a skill names beside its SKILL.md, by path: the administrators' role prompts " +
+        "and skills that administrator-skills points to, and the constitution's text.",
+      mimeType: "text/markdown",
+    },
+    async (uri, { name, file }) => {
+      const text = getCallerSkillFile(String(name), String(file));
+      if (text === null) throw new Error(`No file ${String(file)} in skill ${String(name)}`);
+      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text }] };
     }
   );
 
