@@ -446,6 +446,7 @@ export function AssistantConversation({
   kindLabels,
   nodeId,
   question,
+  sendOnOpen = false,
   startLabels,
   publicGraph,
   owlSource,
@@ -461,6 +462,12 @@ export function AssistantConversation({
   nodeId?: string;
   /** A question written on another page's ask box, not yet sent. */
   question?: string;
+  /**
+   * Send the question as the page opens (the home page's box), where nothing
+   * is left for the person to choose: a label to start at, owls to spend.
+   * Otherwise it waits in the composer.
+   */
+  sendOnOpen?: boolean;
   /** Where the deployment holds material at more than one label: the labels a new conversation may start at. */
   startLabels?: MyLabels | null;
   /**
@@ -671,7 +678,11 @@ export function AssistantConversation({
         if (text !== undefined) setDraft((d) => (d ? `${message}\n\n${d}` : message));
       } else if (!convo) {
         // The conversation has an address of its own from its first message.
-        router.push(`/ask/c/${data.conversation.id}`);
+        // One sent as the page opened takes the place of the page's address,
+        // so that going back does not send it again.
+        const to = `/ask/c/${data.conversation.id}`;
+        if (openedWith.current) router.replace(to);
+        else router.push(to);
         router.refresh();
         return;
       } else {
@@ -685,6 +696,16 @@ export function AssistantConversation({
       setSending(false);
     }
   };
+
+  // The home page's question, sent once as the page opens.
+  const openedWith = useRef(false);
+  useEffect(() => {
+    if (!sendOnOpen || openedWith.current || convo || blocked) return;
+    if (!draft.trim() || balance <= 0 || !labelReady(startLabels, label)) return;
+    openedWith.current = true;
+    void send();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendOnOpen, blocked]);
 
   // The turn has ended: send what was written while it ran.
   useEffect(() => {

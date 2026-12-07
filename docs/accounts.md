@@ -1502,6 +1502,18 @@ user keeps. Only a page at the public label can be shared (`src/labels.ts`).
 Assistant. The box sends nothing: the question is sent from the Ask page,
 where the bill and the balance are in view.
 
+**The home page.** The box at the top of `/` asks the Assistant rather than
+searching the claims: the graph covers a few areas, and a question outside
+them is better answered by an Assistant that says the graph holds nothing on
+it than by a list of unrelated claims. It opens `/ask?q=…&send=1`, and the
+question is sent as the page opens, for a guest and a signed-in person alike.
+It waits in the composer instead where something is left to choose or
+missing: a label to start at, a balance of 0, an organization the person may
+not spend for. A signed-out visitor where guests are not offered is asked to
+sign in, and the question is sent on their return. The conversation's
+address replaces `/ask?…`, so going back does not send it twice. Searching
+the claims stays one link away, under the box.
+
 **Model.** Claude Fable 5.2 by default (`ASSISTANT_MODEL`), with Claude
 Opus 5.5 as the cheaper choice per conversation (`ASSISTANT_STANDARD_MODEL`).
 
