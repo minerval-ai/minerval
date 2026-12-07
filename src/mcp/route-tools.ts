@@ -141,6 +141,16 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "query_sql",
     note: "Load the sql skill (minerval://skills/sql) for the views and their columns before your first query.",
   },
+  // ---- the agents' reading tools a caller lacks (routes/reference-tools.ts, routes/lean.ts) ----
+  "GET /retractions/doi": { name: "check_doi" },
+  "GET /retractions/recent": { name: "recent_retractions" },
+  "GET /arxiv/source": { name: "read_arxiv_source" },
+  "GET /costs": { name: "cost_sheet" },
+  "POST /lean/search": { name: "lean_search" },
+  "POST /lean/elaborate": {
+    name: "lean_elaborate",
+    note: "The administrators' mathematics skill (administrator-skills, skills/mathematics.md) gives the statement convention and the vacuity checklist.",
+  },
   "GET /claims/:claim_id/citation": { name: "cite_claim" },
   "GET /claims/:claim_id/provenance": { name: "get_claim_provenance" },
   "GET /claims/:claim_id/nanopub": { name: "export_claim_nanopub" },

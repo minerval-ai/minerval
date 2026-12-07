@@ -664,6 +664,22 @@ read of a claim, use a card.
 - **Tags, findings, platform health:** `get_tag`, `list_findings`,
   `get_finding`, `get_consistency_record`, `get_queue`, `list_monitors`,
   `get_monitor`.
+- **Reading tools** (`src/routes/reference-tools.ts`, `src/routes/lean.ts`):
+  the graph's own agents' tools that a caller's general web tools do not
+  replace. `check_doi` (a paper's standing on the Crossref record, which
+  carries the Retraction Watch database) and `recent_retractions` (notices
+  added lately), as the Lookout has them; `read_arxiv_source` (the TeX,
+  `.bbl` and data files arXiv holds for a paper, listed and read in
+  windows; an image is described, not returned, and a PDF figure is read
+  as its text); `cost_sheet` (what each kind of work has cost the graph's
+  agents, the list they price budgets from). These are free. Where
+  mathematics is on, `lean_search` (Mathlib at the platform's pin) and
+  `lean_elaborate` (type-check a draft statement as the graph will) are
+  metered from the checker's time and charged to the caller's owls, a few
+  cents a call; neither records anything. Crossref and arXiv are on the
+  open web, so on a deployment that has not cleared the web for a
+  request's label those tools say nothing could be fetched. Web search and
+  page reading are not here: an outside agent brings its own.
 - **Formal mathematics and prizes:** `get_formalization_lean`,
   `list_formalizations`, `get_lean_check`, `list_solver_attempts`,
   `get_attempt_stats`, `get_solver_attempt`, `list_prizes`,

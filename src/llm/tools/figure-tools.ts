@@ -462,3 +462,82 @@ export function createFigureTools(opts: { model: string }): FigureTools {
     },
   };
 }
+
+/**
+ * read_arxiv_source as the API serves it to a caller (GET /arxiv/source,
+ * MCP `read_arxiv_source`): the same archive, listing and windows, with
+ * every answer as text. A caller over MCP gets JSON, not a picture, so an
+ * image file is described (its type and size) rather than shown, and a
+ * PDF figure is read as its text. An outside agent that wants the drawing
+ * itself fetches the archive.
+ */
+export async function readArxivSourceAsText(input: Record<string, unknown>): Promise<string> {
+  const rawId = String(input.arxiv_id ?? "").trim();
+  if (!rawId) return fail("arxiv_id is required.");
+  const source = await fetchArxivSource(rawId);
+  if (!source.ok) return fail(source.problem, { arxiv_id: rawId });
+  const { id, archive } = source;
+  const offset = optionalNumber(input.offset);
+  const maxChars = optionalNumber(input.max_chars);
+  const wanted = String(input.file ?? "").trim();
+  if (!wanted) {
+    const notes = [
+      ...(archive.truncated ? ["The archive ended mid-file; the files before the break are listed."] : []),
+      ...(archive.skipped > 0
+        ? [`${archive.skipped} entries with unsafe names (absolute, or with ".." in them) were left out.`]
+        : []),
+    ];
+    const { content, ...window } = windowText(listing(archive), offset, maxChars);
+    return JSON.stringify({
+      ok: true,
+      arxiv_id: id,
+      files: archive.files.length,
+      columns: "name, bytes, kind (tab-separated)",
+      listing: content,
+      ...window,
+      ...(notes.length > 0 ? { notes } : {}),
+    });
+  }
+  const file = findFile(archive, wanted);
+  if (!file) {
+    return fail(
+      `No file "${wanted}" in the source of ${id} (${archive.files.length} files). Call without file to list them.`,
+      { arxiv_id: id }
+    );
+  }
+  const where = { arxiv_id: id, file: file.name };
+  if (file.kind === "image") {
+    const info = sniffImage(file.bytes)!;
+    return fail(
+      `${file.name} is an image (${info.mediaType}, ${info.width} by ${info.height} px), which this tool does not ` +
+        `return: its answers are text. The numbers behind a plot are sometimes in a data file beside it, or in the TeX.`,
+      where
+    );
+  }
+  if (file.kind === "binary") {
+    return fail(
+      `${file.name} is a binary file (${file.bytes.byteLength} bytes) of no kind that can be read here.`,
+      where
+    );
+  }
+  let text: string;
+  if (file.kind === "pdf") {
+    try {
+      text = await extractPdfText(file.bytes);
+    } catch (err) {
+      return fail(`${file.name} is a PDF that could not be opened: ${err instanceof Error ? err.message : String(err)}`, where);
+    }
+  } else {
+    text = archiveFileText(file);
+  }
+  const { content, ...window } = windowText(text, offset, maxChars);
+  return JSON.stringify({
+    ok: true,
+    ...where,
+    kind: file.kind === "pdf" ? "pdf_text" : "text",
+    text: content,
+    chars: content.length,
+    ...window,
+    ...(file.kind === "pdf" ? { note: "A PDF figure, read as its text; the drawing is not returned." } : {}),
+  });
+}

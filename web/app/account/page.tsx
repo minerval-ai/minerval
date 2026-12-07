@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "../../auth";
+import { auth, oidcName } from "../../auth";
+import { listOfProviders, providerLabel } from "../../lib/sign-in";
 import {
   accountApiConfigured,
   fetchAccount,
@@ -104,6 +105,7 @@ export default async function AccountPage({
 
   let user: AccountUser;
   let entitlement: Entitlement;
+  let signsInWith: string[] = [];
   let packs: OwlPack[];
   let usage: UsageSummary;
   let keys: ApiKeyMeta[];
@@ -157,6 +159,7 @@ export default async function AccountPage({
     ]);
     user = account.user;
     entitlement = account.entitlement;
+    signsInWith = [...new Set((account.sign_ins ?? []).map((s) => providerLabel(s.provider, oidcName())))];
     packs = account.packs ?? [];
     usage = usageSummary;
     keys = keyList;
@@ -164,12 +167,29 @@ export default async function AccountPage({
   } catch (err) {
     const detail =
       err instanceof AccountApiError ? err.message : "Unexpected error.";
+    // The sign-in made a session but the API holds no account for it: the
+    // account could not be made when the person signed in (auth.ts keeps
+    // the session when provisioning fails). Most often the email address
+    // already belongs to an account signed in another way, and the
+    // contributors table holds an email once.
+    const unprovisioned = err instanceof AccountApiError && err.code === "UNKNOWN_ACTING_USER";
     return (
       <div className="col">
         <PageHead title="Account" />
-        <p>
-          Could not load your account from the API: <em>{detail}</em>
-        </p>
+        {unprovisioned ? (
+          <p>
+            You are signed in, but no account could be made for this sign-in. If you have signed in
+            before with another provider using the same email address, sign out and sign in with
+            that one instead.
+          </p>
+        ) : (
+          <p>
+            Could not load your account from the API: <em>{detail}</em>
+          </p>
+        )}
+        <form action={signOutAction}>
+          <button type="submit">Sign out</button>
+        </form>
       </div>
     );
   }
@@ -274,7 +294,8 @@ export default async function AccountPage({
         }
         meta={
           <>
-            {user.email ?? "no email"} · {user.external_id} · member since{" "}
+            {user.email ?? "no email"} · {user.external_id}
+            {signsInWith.length > 0 && <> · signs in with {listOfProviders(signsInWith)}</>} · member since{" "}
             {dateish(user.created_at)} · <a href={`/contributors/${user.id}`}>public profile</a>
           </>
         }

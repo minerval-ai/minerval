@@ -324,6 +324,8 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
 
   // ---- read-only SQL ----
   "POST /sql": { rule: "none", why: "A read. The query runs on a role that can write nothing." },
+  "POST /lean/search": { rule: "none", why: "A read of Mathlib on the Lean checker; it records nothing but the owls it is charged." },
+  "POST /lean/elaborate": { rule: "none", why: "A type-check on the Lean checker; it records nothing but the owls it is charged." },
 
   // ---- events for outside clients (docs/events.md) ----
   "POST /events/poll": { rule: "none", why: "A read: events after a cursor, at the request's own clearance. Nothing is written." },

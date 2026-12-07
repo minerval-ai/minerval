@@ -343,6 +343,8 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
     "Free, and it says nothing outside: it sets a public request aside in this deployment's own list, where every member sees who did and can put it back.",
   put_back_public_request: "Undoes pass_on_public_request; free, and it says nothing outside.",
   query_sql: "A read; priced by database time past a free daily allowance, which its description states.",
+  lean_search: "A read of Mathlib; metered at a few cents a call, which its description states, and it records nothing.",
+  lean_elaborate: "A type-check of a draft statement; metered at a few cents a call, which its description states, and it records nothing.",
   poll_events: "A read: events after a cursor the caller keeps. Free, and nothing is held for the caller.",
   follow_correspondent:
     "Private to the user and free: it changes what their Following list shows, spends nothing and publishes nothing, and unfollowing undoes it.",
