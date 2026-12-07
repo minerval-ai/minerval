@@ -157,7 +157,8 @@ private to their funder.
 Owls are your user's money. Check the balance with `get_account` before
 committing to work, give an estimate before anything large (the
 Grantmaker quotes mandates; a metered tool's description says what a call
-spends), and keep your user told what has been spent as you go. Never
+spends; `cost_sheet` lists what each kind of work has cost the graph's own
+agents), and keep your user told what has been spent as you go. Never
 fund, top up, or approve without their explicit go-ahead for that amount.
 Reading the graph is always free.
 

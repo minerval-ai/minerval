@@ -45,6 +45,7 @@ const GROUPS: { key: string; title: string; test: RegExp }[] = [
     test: /^(search_claims|get_claim|get_claim_card|get_claim_cards|list_claims|get_decomposition|get_dependents|get_argument|list_tags|get_tag|get_claim_provenance|get_judgment_inputs|get_assessment_history|get_assessment_trajectory|get_claim_events|get_claim_record|get_node_lookouts)$/,
   },
   { key: "follow", title: "Following change", test: /^(list_graph_changes|list_findings|get_finding|list_event_types|poll_events|subscribe_events|list_event_subscriptions|unsubscribe_events|reset_following_feed_address)$|correspondent/ },
+  { key: "papers", title: "Papers and the retraction record", test: /^(check_doi|recent_retractions|read_arxiv_source)$/ },
   { key: "sources", title: "Sources", test: /source|^get_job$/ },
   {
     key: "contribute",
@@ -55,7 +56,7 @@ const GROUPS: { key: string; title: string; test: RegExp }[] = [
   { key: "help", title: "Help and support", test: /^support_|help|^get_my_support_acts$|^get_support_record$/ },
   { key: "organizations", title: "Organizations", test: /organization|account_conversion/ },
   { key: "requests", title: "Requests", test: /request/ },
-  { key: "fund", title: "Commissioning work", test: /^(order_assessment|fund_claim_assessment|fund_deep_decomposition)$|_orders?$|budget_job|eval_session/ },
+  { key: "fund", title: "Commissioning work", test: /^(order_assessment|fund_claim_assessment|fund_deep_decomposition|cost_sheet)$|_orders?$|budget_job|eval_session/ },
   { key: "federation", title: "Published pages and mandates", test: /publish/ },
   { key: "grants", title: "Grants and mandates", test: /grant|mandate/ },
   { key: "account", title: "Your account", test: /^(get_account|get_usage|list_owl_packs|get_owl_ledger|list_api_keys)$/ },

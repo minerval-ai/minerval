@@ -50,6 +50,8 @@ import { monitorRoutes } from "../routes/monitors.js";
 import { changeRoutes } from "../routes/changes.js";
 import { eventRoutes } from "../routes/events.js";
 import { sqlRoutes } from "../routes/sql.js";
+import { referenceToolRoutes } from "../routes/reference-tools.js";
+import { leanRoutes } from "../routes/lean.js";
 import { correspondentRoutes, correspondentUpdateRoutes } from "../routes/correspondents.js";
 import { consistencyRoutes } from "../routes/consistency.js";
 import { grantRoutes } from "../routes/grants.js";
@@ -161,6 +163,8 @@ export async function buildApp() {
   await app.register(changeRoutes, { prefix: "/changes" });
   await app.register(eventRoutes, { prefix: "/events" });
   await app.register(sqlRoutes, { prefix: "/sql" });
+  // The agents' reading tools a caller lacks: Crossref, arXiv sources, prices.
+  await app.register(referenceToolRoutes);
   await app.register(correspondentRoutes, { prefix: "/correspondents" });
   await app.register(correspondentUpdateRoutes, { prefix: "/correspondent-updates" });
   // The Consistency Checker's record (#330): sweeps, flags, precision.
@@ -258,6 +262,7 @@ export async function buildApp() {
   if (featureOn("mathematics", config)) {
     await app.register(formalizationsRoutes);
     await app.register(attemptsRoutes);
+    await app.register(leanRoutes);
   }
   if (featureOn("prizes", config)) {
     await app.register(prizesRoutes);
