@@ -120,6 +120,9 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
 
   // ---- reads that write nothing, sent as POST ----
   "POST /sql": { member: "member" },
+  // Reads on the Lean checker, metered and charged to the account's owls.
+  "POST /lean/search": spend,
+  "POST /lean/elaborate": spend,
   "POST /events/poll": { member: "member" },
 
   // ---- webhook subscriptions held by the organization's account ----

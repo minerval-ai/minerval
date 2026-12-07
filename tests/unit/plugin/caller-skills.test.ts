@@ -8,6 +8,7 @@ import { syncPluginContent } from "../../../scripts/sync-frontend-content.js";
 import {
   callerSkillsDir,
   getCallerSkill,
+  getCallerSkillFile,
   listCallerSkills,
   MCP_INSTRUCTIONS,
 } from "../../../src/mcp/caller-skills.js";
@@ -133,5 +134,23 @@ describe("caller skills", () => {
       expect(MCP_INSTRUCTIONS).toContain(`minerval://skills/${s.name}`);
     }
     expect(getCallerSkill("no-such-skill")).toBeNull();
+  });
+
+  it("serves the files a skill bundles, and only those", () => {
+    const admin = getCallerSkill("administrator-skills")!;
+    expect(admin.files).toContain("CATALOG.md");
+    expect(admin.files).toContain("skills/search.md");
+    expect(admin.files).toContain("roles/assistant.md");
+    expect(admin.files).not.toContain("SKILL.md");
+    expect(getCallerSkillFile("administrator-skills", "skills/search.md")).toBe(
+      readFileSync(join(pluginSkills, "administrator-skills/skills/search.md"), "utf-8")
+    );
+    // Every path SKILL.md names as a file of its own is one it serves.
+    for (const named of admin.text.match(/`((?:roles|skills)\/[a-z-]+\.md)`/g) ?? []) {
+      expect(admin.files, named).toContain(named.slice(1, -1));
+    }
+    expect(getCallerSkillFile("administrator-skills", "../claim-checking/SKILL.md")).toBeNull();
+    expect(getCallerSkillFile("administrator-skills", "SKILL.md")).toBeNull();
+    expect(getCallerSkillFile("no-such-skill", "CATALOG.md")).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "../../auth";
+import { auth, oidcName } from "../../auth";
+import { listOfProviders, providerLabel } from "../../lib/sign-in";
 import {
   accountApiConfigured,
   fetchAccount,
@@ -104,6 +105,7 @@ export default async function AccountPage({
 
   let user: AccountUser;
   let entitlement: Entitlement;
+  let signsInWith: string[] = [];
   let packs: OwlPack[];
   let usage: UsageSummary;
   let keys: ApiKeyMeta[];
@@ -157,6 +159,7 @@ export default async function AccountPage({
     ]);
     user = account.user;
     entitlement = account.entitlement;
+    signsInWith = [...new Set((account.sign_ins ?? []).map((s) => providerLabel(s.provider, oidcName())))];
     packs = account.packs ?? [];
     usage = usageSummary;
     keys = keyList;
@@ -291,7 +294,8 @@ export default async function AccountPage({
         }
         meta={
           <>
-            {user.email ?? "no email"} · {user.external_id} · member since{" "}
+            {user.email ?? "no email"} · {user.external_id}
+            {signsInWith.length > 0 && <> · signs in with {listOfProviders(signsInWith)}</>} · member since{" "}
             {dateish(user.created_at)} · <a href={`/contributors/${user.id}`}>public profile</a>
           </>
         }

@@ -276,6 +276,8 @@ describe("the label column, in the catalog", () => {
       "queue_depth_snapshots",
       // The operator steps of an upgrade that an administrator marked done: a version, the step's sentence from the release's notes, who and when.
       "release_steps_done",
+      // The ways a person signs in to one account: which account a sign-in is, as a key says.
+      "sign_in_identities",
       // Database time used by query_sql, per account and day.
       "sql_usage",
       // What support did to an account, with its reason: the account's own record (docs/support.md).

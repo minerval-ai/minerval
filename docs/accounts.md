@@ -45,6 +45,43 @@ production builds); with no keys configured the API likewise runs a dev bypass
 acting as the `dev:local` account, so the whole dashboard works with zero
 setup.
 
+### Signing in more than one way
+
+An account is made by its first sign-in and keeps that sign-in's subject
+(`github:123`) as its `externalId`. Every sign-in that reaches an account is
+kept in `sign_in_identities`, with the address it last carried and when it
+last vouched for that address. A sign-in never seen before whose address an
+account already holds (an account holds an address once) reaches that
+account only when both have vouched for it:
+
+- the new sign-in's provider marks the address verified: Google's and the
+  deployment's own provider's `email_verified` claim, or GitHub's list of
+  the person's addresses (`/user/emails`), which says which are verified;
+- and a sign-in of the account's own vouched for it the last time it signed
+  in.
+
+Then the new sign-in is joined to the account, and the session carries the
+account's `externalId`, not the new sign-in's. Otherwise `/users/provision`
+answers 409 `EMAIL_HELD_BY_ANOTHER_SIGN_IN` with the providers that do reach
+the account, no account is made, and `/signin` tells the person which to use.
+An account made before sign-ins were kept has no record of its address being
+vouched for: it signs in once more its own way, and from then on the second
+provider is joined. The account page lists the ways an account signs in
+(`sign_ins` on `GET /users/me`).
+
+A members-only deployment joins no second provider: there a single sign-on
+carries the person's groups, and a sign-in through another provider, which
+carries none, would keep the last single sign-on's groups for as long as it
+was used. A sign-in whose address an account holds is refused there.
+
+Converting a shared account to an organization's removes every sign-in
+kept for it, so neither the shared login nor one joined to it reaches the
+organization afterwards.
+
+A sign-in whose account cannot be made or found for any other reason (the
+API is down, say) is turned back to `/signin` as well, rather than leaving a
+session no account answers to.
+
 ## Organizations
 
 An account is a person, an organization, or the platform account
@@ -1365,8 +1402,15 @@ the graph means to be read, under a heading that says the document does
 not bind it (`src/llm/prompts/assistant.ts`). Its tools are the account's
 MCP tool list, whole, built in process for the user at the trust of an API
 key (`src/llm/tools/assistant-tools.ts`), plus `load_skill` over the caller
-skills, `note_progress`, and `delegate`, which hands one self-contained
-task to a fresh copy of itself (one level deep, same tools, same bill).
+skills and the files they bundle, `note_progress`, `delegate`, which hands
+one self-contained task to a fresh copy of itself (one level deep, same
+tools, same bill), and `web_search` and `read_page` for the open web. An
+outside agent over MCP brings its own search and page reader, so the MCP
+server offers neither; the Assistant has no other. They act on nothing in
+the graph and run without asking. A deployment that has not cleared the
+web for the conversation's label withholds them, as it does from any run
+there, and where the conversation reads private material `read_page` is
+held to the rule on addresses (docs/architecture.md, "The addresses a tool takes").
 
 **The bill.** The Assistant has no cap, no reply ceiling and no count of
 messages. Each model turn is charged to the user's balance as it finishes
@@ -1384,7 +1428,9 @@ the user's name (`HELD_TOOLS`) does not run when the Assistant calls it.
 The call is saved (`assistant_held_actions`) and shown to the user as a
 card; `POST /assistant/conversations/:id/held/:action_id` with
 `decision: "run"` performs the same call as the user, and `"decline"`
-records the refusal. The Assistant is told the outcome in its next reply.
+records the refusal. The Assistant is told the outcome in its next reply,
+including a press made while a reply was still being written: its context
+lists what was decided since the previous reply began.
 The user may allow kinds of action (`propose`, `submit`, `assess`, `fund`,
 `cancel`, and in a private deployment `send_outside`, which covers every
 act on the public graph in the organization's name: docs/outward-acts.md)

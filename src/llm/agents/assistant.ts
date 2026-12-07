@@ -26,6 +26,7 @@ import { organizationNote, permissionsNote } from "../permissions-note.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import {
   createAssistantTools,
+  createAssistantWebTools,
   type AccountTools,
   type AccountToolResult,
   type HeldKind,
@@ -234,6 +235,9 @@ async function runAssistantTurnImpl(input: AssistantTurnInput): Promise<Assistan
       onlyLabels: input.account.rawSourceLabels === undefined ? [] : input.account.rawSourceLabels,
     });
 
+    // Its search and page reader, the tools it has beyond the account's.
+    const web = createAssistantWebTools(input.model);
+
     // A delegated copy: the same tools without delegate, a fresh
     // conversation holding only the task, on the same meter.
     const delegate = async (task: string): Promise<string> => {
@@ -244,7 +248,8 @@ async function runAssistantTurnImpl(input: AssistantTurnInput): Promise<Assistan
           note: (text) => input.onNote?.(text),
           used,
         },
-        connectionTools
+        connectionTools,
+        web
       );
       const result = await toolUseLoop({
         initialMessages: [
@@ -270,7 +275,8 @@ async function runAssistantTurnImpl(input: AssistantTurnInput): Promise<Assistan
         delegate,
         used,
       },
-      connectionTools
+      connectionTools,
+      web
     );
 
     const messages: MessageParam[] = input.transcript.map((m, i) => ({
