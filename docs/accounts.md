@@ -1365,8 +1365,15 @@ the graph means to be read, under a heading that says the document does
 not bind it (`src/llm/prompts/assistant.ts`). Its tools are the account's
 MCP tool list, whole, built in process for the user at the trust of an API
 key (`src/llm/tools/assistant-tools.ts`), plus `load_skill` over the caller
-skills, `note_progress`, and `delegate`, which hands one self-contained
-task to a fresh copy of itself (one level deep, same tools, same bill).
+skills and the files they bundle, `note_progress`, `delegate`, which hands
+one self-contained task to a fresh copy of itself (one level deep, same
+tools, same bill), and `web_search` and `read_page` for the open web. An
+outside agent over MCP brings its own search and page reader, so the MCP
+server offers neither; the Assistant has no other. They act on nothing in
+the graph and run without asking. A deployment that has not cleared the
+web for the conversation's label withholds them, as it does from any run
+there, and where the conversation reads private material `read_page` is
+held to the rule on addresses (docs/architecture.md, "The addresses a tool takes").
 
 **The bill.** The Assistant has no cap, no reply ceiling and no count of
 messages. Each model turn is charged to the user's balance as it finishes
@@ -1384,7 +1391,9 @@ the user's name (`HELD_TOOLS`) does not run when the Assistant calls it.
 The call is saved (`assistant_held_actions`) and shown to the user as a
 card; `POST /assistant/conversations/:id/held/:action_id` with
 `decision: "run"` performs the same call as the user, and `"decline"`
-records the refusal. The Assistant is told the outcome in its next reply.
+records the refusal. The Assistant is told the outcome in its next reply,
+including a press made while a reply was still being written: its context
+lists what was decided since the previous reply began.
 The user may allow kinds of action (`propose`, `submit`, `assess`, `fund`,
 `cancel`, and in a private deployment `send_outside`, which covers every
 act on the public graph in the organization's name: docs/outward-acts.md)
