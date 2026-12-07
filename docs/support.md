@@ -141,6 +141,10 @@ conversation. The item must be the person's own. A supporter and the person
 then write in one thread (`POST /help-requests/:id/messages`), and either
 closes it. A supporter's queue is `GET /support/help-requests`, open requests
 oldest first; a request about an item opens the account's page at that item.
+Each request in it says whose turn it is (`waiting_on`: `support` when the
+person wrote last, `person` when support did), and the queue can be narrowed
+to either (`waiting_on=`) and to requests handed to a person or not
+(`handed_over=`).
 
 An account may have five requests open at once (`OPEN_REQUESTS_MAX`). Each
 asks for a person's attention, which no owl prices; the route says so up
@@ -154,17 +158,54 @@ infrastructure, and how often its operators reach into accounts, and with how
 much money, is part of what its readers weigh. On a members-only deployment
 it is open to every member, as the permissions log is.
 
+## Agents at the desk
+
+Everything a supporter does at `/support/desk` is a route, and so an MCP
+tool, and nothing on the desk is done any other way: an agent holding a
+supporter's credential (an API key, or an MCP client the supporter signed in)
+can work the queue with the same reads and acts, under the same ceilings. The
+caller skill `supporting-accounts` (`plugin/skills/`, served as
+`minerval://skills/supporting-accounts`) is its runbook: the loop, what each
+act is for, its limits, when to hand over, and how to write to the person.
+
+**Who did it.** Each act (`support_acts.made_through`) and each message
+(`help_request_messages.made_through`) records how it was made: `page` at the
+desk, or `api_key`, `mcp_client` or `assistant` by an agent
+(`howRequestActs`, `src/server/plugins/auth.ts`). The person is shown which:
+an act or reply an agent made reads "Rae Okafor (an agent, with an API key)"
+(`by_label`, `author_label`), so nobody is answered by an agent passing as a
+person. The supporter whose credential it is answers for what it does, and
+its corrections count against their ceilings.
+
+**What it is told.** The ceilings and what is left of them are
+`GET /support/ceilings`, and every act's answer carries the same figures as
+they stand after it (`ceilings`), so an agent knows its running state without
+asking.
+
+**Handing over.** `POST /support/help-requests/:id/hand-over`
+(`support_hand_over_request`) passes an open request to a person on the team,
+with a note for them: a correction above the ceilings, something the agent is
+unsure of, a person who asks for a human. The note is for supporters and the
+person is not shown it; the agent tells them in a reply that a person will
+pick it up. A handed-over request leaves the agent's queue
+(`waiting_on=support&handed_over=false`) and shows on the desk under "Handed
+to a person" until a supporter answers it at the desk, which clears it.
+
+An agent learns of new requests by reading the queue; there is no event for
+them yet.
+
 ## Over MCP and in the Assistant
 
 Every route a supporter or a person calls is an MCP tool (`support_*`,
+`support_hand_over_request`,
 `ask_for_help`, `add_to_help_request`, `close_help_request`,
 `list_help_requests`, `get_help_request`, `get_my_support_acts`,
 `get_support_record`); the operator key's routes are not. In the Assistant
 every support act is held, and always asks for its user's press whatever they
 have allowed (`ALWAYS_ASKS`, `src/llm/tools/assistant-tools.ts`): it acts on
-another person's account with a reason they will read. Asking for help runs
-without a card; letting a supporter read a conversation is a box the user
-ticks.
+another person's account with a reason they will read. Asking for help and
+handing a request over run without a card; letting a supporter read a
+conversation is a box the user ticks.
 
 ## Not built here
 

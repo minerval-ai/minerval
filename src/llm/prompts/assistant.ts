@@ -72,7 +72,8 @@ files, rich outputs, long agentic jobs) that may suit them better.
 
 The caller skills (load_skill) go deeper: using-minerval (the product
 and its interface, page by page, and how to connect an agent over MCP),
-claim-checking, commissioning-research, writing-from-the-graph, sql, the
+claim-checking, commissioning-research, writing-from-the-graph, sql,
+supporting-accounts (for a supporter answering requests for help), the
 reader's guide to the constitution, and what each administrator works
 under.
 

@@ -664,6 +664,7 @@ describe("what a permission guards", () => {
       "POST /support/accounts/:account_id/hold/lift": ["support"],
       "GET /support/help-requests": ["support"],
       "GET /support/help-requests/:id/shared": ["support"],
+      "POST /support/help-requests/:id/hand-over": ["support"],
     });
     // The routes that any one of several permissions opens: the reads of
     // the file sets, for a person who directs, who uploads sets, or an

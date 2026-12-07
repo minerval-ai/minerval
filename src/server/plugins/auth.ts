@@ -95,6 +95,23 @@ export interface FixedLabel {
   of: "API key" | "access token" | "Assistant conversation";
 }
 
+/**
+ * How a request was made, as the records that keep it say
+ * (docs/organizations.md, "The record"; docs/support.md, "Agents at the
+ * desk"): in a page, by the Assistant (its calls carry no key of their own),
+ * by an API key, or by an MCP client. Anything but "page" is a credential an
+ * agent can hold.
+ */
+export type HowActed = "page" | "assistant" | "api_key" | "mcp_client";
+
+export function howRequestActs(a: Pick<RequestAuth, "isSession" | "method" | "apiKeyId" | "fixedLabel">): HowActed | AuthMethod {
+  if (a.isSession || a.method === "dev_bypass") return "page";
+  if (a.method === "oauth") return "mcp_client";
+  if (a.method === "api_key" && a.apiKeyId) return "api_key";
+  if (a.fixedLabel?.of === "Assistant conversation" || a.method === "api_key") return "assistant";
+  return a.method;
+}
+
 export interface RequestAuth {
   method: AuthMethod;
   /** Acting account id (contributors.id); null when no user identity applies. */
@@ -750,19 +767,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
     // The MCP transport carries tool calls, each logged as the request it makes.
     if (MCP_TRANSPORT.has(routeKeyOf(request))) return;
     const a = request.auth;
-    // How the act was made (docs/organizations.md, "The record"): in a page,
-    // by the Assistant (its calls carry no key of their own), by a key, or by
-    // an MCP client.
-    const how =
-      a.isSession || a.method === "dev_bypass"
-        ? "page"
-        : a.method === "oauth"
-          ? "mcp_client"
-          : a.method === "api_key" && a.apiKeyId
-            ? "api_key"
-            : a.fixedLabel?.of === "Assistant conversation" || a.method === "api_key"
-              ? "assistant"
-              : a.method;
+    const how = howRequestActs(a);
     try {
       await logActedAs({
         organizationId: request.auth.userId,
