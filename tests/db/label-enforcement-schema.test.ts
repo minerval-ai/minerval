@@ -248,7 +248,7 @@ describe("defining a second label", () => {
             AND c.relname IN ('labels', 'label_reads', 'permission_grants', 'account_groups', 'account_email_domains',
                               'administrative_events', 'claims',
                               'api_keys', 'oauth_tokens', 'oauth_clients', 'oauth_authorization_requests', 'contributors',
-                              'provider_clearances')
+                              'provider_clearances', 'sign_in_identities')
           ORDER BY c.relname`
       );
     });
@@ -271,6 +271,8 @@ describe("defining a second label", () => {
       permission_grants: "select",
       // Which providers may be sent a label's text: read by every run at a label, written by the owner.
       provider_clearances: "select",
+      // Which account a sign-in is, as a key says.
+      sign_in_identities: "select",
     };
     const found = Object.fromEntries(rights.map((r) => [r.name, r.rights]));
     // The grants, the groups and the log come with the permissions

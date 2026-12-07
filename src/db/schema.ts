@@ -447,6 +447,37 @@ export const accountEmailDomains = pgTable("account_email_domains", {
 });
 
 // ---------------------------------------------------------------------------
+// sign_in_identities: the ways a person signs in to one account
+//
+// An account is made by its first sign-in and keeps that sign-in's subject
+// as contributors.external_id. Each sign-in that reaches the account has a
+// row here, the first included once it signs in again, keyed on its subject
+// ("<provider>:<id>"). A second provider reaches an existing account only
+// when both vouch for the same email address: the account's own sign-in
+// verified it (email_verified_at), and so does the new one at the moment it
+// is linked (docs/accounts.md, "Signing in more than one way").
+//
+// Says which account a sign-in is, as api_keys does for a key, so it is on
+// the wall: read by a cleared connection, written by the owner alone.
+// ---------------------------------------------------------------------------
+export const signInIdentities = pgTable(
+  "sign_in_identities",
+  {
+    externalId: text("external_id").primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references((): AnyPgColumn => contributors.id, { onDelete: "cascade" }),
+    // The address this sign-in last carried, and when it last vouched for
+    // it; null when its provider did not mark it verified.
+    email: text("email"),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_sign_in_identities_account").on(table.accountId)]
+);
+
+// ---------------------------------------------------------------------------
 // administrative_events: what administrators changed besides grants
 //
 // Append-only. A grant and its removal are logged in permission_grants

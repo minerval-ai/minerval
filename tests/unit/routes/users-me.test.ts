@@ -10,14 +10,16 @@ import type { RequestAuth } from "../../../src/server/plugins/auth.js";
  */
 const mocks = vi.hoisted(() => ({
   getContributorById: vi.fn(),
-  provisionUser: vi.fn(),
+  provisionSignIn: vi.fn(),
+  listSignIns: vi.fn(),
   getEntitlement: vi.fn(),
   listOpenPrizeClaimsFor: vi.fn(),
 }));
 
 vi.mock("../../../src/services/contributor-service.js", () => ({
   getContributorById: mocks.getContributorById,
-  provisionUser: mocks.provisionUser,
+  provisionSignIn: mocks.provisionSignIn,
+  listSignIns: mocks.listSignIns,
 }));
 vi.mock("../../../src/services/billing-service.js", () => ({
   getEntitlement: mocks.getEntitlement,
@@ -101,6 +103,8 @@ beforeEach(() => {
   mocks.getEntitlement.mockReset();
   mocks.listOpenPrizeClaimsFor.mockReset();
   mocks.getEntitlement.mockResolvedValue({ owl_balance: 1 });
+  mocks.listSignIns.mockReset();
+  mocks.listSignIns.mockResolvedValue([]);
 });
 
 describe("serializeUser", () => {
