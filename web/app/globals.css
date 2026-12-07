@@ -179,6 +179,13 @@ h4 { font-size: 1rem; text-transform: none; }
 .page-title a:hover { color: var(--link); text-decoration: none; }
 .page-title-row { display: flex; align-items: baseline; gap: 1rem; }
 .page-title-row .page-actions { margin-left: auto; }
+/* Several actions (a link or two and a sign-out form) sit in one spaced row,
+   at one size, and wrap together rather than run into each other. */
+.page-actions {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end;
+  gap: 0.35rem 1rem; font-family: var(--sans); font-size: 0.8rem;
+}
+.page-actions form { margin: 0; }
 .page-meta {
   font-family: var(--sans); font-size: 0.82rem; color: var(--muted);
   margin: 0 0 1.05rem;
