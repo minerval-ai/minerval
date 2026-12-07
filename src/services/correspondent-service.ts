@@ -23,6 +23,7 @@
  * reads and the change stream), so anyone can build one outside Minerval
  * from MCP alone; such a one is not registered here and needs nothing here.
  */
+import { Marked, type Tokens } from "marked";
 import { rawQuery } from "../db/client.js";
 import { resolveProvider, unresolvableModelIdMessage } from "../llm/providers/routing.js";
 import {
@@ -961,13 +962,55 @@ export function renderUpdateText(
   return lines.join("\n");
 }
 
-/** GET /correspondents/:id/feed — the updates as an Atom feed, newest first. */
+/** A link's address, if it is one a feed may carry: http(s) or mailto, nothing that runs. */
+function safeHref(href: string): string | null {
+  return /^(https?:|mailto:)/i.test(href.trim()) ? href.trim() : null;
+}
+
+/**
+ * Markdown for a feed reader. An agent wrote the body, so nothing in it
+ * reaches the reader as markup it did not mean: raw HTML is shown as text,
+ * a link goes only to http(s) or mailto, and an image is a link to it.
+ */
+const feedMarkdown = new Marked({
+  gfm: true,
+  renderer: {
+    html({ text }: Tokens.HTML | Tokens.Tag) {
+      return xmlEscape(text);
+    },
+    link({ href, tokens }: Tokens.Link) {
+      const inner = this.parser.parseInline(tokens);
+      const safe = safeHref(href);
+      return safe ? `<a href="${xmlEscape(safe)}">${inner}</a>` : inner;
+    },
+    image({ href, text }: Tokens.Image) {
+      const safe = safeHref(href);
+      return safe ? `<a href="${xmlEscape(safe)}">${xmlEscape(text || safe)}</a>` : xmlEscape(text);
+    },
+  },
+});
+
+/** An update's prose (renderUpdateText) as HTML for a feed reader. */
+export function renderUpdateHtml(
+  u: Pick<CorrespondentUpdateRow, "body" | "not_covered">,
+  mandate: { title: string; url: string }
+): string {
+  return feedMarkdown.parse(renderUpdateText(u, mandate), { async: false });
+}
+
+/**
+ * GET /correspondents/:id/feed — the updates as an Atom feed, newest first.
+ * The correspondent is the feed's author, so its byline goes wherever the
+ * feed is read; each entry links to the output's page on the site, and its
+ * content is the Markdown rendered to HTML.
+ */
 export function correspondentAtom(
-  c: Pick<CorrespondentRow, "id" | "title" | "audience" | "updated_at">,
+  c: Pick<CorrespondentRow, "id" | "title" | "name" | "audience" | "updated_at">,
   updates: CorrespondentUpdateRow[],
-  opts: { apiBase: string; mandate: { title: string; url: string } }
+  opts: { apiBase: string; webBase: string; mandate: { title: string; url: string } }
 ): string {
   const updated = updates[0] ? new Date(updates[0].created_at).toISOString() : new Date(c.updated_at).toISOString();
+  const home = `${opts.webBase}/correspondents/${c.id}`;
   const entries = updates
     .map((u) => {
       const at = new Date(u.created_at).toISOString();
@@ -975,9 +1018,10 @@ export function correspondentAtom(
         `  <entry>\n` +
         `    <id>urn:minerval:correspondent-update:${u.id}</id>\n` +
         `    <title>${xmlEscape(u.title)}</title>\n` +
-        `    <link href="${xmlEscape(`${opts.apiBase}/correspondents/${c.id}/updates/${u.id}`)}"/>\n` +
+        `    <link href="${xmlEscape(`${home}/updates/${u.id}`)}"/>\n` +
         `    <updated>${at}</updated>\n` +
-        `    <content type="text">${xmlEscape(renderUpdateText(u, opts.mandate))}</content>\n` +
+        (u.summary ? `    <summary type="text">${xmlEscape(u.summary)}</summary>\n` : "") +
+        `    <content type="html">${xmlEscape(renderUpdateHtml(u, opts.mandate))}</content>\n` +
         `  </entry>`
       );
     })
@@ -988,8 +1032,10 @@ export function correspondentAtom(
     `  <title>${xmlEscape(c.title)}</title>\n` +
     `  <subtitle>${xmlEscape(`A Minerval Correspondent for ${c.audience}`)}</subtitle>\n` +
     `  <id>urn:minerval:correspondent:${c.id}</id>\n` +
+    `  <author><name>${xmlEscape(c.name ?? c.title)}</name><uri>${xmlEscape(home)}</uri></author>\n` +
     `  <link rel="self" href="${xmlEscape(`${opts.apiBase}/correspondents/${c.id}/feed`)}"/>\n` +
-    `  <link href="${xmlEscape(opts.mandate.url)}"/>\n` +
+    `  <link href="${xmlEscape(home)}"/>\n` +
+    `  <link rel="related" href="${xmlEscape(opts.mandate.url)}"/>\n` +
     `  <updated>${updated}</updated>\n` +
     (entries ? `${entries}\n` : "") +
     `</feed>\n`
