@@ -774,7 +774,8 @@ describe("a node that exists only in the deployment", () => {
     expect((await verifyPublishedPage(pkg!.package)).ok).toBe(true);
     const overview = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
     expect(overview.nodes[0].public_node_id).toBeNull();
-    expect(overview.nodes[0].waiting).toContain("published on the public graph as this organization's own");
+    // Built but not sent: the outbox does not yet call it published.
+    expect(overview.nodes[0].waiting).toContain("Its page is not on the public graph yet");
     expect(overview.nodes[0].waiting).toContain("Nothing has been proposed.");
     // A member who does not read `a` is not shown the node's wording.
     expect(overview.nodes[0].node).toBeNull();
@@ -792,6 +793,8 @@ describe("a node that exists only in the deployment", () => {
     );
     expect(publication).toMatchObject({ node_id: null, contribution_id: null });
     id.nodelessPage = publication!.id;
+    const afterSend = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
+    expect(afterSend.nodes[0].waiting).toContain("Its page is published on the public graph as this organization's own");
 
     // Assessed at `a`, redacted, checked and released: the page follows, still on no node.
     await seedPrivateWork(id.n!);
