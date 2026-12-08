@@ -454,7 +454,7 @@ describe("the gate", () => {
     const forAcmeOutside = (await gateQueue(acmeOutside)) as { items: any[] };
     const reading = forAcmeOutside.items.find((i) => i.part === 8);
     expect(reading.rests_on.map((r: any) => r.party.id)).toEqual([id.acme]);
-    expect(reading.removals).toEqual([{ passage: SECRET, category: "commercial figures" }]);
+    expect(reading.removals).toEqual([{ removal_id: expect.any(String), passage: SECRET, category: "commercial figures" }]);
     expect(reading.as_it_would_be_released).toContain("[redacted: commercial figures]");
     expect(reading.as_written).toBeUndefined();
     // The same figure removed from a paragraph that rests on Borealis's material too is not shown to them.

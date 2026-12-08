@@ -41,7 +41,7 @@ export interface KindAgreement {
   kind_in_words: string;
   /** Items a person decided in the window. */
   decided: number;
-  /** Of those, the ones let through as the Redactor proposed: nothing removed, held, delayed or lifted by a person, and no referral to hold overruled. */
+  /** Of those, the ones let through as the Redactor proposed: nothing removed, put back, held, delayed or lifted by a person, and no referral to hold overruled. */
   as_proposed: number;
   /** Where the record makes handing this kind to the Redactor worth weighing. */
   suggests_the_redactor: boolean;
