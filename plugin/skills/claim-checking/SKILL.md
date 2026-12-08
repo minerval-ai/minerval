@@ -112,8 +112,9 @@ skill bundles it in full, and the section numbers below point into it.
   silence as news. Each item it quotes carries the graph's judgment `then`
   (when published) and `now`: report `now` as the graph's, and check what
   matters with `get_claim`. `follow_correspondent` and
-  `list_followed_correspondents` keep a user's follows on their account.
-  Free.
+  `list_followed_correspondents` keep a user's follows on their account;
+  `follow_correspondent_by_email` sends a correspondent's outputs to their
+  inbox, each one or weekly, where the deployment has email on. Free.
 - **A paper itself**: `check_doi` gives a paper's standing on the Crossref
   record, which carries the Retraction Watch database (retractions,
   corrections, expressions of concern), and `recent_retractions` the

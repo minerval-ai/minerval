@@ -1017,6 +1017,11 @@ const feedMarkdown = new Marked({
   },
 });
 
+/** Markdown as HTML with raw HTML escaped and only safe links: for a feed reader or an email. */
+export function safeMarkdownHtml(markdown: string): string {
+  return feedMarkdown.parse(markdown, { async: false });
+}
+
 /** An update's prose (renderUpdateText) as HTML for a feed reader. */
 export function renderUpdateHtml(
   u: Pick<CorrespondentUpdateRow, "body" | "not_covered">,

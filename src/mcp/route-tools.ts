@@ -295,6 +295,13 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   },
   "PUT /correspondent-updates/:id/save": { name: "save_correspondent_update" },
   "DELETE /correspondent-updates/:id/save": { name: "unsave_correspondent_update" },
+  "POST /correspondents/:id/email-subscriptions": {
+    name: "follow_correspondent_by_email",
+    note: "Mail goes to a person's inbox: use it only for an address your person gave you for this, or their own (no address).",
+  },
+  "GET /email/subscriptions": { name: "list_email_follows" },
+  "PATCH /email/subscriptions/:id": { name: "set_email_follow_cadence" },
+  "DELETE /email/subscriptions/:id": { name: "stop_email_follow" },
   // ---- events for outside clients (docs/events.md) ----
   "GET /events": { name: "list_event_types" },
   "POST /events/poll": {
@@ -1052,6 +1059,10 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "GET /correspondents/following/feed":
     "The Atom feed rendering of list_latest_correspondent_updates with following, fetched by a feed reader with a key instead of credentials.",
   "GET /correspondents/following/opml": "The OPML rendering of list_followed_correspondents, a file for a feed reader.",
+  "POST /email/confirm/:token": "Reached by the confirmation link in an email, by the person who received it, not by an account.",
+  "POST /email/unsubscribe/:token":
+    "Reached by the unsubscribe link in an email or by a mail reader's one-click unsubscribe, not by an account; stop_email_follow does the same for an account.",
+  "POST /email/sns": "Reached by AWS SNS with SES's bounces and complaints, signed by AWS; not an account's route.",
 
   "POST /extension/analyze":
     "The browser extension's page protocol (content hashing, polling, " +

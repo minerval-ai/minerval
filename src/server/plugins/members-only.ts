@@ -83,6 +83,12 @@ export const OPEN_TO_ANYONE: Readonly<Record<string, string>> = {
 export const OWN_CREDENTIAL: Readonly<Record<string, string>> = {
   "POST /billing/webhook":
     "Stripe's callback, trusted by its signature over the raw body. It credits a purchase and serves nothing.",
+  "POST /email/sns":
+    "Amazon SNS's bounce and complaint notices, trusted by the signature SNS puts on each and the topic it names. It stops mail to an address and serves nothing.",
+  "POST /email/confirm/:token":
+    "The confirmation link mailed to an address: the random token in it is the proof that whoever follows it reads that mail. It starts mail to that address and serves only the correspondent's name.",
+  "POST /email/unsubscribe/:token":
+    "The unsubscribe link in each email, and the one-click unsubscribe mail clients send without anyone signed in: the token in it is the proof. It stops that mail and serves only the correspondent's name.",
 };
 
 /** Reachable by the deployment's own service key with no person named. */

@@ -144,6 +144,9 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "PUT /correspondent-updates/:id/save": { member: "member" },
   "DELETE /correspondent-updates/:id/save": { member: "member" },
   "POST /correspondents/following/feed-key": { member: "admin" },
+  "POST /correspondents/:id/email-subscriptions": { member: "member" },
+  "PATCH /email/subscriptions/:id": { member: "member" },
+  "DELETE /email/subscriptions/:id": { member: "member" },
 
   // ---- the organization's own state ----
   "GET /billing/ledger": { member: "admin" },
@@ -269,6 +272,9 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "POST /prize-claims/:id/pay": SERVICE,
   "POST /prize-claims/:id/retry-check": SERVICE,
   "POST /billing/webhook": SERVICE,
+  "POST /email/sns": SERVICE,
+  "POST /email/confirm/:token": "A link mailed to an address, followed by whoever reads that mail: the token is the credential, and no account acts.",
+  "POST /email/unsubscribe/:token": "A link in each email, followed by whoever reads that mail or by their mail client: the token is the credential, and no account acts.",
   "POST /grants": SERVICE,
   "PATCH /claims/:claim_id": SERVICE,
   "PATCH /findings/:id": SERVICE,
