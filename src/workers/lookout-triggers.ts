@@ -308,7 +308,7 @@ export async function feedPollTick(
   if (maxFeeds <= 0) return result;
   const now = opts.now ?? new Date();
   const due = await rawQuery<FeedRow>(
-    `SELECT f.id, f.lookout_id, f.url, f.site_url, f.title, f.status, f.wake, f.batch_size,
+    `SELECT f.id, f.lookout_id, f.kind, f.url, f.site_url, f.title, f.status, f.wake, f.batch_size,
             f.max_wait_hours, f.min_wake_hours, f.poll_hours, f.retain_days,
             f.ingest_focus, f.seeded_at, f.last_polled_at, f.next_poll_at,
             f.last_woke_at, f.consecutive_failures, f.last_error, f.created_by, f.created_at
