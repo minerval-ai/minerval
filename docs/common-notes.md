@@ -87,10 +87,19 @@ Its feed updates, plan and workspace work as for any correspondent.
 
 ### What a note may be
 
-A note says what the graph finds wrong in the passage, or gives evidence
-against it that it does not mention. Whether a passage calls for one is the
-correspondent's judgment, from the graph's assessment of the claim and
-the passage in its post, and then the manager's when deciding. The
+A note goes where a typical reader of the piece is likely to be misled by
+a passage and something the graph holds would help: the claim the passage
+states, one it implies, or a related claim or finding. Where the author
+offers arguments or evidence the graph has not seriously weighed, no note
+is written. Whether a passage calls for one is the correspondent's
+judgment, and then the manager's when deciding.
+
+A note cites one node, whose page is its first source. Proposed from a
+recorded instance, it keeps the instance and its stance; proposed with a
+`post_id` and a `claim_id`, it cites a node the passage implies or bears
+on, with stance `related`. The code checks only that the passage is the
+post's own text, the note's length and sources, and that no note is
+already held or posted on the passage. The
 outlet's prompt is `src/llm/prompts/common-notes.ts`.
 
 `proposeCommonNote` checks Common Notes' own rules, and holds a note only

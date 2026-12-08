@@ -14,8 +14,9 @@
  *
  *   Proposing. A Correspondent whose outlet is 'common_notes' reads the
  *   instances the graph recorded on those posts with the graph's judgment
- *   of each (passagesOnPosts), and proposes a note on one
- *   (proposeCommonNote). Which passages call for a note is the
+ *   of each (passagesOnPosts), and proposes a note beside a passage
+ *   (proposeCommonNote), citing the node the passage states or one it
+ *   implies or bears on. Which passages call for a note is the
  *   correspondent's judgment under its prompt (prompts/common-notes.ts),
  *   and the manager's when deciding. The proposal is held.
  *
@@ -196,8 +197,8 @@ export interface PostPassage {
 
 /**
  * The instances the graph recorded on Common Notes posts first listed in
- * the last `days` days, with the graph's judgment of each node and whether
- * a note may correct the passage. Optionally for one post.
+ * the last `days` days, with the graph's judgment of each node. Optionally
+ * for one post.
  */
 export async function passagesOnPosts(opts: { days?: number; postId?: string; limit?: number } = {}): Promise<PostPassage[]> {
   const days = Math.min(Math.max(opts.days ?? 3, 1), 14);
@@ -293,7 +294,11 @@ export type ProposeResult =
  */
 export async function proposeCommonNote(input: {
   correspondentId: string;
-  instanceId: string;
+  /** The recorded instance the note answers, where there is one. */
+  instanceId?: string;
+  /** The post and the node the note cites, where the note answers no recorded instance. */
+  postId?: string;
+  claimId?: string;
   passage: string;
   note: string;
   sources?: NoteSource[];
@@ -307,20 +312,40 @@ export async function proposeCommonNote(input: {
   if (!c || c.outlet !== "common_notes" || c.status !== "active") {
     return { ok: false, code: "NO_OUTLET", problem: "This correspondent does not write for Common Notes." };
   }
-  const [row] = await rawQuery<{ instance_id: string; verbatim: string | null; stance: string; claim_id: string; post_id: string; post_url: string; post_title: string | null; body: string | null }>(
-    `SELECT ci.id AS instance_id, ci.verbatim_text AS verbatim, ci.stance, ci.claim_id,
-            i.item_key AS post_id, i.url AS post_url, i.title AS post_title, i.body
-       FROM claim_instances ci
-       JOIN sources s ON s.id = ci.source_id
-       JOIN lookout_feed_items i ON i.url = s.url
-       JOIN lookout_feeds f ON f.id = i.feed_id AND f.kind = 'common_notes'
-      WHERE ci.id = $1 AND ci.detached_at IS NULL
-      ORDER BY i.first_seen_at DESC LIMIT 1`,
-    [input.instanceId]
-  );
-  if (!row) {
-    return { ok: false, code: "NOT_FOUND", problem: "No instance with that id on a Common Notes post the graph has read." };
+  // The note sits beside a passage of one post, and cites one node: the
+  // claim the passage states, or one it implies or bears on. Which node
+  // helps the reader is the correspondent's judgment; the instance, where
+  // the graph recorded one, keeps how the passage stands toward the node.
+  let instance: { id: string; stance: string; claim_id: string; post_id: string } | null = null;
+  if (input.instanceId) {
+    const [i] = await rawQuery<{ id: string; stance: string; claim_id: string; post_id: string }>(
+      `SELECT ci.id, ci.stance, ci.claim_id, i.item_key AS post_id
+         FROM claim_instances ci
+         JOIN sources s ON s.id = ci.source_id
+         JOIN lookout_feed_items i ON i.url = s.url
+         JOIN lookout_feeds f ON f.id = i.feed_id AND f.kind = 'common_notes'
+        WHERE ci.id = $1 AND ci.detached_at IS NULL
+        ORDER BY i.first_seen_at DESC LIMIT 1`,
+      [input.instanceId]
+    );
+    if (!i) return { ok: false, code: "NOT_FOUND", problem: "No instance with that id on a Common Notes post the graph has read." };
+    instance = i;
   }
+  const postId = instance?.post_id ?? input.postId;
+  const claimId = input.claimId ?? instance?.claim_id;
+  if (!postId || !claimId) {
+    return { ok: false, code: "NOT_FOUND", problem: "Give the passage's instance_id, or a post_id and the claim_id the note cites." };
+  }
+  if (instance && instance.claim_id !== claimId) instance = null;
+  const [row] = await rawQuery<{ post_id: string; post_url: string; post_title: string | null; body: string | null }>(
+    `SELECT i.item_key AS post_id, i.url AS post_url, i.title AS post_title, i.body
+       FROM lookout_feed_items i
+       JOIN lookout_feeds f ON f.id = i.feed_id AND f.kind = 'common_notes'
+      WHERE i.item_key = $1
+      ORDER BY i.first_seen_at DESC LIMIT 1`,
+    [postId]
+  );
+  if (!row) return { ok: false, code: "NOT_FOUND", problem: "No Common Notes post with that id that the graph has read." };
   const passage = input.passage.trim();
   if (passage.length < COMMON_NOTES_LIMITS.passageMinChars) {
     return { ok: false, code: "PASSAGE", problem: `The passage must be at least ${COMMON_NOTES_LIMITS.passageMinChars} characters of the post.` };
@@ -328,25 +353,17 @@ export async function proposeCommonNote(input: {
   if (!row.body || !foldText(row.body).includes(foldText(passage))) {
     return { ok: false, code: "PASSAGE", problem: "The passage must be copied exactly from the post's text, which does not contain it." };
   }
-  const verbatim = foldText(row.verbatim ?? "");
-  if (!verbatim || !(verbatim.includes(foldText(passage)) || foldText(passage).includes(verbatim))) {
-    return {
-      ok: false,
-      code: "PASSAGE",
-      problem: "The passage must be the words the instance records (or contain them): a note corrects the passage the graph read as stating the claim.",
-    };
-  }
   const note = input.note.trim();
   if (note.length < 40 || note.length > COMMON_NOTES_LIMITS.noteMaxChars) {
     return { ok: false, code: "NOTE", problem: `A note is 40 to ${COMMON_NOTES_LIMITS.noteMaxChars} characters.` };
   }
-  const cards = await getClaimCards([row.claim_id]);
-  const card = cards.get(row.claim_id);
-  if (!card) return { ok: false, code: "NOT_FOUND", problem: "The node this instance states is not in the graph." };
+  const cards = await getClaimCards([claimId]);
+  const card = cards.get(claimId);
+  if (!card) return { ok: false, code: "NOT_FOUND", problem: "No node with that claim_id in the graph." };
   const judgment: NoteJudgment = {
     kind: card.kind,
     status: card.assessment_status,
-    credence: (await credencesOf([row.claim_id])).get(row.claim_id) ?? null,
+    credence: (await credencesOf([claimId])).get(claimId) ?? null,
     estimate: card.estimate,
     assessed_at: card.assessed_at,
   };
@@ -375,8 +392,8 @@ export async function proposeCommonNote(input: {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      RETURNING id`,
     [
-      c.id, c.grant_id, row.post_id, row.post_url, row.post_title, passage, row.claim_id,
-      row.instance_id, row.stance, JSON.stringify(judgment), note, JSON.stringify(sources), currentLabel(),
+      c.id, c.grant_id, row.post_id, row.post_url, row.post_title, passage, claimId,
+      instance?.id ?? null, instance?.stance ?? "related", JSON.stringify(judgment), note, JSON.stringify(sources), currentLabel(),
     ]
   );
   return {

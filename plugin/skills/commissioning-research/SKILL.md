@@ -315,7 +315,7 @@ brief and outputs are public, and it represents the graph accurately like
 every agent of the graph. Your user may not need one: you can follow
 `list_graph_changes` yourself for free. On the public graph a
 Correspondent can also write notes for Common Notes, beside passages of
-posts the graph finds wrong or holds substantial evidence against;
+posts where a reader is likely to be misled and the graph holds something that helps;
 each is held for the mandate's
 manager, who posts it or holds it back (`list_common_notes`,
 `decide_common_note`). A posted note cannot be withdrawn, so show your

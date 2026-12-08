@@ -212,6 +212,26 @@ describe("proposing and deciding a note", () => {
     expect(again).toMatchObject({ ok: false, code: "ALREADY_PROPOSED" });
   });
 
+  it("holds a note that cites a node the passage implies, with no recorded instance", async () => {
+    const t = await withPost("contradicted");
+    const [other] = await rawQuery<{ id: string }>(`INSERT INTO claims (text) VALUES ($1) RETURNING id`, [
+      `Coffee is a major cause of cancer (${randomUUID().slice(0, 6)})`,
+    ]);
+    const res = await proposeCommonNote({
+      correspondentId: t.correspondentId,
+      postId: t.postId,
+      claimId: other!.id,
+      passage: PASSAGE,
+      note: NOTE,
+    });
+    expect(res).toMatchObject({ ok: true, status: "held" });
+    const row = await getCommonNote((res as { id: string }).id);
+    expect(row).toMatchObject({ claim_id: other!.id, instance_id: null, stance: "related" });
+
+    const noPost = await proposeCommonNote({ correspondentId: t.correspondentId, claimId: other!.id, passage: PASSAGE, note: NOTE });
+    expect(noPost).toMatchObject({ ok: false, code: "NOT_FOUND" });
+  });
+
   it("refuses a passage that is not the post's own text", async () => {
     const t = await withPost("contradicted");
     const res = await proposeCommonNote({

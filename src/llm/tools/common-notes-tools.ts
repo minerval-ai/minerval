@@ -71,17 +71,22 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
     {
       name: "propose_common_note",
       description:
-        "Propose a note on a passage listed by common_notes_passages. It is held for the mandate's manager, " +
-        "who posts it to Common Notes or holds it back; nothing is posted until then. `instance_id` is the passage's " +
-        `instance. \`passage\` is the exact text of the post the note sits beside, at least ${COMMON_NOTES_LIMITS.passageMinChars} ` +
-        "characters, copied from the post as recorded. `note` is what readers see (40 to " +
-        `${COMMON_NOTES_LIMITS.noteMaxChars} characters). The claim's page is added as the first source; \`sources\` adds up to ` +
-        `${COMMON_NOTES_LIMITS.sourcesMax - 1} more, each {url, quote, explanation}, where they are the evidence the graph's ` +
-        "assessment rests on. Refused where a note is already held or posted on the passage.",
+        "Propose a note beside a passage of a Common Notes post the graph has read. It is held for the mandate's " +
+        "manager, who posts it to Common Notes or holds it back; nothing is posted until then. Give the passage's " +
+        "`instance_id` where the note answers a passage common_notes_passages lists; otherwise `post_id` and the " +
+        "`claim_id` of the node the note cites, which may be one the passage implies or bears on. With an " +
+        "`instance_id`, `claim_id` may name a different node. " +
+        `\`passage\` is the exact text of the post the note sits beside, at least ${COMMON_NOTES_LIMITS.passageMinChars} ` +
+        "characters. `note` is what readers see (40 to " +
+        `${COMMON_NOTES_LIMITS.noteMaxChars} characters). The node's page is added as the first source; \`sources\` adds up to ` +
+        `${COMMON_NOTES_LIMITS.sourcesMax - 1} more, each {url, quote, explanation}. ` +
+        "Refused where a note is already held or posted on the passage.",
       input_schema: {
         type: "object",
         properties: {
           instance_id: { type: "string" },
+          post_id: { type: "string" },
+          claim_id: { type: "string" },
           passage: { type: "string" },
           note: { type: "string" },
           sources: {
@@ -93,7 +98,7 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
             },
           },
         },
-        required: ["instance_id", "passage", "note"],
+        required: ["passage", "note"],
       },
     },
     {
@@ -125,7 +130,9 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
       const sources = Array.isArray(input.sources) ? (input.sources as NoteSource[]) : [];
       const res = await proposeCommonNote({
         correspondentId: opts.correspondentId,
-        instanceId: String(input.instance_id ?? ""),
+        instanceId: typeof input.instance_id === "string" && input.instance_id ? input.instance_id : undefined,
+        postId: typeof input.post_id === "string" && input.post_id ? input.post_id : undefined,
+        claimId: typeof input.claim_id === "string" && input.claim_id ? input.claim_id : undefined,
         passage: String(input.passage ?? ""),
         note: String(input.note ?? ""),
         sources,

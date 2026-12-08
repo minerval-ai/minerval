@@ -184,8 +184,8 @@ those passages where they sit, with no click, no charge and no API key.
 ## Notes on Common Notes
 
 Minerval writes notes for [Common Notes](https://commonnotes.net), beside
-passages of posts, from what the graph holds: what a passage gets wrong,
-or evidence against it. Each is let through by a
+passages of posts, from what the graph holds: where a reader is likely to be
+misled by a passage and something the graph holds would help. Each is let through by a
 person before it goes up. When you open a post Minerval wrote a note on,
 the extension underlines the passage in orange, as Common Notes' readers
 see it.

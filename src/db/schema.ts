@@ -5655,7 +5655,8 @@ export const commonNotes = pgTable(
       .notNull()
       .references(() => claims.id, { onDelete: "cascade" }),
     instanceId: uuid("instance_id").references(() => claimInstances.id, { onDelete: "set null" }),
-    // How the passage stands toward the node: the instance's stance.
+    // How the passage stands toward the node: the instance's stance, or
+    // "related" where the note cites a node the passage implies or bears on.
     stance: text("stance").notNull(),
     // What the graph held of the node when the note was proposed: status,
     // credence, estimate, assessed_at.
