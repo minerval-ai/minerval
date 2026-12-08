@@ -63,7 +63,7 @@ import {
   MCP_DISPATCH_HEADER,
   resolveDispatchedAuth,
 } from "../../mcp/dispatch.js";
-import { membersOnly, type Standing } from "../../permissions.js";
+import { membersOnly, type PermissionName, type Standing } from "../../permissions.js";
 import type { DeploymentGrant, MemberPermission } from "../../db/schema.js";
 import { deploymentNeeds, memberMayCall } from "../organization-routes.js";
 import { deploymentByKey, deploymentStanding, liveDeploymentById, logDeploymentRequest, recordNonce } from "../../services/deployment-service.js";
@@ -137,12 +137,13 @@ export interface RequestAuth {
    */
   standing?: Standing;
   /**
-   * On the public graph, whether the account holds a live grant of support
-   * (src/permissions.ts, BINDS_IN_BOTH_MODES), resolved where the tools an
-   * agent is offered are decided (mcp/route-tools.ts, withSupport). The
-   * route's own guard asks the database again on every call.
+   * On the public graph, which of the permissions that bind there too
+   * (src/permissions.ts, BINDS_IN_BOTH_MODES) the account holds a live grant
+   * of, resolved where the tools an agent is offered are decided
+   * (mcp/route-tools.ts, withPublicPermissions). The route's own guard asks
+   * the database again on every call.
    */
-  supporter?: boolean;
+  publicPermissions?: readonly PermissionName[];
   /**
    * Set when the request came with a credential an agent can hold: an API
    * key, an access token, or the Assistant acting in one conversation. Such

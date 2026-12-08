@@ -338,7 +338,7 @@ export const permissionGrants = pgTable(
   (table) => [
     check(
       "ck_permission_grants_permission",
-      sql`${table.permission} IN ('direct', 'consent', 'fund', 'read', 'read_sources', 'administer', 'clear_providers', 'support')`
+      sql`${table.permission} IN ('direct', 'consent', 'fund', 'read', 'read_sources', 'administer', 'clear_providers', 'support', 'operate')`
     ),
     check(
       "ck_permission_grants_subject",

@@ -32,7 +32,7 @@ import {
   standingOf,
   type PermissionName,
 } from "../permissions.js";
-import { accountHoldsSupport } from "../services/supporter-grants.js";
+import { accountHoldsPermission } from "../services/supporter-grants.js";
 
 type Guard = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
@@ -62,11 +62,11 @@ export function requirePermission(permission: PermissionName, because?: string):
   const guard: Guard = async (request, reply) => {
     if (!membersOnly()) {
       // Most permissions bind only on a members-only deployment. One that
-      // binds in both modes (support) is asked of the database here, where
-      // no standing is resolved.
+      // binds in both modes (support, operate) is asked of the database
+      // here, where no standing is resolved.
       if (!bindsInBothModes(permission)) return;
       const userId = request.auth?.userId;
-      if (userId && (await accountHoldsSupport(userId))) return;
+      if (userId && (await accountHoldsPermission(userId, permission))) return;
     } else if (holdsPermission(standingOf(request.auth), permission)) return;
     return refuse(reply, 403, {
       error: because ? `${permissionRefusal(permission)} ${because}` : permissionRefusal(permission),

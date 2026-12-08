@@ -665,6 +665,15 @@ describe("what a permission guards", () => {
       "GET /support/help-requests": ["support"],
       "GET /support/help-requests/:id/shared": ["support"],
       "POST /support/help-requests/:id/hand-over": ["support"],
+      // Operating support and reports (tests/db/operations.test.ts, docs/operating.md).
+      "GET /operate/overview": ["operate"],
+      "GET /operate/reports": ["operate"],
+      "GET /operate/reports/:id": ["operate"],
+      "PATCH /operate/reports/:id": ["operate"],
+      "GET /operate/supporters": ["operate"],
+      "POST /operate/supporters": ["operate"],
+      "DELETE /operate/supporters/:grant_id": ["operate"],
+      "GET /operate/corrections": ["operate"],
     });
     // The routes that any one of several permissions opens: the reads of
     // the file sets, for a person who directs, who uploads sets, or an

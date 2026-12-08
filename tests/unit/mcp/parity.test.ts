@@ -84,8 +84,8 @@ function excludedByPrefix(key: string): boolean {
 }
 
 describe("MCP parity with the REST API", () => {
-  it("offers the support tools on the public graph only to a supporter", async () => {
-    const toolsFor = async (supporter: boolean) => {
+  it("offers the support and operate tools on the public graph only to their holders", async () => {
+    const toolsFor = async (held: Array<"support" | "operate">) => {
       const server = buildMcpServer({
         auth: {
           method: "api_key",
@@ -94,7 +94,7 @@ describe("MCP parity with the REST API", () => {
           contributorExternalId: "x:u",
           isService: false,
           isSession: false,
-          supporter,
+          publicPermissions: held,
         },
         requestId: "r",
         app,
@@ -105,11 +105,20 @@ describe("MCP parity with the REST API", () => {
       .filter(([key]) => /^(GET|POST) \/support\/(?!record$)/.test(key))
       .map(([, tool]) => tool.name);
     expect(supportTools).toContain("support_correct_balance");
-    const asSupporter = await toolsFor(true);
-    const asAnyone = await toolsFor(false);
+    const asSupporter = await toolsFor(["support"]);
+    const asAnyone = await toolsFor([]);
     for (const name of supportTools) {
       expect(asSupporter).toContain(name);
       expect(asAnyone).not.toContain(name);
+    }
+    const operateTools = Object.entries(ROUTE_TOOLS)
+      .filter(([key]) => /^(GET|POST|PATCH|DELETE) \/operate\//.test(key))
+      .map(([, tool]) => tool.name);
+    expect(operateTools).toContain("operate_list_reports");
+    const asOperator = await toolsFor(["operate"]);
+    for (const name of operateTools) {
+      expect(asOperator).toContain(name);
+      expect(asSupporter).not.toContain(name);
     }
     // What a person asks for themselves is offered to everyone.
     for (const name of ["ask_for_help", "get_my_support_acts", "get_support_record"]) expect(asAnyone).toContain(name);
@@ -242,9 +251,9 @@ describe("MCP parity with the REST API", () => {
         contributorExternalId: "x:u",
         isService: false,
         isSession: false,
-        // The support tools are offered to a supporter alone, on the public
-        // graph too (src/permissions.ts, BINDS_IN_BOTH_MODES).
-        supporter: true,
+        // The support and operate tools are offered to their holders alone,
+        // on the public graph too (src/permissions.ts, BINDS_IN_BOTH_MODES).
+        publicPermissions: ["support", "operate"],
       },
       requestId: "r",
       app,
@@ -270,9 +279,9 @@ describe("MCP parity with the REST API", () => {
         contributorExternalId: "x:u",
         isService: false,
         isSession: false,
-        // The support tools are offered to a supporter alone, on the public
-        // graph too (src/permissions.ts, BINDS_IN_BOTH_MODES).
-        supporter: true,
+        // The support and operate tools are offered to their holders alone,
+        // on the public graph too (src/permissions.ts, BINDS_IN_BOTH_MODES).
+        publicPermissions: ["support", "operate"],
       },
       requestId: "r",
       app,
@@ -547,7 +556,7 @@ describe("in a members-only deployment", () => {
   });
 
   it("offers a caller who holds every permission every tool", () => {
-    const tools = toolsOf(["direct", "fund", "administer", "consent", "support"]);
+    const tools = toolsOf(["direct", "fund", "administer", "consent", "support", "operate"]);
     for (const [key, tool] of Object.entries(ROUTE_TOOLS)) {
       if (createdOwlsRoute(key)) expect(tools, tool.name).not.toContain(tool.name);
       else expect(tools, tool.name).toContain(tool.name);

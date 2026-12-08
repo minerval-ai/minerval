@@ -1748,6 +1748,16 @@ describe("every route that writes, driven against a private target", () => {
       );
       return () => as(both, { method: "PATCH", url: `/reports/${r!.id}`, payload: { status: "triaged" } });
     },
+    "PATCH /operate/reports/:id": async () => {
+      // Triaged by a holder of the permission to operate (docs/operating.md).
+      await grant({ permission: "operate", account_id: both.id });
+      const [r] = await rawQuery<{ id: string }>(
+        `INSERT INTO agent_reports (dedupe_key, title, body, agent, severity, kind, sensitivity_label)
+         VALUES ($1, 'A report at a, kept here', 'details', 'claim_steward', 'degraded', 'tool_gap', $2) RETURNING id`,
+        [`request-labels-operate-${randomUUID()}`, A]
+      );
+      return () => as(both, { method: "PATCH", url: `/operate/reports/${r!.id}`, payload: { status: "triaged" } });
+    },
     "PATCH /findings/:id": async () => {
       const [f] = await rawQuery<{ id: string }>(
         `INSERT INTO agent_findings (headline, account, claim_id, importance, agent, sensitivity_label)
@@ -1931,6 +1941,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /assistant/conversations/:id/messages",
     "POST /pages",
     "PATCH /reports/:id",
+    "PATCH /operate/reports/:id",
     "PATCH /findings/:id",
     "PATCH /connections/:connection_id",
     "POST /connections/:connection_id/look",

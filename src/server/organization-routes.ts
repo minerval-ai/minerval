@@ -162,6 +162,8 @@ const MANAGING =
 const SERVICE = "Not a caller's route: the service, the operator key or a provider's callback calls it, for no organization.";
 const SUPPORTING =
   "A supporter acts on another account as themselves, with a reason the account reads, and the log names them (docs/support.md); never in an organization's name.";
+const OPERATING =
+  "Operating the deployment's support and reports is a person's own trust from the operator (docs/operating.md), done as themselves; never in an organization's name.";
 const HELP =
   "A request for help is the person's own conversation with a supporter about their account (docs/support.md, \"Asking for help\").";
 const PRIZES =
@@ -202,6 +204,11 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "POST /support/accounts/:account_id/hold/lift": SUPPORTING,
   "POST /operator/supporters": SERVICE,
   "DELETE /operator/supporters/:grant_id": SERVICE,
+  "POST /operator/operators": SERVICE,
+  "DELETE /operator/operators/:grant_id": SERVICE,
+  "PATCH /operate/reports/:id": OPERATING,
+  "POST /operate/supporters": OPERATING,
+  "DELETE /operate/supporters/:grant_id": OPERATING,
   "POST /operator/support/accounts/:account_id/corrections": SERVICE,
   "POST /support/help-requests/:id/hand-over": SUPPORTING,
   "POST /help-requests": HELP,

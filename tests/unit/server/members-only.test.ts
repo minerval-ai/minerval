@@ -298,7 +298,7 @@ describe("permissions in words", () => {
   it("names each permission once, with its scope, what it covers and what it never lets anyone do", async () => {
     const { PERMISSIONS, PERMISSION_DEFINITIONS, holdsPermission, heldPermissions, PUBLIC_STANDING, standingOf, membersOnly } =
       await import("../../../src/permissions.js");
-    expect([...PERMISSIONS]).toEqual(["direct", "consent", "fund", "read", "read_sources", "administer", "clear_providers", "support"]);
+    expect([...PERMISSIONS]).toEqual(["direct", "consent", "fund", "read", "read_sources", "administer", "clear_providers", "support", "operate"]);
     for (const name of PERMISSIONS) {
       const d = PERMISSION_DEFINITIONS[name];
       expect(d.covers.length, name).toBeGreaterThan(30);
@@ -407,7 +407,7 @@ describe("what an outside MCP caller is told", () => {
     expect(limited.instructions).toMatch(/Without the permission to direct the graph: .*start_grant_conversation/);
     expect(limited.instructions).not.toMatch(/Without the permission to fund work/);
 
-    const all = await instructionsFor({ READS: "members" }, [{ permission: "fund" }, { permission: "direct" }, { permission: "administer" }, { permission: "consent" }, { permission: "support" }]);
+    const all = await instructionsFor({ READS: "members" }, [{ permission: "fund" }, { permission: "direct" }, { permission: "administer" }, { permission: "consent" }, { permission: "support" }, { permission: "operate" }]);
     // Nothing about permissions, since none is missing. What every caller
     // of a private deployment is told still stands: that it is one, at its
     // own address and not the public graph's (llm/deployment-note.ts, #1120).
