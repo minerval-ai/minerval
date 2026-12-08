@@ -160,6 +160,8 @@ export const SETTINGS: readonly Setting[] = [
 
   live("model_providers.openrouter_provider_sort", "OPENROUTER_PROVIDER_SORT", "text", "openrouterProviderSort",
     "How OpenRouter picks among a model's hosts: by price, throughput or latency."),
+  live("model_providers.openrouter_base_url", "OPENROUTER_BASE_URL", "text", "openrouterBaseUrl",
+    "OpenRouter's API address."),
   issuedKey("model_providers.anthropic_api_key", "ANTHROPIC_API_KEY", "Anthropic's key."),
   issuedKey("model_providers.openai_api_key", "OPENAI_API_KEY", "OpenAI's key, for its models and for embeddings."),
   issuedKey("model_providers.openrouter_api_key", "OPENROUTER_API_KEY", "OpenRouter's key."),

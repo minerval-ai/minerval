@@ -173,10 +173,31 @@ export interface ProviderAdapter {
   /**
    * A Messages API request passed through as its caller wrote it: the eval
    * session gateway's path (client.ts relayMessages, docs/eval-sessions.md).
-   * Optional because only the Anthropic adapter has it, by decision: the
-   * instrument it serves is a Claude Code session.
+   * Only the Anthropic adapter has it: the Messages API is Anthropic's.
    */
   relayMessages?(req: RelayRequest): Promise<RelayResult>;
+  /**
+   * An OpenAI-dialect request passed through as its caller wrote it: the
+   * eval session gateway's path for the copy of Minerval a session runs,
+   * whose OpenAI, OpenRouter and endpoint adapters send their calls there
+   * (client.ts relayOpenAiDialect). Each adapter relays the API it speaks
+   * itself, and holds to the deployment's own terms with its provider
+   * (OpenAI's store: false, OpenRouter's data_collection: deny) whatever
+   * the request says.
+   */
+  relayOpenAiDialect?(req: OpenAiDialectRelayRequest): Promise<RelayResult>;
+}
+
+/**
+ * An OpenAI-dialect request relayed as written: the Responses API
+ * (`responses`) for OpenAI, Chat Completions (`chat/completions`) for
+ * OpenRouter and a deployment's endpoints. Not streamed: Minerval's own
+ * adapters never stream these calls.
+ */
+export interface OpenAiDialectRelayRequest {
+  path: "responses" | "chat/completions";
+  /** The request body; `model` is the model as the provider knows it. */
+  body: Record<string, unknown>;
 }
 
 /**

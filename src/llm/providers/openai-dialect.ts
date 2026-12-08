@@ -32,11 +32,13 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type OpenAI from "openai";
 
+import { RelayUnavailableError } from "../errors.js";
 import type {
   LlmContentBlock,
   LlmMessage,
   LlmTool,
   SystemPrompt,
+  TokenUsage,
   ToolUse,
 } from "./types.js";
 
@@ -419,4 +421,32 @@ export function usageFromCompletion(
 export function sanitizeSchemaName(name: string): string {
   const cleaned = name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
   return cleaned || "response";
+}
+
+/**
+ * What every OpenAI-dialect relay checks first (the eval session gateway's
+ * path, client.ts relayOpenAiDialect): the request is on the API this
+ * provider's adapter speaks, and asks for a whole response, since Minerval's
+ * own adapters never stream these calls and the gateway relays them whole.
+ */
+export function assertRelayable(
+  req: { path: string; body: Record<string, unknown> },
+  provider: string,
+  path: "responses" | "chat/completions"
+): void {
+  if (req.path !== path) {
+    throw new RelayUnavailableError(
+      `${provider} is relayed on /v1/${path}, the API Minerval's own adapter for it speaks; /v1/${req.path} is not relayed for it.`
+    );
+  }
+  if (req.body.stream === true) {
+    throw new RelayUnavailableError(
+      `The gateway relays ${provider} calls whole, as Minerval's own adapter makes them; send the request without stream.`
+    );
+  }
+}
+
+/** A provider's usage as the relay reports it. */
+export function relayUsage(usage: { inputTokens: number; outputTokens: number; cacheReadTokens?: number }): TokenUsage {
+  return { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cacheReadTokens: usage.cacheReadTokens ?? 0, cacheCreationTokens: 0 };
 }

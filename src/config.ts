@@ -313,6 +313,9 @@ const configSchema = z.object({
   // run on a cheap-tier model wants (a slow host there turns an hour into a
   // day). Any value still routes only to data_collection: deny hosts.
   openrouterProviderSort: z.enum(["price", "throughput", "latency"]).optional(),
+  // OpenRouter's API address. Changed in an eval session's copy of Minerval,
+  // whose OpenRouter calls go to the session's gateway (docs/eval-sessions.md).
+  openrouterBaseUrl: z.string().url().default("https://openrouter.ai/api/v1"),
 
   // Claude on Amazon Bedrock (src/llm/providers/bedrock.ts): the region its
   // calls go to, from BEDROCK_REGION, else AWS_REGION. Empty, a
@@ -1945,6 +1948,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     anthropicApiKey: env.ANTHROPIC_API_KEY,
     openrouterApiKey: env.OPENROUTER_API_KEY,
     openrouterProviderSort: env.OPENROUTER_PROVIDER_SORT || undefined,
+    openrouterBaseUrl: env.OPENROUTER_BASE_URL || undefined,
     bedrockRegion: env.BEDROCK_REGION || env.AWS_REGION || undefined,
     bedrockApiKey: env.AWS_BEARER_TOKEN_BEDROCK,
     vertexRegion: env.VERTEX_REGION || env.CLOUD_ML_REGION || undefined,

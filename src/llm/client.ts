@@ -13,8 +13,12 @@
  * message on any other provider rather than degrading silently. The seventh,
  * relayMessages, is the eval session gateway's (docs/eval-sessions.md): a
  * Messages API request a Claude Code session wrote, passed through
- * unchanged, Anthropic-only like the sixth, and metered and logged on the
- * run open around it like any other call.
+ * unchanged, Anthropic's like the sixth, and metered and logged on the
+ * run open around it like any other call. The eighth, relayOpenAiDialect, is
+ * the gateway's path for the copy of Minerval a session runs to reach its
+ * other providers: OpenAI's Responses API, OpenRouter's and the deployment's
+ * endpoints' Chat Completions, passed through as written under the same
+ * guards.
  *
  * Being the one path, it is also where every call with a system prompt is
  * told today's date (run-date.ts, #771), where an agent run in a
@@ -44,7 +48,7 @@ import { markRunPrivate, recordAgentStep, type AgentTrace } from "../services/tr
 import { toolPrivateReason } from "./run-visibility.js";
 import { getAdapter } from "./providers/index.js";
 import { malformedToolArguments } from "./providers/openai-dialect.js";
-import { resolveProvider, speaksMessagesApi } from "./providers/routing.js";
+import { ENDPOINT_ID_PREFIX, endpointProviderName, resolveProvider, speaksMessagesApi } from "./providers/routing.js";
 import { withRunDate } from "./run-date.js";
 import { featuresOffNote, withLeadingNote } from "./features-off-note.js";
 import { unclearedServicesNote, withoutUnclearedTools } from "./uncleared-services-note.js";
@@ -77,6 +81,7 @@ import { CODE_EXECUTION_TOOL, meterCodeExecution, turnUsedCodeExecution } from "
 import type {
   CompletionResult,
   EffortLevel,
+  OpenAiDialectRelayRequest,
   RelayRequest,
   RelayResult,
   ProviderAdapter,
@@ -258,6 +263,7 @@ function namingProvider(adapter: ProviderAdapter, provider: string): ProviderAda
       ? { completeWithToolsStreaming: watch(adapter.completeWithToolsStreaming) }
       : {}),
     ...(adapter.relayMessages ? { relayMessages: watch(adapter.relayMessages) } : {}),
+    ...(adapter.relayOpenAiDialect ? { relayOpenAiDialect: watch(adapter.relayOpenAiDialect) } : {}),
   } as ProviderAdapter;
 }
 
@@ -1324,8 +1330,9 @@ export async function longRunToolLoop(options: {
  * is new since the session's last call, since each request repeats the
  * whole conversation before it), and the response is kept whole.
  *
- * Anthropic-only, by decision (#1183): a model routed elsewhere is refused
- * with a capability message.
+ * The Messages API is Anthropic's, so a model routed elsewhere is refused
+ * with a capability message; the copy of Minerval a session runs reaches
+ * its other providers through relayOpenAiDialect.
  */
 export async function relayMessages(
   options: RelayRequest & { record?: unknown }
@@ -1335,8 +1342,8 @@ export async function relayMessages(
   const adapter = await clearedAdapter(model);
   if (!adapter.relayMessages) {
     throw new RelayUnavailableError(
-      `The gateway relays Anthropic models only, and "${model}" routes to ${adapter.name}. ` +
-        `Run the session on a "claude-…" model.`
+      `The gateway relays the Messages API for Anthropic models, and "${model}" routes to ${adapter.name}. ` +
+        `Call ${adapter.name} on its own API through the gateway (the session's brief names where).`
     );
   }
   const result = await adapter.relayMessages({
@@ -1347,6 +1354,59 @@ export async function relayMessages(
   });
   const trace = getUsageContext().trace;
   if (trace && options.path === "messages") {
+    recordAgentStep(trace, "completion", {
+      relayed: true,
+      model,
+      servedModel: result.servedModel,
+      request: options.record ?? options.body,
+      response: result.body,
+      usage: result.usage,
+    });
+  }
+  return result;
+}
+
+/** Which of the deployment's providers an OpenAI-dialect relay is for, as the gateway's path names it. */
+export type OpenAiDialectProvider = { kind: "openai" } | { kind: "openrouter" } | { kind: "endpoint"; name: string };
+
+/**
+ * An OpenAI-dialect request relayed as its caller wrote it: the eval session
+ * gateway's path for the copy of Minerval a session runs, whose OpenAI,
+ * OpenRouter and endpoint adapters send their calls to the gateway. Like
+ * relayMessages it goes through the same door as every other call
+ * (clearedAdapter), is metered on the run's meter and recorded as a
+ * completion step of the open run.
+ *
+ * The provider is the one the gateway's path names, and the request's model
+ * must route there: an OpenAI id ("gpt-…") on OpenAI's path, a
+ * "vendor/model" id on OpenRouter's, and on an endpoint's path the model as
+ * that endpoint knows it, which is recorded as "endpoint:<name>/<model>".
+ */
+export async function relayOpenAiDialect(options: {
+  provider: OpenAiDialectProvider;
+  path: OpenAiDialectRelayRequest["path"];
+  body: Record<string, unknown>;
+  record?: unknown;
+}): Promise<RelayResult> {
+  const asked = String(options.body.model ?? "");
+  if (!asked) throw new Error("A relayed request names no model.");
+  const { provider } = options;
+  const model = provider.kind === "endpoint" ? `${ENDPOINT_ID_PREFIX}${provider.name}/${asked}` : asked;
+  const want = provider.kind === "endpoint" ? endpointProviderName(provider.name) : provider.kind;
+  const routed = resolveProvider(model);
+  if (routed !== want) {
+    throw new RelayUnavailableError(
+      `"${asked}" is not a model ${want} serves here` +
+        (routed ? ` (it routes to ${routed}); send it on that provider's path.` : ".")
+    );
+  }
+  const adapter = await clearedAdapter(model);
+  if (!adapter.relayOpenAiDialect) {
+    throw new RelayUnavailableError(`The gateway does not relay calls to ${adapter.name}.`);
+  }
+  const result = await adapter.relayOpenAiDialect({ path: options.path, body: options.body });
+  const trace = getUsageContext().trace;
+  if (trace) {
     recordAgentStep(trace, "completion", {
       relayed: true,
       model,
