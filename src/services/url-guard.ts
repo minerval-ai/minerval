@@ -26,6 +26,7 @@ import { isIP } from "node:net";
 import { bodyToText } from "./document-text.js";
 import { assertProviderCleared } from "../llm/provider-clearance.js";
 import { addressForRun } from "./given-addresses.js";
+import { assertHostListed } from "./egress-hosts.js";
 
 const MAX_REDIRECTS = 5;
 const FETCH_TIMEOUT_MS = 60_000;
@@ -198,7 +199,9 @@ export interface PublicBody {
  * Being the one way, it is where the `web_pages` service is held to the
  * label of the run or request fetching (src/provider-labels.ts), and where
  * a run that reads material that is not public is held to addresses it was
- * given (given-addresses.ts). Such a run's address is fetched as it was
+ * given (given-addresses.ts), and where an agent's run is held to a list
+ * of hosts (egress-hosts.ts) every hop, redirects included, goes to a host
+ * on it or is refused with HostNotListedError. Such a run's address is fetched as it was
  * given, and one that was not given is refused with AddressNotGivenError
  * before anything is sent. A caller whose address is not the run's words
  * says so with `notFromTheRun`, giving the reason: an address this code
@@ -220,6 +223,10 @@ export async function fetchPublicBytes(rawUrl: string, init: PublicFetchInit = {
   const maxBytes = init.maxBytes ?? MAX_RESPONSE_BYTES;
   let current = init.notFromTheRun ? rawUrl : await addressForRun(rawUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    // Where the deployment holds an agent's fetches to a list of hosts, each
+    // hop is held to it, so a listed host's redirect cannot lead elsewhere.
+    // It is asked before the host is resolved: a lookup sends the name out.
+    if (URL.canParse(current)) await assertHostListed(new URL(current));
     const url = await assertPublicHttpUrl(current);
     const response = await fetch(url, {
       redirect: "manual",

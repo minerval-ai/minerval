@@ -18,12 +18,29 @@
  * the graph, as an MCP server at /mcp: the Researcher's read tools, each
  * call run inside the session's run (eval-graph-tools.ts).
  *
+ * It is also the container's only way to the open internet, where the
+ * deployment holds sessions to a list of hosts (EVAL_SESSION_EGRESS,
+ * "allowlist", the default; docs/eval-sessions.md, "Its network"). The
+ * container's network reaches nothing but the gateway, and the gateway
+ * answers CONNECT as an HTTPS proxy: it opens a tunnel only to port 443 of
+ * a host on EVAL_SESSION_ALLOWED_HOSTS that resolves to public addresses,
+ * and refuses anything else. Before the container is told its brief or
+ * given the checkout, the graph or a model call, its runner reports whether
+ * it could reach the internet without the gateway (POST
+ * /session/egress-probe); until it reports that it could not, those routes
+ * are refused, and a container that could is stopped by the worker.
+ *
  * It lives in the worker's process, not the API's: a run is a context of
  * the process that opened it, and the worker is the one that holds it open
  * for the hours a session lasts.
  */
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { connect as tcpConnect, isIP, type Socket } from "node:net";
+import type { Duplex } from "node:stream";
+import { hostOnList } from "./egress-hosts.js";
+import { isPrivateIp } from "./url-guard.js";
 import Anthropic from "@anthropic-ai/sdk";
 import type { RelayResult } from "../llm/providers/types.js";
 import { RelayUnavailableError } from "../llm/errors.js";
@@ -50,6 +67,20 @@ export interface GatewaySession {
   checkout(): Promise<Response>;
   /** What the runner hands back when the session ends. */
   result(payload: Record<string, unknown>): Promise<void>;
+  /**
+   * Where the session's container may reach. "allowlist": only through this
+   * gateway, to the hosts `hosts()` gives at the time of each request, and
+   * nothing private is served until the container's probe says it is
+   * confined. "open": the gateway proxies nothing and asks for no probe.
+   */
+  egress: {
+    mode: "allowlist" | "open";
+    hosts(): readonly string[];
+    /** The container's report of whether it reached the internet without the gateway. */
+    probed(result: { confined: boolean; reached: string[] }): void;
+    /** A tunnel asked for: the host, and whether it was opened. */
+    note(host: string, opened: boolean): void;
+  };
   /** The graph's tools, as MCP serves them to the session; each call runs in the session's run. */
   graph: {
     definitions: { name: string; description?: string; input_schema: unknown }[];
@@ -154,6 +185,51 @@ export function presentedToken(req: IncomingMessage): string | null {
 }
 
 /**
+ * The token a proxy request carries, in Proxy-Authorization: Basic, as a
+ * client writes it from a proxy address `http://session:<token>@gateway`.
+ * The password is the token; a bearer is taken too.
+ */
+export function proxyToken(req: IncomingMessage): string | null {
+  const auth = req.headers["proxy-authorization"];
+  if (typeof auth !== "string") return null;
+  const [scheme, value] = auth.trim().split(/\s+/, 2);
+  if (!scheme || !value) return null;
+  if (scheme.toLowerCase() === "bearer") return value;
+  if (scheme.toLowerCase() !== "basic") return null;
+  const decoded = Buffer.from(value, "base64").toString("utf8");
+  const colon = decoded.indexOf(":");
+  return (colon === -1 ? decoded : decoded.slice(colon + 1)) || null;
+}
+
+/** The routes that serve a session something it must not have before it is shown to be confined. */
+const HELD_UNTIL_CONFINED = new Set(["/session", "/session/checkout", "/mcp", "/v1/messages", "/v1/messages/count_tokens"]);
+
+/** Why a tunnel is refused, or null where it may be opened, with the address to open it to. */
+export async function tunnelTarget(
+  target: string,
+  hosts: readonly string[],
+  resolve: (host: string) => Promise<Array<{ address: string }>> = (h) => lookup(h, { all: true, verbatim: true })
+): Promise<{ refused: string } | { host: string; address: string; port: number }> {
+  const at = target.lastIndexOf(":");
+  const host = (at === -1 ? target : target.slice(0, at)).replace(/^\[|\]$/g, "").toLowerCase();
+  const port = at === -1 ? 443 : Number(target.slice(at + 1));
+  if (!host) return { refused: "names no host" };
+  if (port !== 443) return { refused: `port ${port}: only HTTPS (443) is tunnelled` };
+  if (isIP(host)) return { refused: `${host} is an address, not a host on the list` };
+  if (!hostOnList(host, hosts)) return { refused: `${host} is not on this deployment's list of hosts a session may reach` };
+  let addresses: Array<{ address: string }>;
+  try {
+    addresses = await resolve(host);
+  } catch {
+    return { refused: `${host} does not resolve` };
+  }
+  if (addresses.length === 0) return { refused: `${host} does not resolve` };
+  const inside = addresses.find((a) => isPrivateIp(a.address));
+  if (inside) return { refused: `${host} resolves to ${inside.address}, which is not a public address` };
+  return { host, address: addresses[0]!.address, port };
+}
+
+/**
  * What to keep of a request on the run log: what is new since the session's
  * last call in the same conversation. Every request repeats its whole
  * conversation, so keeping each one whole would store a long session's
@@ -205,6 +281,8 @@ export interface Gateway {
  */
 export function startGateway(port: number, log: (...a: unknown[]) => void = console.log): Gateway {
   const sessions = new Map<string, GatewaySession>();
+  /** Per token: whether the container reported that it could not reach the internet without the gateway. */
+  const confined = new Map<string, boolean>();
 
   const server = createServer((req, res) => {
     void handle(req, res).catch((err) => {
@@ -219,6 +297,31 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     const token = presentedToken(req);
     const session = token ? sessions.get(token) : undefined;
     if (!session) return apiError(res, 401, "authentication_error", "This token names no live eval session.");
+
+    if (req.method === "POST" && url.pathname === "/session/egress-probe") {
+      let body: { confined?: unknown; reached?: unknown };
+      try {
+        body = JSON.parse((await readBody(req)).toString("utf8")) as typeof body;
+      } catch {
+        return apiError(res, 400, "invalid_request_error", "The probe's report is not JSON.");
+      }
+      const ok = body.confined === true;
+      const reached = Array.isArray(body.reached) ? body.reached.map(String).slice(0, 20) : [];
+      confined.set(token!, ok);
+      session.egress.probed({ confined: ok, reached });
+      return sendJson(res, 200, { ok: true, confined: ok });
+    }
+    if (session.egress.mode === "allowlist" && HELD_UNTIL_CONFINED.has(url.pathname) && confined.get(token!) !== true) {
+      return apiError(
+        res,
+        403,
+        "permission_error",
+        confined.get(token!) === false
+          ? "This session's container reached the internet without the gateway, so it is given nothing and is being stopped."
+          : "This session's container has not yet shown that it reaches the internet only through the gateway " +
+              "(POST /session/egress-probe), so nothing is served to it yet."
+      );
+    }
 
     if (req.method === "POST" && (url.pathname === "/v1/messages" || url.pathname === "/v1/messages/count_tokens")) {
       const path = url.pathname.endsWith("count_tokens") ? "count_tokens" : "messages";
@@ -337,6 +440,45 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     return apiError(res, 404, "not_found_error", `No route ${req.method} ${url.pathname}.`);
   }
 
+  // The container's HTTPS proxy: a tunnel to a listed host, for a session
+  // held to the list. Anything else is refused with the reason, which the
+  // client in the container shows.
+  server.on("connect", (req: IncomingMessage, client: Duplex, head: Buffer) => {
+    const refuse = (status: number, reason: string) => {
+      client.end(`HTTP/1.1 ${status} ${status === 407 ? "Proxy Authentication Required" : "Forbidden"}\r\n` +
+        `content-type: text/plain\r\nconnection: close\r\n\r\n${reason}\n`);
+    };
+    client.on("error", () => undefined);
+    const token = proxyToken(req);
+    const session = token ? sessions.get(token) : undefined;
+    if (!session) return refuse(407, "This proxy serves live eval sessions only, with the session's token.");
+    if (session.egress.mode !== "allowlist") return refuse(403, "This session is not held to a list of hosts; the gateway proxies nothing for it.");
+    const target = req.url ?? "";
+    void tunnelTarget(target, session.egress.hosts())
+      .then((t) => {
+        if ("refused" in t) {
+          session.egress.note(target.replace(/:\d+$/, ""), false);
+          return refuse(403, `Refused: ${t.refused}.`);
+        }
+        const upstream: Socket = tcpConnect(t.port, t.address, () => {
+          session.egress.note(t.host, true);
+          client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+          if (head.length > 0) upstream.write(head);
+          upstream.pipe(client);
+          client.pipe(upstream);
+        });
+        upstream.setTimeout(10 * 60_000, () => upstream.destroy());
+        upstream.on("error", () => {
+          if (!client.destroyed) refuse(403, `Refused: ${t.host} could not be reached.`);
+        });
+        client.on("close", () => upstream.destroy());
+      })
+      .catch((err) => {
+        log("[gateway] tunnel failed:", err instanceof Error ? err.message : err);
+        refuse(403, "Refused: the gateway could not open this tunnel.");
+      });
+  });
+
   server.listen(port);
   log(`[gateway] listening on ${port}`);
   return {
@@ -346,6 +488,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     },
     unregister(token) {
       sessions.delete(token);
+      confined.delete(token);
     },
     close() {
       return new Promise((resolve) => server.close(() => resolve()));

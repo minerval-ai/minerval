@@ -36,6 +36,8 @@ A model named by family alone ("Opus", "Haiku", "Fable", ...) means the newest o
 
 Agents, like anyone, need to know their affordances and the constraints they work under.
 
+- A tool you add is offered to every one of Minerval's agents unless there is a compelling reason one should not have it, written beside the exclusion. Roles say what each agent is for, not what it may know or do: a tool whose heartland is one role's concerns still belongs to the others, who judge for themselves when it serves.
+
 - Every limit an agent works under is stated to it up front, with its running state as it goes (the way the turn counter and the spend line do), and with the reason for it. Never enforce a limit an agent has not been told.
 - Prefer money to counts. Where a resource is metered, the run's budget bounds it (docs/allocation.md, "Agents work to a budget they can see"); do not add a per-run or per-day count on top.
 - A new hard limit needs a reason money cannot serve (injected text near escrow, a loop that has stopped spending, a caller waiting on the result, human attention nothing prices), written in the comment beside it. Add one thoughtfully, not by reflex.

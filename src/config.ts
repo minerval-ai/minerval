@@ -18,6 +18,7 @@ import { parseModelEndpoints } from "./llm/providers/endpoint-config.js";
 import { parseProviderLabels, providerSettingProblems } from "./provider-labels.js";
 import { parseLabelPosture } from "./label-posture.js";
 import { parseModelPrices } from "./llm/model-prices.js";
+import { DEFAULT_EVAL_SESSION_HOSTS, STARTER_FETCH_HOSTS } from "./egress-lists.js";
 
 /**
  * Requests per minute one IP address may make without credentials. The one
@@ -1171,6 +1172,18 @@ const configSchema = z.object({
   // Docker launcher: the network a session's container joins (one that
   // reaches the gateway and the graph's API, and nothing it should not).
   evalSessionDockerNetwork: z.string().default(""),
+  // Where a session's container may reach (docs/eval-sessions.md, "Its
+  // network"). "allowlist", the default: the container's only way out is
+  // the gateway, which tunnels to the hosts on EVAL_SESSION_ALLOWED_HOSTS
+  // and nowhere else, and a session whose container could reach anything
+  // else is stopped before it is told its brief. "open": the container's
+  // network is whatever the launcher gives it, as before the list existed.
+  evalSessionEgress: z.enum(["allowlist", "open"]).default("allowlist"),
+  // The hosts the gateway tunnels to: the package registries unless set.
+  evalSessionAllowedHosts: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(DEFAULT_EVAL_SESSION_HOSTS.join(",")),
   // The researcher (#298): the instrument an administrator launches for one
   // bounded investigation. The launcher picks a tier; these say what each
   // tier runs. Strong: the long-run loop (effort, streaming), for work
@@ -1687,6 +1700,22 @@ const configSchema = z.object({
   // private graph reads private material, so "given" changes almost all of
   // them, which is why it is the organization's choice and not the default.
   privateRunFetches: z.enum(["any", "given"]).default("any"),
+  // The hosts an agent's fetches may go to (services/egress-hosts.ts,
+  // docs/egress.md). Every page, document, feed or file an agent's run
+  // fetches goes through one chokepoint, and where the list is in force each
+  // hop must be to a host on it. "auto" holds it where the deployment holds
+  // material at a label other than public, which is where a planted
+  // instruction has something to send out; on the public graph research
+  // reads the whole web and the list is off. "on" and "off" say so
+  // whatever the deployment holds. Independent of PRIVATE_RUN_FETCHES: that
+  // rule says which addresses a run may use, this one where they may lead.
+  fetchAllowlist: z.enum(["auto", "on", "off"]).default("auto"),
+  // The list: a host names itself and every host under it. Unset, the
+  // starter list (src/egress-lists.ts); set to nothing, no host at all.
+  fetchAllowedHosts: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(STARTER_FETCH_HOSTS.join(",")),
   // Who may act on the public graph in the organization's name from inside
   // this deployment: take a request up, open or fund a public mandate, fund
   // a public node (docs/outward-acts.md). The holders of one permission,
@@ -2046,6 +2075,8 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     evalSessionEcsSecurityGroups: env.EVAL_SESSION_ECS_SECURITY_GROUPS,
     evalSessionEcsPublicIp: env.EVAL_SESSION_ECS_PUBLIC_IP,
     evalSessionDockerNetwork: env.EVAL_SESSION_DOCKER_NETWORK,
+    evalSessionEgress: env.EVAL_SESSION_EGRESS || undefined,
+    evalSessionAllowedHosts: env.EVAL_SESSION_ALLOWED_HOSTS,
     researcherStrongModel: env.RESEARCHER_STRONG_MODEL,
     researcherStandardModel: env.RESEARCHER_STANDARD_MODEL,
     researcherCheapModel: env.RESEARCHER_CHEAP_MODEL,
@@ -2185,6 +2216,8 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     publicGraphApiUrl: env.PUBLIC_GRAPH_API_URL,
     publicActsBy: env.PUBLIC_ACTS_BY || undefined,
     privateRunFetches: env.PRIVATE_RUN_FETCHES || undefined,
+    fetchAllowlist: env.FETCH_ALLOWLIST || undefined,
+    fetchAllowedHosts: env.FETCH_ALLOWED_HOSTS,
     retiredKeysSet: ["PUBLIC_GRAPH_API_KEY", "MIRROR_FEED_API_KEY", "USAGE_REPORT_API_KEY"].filter((k) => (env[k] ?? "").trim() !== "").join(","),
     minervalHostingToken: env.MINERVAL_HOSTING_TOKEN,
     oidcSigningKey: env.OIDC_SIGNING_KEY,

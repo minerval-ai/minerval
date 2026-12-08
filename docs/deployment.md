@@ -343,6 +343,15 @@ output_usd_per_mtok = 1.5
 |---|---|---|
 | `fetches` | Which addresses the tools of a run that reads a private label take. `"any"`, the starting value: any address, as on the public graph. `"given"`: only an address the deployment was given from outside (a search result, an address in a page the run read, a recorded source, a resolved identifier), used as it was given. That guards against text a run read telling it to fetch an address with private material written into it. It narrows that way out and does not close it, and it costs research: a run cannot write the address for something it knows of, or page through results by editing one ([architecture.md](architecture.md), "The addresses a tool takes"). | `PRIVATE_RUN_FETCHES` |
 
+#### `[fetches]`
+
+Where an agent's fetches may go ([egress.md](egress.md)).
+
+| Name | What it sets | Environment variable |
+|---|---|---|
+| `allowlist` | Whether every page, document, feed or file an agent's run fetches, each redirect included, must be from a host on `allowed_hosts`. `"auto"`, the starting value: where the deployment holds material at a label other than `public`, and not on the public graph. `"on"` and `"off"` say so whatever it holds. Independent of `private_runs.fetches`, which says which addresses a run may use. | `FETCH_ALLOWLIST` |
+| `allowed_hosts` | The hosts, each with every host under it. Left out, a starter list of scholarly, reference and official hosts (`src/egress-lists.ts`); an empty list allows none. | `FETCH_ALLOWED_HOSTS` |
+
 #### Each label's own posture
 
 `LABEL_POSTURE` (an environment variable; it has no group in the config file yet) gives a label its own value for settings that are otherwise one for the deployment, as a JSON object from a label's name to its settings: `{"evidence-room": {"fetches": "given", "sandbox": false, "features_off": ["mathematics"]}}`. `fetches` is `private_runs.fetches` for runs at that label. `sandbox: false` offers runs at that label no command over a set of files. `features_off` switches features off for runs at that label, on top of `features.off`. A label that is not named works under the deployment's settings. Which providers and outside services a label's runs use is `[provider_labels]`. A run is told its label's own settings in its brief.
@@ -407,7 +416,9 @@ Eval sessions: Claude Code sessions, commissioned like research, that design and
 | `ecs_cluster`, `ecs_task_definition` | For `"ecs"`: the cluster sessions run in and the task definition each starts from. | `EVAL_SESSION_ECS_CLUSTER`, `EVAL_SESSION_ECS_TASK_DEFINITION` |
 | `ecs_subnets`, `ecs_security_groups` | For `"ecs"`: where a session's task is placed. | `EVAL_SESSION_ECS_SUBNETS`, `EVAL_SESSION_ECS_SECURITY_GROUPS` |
 | `ecs_public_ip` | For `"ecs"`: whether a session's task gets a public address, where its subnets have no NAT. | `EVAL_SESSION_ECS_PUBLIC_IP` |
-| `docker_network` | For `"docker"`: the network a session's container joins. | `EVAL_SESSION_DOCKER_NETWORK` |
+| `docker_network` | For `"docker"`: the network a session's container joins. Held to the list, it must be made with `--internal`, and the worker must join it too. | `EVAL_SESSION_DOCKER_NETWORK` |
+| `egress` | `"allowlist"`, the starting value: a session's container reaches nothing outside but the gateway, which tunnels HTTPS to `allowed_hosts` only, and a container that could reach more is not started or is stopped before it is told its brief. `"open"`: whatever its network reaches ([eval-sessions.md](eval-sessions.md), "Its network"). | `EVAL_SESSION_EGRESS` |
+| `allowed_hosts` | The hosts the gateway tunnels a session to, each with every host under it. Starts at the npm and Python package registries. | `EVAL_SESSION_ALLOWED_HOSTS` |
 
 #### The tuning
 
