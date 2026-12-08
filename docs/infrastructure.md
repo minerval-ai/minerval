@@ -537,6 +537,17 @@ storage past about 5 GB, or a second region.
   with, read by the API task only while `mirrorPublish` is on. Created by
   hand and imported by name, like the operator key ("The mirror feed",
   above).
+- `episteme/common-notes-notewriter-key`: the notewriter key Common Notes
+  issued for the public graph (docs/common-notes.md), read by the API task
+  as `COMMON_NOTES_NOTEWRITER_KEY`. The secrets stack creates it with a
+  placeholder, which keeps Common Notes off: the key is used only when it
+  starts `cnw_`. To turn Common Notes on, paste the real key in the AWS
+  console (Secrets Manager, the entry, "Retrieve secret value", "Edit",
+  plaintext) or with `aws secretsmanager put-secret-value --secret-id
+  episteme/common-notes-notewriter-key --secret-string 'cnw_...'`, then
+  force a new deployment of the API service: a running task reads its
+  secrets only when it starts. Common Notes' public key is not a secret
+  and is set in the task's environment (`infra/lib/api-stack.ts`).
 - Nothing else is baked into the checker image or its environment, because
   the cold lane runs a claimant's code.
 - A payout provider's key arrives only with cash payouts, in its own entry,

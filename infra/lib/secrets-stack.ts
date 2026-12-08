@@ -8,6 +8,7 @@ export class SecretsStack extends cdk.Stack {
   public readonly anthropicApiKeySecret: secretsmanager.Secret;
   public readonly apiKeysSecret: secretsmanager.Secret;
   public readonly elicitApiKeySecret: secretsmanager.Secret;
+  public readonly commonNotesNotewriterKeySecret: secretsmanager.Secret;
   public readonly stripeSecretKeySecret: secretsmanager.Secret;
   public readonly stripeWebhookSecretSecret: secretsmanager.Secret;
   public readonly githubTokenSecret: secretsmanager.Secret;
@@ -67,6 +68,24 @@ export class SecretsStack extends cdk.Stack {
         secretName: "episteme/elicit-api-key",
         description:
           "Elicit API key for Steward scholarly search (#299). Must be manually populated after deploy.",
+      }
+    );
+
+    // Common Notes (docs/common-notes.md): the notewriter key Common Notes
+    // issued for the public graph. Whoever holds it posts notes under the
+    // graph's name. Until the real key is populated this holds a
+    // CDK-generated placeholder, which keeps Common Notes off: it is used
+    // only when the key starts "cnw_" (commonNotesUnavailable in
+    // src/services/common-notes-service.ts). Populate it, then force a new
+    // deployment of the API service.
+    this.commonNotesNotewriterKeySecret = new secretsmanager.Secret(
+      this,
+      "CommonNotesNotewriterKeySecret",
+      {
+        secretName: "episteme/common-notes-notewriter-key",
+        description:
+          "Common Notes notewriter key (cnw_…). Placeholder = Common Notes off. " +
+          "Must be manually populated.",
       }
     );
 
