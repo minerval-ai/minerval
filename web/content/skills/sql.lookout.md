@@ -1,4 +1,4 @@
-# Method skill: Sql (version 15)
+# Method skill: Sql (version 16)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -135,6 +135,35 @@ unknown.
   kind `state_changed` is a node archived, restored, merged or deprecated;
   its summary reads `<from> -> <to> by <who>: <reason>`, with the
   successors that carry on what the node stated, if any
+- `artifacts`: what each artifact is meant to be, one row per artifact
+  node. node_id, subtype (list, safety_case, model, other), statement,
+  purpose, inclusion, exclusion, ordering, entry_kinds (a list's parts);
+  system, deployment, conclusion_id, standard, standard_of, framework (a
+  safety case's); phenomenon, orientation (descriptive or prescriptive),
+  held_by (a model's); not_covered, updated_at. A list's entries are its
+  `edges` with relation `lists`
+- `artifact_assessments`: the Artifact Steward's judgments. id, node_id,
+  fidelity (faithful, incomplete, misleading, ill_specified), is_current, assessed_at,
+  trigger, summary, reasoning_head, gaps, entry_order, left_out (a list's);
+  verdict, verdict_basis, would_change (a safety case's); coherence
+  (coherent, strained, incoherent_as_held), coherence_basis, regimes (jsonb:
+  `[{"regime":…,"adequacy":…,"basis":…}]`, adequacy one of reliable,
+  useful_approximation, contested, poor, untested), comparison, headline (a
+  model's: an adequacy, or superseded); confidence
+- `case_elements`: a safety case's structure. id, case_id, element_type,
+  parent_id, node_id, argument_id, block, statement, standing,
+  standing_reason, accepted_by, acceptance, departure, raised_in_published,
+  position
+- `model_components`: the gears of each model. id, model_id, node_id (the
+  claim or quantity), role (mechanism, assumption, prediction,
+  scope_condition), statement (what the node does in the model), position
+- `model_relations`: id, model_id, other_model_id, relation (rival,
+  refines, special_case_of, variant_of: model_id refines other_model_id;
+  a rival pair is one row, read from both sides), note, created_at
+- `artifact_documents`: the document a model or a kindless artifact keeps.
+  node_id, body (markdown with page embeds), revision (0 while it is the
+  proposer's draft, unrevised by the Steward), written_by
+  (artifact_steward, proposer), updated_at
 
 **What is fast.** Ids, node_id and target_node_id on every view, tags (use
 `= ANY` or `&&`), importance, assessed_at and created_at. Filter on these

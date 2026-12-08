@@ -216,7 +216,8 @@ skill bundles it in full, and the section numbers below point into it.
   `open`, `ill_posed`, `unknown`); `ill_posed` means it rests on a false
   presupposition, which is worth saying.
 - **A list's judgment is about the list.** A node of kind `artifact` (§II.6)
-  is a list or a safety case. A list is made from nodes the graph holds under criteria in
+  is a list, a safety case, a model, or an artifact of no recurring kind
+  (`artifact_subtype` `other`). A list is made from nodes the graph holds under criteria in
   `list.spec`, and judged for how far it can be relied on under them
   (`faithful`, `incomplete`, `misleading`, `ill_specified`). Cite an
   entry's own status, not the list's judgment, for what the entry asserts,
@@ -241,6 +242,22 @@ skill bundles it in full, and the section numbers below point into it.
   residual doubt: say who accepted it. `safety_case.form.failures` says
   where the case does not have its framework's form; that is a check of
   form and not a judgment of whether any step is sound.
+- **A model's judgment is about the model.** A model (`model` on
+  `get_claim`) is a gears-level account of how something works, held by a
+  field, school or tradition (`model.spec.held_by`). Its components are
+  ordinary claims and quantities, each with its own status: cite those for
+  what a gear asserts. The model's own judgment says whether its
+  description is faithful to the model as held, whether its gears fit
+  together (`coherence`), how well it does in each regime it is used for
+  (`regimes`, each `reliable`, `useful_approximation`, `contested`, `poor`
+  or `untested`), and how it stands among its rivals. Report the regime
+  that matches your user's use, not the `headline` alone, and never as a
+  verdict on its components: a model can be a useful approximation while
+  an assumption of it is false. A description still marked as its
+  proposer's draft has not been checked by its Steward.
+- **An artifact of no recurring kind** (`artifact` on `get_claim`) is a
+  document its Steward keeps, judged for fidelity as a list is. Cite the
+  nodes it presents for what they assert, each with its own verdict.
 
 ## Decomposition: find what it turns on
 
@@ -359,10 +376,14 @@ support matters:
     shows the assessment under way until the verdict lands. `assess: false`
     proposes it without assessing, free. The case for or against it, once
     it is a node, is a `submit_contribution` of its own.
-  - **Missing list or safety case**: `propose_artifact`, with `subtype`
-    `list` or `safety_case` and its specification: what it is for and what
-    it covers. Give the parts of its structure
-    in `parts` where you have them; its Steward writes out the rest. It is
+  - **Missing artifact**: `propose_artifact`, with `subtype` `list`,
+    `safety_case`, `model` or `other` and its specification: what it is
+    for and what it covers. Give the parts of its structure
+    in `parts` where you have them; its Steward writes out the rest. For a
+    model or other you may give a first draft of its document in `draft`,
+    or `page_id` to propose a page you saved with `save_page` as the
+    draft; its Steward reads the draft as a source and rewrites it, and
+    the page shows it as yours until then. It is
     reviewed and matched like any proposal, spends owls the same way, and
     lands on an artifact the graph already holds with the same
     specification where there is one.

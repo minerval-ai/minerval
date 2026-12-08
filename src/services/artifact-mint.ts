@@ -1,14 +1,16 @@
 /**
- * Minting an artifact (constitution §II.6): the node, its specification, and,
- * for a safety case that names its conclusion, its top claim.
+ * Minting an artifact (constitution §II.6): the node, its specification,
+ * for a safety case that names its conclusion its top claim, and for a model
+ * or an artifact of no kind any draft of its document.
  *
- * Nothing calls this but materialization (intake-service.ts), once the
- * Contribution Reviewer has admitted a propose_artifact proposal and the
- * Matcher has found that the graph does not already hold the artifact. An
- * artifact enters the graph the way every node from outside does: reviewed
- * as a contribution, matched by the Matcher, then made (Part VII). The
- * parts of its subtype's suggested structure that the proposer did not give
- * are written by its Steward on its first pass.
+ * Two paths call this, each after the Matcher has found that the graph does
+ * not already hold the artifact. Materialization (intake-service.ts), once
+ * the Contribution Reviewer has admitted a propose_artifact proposal from
+ * outside; and an agent of the graph, a Steward or the Curator, proposing one
+ * itself (artifact-proposal-tools.ts), as it mints a claim after asking the
+ * Matcher (Part VII, "Working Together"). The parts of its subtype's
+ * suggested structure that the proposer did not give are written by its
+ * Steward on its first pass.
  */
 import { withTransaction } from "../db/client.js";
 import { claims } from "../db/schema.js";
@@ -16,6 +18,8 @@ import { currentLabel } from "../llm/usage-context.js";
 import { proposedArtifactSchema, type ProposedArtifact } from "../schemas/kinds.js";
 import { writeListSpec } from "./artifact-service.js";
 import { conclusionOf, writeCaseSpec } from "./safety-case-service.js";
+import { writeDocumentIn, writeOtherSpec } from "./artifact-document-service.js";
+import { writeModelSpec } from "./model-service.js";
 import { KindError } from "./node-kind.js";
 
 export interface MintArtifactInput {
@@ -64,7 +68,7 @@ export async function mintArtifact(input: MintArtifactInput): Promise<{ id: stri
     const id = created!.id;
     if (p.subtype === "list") {
       await writeListSpec(tx, id, statement, p.parts ?? null, input.createdBy);
-    } else {
+    } else if (p.subtype === "safety_case") {
       const parts = p.parts ?? {};
       await writeCaseSpec(
         tx,
@@ -81,6 +85,25 @@ export async function mintArtifact(input: MintArtifactInput): Promise<{ id: stri
         },
         input.createdBy
       );
+    } else if (p.subtype === "model") {
+      await writeModelSpec(tx, id, statement, p.parts ?? null, input.createdBy);
+    } else {
+      await writeOtherSpec(tx, id, statement, p.parts?.not_covered ?? null, input.createdBy);
+    }
+    // A model's description, or an artifact of no kind, may come with a
+    // draft (a saved page made into a proposal carries the page's text). It
+    // starts the document at revision 0, shown as the proposer's draft until
+    // the Steward revises it.
+    if ((p.subtype === "model" || p.subtype === "other") && p.draft) {
+      await writeDocumentIn(tx, {
+        claimId: id,
+        body: p.draft.body,
+        // Whoever proposed it, a person or an agent of the graph: the
+        // artifact's own Steward has not yet read it against the graph.
+        writtenBy: "proposer",
+        fromPageId: p.draft.page_id ?? null,
+        createdBy: input.createdBy,
+      });
     }
     return { id };
   });

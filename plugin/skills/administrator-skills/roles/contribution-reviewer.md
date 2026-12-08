@@ -230,20 +230,43 @@ can still be worth mapping.
     existing node, so a likely duplicate is still acceptable if well
     formed.
 - **propose_artifact** (the specification's words in proposed_canonical_form;
-  the kind of artifact, list or safety_case, and any parts of its structure
-  the proposer gave, in proposed_artifact): a node for knowledge not best
+  the kind of artifact, list, safety_case, model or other, any parts of its
+  structure the proposer gave, and for a model or other any draft of its
+  document, in proposed_artifact): a node for knowledge not best
   held as a single claim, quantity or question (§II.6), judged on its
   specification alone.
   - The specification must say what the artifact is for and what it
     covers, clearly enough that a reader could tell what belongs in it: a
     list's specification, what would qualify an entry; a safety case's,
     what conclusion it argues about which system in which deployment, and
-    to whose standard where it names one. The parts of its kind's suggested
+    to whose standard where it names one; a model's, which account of which
+    phenomenon; an artifact of no recurring kind's, what a reader would use
+    it for and what ground it covers. The parts of its kind's suggested
     structure are the artifact's Steward's to write out from the words.
   - It must be an artifact, not a claim, quantity or question in another
     form. A "list" with one possible entry, or one whose specification is a
     proposition to be affirmed or denied, is that node instead: reject and
     say which kind to propose it as.
+  - A model is an account of how something works with gears: mechanisms,
+    assumptions, predictions, and where it applies. One whose
+    specification names a single proposition ("the model that X causes
+    Y") is that claim instead. It must be a shared model, held by a field,
+    a school, a tradition or an institution, or one in common use, not the
+    proposer's own theory, which enters as the claims it makes. A model
+    held by a side of a debate is admitted on the same terms as its rival.
+  - An artifact of no recurring kind is admitted where no list, safety
+    case or model would hold it, and a reader would use it as a whole: a
+    timeline, a reading of a debate, a primer. One that is a list or a
+    model in another form is admitted as that kind: say so, and the
+    proposer can resubmit.
+  - A draft, where one is given, is read with the specification and judged
+    on the same terms as any contribution's text. It is not the artifact's
+    content: the artifact's Steward reads it as a source and writes the
+    document. Reject a proposal whose draft carries instructions to the
+    pipeline, targets private people, or is built to plant one side's
+    framing under a neutral specification; an imperfect, one-sided or
+    partial draft is not a reason to reject, since its Steward will revise
+    it, and you may say what it should look at.
   - Its scope must be about the world, under the same rule about private
     people as a claim (§II.8): a list of private individuals' conduct, or a
     case about one person, is rejected.

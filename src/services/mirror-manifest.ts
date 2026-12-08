@@ -61,8 +61,11 @@ import {
   quantityReadings,
   questionAssessments,
   artifactAssessments,
+  artifactDocuments,
   artifactSpecs,
   caseElements,
+  modelComponents,
+  modelRelations,
   sourceInterests,
   sourceSegments,
   sources,
@@ -203,6 +206,21 @@ const ENTRIES: readonly TableEntry[] = [
   { table: argumentSubclaims, removeBeforeWrite: true },
   // A safety case's structure (#1211): after the arguments its steps may name.
   { table: caseElements },
+  // A model's components and its relations to other models (#488), and the
+  // document a model's or an artifact of no kind's Steward keeps (#1324):
+  // each belongs to the specification it follows.
+  { table: modelComponents },
+  { table: modelRelations },
+  {
+    table: artifactDocuments,
+    leftOut: {
+      from_page_id: {
+        kind: "withheld",
+        reason:
+          "Points to a saved page, which is its user's own and is not mirrored: what the public graph holds is the text, not where it came from.",
+      },
+    },
+  },
   {
     table: claimInstances,
     keepWhenReferenced: `detached_at = COALESCE(detached_at, now()), detached_reason = COALESCE(detached_reason, 'Withdrawn by the public graph.')`,

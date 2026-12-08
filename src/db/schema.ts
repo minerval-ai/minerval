@@ -8236,8 +8236,18 @@ export const artifactSpecs = pgTable("artifact_specs", {
   standardOf: text("standard_of"),
   // A safety case: CASE_FRAMEWORKS in src/schemas/kinds.ts.
   framework: text("framework"),
-  // A safety case: what it does not cover. Null when it names nothing.
+  // A safety case, a model or an artifact of no kind: what it does not
+  // cover. Null when it names nothing.
   notCovered: text("not_covered"),
+  // A model (#488): the phenomenon or question it accounts for, which is how
+  // its rivals are found and compared.
+  phenomenon: text("phenomenon"),
+  // A model: MODEL_ORIENTATIONS, whether it describes how something works or
+  // prescribes how it was designed to work.
+  orientation: text("orientation"),
+  // A model: who holds it or argues from it, where that says which version
+  // of the model this is (the folk one, an academic school's). Optional.
+  heldBy: text("held_by"),
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -8248,7 +8258,7 @@ export const artifactSpecs = pgTable("artifact_specs", {
   origin: originColumn(),
 }, (table) => [
   originCheck("ck_artifact_specs_origin", table.origin),
-  check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'safety_case')`),
+  check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'safety_case', 'model', 'other')`),
   // A specification may be its words alone (§II.6): the parts of its subtype's
   // suggested structure are written by its Steward, or given by the
   // proposer. What is required is that a structure, once written, is whole:
@@ -8267,8 +8277,120 @@ export const artifactSpecs = pgTable("artifact_specs", {
           AND (${table.system} IS NULL) = (${table.standardOf} IS NULL)
           AND (${table.framework} IS NULL OR ${table.framework} IN ('assurance_2_cae', 'none')))`
   ),
+  // A model's phenomenon comes with its orientation (#488).
+  check(
+    "ck_artifact_specs_model",
+    sql`${table.subtype} <> 'model' OR (
+          (${table.phenomenon} IS NULL) = (${table.orientation} IS NULL)
+          AND (${table.orientation} IS NULL OR ${table.orientation} IN ('descriptive', 'prescriptive')))`
+  ),
   primaryKey({ columns: [table.claimId, table.sensitivityLabel, table.origin] }),
 ]);
+
+// What the Steward of a model or of an artifact of no kind keeps (#488,
+// #1324): a document, markdown with the embeds a saved page uses
+// (page-service.ts). For a model it is the neutral description of its gears;
+// for an artifact of no kind it is the artifact. Every node it embeds is a
+// 'draws_on' edge from the artifact, kept beside it by the service
+// (artifact-document-service.ts), so propagation and judgment_inputs reach
+// it as they reach a list. One row for each artifact in each layer. The
+// bodies it replaced are kept in `history`, newest first, so a reader can
+// see what it said before.
+export const artifactDocuments = pgTable(
+  "artifact_documents",
+  {
+    claimId: uuid("claim_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    // How many times it has been written. 0 is a proposer's draft, which its
+    // Steward has not yet revised.
+    revision: integer("revision").notNull().default(1),
+    // Who wrote the current body: the artifact's Steward, or the proposer's draft.
+    writtenBy: text("written_by").notNull(),
+    // The bodies it replaced, newest first: [{ revision, body, written_by, at }].
+    history: jsonb("history").notNull().default([]),
+    // The saved page a proposer's draft came from, where it came from one.
+    // Not a foreign key: the page is its user's, and may be deleted.
+    fromPageId: uuid("from_page_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_artifact_documents_origin", table.origin),
+    check("ck_artifact_documents_revision", sql`${table.revision} >= 0`),
+    primaryKey({ columns: [table.claimId, table.sensitivityLabel, table.origin] }),
+  ]
+);
+
+// A model's components (#488): the nodes its gears are, each with the part
+// it plays (MODEL_COMPONENT_ROLES) and what the model needs of it. The node
+// keeps its own Steward and its own assessment; the role is the model's own,
+// and nothing outside this table says a claim plays it. Each node here is
+// also a 'draws_on' edge from the model (model-service.ts keeps them
+// together).
+export const modelComponents = pgTable(
+  "model_components",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    modelId: uuid("model_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    // What the model needs of the node: the part it plays, in a sentence.
+    statement: text("statement").notNull(),
+    position: integer("position").notNull().default(0),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_model_components_origin", table.origin),
+    check("ck_model_components_role", sql`${table.role} IN ('mechanism', 'assumption', 'prediction', 'scope_condition')`),
+    check("ck_model_components_not_self", sql`${table.modelId} <> ${table.nodeId}`),
+    uniqueIndex("uq_model_components_node").on(table.modelId, table.nodeId, table.sensitivityLabel, table.origin),
+    index("idx_model_components_node").on(table.nodeId),
+  ]
+);
+
+// How one model stands to another (#488, MODEL_RELATIONS): rival, refines,
+// special_case_of, variant_of, read "model relation other". Written by the
+// first model's Steward. A rival is recorded once, from either side, and
+// read from both. No 'draws_on' edge follows it: a model does not present its
+// rivals, and its Steward reads them on each pass.
+export const modelRelations = pgTable(
+  "model_relations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    modelId: uuid("model_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    otherModelId: uuid("other_model_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    relation: text("relation").notNull(),
+    // How they differ, in the gears: what one posits that the other does not.
+    note: text("note").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_model_relations_origin", table.origin),
+    check("ck_model_relations_relation", sql`${table.relation} IN ('rival', 'refines', 'special_case_of', 'variant_of')`),
+    check("ck_model_relations_not_self", sql`${table.modelId} <> ${table.otherModelId}`),
+    uniqueIndex("uq_model_relations_pair").on(table.modelId, table.otherModelId, table.sensitivityLabel, table.origin),
+    index("idx_model_relations_other").on(table.otherModelId),
+  ]
+);
 
 // The structure of a safety case as its Steward writes it (#1211): a tree of
 // claims, argument steps, side claims, evidence and defeaters. Every element
@@ -8381,6 +8503,19 @@ export const artifactAssessments = pgTable(
     verdictBasis: text("verdict_basis"),
     // What would change the verdict.
     wouldChange: text("would_change"),
+    // A model's judgment (#488), beside its fidelity, which for a model says
+    // whether the description is faithful to the model as held. Whether its
+    // gears fit together (MODEL_COHERENCES), and why.
+    coherence: text("coherence"),
+    coherenceBasis: text("coherence_basis"),
+    // A model: how well it does in each regime or on each question it is used
+    // for: [{ regime, adequacy, basis }] (MODEL_ADEQUACIES).
+    regimes: jsonb("regimes").notNull().default([]),
+    // A model: how it stands among its rivals of the same phenomenon.
+    comparison: text("comparison"),
+    // A model: a headline only where one is honest (MODEL_HEADLINES). Null
+    // for most models, whose standing is their regimes.
+    headline: text("headline"),
     confidence: real("confidence"),
     marginalYield: real("marginal_yield"),
     model: text("model"),
@@ -8399,6 +8534,14 @@ export const artifactAssessments = pgTable(
     check(
       "ck_artifact_assessments_verdict",
       sql`${table.verdict} IS NULL OR (${table.verdict} IN ('established', 'not_established') AND ${table.verdictBasis} IS NOT NULL)`
+    ),
+    check(
+      "ck_artifact_assessments_coherence",
+      sql`${table.coherence} IS NULL OR (${table.coherence} IN ('coherent', 'strained', 'incoherent_as_held') AND ${table.coherenceBasis} IS NOT NULL)`
+    ),
+    check(
+      "ck_artifact_assessments_headline",
+      sql`${table.headline} IS NULL OR ${table.headline} IN ('reliable', 'useful_approximation', 'contested', 'poor', 'untested', 'superseded')`
     ),
     // As idx_assessments_current: swapped for one for each node and label by
     // the enforcement step where a deployment has a second label.

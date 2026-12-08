@@ -18,6 +18,14 @@ import {
 } from "../../schemas/common.js";
 import { TEXT_NODE_KINDS, type ArtifactSubtype, type NodeKind } from "../../schemas/kinds.js";
 
+/** What a search of one kind of artifact searches, in the tool's words. */
+const ARTIFACT_PLURALS: Record<ArtifactSubtype, string> = {
+  list: "lists",
+  safety_case: "safety cases",
+  model: "models",
+  other: "artifacts of no recurring kind",
+};
+
 /**
  * How the Matcher's run ended (#419). `match` and `new` are verdicts the
  * Matcher submitted; `undecided` means it ran out of search budget without
@@ -97,7 +105,7 @@ const ARTIFACT_MATCH_DECISION_SCHEMA = {
   properties: {
     is_match: { type: "boolean", description: "Whether the graph already holds an artifact with the same specification." },
     matched_claim_id: { type: ["string", "null"], description: "ID of the matching artifact if is_match is true, copied exactly from a search_similar_claims result" },
-    new_canonical_form: { type: ["string", "null"], description: "For a new artifact: its title, a plain line saying what is listed, or what the case argues and of what" },
+    new_canonical_form: { type: ["string", "null"], description: "For a new artifact: its title, a plain line saying what is listed, what the case argues and of what, which model of what, or what the artifact is" },
     confidence: MATCH_DECISION_SCHEMA.properties.confidence,
     reasoning: MATCH_DECISION_SCHEMA.properties.reasoning,
     alternative_matches: { type: "array", items: { type: "string" }, description: "IDs of other artifacts considered, each copied exactly from a search_similar_claims result" },
@@ -221,7 +229,7 @@ async function matchClaimImpl(input: {
   const searchTool: Tool = {
     name: "search_similar_claims",
     description: artifact
-      ? `Search the graph's ${artifact.subtype.replace(/_/g, " ")}s, and nothing else. \`query\` is matched by ` +
+      ? `Search the graph's ${ARTIFACT_PLURALS[artifact.subtype]}, and nothing else. \`query\` is matched by ` +
         "meaning against each one's title and specification; each hit carries its specification's words " +
         "(statement). Results are retrieval for your judgment, not a decision: search several framings of " +
         "what it is for and what it covers before concluding it is new. `keywords` adds a search on the " +

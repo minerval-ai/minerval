@@ -41,6 +41,7 @@ const TABLES = [
   "argument_subclaims",
   "arguments",
   "artifact_assessments",
+  "artifact_documents",
   "artifact_specs",
   "assessments",
   "case_elements",
@@ -52,6 +53,8 @@ const TABLES = [
   "feed_request_targets",
   "feed_requests",
   "judgment_inputs",
+  "model_components",
+  "model_relations",
   "quantity_cuts",
   "quantity_definitions",
   "quantity_estimates",
@@ -123,7 +126,7 @@ afterAll(async () => {
 });
 
 describe("the origin column, in the catalog", () => {
-  it("is on the twenty-five replicated tables, 'local' by default, and holds one of two values", async () => {
+  it("is on the twenty-eight replicated tables, 'local' by default, and holds one of two values", async () => {
     const columns = await rawQuery<{ table_name: string; column_default: string | null; is_nullable: string; data_type: string }>(
       `SELECT c.table_name, c.column_default, c.is_nullable, c.data_type
          FROM information_schema.columns c

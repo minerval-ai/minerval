@@ -32,15 +32,25 @@ export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
 // ---------------------------------------------------------------------------
 
 /**
- * The kinds of artifact with a suggested structure the code knows (§II.6):
- * lists (#845) and safety cases (#1211). Models are planned. §II.6 allows an
- * artifact of no recurring kind, but the code does not hold one yet: each
- * kind here has the content its Steward keeps (a list's entries, a case's
- * structure) and the tools to keep it, and an artifact of no kind would
- * need both before one could be proposed.
+ * The kinds of artifact (§II.6). Three recur and have a suggested structure:
+ * lists (#845), safety cases (#1211) and models (#488). `other` is an
+ * artifact of no recurring kind (#1324): its specification is its words
+ * alone, and what its Steward keeps is a document, markdown that presents
+ * the nodes it draws on live, as a saved page does.
  */
-export const ARTIFACT_SUBTYPES = ["list", "safety_case"] as const;
+export const ARTIFACT_SUBTYPES = ["list", "safety_case", "model", "other"] as const;
 export type ArtifactSubtype = (typeof ARTIFACT_SUBTYPES)[number];
+
+/** The kinds of artifact whose Steward keeps a document: a model's neutral description, and the whole of an artifact of no kind. */
+export const DOCUMENT_SUBTYPES = ["model", "other"] as const satisfies readonly ArtifactSubtype[];
+
+/** What each kind of artifact is called to a reader and to its Steward. */
+export const ARTIFACT_NOUNS: Record<ArtifactSubtype, string> = {
+  list: "list",
+  safety_case: "safety case",
+  model: "model",
+  other: "artifact",
+};
 
 /**
  * An artifact's judgment (§II.6): how far it can be relied on under its
@@ -149,6 +159,127 @@ export const caseSpecPartsSchema = z
   );
 export type CaseSpecParts = z.infer<typeof caseSpecPartsSchema>;
 
+// ---------------------------------------------------------------------------
+// Models (§II.6, #488)
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether a model says how something works (descriptive) or how it was
+ * designed to work (prescriptive): a constitution's model of a government is
+ * partly a design, and "is this how it was meant to work?" and "is this how
+ * it works?" are different questions, answered by different models.
+ */
+export const MODEL_ORIENTATIONS = ["descriptive", "prescriptive"] as const;
+export type ModelOrientation = (typeof MODEL_ORIENTATIONS)[number];
+
+/**
+ * The part a node plays in a model: one of its moving parts and how they
+ * interact (mechanism), something it takes as given (assumption), something
+ * it says will be observed (prediction), or a condition outside which it does
+ * not claim to hold (scope_condition). Each is an ordinary node with its own
+ * Steward and assessment; the role is the model's own.
+ */
+export const MODEL_COMPONENT_ROLES = ["mechanism", "assumption", "prediction", "scope_condition"] as const;
+export type ModelComponentRole = (typeof MODEL_COMPONENT_ROLES)[number];
+
+/**
+ * How one model stands to another of the same phenomenon: rivals give
+ * different accounts of it; one refines another (the same gears, made more
+ * precise or extended); one is a special case of another (it holds where the
+ * other's conditions narrow to it); one is a variant of another (the folk
+ * and the academic versions, which differ in some gears).
+ */
+export const MODEL_RELATIONS = ["rival", "refines", "special_case_of", "variant_of"] as const;
+export type ModelRelation = (typeof MODEL_RELATIONS)[number];
+
+/**
+ * Whether a model's gears fit together as it is held: they do (coherent);
+ * they fit only with strain, a tension or a premise the model needs and does
+ * not state (strained); or, described faithfully, its commitments contradict
+ * one another (incoherent_as_held). A finding of incoherence is a finding,
+ * not a failure of charity.
+ */
+export const MODEL_COHERENCES = ["coherent", "strained", "incoherent_as_held"] as const;
+export type ModelCoherence = (typeof MODEL_COHERENCES)[number];
+
+/**
+ * How well a model does within one regime or on one question: reliable there;
+ * a useful approximation, good enough for the uses it is put to and known to
+ * be inexact; contested, the evidence divided; poor, it does badly there; or
+ * untested, nobody has looked.
+ */
+export const MODEL_ADEQUACIES = ["reliable", "useful_approximation", "contested", "poor", "untested"] as const;
+export type ModelAdequacy = (typeof MODEL_ADEQUACIES)[number];
+
+/**
+ * A model's headline, where one is honest: the adequacy of the regime that
+ * clearly dominates how the model is used, or superseded where a better
+ * model has replaced it in its own intended domain. Most models have none:
+ * their standing is the regimes.
+ */
+export const MODEL_HEADLINES = [...MODEL_ADEQUACIES, "superseded"] as const;
+export type ModelHeadline = (typeof MODEL_HEADLINES)[number];
+
+/** One regime of a model's judgment: where, how well, and why. */
+export const modelRegimeSchema = z
+  .object({
+    regime: z.string().trim().min(1).max(300),
+    adequacy: z.enum(MODEL_ADEQUACIES),
+    basis: z.string().trim().min(1),
+  })
+  .strict();
+export type ModelRegime = z.infer<typeof modelRegimeSchema>;
+export const modelRegimesSchema = z.array(modelRegimeSchema).max(50);
+
+/**
+ * A model's specification written out in its parts: the phenomenon it
+ * accounts for, whether it describes or prescribes, who holds it, and what
+ * it does not claim to account for. The phenomenon and the orientation come
+ * together; who holds it and what it leaves out are optional.
+ */
+export const modelSpecSchema = z
+  .object({
+    phenomenon: z.string().trim().min(1),
+    orientation: z.enum(MODEL_ORIENTATIONS),
+    held_by: z.string().trim().min(1).nullish(),
+    not_covered: z.string().trim().min(1).nullish(),
+  })
+  .strict();
+export type ModelSpecInput = z.infer<typeof modelSpecSchema>;
+
+/** The parts a proposer may give beside a model's words: whole, or none. */
+export const modelSpecPartsSchema = modelSpecSchema;
+
+// ---------------------------------------------------------------------------
+// Artifacts of no recurring kind (§II.6, #1324)
+// ---------------------------------------------------------------------------
+
+/** An artifact of no kind has no suggested structure; its specification may say what it does not cover. */
+export const otherSpecPartsSchema = z.object({ not_covered: z.string().trim().min(1) }).strict();
+
+/**
+ * The most a proposed draft may hold: the Contribution Reviewer reads it
+ * whole, and a draft longer than this is a document to be built by the
+ * artifact's Steward from the graph, not reviewed in one reading.
+ */
+export const ARTIFACT_DRAFT_MAX_CHARS = 60_000;
+
+/**
+ * A draft a proposer gives for an artifact whose Steward keeps a document:
+ * markdown with the embeds a page uses. On a page made into a proposal it is
+ * the page's text. It is reviewed with the proposal, starts the artifact's
+ * document, and is shown as the proposer's draft until the Steward has
+ * revised it.
+ */
+export const artifactDraftSchema = z
+  .object({
+    body: z.string().trim().min(1).max(ARTIFACT_DRAFT_MAX_CHARS),
+    /** The saved page it came from, where it came from one. */
+    page_id: z.string().uuid().optional(),
+  })
+  .strict();
+export type ArtifactDraft = z.infer<typeof artifactDraftSchema>;
+
 /**
  * What a propose_artifact proposal carries beside the specification's words
  * (which ride in proposed_canonical_form): which kind of artifact it is, and
@@ -158,6 +289,20 @@ export type CaseSpecParts = z.infer<typeof caseSpecPartsSchema>;
 export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
   z.object({ subtype: z.literal("list"), parts: listSpecSchema.optional() }).strict(),
   z.object({ subtype: z.literal("safety_case"), parts: caseSpecPartsSchema.optional() }).strict(),
+  z
+    .object({
+      subtype: z.literal("model"),
+      parts: modelSpecPartsSchema.optional(),
+      draft: artifactDraftSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      subtype: z.literal("other"),
+      parts: otherSpecPartsSchema.optional(),
+      draft: artifactDraftSchema.optional(),
+    })
+    .strict(),
 ]);
 export type ProposedArtifact = z.infer<typeof proposedArtifactSchema>;
 

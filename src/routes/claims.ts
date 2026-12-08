@@ -13,7 +13,8 @@ import {
 } from "../services/judgment-inputs-service.js";
 import { getClaimEvents } from "../services/claim-events-service.js";
 import { hybridSearch } from "../services/search-service.js";
-import { ARTIFACT_SUBTYPES, NODE_KINDS, proposedArtifactSchema, type NodeKind } from "../schemas/kinds.js";
+import { ARTIFACT_DRAFT_MAX_CHARS, ARTIFACT_SUBTYPES, NODE_KINDS, proposedArtifactSchema, type NodeKind } from "../schemas/kinds.js";
+import { getPage } from "../services/page-service.js";
 import { membersOnly } from "../permissions.js";
 import { COVERAGE_DESCRIPTION, COVERAGE_EVIDENCE, READER_COVERAGE_EVIDENCE, coverage, summarizeCoverage } from "../services/coverage-service.js";
 import { getClaimTree, getSubclaimCount, getClaimDependents, getTransitiveDependents, listClaimDependents } from "../services/tree-service.js";
@@ -125,11 +126,14 @@ const kindItemProperties = {
   standing: { type: "string", nullable: true },
   // An artifact's fidelity (constitution §II.6); absent on every other kind.
   fidelity: { type: "string", nullable: true },
-  // Which artifact: list or safety_case. Absent on every other kind.
+  // Which artifact: list, safety_case, model or other. Absent on every other kind.
   artifact_subtype: { type: "string", nullable: true },
   // A safety case: whether the case establishes its conclusion to its standard
   // (established, not_established). It is not the conclusion's status.
   case_verdict: { type: "string", nullable: true },
+  // A model: its headline where one is honest (reliable, useful_approximation,
+  // contested, poor, untested, superseded). Not any claim's status.
+  model_headline: { type: "string", nullable: true },
   estimate: looseObject,
   unit: looseObject,
   // Only where more than one judgment of the node is in force for the reader (judgment-version-service.ts).
@@ -819,6 +823,12 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               // whether it is stale (constitution §II.6, #1211). Absent on
               // every other kind.
               safety_case: looseObject,
+              // A model's specification, description, components, relations
+              // to other models and judgment (#488). Absent on every other kind.
+              model: looseObject,
+              // An artifact of no recurring kind: its specification, its
+              // document, what it presents and its judgment (#1324).
+              artifact: looseObject,
               // Requests that bear on this node (Part VII), live ones and
               // closed ones alike, newest first.
               requests: { type: "array", items: REQUEST_SCHEMA },
@@ -960,6 +970,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           question,
           ...(artifact?.list ? { list: artifact.list } : {}),
           ...(artifact?.safety_case ? { safety_case: artifact.safety_case } : {}),
+          ...(artifact?.model ? { model: artifact.model } : {}),
+          ...(artifact?.artifact ? { artifact: artifact.artifact } : {}),
           requests: nodeRequests.items,
           waiting_messages: waiting,
           tags: claimTags.map((t) => ({
@@ -1537,6 +1549,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     artifact_subtype: { type: "string", nullable: true },
                     fidelity: { type: "string", nullable: true },
                     case_verdict: { type: "string", nullable: true },
+                    model_headline: { type: "string", nullable: true },
                     relation_type: { type: "string" },
                     reasoning: { type: "string" },
                     importance: { type: "number" },
@@ -1949,7 +1962,9 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // POST /claims/propose-artifact — propose an artifact (constitution §II.6):
-  // a list or a safety case, by its specification. An artifact is a node,
+  // a list, a safety case, a model or one of no recurring kind, by its
+  // specification, a model or kindless one with an optional draft (#1324,
+  // #488). An artifact is a node,
   // and enters the graph as every node from outside does (Part VII): the
   // proposal is stored as a pending contribution, the Contribution Reviewer
   // decides whether to admit it, and on acceptance the Matcher decides
@@ -1960,9 +1975,13 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
     schema: {
       tags: ["claims"],
       summary:
-        "Propose an artifact: a list or a safety case, a node for knowledge not best held as a single claim, quantity or question. " +
+        "Propose an artifact: a node for knowledge not best held as a single claim, quantity or question. It is a list, a safety " +
+        "case, a model (an explicit account of how something works, with gears: moving parts and how they interact), or an " +
+        "artifact of no recurring kind (other). " +
         "It is proposed by its specification, what it is for and what it covers; give the parts of its " +
-        "structure too where you have them, and its Steward writes out the rest. The proposal is reviewed like any node's, and on " +
+        "structure too where you have them, and its Steward writes out the rest. A model or an artifact of no kind may come with a " +
+        "draft of its document (draft), or with one of your user's saved pages as that draft (page_id): the draft is reviewed with " +
+        "the proposal and shown as the proposer's draft until the artifact's Steward revises it. The proposal is reviewed like any node's, and on " +
         "acceptance the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted. By " +
         "default its first pass runs as soon as review accepts it, paid by this proposal's charge (up to the claim_proposal cap; the " +
         "unused part settles back); assess: false proposes it without assessing and charges nothing.",
@@ -1977,12 +1996,15 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             maxLength: 2000,
             description:
               "What the artifact is for and what it covers, in words a reader could check a candidate against. For a list, what " +
-              "qualifies an entry; for a safety case, the conclusion it argues about which system in which deployment, to whose standard.",
+              "qualifies an entry; for a safety case, the conclusion it argues about which system in which deployment, to whose standard; " +
+              "for a model, which account of which phenomenon, named so that its gears are recognizable; for an artifact of no kind, " +
+              "what a reader would use it for and what it covers.",
           },
           subtype: {
             type: "string",
             enum: [...ARTIFACT_SUBTYPES],
-            description: "Which kind of artifact: list, or safety_case.",
+            description:
+              "Which kind of artifact: list, safety_case, model, or other (an artifact of no recurring kind, whose Steward keeps a document).",
           },
           parts: {
             type: "object",
@@ -1991,7 +2013,26 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               "Optional. Parts of the kind's suggested structure, where you have them; the Steward writes what you leave out. " +
               "A list: purpose and inclusion together, with exclusion, ordering and entry_kinds (claim, quantity, question) optional. " +
               "A safety case: conclusion_claim_id (a claim the graph holds), framework (assurance_2_cae or none), not_covered, and " +
-              "system, deployment, standard and standard_of, which come together.",
+              "system, deployment, standard and standard_of, which come together. " +
+              "A model: phenomenon (what it accounts for) and orientation (descriptive or prescriptive) together, with held_by and " +
+              "not_covered optional. Other: not_covered.",
+          },
+          draft: {
+            type: "string",
+            minLength: 1,
+            maxLength: ARTIFACT_DRAFT_MAX_CHARS,
+            description:
+              "Optional, for a model or other: a draft of its document, markdown with the embeds a page uses ([claim:<uuid>] inline, " +
+              "{{node <uuid>}}, {{nodes <uuid> ...}}, {{decomposition <uuid>}}). For a model it is the neutral description of its gears. " +
+              "Reviewed with the proposal. Not with page_id.",
+          },
+          page_id: {
+            type: "string",
+            format: "uuid",
+            description:
+              "Optional, for a model or other: one of your user's saved pages (save_page), whose text becomes the draft. The page " +
+              "stays theirs and private; what is proposed is a copy of its text as it is now, which becomes public on acceptance. " +
+              "Not with draft.",
           },
           assess: {
             type: "boolean",
@@ -2021,6 +2062,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           },
         },
         400: errorEnvelopeSchema,
+        404: errorEnvelopeSchema,
         402: errorEnvelopeSchema,
         403: errorEnvelopeSchema,
         429: errorEnvelopeSchema,
@@ -2037,13 +2079,61 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
       },
     ],
     handler: async (request, reply) => {
-      const body = request.body as { specification: string; subtype: string; parts?: unknown; assess?: boolean };
+      const body = request.body as {
+        specification: string;
+        subtype: string;
+        parts?: unknown;
+        draft?: string;
+        page_id?: string;
+        assess?: boolean;
+      };
       const assess = body.assess !== false;
       const specification = body.specification.trim();
       if (!specification) {
         return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: "Give the artifact's specification: what it is for and what it covers." } });
       }
-      const parsed = proposedArtifactSchema.safeParse({ subtype: body.subtype, ...(body.parts != null ? { parts: body.parts } : {}) });
+      // A draft, given or taken from a saved page, is for an artifact whose
+      // Steward keeps a document.
+      let draft: { body: string; page_id?: string } | undefined;
+      if (body.draft != null || body.page_id != null) {
+        if (body.subtype !== "model" && body.subtype !== "other") {
+          return reply.code(400).send({
+            error: {
+              code: "INVALID_ARTIFACT",
+              message:
+                "A draft is for a model or an artifact of no kind, whose Steward keeps a document. Propose a list or a safety case by its specification and parts.",
+            },
+          });
+        }
+        if (body.draft != null && body.page_id != null) {
+          return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: "Give a draft or a page_id, not both." } });
+        }
+        if (body.page_id != null) {
+          const userId = request.auth?.userId;
+          const page = userId ? await getPage(body.page_id, userId) : null;
+          if (!page) {
+            return reply.code(404).send({ error: { code: "NOT_FOUND", message: "No saved page of yours has that id." } });
+          }
+          if (page.body.length > ARTIFACT_DRAFT_MAX_CHARS) {
+            return reply.code(400).send({
+              error: {
+                code: "INVALID_ARTIFACT",
+                message:
+                  `A draft holds at most ${ARTIFACT_DRAFT_MAX_CHARS} characters, because the review reads it whole; this page has ` +
+                  `${page.body.length}. Propose the artifact by its specification and let its Steward build it, or shorten the page.`,
+              },
+            });
+          }
+          draft = { body: page.body, page_id: page.id };
+        } else {
+          draft = { body: String(body.draft) };
+        }
+      }
+      const parsed = proposedArtifactSchema.safeParse({
+        subtype: body.subtype,
+        ...(body.parts != null ? { parts: body.parts } : {}),
+        ...(draft ? { draft } : {}),
+      });
       if (!parsed.success) {
         return reply.code(400).send({
           error: {

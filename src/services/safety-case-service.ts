@@ -863,15 +863,30 @@ export async function exportCase(claimId: string): Promise<CaseExport | null> {
 }
 
 /**
- * An artifact's record as a read of its node serves it: `list` for a list,
- * `safety_case` for a safety case, one of them and never both. An artifact
- * whose specification this reader does not read has neither.
+ * An artifact's record as a read of its node serves it, under the key of its
+ * kind: `list`, `safety_case`, `model`, or `artifact` for an artifact of no
+ * recurring kind. Exactly one is set on an artifact whose specification this
+ * reader reads; none on any other node.
  */
-export async function getArtifactDetail(
-  claimId: string
-): Promise<{ list: import("./artifact-service.js").ListDetailView | null; safety_case: CaseDetailView | null }> {
+export interface ArtifactDetail {
+  list: import("./artifact-service.js").ListDetailView | null;
+  safety_case: CaseDetailView | null;
+  model: import("./model-service.js").ModelDetailView | null;
+  artifact: import("./artifact-document-service.js").OtherArtifactDetailView | null;
+}
+
+export async function getArtifactDetail(claimId: string): Promise<ArtifactDetail> {
+  const none: ArtifactDetail = { list: null, safety_case: null, model: null, artifact: null };
   const subtype = await artifactSubtypeOf(claimId);
-  if (subtype === "safety_case") return { list: null, safety_case: await getCaseDetail(claimId) };
+  if (subtype === "safety_case") return { ...none, safety_case: await getCaseDetail(claimId) };
+  if (subtype === "model") {
+    const { getModelDetail } = await import("./model-service.js");
+    return { ...none, model: await getModelDetail(claimId, { pageUrl }) };
+  }
+  if (subtype === "other") {
+    const { getOtherDetail } = await import("./artifact-document-service.js");
+    return { ...none, artifact: await getOtherDetail(claimId) };
+  }
   const { getListDetail } = await import("./artifact-service.js");
-  return { list: await getListDetail(claimId), safety_case: null };
+  return { ...none, list: await getListDetail(claimId) };
 }

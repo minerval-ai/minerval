@@ -234,10 +234,10 @@ export const PLAN_KIND_RULES =
   "is accepted: the Matcher settles the node's kind and canonical wording, " +
   "or lands it on a node the graph already holds under other words, and " +
   "the result names the node either way. An artifact (a list, a safety " +
-  "case: knowledge not best held as one claim, quantity or question) is " +
-  "proposed the same way, with kind artifact, artifact_subtype list or " +
-  "safety_case, and in text its specification: what it is for and what it " +
-  "covers. Give artifact_parts where you have " +
+  "case, a model, or one of no recurring kind: knowledge not best held as " +
+  "one claim, quantity or question) is proposed the same way, with kind " +
+  "artifact, artifact_subtype list, safety_case, model or other, and in " +
+  "text its specification: what it is for and what it covers. Give artifact_parts where you have " +
   "them; its Steward writes out the rest. The Matcher lands it on an " +
   "artifact the graph holds with the same specification, or it is minted, " +
   "and it stays an artifact. A rejected proposal reads " +
@@ -389,7 +389,8 @@ export const PLAN_ITEM_SCHEMA = {
     artifact_subtype: {
       type: "string",
       enum: [...ARTIFACT_SUBTYPES],
-      description: "Required for propose with kind artifact: which kind of artifact, a list or a safety case.",
+      description:
+        "Required for propose with kind artifact: which kind of artifact, list, safety_case, model, or other (of no recurring kind).",
     },
     artifact_parts: {
       type: "object",
@@ -397,7 +398,9 @@ export const PLAN_ITEM_SCHEMA = {
       description:
         "propose with kind artifact, optional: parts of the artifact's suggested structure, where you have them; its Steward " +
         "writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering and entry_kinds optional. " +
-        "A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, standard and standard_of together.",
+        "A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, standard and standard_of together. " +
+        "A model: phenomenon and orientation (descriptive or prescriptive) together, with held_by and not_covered optional. " +
+        "Other: not_covered.",
     },
     assess: {
       type: "boolean",
