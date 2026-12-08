@@ -207,10 +207,14 @@ docs/settings.md lists every `eval_sessions.*` setting.
   so the "package registries only" of the design is not enforced; the
   container holds no credential worth taking, but what it reads from the
   graph could leave it. An egress proxy with a host allowlist would close
-  that.
+  that (#1317).
 - **Data beyond the code.** A session starts from the committed `corpus/`
   clusters; nothing hands it a snapshot of the private graph, though it can
   read the graph through MCP.
-- **A cost series.** cost_sheet has no `eval_session` series yet, so
-  agents price sessions from the costing skill's guidance alone.
+- **A cost series.** cost_sheet does not name `eval_session` among its
+  kinds of work. A line for it appears once a session has finished in the
+  last 30 days; until then agents price sessions from the costing skill's
+  guidance alone.
 - **A page in the web app.** Sessions are followed over the API and MCP.
+
+The last three are designed in #1318.

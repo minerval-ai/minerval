@@ -135,7 +135,7 @@ must never advertise an offer it cannot honor.
   this phase opens. v1 ends here.
 - **Later: cash.** A payout rail behind an adapter, the Stripe conversation,
   provider screening, and withholding remittance. Designed here so v1 does
-  not foreclose it; not built in v1, by the founder's decision.
+  not foreclose it; not built in v1, by the founder's decision (#1327).
 
 Section 14 gives the dependency graph and estimates. With one engineer and
 the founder's attention, Phases 0 and 1 are about three weeks, Phase 2 two
@@ -1829,7 +1829,7 @@ later domains, `steward_judgment` (evidence reviewed on the merits with
 mandatory human sign-off at every amount) and `external_resolution` (a named
 source resolves the question on a date, the predictions work of #296), so
 the form, the state machine, the window, and the payout are reused without a
-second governance path. Nothing for either is built now.
+second governance path. Nothing for either is built now (#1327).
 
 No written-proof track exists in v1. Where Mathlib lacks a definition a
 statement needs, the Steward finds it in a public formalization project or,

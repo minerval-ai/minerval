@@ -90,11 +90,14 @@ a Steward's pass on a node like any other, on the same ledger
   mandate's officers where a published verdict rests on what changed.
 ## Not built
 
+These are designed in #1324.
+
 - **An artifact of no recurring kind.** §II.6 allows one, but every artifact
   the code holds is a list or a safety case: each kind has the content its
   Steward keeps and the tools to keep it, and an artifact of no kind needs
   both before one can be proposed.
-- **An artifact made by the graph's own agents.** No Steward, Curator or
-  other agent has a tool that proposes or mints one.
+- **An artifact proposed by a Steward or a Curator.** Neither has a tool
+  that proposes one. A mandate's Grantmaker does: it proposes an artifact
+  as a contribution, reviewed like any other.
 - **A page made into an artifact.** A page a person keeps (`save_page`) is
   their own and is not a node; nothing turns one into a proposal.
