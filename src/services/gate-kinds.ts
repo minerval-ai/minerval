@@ -147,6 +147,7 @@ export const GATE_ACTS = {
   consent: "Consent: let a part, or the item itself, through for your party.",
   approve: "Let through everything of the item that nobody holds, as the Redactor left it.",
   remove: "Remove one passage from a part under a category of the policy, and leave the category's mark where it was.",
+  restore: "Take back a removal from a part, so the passage is in it again as written. Only by someone who reads what was removed and consents for every party the part rests on, before any party has consented to the part.",
   hold: "Hold a part, or the whole item, with a reason from the fixed list.",
   delay: "Keep a part, or the whole item, back until a time. Items delayed to the same time go together.",
   lift: "Lift a hold or a delay.",

@@ -126,25 +126,35 @@ export async function payForWorkAction(_previous: FormState, form: FormData): Pr
 
 // --- at the gate ------------------------------------------------------------------
 
-const DECISIONS: readonly GateDecision[] = ["consent", "approve", "hold", "lift", "delay", "remove"];
+const DECISIONS: readonly GateDecision[] = ["consent", "approve", "hold", "lift", "delay", "remove", "restore"];
+
+/** The removal a "Put back" button names: `<item>:<part>:<removal>`. */
+function restoring(value: string): { item_id: string; part: number; removal_id: string } {
+  const [itemId, part, removalId] = value.split(":");
+  return { item_id: itemId!, part: Number(part), removal_id: removalId! };
+}
 
 export async function decideAction(_previous: FormState, form: FormData): Promise<FormState> {
   const user = await actingUser();
   if (!user) return NOT_SIGNED_IN;
-  const decision = text(form, "decision") as GateDecision;
+  // "Put back" on a removal is its own button, naming the item, the part and the removal; nothing need be ticked.
+  const restore = text(form, "restore");
+  const decision = (restore ? "restore" : text(form, "decision")) as GateDecision;
   if (!DECISIONS.includes(decision)) return { error: "Choose what to do with the ticked items." };
   const reason = text(form, "reason");
   if (decision === "hold" && !reason) return { error: "A hold gives a reason from the list. It is all the other side is told." };
   const until = text(form, "until");
   if (decision === "delay" && !until) return { error: "A delay gives the date and time it runs until." };
-  const items = form
-    .getAll("item")
-    .map(String)
-    .filter(Boolean)
-    .map((value) => {
-      const [itemId, part] = value.split(":");
-      return { item_id: itemId!, part: part === "page" ? null : Number(part) };
-    });
+  const items: Array<{ item_id: string; part: number | null; removal_id?: string }> = restore
+    ? [restoring(restore)]
+    : form
+        .getAll("item")
+        .map(String)
+        .filter(Boolean)
+        .map((value) => {
+          const [itemId, part] = value.split(":");
+          return { item_id: itemId!, part: part === "page" ? null : Number(part) };
+        });
   if (items.length === 0) return { error: "Tick at least one item." };
   if (decision === "remove") {
     const passage = String(form.get("passage") ?? "");
@@ -176,7 +186,9 @@ export async function decideAction(_previous: FormState, form: FormData): Promis
               ? `Delayed ${n} item${s}. ${n === 1 ? "It goes" : "They go"} when the time comes, unless someone holds ${n === 1 ? "it" : "them"}.`
               : decision === "remove"
                 ? `Removed the passage from ${n} part${s}, with the category's mark in its place.`
-                : `Lifted the hold or delay on ${n} item${s}.`;
+                : decision === "restore"
+                  ? "Put the passage back as written. Audit did not check this, and its answer says so."
+                  : `Lifted the hold or delay on ${n} item${s}.`;
     const nowReleased = result.released.length > 0 ? ` ${result.released.length === 1 ? "An item is" : `${result.released.length} items are`} now released.` : "";
     const same = result.unchanged > 0 ? ` ${result.unchanged} already stood that way.` : "";
     const not = result.refused.length > 0 ? ` Not done for ${result.refused.length}: ${[...new Set(result.refused.map((r) => r.why))].join(" ")}` : "";

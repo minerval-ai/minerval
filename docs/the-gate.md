@@ -59,9 +59,9 @@ calls it itself.
 ## The acts, and who performs them
 
 One set of acts (`GATE_ACTS`): let a part or the item through; remove a
-passage and leave its category's mark; hold a part or the whole item, with
-a reason from a fixed list; delay it until a time; lift a hold or a delay.
-None changes a word.
+passage and leave its category's mark; take a removal back, so the passage
+reads as written; hold a part or the whole item, with a reason from a fixed
+list; delay it until a time; lift a hold or a delay. None changes a word.
 
 Two kinds of actor have them, and each has all of them:
 
@@ -74,7 +74,8 @@ Two kinds of actor have them, and each has all of them:
   `consent` for a party the item rests on. They act through
   `decide_at_gate` (`POST /gate/decisions`), with `consent`,
   `approve` (everything nobody
-  holds, as the Redactor left it), `remove`, `hold`, `delay` and `lift`.
+  holds, as the Redactor left it), `remove`, `restore`, `hold`, `delay`
+  and `lift`.
   They may act from the web app, or through a key or token of their own
   account, so their own agent or a script can do it: the queue
   (`GET /gate/queue`) carries what is needed to decide each item (where
@@ -92,6 +93,25 @@ category's mark, the part's hash and the item's fingerprint are recorded
 again, and the fingerprint before it stays on the record. It can be done
 until the item itself has been released, because what is always shown counts
 the removals. After that a part not yet released can be held.
+
+A person's `restore` takes back one removal, the Redactor's or a person's,
+named by the `removal_id` the queue gives with each removed passage. The
+passage reads as written again, and the hash and fingerprint are recorded
+again as for a removal. In Review it is "Put back" beside the struck-through
+passage. Because it puts out words the Redactor judged the policy covers,
+it is narrower than a removal (`restoreAtGate`):
+
+- the person reads what was removed: they read the item's label, or the
+  part rests only on the material of outside parties they consent for;
+- they consent for every party the part rests on, since the passage may be
+  what protects any of them, and a party whose gate lets through what
+  nobody holds would otherwise let it through unread;
+- no party has consented to the part, since a consent is to the part as it
+  read;
+- the item itself has not been released.
+
+Audit does not check it again; its answer says so (below, and
+[releasing-a-page.md](releasing-a-page.md), "The check").
 
 ### Asking a person
 

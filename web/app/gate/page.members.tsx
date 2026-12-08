@@ -94,7 +94,7 @@ function crossingOf(item: QueueItem): { from: string | null; to: string } {
  * A part as it would be released: each removed passage struck through in front of the mark that replaces it, where the person may see it.
  * The text between marks goes through ArgumentText, as on the released page, so a [[claim:<id>|phrase]] reference reads as its phrase, linked.
  */
-function Shown({ item }: { item: QueueItem }) {
+function Shown({ item, canRestore }: { item: QueueItem; canRestore: boolean }) {
   const shown = item.as_it_would_be_released ?? "";
   const removals = item.removals ?? [];
   if (removals.length === 0) {
@@ -126,12 +126,39 @@ function Shown({ item }: { item: QueueItem }) {
       " ",
       <span key={`m${i}`} className="w-redacted">
         {mark}
-      </span>
+      </span>,
+      ...(canRestore && item.part !== null
+        ? [
+            " ",
+            <button
+              key={`p${i}`}
+              className="w-btn w-sm w-ghost w-review-putback"
+              type="submit"
+              name="restore"
+              value={`${item.item_id}:${item.part}:${r.removal_id}`}
+              title="Put this passage back as written. Audit does not check it again, and its answer will say so. It can be removed again until the item is released."
+            >
+              Put back
+            </button>,
+          ]
+        : [])
     );
     at = found + mark.length;
   });
   out.push(<ArgumentText key="t" content={shown.slice(at)} />);
   return <>{out}</>;
+}
+
+/**
+ * Whether the person may put back what was removed from a part (`restore`, GET /gate/queue): they see what was
+ * removed, they consent for every party the part rests on, and none has consented to it yet. The API decides; this
+ * only keeps the button off where it would be refused.
+ */
+function mayRestore(item: QueueItem): boolean {
+  return (
+    (item.removals ?? []).length > 0 &&
+    item.rests_on.every((s) => s.standing !== "consented" && item.decide_for.some((d) => d.id === s.party.id))
+  );
 }
 
 // A party's standing on a part. The API calls a party's consent `released`.
@@ -457,7 +484,7 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
               </details>
             ) : (
               <div className="w-review-part-b">
-                <Shown item={row} />
+                <Shown item={row} canRestore={mayRestore(row)} />
               </div>
             )}
             {(row.removals ?? [])
@@ -671,7 +698,7 @@ function Rules({ queue }: { queue: { acts: Record<string, string>; note: string;
         ))}
         <li>
           <b>No text is edited.</b> Each part is hashed as it stands, and the people it is released to check what they read against that hash.
-          A passage can be removed and marked, and a part can be held; no word can be changed.
+          A passage can be removed and marked, or put back as written, and a part can be held; no word can be changed.
         </li>
         <li>
           <b>Consent is not taken back.</b> Once a part is released, people have read it. A hold or a delay can be lifted later; a consent

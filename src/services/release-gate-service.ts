@@ -26,7 +26,7 @@
  * it was written at.
  */
 import { createHash } from "node:crypto";
-import { rawQuery, withTransaction } from "../db/client.js";
+import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { runAtLabel } from "../llm/usage-context.js";
 import { verifyReleasedPage, type Mark, type Verification } from "./page-fingerprint.js";
 import { releaseCovers } from "../published-page/shape.js";
@@ -991,13 +991,15 @@ export interface GateItem {
   passage?: string;
   occurrence?: number;
   category?: string;
+  /** For `restore`: the removal to take back, by its id in GET /gate/queue. */
+  removal_id?: string;
 }
 
 export type GateDecision = keyof typeof GATE_ACTS;
 
 /**
  * Act at the gate on each of the items: consent, approve, remove a
- * passage, hold, delay or lift. The same acts the Redactor has. An act for
+ * passage, restore one, hold, delay or lift. The same acts the Redactor has. An act for
  * a party is made for each party the item rests on that the person holds
  * `consent` for, or for the one named. Asking for what already stands
  * changes nothing and is counted as unchanged, so a call can be sent
@@ -1138,6 +1140,18 @@ export async function decideAtGate(input: {
           await act({ partId, act: "delayed", partyId: null, until: at });
           did++;
         }
+      } else if (decision === "restore") {
+        if (!part) {
+          refuse("A removal is taken back from a part. Say which part.");
+          continue;
+        }
+        try {
+          did += (await restoreAtGate({ actor: input.actor, page, release: release!, part, removalId: item.removal_id ?? "" })) ? 1 : 0;
+        } catch (err) {
+          if (!(err instanceof ReleaseError)) throw err;
+          refuse(err.message);
+          continue;
+        }
       } else {
         // remove
         if (!part) {
@@ -1220,40 +1234,163 @@ async function removeAtGate(input: {
   }
   if (asRemovals.some((r) => r.start === span.start && r.end === span.end && r.category === category.name)) return false;
   if (overlaps(asRemovals, span)) throw new ReleaseError("OVERLAPS", "That passage overlaps a removal already made in this part.");
-  const now = applyRemovals(part.original, [...asRemovals, { ...span, category: category.name }]);
-  const format = full!.fingerprint_format;
+  await recordPartAgain({
+    actor: input.actor,
+    page,
+    full: full!,
+    release: input.release,
+    part,
+    removals: [...asRemovals, { ...span, category: category.name }],
+    after: "a removal by a person at the gate",
+    change: async (tx) => {
+      await tx.query(
+        `INSERT INTO release_removals (part_id, start_offset, end_offset, category, note, policy_id, made_in_round, made_by, sensitivity_label)
+         VALUES ($1, $2, $3, $4, 'Removed by a person at the gate.', $5, $6, $7, $8)`,
+        [part.id, span.start, span.end, category.name, policy!.id, full!.round, input.actor.id, page.page_label]
+      );
+    },
+    act: { act: "removed", reason: category.name },
+  });
+  return true;
+}
+
+/**
+ * A person at the gate takes back one removal from a part, the Redactor's
+ * or a person's: the passage is in the part again, as written, and the
+ * part's hash and the item's fingerprint are recorded again as for a
+ * removal. It puts words back that the Redactor judged the policy covers,
+ * so it is narrower than a removal:
+ *
+ * - the person reads what was removed: they read the page's label, or the
+ *   part rests only on the material of outside parties they consent for;
+ * - they consent for every party the part rests on, since each of those
+ *   parties' material may be what the passage gives away, and a party
+ *   whose gate lets through what nobody holds would let it through unread;
+ * - no party has consented to the part yet, since a consent is to the part
+ *   as it read and is not taken back;
+ * - the item itself has not been released, since what is always shown
+ *   counts the removals.
+ *
+ * Audit does not check it again; its answer says so (`auditAnswerWords`).
+ * Returns false where the removal was already taken back.
+ */
+async function restoreAtGate(input: { actor: GateActor; page: GatePage; release: ReleaseRow; part: GatePart; removalId: string }): Promise<boolean> {
+  const { page, part } = input;
+  if (!/^[0-9a-f-]{36}$/i.test(input.removalId)) {
+    throw new ReleaseError("NO_SUCH_REMOVAL", "Say which removal to take back, by its removal_id from GET /gate/queue.");
+  }
+  const [removal] = await rawQuery<{ id: string; part_id: string; taken_back_at: Date | null }>(
+    `SELECT id, part_id, taken_back_at FROM release_removals WHERE id = $1`,
+    [input.removalId]
+  );
+  if (!removal || removal.part_id !== part.id) throw new ReleaseError("NO_SUCH_REMOVAL", "That part has no removal with that id.");
+  if (removal.taken_back_at) return false;
+  const [received] = await rawQuery<{ released_at: Date | null }>(`SELECT released_at FROM received_pages WHERE id = $1`, [page.id]);
+  if (received?.released_at) {
+    throw new ReleaseError(
+      "ALREADY_RELEASED",
+      "This item has been released, with the count of removals that is always shown with it, so no removal is taken back from it now."
+    );
+  }
+  const ownOrganization = (await ownOrganizationParty())?.id ?? null;
+  const theirsAlone =
+    part.rests_on.length > 0 && part.rests_on.every((party) => party !== ownOrganization && input.actor.consentParties.includes(party));
+  if (!input.actor.clearance.includes(page.page_label) && !theirsAlone) {
+    throw new ReleaseError("CANNOT_READ_REMOVAL", "This item was written at a label you do not read, so you are not shown what was removed and cannot put it back.");
+  }
+  const notMine = part.rests_on.filter((party) => !input.actor.consentParties.includes(party));
+  if (notMine.length > 0) {
+    throw new ReleaseError(
+      "NOT_EVERY_PARTY",
+      "This part rests on the material of a party you do not consent for, and the passage may be what protects it. Someone who consents for every party the part rests on can take the removal back; you can still remove, hold or delay."
+    );
+  }
+  const acts = await actsOfPage(page.id);
+  if (part.rests_on.some((party) => standingOf(acts, part.id, party) === "consented")) {
+    throw new ReleaseError("ALREADY_CONSENTED", "A party has consented to this part as it reads now, and consent is not taken back, so the removal stays.");
+  }
+  const [full] = await rawQuery<PageRow>(`SELECT ${PAGE_COLUMNS} FROM release_pages WHERE id = $1`, [page.id]);
+  const left = await rawQuery<{ start_offset: number; end_offset: number; category: string }>(
+    `SELECT start_offset, end_offset, category FROM release_removals WHERE part_id = $1 AND taken_back_at IS NULL AND id <> $2 ORDER BY start_offset`,
+    [part.id, removal.id]
+  );
+  return recordPartAgain({
+    actor: input.actor,
+    page,
+    full: full!,
+    release: input.release,
+    part,
+    removals: left.map((r) => ({ start: r.start_offset, end: r.end_offset, category: r.category })),
+    after: "a removal taken back by a person at the gate",
+    change: async (tx) => {
+      // Who took it back is the act's, recorded beside it.
+      const taken = await tx.query<{ id: string }>(`UPDATE release_removals SET taken_back_at = now() WHERE id = $1 AND taken_back_at IS NULL RETURNING id`, [removal.id]);
+      return taken.length > 0;
+    },
+    act: { act: "restored", reason: null },
+  });
+}
+
+/**
+ * A part as it reads after a person's removal or restore: its text, marks
+ * and hash, the count of removals always shown with the item, and the
+ * item's fingerprint, on both sides, with the act. The fingerprint before
+ * it stays on the record. `change` makes the removal or takes it back in
+ * the same transaction; where it reports nothing changed, nothing is
+ * recorded and false is returned.
+ */
+async function recordPartAgain(input: {
+  actor: GateActor;
+  page: GatePage;
+  full: PageRow;
+  release: ReleaseRow;
+  part: GatePart;
+  /** The part's removals once the change is made. */
+  removals: Array<{ start: number; end: number; category: string }>;
+  after: string;
+  change: (tx: TxQuery) => Promise<boolean | void>;
+  act: { act: "removed" | "restored"; reason: string | null };
+}): Promise<boolean> {
+  const { page, part, full } = input;
+  const now = applyRemovals(part.original, input.removals);
+  const format = full.fingerprint_format;
   const commitment = partCommitment(part.salt, now.text, now.marks, part.public_refs, format);
-  const all = await rawQuery<{ id: string; position: number; descriptor: string; commitment: string; category_list: string[] }>(
+  const others = await rawQuery<{ id: string; position: number; descriptor: string; commitment: string; category_list: string[] }>(
     `SELECT p.id, p.position, p.descriptor, p.commitment,
             ARRAY(SELECT r.category FROM release_removals r WHERE r.part_id = p.id AND r.taken_back_at IS NULL) AS category_list
        FROM release_parts p WHERE p.page_id = $1 ORDER BY p.position`,
     [page.id]
   );
-  const header = JSON.stringify({ ...JSON.parse(page.header), removals: countByCategory([...all.flatMap((p) => p.category_list), category.name]) });
+  const categories = [...others.filter((p) => p.id !== part.id).flatMap((p) => p.category_list), ...input.removals.map((r) => r.category)];
+  const header = JSON.stringify({ ...JSON.parse(page.header), removals: countByCategory(categories) });
   const headerCommitment = partCommitment(page.header_salt, header, [], [], format);
   const leaves: LeafRecord[] = [
     { position: 0, descriptor: VERDICT_DESCRIPTOR, commitment: headerCommitment },
-    ...all.map((p) => ({ position: p.position, descriptor: p.descriptor, commitment: p.id === part.id ? commitment : p.commitment })),
+    ...others.map((p) => ({ position: p.position, descriptor: p.descriptor, commitment: p.id === part.id ? commitment : p.commitment })),
   ];
   const root = pageRoot(leaves, format);
-  await withTransaction(async (tx) => {
-    await tx.query(
-      `INSERT INTO release_removals (part_id, start_offset, end_offset, category, note, policy_id, made_in_round, made_by, sensitivity_label)
-       VALUES ($1, $2, $3, $4, 'Removed by a person at the gate.', $5, $6, $7, $8)`,
-      [part.id, span.start, span.end, category.name, policy!.id, full!.round, input.actor.id, page.page_label]
-    );
+  return withTransaction(async (tx) => {
+    if ((await input.change(tx)) === false) return false;
     await tx.query(`UPDATE release_parts SET redacted = $2, marks = $3::jsonb, commitment = $4 WHERE id = $1`, [part.id, now.text, JSON.stringify(now.marks), commitment]);
     await tx.query(`UPDATE release_pages SET header = $2, root = $3 WHERE id = $1`, [page.id, header, root]);
     await tx.query(`UPDATE received_parts SET commitment = $2 WHERE id = $1`, [part.id, commitment]);
     await tx.query(
       `UPDATE received_pages SET root = $2, header_commitment = $3,
-              roots = roots || jsonb_build_object('round', round, 'root', $2::text, 'recorded_at', now(), 'after', 'a removal by a person at the gate')
+              roots = roots || jsonb_build_object('round', round, 'root', $2::text, 'recorded_at', now(), 'after', $4::text)
         WHERE id = $1`,
-      [page.id, root, headerCommitment]
+      [page.id, root, headerCommitment, input.after]
     );
-    await insertAct(tx, { releaseId: page.release_id, pageId: page.id, partId: part.id, act: "removed", actor: input.actor, reason: category.name, label: destinationOf(input.release) });
+    await insertAct(tx, {
+      releaseId: page.release_id,
+      pageId: page.id,
+      partId: part.id,
+      act: input.act.act,
+      actor: input.actor,
+      reason: input.act.reason,
+      label: destinationOf(input.release),
+    });
+    return true;
   });
-  return true;
 }
 
 /**
@@ -1575,12 +1712,12 @@ export async function gateQueue(
           ...(reads
             ? {
                 as_written: part.original,
-                removals: own.map((r) => ({ passage: part.original.slice(r.start_offset, r.end_offset), category: r.category, redactor_note: r.note })),
+                removals: own.map((r) => ({ removal_id: r.id, passage: part.original.slice(r.start_offset, r.end_offset), category: r.category, redactor_note: r.note })),
                 ...(unsure(part).some((l) => !l.referred) ? { why_least_sure: unsure(part).filter((l) => !l.referred).map((l) => l.why) } : {}),
                 ...(unsure(part).some((l) => l.referred) ? { why_referred: unsure(part).filter((l) => l.referred).map((l) => l.why) } : {}),
               }
             : theirsAlone(part.rests_on) && own.length > 0
-              ? { removals: own.map((r) => ({ passage: part.original.slice(r.start_offset, r.end_offset), category: r.category })) }
+              ? { removals: own.map((r) => ({ removal_id: r.id, passage: part.original.slice(r.start_offset, r.end_offset), category: r.category })) }
               : {}),
           order: referral(acts, part.id) ? -2 : unsure(part).length > 0 ? 0 : part.position,
         });
@@ -1639,6 +1776,7 @@ const STAGE_WORDS_UNPAID: Partial<Record<PageStage, string>> = {
 
 const ACT_WORDS: Record<string, string> = {
   removed: "removed a passage",
+  restored: "took back a removal",
   delayed: "delayed",
   delay_lifted: "lifted a delay",
   asked: "asked for the release",
@@ -1664,7 +1802,8 @@ function age(since: Date): string {
 /**
  * Audit's answer as it is shown, with what a person changed after it. Audit
  * checks the page as the Redactor left it. A person at the gate may then
- * remove more, or lift a hold the Redactor placed, and nothing checks that
+ * remove more, put back what was removed, or lift a hold the Redactor
+ * placed, and nothing checks that
  * again: those acts are said beside the answer in fixed words, so that the
  * answer is not read as covering text Audit never saw. A hold or a release
  * changes no text and is not listed. Null where no answer is recorded.
@@ -1673,9 +1812,11 @@ export function auditAnswerWords(answer: FidelityAnswer | null, acts: readonly P
   if (!answer) return null;
   const byPerson = acts.filter((a) => a.by === "person");
   const removed = byPerson.filter((a) => a.act === "removed").length;
+  const restored = byPerson.filter((a) => a.act === "restored").length;
   const lifted = byPerson.filter((a) => a.act === "hold_lifted" && a.party_id === null);
   const after: string[] = [];
   if (removed > 0) after.push(`removed ${removed === 1 ? "a passage" : `${removed} passages`}`);
+  if (restored > 0) after.push(`put back ${restored === 1 ? "a passage" : `${restored} passages`} the Redactor or a person had removed`);
   if (lifted.some((a) => a.part_id === null)) after.push("lifted the Redactor's hold on the whole item");
   const liftedParts = new Set(lifted.filter((a) => a.part_id !== null).map((a) => a.part_id)).size;
   if (liftedParts > 0) after.push(`lifted the Redactor's hold on ${liftedParts === 1 ? "a part" : `${liftedParts} parts`}`);

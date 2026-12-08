@@ -412,6 +412,56 @@ describe("a node's page, finance to company", () => {
     await decideAtGate({ actor: orgHolder, items: [{ item_id: item }], decision: "consent" });
     expect((await atCompany(() => receivedPage(item)))!.state).toBe("released_whole");
   });
+
+  it("a person puts back a passage the Redactor removed, until a party consents to the part; Audit's answer says so", async () => {
+    const FIGURE = "a ratio of 2.4";
+    const node = await assessedAtFinance("The covenant test was passed", id.otherJob!, `The test was run at quarter end.\n\nIt showed ${FIGURE}.`);
+    await followReleases();
+    const [row] = await everyRow<{ id: string }>(`SELECT id FROM release_pages WHERE node_id = $1`, [node]);
+    const item = row!.id;
+    const part = (await redactor(item, "get_page_to_redact")).parts.find((p: any) => String(p.text).includes(FIGURE))?.part;
+    expect(part).toBeGreaterThan(0);
+    expect((await redactor(item, "redact", { part, passage: FIGURE, category: "commercial figures", note: "A covenant figure." })).success).toBe(true);
+    await finishAndPass(item, { answer: "supports" });
+
+    const rows = ((await gateQueue(orgHolder)) as { items: any[] }).items.filter((i) => i.item_id === item && i.part === part);
+    const removal = rows[0].removals[0];
+    expect(removal).toMatchObject({ passage: FIGURE, category: "commercial figures" });
+    expect(removal.removal_id).toMatch(/^[0-9a-f-]{36}$/);
+
+    // Someone who does not read what was removed cannot put it back.
+    const blind = await decideAtGate({ actor: { ...orgHolder, clearance: [COMPANY, "public"] }, items: [{ item_id: item, part, decision: "restore", removal_id: removal.removal_id }] });
+    expect(blind.refused[0]!.why).toMatch(/label you do not read/);
+    // A removal of another part is not this part's.
+    expect((await decideAtGate({ actor: orgHolder, items: [{ item_id: item, part: part + 1, decision: "restore", removal_id: removal.removal_id }] })).refused).toHaveLength(1);
+
+    const rootBefore = (await atCompany(() => rawQuery<{ root: string }>(`SELECT root FROM received_pages WHERE id = $1`, [item])))[0]!.root;
+    expect(await decideAtGate({ actor: orgHolder, items: [{ item_id: item, part, decision: "restore", removal_id: removal.removal_id }] })).toMatchObject({ decided: 1, refused: [] });
+    // Sending it again changes nothing.
+    expect(await decideAtGate({ actor: orgHolder, items: [{ item_id: item, part, decision: "restore", removal_id: removal.removal_id }] })).toMatchObject({ decided: 0, unchanged: 1 });
+    const [after] = await atCompany(() => rawQuery<{ root: string; roots: Array<{ after?: string }> }>(`SELECT root, roots FROM received_pages WHERE id = $1`, [item]));
+    expect(after!.root).not.toBe(rootBefore);
+    expect(after!.roots.at(-1)!.after).toBe("a removal taken back by a person at the gate");
+    const now = ((await gateQueue(orgHolder)) as { items: any[] }).items.find((i) => i.item_id === item && i.part === part);
+    expect(now.removals).toEqual([]);
+    expect(now.as_it_would_be_released).toContain(FIGURE);
+
+    // Removed again, and consented to: it is not put back after that.
+    await decideAtGate({ actor: orgHolder, items: [{ item_id: item, part, decision: "remove", passage: FIGURE, category: "commercial figures" }] });
+    const again = ((await gateQueue(orgHolder)) as { items: any[] }).items.find((i) => i.item_id === item && i.part === part).removals[0];
+    await decideAtGate({ actor: orgHolder, items: [{ item_id: item, part, decision: "consent" }] });
+    const late = await decideAtGate({ actor: orgHolder, items: [{ item_id: item, part, decision: "restore", removal_id: again.removal_id }] });
+    expect(late.refused[0]!.why).toMatch(/consented to this part/);
+
+    await decideAtGate({ actor: orgHolder, items: [{ item_id: item }], decision: "approve" });
+    const page = (await atCompany(() => receivedPage(item)))!;
+    expect(page.state).toBe("released_whole");
+    expect(page.verification).toMatchObject({ ok: true });
+    expect(page.audit).toBe(
+      "The reasoning shown supports the verdict. The check was made before a person at the gate removed a passage and put back a passage the Redactor or a person had removed, which it did not check."
+    );
+    expect(await everyRow(`SELECT 1 FROM release_acts WHERE page_id = $1 AND act = 'restored' AND by = 'person'`, [item])).toHaveLength(1);
+  });
 });
 
 describe("a request asked at company and taken up at finance", () => {

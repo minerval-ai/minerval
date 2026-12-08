@@ -352,8 +352,8 @@ so that the answer cannot itself give anything away:
 - The reasoning shown does not show why the verdict was reached.
 
 Audit checks the page as the Redactor left it. A person at the gate may
-then remove more, or lift a hold the Redactor placed, and nothing checks
-that again. Where one did, the answer is shown with fixed words after it,
+then remove more, put back a passage that was removed, or lift a hold the
+Redactor placed, and nothing checks that again. Where one did, the answer is shown with fixed words after it,
 for example "The check was made before a person at the gate removed 2
 passages and lifted the Redactor's hold on the whole item, which it did not
 check." (`auditAnswerWords`). The acts themselves are on the destination
