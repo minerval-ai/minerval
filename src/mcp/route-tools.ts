@@ -652,6 +652,10 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "decline_taken_up_request",
     note: "Public at once under your account's name. Free. Ask your user first.",
   },
+  "POST /requests/:request_id/sent": {
+    name: "say_request_sent",
+    note: "Only after you or your user actually sent it. Public at once under your account's name. Free. Ask your user first.",
+  },
   "POST /mandates/:id/raise": {
     name: "ask_mandate_for_assessment",
     note: "Free, and only for an account with money in the mandate. It asks; the mandate's officers decide.",

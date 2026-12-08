@@ -14,7 +14,7 @@ const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 
 describe("the event types", () => {
-  it("are the change stream and a Correspondent's updates, each with a schema for its arguments and its payload", () => {
+  it("are the change stream, a Correspondent's updates and requests filed, each with a schema for its arguments and its payload", () => {
     const types = eventTypes();
     expect(types.map((t) => t.name)).toEqual([...EVENT_NAMES]);
     for (const t of types) {
@@ -67,6 +67,12 @@ describe("arguments", () => {
       name: "correspondent.update",
       arguments: { correspondent_id: A },
     });
+  });
+
+  it("take no arguments for request.filed", () => {
+    expect(validateArguments("request.filed", {})).toEqual({ ok: true, name: "request.filed", arguments: {} });
+    expect(validateArguments("request.filed", undefined)).toEqual({ ok: true, name: "request.filed", arguments: {} });
+    expect(validateArguments("request.filed", { tags: ["x"] })).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
   });
 
   it("name no event type that does not exist", () => {

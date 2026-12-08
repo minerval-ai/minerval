@@ -24,10 +24,17 @@ Defined once, in `src/services/event-types.ts`.
 |---|---|---|---|
 | `graph.change` | One entry of the change stream ([allocation.md](allocation.md), "The change stream") | The stream's own filters: `under`, `tags`, `kinds`, `min_credence_delta`, `material_only` | The stream's entry: ids, kind, sizes, a line of text, `page_url` |
 | `correspondent.update` | A Correspondent published an update | `correspondent_id` | The update's id, title, item count, and where to read it |
+| `request.filed` | A request was filed, whatever it bears on | None | The request's id, what it asks, the nodes and sources it bears on, what it bears on that the graph does not hold, who it is asked of if anyone, its price if set, and `page_url` |
+
+The change stream is keyed by node: a request bearing on nodes is a
+`request_filed` entry of `graph.change` under each of them, and one bearing
+only on a source, or on something the graph does not hold yet, is in no
+entry of it. `request.filed` carries every filing, so a client following
+requests misses none.
 
 An event is ids and a summary, never a whole node or an update's body. The
 reader opens what matters with the reads it already has (`get_claim`,
-`list_correspondent_updates`). That keeps deliveries small and keeps
+`list_correspondent_updates`, `get_request`). That keeps deliveries small and keeps
 anything a reader may not see out of them.
 
 An event is one object wherever it appears, in a poll's answer, over MCP

@@ -218,6 +218,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /requests/:request_id/contribute": from("request", "request_id", "The money is for work on this request."),
   "POST /requests/:request_id/take-up": from("request", "request_id", "A statement on this request's record."),
   "POST /requests/:request_id/take-up/decline": from("request", "request_id", "A statement on this request's record."),
+  "POST /requests/:request_id/sent": from("request", "request_id", "A statement on this request's record."),
 
   // ---- mandates ----
   "POST /grants": { rule: "chosen", why: "A mandate created directly is new." },

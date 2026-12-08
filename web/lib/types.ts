@@ -1215,8 +1215,9 @@ export interface QuestionDetail {
   incomplete?: string | null;
 }
 
-// A request's life (Part VII, Requests). "Addressed" means asked of a
-// particular party; "in progress" that someone has taken it up.
+// A request's life (Part VII, Requests): "in progress" means someone has
+// taken it up. Who it is asked of is not a state (RequestItem.address);
+// "addressed" comes only from a graph older than that, and reads as open.
 export type RequestState =
   | "open" | "addressed" | "in_progress" | "met" | "declined" | "withdrawn" | "moot";
 
@@ -1238,11 +1239,27 @@ export interface RequestWork {
 }
 
 /** Something someone could do that would improve what the graph knows (Part VII, Requests). */
+/** Who a request is asked of (src/services/request-addressee.ts). */
+export interface RequestAddress {
+  name: string;
+  kind: "account" | "organization" | "party" | "outside";
+  on_minerval: boolean;
+  account_id?: string;
+  /** orcid:, ror:, domain: or doi: */
+  identifier?: string;
+  /** Addressed by a domain that an organization here has since verified. */
+  linked_by_domain?: boolean;
+  /** Accounts that said they sent it to a party not on Minerval. */
+  sent: { by: string; account_id: string; channel: string; at: string }[];
+  in_words: string;
+}
+
 /** What each filter of the requests index would leave, under the others (GET /requests?facets=true). */
 export interface RequestFacets {
   states: { state: RequestState; count: number }[];
   tags: { slug: string; name: string; count: number }[];
-  asked: { anyone: number; named: number };
+  /** mine: asked of the reader or an organization they are a member of; null where nobody is signed in. */
+  asked: { anyone: number; named: number; mine?: number | null };
   waiting: number;
 }
 
@@ -1297,6 +1314,11 @@ export interface RequestItem {
     published_page_id: string | null;
     node_id: string | null;
   }[];
+  // Who it is asked of, where it is asked of one party and not by a
+  // published mandate: on Minerval or not, the identifier it was addressed
+  // by, and the accounts that said they sent it to a party that is not here.
+  // Absent on a request open to anyone, and from an older API.
+  address?: RequestAddress;
   // Where the request was addressed to a mandate another graph published
   // here: the mandate, its publisher, and where the request stands with it.
   addressed_to_mandate?: {

@@ -94,6 +94,8 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   // ---- take_up: committing the organization to a request's work ----
   "POST /requests/:request_id/take-up": takeUp,
   "POST /requests/:request_id/take-up/decline": takeUp,
+  // Saying the organization sent a request to a party outside Minerval is a statement in its name.
+  "POST /requests/:request_id/sent": speak,
 
   // ---- publish, read_feed, report_usage: a deployment's own work ----
   // A deployment the network does not join sends its packages as files: a

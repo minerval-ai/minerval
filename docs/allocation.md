@@ -2018,8 +2018,9 @@ verdict kinds (`first_assessment`, `status_moved`, `credence_moved`,
 `reassessed`), so a reader of verdicts sees what it always did. Asked with
 `kinds`, it also serves what moves on the ledger and around nodes:
 `work_commissioned`, `run_finished`, `message_arrived`, `message_answered`,
-`contribution_accepted`, `ruling`, `petition_decided` and `request_filed`,
-and `state_changed`, a node archived, restored, merged or deprecated, read
+`contribution_accepted`, `ruling`, `petition_decided` and `request_filed`
+(an entry under each node the request bears on, its summary starting with
+the request's id), and `state_changed`, a node archived, restored, merged or deprecated, read
 from `claim_state_changes` with who did it, why and the successors (#962).
 A lookout's graph feed reads the stream for its territory; a correspondent
 reads it for its readers. The stream is computed from the tables at read
@@ -2034,8 +2035,13 @@ of, recorded by the code that makes the change, with the refs it touches:
 running), `petition_decided`, `escalated` (an officer sent something to
 the Grantmaker, or a hold the Grantmaker placed came back), `inbox_item`
 (something raised to a mandate's inbox), `assessed`, `source_event` (a
-source retracted, corrected or superseded), `message_answered` and
-`mandate_changed` (its operating policy, pace, reserve or terms).
+source retracted, corrected or superseded), `message_answered`,
+`mandate_changed` (its operating policy, pace, reserve or terms) and
+`request_filed` (a request, with every node and source it bears on). An
+event that touches more than one node or source lists them in `refs.nodes`
+and `refs.sources`, and a filter by node, by what is beneath or over a
+node, by tag or by source matches any of them, so a mandate or a lookout
+that follows part of the graph hears of every request filed on it.
 Recording never fails the change it describes.
 
 **A subscription** (`subscriptions`, src/services/subscription-service.ts)
