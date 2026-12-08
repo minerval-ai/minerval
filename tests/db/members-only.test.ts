@@ -294,7 +294,7 @@ describe("the first administrator", () => {
 
     const mine = (await as(admin, { url: "/permissions/mine" })).json();
     expect(mine.member).toBe(true);
-    expect(mine.permissions).toEqual(["direct", "consent", "fund", "read", "read_sources", "administer", "clear_providers", "support"]);
+    expect(mine.permissions).toEqual(["direct", "consent", "fund", "read", "read_sources", "administer", "clear_providers", "support", "operate"]);
   });
 
   it("is established once: signing in again grants nothing more", async () => {
@@ -966,7 +966,7 @@ describe("an MCP caller and the Assistant", () => {
     const wider = await openAccountTools(app, assistantAuth({ id: reader.id, externalId: reader.externalId }), "t2");
     expect(wider.definitions.map((d) => d.name)).toEqual(expect.arrayContaining(["fund_mandate", "start_grant_conversation", "submit_source"]));
     // Releasing is granted for one party, and this person holds it for none.
-    expect(wider.withheld!.every((w) => ["administer", "consent", "support"].includes(w.permission))).toBe(true);
+    expect(wider.withheld!.every((w) => ["administer", "consent", "support", "operate"].includes(w.permission))).toBe(true);
     await wider.close();
 
     const everything = await openAccountTools(app, assistantAuth({ id: admin.id, externalId: admin.externalId }), "t3");
