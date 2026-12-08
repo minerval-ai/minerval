@@ -78,6 +78,37 @@ describe("a mandate's completed work", () => {
     expect(second.items.map((i) => i.claim_id)).toEqual([claim]);
   });
 
+  it("sets the node's judgment in force now beside the verdict the mandate's pass recorded", async () => {
+    const { jobId, ref } = await mandate();
+    const moved = await seedClaim("work claim a later pass moved");
+    const kept = await seedClaim("work claim still as judged");
+    // The mandate judged both; another payer has since judged the first again.
+    await rawQuery(
+      `INSERT INTO assessments (claim_id, status, confidence, reasoning_trace, funded_by_job_id, assessed_at, is_current)
+       VALUES ($1, 'supported', 0.55, 't', $3, now() - interval '2 days', false),
+              ($2, 'supported', 0.7, 't', $3, now() - interval '2 days', true)`,
+      [moved, kept, jobId]
+    );
+    await rawQuery(
+      `INSERT INTO assessments (claim_id, status, confidence, reasoning_trace, assessed_at, is_current)
+       VALUES ($1, 'doubtful', 0.72, 't', now(), true)`,
+      [moved]
+    );
+
+    const page = await listMandateWork(ref, { kind: "assessments" });
+    expect(page.total).toBe(2);
+    expect(page.items.find((i) => i.claim_id === moved)).toMatchObject({
+      verdict: "supported",
+      passes: 1,
+      current_verdict: "doubtful",
+    });
+    expect(page.items.find((i) => i.claim_id === moved)!.current_assessed_at).toBeTruthy();
+    expect(page.items.find((i) => i.claim_id === kept)).toMatchObject({
+      verdict: "supported",
+      current_verdict: "supported",
+    });
+  });
+
   it("lists research, proposals and findings, each with its whole count", async () => {
     const { funder, grantId, jobId, ref } = await mandate();
     const node = await seedClaim("work node");

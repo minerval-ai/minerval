@@ -12,6 +12,8 @@
  *
  * Everything here is a read of records other services write. Nothing is
  * computed about a judgment: a verdict is shown as its pass recorded it.
+ * Beside it goes the node's judgment in force now, so that a verdict a later
+ * pass has replaced is not read as the graph's current one.
  */
 import { rawQuery } from "../db/client.js";
 import { microUsdToOwls } from "./owl.js";
@@ -155,11 +157,19 @@ export async function listMandateWork(m: MandateRef, q: MandateWorkQuery): Promi
         passes: string;
         text: string;
         importance: number | null;
+        current_verdict: string | null;
+        current_assessed_at: Date | null;
       }>(
+        // The node's judgment in force now, which another payer's pass may
+        // have written since. A quantity has no verdict word to set beside it.
         `${latest}
          SELECT l.claim_id, l.kind, l.verdict, l.confidence, l.assessed_at, l.passes,
-                c.text, ${importanceSql("c")} AS importance
+                c.text, ${importanceSql("c")} AS importance,
+                COALESCE(ca.status, cq.standing) AS current_verdict,
+                COALESCE(ca.assessed_at, cq.assessed_at) AS current_assessed_at
            FROM latest l JOIN claims c ON c.id = l.claim_id
+           LEFT JOIN assessments_in_force ca ON l.kind = 'claim' AND ca.claim_id = l.claim_id
+           LEFT JOIN question_assessments_in_force cq ON l.kind = 'question' AND cq.claim_id = l.claim_id
           WHERE ($2::text IS NULL OR l.kind = $2)
           ORDER BY ${order}
           LIMIT $3 OFFSET $4`,
@@ -182,6 +192,8 @@ export async function listMandateWork(m: MandateRef, q: MandateWorkQuery): Promi
         importance: r.importance == null ? null : Number(r.importance),
         assessed_at: iso(r.assessed_at),
         passes: Number(r.passes),
+        current_verdict: r.current_verdict,
+        current_assessed_at: iso(r.current_assessed_at),
       })),
     };
   }
