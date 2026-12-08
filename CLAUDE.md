@@ -1,5 +1,7 @@
 # Working notes for Claude
 
+The constitution (`admin_constitution.md`) is the best source for understanding how Minerval works and what it is about. It is often appropriate to read it, preferably in whole, before design work, and especially before writing a prompt.
+
 Jackson often takes a few days to get to a PR review, so after opening a PR a check-in or two is plenty. Hourly re-checks over several days are not needed.
 
 Comments and docs in the code describe what was built; they're good evidence of how it works and weaker evidence of what was intended. Most design choices are deliberate, but when something looks wrong from a user's point of view (an admin setting up a deployment, a member using a page), say so plainly and ask, rather than explaining it away.
