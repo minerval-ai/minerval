@@ -1,7 +1,7 @@
 /**
  * The tools and the briefing section of a Correspondent whose outlet is
  * Common Notes (docs/common-notes.md): it reads the passages the graph
- * recorded in Common Notes posts, proposes corrections, and reads what
+ * recorded in Common Notes posts, proposes notes, and reads what
  * became of its notes. Proposing holds a note for the mandate's manager;
  * nothing here reaches Common Notes.
  */
@@ -56,7 +56,7 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
       description:
         "The passages the graph recorded in posts it read from Common Notes, newest posts first: for each, the post, " +
         "the passage as recorded, its stance toward a claim or quantity (affirms, denies, states...), the graph's " +
-        "judgment of that node with its page_url, whether the rule for a correction is met (`correction`), and any " +
+        "judgment of that node with its page_url, and any " +
         "note already proposed on it. `days` (1-14, default 3) is how far back posts were first listed; `post_id` " +
         "narrows to one post.",
       input_schema: {
@@ -71,13 +71,13 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
     {
       name: "propose_common_note",
       description:
-        "Propose a correction for a passage listed by common_notes_passages. It is held for the mandate's manager, " +
+        "Propose a note on a passage listed by common_notes_passages. It is held for the mandate's manager, " +
         "who posts it to Common Notes or holds it back; nothing is posted until then. `instance_id` is the passage's " +
         `instance. \`passage\` is the exact text of the post the note sits beside, at least ${COMMON_NOTES_LIMITS.passageMinChars} ` +
         "characters, copied from the post as recorded. `note` is what readers see (40 to " +
         `${COMMON_NOTES_LIMITS.noteMaxChars} characters). The claim's page is added as the first source; \`sources\` adds up to ` +
         `${COMMON_NOTES_LIMITS.sourcesMax - 1} more, each {url, quote, explanation}, where they are the evidence the graph's ` +
-        "assessment rests on. Refused where the rule for a correction is not met, or a note is already proposed on the passage.",
+        "assessment rests on. Refused where a note is already held or posted on the passage.",
       input_schema: {
         type: "object",
         properties: {

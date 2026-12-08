@@ -86,7 +86,7 @@ const SHARED_PROPERTIES = {
     description:
       "Where else it writes besides its feed. 'common_notes': it reads the posts a Common Notes lookout " +
       "feed brings in (add the feed https://commonnotes.net to the mandate's lookout) and proposes " +
-      "corrections where the graph finds a passage wrong; each is held for the mandate's manager to " +
+      "notes where what the graph holds would change how a reader takes a passage; each is held for the mandate's manager to " +
       "post or hold back. Only on the public graph, where Common Notes is configured. Default none.",
   },
 } as const;

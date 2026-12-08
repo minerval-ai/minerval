@@ -16,6 +16,11 @@
  * that here. Each passage is served with the node's current state, read now,
  * and the stance the instance records, and the extension says only that.
  *
+ * Where the page is a post Minerval wrote a note on for Common Notes
+ * (docs/common-notes.md), the notes that went up are served with it: only
+ * posted notes, which are already public there, never one held for the
+ * mandate's manager or held back.
+ *
  * Everything served is already public on the source's page. Lookups go
  * through the same private prefix bucket as shared analyses
  * (services/shared-analysis-service.ts): the extension sends a short prefix
@@ -27,6 +32,7 @@ import { readerKey } from "../db/clearance.js";
 import { PAGE_HASH_PREFIX_CHARS } from "./page-url.js";
 import { AnalysisCache, loadMatchedClaim, severalOnAnnotation, type MatchedClaim } from "./extension-service.js";
 import type { NodeKind } from "../schemas/kinds.js";
+import { staleness, type NoteJudgment } from "./common-notes-service.js";
 
 const PREFIX_RE = new RegExp(`^[0-9a-f]{${PAGE_HASH_PREFIX_CHARS}}$`);
 const HASH_RE = /^[0-9a-f]{64}$/;
@@ -56,8 +62,9 @@ export async function listRecordedHashes(prefix: string): Promise<string[]> {
     `SELECT DISTINCT s.page_url_hash
        FROM sources s
       WHERE s.page_url_hash >= $1 AND s.page_url_hash < $2
-        AND EXISTS (SELECT 1 FROM claim_instances ci
-                     WHERE ci.source_id = s.id AND ${LIVE_INSTANCE_SQL})
+        AND (EXISTS (SELECT 1 FROM claim_instances ci
+                      WHERE ci.source_id = s.id AND ${LIVE_INSTANCE_SQL})
+             OR EXISTS (SELECT 1 FROM common_notes n WHERE n.post_url = s.url AND n.status = 'posted'))
       ORDER BY s.page_url_hash
       LIMIT ${MAX_BUCKET}`,
     // 'g' sorts after every hex digit, so this closes the prefix range.
@@ -100,12 +107,33 @@ export interface RecordedPassage {
   };
 }
 
+/**
+ * A note Minerval posted to Common Notes on a passage of this page, as
+ * Common Notes' readers see it beside the passage, with the node's state
+ * read now. `stale` says the graph's judgment of the node has moved since
+ * the note was written, and `judgment_then` what it was.
+ */
+export interface RecordedNote {
+  id: string;
+  /** The page's words the note sits beside: what the extension anchors. */
+  passage: string;
+  note: string;
+  sources: Array<{ url: string; quote?: string; explanation?: string }>;
+  posted_at: string;
+  stale: boolean;
+  judgment_then: { status: string | null; credence: number | null };
+  votes: { helpful: number; somewhat_helpful: number; not_helpful: number };
+  claim: RecordedPassage["claim"];
+}
+
 export interface RecordedPage {
   /** The rows the graph holds for this page (more than one when their URLs normalize alike). */
   sources: Array<{ id: string; title: string; url: string; retrieved_at: string }>;
   passages: RecordedPassage[];
   /** Passages the graph holds from the page, before the cap. */
   total: number;
+  /** Notes Minerval posted to Common Notes on this page, oldest first. */
+  notes: RecordedNote[];
 }
 
 function sourcePageUrl(sourceId: string): string {
@@ -157,9 +185,32 @@ export async function getRecordedPage(urlHash: string): Promise<RecordedPage | n
       LIMIT ${MAX_RECORDED_PASSAGES}`,
     [urlHash]
   );
-  if (rows.length === 0) return null;
+  const noteRows = await rawQuery<{
+    id: string;
+    passage: string;
+    note: string;
+    sources: RecordedNote["sources"];
+    posted_at: Date | null;
+    claim_id: string;
+    judgment: NoteJudgment;
+    helpful: number;
+    somewhat_helpful: number;
+    not_helpful: number;
+    source_id: string;
+    source_title: string;
+    retrieved_at: Date;
+  }>(
+    `SELECT DISTINCT ON (n.id) s.id AS source_id, s.title AS source_title, s.retrieved_at, n.id, n.passage, n.note, n.sources, n.posted_at, n.claim_id, n.judgment,
+            n.helpful, n.somewhat_helpful, n.not_helpful
+       FROM common_notes n
+       JOIN sources s ON s.url = n.post_url
+      WHERE s.page_url_hash = $1 AND n.status = 'posted'
+      ORDER BY n.id`,
+    [urlHash]
+  );
+  if (rows.length === 0 && noteRows.length === 0) return null;
 
-  const ids = [...new Set(rows.map((r) => r.claim_id))];
+  const ids = [...new Set([...rows.map((r) => r.claim_id), ...noteRows.map((n) => n.claim_id)])];
   const nodes = new Map<string, MatchedClaim | null>();
   let next = 0;
   await Promise.all(
@@ -170,6 +221,18 @@ export async function getRecordedPage(urlHash: string): Promise<RecordedPage | n
       }
     })
   );
+
+  const nodeOn = (node: MatchedClaim): RecordedPassage["claim"] => ({
+    id: node.claimId,
+    kind: node.kind,
+    canonical_form: node.canonicalForm,
+    status: nodeStatus(node),
+    status_confidence: node.statusConfidence,
+    summary: node.summary,
+    subclaim_count: node.subclaimCount,
+    url: node.claimUrl,
+    ...(node.judgmentsInForce ? severalOnAnnotation(node.judgmentsInForce) : {}),
+  });
 
   const sources = new Map<string, RecordedPage["sources"][number]>();
   const passages: RecordedPassage[] = [];
@@ -193,25 +256,42 @@ export async function getRecordedPage(urlHash: string): Promise<RecordedPage | n
       stance: r.stance,
       instance_id: r.id,
       source_id: r.source_id,
-      claim: {
-        id: node.claimId,
-        kind: node.kind,
-        canonical_form: node.canonicalForm,
-        status: nodeStatus(node),
-        status_confidence: node.statusConfidence,
-        summary: node.summary,
-        subclaim_count: node.subclaimCount,
-        url: node.claimUrl,
-        ...(node.judgmentsInForce ? severalOnAnnotation(node.judgmentsInForce) : {}),
-      },
+      claim: nodeOn(node),
     });
   }
-  if (passages.length === 0) return null;
+
+  const stale = await staleness(noteRows.map((n) => ({ id: n.id, claim_id: n.claim_id, judgment: n.judgment })));
+  const notes: RecordedNote[] = [];
+  for (const n of noteRows.sort((a, b) => +(a.posted_at ?? 0) - +(b.posted_at ?? 0))) {
+    const node = nodes.get(n.claim_id);
+    if (!node) continue;
+    if (!sources.has(n.source_id)) {
+      sources.set(n.source_id, {
+        id: n.source_id,
+        title: n.source_title,
+        url: sourcePageUrl(n.source_id),
+        retrieved_at: new Date(n.retrieved_at).toISOString(),
+      });
+    }
+    notes.push({
+      id: n.id,
+      passage: n.passage,
+      note: n.note,
+      sources: n.sources,
+      posted_at: new Date(n.posted_at ?? Date.now()).toISOString(),
+      stale: (stale.get(n.id) ?? null) !== null,
+      judgment_then: { status: n.judgment.status, credence: n.judgment.credence },
+      votes: { helpful: n.helpful, somewhat_helpful: n.somewhat_helpful, not_helpful: n.not_helpful },
+      claim: nodeOn(node),
+    });
+  }
+  if (passages.length === 0 && notes.length === 0) return null;
 
   const page: RecordedPage = {
     sources: [...sources.values()],
     passages,
-    total: Number(rows[0]!.total),
+    total: rows.length > 0 ? Number(rows[0]!.total) : 0,
+    notes,
   };
   recent.set(slot, page);
   return page;

@@ -15,10 +15,9 @@
  *   Proposing. A Correspondent whose outlet is 'common_notes' reads the
  *   instances the graph recorded on those posts with the graph's judgment
  *   of each (passagesOnPosts), and proposes a note on one
- *   (proposeCommonNote). A note is a correction: it is offered only where
- *   the passage asserts what the graph finds contradicted, denies what it
- *   finds verified, or states a figure for a quantity the graph estimates.
- *   The proposal is held.
+ *   (proposeCommonNote). Which passages call for a note is the
+ *   correspondent's judgment under its prompt (prompts/common-notes.ts),
+ *   and the manager's when deciding. The proposal is held.
  *
  *   Deciding. The mandate's manager lets a held note through or holds it
  *   back (decideCommonNote). Letting it through reserves the post at Common
@@ -191,41 +190,8 @@ export interface PostPassage {
   claim_text: string;
   page_url: string;
   judgment: NoteJudgment;
-  /** Whether the rule for a note is met, and if not why not. */
-  correction: { ok: true; reads: string } | { ok: false; why: string };
   /** A note already proposed for this instance, and what became of it. */
   proposed: { id: string; status: string } | null;
-}
-
-/**
- * Whether a passage standing toward a node this way, with this judgment, is
- * one a note may correct. A backstop on what the correspondent proposes,
- * not its judgment: whether a note is worth writing stays the
- * correspondent's.
- */
-export function correctionRule(
-  stance: string,
-  j: NoteJudgment
-): { ok: true; reads: string } | { ok: false; why: string } {
-  if (j.kind === "quantity") {
-    if (stance !== "states") return { ok: false, why: "The passage does not state a value for this quantity." };
-    if (!j.estimate) return { ok: false, why: "The graph has no estimate of this quantity yet." };
-    return { ok: true, reads: "The passage states a figure for a quantity the graph estimates. A note is due only if the figure lies well outside the estimate." };
-  }
-  if (j.kind !== "claim") return { ok: false, why: `Notes report claims and quantities; this node is a ${j.kind}.` };
-  if (!j.status) return { ok: false, why: "The graph has not assessed this claim." };
-  if (stance === "affirms" && j.status === "contradicted") {
-    return { ok: true, reads: "The passage asserts a claim the graph finds contradicted." };
-  }
-  if (stance === "denies" && j.status === "verified") {
-    return { ok: true, reads: "The passage denies a claim the graph finds verified." };
-  }
-  return {
-    ok: false,
-    why:
-      `The passage ${stance === "denies" ? "denies" : stance === "affirms" ? "asserts" : `${stance}`} a claim the graph finds ${j.status}. ` +
-      "A note is a correction: it is offered where a passage asserts what the graph finds contradicted or denies what it finds verified.",
-  };
 }
 
 /**
@@ -292,7 +258,6 @@ export async function passagesOnPosts(opts: { days?: number; postId?: string; li
       claim_text: card.text,
       page_url: card.page_url,
       judgment,
-      correction: correctionRule(r.stance, judgment),
       proposed: proposedBy.get(r.instance_id) ?? null,
     });
   }
@@ -323,9 +288,8 @@ export type ProposeResult =
   | { ok: false; code: string; problem: string };
 
 /**
- * Propose a note on a passage the graph recorded. Checked against the
- * correction rule and against Common Notes' own rules, then held for the
- * mandate's manager. The node's page is always the first source.
+ * Propose a note on a passage the graph recorded. Checked against Common
+ * Notes' own rules, then held for the mandate's manager. The node's page is always the first source.
  */
 export async function proposeCommonNote(input: {
   correspondentId: string;
@@ -386,8 +350,6 @@ export async function proposeCommonNote(input: {
     estimate: card.estimate,
     assessed_at: card.assessed_at,
   };
-  const rule = correctionRule(row.stance, judgment);
-  if (!rule.ok) return { ok: false, code: "NOT_A_CORRECTION", problem: rule.why };
   const extra = (input.sources ?? []).slice(0, COMMON_NOTES_LIMITS.sourcesMax - 1);
   for (const s of extra) {
     if (!/^https?:\/\/\S+$/i.test(s.url ?? "")) return { ok: false, code: "SOURCES", problem: `A source needs a web address: ${s.url}` };

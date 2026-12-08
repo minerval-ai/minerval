@@ -1,13 +1,12 @@
 /**
  * Common Notes (docs/common-notes.md), the parts that need no database:
  * the notewriter client's requests and errors, which addresses name Common
- * Notes, when Common Notes is used at all, and the rule for a correction.
+ * Notes, when Common Notes is used at all, and what a note quotes.
  */
 import { describe, it, expect } from "vitest";
 import { commonNotesClient, CommonNotesError } from "../../../src/services/common-notes-client.js";
 import {
   commonNotesUnavailable,
-  correctionRule,
   foldText,
   graphSourceExplanation,
   isCommonNotesAddress,
@@ -64,34 +63,6 @@ describe("where Common Notes is used", () => {
     expect(isCommonNotesAddress("https://cn.example/rest/v1/rpc/notewriter_api_posts", c)).toBe(true);
     expect(isCommonNotesAddress("https://notcommonnotes.net", c)).toBe(false);
     expect(isCommonNotesAddress("https://example.substack.com/feed", c)).toBe(false);
-  });
-});
-
-describe("the rule for a correction", () => {
-  const claim = (status: string | null): NoteJudgment => ({ kind: "claim", status, credence: null, estimate: null, assessed_at: null });
-
-  it("is met where a passage asserts what the graph finds contradicted or denies what it finds verified", () => {
-    expect(correctionRule("affirms", claim("contradicted")).ok).toBe(true);
-    expect(correctionRule("denies", claim("verified")).ok).toBe(true);
-  });
-
-  it("is not met for any other status, or a claim not assessed", () => {
-    for (const status of ["supported", "doubtful", "inconclusive", "unknown", "verified"]) {
-      expect(correctionRule("affirms", claim(status)).ok, status).toBe(false);
-    }
-    expect(correctionRule("denies", claim("contradicted")).ok).toBe(false);
-    expect(correctionRule("affirms", claim(null))).toMatchObject({ ok: false, why: expect.stringMatching(/not assessed/) });
-  });
-
-  it("takes a quantity only where the passage states a figure and the graph has an estimate", () => {
-    const q = (estimate: Record<string, unknown> | null): NoteJudgment => ({ kind: "quantity", status: null, credence: null, estimate, assessed_at: null });
-    expect(correctionRule("states", q({ median: 3 })).ok).toBe(true);
-    expect(correctionRule("states", q(null)).ok).toBe(false);
-    expect(correctionRule("affirms", q({ median: 3 })).ok).toBe(false);
-  });
-
-  it("refuses kinds that are neither claims nor quantities", () => {
-    expect(correctionRule("affirms", { kind: "question", status: null, credence: null, estimate: null, assessed_at: null }).ok).toBe(false);
   });
 });
 

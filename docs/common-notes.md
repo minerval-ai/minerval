@@ -5,8 +5,8 @@ passages of posts (articles on Substack, LessWrong and elsewhere, and
 videos), and its readers vote on whether each note helped. Anyone it
 admits as a *notewriter* can read the posts it lists and write notes on
 them through its notewriter API. Minerval is one: its Correspondents write
-corrections there, where the graph finds a passage wrong, and every note is
-let through by a person first.
+notes there from what the graph holds, and every note is let through by a
+person first.
 
 This page describes what is built. The design discussion is in issue #1273.
 
@@ -79,7 +79,7 @@ run:
 - three tools (`src/llm/tools/common-notes-tools.ts`):
   - `common_notes_passages`: the passages the graph recorded in the posts
     the feed brought in, each with the graph's judgment of its node, the
-    node's page, and whether the rule for a correction is met;
+    node's page;
   - `propose_common_note`: proposes a note, which is held;
   - `list_my_common_notes`: its notes and what became of them.
 
@@ -87,12 +87,16 @@ Its feed updates, plan and workspace work as for any correspondent.
 
 ### What a note may be
 
-A note is a correction. `proposeCommonNote` holds a note only where:
+A note tells a reader of the passage something definite the graph holds
+that changes how the passage reads: that it is wrong, context it leaves
+out, or evidence against it. Whether a passage calls for one is the
+correspondent's judgment, from the graph's assessment of the claim and
+the passage in its post, and then the manager's when deciding. The
+outlet's prompt is `src/llm/prompts/common-notes.ts`.
 
-- the passage asserts a claim the graph finds `contradicted`, or denies
-  one it finds `verified`; or states a figure for a quantity the graph has
-  an estimate of (whether the figure is well outside the estimate is the
-  correspondent's judgment, and the manager's);
+`proposeCommonNote` checks Common Notes' own rules, and holds a note only
+where:
+
 - the passage is at least 20 characters, is in the post's text (compared
   with case and runs of space folded, as Common Notes compares), and is
   the words the instance records or contains them;
@@ -142,6 +146,19 @@ rows (`helpful`, `somewhat_helpful`, `not_helpful`). They are kept on the
 correspondent's record and shown to it, as a measure of whether its notes
 are clear and useful. They are not evidence about any claim, and nothing in
 the graph reads them as such.
+
+### In the browser extension
+
+A reader with Minerval's browser extension sees Minerval's posted notes on
+the post itself: the passage is underlined, and hovering or clicking shows
+the note, its sources, readers' votes and the claim as the graph holds it
+now, marked where the note is stale. The notes come with the page's lookup
+of what the graph recorded from it (`GET /extension/recorded/:url_hash`,
+`notes`, in `src/services/recorded-page-service.ts`), so a page with a
+posted note is in the lookup's bucket even where no passage is recorded
+from it. Only posted notes are served. The extension's setting **Show the
+notes Minerval posted to Common Notes** turns them off (extension/README.md,
+"Notes on Common Notes").
 
 ## Routes and tools
 

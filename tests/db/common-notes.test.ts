@@ -3,8 +3,8 @@
  * faked: a lookout feed of kind common_notes records the posts it lists and
  * keeps their text as each item's body, skipping videos; a correspondent
  * whose outlet is Common Notes sees the passages the graph recorded in those
- * posts with the graph's judgment; a note is held unless the rule for a
- * correction is met and the passage is the post's own text; only the
+ * posts with the graph's judgment; a note is held only where the passage
+ * is the post's own text; only the
  * mandate's manager's decision sends anything to Common Notes; a held note
  * the graph's judgment has moved under is stale; readers' votes land on the
  * posted note's row.
@@ -91,6 +91,8 @@ import {
   staleness,
 } from "../../src/services/common-notes-service.js";
 import { createCorrespondent } from "../../src/services/correspondent-service.js";
+import { getOrCreateSource, pageHashOf } from "../../src/services/source-service.js";
+import { getRecordedPage, resetRecordedPages } from "../../src/services/recorded-page-service.js";
 
 const BODY =
   "The town council met on Tuesday. Coffee consumption causes stomach cancer in most adults, the speaker said. " +
@@ -118,16 +120,13 @@ async function setUp() {
 
 /** The ingest's part, done by hand: the post as a source, a passage on a claim, and an assessment. */
 async function recordPassage(url: string, status: string, stance = "affirms") {
-  const [s] = await rawQuery<{ id: string }>(
-    `INSERT INTO sources (url, title, source_type) VALUES ($1, 'Council notes', 'blog_post') RETURNING id`,
-    [url]
-  );
+  const s = await getOrCreateSource({ url, title: "Council notes" });
   const [c] = await rawQuery<{ id: string }>(`INSERT INTO claims (text) VALUES ($1) RETURNING id`, [
     `Drinking coffee causes stomach cancer in most adults (${randomUUID().slice(0, 6)})`,
   ]);
   const [i] = await rawQuery<{ id: string }>(
     `INSERT INTO claim_instances (claim_id, source_id, verbatim_text, stance) VALUES ($1, $2, $3, $4) RETURNING id`,
-    [c!.id, s!.id, PASSAGE, stance]
+    [c!.id, s.id, PASSAGE, stance]
   );
   await rawQuery(
     `INSERT INTO assessments (claim_id, status, confidence, reasoning_trace) VALUES ($1, $2, 0.9, 'dbtest')`,
@@ -200,7 +199,7 @@ describe("proposing and deciding a note", () => {
     const t = await withPost("contradicted");
     const passages = await passagesOnPosts({ postId: t.postId });
     expect(passages).toHaveLength(1);
-    expect(passages[0]).toMatchObject({ instance_id: t.instanceId, stance: "affirms", correction: { ok: true } });
+    expect(passages[0]).toMatchObject({ instance_id: t.instanceId, stance: "affirms" });
     expect(passages[0]!.judgment.status).toBe("contradicted");
 
     const res = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
@@ -211,12 +210,6 @@ describe("proposing and deciding a note", () => {
 
     const again = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
     expect(again).toMatchObject({ ok: false, code: "ALREADY_PROPOSED" });
-  });
-
-  it("refuses a note where the graph does not find the passage wrong", async () => {
-    const t = await withPost("supported");
-    const res = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
-    expect(res).toMatchObject({ ok: false, code: "NOT_A_CORRECTION" });
   });
 
   it("refuses a passage that is not the post's own text", async () => {
@@ -235,6 +228,10 @@ describe("proposing and deciding a note", () => {
     const res = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
     const id = (res as { id: string }).id;
 
+    // A held note is never shown to a reader of the post.
+    resetRecordedPages();
+    expect((await getRecordedPage(pageHashOf(t.url)))?.notes ?? []).toEqual([]);
+
     cn.reserveBusy = true;
     const busy = await decideCommonNote({ id, accountId: t.funder, decision: "post" });
     expect(busy).toMatchObject({ ok: false, code: "BUSY" });
@@ -249,6 +246,12 @@ describe("proposing and deciding a note", () => {
     expect(cn.calls).toEqual(expect.arrayContaining([`reserve:${t.postId}`, `add:r-${t.postId}`, `finish:r-${t.postId}`]));
     expect(cn.added[0]!.note).toMatchObject({ passage: PASSAGE, note: NOTE });
 
+    // Posted, it is served to the extension beside its passage.
+    resetRecordedPages();
+    const page = await getRecordedPage(pageHashOf(t.url));
+    expect(page?.notes).toHaveLength(1);
+    expect(page!.notes[0]).toMatchObject({ id, passage: PASSAGE, note: NOTE, stale: false, claim: { id: t.claimId, status: "contradicted" } });
+
     cn.votes = [{ note: row.external_note_id!, helpful: 3, somewhat_helpful: 1, not_helpful: 0 }];
     expect(await readCommonNotesVotes()).toBe(1);
     expect(await getCommonNote(id)).toMatchObject({ helpful: 3, somewhat_helpful: 1, not_helpful: 0 });
@@ -261,6 +264,12 @@ describe("proposing and deciding a note", () => {
     );
     const stale = await staleness([row]);
     expect(stale.get(id)?.status).toBe("doubtful");
+    resetRecordedPages();
+    expect((await getRecordedPage(pageHashOf(t.url)))!.notes[0]).toMatchObject({
+      stale: true,
+      judgment_then: { status: "contradicted" },
+      claim: { status: "doubtful" },
+    });
   });
 
   it("holds a note back only with a reason, and sends nothing", async () => {

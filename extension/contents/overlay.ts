@@ -101,6 +101,8 @@ const state: {
    */
   recorded: PageAnnotation[];
   recordedSources: Array<{ title: string; url: string }>;
+  /** Notes Minerval posted to Common Notes on this page (verdict "note"). */
+  notes: PageAnnotation[];
 } = {
   settings: null,
   analysis: null,
@@ -113,6 +115,7 @@ const state: {
   shareOptOut: false,
   recorded: [],
   recordedSources: [],
+  notes: [],
 };
 
 function sendToBackground<T>(message: BackgroundRequest): Promise<Result<T>> {
@@ -135,6 +138,11 @@ const STYLE = `
    judgment of the page was made, so it takes no verdict's color. */
 .ep-box.ep-recorded { border-bottom: 1px solid rgba(62, 98, 138, 0.55); }
 .ep-box.ep-recorded:hover { background: rgba(62, 98, 138, 0.07); }
+/* A note Minerval posted to Common Notes on this passage. */
+.ep-box.ep-note { background: rgba(194, 65, 12, 0.08); border-bottom: 2px solid #c2410c; }
+.ep-card .ep-status b.ep-s-note { color: #c2410c; }
+.ep-card .ep-note-text, .ep-panel .ep-note-text { margin-bottom: 6px; }
+.ep-stale { margin: 6px 0; padding: 6px 8px; background: #f4ecd7; color: #5c470f; border-radius: 3px; font-size: 12px; }
 .ep-card {
   /* Explicit width: the card lives in a zero-width overlay container, so
      shrink-to-fit (max-width alone) would collapse it to min-content. */
@@ -232,6 +240,8 @@ function verdictLabel(v: Verdict): string {
       return "Not in the claim graph yet";
     case "recorded":
       return "Recorded by the claim graph";
+    case "note":
+      return "Minerval's note on Common Notes";
     default:
       return "";
   }
@@ -306,6 +316,28 @@ function toRecordedAnnotations(page: RecordedPage): PageAnnotation[] {
   }));
 }
 
+function toNoteAnnotations(page: RecordedPage): PageAnnotation[] {
+  const sourceUrl = page.sources[0]?.url;
+  return (page.notes ?? []).map((n) => ({
+    verbatim_text: n.passage,
+    context: null,
+    source_location: null,
+    verdict: "note" as const,
+    why: n.note,
+    confidence: n.claim.status_confidence,
+    stance: "affirms",
+    claim: n.claim,
+    source_url: sourceUrl,
+    note: n,
+  }));
+}
+
+/** What a stale note says the graph held, and what it holds now. */
+function staleLine(n: NonNullable<PageAnnotation["note"]>): string {
+  const then = n.judgment_then.status ?? "unassessed";
+  return `The graph's judgment has changed since this note was written: it found the claim ${then} then, and finds it ${n.claim.status} now.`;
+}
+
 function squash(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
 }
@@ -316,7 +348,8 @@ function squash(text: string): string {
  * out: the analysis judged the page's wording there, which says more.
  */
 function recordedToShow(): PageAnnotation[] {
-  const analyzed = (state.analysis?.annotations ?? [])
+  // A note on the same passage says more again: it is what Common Notes' readers see.
+  const analyzed = [...(state.analysis?.annotations ?? []), ...notesToShow()]
     .filter((a) => a.claim)
     .map((a) => ({ id: a.claim!.id, text: squash(a.verbatim_text) }));
   if (analyzed.length === 0) return state.recorded;
@@ -326,6 +359,11 @@ function recordedToShow(): PageAnnotation[] {
       (a) => a.id === r.claim!.id && (a.text.includes(text) || text.includes(a.text))
     );
   });
+}
+
+/** Notes are shown whatever an analysis found: they are what Common Notes' readers see here. */
+function notesToShow(): PageAnnotation[] {
+  return state.notes;
 }
 
 function esc(s: string): string {
@@ -344,7 +382,15 @@ function showCard(box: HTMLElement, a: PageAnnotation): void {
     card.addEventListener("mouseleave", scheduleHideCard);
     ensureContainer().appendChild(card);
   }
-  if (a.verdict === "recorded" && a.claim) {
+  if (a.verdict === "note" && a.note && a.claim) {
+    const standing = standingOf(a.claim);
+    card.innerHTML = `
+      <div class="ep-status"><b class="ep-s-note">${esc(verdictLabel(a.verdict))}</b>
+        · graph status: <b class="ep-s-${esc(standing.cls)}">${esc(standing.label)}</b></div>
+      <div class="ep-note-text">${esc(clip(a.note.note, 420))}</div>
+      ${a.note.stale ? `<div class="ep-stale">${esc(staleLine(a.note))}</div>` : ""}
+      <div class="ep-hint">Written from the graph's assessment · click for the claim and sources</div>`;
+  } else if (a.verdict === "recorded" && a.claim) {
     const standing = standingOf(a.claim);
     const isClaim = !a.claim.kind || a.claim.kind === "claim";
     card.innerHTML = `
@@ -406,7 +452,39 @@ async function openPanel(a: PageAnnotation): Promise<void> {
 
   const status = a.claim?.status ?? "unknown";
   const standing = a.claim ? standingOf(a.claim) : null;
-  panel.innerHTML = a.verdict === "recorded" && a.claim && standing
+  panel.innerHTML = a.verdict === "note" && a.note && a.claim && standing
+    ? `
+    <button class="ep-close" title="Close">×</button>
+    <div class="ep-status" style="margin-bottom:8px">
+      <span class="ep-badge ep-s-${esc(standing.cls)}">${esc(standing.label)}</span>
+    </div>
+    <h1>${esc(verdictLabel(a.verdict))}</h1>
+    <div class="ep-muted">Minerval posted this note to Common Notes on
+      ${esc(new Date(a.note.posted_at).toLocaleDateString())}, from the graph's assessment of the claim below.
+      Common Notes' readers see it beside this passage.</div>
+    ${a.note.stale ? `<div class="ep-stale">${esc(staleLine(a.note))}</div>` : ""}
+    <h2>On this page</h2>
+    <div class="ep-quote">${esc(a.verbatim_text)}</div>
+    <h2>The note</h2>
+    <div class="ep-note-text">${esc(a.note.note)}</div>
+    <h2>Sources</h2>
+    <ul>${a.note.sources
+      .map(
+        (s) =>
+          `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>${
+            s.explanation ? `<br><span class="ep-muted">${esc(s.explanation)}</span>` : ""
+          }</li>`
+      )
+      .join("")}</ul>
+    <div class="ep-muted">Readers' votes so far: ${a.note.votes.helpful} helpful,
+      ${a.note.votes.somewhat_helpful} somewhat helpful, ${a.note.votes.not_helpful} not helpful.</div>
+    <h2>The claim</h2>
+    <div>${esc(a.claim.canonical_form)}</div>
+    ${a.claim.summary ? `<h2>What the graph says now</h2><div>${esc(a.claim.summary)}</div>` : ""}
+    <div class="ep-detail"><p class="ep-muted">Loading decomposition & evidence…</p></div>
+    <p><a href="${esc(a.claim.url)}" target="_blank" rel="noopener">Open the claim on minerval.ai →</a><br>
+       <a href="${esc(contributeUrl(a.claim.url, a.verbatim_text))}" target="_blank" rel="noopener">Challenge it or add evidence →</a></p>`
+    : a.verdict === "recorded" && a.claim && standing
     ? `
     <button class="ep-close" title="Close">×</button>
     <div class="ep-status" style="margin-bottom:8px">
@@ -487,7 +565,7 @@ async function openPanel(a: PageAnnotation): Promise<void> {
   const parts: string[] = [];
   const trace = d.assessment?.reasoning_trace;
   // A recorded passage already shows the reader-facing summary above.
-  if (trace && !(a.verdict === "recorded" && a.claim.summary)) {
+  if (trace && !((a.verdict === "recorded" || a.verdict === "note") && a.claim.summary)) {
     parts.push(`<h2>Why the graph thinks so</h2><div>${esc(trace.slice(0, 900))}${
       trace.length > 900 ? "…" : ""
     }</div>`);
@@ -612,6 +690,7 @@ function visibleVerdicts(): Set<Verdict> {
   const show = new Set<Verdict>(LEVEL_VERDICTS[level]);
   if (level !== "off" && (state.settings?.showNewClaims ?? true)) show.add("unknown");
   if (level !== "off" && (state.settings?.showRecorded ?? true)) show.add("recorded");
+  if (level !== "off" && (state.settings?.showNotes ?? true)) show.add("note");
   return show;
 }
 
@@ -649,7 +728,7 @@ function anchorAnnotations(index?: TextIndex): void {
   const show = visibleVerdicts();
   state.anchored = [];
 
-  for (const annotation of [...(state.analysis?.annotations ?? []), ...recordedToShow()]) {
+  for (const annotation of [...notesToShow(), ...(state.analysis?.annotations ?? []), ...recordedToShow()]) {
     if (!show.has(annotation.verdict)) continue;
     const occurrences = findOccurrences(normalized, annotation.verbatim_text, 3);
     const ranges = occurrences
@@ -734,6 +813,7 @@ async function lookupShared(): Promise<boolean> {
   if (recorded) {
     state.recorded = toRecordedAnnotations(recorded);
     state.recordedSources = recorded.sources.map((s) => ({ title: s.title, url: s.url }));
+    state.notes = toNoteAnnotations(recorded);
   }
   // The reader's own analysis, done or under way, stands over a shared one.
   const showShared = analysis !== null && !state.analysis && !state.running;
@@ -910,7 +990,7 @@ function debounce(fn: () => void, ms: number): () => void {
 }
 
 const reanchor = debounce(() => {
-  if (state.analysis || state.recorded.length) anchorAnnotations();
+  if (state.analysis || state.recorded.length || state.notes.length) anchorAnnotations();
 }, 1200);
 
 function watchPage(): void {
@@ -945,6 +1025,7 @@ function watchPage(): void {
     state.shareOptOut = false;
     state.recorded = [];
     state.recordedSources = [];
+    state.notes = [];
     state.anchored = [];
     clearOverlays();
     closePanel();
@@ -994,6 +1075,7 @@ export function startOverlay(): void {
           shared: state.shared,
           recorded: recordedToShow(),
           recordedSources: state.recordedSources,
+          notes: notesToShow(),
           isDraft: looksLikeDraft(),
           share: willShare(),
           claimSubmissions: state.claimSubmissions,
@@ -1039,7 +1121,7 @@ export function startOverlay(): void {
     state.settings = await getSettings();
     onSettingsChanged((s) => {
       state.settings = s;
-      if (state.analysis || state.recorded.length) anchorAnnotations();
+      if (state.analysis || state.recorded.length || state.notes.length) anchorAnnotations();
     });
     watchPage();
     watchSubmissions();
