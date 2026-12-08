@@ -201,6 +201,10 @@ export const SETTINGS: readonly Setting[] = [
   live("outside_services.pangram.max_words", "PANGRAM_MAX_WORDS", "number", "pangramMaxWords", "The most words one call sends."),
   issuedKey("outside_services.pangram.api_key", "PANGRAM_API_KEY", "Pangram's key."),
 
+  live("outside_services.common_notes.url", "COMMON_NOTES_URL", "text", "commonNotesUrl", "Common Notes' address."),
+  live("outside_services.common_notes.public_key", "COMMON_NOTES_PUBLIC_KEY", "text", "commonNotesPublicKey", "Common Notes' public key, which it wants on every call."),
+  issuedKey("outside_services.common_notes.notewriter_key", "COMMON_NOTES_NOTEWRITER_KEY", "The graph's notewriter key at Common Notes: whoever holds it posts notes as the graph."),
+
   // The billing routes are mounted as the process starts.
   atStart("outside_services.payments.use", "PAYMENTS_ENABLED", "boolean", "paymentsEnabled", "Whether owls are sold through Stripe."),
   issuedKey("outside_services.payments.stripe_secret_key", "STRIPE_SECRET_KEY", "Stripe's secret key."),

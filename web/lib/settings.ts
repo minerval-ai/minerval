@@ -13,6 +13,7 @@ export const SETTING_GROUPS: ReadonlyArray<{ group: string; name: string; about:
   { group: "pricing", name: "Owls and prices", about: "What an owl costs, whether owls are sold or created here, and the most each paid operation can cost." },
   { group: "outside_services.elicit", name: "Elicit", about: "Paid scholarly search for the Steward." },
   { group: "outside_services.pangram", name: "Pangram", about: "Paid detection of machine-written text and of a text's original source." },
+  { group: "outside_services.common_notes", name: "Common Notes", about: "Writing notes for Common Notes, from the public graph only." },
   { group: "outside_services.payments", name: "Payments", about: "Selling owls through Stripe." },
   { group: "outside_services.github_issues", name: "GitHub issues", about: "Filing the agents' problem reports as issues." },
   { group: "run_log", name: "Run log", about: "How much a run depends on its log, and how long logs are kept." },

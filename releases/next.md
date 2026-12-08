@@ -62,6 +62,12 @@ settings:
       note: "Whether a session's task gets a public address, where its subnets have no NAT (EVAL_SESSION_ECS_PUBLIC_IP). Starts false."
     - key: eval_sessions.docker_network
       note: "The Docker network a session's container joins, for the docker launcher (EVAL_SESSION_DOCKER_NETWORK)."
+    - key: outside_services.common_notes.url
+      note: "The Common Notes notewriter API (COMMON_NOTES_URL). Starts at Common Notes' own; change it only to point at a test copy."
+    - key: outside_services.common_notes.public_key
+      note: "Common Notes' public API key (COMMON_NOTES_PUBLIC_KEY), as its documentation gives it. Not a secret. Empty, the starting value, leaves Common Notes off."
+    - key: outside_services.common_notes.notewriter_key
+      note: "The key Common Notes issued for Minerval as a notewriter (COMMON_NOTES_NOTEWRITER_KEY). A secret. Empty, the starting value, leaves Common Notes off. The public graph only: a members-only deployment never connects."
   retired:
     - key: models.extractor_fallback
       replaced_by: "nothing: a model's refusal is no longer retried on another model, and the Extractor's refusal is shown as one"
@@ -114,6 +120,8 @@ operator_steps: []
 **Reading tools for callers.** Tools the graph's own agents use are now on the API and over MCP for any account: `check_doi` and `recent_retractions` (`GET /retractions/doi`, `GET /retractions/recent`), which read the Crossref record of retractions and corrections; `read_arxiv_source` (`GET /arxiv/source`), which reads the TeX and data files arXiv holds for a paper; and `cost_sheet` (`GET /costs`), the price list the agents budget from. These are free. Where mathematics is on, `lean_search` and `lean_elaborate` (`POST /lean/search`, `POST /lean/elaborate`) search Mathlib and type-check a draft statement at the platform's pin, charged to the caller's owls from the checker's time, a few cents a call. On a deployment that has not cleared the open web for a label, the Crossref and arXiv tools fetch nothing there and say so. [docs/mcp.md](../docs/mcp.md), "Reading tools".
 
 **Support can be handed to an agent.** Everything a supporter does on the desk can now be done by an agent holding their credential, over MCP or the API, and the person is told when it was: each support act and reply records how it was made, and one an agent made reads "Rae Okafor (an agent, with an API key)" on the person's page. Every act's answer carries the supporter's ceilings as they stand after it. A new route, `POST /support/help-requests/:id/hand-over` (MCP `support_hand_over_request`), passes a request to a person on the team with a note; the desk lists those under "Handed to a person", and the queue takes `waiting_on` and `handed_over`. The caller skill `supporting-accounts` is the agent's runbook. [docs/support.md](../docs/support.md), "Agents at the desk".
+
+**Correspondents can write notes for Common Notes.** On the public graph, with Common Notes' keys set, a lookout can follow `https://commonnotes.net` as a feed: it reads the posts Common Notes lists for notes (articles, not videos) with their full text, and the ingest records their claims as for any source. A Correspondent posted with outlet `common_notes` reads the passages the graph recorded in those posts with the graph's judgment of each, and proposes a note where, by its judgment, a reader is likely to be misled by a passage and something the graph holds would help: the claim the passage states, one it implies, or a related claim or finding. Every note is held for the mandate's manager, who posts it to Common Notes under Minerval's name or holds it back with a reason; a posted note cannot be changed or withdrawn there, and one whose claim the graph has since judged differently is marked stale. Readers' votes are copied back hourly onto the correspondent's record, and nowhere else. The browser extension underlines a passage Minerval posted a note on and shows the note, with the claim as the graph holds it now; `GET /extension/recorded/:url_hash` carries the page's posted notes in `notes`. New routes `GET /common-notes`, `GET /common-notes/:id` and `POST /common-notes/:id/decision`, with their MCP tools. [docs/common-notes.md](../docs/common-notes.md) has the whole of it.
 
 ## What an upgrade asks
 

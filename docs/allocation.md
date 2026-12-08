@@ -550,7 +550,9 @@ user or tag, an arXiv category — added from whatever URL is to hand
 (`add_feed`, or `feeds` on `spawn_lookout`): the URL itself if it is a
 feed, else the feed the page advertises, else `/feed` or `/rss` on the
 site (services/feed-service.ts). There is no per-platform code and no
-relevance filter. An author is their feed with a near-empty brief; a
+relevance filter, with one exception: on the public graph,
+`https://commonnotes.net` is a feed of kind `common_notes`, read through
+Common Notes' API with each post's whole text ([common-notes.md](common-notes.md)). An author is their feed with a near-empty brief; a
 topic is a broad feed with a brief that says what is in scope.
 
 **Arrival and waking are separate.** The feed poller
@@ -803,6 +805,12 @@ as mandates are (the mandate page lists them), and each output names the
 mandate that paid for it. The Grantmaker reads each one's record on its
 review briefing and in `correspondent_report`, and revises or retires one
 that is not serving its readers.
+
+**Outlets.** A correspondent may also write somewhere besides its feed.
+The one outlet is Common Notes (`outlet: common_notes`, public graph
+only): it proposes corrections of passages in posts the graph has read,
+each held for the mandate's manager to post or hold back
+([common-notes.md](common-notes.md)).
 
 Known next: more change kinds in the stream (#562: defeaters, argument
 evaluations, holds, findings; the ledger and message kinds are in, below);
