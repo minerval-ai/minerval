@@ -38,6 +38,7 @@ import {
   RESOLVE_IDENTIFIER_TOOL_NAME,
   toolTakesAddress,
 } from "../services/given-addresses.js";
+import { fetchListApplies } from "../services/egress-hosts.js";
 import { executeResolveIdentifier, getResolveIdentifierToolDefinition } from "./tools/identifier-tool.js";
 
 export interface AddressRule<T, E> {
@@ -63,6 +64,17 @@ export interface AddressRule<T, E> {
 export async function toldOfAddressRule(tools: readonly object[] | undefined): Promise<boolean> {
   if (!tools || !tools.some(heldToTheRule)) return false;
   return fetchRuleApplies();
+}
+
+/**
+ * Whether the run in progress is held to the list of hosts and one of
+ * `tools` takes an address (services/egress-hosts.ts). A connection's tools
+ * are left out, as from the rule on addresses: their calls go to the
+ * organization's own system.
+ */
+export async function toldOfHostList(tools: readonly object[] | undefined): Promise<boolean> {
+  if (!tools || !tools.some(heldToTheRule)) return false;
+  return fetchListApplies();
 }
 
 /** Whether a tool takes an address and is one the rule holds: not a connection's. */

@@ -3,6 +3,7 @@
  * with `npm test` in infra/.
  */
 import { test } from "node:test";
+import * as ec2 from "aws-cdk-lib/aws-ec2";
 import assert from "node:assert/strict";
 import * as cdk from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
@@ -11,12 +12,14 @@ import { DatabaseStack } from "../lib/database-stack";
 import { SecretsStack } from "../lib/secrets-stack";
 import { EvalSessionStack, EVAL_GATEWAY_PORT } from "../lib/eval-session-stack";
 
-function synth(): { template: Template; stack: EvalSessionStack } {
+function synth(egress?: string): { template: Template; stack: EvalSessionStack } {
   const app = new cdk.App();
   const env = { account: "111111111111", region: "us-east-1" };
   const network = new NetworkStack(app, "Net", { env });
   const database = new DatabaseStack(app, "Db", { env, vpc: network.vpc, dbSg: network.dbSg });
   const secrets = new SecretsStack(app, "Secrets", { env });
+  // The Lean checker stack's endpoints, as app.ts passes them.
+  const endpointSg = new ec2.SecurityGroup(network, "EndpointSg", { vpc: network.vpc, allowAllOutbound: false });
   const stack = new EvalSessionStack(app, "Eval", {
     env,
     vpc: network.vpc,
@@ -27,6 +30,8 @@ function synth(): { template: Template; stack: EvalSessionStack } {
     apiKeysSecret: secrets.apiKeysSecret,
     githubTokenSecret: secrets.githubTokenSecret,
     githubAppPrivateKeySecret: secrets.githubAppPrivateKeySecret,
+    egress,
+    endpoints: { securityGroup: endpointSg, s3PrefixListId: "pl-63a5400a" },
   });
   return { template: Template.fromStack(stack), stack };
 }
@@ -64,4 +69,43 @@ test("the worker is off unless the deploy says otherwise", () => {
   const worker = Object.values(defs).find((d) => JSON.stringify(d.Properties.ContainerDefinitions).includes("worker:eval"));
   assert.ok(worker);
   assert.ok(JSON.stringify(worker!.Properties.ContainerDefinitions).includes('{"Name":"EVAL_SESSIONS_ENABLED","Value":"false"}'));
+});
+
+/** The session group's egress rules, inline and separate. */
+function sessionEgress(template: Template, stack: EvalSessionStack): Record<string, unknown>[] {
+  const sgId = stack.getLogicalId(stack.sessionSg.node.defaultChild as cdk.CfnElement);
+  const groups = template.findResources("AWS::EC2::SecurityGroup");
+  const inline = (groups[sgId]?.Properties.SecurityGroupEgress ?? []) as Record<string, unknown>[];
+  const separate = Object.values(template.findResources("AWS::EC2::SecurityGroupEgress"))
+    .filter((r) => JSON.stringify(r.Properties.GroupId).includes(sgId))
+    .map((r) => r.Properties as Record<string, unknown>);
+  return [...inline, ...separate];
+}
+
+function workerEnv(template: Template): string {
+  const defs = template.findResources("AWS::ECS::TaskDefinition");
+  const worker = Object.values(defs).find((d) => JSON.stringify(d.Properties.ContainerDefinitions).includes("worker:eval"));
+  return JSON.stringify(worker!.Properties.ContainerDefinitions);
+}
+
+test("held to the list (the default), a session's only way out is the gateway", () => {
+  const { template, stack } = synth();
+  const rules = sessionEgress(template, stack);
+  assert.ok(rules.length > 0);
+  for (const rule of rules) {
+    assert.equal(rule.CidrIp, undefined, `no egress rule to a CIDR: ${JSON.stringify(rule)}`);
+    assert.equal(rule.CidrIpv6, undefined, `no egress rule to a CIDR: ${JSON.stringify(rule)}`);
+  }
+  const env = workerEnv(template);
+  assert.ok(env.includes('{"Name":"EVAL_SESSION_ECS_PUBLIC_IP","Value":"false"}'));
+  assert.ok(env.includes('{"Name":"EVAL_SESSION_EGRESS","Value":"allowlist"}'));
+});
+
+test("open, a session reaches HTTPS anywhere with a public address, as before", () => {
+  const { template, stack } = synth("open");
+  const rules = sessionEgress(template, stack);
+  assert.ok(rules.some((r) => r.CidrIp === "0.0.0.0/0" && r.FromPort === 443));
+  const env = workerEnv(template);
+  assert.ok(env.includes('{"Name":"EVAL_SESSION_ECS_PUBLIC_IP","Value":"true"}'));
+  assert.ok(env.includes('{"Name":"EVAL_SESSION_EGRESS","Value":"open"}'));
 });

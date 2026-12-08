@@ -232,6 +232,10 @@ const SAMPLES: Record<string, { file: ConfigFileValue; loads?: unknown }> = {
   "eval_sessions.ecs_subnets": { file: ["subnet-a", "subnet-b"], loads: ["subnet-a", "subnet-b"] },
   "eval_sessions.ecs_security_groups": { file: ["sg-a"], loads: ["sg-a"] },
   "eval_sessions.ecs_public_ip": { file: true },
+  "eval_sessions.egress": { file: "open" },
+  "eval_sessions.allowed_hosts": { file: ["registry.npmjs.org"], loads: ["registry.npmjs.org"] },
+  "fetches.allowlist": { file: "on" },
+  "fetches.allowed_hosts": { file: ["arxiv.org", "doi.org"], loads: ["arxiv.org", "doi.org"] },
 };
 
 /**
@@ -406,7 +410,7 @@ describe("what a file is refused for", () => {
   it("names an unknown group or setting, what is near it, and what the place holds", () => {
     expect(problemsOf(() => parse('[run_logs]\nmode = "record"\n'))).toEqual([
       "run_logs is not a group of settings. Did you mean run_log? The groups are: features, models, " +
-        "model_providers, outside_services, provider_labels, run_log, hosting, database, pricing, private_runs, publishing, " +
+        "model_providers, outside_services, provider_labels, run_log, hosting, database, pricing, private_runs, fetches, publishing, " +
         "public_graph, usage_report, file_sets, sandbox, releases, accounts, budgets, allocation, sessions, limits, sql, " +
         "processing, sweeps, researcher, mathematics, eval_sessions, mirror, queues, build.",
     ]);

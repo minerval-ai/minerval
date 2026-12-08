@@ -22,7 +22,7 @@ import {
 } from "../../src/services/eval-session-service.js";
 import { processNextEvalAction } from "../../src/workers/eval-session-executor.js";
 import { startGateway, type Gateway } from "../../src/services/eval-gateway.js";
-import type { EvalLauncher, LaunchSpec } from "../../src/services/eval-launcher.js";
+import { EgressNotConfinedError, type EvalLauncher, type LaunchSpec } from "../../src/services/eval-launcher.js";
 import { OWL, creditOwls, owlBalance, seedClaim, seedUser } from "./helpers.js";
 
 const BRIEF =
@@ -43,17 +43,42 @@ afterAll(async () => {
   noteStoredSettings({});
 });
 
-/** A launcher whose "container" asks the gateway for its session and hands back a result. */
-function fakeLauncher(behave: (spec: LaunchSpec, url: string) => Promise<void>): EvalLauncher & { stopped: string[] } {
+/**
+ * A launcher whose "container" asks the gateway for its session and hands
+ * back a result. Held to the list of hosts (the default), the container
+ * first reports its probe, as the runner does: confined unless `reached`
+ * names what it reached. `unconfinable` makes the launcher's own check refuse.
+ */
+function fakeLauncher(
+  behave: (spec: LaunchSpec, url: string) => Promise<void>,
+  opts: { reached?: string[]; unconfinable?: string } = {}
+): EvalLauncher & { stopped: string[]; started: string[] } {
   const stopped: string[] = [];
+  const started: string[] = [];
   const running = new Set<string>();
   return {
     name: "docker",
     stopped,
+    started,
+    async assertConfined() {
+      if (opts.unconfinable) throw new EgressNotConfinedError(opts.unconfinable);
+    },
     async start(spec) {
       const ref = `fake-${spec.sessionId}`;
       running.add(ref);
-      void behave(spec, gatewayUrl).finally(() => running.delete(ref));
+      started.push(ref);
+      void (async () => {
+        if (spec.egress === "allowlist") {
+          const reached = opts.reached ?? [];
+          await fetch(`${gatewayUrl}/session/egress-probe`, {
+            method: "POST",
+            headers: auth(spec),
+            body: JSON.stringify({ confined: reached.length === 0, reached }),
+          });
+          if (reached.length > 0) return;
+        }
+        await behave(spec, gatewayUrl);
+      })().finally(() => running.delete(ref));
       return ref;
     },
     async state(ref) {
@@ -157,7 +182,13 @@ describe("eval sessions", () => {
     });
     const out = await processNextEvalAction(gateway, { launcher, watchMs: 50 });
     expect(out).toMatchObject({ status: "processed", sessionId: res.sessionId, sessionStatus: "completed" });
-    expect(told).toMatchObject({ session_id: res.sessionId, brief: BRIEF, claims: [{ id: claim }], graph: { mcp_path: "/mcp" } });
+    expect(told).toMatchObject({
+      session_id: res.sessionId,
+      brief: BRIEF,
+      claims: [{ id: claim }],
+      graph: { mcp_path: "/mcp" },
+      egress: { mode: "allowlist", hosts: expect.arrayContaining(["registry.npmjs.org"]) },
+    });
     expect(read).toContain("the matcher joins paraphrases");
 
     const session = (await getEvalSession(res.sessionId))!;
@@ -229,6 +260,48 @@ describe("eval sessions", () => {
     const session = (await getEvalSession(res.sessionId))!;
     expect(session.spent_micro_usd).toBe(Math.round(0.05 * OWL));
     expect(await owlBalance(person)).toBe(10 * OWL - Math.round(0.05 * OWL));
+  });
+
+  it("starts no container the launcher can see would reach more than the gateway, and charges nothing", async () => {
+    const person = await seedUser("eval unconfinable");
+    await creditOwls(person, 10 * OWL);
+    const res = await commissionEvalSession({
+      payer: { kind: "user", userId: person },
+      brief: BRIEF,
+      budgetMicroUsd: 5 * OWL,
+      requestedBy: "person",
+      requestedByUser: person,
+    });
+    if (!res.ok) throw new Error(res.message);
+    const launcher = fakeLauncher(async () => {}, { unconfinable: "the network is not internal" });
+    const out = await processNextEvalAction(gateway, { launcher, watchMs: 20 });
+    expect(out.sessionStatus).toBe("failed");
+    expect(launcher.started).toEqual([]);
+    const session = (await getEvalSession(res.sessionId))!;
+    expect(session.error).toContain("the network is not internal");
+    expect(await owlBalance(person)).toBe(10 * OWL);
+  });
+
+  it("stops a container that reached the internet without the gateway, having told it nothing", async () => {
+    const person = await seedUser("eval leaky");
+    await creditOwls(person, 10 * OWL);
+    const res = await commissionEvalSession({
+      payer: { kind: "user", userId: person },
+      brief: BRIEF,
+      budgetMicroUsd: 5 * OWL,
+      requestedBy: "person",
+      requestedByUser: person,
+    });
+    if (!res.ok) throw new Error(res.message);
+    let asked = 0;
+    const launcher = fakeLauncher(async () => void (asked += 1), { reached: ["1.1.1.1:443"] });
+    const out = await processNextEvalAction(gateway, { launcher, watchMs: 20 });
+    expect(out.sessionStatus).toBe("failed");
+    expect(asked).toBe(0);
+    expect(launcher.stopped).toEqual([`fake-${res.sessionId}`]);
+    const session = (await getEvalSession(res.sessionId))!;
+    expect(session.error).toContain("reached the internet without the gateway (1.1.1.1:443)");
+    expect(session.report).toBeNull();
   });
 
   it("closes a session a dead worker left running as orphaned, stopping its container", async () => {

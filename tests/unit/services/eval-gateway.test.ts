@@ -5,9 +5,17 @@
  * is new in each request.
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
-import { RequestDeltas, startGateway, type Gateway, type GatewaySession } from "../../../src/services/eval-gateway.js";
+import {
+  proxyToken,
+  RequestDeltas,
+  startGateway,
+  tunnelTarget,
+  type Gateway,
+  type GatewaySession,
+} from "../../../src/services/eval-gateway.js";
 
 let gateway: Gateway | null = null;
 afterEach(async () => {
@@ -29,6 +37,7 @@ function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_
     },
     checkout: async () => new Response("tarball"),
     result: async () => {},
+    egress: { mode: "open", hosts: () => [], probed: () => {}, note: () => {} },
     graph: {
       definitions: [{ name: "get_claim", description: "Read a claim.", input_schema: { type: "object", properties: { claim_id: { type: "string" } } } }],
       call: async (name, input) => JSON.stringify({ success: true, name, input }),
@@ -164,6 +173,137 @@ describe("the gateway", () => {
     gateway!.unregister("evs_tok");
     const res = await fetch(`${base}/session/spend`, { headers: { authorization: "Bearer evs_tok" } });
     expect(res.status).toBe(401);
+  });
+});
+
+/** A session held to the list, with what it was told of its probe and its tunnels. */
+function held(hosts: string[] = ["registry.npmjs.org"]) {
+  const seen = { probes: [] as Array<{ confined: boolean; reached: string[] }>, tunnels: [] as Array<[string, boolean]> };
+  const s = session({
+    egress: {
+      mode: "allowlist",
+      hosts: () => hosts,
+      probed: (r) => void seen.probes.push(r),
+      note: (host, opened) => void seen.tunnels.push([host, opened]),
+    },
+  });
+  return { s, seen };
+}
+
+/** Ask the gateway for a tunnel, as a client behind HTTPS_PROXY does; the status line it answered. */
+function connectThrough(base: string, target: string, token: string | null): Promise<number> {
+  const { hostname, port } = new URL(base);
+  return new Promise((resolve, reject) => {
+    const req = request({
+      host: hostname,
+      port,
+      method: "CONNECT",
+      path: target,
+      headers: token ? { "proxy-authorization": `Basic ${Buffer.from(`session:${token}`).toString("base64")}` } : {},
+    });
+    req.on("connect", (res, socket) => {
+      socket.destroy();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+describe("a session held to the list of hosts", () => {
+  const auth = { authorization: "Bearer evs_tok" };
+
+  it("is given nothing private until its container shows it is confined", async () => {
+    const { s, seen } = held();
+    const base = await up(s);
+    for (const path of ["/session", "/session/checkout"]) {
+      expect((await fetch(`${base}${path}`, { headers: auth })).status).toBe(403);
+    }
+    expect((await fetch(`${base}/v1/messages`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
+    expect((await fetch(`${base}/mcp`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
+    // Its spend is not private, and it can always hand back a result.
+    expect((await fetch(`${base}/session/spend`, { headers: auth })).status).toBe(200);
+
+    const probed = await fetch(`${base}/session/egress-probe`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ confined: true, reached: [] }),
+    });
+    expect(probed.status).toBe(200);
+    expect(seen.probes).toEqual([{ confined: true, reached: [] }]);
+    expect(await (await fetch(`${base}/session`, { headers: auth })).json()).toEqual({ brief: "measure the matcher" });
+  });
+
+  it("stays refused when its container reached the internet without the gateway", async () => {
+    const { s, seen } = held();
+    const base = await up(s);
+    await fetch(`${base}/session/egress-probe`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ confined: false, reached: ["1.1.1.1:443"] }),
+    });
+    expect(seen.probes).toEqual([{ confined: false, reached: ["1.1.1.1:443"] }]);
+    const res = await fetch(`${base}/session`, { headers: auth });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/reached the internet without the gateway/);
+  });
+
+  it("asks an open session for no probe", async () => {
+    const base = await up(session());
+    expect((await fetch(`${base}/session`, { headers: auth })).status).toBe(200);
+  });
+
+  it("refuses a tunnel without the session's token, to an open session, and to a host off the list", async () => {
+    const { s, seen } = held(["registry.npmjs.org"]);
+    const base = await up(s);
+    expect(await connectThrough(base, "registry.npmjs.org:443", null)).toBe(407);
+    expect(await connectThrough(base, "registry.npmjs.org:443", "other")).toBe(407);
+    expect(await connectThrough(base, "collector.example:443", "evs_tok")).toBe(403);
+    expect(seen.tunnels).toEqual([["collector.example", false]]);
+
+    await gateway!.close();
+    const open = await up(session());
+    expect(await connectThrough(open, "registry.npmjs.org:443", "evs_tok")).toBe(403);
+  });
+});
+
+describe("where a tunnel may go", () => {
+  const publicAt = async () => [{ address: "104.16.0.1" }];
+
+  it("opens to port 443 of a listed host, or one under it, that resolves to public addresses", async () => {
+    expect(await tunnelTarget("registry.npmjs.org:443", ["registry.npmjs.org"], publicAt)).toEqual({
+      host: "registry.npmjs.org",
+      address: "104.16.0.1",
+      port: 443,
+    });
+    expect(await tunnelTarget("files.pythonhosted.org:443", ["pythonhosted.org"], publicAt)).toMatchObject({ port: 443 });
+  });
+
+  it("refuses another port, an address, a host off the list, and a host that resolves inside", async () => {
+    const list = ["registry.npmjs.org"];
+    expect(await tunnelTarget("registry.npmjs.org:80", list, publicAt)).toMatchObject({ refused: expect.stringMatching(/port 80/) });
+    expect(await tunnelTarget("104.16.0.1:443", list, publicAt)).toMatchObject({ refused: expect.stringMatching(/address/) });
+    expect(await tunnelTarget("notregistry.npmjs.org.evil:443", list, publicAt)).toMatchObject({
+      refused: expect.stringMatching(/not on/),
+    });
+    expect(await tunnelTarget("registry.npmjs.org:443", list, async () => [{ address: "10.0.0.5" }])).toMatchObject({
+      refused: expect.stringMatching(/10\.0\.0\.5/),
+    });
+    expect(
+      await tunnelTarget("registry.npmjs.org:443", list, async () => {
+        throw new Error("ENOTFOUND");
+      })
+    ).toMatchObject({ refused: expect.stringMatching(/does not resolve/) });
+  });
+});
+
+describe("the proxy's token", () => {
+  const req = (value: string) => ({ headers: { "proxy-authorization": value } }) as never;
+
+  it("is the password of Basic credentials, or a bearer", () => {
+    expect(proxyToken(req(`Basic ${Buffer.from("session:evs_tok").toString("base64")}`))).toBe("evs_tok");
+    expect(proxyToken(req("Bearer evs_tok"))).toBe("evs_tok");
+    expect(proxyToken({ headers: {} } as never)).toBeNull();
   });
 });
 

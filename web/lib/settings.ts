@@ -18,6 +18,7 @@ export const SETTING_GROUPS: ReadonlyArray<{ group: string; name: string; about:
   { group: "outside_services.github_issues", name: "GitHub issues", about: "Filing the agents' problem reports as issues." },
   { group: "run_log", name: "Run log", about: "How much a run depends on its log, and how long logs are kept." },
   { group: "private_runs", name: "Private runs", about: "What a run that reads a private label may fetch." },
+  { group: "fetches", name: "Fetches", about: "Which hosts an agent's fetches may go to." },
   { group: "publishing", name: "Publishing", about: "Releasing pages outside." },
   { group: "public_graph", name: "Public graph", about: "How this deployment reaches the public graph and pays toward it." },
   { group: "usage_report", name: "Usage report", about: "Where a metered deployment's usage reports go." },

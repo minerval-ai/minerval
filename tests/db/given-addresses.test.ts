@@ -79,9 +79,13 @@ const pages = new Map<string, { body?: string; type?: string; redirect?: string 
 // The rule is a deployment's choice and starts off (PRIVATE_RUN_FETCHES). This
 // file is a deployment that has turned it on; the last block turns it off.
 const fetchesBefore = loadConfig().privateRunFetches;
+// The list of hosts (egress-hosts.ts) is a separate setting, on by default
+// in a deployment like this one; it is off here so that this file sees the
+// rule on addresses alone. tests/db/fetch-host-list.test.ts has the list.
+const listBefore = loadConfig().fetchAllowlist;
 
 beforeAll(async () => {
-  Object.assign(loadConfig(), { privateRunFetches: "given" });
+  Object.assign(loadConfig(), { privateRunFetches: "given", fetchAllowlist: "off" });
   setNoContextSessionForTests(null);
   await system(async () => {
     await rawQuery(
@@ -103,7 +107,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  Object.assign(loadConfig(), { privateRunFetches: fetchesBefore });
+  Object.assign(loadConfig(), { privateRunFetches: fetchesBefore, fetchAllowlist: listBefore });
   vi.unstubAllGlobals();
   deployment.providerLabels = loaded;
   resetProviderClearanceForTests();

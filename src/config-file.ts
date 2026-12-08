@@ -129,6 +129,11 @@ export const CONFIG_FILE_GROUPS: Readonly<Record<string, string>> = {
     "public graph) or \"given\": a tool takes only an address the deployment was given from outside, which guards " +
     "against text a run read telling it to fetch an address with private material written into it. It narrows " +
     "that way out and does not close it, and a run can then not write an address for something it knows of.",
+  fetches:
+    "Where an agent's fetches may go (docs/egress.md). allowlist is \"auto\" (the starting value: every page, " +
+    "document, feed or file an agent's run fetches must be from a host on allowed_hosts where the deployment holds " +
+    "material at a label other than public), \"on\" or \"off\". allowed_hosts names each host with every host " +
+    "under it; left out, a starter list of scholarly, reference and official hosts.",
   publishing:
     "Releasing pages outside. hosting says where this deployment runs (own_machines, minerval or third_party) and is " +
     "stated in every package. The signing key is PUBLISH_SIGNING_KEY.",

@@ -2133,6 +2133,8 @@ later starts with nothing recorded as given; its runs still use the address
 of every recorded source they can read, and what a search, a page or the
 identifier tool gives from then on.
 
+A separate setting holds where those addresses may lead: a list of hosts every hop of an agent's fetch must go to, on by default where the deployment holds material at a label other than `public` ([egress.md](egress.md)).
+
 Clearing `web_pages` for a label says that the open web may receive
 addresses from runs at that label. It does not say which addresses. An
 agent reads text other people wrote, and such text can carry instructions.
