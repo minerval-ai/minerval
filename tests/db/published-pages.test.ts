@@ -1,5 +1,5 @@
 /**
- * A shown page leaves the deployment and is read on the public graph
+ * A shown page leaves the deployment and is published beside the public graph
  * (docs/published-pages.md).
  *
  * Two databases and two processes. The public graph is the real app on a
@@ -47,6 +47,7 @@ import {
 import { decideAtGate, gateQueue, receivedRelease, type GateActor } from "../../src/services/release-gate-service.js";
 import { askRelease, endRelease, followReleases } from "../../src/services/release-service.js";
 import { takeInPublicContributions } from "../../src/services/inbound-service.js";
+import { forgetMadeSigningKey, signingKeyMadeIfNone } from "../../src/services/publish-signing-key.js";
 import { A, B, C, asPerson, attachSource, seedNode, seedUser, system, tag, unwall, wall, personDecidesAt, sendAsReleasedAt } from "./review-3-common.js";
 import { mirrorDatabaseUrl } from "./urls.js";
 import { connectForTest, disconnectForTest } from "./connect-for-test.js";
@@ -775,12 +776,12 @@ describe("a node that exists only in the deployment", () => {
     const overview = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
     expect(overview.nodes[0].public_node_id).toBeNull();
     // Built but not sent: the outbox does not yet call it published.
-    expect(overview.nodes[0].waiting).toContain("Its page is not on the public graph yet");
+    expect(overview.nodes[0].waiting).toContain("Its page is not published yet");
     expect(overview.nodes[0].waiting).toContain("Nothing has been proposed.");
     // A member who does not read `a` is not shown the node's wording.
     expect(overview.nodes[0].node).toBeNull();
 
-    // Sent: kept on the public graph under its publisher, submitted to no node, and charged nothing.
+    // Sent: kept at minerval.ai under its publisher, beside the public graph, submitted to no node, and charged nothing.
     const [{ owls: before }] = await pubRows<{ owls: string }>(`SELECT COALESCE(sum(amount_micro_usd), 0)::text AS owls FROM owl_ledger WHERE user_id = $1`, [id.orgAccount]);
     let sent = await sendAs(id.privateRelease!);
     expect(sent.sent.map((x) => [x.sequence, x.result])).toEqual([[1, "admitted"]]);
@@ -794,7 +795,7 @@ describe("a node that exists only in the deployment", () => {
     expect(publication).toMatchObject({ node_id: null, contribution_id: null });
     id.nodelessPage = publication!.id;
     const afterSend = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
-    expect(afterSend.nodes[0].waiting).toContain("Its page is published on the public graph as this organization's own");
+    expect(afterSend.nodes[0].waiting).toContain("Its page is published at minerval.ai as this organization's own");
 
     // Assessed at `a`, redacted, checked and released: the page follows, still on no node.
     await seedPrivateWork(id.n!);
@@ -980,5 +981,23 @@ describe("a gate to outside set to send what is released", () => {
     expect(read.state).toBe("released_whole");
     const one = (await pubApi("GET", `/published-pages/${read.published_page_id}`, undefined, null)).json;
     expect(one.record.sent).toBe("as each package was built, by the publisher's standing setting");
+  });
+
+  it("is followed by the scheduler with the key the deployment made for itself, where the machine sets none", async () => {
+    // A deployment whose administrator registered it as a publisher signs with the key it made then, and the machine sets
+    // no PUBLISH_SIGNING_KEY. The scheduler builds its packages all the same: a new key changes every package, so each is built again.
+    const machineKey = loadConfig().publishSigningKey;
+    Object.assign(loadConfig(), { publishSigningKey: "" });
+    try {
+      await system(() => rawQuery(`DELETE FROM publish_signing_key`));
+      forgetMadeSigningKey();
+      expect(await followOutbound()).toEqual({ built: 0, sent: 0 });
+      await signingKeyMadeIfNone(null);
+      expect((await followOutbound()).built).toBeGreaterThan(0);
+    } finally {
+      await system(() => rawQuery(`DELETE FROM publish_signing_key`));
+      forgetMadeSigningKey();
+      Object.assign(loadConfig(), { publishSigningKey: machineKey });
+    }
   });
 });

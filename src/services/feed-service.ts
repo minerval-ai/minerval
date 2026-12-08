@@ -28,6 +28,12 @@
  */
 import { estimateLedgerKindCostMicroUsd } from "./cost-estimate-service.js";
 import { heldBelow, oneSourceForAddressSql } from "./layer-service.js";
+import {
+  commonNotesFeedUrl,
+  commonNotesUnavailable,
+  isCommonNotesAddress,
+  readCommonNotesFeed,
+} from "./common-notes-service.js";
 import { XMLParser } from "fast-xml-parser";
 import { rawQuery } from "../db/client.js";
 import { currentLabel } from "../llm/usage-context.js";
@@ -84,10 +90,16 @@ export interface ParsedFeedItem {
   /** The feed's own content for the item, as HTML or text (often the whole post). */
   content: string | null;
   summary: string | null;
+  /**
+   * The item's page, where the feed already has it whole (a Common Notes
+   * post's text): stored as the item's cached page, so reading it and
+   * ingesting it use this text rather than fetching the address.
+   */
+  body?: string | null;
 }
 
 export interface ParsedFeed {
-  format: "rss" | "atom" | "rdf";
+  format: "rss" | "atom" | "rdf" | "common_notes";
   title: string | null;
   siteUrl: string | null;
   items: ParsedFeedItem[];
@@ -642,6 +654,8 @@ export async function readListing(
 export interface FeedRow {
   id: string;
   lookout_id: string;
+  /** 'rss', or 'common_notes' (the post list of Common Notes; common-notes-service.ts). */
+  kind: FeedKind;
   url: string;
   site_url: string | null;
   title: string | null;
@@ -664,8 +678,10 @@ export interface FeedRow {
   created_at: Date;
 }
 
+export type FeedKind = "rss" | "common_notes";
+
 const FEED_SELECT = `
-  SELECT id, lookout_id, url, site_url, title, status, wake, batch_size,
+  SELECT id, lookout_id, kind, url, site_url, title, status, wake, batch_size,
          max_wait_hours, min_wake_hours, poll_hours, retain_days,
          ingest_focus, seeded_at, last_polled_at, next_poll_at,
          last_woke_at, consecutive_failures, last_error, created_by, created_at
@@ -792,14 +808,28 @@ export async function addFeed(input: {
       problem: `A lookout follows at most ${FEED_BOUNDS.feedsPerLookout} feeds; remove one, or post another lookout.`,
     };
   }
-  const resolved = await resolveFeed(input.url);
+  // Common Notes' post list is not a feed document: it is read through
+  // its API (common-notes-service.ts), named by the site's address.
+  const kind: FeedKind = isCommonNotesAddress(input.url) ? "common_notes" : "rss";
+  let resolved: ResolveFeedResult;
+  if (kind === "common_notes") {
+    const unavailable = commonNotesUnavailable();
+    if (unavailable) return { ok: false, code: "NO_FEED", problem: unavailable };
+    try {
+      resolved = { ok: true, feedUrl: commonNotesFeedUrl(), feed: await readCommonNotesFeed({ withText: () => false }) };
+    } catch (err) {
+      return { ok: false, code: "NO_FEED", problem: `Common Notes could not be read: ${err instanceof Error ? err.message : String(err)}` };
+    }
+  } else {
+    resolved = await resolveFeed(input.url);
+  }
   if (!resolved.ok) return { ok: false, code: "NO_FEED", problem: resolved.problem };
 
   const [row] = await rawQuery<{ id: string }>(
     `INSERT INTO lookout_feeds
        (lookout_id, url, site_url, title, wake, batch_size, max_wait_hours,
-        min_wake_hours, poll_hours, retain_days, created_by, ingest_focus, sensitivity_label)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        min_wake_hours, poll_hours, retain_days, created_by, ingest_focus, sensitivity_label, kind)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      ON CONFLICT (lookout_id, url) DO UPDATE
        SET status = 'active', site_url = EXCLUDED.site_url,
            title = COALESCE(EXCLUDED.title, lookout_feeds.title),
@@ -825,6 +855,7 @@ export async function addFeed(input: {
       input.createdBy,
       normalizeFocus(input.ingestFocus),
       currentLabel(),
+      kind,
     ]
   );
   // A lookout that follows feeds wakes on them; keep its trigger list honest.
@@ -965,6 +996,15 @@ export interface FeedPollResult {
   error?: string;
 }
 
+/** The item keys a feed has recorded, at any label this connection reads. */
+async function knownItemKeys(feedId: string): Promise<Set<string>> {
+  const rows = await rawQuery<{ item_key: string }>(
+    `SELECT item_key FROM lookout_feed_items WHERE feed_id = $1`,
+    [feedId]
+  );
+  return new Set(rows.map((r) => r.item_key));
+}
+
 /**
  * Poll one feed: record new items, run auto_ingest if that is the rule,
  * and queue a `feed` event on the lookout when the wake rule is met.
@@ -995,7 +1035,19 @@ async function pollFeedAtLabel(
   let parsed = opts.parsed ?? null;
   if (!parsed) {
     try {
-      parsed = parseFeed(await fetchText(feed.url, "a followed feed's recorded address"), feed.url);
+      if (feed.kind === "common_notes") {
+        const unavailable = commonNotesUnavailable();
+        if (unavailable) throw new Error(unavailable);
+        // The first poll records what is listed without reading it; after
+        // that, a post's text is read once, when it is first listed.
+        const known = feed.seeded_at === null ? null : await knownItemKeys(feed.id);
+        parsed = await readCommonNotesFeed({
+          withText: (key) => known !== null && !known.has(key),
+          maxTexts: FEED_BOUNDS.itemsPerPoll,
+        });
+      } else {
+        parsed = parseFeed(await fetchText(feed.url, "a followed feed's recorded address"), feed.url);
+      }
       if (!parsed) throw new Error("The URL no longer answers with an RSS or Atom feed");
     } catch (err) {
       const msg = (err instanceof Error ? err.message : String(err)).slice(0, 500);
@@ -1031,9 +1083,11 @@ async function pollFeedAtLabel(
     const rows = await rawQuery<{ id: string }>(
       `INSERT INTO lookout_feed_items
          (feed_id, lookout_id, item_key, url, title, author, published_at,
-          summary, content, status, first_seen_at, expires_at, sensitivity_label)
+          summary, content, status, first_seen_at, expires_at, sensitivity_label,
+          body, fetched_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-               CASE WHEN $10 = 'new' THEN $11::timestamptz + make_interval(days => $12) END, $13)
+               CASE WHEN $10 = 'new' THEN $11::timestamptz + make_interval(days => $12) END, $13,
+               $14, CASE WHEN $14::text IS NULL THEN NULL ELSE $11::timestamptz END)
        ON CONFLICT (feed_id, item_key, sensitivity_label) DO NOTHING
        RETURNING id`,
       [
@@ -1042,6 +1096,7 @@ async function pollFeedAtLabel(
         // The poll's label (src/labels.ts): the lookout's when the poller
         // runs it, the run's when a run does (pollFeed above).
         currentLabel(),
+        it.body ?? null,
       ]
     );
     if (rows.length > 0 && !seeding) result.newItems++;

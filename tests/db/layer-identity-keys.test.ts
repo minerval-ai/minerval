@@ -37,6 +37,8 @@ const KEPT: Record<string, string> = {
     "One report for the whole deployment on purpose: a repeat at another label is recorded as a sighting at that label and changes nothing on the report (report-service.ts), and the exact-key check before the insert is made seeing every label.",
   uq_agent_steps_chained: OWN_PARENT,
   assistant_pages_share_token_unique: "A random token minted for the page: nothing else can produce it.",
+  uq_common_notes_external:
+    "Common Notes' own id for a note it holds, given once when the note is posted: nothing else can produce it, and only the public graph posts notes.",
   uq_audit_runs_dedupe_key:
     "The key is made from the id of a row with one label (a contribution, a bounty, a page and its round, a prize claim, a source) by work on that row, or carries the label in its text where a sweep opens one audit at each label (keyAtLabel).",
   passed_public_requests_pkey:

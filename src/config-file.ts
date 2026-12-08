@@ -104,6 +104,9 @@ export const CONFIG_FILE_GROUPS: Readonly<Record<string, string>> = {
   "outside_services.elicit": "Elicit, a paid scholarly search the Steward can use. Its key is ELICIT_API_KEY.",
   "outside_services.pangram":
     "Pangram, paid detection of machine-written text and of a text's original source. Its key is PANGRAM_API_KEY.",
+  "outside_services.common_notes":
+    "Common Notes, for the public graph's notes there (docs/common-notes.md). On when both keys are set; " +
+    "its notewriter key is COMMON_NOTES_NOTEWRITER_KEY. A members-only deployment never connects.",
   "outside_services.payments":
     "Selling owls through Stripe. Its keys are STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.",
   "outside_services.github_issues":

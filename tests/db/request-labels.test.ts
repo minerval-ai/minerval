@@ -1679,6 +1679,21 @@ describe("every route that writes, driven against a private target", () => {
       expect(followed.statusCode, followed.body).toBe(200);
       return () => as(both, { method: "DELETE", url: `/correspondents/${id}/follow` });
     },
+    // No correspondent on a members-only deployment can take Common Notes as
+    // its outlet, so a note here is written by hand: holding it back is the
+    // one decision that sends nothing outside.
+    "POST /common-notes/:id/decision": async () => {
+      const correspondentId = await correspondentAt(A);
+      const [n] = await rawQuery<{ id: string }>(
+        `INSERT INTO common_notes (correspondent_id, grant_id, post_id, post_url, passage, claim_id, stance, judgment, note, sources, sensitivity_label)
+         SELECT c.id, c.grant_id, 'post-1', 'https://writer.example/p/1', 'A passage of the post, long enough.',
+                (SELECT id FROM claims LIMIT 1), 'affirms', '{"kind":"claim","status":"contradicted"}'::jsonb,
+                'A note on the passage.', '[]'::jsonb, c.sensitivity_label
+           FROM correspondents c WHERE c.id = $1 RETURNING id`,
+        [correspondentId]
+      );
+      return () => post(both, `/common-notes/${n!.id}/decision`, { decision: "decline", reason: "Not a correction." });
+    },
     "PUT /correspondent-updates/:id/save": async () => {
       const id = await correspondentUpdateAt(A);
       return () => as(both, { method: "PUT", url: `/correspondent-updates/${id}/save` });
@@ -1932,6 +1947,7 @@ describe("every route that writes, driven against a private target", () => {
   ];
   const MUST_SUCCEED = [
     ...ADDS_ROWS,
+    "POST /common-notes/:id/decision",
     "DELETE /orders/:id",
     "POST /budget-jobs/:id/topup",
     "POST /grants/:id/topup",

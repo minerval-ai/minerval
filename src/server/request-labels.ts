@@ -65,6 +65,7 @@ export const CARRIERS = {
   budget_job: { table: "budget_jobs", noun: "funded job" },
   correspondent: { table: "correspondents", noun: "Correspondent" },
   correspondent_update: { table: "correspondent_updates", noun: "Correspondent's output" },
+  common_note: { table: "common_notes", noun: "note for Common Notes" },
   mandate: { table: "grants", noun: "mandate" },
   grant_conversation: { table: "grant_conversations", noun: "granting conversation" },
   assistant_conversation: { table: "assistant_conversations", noun: "conversation" },
@@ -241,6 +242,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     "Funds the mandate drafted in this conversation, which takes the conversation's label."
   ),
   "POST /correspondents/:id/poke": from("correspondent", "id", "A note to this Correspondent."),
+  "POST /common-notes/:id/decision": from("common_note", "id", "The decision on this note, kept on its row."),
   "PUT /correspondents/:id/follow": from(
     "correspondent",
     "id",

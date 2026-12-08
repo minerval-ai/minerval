@@ -536,6 +536,7 @@ describe("what a permission guards", () => {
       "POST /grants": ["direct", "fund"],
       "POST /grants/:id/approve": ["direct"],
       "POST /correspondents/:id/poke": ["direct"],
+      "POST /common-notes/:id/decision": ["direct"],
       "POST /sources": ["direct"],
       "POST /eval-sessions": ["fund"],
       "POST /claims/:claim_id/stated-views": ["direct"],

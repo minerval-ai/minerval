@@ -314,6 +314,15 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "poke_correspondent",
     note: "The mandate's manager only; the run it asks for is paid from the mandate's escrow, not your balance.",
   },
+  // ---- Common Notes (docs/common-notes.md): the public graph only ----
+  "GET /common-notes": { name: "list_common_notes" },
+  "GET /common-notes/:id": { name: "get_common_note" },
+  "POST /common-notes/:id/decision": {
+    name: "decide_common_note",
+    note:
+      "The mandate's manager only. 'post' puts the note up at Common Notes under Minerval's name, where it cannot " +
+      "be changed or withdrawn: show your person the note, its passage and the graph's judgment first.",
+  },
 
   // ---- eval sessions (docs/eval-sessions.md) ----
   "POST /eval-sessions": {

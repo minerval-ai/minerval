@@ -70,6 +70,10 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "POST /budget-jobs/:id/topup": spend,
   "POST /budget-jobs/:id/cancel": spend,
   "POST /correspondents/:id/poke": spend,
+  // Letting a note through to Common Notes is a person's decision, made as
+  // the mandate's manager: never a deployment's, which would take the person
+  // out of the one step that puts words up under the graph's name.
+  "POST /common-notes/:id/decision": { member: "speak" },
 
   // ---- buy: owls for the organization, paid by the person ----
   "POST /billing/checkout": { member: "buy" },
