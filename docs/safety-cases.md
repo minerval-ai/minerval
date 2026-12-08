@@ -272,8 +272,7 @@ like any other part of a page.
 
 ## Not built
 
-The first four are designed in #1322, the next two in #1323, and the last
-in #1324.
+The first four are designed in #1322, the next two in #1323.
 
 - **ASCE and SACM.** The export is this project's own documented form. An
   export in ASCE's schema for Assurance 2.0 cases waits on settling that
@@ -289,6 +288,3 @@ in #1324.
 - **Acceptance by a stated view.** Who accepted a residual doubt is the
   Steward's record of what that party said, in words. It is not tied to a
   stated view (§II.7) by that party.
-- **`query_sql`.** The read-only SQL views show an artifact's row among the
-  nodes, with its kind and text. None shows a specification, a list's
-  items, a case's elements or an artifact's assessments.

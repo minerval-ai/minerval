@@ -39,7 +39,7 @@ import {
 import { oneSpecForArtifactSql } from "./artifact-service.js";
 import { getJudgmentInputs, recordJudgmentInputs } from "./judgment-inputs-service.js";
 import { markSeveralInForce, recordMadeBeside } from "./judgment-version-service.js";
-import { oneForKeySql, refuseWhereHeldBelow } from "./layer-service.js";
+import { oneDefinitionForQuantitySql, oneForKeySql, refuseWhereHeldBelow } from "./layer-service.js";
 import { publicGraphJudges, publicJudgmentMessage } from "./mirrored-node-service.js";
 import { KindError, requireKind } from "./node-kind.js";
 import { PAGE_MAX_BODY_CHARS, PAGE_MAX_DECOMPOSITIONS, PAGE_MAX_NODES, pageEmbeds } from "./page-service.js";
@@ -434,8 +434,8 @@ export interface DocumentView {
   /** Whether the body is still the proposer's draft, which its Steward has not revised. */
   draft: boolean;
   updated_at: string;
-  /** Earlier bodies, newest first. */
-  history: DocumentHistoryEntry[];
+  /** Earlier revisions, newest first: who wrote each and when, without their bodies. */
+  history: Array<Omit<DocumentHistoryEntry, "body">>;
 }
 
 export async function getDocument(claimId: string): Promise<DocumentView | null> {
@@ -450,7 +450,7 @@ export async function getDocument(claimId: string): Promise<DocumentView | null>
     written_by: row.written_by,
     draft: row.written_by === "proposer",
     updated_at: new Date(row.updated_at).toISOString(),
-    history: row.history ?? [],
+    history: (row.history ?? []).map(({ revision, written_by, at }) => ({ revision, written_by, at })),
   };
 }
 
@@ -463,6 +463,8 @@ export interface PresentedNodeView {
   credence: number | null;
   standing: string | null;
   estimate: unknown;
+  /** A quantity's unit, with which its estimate is read. */
+  unit: unknown;
   /** Its judgment moved after the artifact was last judged, or it joined the artifact since. */
   changed_since: boolean;
   judgments_in_force?: number;
@@ -499,12 +501,13 @@ export async function movedSinceJudged(claimId: string, judged: boolean): Promis
 /** The nodes an artifact draws on, with each one's judgment as the graph holds it. */
 export async function presentedNodes(claimId: string, moved: Set<string>): Promise<PresentedNodeView[]> {
   const rows = await rawQuery<Omit<PresentedNodeView, "changed_since">>(
-    `SELECT DISTINCT ON (c.id) c.id, c.text, c.kind, a.status, a.claim_credence AS credence, qa.standing, qe.estimate
+    `SELECT DISTINCT ON (c.id) c.id, c.text, c.kind, a.status, a.claim_credence AS credence, qa.standing, qe.estimate, qd.unit
        FROM claim_relationships r
        JOIN claims c ON c.id = r.child_claim_id AND c.state = 'active'
        LEFT JOIN assessments_in_force a ON a.claim_id = c.id
        LEFT JOIN question_assessments_in_force qa ON qa.claim_id = c.id
        LEFT JOIN quantity_estimates_in_force qe ON qe.claim_id = c.id
+       LEFT JOIN quantity_definitions qd ON qd.claim_id = c.id${oneDefinitionForQuantitySql("qd")}
       WHERE r.parent_claim_id = $1 AND r.relation_type = '${DRAWS_ON}'
       ORDER BY c.id`,
     [claimId]

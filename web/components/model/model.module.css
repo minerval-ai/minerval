@@ -1,0 +1,63 @@
+/* A model's page (constitution §II.6, #488). The model's own marks
+   (coherence, adequacy by regime, headline) are ink; its components'
+   statuses keep their own colours, since they are the components' own. */
+
+.judgments {
+  display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 0.45rem 0.9rem;
+  margin: 0.8rem 0 1.1rem; font-family: var(--sans); font-size: 0.84rem;
+}
+.judgments dt { color: var(--muted); font-variant: small-caps; letter-spacing: 0.04em; padding-top: 0.15rem; }
+.judgments dd { margin: 0; line-height: 1.5; color: var(--ink); }
+@media (max-width: 640px) {
+  .judgments { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+  .judgments dd { margin-bottom: 0.4rem; }
+}
+
+.mark {
+  display: inline-block; font-family: var(--sans); font-size: 0.76rem; font-weight: 600;
+  border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0.05rem 0.45rem; color: var(--ink);
+  background: var(--paper-card);
+}
+.mark.lg { font-size: 0.88rem; padding: 0.15rem 0.6rem; }
+.a_reliable { border-width: 2px; }
+.a_useful_approximation { border-style: solid; }
+.a_contested { border-style: dotted; border-width: 2px; }
+.a_poor { border-style: double; border-width: 3px; }
+.a_untested { border-style: dashed; color: var(--muted); }
+.a_superseded { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--ink-soft); }
+.c_strained { border-style: dotted; border-width: 2px; }
+.c_incoherent_as_held { border-style: double; border-width: 3px; }
+
+.basis { color: var(--ink-soft); margin-left: 0.5rem; }
+
+.regimes { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1rem; font-family: var(--sans); font-size: 0.84rem; }
+.regimes th {
+  text-align: left; font-weight: 500; color: var(--muted); font-variant: small-caps; letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--rule); padding: 0.3rem 0.6rem 0.3rem 0;
+}
+.regimes td { vertical-align: top; padding: 0.55rem 0.6rem 0.55rem 0; border-bottom: 1px solid var(--rule-soft); line-height: 1.5; }
+.regimes td:first-child { width: 30%; color: var(--ink); font-family: var(--serif); font-size: 0.95rem; }
+.regimes td:nth-child(2) { width: 9.5rem; white-space: nowrap; }
+.regimes td:last-child { color: var(--ink-soft); }
+
+.roleGroup { margin: 0.4rem 0 1rem; }
+.roleGroup h3 {
+  font-family: var(--sans); font-size: 0.78rem; font-weight: 600; color: var(--muted);
+  font-variant: small-caps; letter-spacing: 0.05em; margin: 0.9rem 0 0.2rem;
+}
+.components { list-style: none; margin: 0; padding: 0; }
+.component { padding: 0.6rem 0; border-top: 1px solid var(--rule-soft); }
+.component:first-child { border-top: none; }
+.componentText { margin: 0 0 0.3rem; font-size: 1.02rem; line-height: 1.45; }
+.componentMeta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem;
+  font-family: var(--sans); font-size: 0.74rem; color: var(--muted);
+}
+.needs { margin: 0.3rem 0 0; font-family: var(--sans); font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft); }
+.needs :global(.sc) { margin-right: 0.3rem; }
+
+.relations { list-style: none; margin: 0.5rem 0 1rem; padding: 0; font-family: var(--sans); font-size: 0.84rem; }
+.relations li { display: grid; gap: 0.15rem; padding: 0.5rem 0; border-top: 1px solid var(--rule-soft); line-height: 1.45; }
+.relations li:first-child { border-top: none; }
+.relWord { color: var(--muted); font-variant: small-caps; letter-spacing: 0.04em; margin-right: 0.4rem; }
+.relNote { color: var(--ink-soft); }

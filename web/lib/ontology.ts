@@ -1,7 +1,7 @@
 import type {
   ArgumentVerdict, AssessmentStatus, CheckKind, ClaimType, LeanCheckSummary,
   QuestionStanding, RelationType, RequestOutcome, RequestState, Stance, TreeNode, ValueShown,
-  SetAside, ListFidelity, CaseVerdict,
+  SetAside, ListFidelity, CaseVerdict, ModelComponentRole, ModelCoherence, ModelHeadline, ModelRelationWord, ModelOrientation,
 } from "./types";
 import { orderByMention } from "./claim-links";
 
@@ -22,6 +22,7 @@ export const DEFINED_IN = {
   quantity: "/docs/constitution#ii4-quantities",
   question: "/docs/constitution#ii5-questions",
   list: "/docs/constitution#ii6-artifacts",
+  artifact: "/docs/constitution#ii6-artifacts",
   standing: "/docs/constitution#iv2-explicit-uncertainty",
   request: "/docs/constitution#vii3-instruments",
   importance: "/docs/constitution#vi2-claim-importance-and-proportional-effort",
@@ -855,6 +856,73 @@ export function isCaseVerdict(s: unknown): s is CaseVerdict {
 export const CASE_FRAMEWORK: Record<string, string> = {
   assurance_2_cae: "Assurance 2.0, Claims, Arguments, Evidence",
   none: "No named framework",
+};
+
+// A model (constitution §II.6, #488): a gears-level account of how
+// something works. Its fidelity is every artifact's, said of its
+// description; the rest of its judgment says how the model fares. None of
+// it is a verdict on a component, which keeps its own status.
+export const MODEL_FIDELITY_DEF: Record<ListFidelity, string> = {
+  faithful:
+    "The description is the model as those who hold it hold it, neither weaker nor stronger, and presents the nodes it draws on as the graph holds them.",
+  incomplete: "Parts of the model its specification covers are known to be missing from the description; the model's page says which.",
+  misleading: "The description would lead a reader to a model its holders would not recognise, or to a conclusion what it draws on does not support.",
+  ill_specified: "Its specification does not fix which model of which phenomenon this is, or quietly asserts something contested.",
+};
+
+// An artifact of no recurring kind (#1324): the four words said of a document.
+export const OTHER_FIDELITY_DEF: Record<ListFidelity, string> = {
+  faithful: "Accurate to what it draws on, complete for its specification, current, and fair in what it selects and how it presents it.",
+  incomplete: "Something its specification covers is known to be missing; the page says what.",
+  misleading: "Its selection, order or framing would lead a reader to a conclusion what it draws on does not support.",
+  ill_specified: "Its specification does not say what belongs in it, or quietly asserts something contested.",
+};
+
+export const MODEL_ROLE: Record<ModelComponentRole, { label: string; plural: string; def: string }> = {
+  mechanism: { label: "Mechanism", plural: "Mechanisms", def: "A causal or structural part the model posits." },
+  assumption: { label: "Assumption", plural: "Assumptions", def: "What the model takes as given." },
+  prediction: { label: "Prediction", plural: "Predictions", def: "What the model implies that could be checked." },
+  scope_condition: { label: "Scope condition", plural: "Scope conditions", def: "Where the model is meant to apply." },
+};
+
+export const MODEL_COHERENCE: Record<ModelCoherence, { label: string; def: string }> = {
+  coherent: { label: "Coherent", def: "Its gears fit together as the model is held." },
+  strained: {
+    label: "Strained",
+    def: "Its gears fit only with an assumption the model does not state, or pull against each other somewhere.",
+  },
+  incoherent_as_held: { label: "Incoherent as held", def: "Two of its gears, as the model is held, cannot both hold." },
+};
+
+export const MODEL_ADEQUACY: Record<ModelHeadline, { label: string; def: string }> = {
+  reliable: { label: "Reliable", def: "Its predictions hold in this regime, and it can be relied on there." },
+  useful_approximation: {
+    label: "Useful approximation",
+    def: "Wrong in its details in this regime, and good enough for the use it is put to there.",
+  },
+  contested: { label: "Contested", def: "Informed judges disagree, on the evidence, about how well it does here." },
+  poor: { label: "Poor", def: "Its predictions fail in this regime." },
+  untested: { label: "Untested", def: "Nothing the graph holds shows how it does here." },
+  superseded: { label: "Superseded", def: "Another model does what this one does, and better." },
+};
+
+export function isModelAdequacy(s: unknown): s is ModelHeadline {
+  return typeof s === "string" && s in MODEL_ADEQUACY;
+}
+
+export const MODEL_RELATION: Record<ModelRelationWord, string> = {
+  rival: "Rival",
+  refines: "Refines",
+  refined_by: "Refined by",
+  special_case_of: "A special case of",
+  has_special_case: "Has as a special case",
+  variant_of: "A variant of",
+  has_variant: "Has as a variant",
+};
+
+export const MODEL_ORIENTATION: Record<ModelOrientation, string> = {
+  descriptive: "Describes how it works",
+  prescriptive: "Describes how it was designed or is meant to work",
 };
 
 // A request's life and what came back from work on it (Part VII, Requests;

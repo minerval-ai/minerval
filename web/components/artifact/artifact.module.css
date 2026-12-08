@@ -1,0 +1,34 @@
+/* The document a model's or a kindless artifact's Steward keeps
+   (constitution §II.6). Ink for what is the artifact's own; status colour
+   only on the nodes it presents, whose judgments are their own. */
+
+.document { margin: 0.6rem 0 1.2rem; }
+.document :global(p) { line-height: 1.6; }
+
+.card { margin: 0.7rem 0; }
+.cardFoot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem;
+  margin-top: 0.35rem; font-family: var(--sans); font-size: 0.74rem; color: var(--muted);
+}
+.kind { font-style: italic; }
+.moved { color: var(--ink); font-weight: 600; }
+
+.nodes { list-style: none; margin: 0.6rem 0 1rem; padding: 0; font-size: 0.95rem; }
+.nodes li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem;
+  padding: 0.45rem 0; border-top: 1px solid var(--rule-soft); line-height: 1.45;
+}
+.nodes li:first-child { border-top: none; }
+.nodeMark { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--sans); font-size: 0.74rem; }
+
+.missing { font-family: var(--sans); font-size: 0.8rem; color: var(--muted); font-style: italic; }
+.caption { font-family: var(--sans); font-size: 0.76rem; color: var(--muted); margin: 0.2rem 0 0.8rem; }
+
+.draft {
+  font-family: var(--sans); font-size: 0.8rem; color: var(--ink-soft);
+  border: 1px dashed var(--rule-strong); border-radius: 4px;
+  padding: 0.55rem 0.75rem; margin: 0.8rem 0 0.4rem; line-height: 1.5;
+}
+.draft :global(.sc) { margin-right: 0.35rem; color: var(--ink); }
+
+.revision { font-family: var(--sans); font-size: 0.74rem; color: var(--faint); margin: 0 0 1rem; }

@@ -940,7 +940,209 @@ export const SAFETY_CASE: ClaimDetail = {
   related: [],
 };
 
-export const KIND_CLAIMS: ClaimDetail[] = [FLU_DEATHS, FLU_OVER_50M, FLU_ORIGIN, FLU_ORIGIN_LIST, SAFETY_CASE];
+// A model (constitution §II.6, #488): the SIR model of epidemic spread, a
+// shared account held across epidemiology. Its gears are ordinary claims with
+// their own verdicts; the model's judgment says how it does regime by regime,
+// with a headline for the use that dominates it. One component has moved
+// since the judgment, and a refinement and a rival are recorded.
+export const SIR_MODEL_ID = "sir-model";
+const SIR = {
+  massAction: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a01",
+  recovery: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a02",
+  mixing: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a03",
+  immunity: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a04",
+  peak: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a05",
+  herd: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a06",
+  scope: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a07",
+  r0: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a08",
+};
+
+const sirNode = (id: string, text: string, status: string | null, changed = false) => ({
+  id, text, kind: "claim" as const, status, credence: null, standing: null, estimate: null, unit: null, changed_since: changed,
+});
+
+export const SIR_MODEL: ClaimDetail = {
+  claim: {
+    id: SIR_MODEL_ID,
+    kind: "artifact",
+    text: "The SIR model of epidemic spread",
+    claim_type: "empirical_derived",
+    state: "active",
+    decomposition_status: "complete",
+    importance: 0.55,
+    contestation: null,
+    steward_state: "done",
+    created_by: "claim_steward",
+    created_at: CREATED,
+    updated_at: ASSESSED,
+  },
+  subclaim_count: 7,
+  formalization: null, verification: null, bounty: null, attempts: [], prize_claims: [], research_runs: [],
+  // A model has no status; its judgment is model.assessment.
+  assessment: null,
+  model: {
+    spec: {
+      subtype: "model",
+      statement:
+        "The susceptible–infectious–recovered (SIR) compartmental model of an epidemic's course in a population, as held in mathematical epidemiology since Kermack and McKendrick (1927).",
+      phenomenon: "The rise, peak and end of an epidemic of an infection that confers lasting immunity, in a closed population.",
+      orientation: "descriptive",
+      held_by: "Mathematical epidemiology; taught as the field's base model and used in outbreak response.",
+      not_covered: "Infections with a long latent period, waning immunity, vaccination, and spatial or age structure, each of which its refinements add.",
+    },
+    document: {
+      body: `The model divides a closed population into three compartments: the **susceptible**, the **infectious**, and the **recovered**, who are immune. Two rates move people between them, and the rest of the model follows from those two.
+
+New infections arise in proportion to how often susceptible and infectious people meet, and every pair is as likely to meet as any other:
+
+{{node ${SIR.massAction}}}
+
+{{node ${SIR.mixing}}}
+
+The infectious recover at a constant rate, and recovery confers immunity for the length of the epidemic [claim:${SIR.recovery}] [claim:${SIR.immunity}]. The ratio of the two rates is the basic reproduction number, R₀ [claim:${SIR.r0}].
+
+From these the model's predictions follow: the epidemic grows while each case causes more than one new case, peaks when the susceptible share has fallen to 1/R₀, and ends before everyone is infected.
+
+{{nodes ${SIR.peak} ${SIR.herd}}}
+
+Holders of the model use it as a first account of an outbreak and as the base the field's richer models refine; its critics, and its holders in their more careful work, point to the mixing assumption as where it parts from real populations.`,
+      revision: 3,
+      written_by: "artifact_steward",
+      draft: false,
+      updated_at: ASSESSED,
+      history: [
+        { revision: 2, written_by: "artifact_steward", at: "2026-10-01T10:00:00Z" },
+        { revision: 1, written_by: "artifact_steward", at: "2026-09-12T10:00:00Z" },
+      ],
+    },
+    components: [
+      { id: "c1", role: "mechanism", position: 1, statement: "The force of infection: the rate at which the susceptible become infected.", node: sirNode(SIR.massAction, "In an epidemic of a directly transmitted infection, new infections arise at a rate proportional to the product of the numbers of susceptible and infectious people.", "supported") },
+      { id: "c2", role: "mechanism", position: 2, statement: "Recovery, at a constant rate whose inverse is the mean infectious period.", node: sirNode(SIR.recovery, "For many acute infections, the time a person stays infectious is roughly exponentially distributed around a stable mean.", "doubtful") },
+      { id: "c3", role: "assumption", position: 3, statement: "Homogeneous mixing: every susceptible person is equally likely to meet every infectious one.", node: sirNode(SIR.mixing, "In human populations, contacts relevant to respiratory transmission are close to homogeneously mixed.", "contradicted", true) },
+      { id: "c4", role: "assumption", position: 4, statement: "The recovered stay immune for the length of the epidemic.", node: sirNode(SIR.immunity, "Recovery from pandemic influenza confers immunity to the same strain lasting at least a year.", "supported") },
+      { id: "c5", role: "prediction", position: 5, statement: "The epidemic peaks when the susceptible share falls to 1/R₀.", node: sirNode(SIR.peak, "An epidemic of an immunizing infection peaks when the susceptible share of the population falls to about the inverse of its basic reproduction number.", "supported") },
+      { id: "c6", role: "prediction", position: 6, statement: "The share that must be immune to prevent growth is 1 − 1/R₀.", node: sirNode(SIR.herd, "The share of a population that must be immune to stop an epidemic's growth is 1 − 1/R₀.", "inconclusive") },
+      { id: "c7", role: "scope_condition", position: 7, statement: "The population is closed, and the epidemic short beside births, deaths and waning immunity.", node: sirNode(SIR.scope, "Over the course of a single epidemic wave of influenza, births, deaths from other causes and migration change a city's population by under one percent.", "verified") },
+    ],
+    relations: [
+      {
+        id: "r1", relation: "refined_by",
+        other: { id: "seir-model", title: "The SEIR model of epidemic spread", headline: "reliable", fidelity: "faithful", page_url: "/claims/seir-model" },
+        note: "Adds an exposed compartment between infection and infectiousness, for infections with a latent period.",
+      },
+      {
+        id: "r2", relation: "rival",
+        other: { id: "network-epidemic-model", title: "Contact-network models of epidemic spread", headline: null, fidelity: "incomplete", page_url: "/claims/network-epidemic-model" },
+        note: "Replaces homogeneous mixing with a contact network, so that who meets whom sets the course and the final size of the epidemic.",
+      },
+    ],
+    nodes: [sirNode(SIR.r0, "The basic reproduction number of the 1918 pandemic influenza in its autumn wave was between 1.5 and 2.5 in most cities studied.", "supported")],
+    fidelity: "faithful",
+    coherence: "coherent",
+    headline: "useful_approximation",
+    assessment: {
+      id: "sir-a1",
+      fidelity: "faithful",
+      summary:
+        "The SIR model is a useful approximation for the early course and peak timing of an outbreak of an immunizing infection, and its predictions there are [[claim:" + SIR.peak + "|well supported]]. Its homogeneous-mixing assumption is [[claim:" + SIR.mixing + "|contradicted]] for real human populations, which is why it overstates the share an epidemic finally infects and the immunity needed to stop it. The description sets the model out as its holders state it, with the mixing assumption named as its weak point by holders and critics alike.",
+      reasoning_trace:
+        "Read Kermack and McKendrick (1927), two standard textbooks, and three reviews that criticize the mixing assumption. Each component is worded as a proposition about epidemics, not about the model. Checked the predictions against the graph's assessments of them and against the 1918 autumn-wave data the graph holds.",
+      gaps: null,
+      confidence: 0.75,
+      model: "claude-opus-5-5",
+      run_id: null,
+      assessed_at: ASSESSED,
+      coherence: "coherent",
+      coherence_basis: "The two rates and the three compartments determine the predictions; nothing in it pulls against anything else.",
+      regimes: [
+        { regime: "Early growth of an outbreak in a large population", adequacy: "reliable", basis: "Exponential growth at rate (R₀ − 1)/D fits early case counts in the outbreaks the graph holds, before mixing structure matters." },
+        { regime: "Timing and height of the peak", adequacy: "useful_approximation", basis: "Predicts the peak near the right time; overstates its height where contacts cluster." },
+        { regime: "Final size and the herd-immunity threshold", adequacy: "poor", basis: "Overstates both where contact rates vary, because the most connected are infected first; the threshold claim is inconclusive in the graph." },
+        { regime: "Infections with waning immunity, over years", adequacy: "untested", basis: "Outside its scope condition; its refinements are used here instead." },
+      ],
+      comparison:
+        "Its refinement, the SEIR model, does better wherever the latent period matters and is used in its place for influenza forecasting. Contact-network models do better on final size and on targeted interventions, at the cost of needing contact data the SIR model does without.",
+      headline: "useful_approximation",
+    },
+    stale: true,
+    changed_nodes: 1,
+  },
+  dependents: [],
+  related: [],
+};
+
+// An artifact of no recurring kind (#1324): a timeline proposed from a page a
+// reader saved. Its document is still the proposer's draft, and no Steward
+// has judged it yet.
+export const FLU_TIMELINE_ID = "flu-1918-timeline";
+const TL = {
+  spring: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b01",
+  autumn: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b02",
+  w3: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b03",
+};
+
+export const FLU_TIMELINE: ClaimDetail = {
+  claim: {
+    id: FLU_TIMELINE_ID,
+    kind: "artifact",
+    text: "A timeline of the three waves of the 1918–1920 influenza pandemic",
+    claim_type: "empirical_derived",
+    state: "active",
+    decomposition_status: "complete",
+    importance: 0.3,
+    contestation: null,
+    steward_state: "idle",
+    created_by: "user",
+    created_at: ASSESSED,
+    updated_at: ASSESSED,
+  },
+  subclaim_count: 3,
+  formalization: null, verification: null, bounty: null, attempts: [], prize_claims: [], research_runs: [],
+  assessment: null,
+  artifact: {
+    spec: {
+      subtype: "other",
+      statement:
+        "A timeline of the 1918–1920 influenza pandemic's three waves, for a reader who wants to see when each began, where, and how deadly it was, with the graph's judgment of each dated claim.",
+      not_covered: "Where the pandemic began, which the graph's list of origin hypotheses covers.",
+    },
+    document: {
+      body: `## Spring 1918
+
+The first wave was mild and is recorded mostly in military camps and in cities in the United States and Western Europe.
+
+{{node ${TL.spring}}}
+
+## Autumn 1918
+
+The second wave was the deadliest. Most of the pandemic's deaths fell between September and December 1918 [claim:${TL.autumn}].
+
+## Winter 1919 and after
+
+A third wave followed in early 1919, and smaller outbreaks continued into 1920 in some places.
+
+{{node ${TL.w3}}}`,
+      revision: 0,
+      written_by: "proposer",
+      draft: true,
+      updated_at: ASSESSED,
+      history: [],
+    },
+    nodes: [
+      { id: TL.spring, text: "The first wave of the 1918 influenza pandemic, in spring 1918, had a case fatality rate below 1% in most places recorded.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: TL.autumn, text: "Most deaths in the 1918–1920 influenza pandemic occurred between September and December 1918.", kind: "claim", status: "verified", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: TL.w3, text: "A third wave of the 1918 influenza pandemic occurred in early 1919 in Europe, North America and Australia.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+    ],
+    fidelity: null,
+    assessment: null,
+    stale: null,
+    changed_nodes: 0,
+  },
+  dependents: [],
+  related: [],
+};
+
+export const KIND_CLAIMS: ClaimDetail[] = [FLU_DEATHS, FLU_OVER_50M, FLU_ORIGIN, FLU_ORIGIN_LIST, SAFETY_CASE, SIR_MODEL, FLU_TIMELINE];
 
 // The quantity and the question as the browse list and search serve them,
 // so the offline /claims shows every kind (the cut claim is a plain claim).
@@ -958,15 +1160,27 @@ export const KIND_INDEX: SearchResultItem[] = [
     standing: "open",
   },
   {
-    id: FLU_ORIGIN_LIST_ID, kind: "artifact", text: FLU_ORIGIN_LIST.claim.text, claim_type: "empirical_derived",
+    id: FLU_ORIGIN_LIST_ID, kind: "artifact", artifact_subtype: "list", text: FLU_ORIGIN_LIST.claim.text, claim_type: "empirical_derived",
     state: "active", similarity_score: 0.44, importance: FLU_ORIGIN_LIST.claim.importance,
     assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
     fidelity: "incomplete",
   },
   {
-    id: CASE_ID, kind: "artifact", text: SAFETY_CASE.claim.text, claim_type: "empirical_derived",
+    id: CASE_ID, kind: "artifact", artifact_subtype: "safety_case", text: SAFETY_CASE.claim.text, claim_type: "empirical_derived",
     state: "active", similarity_score: 0.4, importance: SAFETY_CASE.claim.importance,
     assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
     fidelity: "incomplete",
+  },
+  {
+    id: SIR_MODEL_ID, kind: "artifact", artifact_subtype: "model", text: SIR_MODEL.claim.text, claim_type: "empirical_derived",
+    state: "active", similarity_score: 0.38, importance: SIR_MODEL.claim.importance,
+    assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
+    fidelity: "faithful", model_headline: "useful_approximation",
+  },
+  {
+    id: FLU_TIMELINE_ID, kind: "artifact", artifact_subtype: "other", text: FLU_TIMELINE.claim.text, claim_type: "empirical_derived",
+    state: "active", similarity_score: 0.36, importance: FLU_TIMELINE.claim.importance,
+    assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
+    fidelity: null,
   },
 ];
