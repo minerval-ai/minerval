@@ -541,7 +541,21 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
             type: "string",
             description:
               "The name of a particular person or organization it is put to, where you know who is placed to do it. " +
-              "Leave it out for a request open to anyone, which most are; words such as \"open to anyone\" are read as no party.",
+              "Leave it out for a request open to anyone, which most are; words such as \"open to anyone\" are read as no party. " +
+              "What kind of party could do it goes in who_could.",
+          },
+          addressee_account_id: {
+            type: "string",
+            description:
+              "The account or organization on Minerval it is put to, by id where you have one (a contribution or a page names it), so that it reaches them here. " +
+              "addressed_to defaults to its name.",
+          },
+          addressee_identifier: {
+            type: "string",
+            description:
+              "Where the party is not on Minerval, an identifier that says which party it is: orcid:<id> for a person, ror:<id> or " +
+              "domain:<domain> for an organization, doi:<doi> for a work's authors. Needs addressed_to. An organization that later " +
+              "verifies that domain here receives the request.",
           },
           claim_ids: { type: "array", items: { type: "string" } },
           source_ids: {
@@ -595,7 +609,14 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
           why: { type: "string" },
           satisfied_by: { type: "string" },
           who_could: { type: "string" },
-          addressed_to: { type: "string", description: "A party's name; an empty string withdraws the address and opens the request to anyone." },
+          addressed_to: {
+            type: "string",
+            description:
+              "A party's name. It replaces the whole address, with addressee_account_id or addressee_identifier if given; an empty string " +
+              "withdraws it and opens the request to anyone.",
+          },
+          addressee_account_id: { type: "string", description: "The account or organization on Minerval it is put to." },
+          addressee_identifier: { type: "string", description: "orcid:, ror:, domain: or doi: for a party not on Minerval." },
           budget_usd: { type: "number" },
         },
         required: ["request_id"],
@@ -1282,6 +1303,10 @@ async function executeKindToolImpl(
         satisfiedBy: str(input.satisfied_by),
         whoCould: optStr(input.who_could) ?? null,
         addressedTo: optStr(input.addressed_to) ?? null,
+        addressee: {
+          accountId: optStr(input.addressee_account_id) ?? null,
+          identifier: optStr(input.addressee_identifier) ?? null,
+        },
         bearsOnText: optStr(input.bears_on_text) ?? null,
         claimIds,
         sourceIds,
@@ -1389,7 +1414,9 @@ async function executeKindToolImpl(
       // here keeps this label's take-up of it (request-adoption-service.ts).
       const denied = await mayKeep(str(input.request_id), ctx);
       if (denied) return refuse(denied);
-      const rewords = ["ask", "why", "satisfied_by", "who_could", "addressed_to"].some((k) => input[k] !== undefined);
+      const rewords = ["ask", "why", "satisfied_by", "who_could", "addressed_to", "addressee_account_id", "addressee_identifier"].some(
+        (k) => input[k] !== undefined
+      );
       if (!rewords && input.budget_usd === undefined) return refuse("Nothing to revise.");
       const { id: requestId, note: takenUp } = await requestToActOn(str(input.request_id), {
         kind: "admin",
@@ -1404,6 +1431,10 @@ async function executeKindToolImpl(
           satisfiedBy: input.satisfied_by === undefined ? undefined : str(input.satisfied_by),
           whoCould: input.who_could === undefined ? undefined : str(input.who_could),
           addressedTo: input.addressed_to === undefined ? undefined : str(input.addressed_to),
+          addressee: {
+            accountId: optStr(input.addressee_account_id) ?? null,
+            identifier: optStr(input.addressee_identifier) ?? null,
+          },
         });
       }
       if (input.budget_usd !== undefined) {

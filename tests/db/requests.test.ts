@@ -85,7 +85,7 @@ describe("filing", () => {
     });
     expect(await getRequest(two.id)).toMatchObject({
       keeper: { kind: "curator", label: "the Curator" },
-      state: "addressed",
+      state: "open",
       addressed_to: "Pathology archives",
     });
 
@@ -231,9 +231,9 @@ describe("listing and routes", () => {
     expect(facets).not.toBeNull();
     expect(facets!.states).toEqual([{ state: (await getRequest(onCentral.id))!.state, count: 1 }]);
     expect(facets!.tags).toEqual([{ slug: word, name: "Zt topic", count: 1 }]);
-    expect(facets!.asked).toEqual({ anyone: 0, named: 1 });
+    expect(facets!.asked).toEqual({ anyone: 0, named: 1, mine: null });
     const untagged = await listRequests({ q: word, live: true, facets: true });
-    expect(untagged.facets!.asked).toEqual({ anyone: 2, named: 1 });
+    expect(untagged.facets!.asked).toEqual({ anyone: 2, named: 1, mine: null });
     expect(untagged.facets!.states.reduce((t, s) => t + s.count, 0)).toBe(4);
     expect(untagged.facets!.waiting).toBe(3);
 

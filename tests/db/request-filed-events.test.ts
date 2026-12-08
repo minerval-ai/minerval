@@ -92,7 +92,7 @@ describe("addressed_to that names no party", () => {
     expect(await getRequest(open.id)).toMatchObject({ state: "open", addressed_to: null });
 
     const named = await fileRequest({ ...BASE, claimIds: [node], addressedTo: "The trial's sponsor", filer: { kind: "admin", agent: "curator" } });
-    expect(await getRequest(named.id)).toMatchObject({ state: "addressed", addressed_to: "The trial's sponsor" });
+    expect(await getRequest(named.id)).toMatchObject({ state: "open", addressed_to: "The trial's sponsor" });
     await reviseRequest({ requestId: named.id, addressedTo: "Anyone who can do it" });
     expect(await getRequest(named.id)).toMatchObject({ state: "open", addressed_to: null });
   });

@@ -22,6 +22,7 @@ import {
 } from "@/lib/requests";
 import { RequestFunding } from "./RequestFunding";
 import { TakeUp } from "./TakeUp";
+import { SentIt } from "./SentIt";
 import styles from "./request.module.css";
 
 // Requests (constitution Part VII, Requests): something someone could do
@@ -195,6 +196,9 @@ export function RequestListItem({
               <>
                 {" "}
                 <strong className={styles.askedOf}>asked of {r.addressed_to}</strong>
+                {r.address && !r.address.on_minerval && (
+                  <> ({r.address.sent.length > 0 ? "not on Minerval; sent to them" : "not on Minerval; not yet sent to them"})</>
+                )}
               </>
             )}
             {money && <> · {money.words}</>}
@@ -237,7 +241,7 @@ const STANDS_LABEL: Record<RequestsStands, string> = {
   live: "Still open to work",
   any: "In any state",
   open: "Open",
-  addressed: "Put to someone",
+  addressed: "Open",
   in_progress: "Being worked on",
   met: "Met",
   declined: "Declined",
@@ -325,7 +329,7 @@ export function RequestIndex({
   if (view.tag) active.push({ label: `Topic: ${tagName}`, href: requestsHref(view, { tag: null }) });
   if (view.asked) {
     active.push({
-      label: view.asked === "named" ? "Asked of someone named" : "Open to anyone",
+      label: view.asked === "me" ? "Asked of you" : view.asked === "named" ? "Asked of someone named" : "Open to anyone",
       href: requestsHref(view, { asked: null }),
     });
   }
@@ -423,6 +427,14 @@ export function RequestIndex({
                 on={view.asked === "named"}
                 href={requestsHref(view, { asked: view.asked === "named" ? null : "named" })}
               />
+              {(facets?.asked.mine != null || view.asked === "me") && (
+                <FacetLink
+                  label="You, or an organization you are in"
+                  count={facets?.asked.mine ?? null}
+                  on={view.asked === "me"}
+                  href={requestsHref(view, { asked: view.asked === "me" ? null : "me" })}
+                />
+              )}
             </div>
 
             <div className="fnd-facet" role="group" aria-label="Funding">
@@ -720,6 +732,30 @@ export function RequestView({ r, cards }: { r: RequestItem; cards: Map<string, C
             )}
           </section>
 
+          {r.address && (
+            <section>
+              <h2>Asked of</h2>
+              <p>
+                {r.address.in_words}
+                {r.address.account_id && (
+                  <>
+                    {" "}
+                    <a href={`/contributors/${r.address.account_id}`}>Their record</a>
+                  </>
+                )}
+              </p>
+              {r.address.sent.length > 1 && (
+                <ul>
+                  {r.address.sent.map((s) => (
+                    <li key={s.account_id}>
+                      {s.by}, {fmtDate(s.at)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
           {r.addressed_to_mandate && (
             <section>
               <h2>Addressed to a published mandate</h2>
@@ -820,6 +856,15 @@ export function RequestView({ r, cards }: { r: RequestItem; cards: Map<string, C
                 </p>
               )}
               <TakeUp requestId={r.id} />
+              {r.address && !r.address.on_minerval && (
+                <>
+                  <p>
+                    {r.address.name} is not on Minerval and learns of this only if someone tells them. If you sent it
+                    to them, say so here, and how; it shows on the record under your name.
+                  </p>
+                  <SentIt requestId={r.id} />
+                </>
+              )}
             </div>
           ) : (
             <div className={styles.box}>

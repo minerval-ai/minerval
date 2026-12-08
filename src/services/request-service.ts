@@ -34,6 +34,18 @@ import { enqueueSteward } from "./queue-service.js";
 import { mergedAliasRefusals } from "./claim-alias-service.js";
 import { currentLabel } from "../llm/usage-context.js";
 import { recordEvent } from "./event-service.js";
+import {
+  ADDRESSEE_COLUMNS,
+  ADDRESSEE_JOINS,
+  AddresseeError,
+  askedOfAccountSql,
+  requestAddress,
+  resolveAddressee,
+  sentStatements,
+  type AddresseeInput,
+  type AddresseeRow,
+  type RequestAddress,
+} from "./request-addressee.js";
 
 export class RequestError extends Error {
   constructor(message: string) {
@@ -75,6 +87,16 @@ async function embedRequest(ask: string, why: string): Promise<string | null> {
 const NAMES_NO_PARTY =
   /^(?:it is |this is )?(?:open(?: to (?:anyone|anybody|everyone|everybody|all|the public|any party|any one))?|anyone|anybody|everyone|everybody|all|the public|any party|none|no one|nobody|nobody in particular|no one in particular|n\/?a|unaddressed|not addressed|unspecified)(?: (?:who|that|able) .*)?$/;
 
+/** Who a request is asked of, with an addressee's mistakes said as the request's own. */
+async function addressee(q: Parameters<typeof resolveAddressee>[0], words: string | null, input: AddresseeInput) {
+  try {
+    return await resolveAddressee(q, words, input);
+  } catch (err) {
+    if (err instanceof AddresseeError) throw new RequestError(err.message);
+    throw err;
+  }
+}
+
 /** The party a request is put to, or null where the words name none. */
 export function addressedParty(raw: string | null | undefined): string | null {
   const v = raw?.trim();
@@ -95,7 +117,10 @@ export async function fileRequest(input: {
   why: string;
   satisfiedBy: string;
   whoCould?: string | null;
+  /** The party it is asked of, by name; never a kind of party (that is whoCould). */
   addressedTo?: string | null;
+  /** Which party addressedTo is, where that can be said (request-addressee.ts). */
+  addressee?: AddresseeInput | null;
   bearsOnText?: string | null;
   claimIds?: string[];
   sourceIds?: string[];
@@ -138,6 +163,11 @@ export async function fileRequest(input: {
     publishedFaceId = face.id;
     addressedTo = `${face.publisher}: ${face.name}`;
   }
+  const to =
+    input.askedOf || publishedFaceId
+      ? { addressedTo, accountId: null, partyId: null, identifier: null }
+      : await addressee(null, addressedTo, input.addressee ?? {});
+  addressedTo = to.addressedTo;
   // Embedded before the transaction, so no row lock waits on the network.
   const embedding = await embedRequest(input.ask, input.why);
   const filed = await withTransaction(async (tx) => {
@@ -155,8 +185,9 @@ export async function fileRequest(input: {
          (ask, why, satisfied_by, who_could, addressed_to, bears_on_text,
           filer_kind, filer_agent, filer_contributor_id, filer_grant_id, filer_run_id,
           keeper_kind, keeper_claim_id, state, embedding, budget_micro_usd, sensitivity_label,
-          asked_of_face_id, asked_as, asked_budget_micro_usd)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::vector, $16, $17, $18, $19, $20) RETURNING id`,
+          asked_of_face_id, asked_as, asked_budget_micro_usd,
+          addressee_account_id, addressee_party_id, addressee_identifier)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::vector, $16, $17, $18, $19, $20, $21, $22, $23) RETURNING id`,
       [
         input.ask.trim(),
         input.why.trim(),
@@ -171,13 +202,17 @@ export async function fileRequest(input: {
         filer.kind === "contributor" ? null : (filer.runId ?? null),
         keeperClaimId ? "steward" : "curator",
         keeperClaimId,
-        addressedTo ? "addressed" : "open",
+        // Who it is asked of is not a state: a request put to a party is open until someone takes it up.
+        "open",
         embedding,
         budgetMicroUsd,
         currentLabel(),
         input.askedOf?.faceId ?? publishedFaceId,
         input.askedOf?.as ?? null,
         input.askedOf?.budgetMicroUsd ?? null,
+        to.accountId,
+        to.partyId,
+        to.identifier,
       ]
     );
     const id = row!.id;
@@ -203,6 +238,7 @@ export async function fileRequest(input: {
     payload: {
       who_could: input.whoCould?.trim() || null,
       addressed_to: addressedTo,
+      addressee_identifier: to.identifier,
       bears_on_text: input.bearsOnText?.trim() || null,
     },
   });
@@ -372,7 +408,14 @@ export async function reviseRequest(input: {
   why?: string | null;
   satisfiedBy?: string | null;
   whoCould?: string | null;
+  /**
+   * The party it is asked of, by name. A new name replaces the whole
+   * address, with what `addressee` says of it; words that name no party
+   * withdraw it, and the request is open to anyone.
+   */
   addressedTo?: string | null;
+  /** Which party it is asked of (request-addressee.ts). Given alone, it keeps the name unless it names an account or party. */
+  addressee?: AddresseeInput | null;
   bearsOnText?: string | null;
 }): Promise<void> {
   const text = (v: string | null | undefined) => (v === undefined ? undefined : v?.trim() || null);
@@ -381,35 +424,45 @@ export async function reviseRequest(input: {
     ["why", text(input.why)],
     ["satisfied_by", text(input.satisfiedBy)],
     ["who_could", text(input.whoCould)],
-    // Words that name no party withdraw the address, as an empty value does.
-    ["addressed_to", input.addressedTo === undefined ? undefined : addressedParty(input.addressedTo)],
     ["bears_on_text", text(input.bearsOnText)],
   ];
+  const readdressing = input.addressedTo !== undefined || (input.addressee != null && Object.values(input.addressee).some((v) => v != null));
   for (const [col, v] of fields) {
     if (["ask", "why", "satisfied_by"].includes(col) && v === null) {
       throw new RequestError(`A request keeps its ${col}`);
     }
   }
-  const set = fields.filter(([, v]) => v !== undefined);
-  if (set.length === 0) throw new RequestError("Nothing to revise");
+  const set: [string, unknown][] = fields.filter(([, v]) => v !== undefined);
+  if (set.length === 0 && !readdressing) throw new RequestError("Nothing to revise");
   await withTransaction(async (tx) => {
-    const [req] = await tx.query<{ state: RequestState; addressed_to: string | null }>(
-      `SELECT state, addressed_to FROM requests WHERE id = $1 FOR UPDATE`,
+    const [req] = await tx.query<{ state: RequestState; addressed_to: string | null; asked_of_face_id: string | null }>(
+      `SELECT state, addressed_to, asked_of_face_id FROM requests WHERE id = $1 FOR UPDATE`,
       [input.requestId]
     );
     if (!req) throw new RequestError(`Request ${input.requestId} not found`);
     if (isClosed(req.state)) throw new RequestError(`Request ${input.requestId} is ${req.state}`);
+    if (readdressing) {
+      if (req.asked_of_face_id) {
+        throw new RequestError("This request is addressed to a published mandate or a label above, and that address is kept as it was filed.");
+      }
+      // A new name is a new address; an addressee given alone says which party the name it has is.
+      const named = input.addressee?.accountId || input.addressee?.partyId;
+      const words = input.addressedTo !== undefined ? addressedParty(input.addressedTo) : named ? null : req.addressed_to;
+      const to = words === null && input.addressedTo !== undefined
+        ? { addressedTo: null, accountId: null, partyId: null, identifier: null }
+        : await addressee(tx, words, input.addressee ?? {});
+      set.push(
+        ["addressed_to", to.addressedTo],
+        ["addressee_account_id", to.accountId],
+        ["addressee_party_id", to.partyId],
+        ["addressee_identifier", to.identifier]
+      );
+    }
     const params: unknown[] = [input.requestId];
     const assignments = set.map(([col, v]) => {
       params.push(v);
       return `${col} = $${params.length}`;
     });
-    // Putting an open request to a party addresses it, and withdrawing the
-    // address opens it again; work under way stays under way.
-    const addressed = set.find(([col]) => col === "addressed_to");
-    if (addressed && req.state !== "in_progress") {
-      assignments.push(`state = '${addressed[1] ? "addressed" : "open"}'`);
-    }
     await tx.query(`UPDATE requests SET ${assignments.join(", ")}, updated_at = now() WHERE id = $1`, params);
   });
   // New wording, new embedding: re-embedded after the transaction, from the
@@ -638,6 +691,13 @@ export interface RequestView {
    */
   asked_of?: { face_id: string; name: string; as: "work" | "mandate"; budget_usd: number };
   /**
+   * Who it is asked of, where it is asked of one party and not by a face
+   * (request-addressee.ts): on Minerval or not, the identifier it was
+   * addressed by, the accounts that said they sent it to a party that is
+   * not here, and all of that in words. Absent on a request open to anyone.
+   */
+  address?: RequestAddress;
+  /**
    * On a request addressed to a mandate another graph published here
    * (published-mandate-service.ts): the mandate, its publisher, and where
    * the request stands with that publisher, read from this graph's own
@@ -652,7 +712,7 @@ export interface RequestView {
   paid_from_below?: { label: string };
 }
 
-interface RequestRowJoined {
+interface RequestRowJoined extends AddresseeRow {
   id: string;
   ask: string;
   why: string;
@@ -710,8 +770,9 @@ const REQUEST_SELECT = `
          r.filer_kind, r.filer_agent, fc.display_name AS contributor_name,
          r.keeper_kind, kc.kind AS keeper_node_kind, r.state, r.state_note, r.created_at,
          r.budget_micro_usd, r.asked_of_face_id, r.asked_as, r.asked_budget_micro_usd, lf.name AS asked_face_name,
-         lf.publisher_account_id AS asked_publisher_id, pc.display_name AS asked_publisher_name, lf.withdrawn_at AS asked_face_withdrawn_at
-    FROM requests r
+         lf.publisher_account_id AS asked_publisher_id, pc.display_name AS asked_publisher_name, lf.withdrawn_at AS asked_face_withdrawn_at,
+         ${ADDRESSEE_COLUMNS}
+    FROM requests r${ADDRESSEE_JOINS}
     LEFT JOIN label_faces lf ON lf.id = r.asked_of_face_id
     LEFT JOIN contributors pc ON pc.id = lf.publisher_account_id
     LEFT JOIN contributors fc ON fc.id = r.filer_contributor_id
@@ -776,7 +837,7 @@ async function assemble(rows: RequestRowJoined[]): Promise<RequestView[]> {
       `SELECT w.request_id, w.by_label, w.outcome, w.summary, w.created_at, w.funded_by_job_id,
               w.research_run_id, rr.run_id, w.budget_micro_usd, w.quote_micro_usd
          FROM request_work w LEFT JOIN research_runs rr ON rr.id = w.research_run_id
-        WHERE w.request_id = ANY($1::uuid[]) AND NOT w.taken_up ORDER BY w.created_at, w.id`,
+        WHERE w.request_id = ANY($1::uuid[]) AND NOT w.taken_up AND w.sent_channel IS NULL ORDER BY w.created_at, w.id`,
       [ids]
     ),
     rawQuery<{
@@ -795,7 +856,7 @@ async function assemble(rows: RequestRowJoined[]): Promise<RequestView[]> {
       [ids]
     ),
   ]);
-  const takenUp = await takenUpOn(ids);
+  const [takenUp, sent] = await Promise.all([takenUpOn(ids), sentStatements(ids)]);
   // Read as the caller, like everything here: a take-up at a label the
   // reader does not read is not returned by the database.
   const adoptions = await rawQuery<{
@@ -911,6 +972,10 @@ async function assemble(rows: RequestRowJoined[]): Promise<RequestView[]> {
               },
             }
           : {}),
+        ...(() => {
+          const address = requestAddress(r, sent.get(r.id) ?? []);
+          return address ? { address } : {};
+        })(),
         ...(r.asked_of_face_id && r.asked_publisher_id
           ? { addressed_to_mandate: addressedToMandate(r, (takenUp.get(r.id) ?? []).find((t) => t.account_id === r.asked_publisher_id) ?? null) }
           : {}),
@@ -1080,10 +1145,13 @@ export interface ListRequestsOptions {
   /** Keep the ones bearing on a node with this topic (a tag slug, or one merged into it). */
   tag?: string;
   /**
-   * Keep the ones open to anyone, or the ones put to a particular party
-   * (named in words, or a mandate another graph published here).
+   * Keep the ones open to anyone, the ones put to a particular party (named
+   * in words, or a mandate another graph published here), or the ones
+   * asked of `accountId` or an organization it is a member of.
    */
-  asked?: "anyone" | "named";
+  asked?: "anyone" | "named" | "me";
+  /** The reader, for asked: "me" and the count of what is asked of them. */
+  accountId?: string | null;
   /** Keep the ones whose work is open on the ledger with nothing yet behind it. */
   waiting?: boolean;
   /**
@@ -1105,7 +1173,8 @@ export interface ListRequestsOptions {
 export interface RequestFacets {
   states: { state: RequestState; count: number }[];
   tags: { slug: string; name: string; count: number }[];
-  asked: { anyone: number; named: number };
+  /** mine: asked of the reader or an organization they are a member of; null where nobody is signed in. */
+  asked: { anyone: number; named: number; mine: number | null };
   waiting: number;
 }
 
@@ -1141,7 +1210,7 @@ async function requestWhere(
       params.push(opts.state);
       where.push(`r.state = $${params.length}`);
     } else if (opts.live) {
-      where.push(`r.state IN ('open', 'addressed', 'in_progress')`);
+      where.push(`r.state IN ('open', 'in_progress')`);
     }
   }
   if (opts.keeper) {
@@ -1166,7 +1235,15 @@ async function requestWhere(
        WHERE t.request_id = r.id
          AND (g.slug = $${n} OR g.merged_into IN (SELECT id FROM tags WHERE slug = $${n})))`);
   }
-  if (opts.asked && without !== "asked") where.push(opts.asked === "named" ? NAMED_SQL : `NOT ${NAMED_SQL}`);
+  if (opts.asked && without !== "asked") {
+    if (opts.asked === "me") {
+      if (!opts.accountId) throw new RequestError("asked=me lists what is asked of the account reading, so it needs one signed in");
+      params.push(opts.accountId);
+      where.push(askedOfAccountSql("r", `$${params.length}`));
+    } else {
+      where.push(opts.asked === "named" ? NAMED_SQL : `NOT ${NAMED_SQL}`);
+    }
+  }
   if (opts.waiting && without !== "waiting") where.push(waitingSql());
   // A search works as claim search does (search-service.ts): keyword OR
   // semantic match for recall. Without an embedding of the query it falls
@@ -1197,7 +1274,7 @@ async function requestFacets(opts: ListRequestsOptions, embedding: number[] | nu
     requestWhere(opts, embedding, "asked"),
     requestWhere(opts, embedding, "waiting"),
   ]);
-  const [stateRows, tagRows, askedRows, waitingRows] = await Promise.all([
+  const [stateRows, tagRows, askedRows, waitingRows, mineRows] = await Promise.all([
     rawQuery<{ state: RequestState; n: number }>(
       `SELECT r.state, count(*)::int AS n FROM requests r ${whereClause(states.where)} GROUP BY r.state`,
       states.params
@@ -1220,6 +1297,15 @@ async function requestFacets(opts: ListRequestsOptions, embedding: number[] | nu
       `SELECT count(*)::int AS n FROM requests r ${whereClause([...waiting.where, waitingSql()])}`,
       waiting.params
     ),
+    opts.accountId
+      ? rawQuery<{ n: number }>(
+          `SELECT count(*)::int AS n FROM requests r ${whereClause([
+            ...asked.where,
+            askedOfAccountSql("r", `$${asked.params.length + 1}`),
+          ])}`,
+          [...asked.params, opts.accountId]
+        )
+      : Promise.resolve(null),
   ]);
   return {
     states: REQUEST_STATES.map((state) => ({ state, count: stateRows.find((s) => s.state === state)?.n ?? 0 })).filter(
@@ -1229,6 +1315,7 @@ async function requestFacets(opts: ListRequestsOptions, embedding: number[] | nu
     asked: {
       anyone: askedRows.find((a) => !a.named)?.n ?? 0,
       named: askedRows.find((a) => a.named)?.n ?? 0,
+      mine: mineRows ? (mineRows[0]?.n ?? 0) : null,
     },
     waiting: waitingRows[0]?.n ?? 0,
   };

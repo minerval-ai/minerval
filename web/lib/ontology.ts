@@ -861,7 +861,7 @@ export const CASE_FRAMEWORK: Record<string, string> = {
 // the Researcher role). Every outcome is a complete one.
 export const REQUEST_STATE: Record<RequestState, { label: string; def: string }> = {
   open:        { label: "Open",        def: "Open to anyone who can do what it asks." },
-  addressed:   { label: "Put to someone", def: "Asked of a particular person or organization, named on it. Anyone may still take it up or fund it." },
+  addressed:   { label: "Open", def: "Open to work. A graph older than request addresses marked it so because it was asked of a particular party, named beside it." },
   in_progress: { label: "In progress", def: "Someone has taken it up." },
   met:         { label: "Met",         def: "Its keeper judged that the work met it." },
   declined:    { label: "Declined",    def: "Whoever it was asked of declined, or it was judged not worth doing; the reason is on the record." },
