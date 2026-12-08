@@ -42,7 +42,7 @@ export interface ApiStackProps extends cdk.StackProps {
   anthropicApiKeySecret: secretsmanager.Secret;
   apiKeysSecret: secretsmanager.Secret;
   elicitApiKeySecret: secretsmanager.Secret;
-  commonNotesNotewriterKeySecret: secretsmanager.Secret;
+  commonNotesNotewriterKeySecret: secretsmanager.ISecret;
   stripeSecretKeySecret: secretsmanager.Secret;
   stripeWebhookSecretSecret: secretsmanager.Secret;
   githubTokenSecret: secretsmanager.Secret;
@@ -351,8 +351,7 @@ export class ApiStack extends cdk.Stack {
       GITHUB_APP_INSTALLATION_ID: "160924398",
       // Common Notes (docs/common-notes.md): its public key, the Supabase
       // anon key commonnotes.net itself sends from every browser. Not a
-      // secret. Common Notes stays off until the notewriter key below is
-      // populated too.
+      // secret.
       COMMON_NOTES_PUBLIC_KEY:
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVneXR2a2V2aHNtY3B1bmZ2bmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3NjQ0NjEsImV4cCI6MjA4MzM0MDQ2MX0.usre2NRqCKhQi80gtIq-8O7AZbzWvHv5V8ZFkZkeGus",
     };
@@ -390,8 +389,8 @@ export class ApiStack extends cdk.Stack {
       ELICIT_API_KEY: ecs.Secret.fromSecretsManager(
         props.elicitApiKeySecret
       ),
-      // Common Notes: the placeholder keeps it off (the key is used only
-      // when it starts "cnw_").
+      // Common Notes' notewriter key (docs/common-notes.md), imported by
+      // name from Secrets Manager.
       COMMON_NOTES_NOTEWRITER_KEY: ecs.Secret.fromSecretsManager(
         props.commonNotesNotewriterKeySecret
       ),

@@ -8,7 +8,7 @@ export class SecretsStack extends cdk.Stack {
   public readonly anthropicApiKeySecret: secretsmanager.Secret;
   public readonly apiKeysSecret: secretsmanager.Secret;
   public readonly elicitApiKeySecret: secretsmanager.Secret;
-  public readonly commonNotesNotewriterKeySecret: secretsmanager.Secret;
+  public readonly commonNotesNotewriterKeySecret: secretsmanager.ISecret;
   public readonly stripeSecretKeySecret: secretsmanager.Secret;
   public readonly stripeWebhookSecretSecret: secretsmanager.Secret;
   public readonly githubTokenSecret: secretsmanager.Secret;
@@ -73,20 +73,14 @@ export class SecretsStack extends cdk.Stack {
 
     // Common Notes (docs/common-notes.md): the notewriter key Common Notes
     // issued for the public graph. Whoever holds it posts notes under the
-    // graph's name. Until the real key is populated this holds a
-    // CDK-generated placeholder, which keeps Common Notes off: it is used
-    // only when the key starts "cnw_" (commonNotesUnavailable in
-    // src/services/common-notes-service.ts). Populate it, then force a new
-    // deployment of the API service.
-    this.commonNotesNotewriterKeySecret = new secretsmanager.Secret(
+    // graph's name. Imported, not created, like the operator key below: it
+    // was created by hand on 2026-12-08, so its value never passes through
+    // CloudFormation. Common Notes uses it only when it starts "cnw_"
+    // (commonNotesUnavailable in src/services/common-notes-service.ts).
+    this.commonNotesNotewriterKeySecret = secretsmanager.Secret.fromSecretNameV2(
       this,
       "CommonNotesNotewriterKeySecret",
-      {
-        secretName: "episteme/common-notes-notewriter-key",
-        description:
-          "Common Notes notewriter key (cnw_…). Placeholder = Common Notes off. " +
-          "Must be manually populated.",
-      }
+      "episteme/common-notes-notewriter-key"
     );
 
     // Stripe (#309). Like the Elicit key, these hold CDK-generated
