@@ -56,7 +56,12 @@ shared `commission` tool is offered the kind (the Steward, Curator,
 Auditor, Consistency checker and Correspondent), and it is accepted from a
 run that serves a node or is funded by a mandate, since the report has to
 go somewhere: the node's inbox or the mandate's. It is filed as a source
-on the node. The Grantmaker's own `commission` does not offer the kind.
+on the node. The Grantmaker's own `commission`, and its officers', offer the
+kind too (`src/llm/agents/program-officer.ts`): the session is paid from the
+mandate's escrow under its pace like any entry, its report comes to the
+mandate's inbox, and an entry's optional `target` names the node it is filed
+on as a source. An officer may commission one within its per-decision limit,
+since nothing waits in a session for the report.
 The commission tool offers the kind only where the deployment runs
 sessions, and says it is for evaluating Minerval, research on anything else
 being the Researcher's.
