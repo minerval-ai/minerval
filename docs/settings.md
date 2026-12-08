@@ -336,6 +336,14 @@ still fix it. A machine setting always applies at a restart.
 | `outside_services.pangram.max_words` | `PANGRAM_MAX_WORDS` | administrators | live | `1500` | The most words one call sends. |
 | `outside_services.pangram.api_key` | `PANGRAM_API_KEY` | administrators (sealed) | live |  | Pangram's key. |
 
+#### `outside_services.common_notes`
+
+| Setting | Environment variable | Changed by | Applies | Default | What it decides |
+|---|---|---|---|---|---|
+| `outside_services.common_notes.url` | `COMMON_NOTES_URL` | administrators | live | `https://ugytvkevhsmcpunfvncw.supabase.co` | Common Notes' address. |
+| `outside_services.common_notes.public_key` | `COMMON_NOTES_PUBLIC_KEY` | administrators | live | empty | Common Notes' public key, which it wants on every call. |
+| `outside_services.common_notes.notewriter_key` | `COMMON_NOTES_NOTEWRITER_KEY` | administrators (sealed) | live |  | The graph's notewriter key at Common Notes: whoever holds it posts notes as the graph. |
+
 #### `outside_services.payments`
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |

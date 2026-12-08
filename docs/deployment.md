@@ -75,6 +75,7 @@ on the machine. The secrets are:
 | `API_KEYS` | The service keys the web app and first-party tools present. |
 | `MINERVAL_OPERATOR_KEY` | The operator's key ([accounts.md](accounts.md), "The operator key"). |
 | `ELICIT_API_KEY`, `PANGRAM_API_KEY` | The two paid research services. |
+| `COMMON_NOTES_NOTEWRITER_KEY` | The key Common Notes issued for the public graph as a notewriter ([common-notes.md](common-notes.md)). |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Payments. |
 | `GITHUB_APP_PRIVATE_KEY`, `GITHUB_TOKEN` | The credential for filing reports as GitHub issues. |
 | `PUBLISH_SIGNING_KEY` | Optional. The Ed25519 private key, in PEM form, that signs packages of pages released outside; unset, the deployment makes its own when an administrator registers it as a publisher ([published-pages.md](published-pages.md), "The key"). |
@@ -260,6 +261,18 @@ on when its key is set, which is how it worked before the file existed.
 | `pangram.url`, `pangram.plagiarism_url`, `pangram.model` | Its two addresses and its model. | `PANGRAM_API_URL`, `PANGRAM_PLAGIARISM_API_URL`, `PANGRAM_MODEL` |
 | `pangram.ai_usd_per_word`, `pangram.plagiarism_usd_per_word`, `pangram.max_words` | What it charges per word, and the most words one call sends. | `PANGRAM_AI_USD_PER_WORD`, `PANGRAM_PLAGIARISM_USD_PER_WORD`, `PANGRAM_MAX_WORDS` |
 | `payments.use` | Whether owls are sold through Stripe. | `PAYMENTS_ENABLED` |
+
+#### `[outside_services.common_notes]`
+
+Writing notes for Common Notes ([common-notes.md](common-notes.md)). The
+public graph only: a members-only deployment never connects. It is on
+when both keys are set; the notewriter key is a secret,
+`COMMON_NOTES_NOTEWRITER_KEY`.
+
+| Name | What it sets | Environment variable |
+|---|---|---|
+| `common_notes.url` | The notewriter API. Change it only to point at a test copy. | `COMMON_NOTES_URL` |
+| `common_notes.public_key` | Common Notes' public key, as its documentation gives it. Not a secret. | `COMMON_NOTES_PUBLIC_KEY` |
 
 #### `[outside_services.github_issues]`
 

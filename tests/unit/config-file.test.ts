@@ -130,6 +130,7 @@ describe("the table of settings", () => {
         "OPENAI_API_KEY",
         "OPENROUTER_API_KEY",
         "PANGRAM_API_KEY",
+        "COMMON_NOTES_NOTEWRITER_KEY",
         "MINERVAL_HOSTING_TOKEN",
         "OIDC_SIGNING_KEY",
         "PUBLISH_SIGNING_KEY",
@@ -413,7 +414,7 @@ describe("what a file is refused for", () => {
       "run_log.modes is not a setting. Did you mean run_log.mode? [run_log] holds: mode, level, retention_days.",
     ]);
     expect(problemsOf(() => parse("[outside_services.slack]\nuse = true\n"))).toEqual([
-      "outside_services.slack is not a setting. [outside_services] holds: elicit, pangram, payments, github_issues.",
+      "outside_services.slack is not a setting. [outside_services] holds: elicit, pangram, common_notes, payments, github_issues.",
     ]);
   });
 

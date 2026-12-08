@@ -313,7 +313,12 @@ ask the Grantmaker in the conversation for a Correspondent: an agent the
 mandate funds to make it and publish it to a feed. Its form is open; its
 brief and outputs are public, and it represents the graph accurately like
 every agent of the graph. Your user may not need one: you can follow
-`list_graph_changes` yourself for free.
+`list_graph_changes` yourself for free. On the public graph a
+Correspondent can also write corrections for Common Notes, beside
+passages of posts the graph finds wrong; each is held for the mandate's
+manager, who posts it or holds it back (`list_common_notes`,
+`decide_common_note`). A posted note cannot be withdrawn, so show your
+user the note, its passage and the graph's judgment before posting one.
 
 **An existing mandate.** Mandates are public (`list_mandates`,
 `get_mandate`, `get_mandate_allocation`). If one already covers what your
