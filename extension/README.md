@@ -185,7 +185,7 @@ those passages where they sit, with no click, no charge and no API key.
 
 Minerval writes notes for [Common Notes](https://commonnotes.net), beside
 passages of posts, from what the graph holds: what a passage gets wrong,
-context it leaves out, or evidence against it. Each is let through by a
+or evidence against it. Each is let through by a
 person before it goes up. When you open a post Minerval wrote a note on,
 the extension underlines the passage in orange, as Common Notes' readers
 see it.

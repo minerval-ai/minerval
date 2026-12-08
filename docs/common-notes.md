@@ -87,9 +87,8 @@ Its feed updates, plan and workspace work as for any correspondent.
 
 ### What a note may be
 
-A note tells a reader of the passage something definite the graph holds
-that changes how the passage reads: that it is wrong, context it leaves
-out, or evidence against it. Whether a passage calls for one is the
+A note says what the graph finds wrong in the passage, or gives evidence
+against it that it does not mention. Whether a passage calls for one is the
 correspondent's judgment, from the graph's assessment of the claim and
 the passage in its post, and then the manager's when deciding. The
 outlet's prompt is `src/llm/prompts/common-notes.ts`.
