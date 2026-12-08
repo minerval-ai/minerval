@@ -643,8 +643,8 @@ describe("taking up a request in public", () => {
     expect(adopted.status, JSON.stringify(adopted.json)).toBe(201);
     id.adoption1 = adopted.json.adoption_id;
     const [local] = await system(() => rawQuery<{ ask: string; label: string; state: string }>(`SELECT ask, sensitivity_label AS label, state FROM requests WHERE id = $1`, [adopted.json.request_id]));
-    // It is addressed to whoever holds the evidence, as the public one is.
-    expect(local).toMatchObject({ label: A, state: "addressed" });
+    // It is asked of whoever holds the evidence, as the public one is, and open: who it is asked of is not a state.
+    expect(local).toMatchObject({ label: A, state: "open" });
     expect(local!.ask).toContain("Assess the plant's output against its meter records");
     const targets = await system(() => rawQuery<{ claim_id: string }>(`SELECT claim_id FROM request_targets WHERE request_id = $1`, [adopted.json.request_id]));
     expect(targets.map((t) => t.claim_id)).toEqual([id.p]);

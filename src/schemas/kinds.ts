@@ -189,9 +189,10 @@ export type QuestionStanding = (typeof QUESTION_STANDINGS)[number];
 export const ANSWER_RELATIONS = ["excludes", "compatible"] as const;
 export type AnswerRelationKind = (typeof ANSWER_RELATIONS)[number];
 
+// Who a request is asked of is not a state (requests.addressee_*): a request
+// put to a party is open until someone takes it up.
 export const REQUEST_STATES = [
   "open",
-  "addressed",
   "in_progress",
   "met",
   "declined",

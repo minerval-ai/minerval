@@ -6,7 +6,7 @@
  * mandate", never by name (§IV.5/§VI.3). The work on a request is a row on the
  * action ledger, and anyone may put owls toward it (POST /:id/contribute).
  */
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { REQUEST_STATES } from "../schemas/kinds.js";
 import { getRequest, listRequests } from "../services/request-service.js";
@@ -14,6 +14,9 @@ import { allocateToRequest } from "../services/allocation-service.js";
 import { microUsdToOwls } from "../services/owl.js";
 import { requirePermission } from "../server/require-permission.js";
 import { DECLINE_REASONS, TakeUpError, declineTakenUpRequest, takeUpRequest } from "../services/request-take-up-service.js";
+import { AddresseeError, SENT_CHANNELS, sayRequestSent } from "../services/request-addressee.js";
+import { optionalAuthHook } from "../server/optional-auth.js";
+import { presentsCredentials } from "../server/plugins/auth.js";
 
 const listRequestsParams = z.object({
   // One state, or "live" for every request still open to work.
@@ -22,7 +25,7 @@ const listRequestsParams = z.object({
   source_id: z.guid().optional(),
   keeper: z.enum(["curator", "steward"]).optional(),
   tag: z.string().min(1).max(120).optional(),
-  asked: z.enum(["anyone", "named"]).optional(),
+  asked: z.enum(["anyone", "named", "me"]).optional(),
   waiting: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
   q: z.string().max(500).optional(),
   order: z.enum(["recent", "importance", "relevance"]).optional(),
@@ -56,6 +59,33 @@ export const REQUEST_SCHEMA = {
     satisfied_by: { type: "string" },
     who_could: { type: "string", nullable: true },
     addressed_to: { type: "string", nullable: true },
+    // Who it is asked of, where it is asked of one party and not by a published mandate (request-addressee.ts):
+    // on Minerval or not, the identifier it was addressed by, and the accounts that said they sent it to a party
+    // that is not here. Absent on a request open to anyone.
+    address: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        kind: { type: "string", enum: ["account", "organization", "party", "outside"] },
+        on_minerval: { type: "boolean" },
+        account_id: { type: "string", format: "uuid" },
+        identifier: { type: "string" },
+        linked_by_domain: { type: "boolean" },
+        sent: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              by: { type: "string" },
+              account_id: { type: "string", format: "uuid" },
+              channel: { type: "string" },
+              at: { type: "string", format: "date-time" },
+            },
+          },
+        },
+        in_words: { type: "string" },
+      },
+    },
     bears_on: { type: "array", items: nodeRef },
     // The importance of the most important node it bears on; null when it bears on none.
     importance: { type: "number", nullable: true },
@@ -188,6 +218,10 @@ const notFound = {
 } as const;
 
 export async function requestRoutes(app: FastifyInstance): Promise<void> {
+  const optionalAuth = optionalAuthHook(async (request: FastifyRequest, reply: FastifyReply) => {
+    if (presentsCredentials(request)) await app.authenticate(request, reply);
+  });
+
   app.get<{ Querystring: Record<string, string> }>(
     "/",
     {
@@ -213,9 +247,10 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
             },
             asked: {
               type: "string",
-              enum: ["anyone", "named"],
+              enum: ["anyone", "named", "me"],
               description:
-                "Only requests open to anyone, or only those put to a particular party (named in words, or a mandate another graph published)",
+                "Only requests open to anyone; only those put to a particular party (named in words, or a mandate another graph published); " +
+                "or (me, signed in) only those asked of your account or of an organization you are a member of",
             },
             waiting: {
               type: "string",
@@ -269,7 +304,12 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
                   },
                   asked: {
                     type: "object",
-                    properties: { anyone: { type: "integer" }, named: { type: "integer" } },
+                    properties: {
+                      anyone: { type: "integer" },
+                      named: { type: "integer" },
+                      // Asked of the reader or an organization they are a member of; null where nobody is signed in.
+                      mine: { type: "integer", nullable: true },
+                    },
                   },
                   waiting: { type: "integer" },
                 },
@@ -278,8 +318,14 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
           },
         },
       },
+      // Anonymous reads stay open; a signed-in reader also gets what is asked of them (asked=me, facets.asked.mine).
+      preHandler: [optionalAuth],
       handler: async (request, reply) => {
         const params = listRequestsParams.parse(request.query);
+        const accountId = request.auth?.userId ?? null;
+        if (params.asked === "me" && !accountId) {
+          return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "asked=me lists what is asked of you, so sign in" } });
+        }
         const { items, total, facets } = await listRequests({
           state: params.state === "live" ? undefined : params.state,
           live: params.state === "live",
@@ -288,6 +334,7 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
           keeper: params.keeper,
           tag: params.tag,
           asked: params.asked,
+          accountId,
           waiting: params.waiting,
           q: params.q,
           order: params.order,
@@ -430,6 +477,35 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
         return reply.send(await declineTakenUpRequest({ requestId: request.params.request_id, accountId: request.auth!.userId!, reason: request.body.reason }));
       } catch (err) {
         if (err instanceof TakeUpError) return reply.code(409).send({ error: err.message, code: err.code });
+        throw err;
+      }
+    },
+  });
+
+  // POST /requests/:request_id/sent: an account says, on the request's record, that it sent the request to the
+  // party it is asked of, who is not on Minerval and would not otherwise know of it (request-addressee.ts).
+  app.post<{ Params: { request_id: string }; Body: { channel: string } }>("/:request_id/sent", {
+    schema: {
+      tags: ["requests"],
+      summary: "Say on a request's record that you sent it to the party it is asked of, who is not on Minerval",
+      description:
+        "A request asked of someone who is not on Minerval reaches them only if someone tells them. The record says so until an account says it " +
+        "sent it to them, and how: " +
+        Object.entries(SENT_CHANNELS).map(([k, v]) => `${k} (${v})`).join("; ") +
+        ". The statement is public at once, in fixed words with your account's name and the date. It is your own statement and nobody checks it. " +
+        "One statement per account and request.",
+      params: { type: "object", required: ["request_id"], properties: { request_id: { type: "string", format: "uuid" } } },
+      body: { type: "object", required: ["channel"], properties: { channel: { type: "string", enum: Object.keys(SENT_CHANNELS) } } },
+    },
+    preHandler: [app.authenticate, app.requireUser],
+    handler: async (request, reply) => {
+      try {
+        const result = await sayRequestSent({ requestId: request.params.request_id, accountId: request.auth!.userId!, channel: request.body.channel });
+        return reply.code(result.already ? 200 : 201).send(result);
+      } catch (err) {
+        if (err instanceof AddresseeError) {
+          return reply.code(err.code === "REQUEST_NOT_FOUND" ? 404 : err.code === "UNKNOWN_CHANNEL" ? 400 : 409).send({ error: err.message, code: err.code });
+        }
         throw err;
       }
     },
