@@ -33,6 +33,7 @@ import { getFundingLabelForJob } from "./grant-service.js";
 import { enqueueSteward } from "./queue-service.js";
 import { mergedAliasRefusals } from "./claim-alias-service.js";
 import { currentLabel } from "../llm/usage-context.js";
+import { recordEvent } from "./event-service.js";
 
 export class RequestError extends Error {
   constructor(message: string) {
@@ -62,6 +63,24 @@ async function embedRequest(ask: string, why: string): Promise<string | null> {
     );
     return null;
   }
+}
+
+/**
+ * Words in addressed_to that name no party: a filer that means "open to
+ * anyone" sometimes writes it instead of leaving the field out, and a
+ * request then read "asked of Open to anyone", was counted as put to a
+ * particular party and took the state `addressed`. Matched whole, so a
+ * party's name is never caught.
+ */
+const NAMES_NO_PARTY =
+  /^(?:it is |this is )?(?:open(?: to (?:anyone|anybody|everyone|everybody|all|the public|any party|any one))?|anyone|anybody|everyone|everybody|all|the public|any party|none|no one|nobody|nobody in particular|no one in particular|n\/?a|unaddressed|not addressed|unspecified)(?: (?:who|that|able) .*)?$/;
+
+/** The party a request is put to, or null where the words name none. */
+export function addressedParty(raw: string | null | undefined): string | null {
+  const v = raw?.trim();
+  if (!v) return null;
+  const words = v.toLowerCase().replace(/[.!"'()]/g, "").replace(/\s+/g, " ").trim();
+  return NAMES_NO_PARTY.test(words) ? null : v;
 }
 
 export type RequestFiler =
@@ -110,7 +129,7 @@ export async function fileRequest(input: {
   // address of work asked of a label above. The request stays an ordinary one, open to anyone to fund or meet,
   // and its record shows what the mandate's publisher did about it. Its work is not paid for from here: the
   // publisher's graph pays for what it takes up, in its own owls.
-  let addressedTo = input.addressedTo?.trim() || null;
+  let addressedTo = addressedParty(input.addressedTo);
   let publishedFaceId: string | null = null;
   if (!input.askedOf && addressedTo && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(addressedTo)) {
     const { publishedFace, NO_SUCH_PUBLISHED_MANDATE } = await import("./published-mandate-service.js");
@@ -169,6 +188,23 @@ export async function fileRequest(input: {
       await tx.query(`INSERT INTO request_targets (request_id, source_id, sensitivity_label) VALUES ($1, $2, $3)`, [id, sourceId, currentLabel()]);
     }
     return { id };
+  });
+  // Told to whoever follows what it bears on: a mandate, a lookout or a
+  // session subscribed by node, tag or source. Recorded after the filing
+  // commits, since recording never fails the change it describes.
+  const price = budgetMicroUsd ? ` Budget ${(budgetMicroUsd / 1e6).toFixed(2)} USD.` : " Not yet priced.";
+  await recordEvent({
+    kind: "request_filed",
+    nodeId: keeperClaimId ?? claimIds[0] ?? null,
+    sourceId: sourceIds[0] ?? null,
+    refs: { request: filed.id, nodes: claimIds, sources: sourceIds },
+    summary:
+      `Request filed: ${input.ask.trim().slice(0, 300)}` + (addressedTo ? ` (asked of ${addressedTo})` : "") + price,
+    payload: {
+      who_could: input.whoCould?.trim() || null,
+      addressed_to: addressedTo,
+      bears_on_text: input.bearsOnText?.trim() || null,
+    },
   });
   // A filed request is work anyone may fund: its row goes on the ledger,
   // priced and offered to the platform lane at once. One asked of a label
@@ -345,7 +381,8 @@ export async function reviseRequest(input: {
     ["why", text(input.why)],
     ["satisfied_by", text(input.satisfiedBy)],
     ["who_could", text(input.whoCould)],
-    ["addressed_to", text(input.addressedTo)],
+    // Words that name no party withdraw the address, as an empty value does.
+    ["addressed_to", input.addressedTo === undefined ? undefined : addressedParty(input.addressedTo)],
     ["bears_on_text", text(input.bearsOnText)],
   ];
   for (const [col, v] of fields) {

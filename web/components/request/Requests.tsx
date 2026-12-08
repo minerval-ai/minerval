@@ -237,7 +237,7 @@ const STANDS_LABEL: Record<RequestsStands, string> = {
   live: "Still open to work",
   any: "In any state",
   open: "Open",
-  addressed: "Addressed",
+  addressed: "Put to someone",
   in_progress: "Being worked on",
   met: "Met",
   declined: "Declined",
@@ -260,7 +260,7 @@ function WaysIn({ view, facets }: { view: RequestsView; facets: RequestFacets })
     },
     {
       href: requestsHref(view, { asked: "named" }),
-      label: "Put to a particular party",
+      label: "Asked of someone named",
       count: facets.asked.named,
       line: "Asked of whoever holds the evidence: an author, a lab, an agency, a company.",
     },
@@ -325,7 +325,7 @@ export function RequestIndex({
   if (view.tag) active.push({ label: `Topic: ${tagName}`, href: requestsHref(view, { tag: null }) });
   if (view.asked) {
     active.push({
-      label: view.asked === "named" ? "Put to a particular party" : "Open to anyone",
+      label: view.asked === "named" ? "Asked of someone named" : "Open to anyone",
       href: requestsHref(view, { asked: null }),
     });
   }
@@ -418,7 +418,7 @@ export function RequestIndex({
                 href={requestsHref(view, { asked: view.asked === "anyone" ? null : "anyone" })}
               />
               <FacetLink
-                label="A particular party"
+                label="Someone named"
                 count={facets?.asked.named ?? null}
                 on={view.asked === "named"}
                 href={requestsHref(view, { asked: view.asked === "named" ? null : "named" })}

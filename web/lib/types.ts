@@ -1204,8 +1204,9 @@ export interface QuestionDetail {
   incomplete?: string | null;
 }
 
-// A request's life (Part VII, Requests). "Addressed" means asked of a
-// particular party; "in progress" that someone has taken it up.
+// A request's life (Part VII, Requests). "addressed" (shown as "Put to
+// someone") means asked of a particular person or organization named on it;
+// "in progress" that someone has taken it up.
 export type RequestState =
   | "open" | "addressed" | "in_progress" | "met" | "declined" | "withdrawn" | "moot";
 

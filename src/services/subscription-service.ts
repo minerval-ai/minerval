@@ -227,13 +227,19 @@ export async function matches(
   graph: { ancestors(nodeId: string): Promise<Set<string>>; descendants(nodeId: string): Promise<Set<string>>; tags(nodeId: string): Promise<Set<string>> }
 ): Promise<boolean> {
   if (f.kinds?.length && !f.kinds.includes(e.kind)) return false;
+  // An event about more than one node or source (a request bearing on
+  // several) lists the rest in refs.nodes and refs.sources; any of them
+  // matches as the event's own node or source would.
+  const listed = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+  const nodes = [...new Set([...(e.node_id ? [e.node_id] : []), ...listed(e.refs?.nodes)])];
+  const sources = [...new Set([...(e.source_id ? [e.source_id] : []), ...listed(e.refs?.sources)])];
   // Every key the filter names must match (one of its ids is enough within
   // a key): {grant_ids: [g], refs: {item_kind: ["funder_note"]}} is the
   // funder's notes to that mandate, not everything about it.
   const checks: Array<() => Promise<boolean> | boolean> = [];
   if (f.action_ids?.length) checks.push(() => Boolean(e.action_id && f.action_ids!.includes(e.action_id)));
-  if (f.node_ids?.length) checks.push(() => Boolean(e.node_id && f.node_ids!.includes(e.node_id)));
-  if (f.source_ids?.length) checks.push(() => Boolean(e.source_id && f.source_ids!.includes(e.source_id)));
+  if (f.node_ids?.length) checks.push(() => nodes.some((n) => f.node_ids!.includes(n)));
+  if (f.source_ids?.length) checks.push(() => sources.some((s) => f.source_ids!.includes(s)));
   if (f.grant_ids?.length) checks.push(() => Boolean(e.grant_id && f.grant_ids!.includes(e.grant_id)));
   for (const [k, ids] of Object.entries(f.refs ?? {})) {
     checks.push(() => {
@@ -245,25 +251,31 @@ export async function matches(
   if (f.under?.length) {
     // Beneath a root: the root is the node itself or one of its ancestors.
     checks.push(async () => {
-      if (!e.node_id) return false;
-      if (f.under!.includes(e.node_id)) return true;
-      const up = await graph.ancestors(e.node_id);
-      return f.under!.some((r) => up.has(r));
+      for (const n of nodes) {
+        if (f.under!.includes(n)) return true;
+        const up = await graph.ancestors(n);
+        if (f.under!.some((r) => up.has(r))) return true;
+      }
+      return false;
     });
   }
   if (f.over?.length) {
     // Resting on a node: that node sits beneath the event's node.
     checks.push(async () => {
-      if (!e.node_id) return false;
-      const down = await graph.descendants(e.node_id);
-      return f.over!.some((r) => down.has(r));
+      for (const n of nodes) {
+        const down = await graph.descendants(n);
+        if (f.over!.some((r) => down.has(r))) return true;
+      }
+      return false;
     });
   }
   if (f.tags?.length) {
     checks.push(async () => {
-      if (!e.node_id) return false;
-      const t = await graph.tags(e.node_id);
-      return f.tags!.some((x) => t.has(x));
+      for (const n of nodes) {
+        const t = await graph.tags(n);
+        if (f.tags!.some((x) => t.has(x))) return true;
+      }
+      return false;
     });
   }
   for (const c of checks) if (!(await c())) return false;

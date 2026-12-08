@@ -537,7 +537,12 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
           why: { type: "string" },
           satisfied_by: { type: "string" },
           who_could: { type: "string", description: "Who could do it and what it would take, where you know." },
-          addressed_to: { type: "string", description: "A party it is put to; omit to leave it open to anyone." },
+          addressed_to: {
+            type: "string",
+            description:
+              "The name of a particular person or organization it is put to, where you know who is placed to do it. " +
+              "Leave it out for a request open to anyone, which most are; words such as \"open to anyone\" are read as no party.",
+          },
           claim_ids: { type: "array", items: { type: "string" } },
           source_ids: {
             type: "array",
@@ -590,7 +595,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
           why: { type: "string" },
           satisfied_by: { type: "string" },
           who_could: { type: "string" },
-          addressed_to: { type: "string" },
+          addressed_to: { type: "string", description: "A party's name; an empty string withdraws the address and opens the request to anyone." },
           budget_usd: { type: "number" },
         },
         required: ["request_id"],
