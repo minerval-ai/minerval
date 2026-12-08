@@ -194,7 +194,7 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
   ],
   "src/services/supporter-grants.ts": [
     [
-      "Removing a grant is written on the owner's connection. The route has checked the operator key.",
+      "Removing a grant is written on the owner's connection. The route has checked the operator key, or the permission to operate.",
       "The grant's own row, marked removed. Nothing read from a labelled table.",
     ],
   ],

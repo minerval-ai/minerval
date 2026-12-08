@@ -1,4 +1,5 @@
 import { supportRoutes } from "../routes/support.js";
+import { operationsRoutes } from "../routes/operations.js";
 import crypto from "crypto";
 import Fastify from "fastify";
 import formbody from "@fastify/formbody";
@@ -208,6 +209,7 @@ export async function buildApp() {
   await app.register(statedViewRoutes);
   // Support for the people who use the graph (docs/support.md), in both modes.
   await app.register(supportRoutes);
+  await app.register(operationsRoutes);
   await app.register(mcpRoutes, { prefix: "/mcp" });
   // Permissions, parties and labels exist only where a deployment is
   // members-only (src/permissions.ts). The public graph mounts none of

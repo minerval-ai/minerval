@@ -294,6 +294,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
 
   // ---- reports and findings (service callers) ----
   "PATCH /reports/:id": from("report", "id", "Sets this report's triage status."),
+  "PATCH /operate/reports/:id": from("report", "id", "Sets this report's triage status, from the operator's console."),
   "POST /reports": { rule: "chosen", why: "A report an account files is new." },
   "PATCH /findings/:id": from("finding", "id", "Withdraws or restores this finding."),
 
@@ -355,6 +356,16 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /support/accounts/:account_id/hold": { rule: "none", why: SUPPORT },
   "POST /support/accounts/:account_id/hold/lift": { rule: "none", why: SUPPORT },
   "POST /operator/supporters": { rule: "none", why: OPERATOR },
+  "POST /operator/operators": { rule: "none", why: OPERATOR },
+  "DELETE /operator/operators/:grant_id": { rule: "none", why: OPERATOR },
+  "POST /operate/supporters": {
+    rule: "none",
+    why: "A grant of support is a row of permission_grants, which carries no label (services/supporter-grants.ts).",
+  },
+  "DELETE /operate/supporters/:grant_id": {
+    rule: "none",
+    why: "Marks a grant of support removed: permission_grants carries no label (services/supporter-grants.ts).",
+  },
   "DELETE /operator/supporters/:grant_id": { rule: "none", why: OPERATOR },
   "POST /operator/support/accounts/:account_id/corrections": { rule: "none", why: OPERATOR },
   "POST /support/help-requests/:id/hand-over": { rule: "none", why: HELP },

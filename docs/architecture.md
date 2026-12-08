@@ -1307,6 +1307,10 @@ gap, ranks by frequency and severity, and records a reading through
 maintainers and that closes or annotates the issue. The triage note is
 stored whole up to `TRIAGE_NOTE_MAX_LENGTH` (4,000 characters); a longer
 one is refused with an error naming the limit, never cut (#439).
+A report that is never filed (raised from a private run, at a label other
+than public, sent private by a connected deployment, or where no tracker is
+set) is read and triaged on `/operate` by whoever holds the permission to
+operate, which says for each where it went and why (docs/operating.md).
 
 The administrators (Steward, Curator, Grantmaker, Contribution Reviewer,
 Dispute Arbitrator, Audit Agent) also carry a **`note_finding`** tool, the

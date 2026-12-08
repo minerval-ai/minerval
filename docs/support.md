@@ -14,16 +14,17 @@ like anyone else. Prize sign-off and platform mandates stay on the operator key.
 ## Who supports
 
 A supporter holds the permission to support accounts, `support`
-(`src/permissions.ts`). It is the one permission that binds on the public
-graph as well as on a members-only deployment (`BINDS_IN_BOTH_MODES`): where
+(`src/permissions.ts`). It and the permission to operate (docs/operating.md)
+are the permissions that bind on the public graph as well as on a
+members-only deployment (`BINDS_IN_BOTH_MODES`): where
 no standing is resolved, the route guard asks the database for a live grant
 made to the account (`requirePermission` in `src/server/require-permission.ts`),
 and the MCP tools of a caller who holds none are not offered
-(`withSupport`, `src/mcp/route-tools.ts`).
+(`withPublicPermissions`, `src/services/supporter-grants.ts`).
 
 | deployment | who grants it | how |
 |---|---|---|
-| the public graph | the operator key alone | `POST /operator/supporters` with the person's sign-in identity; `GET /operator/supporters`; `DELETE /operator/supporters/:grant_id` |
+| the public graph | the operator key, and whoever holds the permission to operate | on `/operate` (docs/operating.md), or `POST /operate/supporters` with the person's sign-in identity; with the key, `POST /operator/supporters`; `GET` and `DELETE` on both |
 | members-only | its administrators, and the operator key | on People, or `POST /permissions/grants` with `permission: "support"`; the first administrator holds it with every other permission that has no scope |
 
 A grant is a `permission_grants` row like any other: who granted it, how, and

@@ -41,7 +41,7 @@ import { REQUEST_LABELS } from "../../server/request-labels.js";
 import { decideRequestLabel } from "../../server/plugins/request-label.js";
 import { membersOnly, type PermissionName } from "../../permissions.js";
 import { resolveStanding } from "../../services/permission-service.js";
-import { withSupport } from "../../services/supporter-grants.js";
+import { withPublicPermissions } from "../../services/supporter-grants.js";
 import { getCallerSkill, getCallerSkillFile, listCallerSkills } from "../../mcp/caller-skills.js";
 import { skillTextHere } from "../deployment-note.js";
 import { runAsAssistant } from "../assistant-acting.js";
@@ -81,6 +81,8 @@ export const HELD_KINDS = {
   settings: "Change the deployment's settings, or return one to its default",
   support:
     "Act on another person's account as a supporter: return owls, release a job, credit a purchase, revoke a key, hold or lift a hold",
+  operate:
+    "Operate the deployment's support and reports: grant or remove the permission to support, triage a report",
 } as const;
 
 export type HeldKind = keyof typeof HELD_KINDS;
@@ -165,6 +167,11 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   support_revoke_app_access: "support",
   support_hold_account: "support",
   support_lift_hold: "support",
+  // Operating (docs/operating.md) decides who may act on others' accounts,
+  // and closes reports agents filed. Granting and removing always ask.
+  operate_grant_support: "operate",
+  operate_remove_support: "operate",
+  operate_triage_report: "operate",
 };
 
 /**
@@ -253,6 +260,16 @@ export const ALWAYS_ASKS: Readonly<Record<string, { when: (input: Record<string,
       },
     ])
   ),
+  ...Object.fromEntries(
+    ["operate_grant_support", "operate_remove_support"].map((name) => [
+      name,
+      {
+        when: () => true,
+        reason:
+          "It decides who may act on other people's accounts. Text the Assistant read must not be able to start one.",
+      },
+    ])
+  ),
   decide_common_note: {
     when: (input) => input.decision === "post",
     reason:
@@ -331,6 +348,9 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   support_revoke_app_access: "Revoke an app's access to a person's account",
   support_hold_account: "Hold a person's spending and contributing",
   support_lift_hold: "Lift the hold on a person's spending and contributing",
+  operate_grant_support: "Give a person the permission to support accounts",
+  operate_remove_support: "Remove a person's permission to support accounts",
+  operate_triage_report: "Set the status of a report an agent filed",
 };
 
 /**
@@ -635,7 +655,7 @@ export async function openAccountTools(
   if (membersOnly() && auth.userId && !auth.standing) {
     auth = { ...auth, standing: await resolveStanding(auth.userId) };
   }
-  auth = await withSupport(auth);
+  auth = await withPublicPermissions(auth);
   const withheld = withheldRouteTools(app, auth);
   const withheldForOrganization = withheldAsOrganization(app, auth);
   const server = buildMcpServer({ auth, requestId, app });

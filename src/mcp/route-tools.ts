@@ -123,6 +123,22 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "POST /help-requests/:id/close": { name: "close_help_request" },
   "GET /support/record": { name: "get_support_record" },
 
+  // ---- operate (docs/operating.md): the operator's console ----
+  "GET /operate/overview": { name: "operate_get_overview" },
+  "GET /operate/reports": {
+    name: "operate_list_reports",
+    note: "Reports quote what the agent was working on. Read them to triage, and quote none of it outside.",
+  },
+  "GET /operate/reports/:id": { name: "operate_get_report" },
+  "PATCH /operate/reports/:id": { name: "operate_triage_report" },
+  "GET /operate/supporters": { name: "operate_list_supporters" },
+  "POST /operate/supporters": {
+    name: "operate_grant_support",
+    note: "A supporter can read any account and return owls within the ceilings: grant only whom your user names.",
+  },
+  "DELETE /operate/supporters/:grant_id": { name: "operate_remove_support" },
+  "GET /operate/corrections": { name: "operate_list_operator_corrections" },
+
   // ---- claims ----
   "GET /claims": { name: "list_claims" },
   // The judgment whole in one small shape (claim-card-service.ts). Each
@@ -768,8 +784,9 @@ const PAGE_SHARING =
   "publish what the user keeps.";
 
 const OPERATOR_SUPPORT =
-  "Who may support accounts is decided with the operator key, which is held outside every deployment surface on purpose: " +
-  "on the public graph a supporter can move owls and read accounts, and the web tier's credential must not be able to make one.";
+  "The operator key's own routes take the key, which is held outside every deployment surface on purpose. A holder of the " +
+  "permission to operate grants and removes support through its own tools (operate_grant_support, operate_remove_support); " +
+  "granting operate, and a correction above the ceilings, stay the key's alone, so the web tier's credential can do neither.";
 const ADMINISTRATION_SESSION =
   "Changes who may read, consent or do what in a members-only deployment, so it takes a " +
   "signed-in dashboard session as well as the permission to administer: a leaked key, an " +
@@ -903,6 +920,9 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "GET /operator/supporters": OPERATOR_SUPPORT,
   "POST /operator/supporters": OPERATOR_SUPPORT,
   "DELETE /operator/supporters/:grant_id": OPERATOR_SUPPORT,
+  "GET /operator/operators": OPERATOR_SUPPORT,
+  "POST /operator/operators": OPERATOR_SUPPORT,
+  "DELETE /operator/operators/:grant_id": OPERATOR_SUPPORT,
   "POST /operator/support/accounts/:account_id/corrections":
     "A correction above a supporter's ceilings: it requires the operator key, which is held outside every deployment " +
     "surface on purpose, so that the credential on the web tier cannot move more owls than the ceilings allow " +
@@ -1225,11 +1245,11 @@ function toolResult(statusCode: number, contentType: string, raw: string): CallT
  */
 function missingPermission(route: CatalogRoute, auth: RequestAuth): PermissionName | null {
   if (!membersOnly()) {
-    // Support binds on the public graph too (src/permissions.ts). Whether
-    // the caller holds it was resolved where its tools are decided
-    // (withSupport); an auth that never was is not offered the tools.
-    const binding = (route.permissions ?? []).find((p) => bindsInBothModes(p));
-    return binding && auth.supporter !== true ? binding : null;
+    // Support and operate bind on the public graph too (src/permissions.ts).
+    // Which the caller holds was resolved where its tools are decided
+    // (withPublicPermissions); an auth that never was is not offered them.
+    const binding = (route.permissions ?? []).find((p) => bindsInBothModes(p) && !auth.publicPermissions?.includes(p));
+    return binding ?? null;
   }
   const standing = standingOf(auth);
   const missing = (route.permissions ?? []).find((p) => !holdsPermission(standing, p));
