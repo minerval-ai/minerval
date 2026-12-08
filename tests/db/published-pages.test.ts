@@ -47,6 +47,7 @@ import {
 import { decideAtGate, gateQueue, receivedRelease, type GateActor } from "../../src/services/release-gate-service.js";
 import { askRelease, endRelease, followReleases } from "../../src/services/release-service.js";
 import { takeInPublicContributions } from "../../src/services/inbound-service.js";
+import { forgetMadeSigningKey, signingKeyMadeIfNone } from "../../src/services/publish-signing-key.js";
 import { A, B, C, asPerson, attachSource, seedNode, seedUser, system, tag, unwall, wall, personDecidesAt, sendAsReleasedAt } from "./review-3-common.js";
 import { mirrorDatabaseUrl } from "./urls.js";
 import { connectForTest, disconnectForTest } from "./connect-for-test.js";
@@ -980,5 +981,23 @@ describe("a gate to outside set to send what is released", () => {
     expect(read.state).toBe("released_whole");
     const one = (await pubApi("GET", `/published-pages/${read.published_page_id}`, undefined, null)).json;
     expect(one.record.sent).toBe("as each package was built, by the publisher's standing setting");
+  });
+
+  it("is followed by the scheduler with the key the deployment made for itself, where the machine sets none", async () => {
+    // A deployment whose administrator registered it as a publisher signs with the key it made then, and the machine sets
+    // no PUBLISH_SIGNING_KEY. The scheduler builds its packages all the same: a new key changes every package, so each is built again.
+    const machineKey = loadConfig().publishSigningKey;
+    Object.assign(loadConfig(), { publishSigningKey: "" });
+    try {
+      await system(() => rawQuery(`DELETE FROM publish_signing_key`));
+      forgetMadeSigningKey();
+      expect(await followOutbound()).toEqual({ built: 0, sent: 0 });
+      await signingKeyMadeIfNone(null);
+      expect((await followOutbound()).built).toBeGreaterThan(0);
+    } finally {
+      await system(() => rawQuery(`DELETE FROM publish_signing_key`));
+      forgetMadeSigningKey();
+      Object.assign(loadConfig(), { publishSigningKey: machineKey });
+    }
   });
 });

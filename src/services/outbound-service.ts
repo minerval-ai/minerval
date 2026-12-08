@@ -638,8 +638,8 @@ export async function sendOutbound(input: { releaseId: string; sender: Sender })
  */
 export async function followOutbound(): Promise<{ built: number; sent: number }> {
   if (oneLabelOnly()) return { built: 0, sent: 0 };
-  const config = loadConfig();
-  if (!config.publishSigningKey || !(await statedHosting())) return { built: 0, sent: 0 };
+  // The key it signs with: the machine's, or the one the deployment made when an administrator registered it as a publisher.
+  if (!(await storedSigningKey()) || !(await statedHosting())) return { built: 0, sent: 0 };
   const built = await buildOutboundPackages();
   if (!(await hasRouteOut())) return { built, sent: 0 };
   const standing = await asOwner(() =>
@@ -672,8 +672,7 @@ const followingRelease = new Map<string, Promise<void>>();
 export function followReleaseOutside(releaseId: string): Promise<void> {
   const work = async (): Promise<void> => {
     if (oneLabelOnly()) return;
-    const config = loadConfig();
-    if (!config.publishSigningKey || !(await statedHosting()) || !(await hasRouteOut())) return;
+    if (!(await storedSigningKey()) || !(await statedHosting()) || !(await hasRouteOut())) return;
     const [release] = await asOwner(() =>
       rawQuery<{ send_as_released: boolean }>(`SELECT send_as_released FROM received_releases WHERE id = $1 AND to_outside AND kind = 'page'`, [releaseId])
     );
