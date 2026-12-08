@@ -12,7 +12,12 @@ export type Verdict =
    * holds the passage as an instance of the node (see RecordedPage). Set by
    * the extension, never by an analysis.
    */
-  | "recorded";
+  | "recorded"
+  /**
+   * A note Minerval posted to Common Notes on this passage (see
+   * CommonNote). Set by the extension, never by an analysis.
+   */
+  | "note";
 
 export interface AnnotationClaim {
   id: string;
@@ -45,6 +50,29 @@ export interface RecordedPage {
   }>;
   /** Passages the graph holds from the page; more than `passages` when capped. */
   total: number;
+  /**
+   * Notes Minerval posted to Common Notes on this page. Only posted notes:
+   * never one still held for a person to decide. Absent from an older API.
+   */
+  notes?: CommonNote[];
+}
+
+/**
+ * A note Minerval posted to Common Notes beside a passage of this page,
+ * from what the graph holds (docs/common-notes.md).
+ */
+export interface CommonNote {
+  id: string;
+  /** The page's words the note sits beside. */
+  passage: string;
+  note: string;
+  sources: Array<{ url: string; quote?: string; explanation?: string }>;
+  posted_at: string;
+  /** The graph's judgment of the claim has moved since the note was written. */
+  stale: boolean;
+  judgment_then: { status: string | null; credence: number | null };
+  votes: { helpful: number; somewhat_helpful: number; not_helpful: number };
+  claim: AnnotationClaim & { kind: string; summary: string | null };
 }
 
 /** What a page lookup found: another reader's analysis, the graph's own record, or neither. */
@@ -68,6 +96,8 @@ export interface PageAnnotation {
   stance: string;
   /** The graph's page for the source this recorded passage came from. */
   source_url?: string;
+  /** On verdict "note": the note Minerval posted to Common Notes here. */
+  note?: CommonNote;
   /** How the claim would be worded if added (unmatched claims only). */
   proposed_canonical_form?: string | null;
   claim: AnnotationClaim | null;
@@ -156,6 +186,11 @@ export interface Settings {
    */
   showRecorded: boolean;
   /**
+   * Mark the passages Minerval posted a Common Notes note on, with
+   * the note. They arrive through the same lookup.
+   */
+  showNotes: boolean;
+  /**
    * Offer your analyses to other readers. The server keeps one only if it
    * can confirm the page is public; drafts you're editing are never offered.
    */
@@ -183,6 +218,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showNewClaims: true,
   sharedLookups: true,
   showRecorded: true,
+  showNotes: true,
   shareAnalyses: true,
 };
 
@@ -310,6 +346,8 @@ export interface PageState {
   recorded: PageAnnotation[];
   /** The graph's pages for the source(s) this page is. */
   recordedSources: Array<{ title: string; url: string }>;
+  /** Notes Minerval posted to Common Notes on this page, as annotations with verdict "note". */
+  notes: PageAnnotation[];
   /** The page looks like a draft being edited: never shared. */
   isDraft: boolean;
   /** Whether analyzing this page will offer the result for sharing. */

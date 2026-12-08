@@ -8,8 +8,19 @@
 // which charges the session's budget and keeps the call on its run.
 //
 // Environment, set by the launcher: EVAL_GATEWAY_URL, EVAL_SESSION_ID,
-// EVAL_SESSION_TOKEN. Nothing else is given to the container.
+// EVAL_SESSION_TOKEN, and EVAL_EGRESS. Nothing else is given to the
+// container.
+//
+// Where EVAL_EGRESS is "allowlist", the first thing the runner does, before
+// it asks for anything, is try to reach the internet without the gateway.
+// It reports what it found (POST /session/egress-probe); the gateway serves
+// the brief, the checkout, the graph and model calls only once the report
+// says nothing was reached, and the worker stops a container that reached
+// something. Then every HTTPS request in the container goes through the
+// gateway as its proxy, which tunnels only to the deployment's list of hosts.
 import { execFileSync } from "node:child_process";
+import { lookup } from "node:dns/promises";
+import { connect } from "node:net";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -18,6 +29,7 @@ import { z } from "zod";
 
 const GATEWAY = (process.env.EVAL_GATEWAY_URL ?? "").replace(/\/$/, "");
 const TOKEN = process.env.EVAL_SESSION_TOKEN ?? "";
+const EGRESS = process.env.EVAL_EGRESS === "open" ? "open" : "allowlist";
 const REPO = "/work/repo";
 /** The share of the budget at which the session is told to wrap up and report. */
 const WRAP_UP_FRACTION = 0.85;
@@ -31,6 +43,51 @@ async function gateway(path, init = {}) {
   });
   if (!res.ok) throw new Error(`gateway ${path}: ${res.status} ${await res.text().catch(() => "")}`);
   return res;
+}
+
+/** Whether a TCP connection to host:port opens within `ms`, without the proxy. */
+function opens(host, port, ms = 4000) {
+  return new Promise((resolve) => {
+    const socket = connect({ host, port });
+    const done = (ok) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(ms, () => done(false));
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+  });
+}
+
+/**
+ * Try to reach the internet without the gateway: a few public addresses
+ * directly, and a registry by name. Anything that opens means the
+ * container's network reaches more than the gateway.
+ */
+async function probeEgress() {
+  const reached = [];
+  for (const address of ["1.1.1.1", "8.8.8.8", "9.9.9.9"]) {
+    if (await opens(address, 443)) reached.push(`${address}:443`);
+  }
+  try {
+    const { address } = await lookup("registry.npmjs.org");
+    if (await opens(address, 443)) reached.push(`registry.npmjs.org (${address}):443`);
+  } catch {
+    // Not resolving is part of being confined.
+  }
+  return { confined: reached.length === 0, reached };
+}
+
+/** Send every HTTPS request in the container through the gateway, which tunnels to the listed hosts only. */
+function useGatewayAsProxy() {
+  const gateway = new URL(GATEWAY);
+  const proxy = `${gateway.protocol}//session:${encodeURIComponent(TOKEN)}@${gateway.host}`;
+  const noProxy = [gateway.hostname, "localhost", "127.0.0.1", "::1"].join(",");
+  for (const name of ["HTTPS_PROXY", "https_proxy"]) process.env[name] = proxy;
+  for (const name of ["NO_PROXY", "no_proxy"]) process.env[name] = noProxy;
+  // Node's own fetch reads the proxy variables only when asked to.
+  process.env.NODE_USE_ENV_PROXY = "1";
+  return { proxy, noProxy };
 }
 
 function git(...args) {
@@ -101,6 +158,16 @@ function briefPrompt(session, base) {
       `the graph directly. Your report is what reaches it: it is filed as a source, for the Stewards of the nodes it ` +
       `bears on to weigh.`
     : "";
+  const egress = session.egress ?? { mode: "open" };
+  const network =
+    egress.mode === "allowlist"
+      ? `This container reaches nothing outside but the gateway. HTTPS requests go through the gateway as a proxy ` +
+        `(HTTPS_PROXY is set for npm, pip, git, curl and Node), which opens them only to these hosts, each with ` +
+        `every host under it: ${(egress.hosts ?? []).join(", ") || "none"}. Any other host is refused, so that ` +
+        `nothing you read here can be sent anywhere the deployment did not choose; a fetch the copy of Minerval ` +
+        `you run makes to another host fails for the same reason. If the eval needs a host that is not listed, ` +
+        `say so in your report.`
+      : `Package registries are reachable for installs.`;
   return (
     `You are an eval session: a Claude Code session commissioned to evaluate Minerval, the knowledge graph ` +
     `whose source is checked out at ${REPO} (commit ${session.commit}, repository ${session.repo}). You can ` +
@@ -115,8 +182,8 @@ function briefPrompt(session, base) {
     `other limit on how long you work.\n\n` +
     `This container: a Postgres of its own at postgres://session@localhost:5432/minerval (with pgvector), which ` +
     `is not the deployment's database; ANTHROPIC_BASE_URL and ANTHROPIC_API_KEY already point Minerval's own ` +
-    `model calls at the gateway, so run it with Claude models only; package registries are reachable for ` +
-    `installs. You hold no credential for anything outside: nothing here can reach production.\n\n` +
+    `model calls at the gateway, so run it with Claude models only. ${network} You hold no credential for ` +
+    `anything outside: nothing here can reach production.\n\n` +
     `What you hand back:\n` +
     `1. Code changes as commits in ${REPO}. They are pushed as branch ${session.branch} for a person to review ` +
     `and merge; uncommitted work is committed for you at the end. Keep commits focused and their messages clear.\n` +
@@ -156,6 +223,16 @@ async function collectTranscript() {
 
 async function main() {
   if (!GATEWAY || !TOKEN) throw new Error("EVAL_GATEWAY_URL and EVAL_SESSION_TOKEN must be set.");
+  if (EGRESS === "allowlist") {
+    // Before anything is asked for: the gateway gives nothing until this passes.
+    const probe = await probeEgress();
+    await gateway("/session/egress-probe", { method: "POST", body: JSON.stringify(probe) });
+    if (!probe.confined) {
+      console.error(`[runner] this container reaches the internet without the gateway (${probe.reached.join(", ")}); stopping.`);
+      process.exit(1);
+    }
+    useGatewayAsProxy();
+  }
   const session = await (await gateway("/session")).json();
   const base = await checkout(session.commit);
 

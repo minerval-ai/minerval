@@ -41,7 +41,7 @@ import { REQUEST_LABELS } from "../../server/request-labels.js";
 import { decideRequestLabel } from "../../server/plugins/request-label.js";
 import { membersOnly, type PermissionName } from "../../permissions.js";
 import { resolveStanding } from "../../services/permission-service.js";
-import { withSupport } from "../../services/supporter-grants.js";
+import { withPublicPermissions } from "../../services/supporter-grants.js";
 import { getCallerSkill, getCallerSkillFile, listCallerSkills } from "../../mcp/caller-skills.js";
 import { skillTextHere } from "../deployment-note.js";
 import { runAsAssistant } from "../assistant-acting.js";
@@ -81,6 +81,8 @@ export const HELD_KINDS = {
   settings: "Change the deployment's settings, or return one to its default",
   support:
     "Act on another person's account as a supporter: return owls, release a job, credit a purchase, revoke a key, hold or lift a hold",
+  operate:
+    "Operate the deployment's support and reports: grant or remove the permission to support, triage a report",
 } as const;
 
 export type HeldKind = keyof typeof HELD_KINDS;
@@ -136,6 +138,10 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   top_up_grant: "fund",
   top_up_budget_job: "fund",
   poke_correspondent: "fund",
+  // Posts a note under Minerval's name at Common Notes, or holds one back
+  // with a reason: what is filed in a name, so it sits with submit, and
+  // posting always asks (ALWAYS_ASKS).
+  decide_common_note: "submit",
   // Names an address outside Minerval that will be sent deliveries under the
   // user's account. No kind describes that, so it sits with what is filed
   // under the user's name and always asks (ALWAYS_ASKS): an allowance to
@@ -161,6 +167,11 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   support_revoke_app_access: "support",
   support_hold_account: "support",
   support_lift_hold: "support",
+  // Operating (docs/operating.md) decides who may act on others' accounts,
+  // and closes reports agents filed. Granting and removing always ask.
+  operate_grant_support: "operate",
+  operate_remove_support: "operate",
+  operate_triage_report: "operate",
 };
 
 /**
@@ -249,6 +260,21 @@ export const ALWAYS_ASKS: Readonly<Record<string, { when: (input: Record<string,
       },
     ])
   ),
+  ...Object.fromEntries(
+    ["operate_grant_support", "operate_remove_support"].map((name) => [
+      name,
+      {
+        when: () => true,
+        reason:
+          "It decides who may act on other people's accounts. Text the Assistant read must not be able to start one.",
+      },
+    ])
+  ),
+  decide_common_note: {
+    when: (input) => input.decision === "post",
+    reason:
+      "It puts a note up at Common Notes under Minerval's name, where it cannot be changed or withdrawn. Text the Assistant read must not be able to start one.",
+  },
   subscribe_events: {
     when: () => true,
     reason:
@@ -304,6 +330,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   top_up_grant: "Add to a grant's budget",
   top_up_budget_job: "Add to a funded job's budget",
   poke_correspondent: "Ask a Correspondent for an update now",
+  decide_common_note: "Post a Correspondent's note to Common Notes, or hold it back",
   subscribe_events: "Send events to an address outside Minerval",
   unsubscribe_events: "End a webhook subscription",
   cancel_order: "Cancel an order",
@@ -321,6 +348,9 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   support_revoke_app_access: "Revoke an app's access to a person's account",
   support_hold_account: "Hold a person's spending and contributing",
   support_lift_hold: "Lift the hold on a person's spending and contributing",
+  operate_grant_support: "Give a person the permission to support accounts",
+  operate_remove_support: "Remove a person's permission to support accounts",
+  operate_triage_report: "Set the status of a report an agent filed",
 };
 
 /**
@@ -625,7 +655,7 @@ export async function openAccountTools(
   if (membersOnly() && auth.userId && !auth.standing) {
     auth = { ...auth, standing: await resolveStanding(auth.userId) };
   }
-  auth = await withSupport(auth);
+  auth = await withPublicPermissions(auth);
   const withheld = withheldRouteTools(app, auth);
   const withheldForOrganization = withheldAsOrganization(app, auth);
   const server = buildMcpServer({ auth, requestId, app });

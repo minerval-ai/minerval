@@ -18,6 +18,7 @@ import {
   type NodeFilter,
 } from "@/lib/mandate-page";
 import { StatusBadge, StandingBadge } from "../Assessment";
+import { QUESTION_STANDING, isStanding, statusMeta } from "@/lib/ontology";
 
 // Everything a mandate has paid for that is finished, one kind at a time,
 // each counted whole. The list opens short ("Show more" opens it to pages of
@@ -49,6 +50,28 @@ function Verdict({ row }: { row: MandateAssessedNode }) {
   if (row.node_kind === "question") return <StandingBadge standing={row.verdict} />;
   if (row.node_kind === "quantity") return <span className="tag">estimated</span>;
   return <StatusBadge status={row.verdict} />;
+}
+
+/**
+ * The node's verdict now, where a later pass has moved it from the one this
+ * mandate's pass recorded: the badge is the mandate's record, and without
+ * this a reader takes it for the graph's current judgment.
+ */
+function NowNote({ row }: { row: MandateAssessedNode }) {
+  const now = row.current_verdict;
+  if (!now || now === row.verdict || row.node_kind === "quantity") return null;
+  const label =
+    row.node_kind === "question"
+      ? isStanding(now)
+        ? QUESTION_STANDING[now].label
+        : now
+      : statusMeta(now).label;
+  return (
+    <span className="acct-detail mnd-now">
+      now {label.toLowerCase()}
+      {row.current_assessed_at ? ` since ${dateish(row.current_assessed_at)}` : ""}
+    </span>
+  );
 }
 
 /** The foot of a list: how much is shown, the way to more, and the pages. */
@@ -202,6 +225,7 @@ export async function CompletedWork({
                       {a.node_kind !== "claim" && <span className="tag">{a.node_kind}</span>}{" "}
                       <Link href={`/claims/${a.claim_id}`}>{a.text}</Link>
                       {a.passes > 1 && <span className="acct-detail">{a.passes} passes</span>}
+                      <NowNote row={a} />
                     </div>
                     <div className="mnd-verdict">
                       <Verdict row={a} />

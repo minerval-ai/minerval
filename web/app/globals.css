@@ -2964,6 +2964,7 @@ p.mnd-tagline { margin: 0 0 1.4rem; }
 .mnd-quiet .acct-num { color: var(--faint); font-weight: 400; }
 .mnd-work { overflow-x: clip; }
 .mnd-work .tag { margin-right: 0.15rem; }
+.mnd-now { color: var(--ink); font-weight: 500; }
 .mnd-verdict { display: flex; align-items: baseline; gap: 0.55rem; white-space: nowrap; }
 p.mnd-lede { margin: 0 0 0.6rem; max-width: 40rem; }
 .mnd-foot { align-items: center; flex-wrap: wrap; }

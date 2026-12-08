@@ -338,7 +338,7 @@ export const permissionGrants = pgTable(
   (table) => [
     check(
       "ck_permission_grants_permission",
-      sql`${table.permission} IN ('direct', 'consent', 'fund', 'read', 'read_sources', 'administer', 'clear_providers', 'support')`
+      sql`${table.permission} IN ('direct', 'consent', 'fund', 'read', 'read_sources', 'administer', 'clear_providers', 'support', 'operate')`
     ),
     check(
       "ck_permission_grants_subject",
@@ -5268,6 +5268,10 @@ export const lookoutFeeds = pgTable(
     lookoutId: uuid("lookout_id")
       .notNull()
       .references(() => lookouts.id, { onDelete: "cascade" }),
+    // What the feed is: 'rss' (an RSS, Atom or RDF document at url) or
+    // 'common_notes' (the post list of Common Notes, read through its
+    // notewriter API; docs/common-notes.md). url is then the API's address.
+    kind: text("kind").notNull().default("rss"),
     // The feed document itself (resolved from whatever URL was given).
     url: text("url").notNull(),
     siteUrl: text("site_url"),
@@ -5319,6 +5323,7 @@ export const lookoutFeeds = pgTable(
       "ck_lookout_feeds_wake",
       sql`${table.wake} IN ('batch', 'each', 'heartbeat', 'paused', 'auto_ingest')`
     ),
+    check("ck_lookout_feeds_kind", sql`${table.kind} IN ('rss', 'common_notes')`),
   ]
 );
 
@@ -5441,6 +5446,10 @@ export const correspondents = pgTable(
     minWakeHours: integer("min_wake_hours").notNull().default(24),
     // Per-correspondent model override; null = config.correspondentModel.
     model: text("model"),
+    // Somewhere outside the graph it also writes for, beside its updates:
+    // null, or 'common_notes', where it proposes notes on posts
+    // (common_notes, below; docs/common-notes.md).
+    outlet: text("outlet"),
     // Where its reading of the change stream stands (a changes cursor,
     // services/graph-change-service.ts). Changes after it are new to it.
     changesCursor: text("changes_cursor"),
@@ -5478,6 +5487,7 @@ export const correspondents = pgTable(
     ),
     check("ck_correspondents_heartbeat", sql`${table.heartbeatHours} >= 0`),
     check("ck_correspondents_min_wake", sql`${table.minWakeHours} >= 0`),
+    check("ck_correspondents_outlet", sql`${table.outlet} IS NULL OR ${table.outlet} IN ('common_notes')`),
   ]
 );
 
@@ -5614,6 +5624,80 @@ export const correspondentRuns = pgTable(
   },
   (table) => [index("idx_correspondent_runs").on(table.correspondentId, table.createdAt)]
 );
+
+// A note a Correspondent proposed for Common Notes (docs/common-notes.md):
+// a passage of a post the graph has read, what the graph holds of the claim
+// the passage states, and the note that reports it. A note is held until the
+// mandate's manager lets it through or holds it; letting it through reserves
+// the post at Common Notes, posts the note and finishes the reservation.
+// Readers' votes come back onto the row. A posted note cannot be changed or
+// withdrawn at Common Notes, so `judgment` keeps what the graph held when it
+// was proposed, and a note whose claim has since moved is shown as stale.
+export const commonNotes = pgTable(
+  "common_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    correspondentId: uuid("correspondent_id")
+      .notNull()
+      .references(() => correspondents.id, { onDelete: "cascade" }),
+    // The mandate that paid for the run that proposed it.
+    grantId: uuid("grant_id")
+      .notNull()
+      .references(() => grants.id, { onDelete: "cascade" }),
+    // The post at Common Notes: its id there, address and title.
+    postId: text("post_id").notNull(),
+    postUrl: text("post_url").notNull(),
+    postTitle: text("post_title"),
+    // The exact words of the post the note is about (at least 20 characters).
+    passage: text("passage").notNull(),
+    // The node the passage states, and the instance that records it.
+    claimId: uuid("claim_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    instanceId: uuid("instance_id").references(() => claimInstances.id, { onDelete: "set null" }),
+    // How the passage stands toward the node: the instance's stance, or
+    // "related" where the note cites a node the passage implies or bears on.
+    stance: text("stance").notNull(),
+    // What the graph held of the node when the note was proposed: status,
+    // credence, estimate, assessed_at.
+    judgment: jsonb("judgment").notNull(),
+    // The note (at most 1,000 characters) and its sources, the node's page
+    // among them: [{url, quote?, explanation?}].
+    note: text("note").notNull(),
+    sources: jsonb("sources").notNull(),
+    // held | posted | not_posted (Common Notes refused it, `outcome` says
+    // why) | declined (the manager held it back, `decision_note` says why)
+    status: text("status").notNull().default("held"),
+    decidedBy: uuid("decided_by").references(() => contributors.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionNote: text("decision_note"),
+    // What Common Notes answered: its note id once posted, or its reason.
+    externalNoteId: text("external_note_id"),
+    outcome: text("outcome"),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    // Readers' votes, as last read.
+    helpful: integer("helpful").notNull().default(0),
+    somewhatHelpful: integer("somewhat_helpful").notNull().default(0),
+    notHelpful: integer("not_helpful").notNull().default(0),
+    votesReadAt: timestamp("votes_read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // The correspondent's label (src/labels.ts).
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    index("idx_common_notes_correspondent").on(table.correspondentId, table.createdAt),
+    index("idx_common_notes_held").on(table.createdAt).where(sql`status = 'held'`),
+    uniqueIndex("uq_common_notes_external").on(table.externalNoteId),
+    check(
+      "ck_common_notes_status",
+      sql`${table.status} IN ('held', 'posted', 'not_posted', 'declined')`
+    ),
+  ]
+);
+
+export type CommonNote = typeof commonNotes.$inferSelect;
 
 // An account following a correspondent (#1281). Kept at the correspondent's
 // label: whoever follows reads it there, and the row says no more than that.
@@ -10239,7 +10323,7 @@ export const redactionPolicies = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// A shown page leaves the deployment and is read on the public graph
+// A shown page leaves the deployment and is published beside the public graph
 // (docs/published-pages.md).
 //
 // Two sides, in one codebase, and a deployment uses one of them.

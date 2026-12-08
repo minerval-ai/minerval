@@ -219,7 +219,10 @@ export function getLookoutManagementToolDefinitions(): Tool[] {
         "topic is a broad feed plus a brief saying what is in scope. When " +
         "you want one subject from a source that writes about many, set " +
         "ingest_focus: its ingests then extract only the claims on that " +
-        "subject, not every aside the articles carry.",
+        "subject, not every aside the articles carry. On the public graph, " +
+        "https://commonnotes.net is a feed too: the posts Common Notes lists " +
+        "for notes (articles; not videos), each with its full text, for a " +
+        "Correspondent whose outlet is Common Notes to read.",
       input_schema: {
         type: "object" as const,
         properties: {

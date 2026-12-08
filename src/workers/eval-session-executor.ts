@@ -353,6 +353,12 @@ async function serveSession(
   const branch = `${config.evalSessionBranchPrefix}${session.id}`;
   const token = `evs_${randomBytes(32).toString("base64url")}`;
   const hourCost = config.evalSessionHourCostMicroUsd;
+  // Where the container may reach (docs/eval-sessions.md, "Its network"):
+  // the mode is the session's from its start; the list is read again at
+  // each tunnel, so a host an administrator adds is open at once.
+  const egressMode = config.evalSessionEgress;
+  const tunnels = new Map<string, { opened: number; refused: number }>();
+  let probe: { confined: boolean; reached: string[] } | null = null;
 
   // The graph, as the session reads it: the Researcher's read tools, each
   // call in this run, at its label, on its budget (eval-graph-tools.ts).
@@ -376,6 +382,8 @@ async function serveSession(
       graph_tools: graphTools.definitions.map((t) => t.name),
       launcher: launcher.name,
       image: config.evalSessionImage,
+      egress: egressMode,
+      ...(egressMode === "allowlist" ? { allowed_hosts: config.evalSessionAllowedHosts } : {}),
     });
   }
 
@@ -395,6 +403,7 @@ async function serveSession(
       claims,
       graph: { mcp_path: "/mcp" },
       requested_by: session.requested_by,
+      egress: egressMode === "allowlist" ? { mode: egressMode, hosts: loadConfig().evalSessionAllowedHosts } : { mode: egressMode },
     })),
     spend: () => ({ spentMicroUsd: meter.billedMicroUsd, ceilingMicroUsd: ceiling, hostingMicroUsd: hosting }),
     relay: AsyncResource.bind(async (input) => {
@@ -409,6 +418,19 @@ async function serveSession(
     },
     result: async (payload) => {
       result = payload as unknown as EvalResult;
+    },
+    egress: {
+      mode: egressMode,
+      hosts: () => loadConfig().evalSessionAllowedHosts,
+      probed: (r) => {
+        probe = r;
+      },
+      note: (host, opened) => {
+        const t = tunnels.get(host) ?? { opened: 0, refused: 0 };
+        if (opened) t.opened += 1;
+        else t.refused += 1;
+        tunnels.set(host, t);
+      },
     },
     graph: {
       definitions: graphTools.definitions,
@@ -431,7 +453,16 @@ async function serveSession(
   );
   gateway.register(token, handle);
   try {
-    taskRef = await launcher.start({ sessionId: session.id, token, gatewayUrl: config.evalGatewayUrl, image: config.evalSessionImage });
+    // Held to the list, a container this launcher can see would reach more
+    // than the gateway is never started (eval-launcher.ts).
+    if (egressMode === "allowlist") await launcher.assertConfined();
+    taskRef = await launcher.start({
+      sessionId: session.id,
+      token,
+      gatewayUrl: config.evalGatewayUrl,
+      image: config.evalSessionImage,
+      egress: egressMode,
+    });
     await rawQuery(`UPDATE eval_sessions SET status = 'running', task_ref = $2 WHERE id = $1`, [session.id, taskRef]);
     logger.info(`session ${session.id} started as ${taskRef}`);
 
@@ -466,6 +497,18 @@ async function serveSession(
       await rawQuery(`UPDATE actions SET updated_at = now() WHERE id = $1 AND status = 'running'`, [action.id]);
       if (row?.status === "cancelling") {
         status = "cancelled";
+        break;
+      }
+      // The container reached the internet without the gateway: it was given
+      // nothing (the gateway holds the brief, the checkout, the graph and
+      // model calls until a probe passes), and it is stopped now.
+      const probed = probe as { confined: boolean; reached: string[] } | null;
+      if (egressMode === "allowlist" && probed && !probed.confined) {
+        status = "failed";
+        error =
+          `the session's container reached the internet without the gateway (${probed.reached.join(", ") || "a public address"}), ` +
+          `so it was stopped before it was told its brief. Its network must reach nothing but the gateway; ` +
+          `docs/eval-sessions.md, "Its network", says how`;
         break;
       }
       if (result) {
@@ -557,6 +600,11 @@ async function serveSession(
       instrument: "eval_session",
       closed: status,
       error,
+      egress: {
+        mode: egressMode,
+        probe,
+        tunnels: Object.fromEntries(tunnels),
+      },
       report: back?.report ?? null,
       branch: pushed?.branch ?? null,
       head_sha: pushed?.headSha ?? null,

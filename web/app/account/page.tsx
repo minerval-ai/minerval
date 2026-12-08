@@ -44,6 +44,7 @@ import { membersOnly } from "../../lib/members";
 import { listMyOrganizations, type OrganizationView } from "../../lib/organizations-api";
 import { actingOrganization, type ActingOrganization } from "../../lib/acting-as";
 import { switchActingAction } from "./acting-actions";
+import { fetchOperateOverview } from "../../lib/operate-api";
 import { fetchSupportCeilings, listMyHelpRequests, listMySupportActs, type HelpRequest, type SupportAct } from "../../lib/support-api";
 
 export const metadata: Metadata = { title: "Account · Minerval" };
@@ -148,6 +149,7 @@ export default async function AccountPage({
     listMyHelpRequests(externalId).catch(() => [] as HelpRequest[]),
     listMySupportActs(externalId).catch(() => [] as SupportAct[]),
     fetchSupportCeilings(externalId).catch(() => null),
+    fetchOperateOverview(externalId).catch(() => null),
   ]);
   // Read whether or not the account read fails, so none is left unhandled.
   for (const p of [profileRead, listsRead, featuresRead, standingRead, organizationsRead, supportRead]) p.catch(() => {});
@@ -196,7 +198,7 @@ export default async function AccountPage({
 
   // The user's own contribution history, from the same public profile data
   // anyone can see; absence (no contributions yet) just hides the table.
-  const [profile, [ledger, orders, jobs, grants], features, { standing, myLabels }, { orgs, acting }, [helpRequests, supportActs, supporter]] =
+  const [profile, [ledger, orders, jobs, grants], features, { standing, myLabels }, { orgs, acting }, [helpRequests, supportActs, supporter, operating]] =
     await Promise.all([profileRead, listsRead, featuresRead, standingRead, organizationsRead, supportRead]);
   const openHelp = helpRequests.filter((r) => r.status === "open");
 
@@ -285,6 +287,7 @@ export default async function AccountPage({
             {!membersOnly() && <Link href="/account/organizations">organizations</Link>}
             <Link href="/account/help">help</Link>
             {supporter && <Link href="/support/desk">support</Link>}
+            {operating && <Link href="/operate">operate</Link>}
             <form action={signOutAction}>
               <button className="linklike" type="submit">
                 sign out

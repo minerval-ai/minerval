@@ -40,7 +40,13 @@ describe("text analyses", () => {
     });
 
     first.open();
-    await new Promise((r) => setTimeout(r, 50));
+    // Wait for the progress write rather than a fixed delay: on a busy runner
+    // it can take longer than any delay chosen here, and a failure before
+    // second.open() leaves the analysis pending, so every later test's
+    // settleTextAnalyses() waits on it until it times out.
+    await expect
+      .poll(async () => (await getTextAnalysis(job.id, owner))?.result, { timeout: 5000 })
+      .not.toBeNull();
     expect(await getTextAnalysis(job.id, owner)).toMatchObject({
       status: "processing",
       result: { claims_extracted: 2, judgments: [{ verdict: "supported" }] },

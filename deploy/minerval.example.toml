@@ -110,6 +110,13 @@ ai_usd_per_word = 0.0005
 plagiarism_usd_per_word = 0.0005
 max_words = 1500
 
+# Common Notes, for the public graph's notes there (docs/common-notes.md).
+# On when both keys are set; its notewriter key is COMMON_NOTES_NOTEWRITER_KEY.
+# A members-only deployment never connects.
+[outside_services.common_notes]
+url = "https://ugytvkevhsmcpunfvncw.supabase.co"
+# public_key = ""
+
 # Selling owls through Stripe. Its keys are STRIPE_SECRET_KEY and
 # STRIPE_WEBHOOK_SECRET.
 [outside_services.payments]
@@ -229,6 +236,14 @@ cap_text_analysis_owls = 0.1
 # [private_runs]
 # fetches = "any"
 
+# Where an agent's fetches may go (docs/egress.md). allowlist is "auto" (the
+# list holds where the deployment holds material at a label other than
+# public), "on" or "off". allowed_hosts names each host with every host under
+# it; left out, the starter list (src/egress-lists.ts), an empty list, none.
+# [fetches]
+# allowlist = "auto"
+# allowed_hosts = ["doi.org", "arxiv.org", "ncbi.nlm.nih.gov", "wikipedia.org"]
+
 # Releasing pages outside. hosting says where this deployment runs
 # (own_machines, minerval or third_party) and is stated in every package.
 # The signing key is PUBLISH_SIGNING_KEY, or, where it is unset, one the
@@ -286,3 +301,7 @@ cap_text_analysis_owls = 0.1
 # ecs_security_groups = ["sg-0123"]
 # ecs_public_ip = false
 # docker_network = "minerval_eval"
+# egress is "allowlist" (the container reaches only the gateway, which
+# tunnels to allowed_hosts) or "open" (docs/eval-sessions.md, "Its network").
+# egress = "allowlist"
+# allowed_hosts = ["registry.npmjs.org", "pypi.org", "files.pythonhosted.org"]

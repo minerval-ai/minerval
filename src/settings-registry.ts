@@ -201,6 +201,10 @@ export const SETTINGS: readonly Setting[] = [
   live("outside_services.pangram.max_words", "PANGRAM_MAX_WORDS", "number", "pangramMaxWords", "The most words one call sends."),
   issuedKey("outside_services.pangram.api_key", "PANGRAM_API_KEY", "Pangram's key."),
 
+  live("outside_services.common_notes.url", "COMMON_NOTES_URL", "text", "commonNotesUrl", "Common Notes' address."),
+  live("outside_services.common_notes.public_key", "COMMON_NOTES_PUBLIC_KEY", "text", "commonNotesPublicKey", "Common Notes' public key, which it wants on every call."),
+  issuedKey("outside_services.common_notes.notewriter_key", "COMMON_NOTES_NOTEWRITER_KEY", "The graph's notewriter key at Common Notes: whoever holds it posts notes as the graph."),
+
   // The billing routes are mounted as the process starts.
   atStart("outside_services.payments.use", "PAYMENTS_ENABLED", "boolean", "paymentsEnabled", "Whether owls are sold through Stripe."),
   issuedKey("outside_services.payments.stripe_secret_key", "STRIPE_SECRET_KEY", "Stripe's secret key."),
@@ -306,6 +310,12 @@ export const SETTINGS: readonly Setting[] = [
   // Which addresses the tools of a run that reads a private label take.
   live("private_runs.fetches", "PRIVATE_RUN_FETCHES", "text", "privateRunFetches",
     "Whether a run that reads a private label may fetch any address, or only one the deployment was given."),
+
+  // Where an agent's fetches may go (docs/egress.md).
+  live("fetches.allowlist", "FETCH_ALLOWLIST", "text", "fetchAllowlist",
+    "Whether an agent's fetches are held to the list of hosts: auto (where the deployment holds private material), on or off."),
+  live("fetches.allowed_hosts", "FETCH_ALLOWED_HOSTS", "list", "fetchAllowedHosts",
+    "The hosts an agent's fetches may go to, each with every host under it, where the list is in force."),
 
   // Releasing pages outside (docs/published-pages.md). The signing key is a
   // secret, and the deployment's own: it is what a reader outside trusts.
@@ -546,6 +556,8 @@ export const SETTINGS: readonly Setting[] = [
   machine("eval_sessions.ecs_security_groups", "EVAL_SESSION_ECS_SECURITY_GROUPS", "list", "evalSessionEcsSecurityGroups", "The security groups a session's task is placed in."),
   machine("eval_sessions.ecs_public_ip", "EVAL_SESSION_ECS_PUBLIC_IP", "boolean", "evalSessionEcsPublicIp", "Whether a session's task gets a public address, where its subnets have no NAT."),
   machine("eval_sessions.docker_network", "EVAL_SESSION_DOCKER_NETWORK", "text", "evalSessionDockerNetwork", "The Docker network a session's container joins."),
+  live("eval_sessions.egress", "EVAL_SESSION_EGRESS", "text", "evalSessionEgress", "Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open)."),
+  live("eval_sessions.allowed_hosts", "EVAL_SESSION_ALLOWED_HOSTS", "list", "evalSessionAllowedHosts", "The hosts the gateway tunnels a session's container to, each with every host under it."),
 
   // ---- The mirror feed (docs/mirror.md). Its workers start with the process. ----
   atStart("mirror.publish", "MIRROR_PUBLISH", "boolean", "mirrorPublish", "Whether this deployment publishes a signed feed of its public rows.", T),

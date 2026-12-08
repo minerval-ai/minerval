@@ -65,6 +65,7 @@ export const CARRIERS = {
   budget_job: { table: "budget_jobs", noun: "funded job" },
   correspondent: { table: "correspondents", noun: "Correspondent" },
   correspondent_update: { table: "correspondent_updates", noun: "Correspondent's output" },
+  common_note: { table: "common_notes", noun: "note for Common Notes" },
   mandate: { table: "grants", noun: "mandate" },
   grant_conversation: { table: "grant_conversations", noun: "granting conversation" },
   assistant_conversation: { table: "assistant_conversations", noun: "conversation" },
@@ -241,6 +242,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     "Funds the mandate drafted in this conversation, which takes the conversation's label."
   ),
   "POST /correspondents/:id/poke": from("correspondent", "id", "A note to this Correspondent."),
+  "POST /common-notes/:id/decision": from("common_note", "id", "The decision on this note, kept on its row."),
   "PUT /correspondents/:id/follow": from(
     "correspondent",
     "id",
@@ -292,6 +294,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
 
   // ---- reports and findings (service callers) ----
   "PATCH /reports/:id": from("report", "id", "Sets this report's triage status."),
+  "PATCH /operate/reports/:id": from("report", "id", "Sets this report's triage status, from the operator's console."),
   "POST /reports": { rule: "chosen", why: "A report an account files is new." },
   "PATCH /findings/:id": from("finding", "id", "Withdraws or restores this finding."),
 
@@ -353,6 +356,16 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /support/accounts/:account_id/hold": { rule: "none", why: SUPPORT },
   "POST /support/accounts/:account_id/hold/lift": { rule: "none", why: SUPPORT },
   "POST /operator/supporters": { rule: "none", why: OPERATOR },
+  "POST /operator/operators": { rule: "none", why: OPERATOR },
+  "DELETE /operator/operators/:grant_id": { rule: "none", why: OPERATOR },
+  "POST /operate/supporters": {
+    rule: "none",
+    why: "A grant of support is a row of permission_grants, which carries no label (services/supporter-grants.ts).",
+  },
+  "DELETE /operate/supporters/:grant_id": {
+    rule: "none",
+    why: "Marks a grant of support removed: permission_grants carries no label (services/supporter-grants.ts).",
+  },
   "DELETE /operator/supporters/:grant_id": { rule: "none", why: OPERATOR },
   "POST /operator/support/accounts/:account_id/corrections": { rule: "none", why: OPERATOR },
   "POST /support/help-requests/:id/hand-over": { rule: "none", why: HELP },

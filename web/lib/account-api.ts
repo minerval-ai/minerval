@@ -1287,6 +1287,9 @@ export interface MandateAssessedNode {
   importance: number | null;
   assessed_at: string | null;
   passes: number;
+  /** The node's judgment in force now, which a later pass, paid for by anyone, may have written. */
+  current_verdict?: string | null;
+  current_assessed_at?: string | null;
 }
 export interface MandateRequestWork {
   request_id: string;

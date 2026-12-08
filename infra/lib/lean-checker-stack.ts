@@ -83,6 +83,13 @@ export class LeanCheckerStack extends cdk.Stack {
   public readonly pinId: string;
   /** Where RunTask must place cold-lane tasks. */
   public readonly coldSubnetIds: string[];
+  /**
+   * The VPC endpoints' group and the S3 prefix list: what a task in the
+   * isolated subnets reaches to pull its image and write its logs. The eval
+   * session stack's tasks use the same endpoints (eval-session-stack.ts).
+   */
+  public readonly endpointSg: ec2.SecurityGroup;
+  public readonly s3PrefixListId: string;
 
   constructor(scope: Construct, id: string, props: LeanCheckerStackProps) {
     super(scope, id, props);
@@ -141,11 +148,11 @@ export class LeanCheckerStack extends cdk.Stack {
     // request from inside the VPC (the API's image pulls and secrets
     // included) resolves to these endpoints, and a narrower rule would break
     // the API's deployments.
-    const endpointSg = new ec2.SecurityGroup(this, "LeanCheckerEndpointSg", {
+    const endpointSg = (this.endpointSg = new ec2.SecurityGroup(this, "LeanCheckerEndpointSg", {
       vpc: props.vpc,
       description: "VPC interface endpoints used by the Lean checker",
       allowAllOutbound: false,
-    });
+    }));
     endpointSg.addIngressRule(
       ec2.Peer.ipv4(props.vpc.vpcCidrBlock),
       ec2.Port.tcp(443),
@@ -160,6 +167,7 @@ export class LeanCheckerStack extends cdk.Stack {
         `No S3 prefix list known for region ${region}; pass -c s3PrefixListId=pl-... (see lean-checker-stack.ts)`
       );
     }
+    this.s3PrefixListId = s3PrefixListId;
 
     // The checker's group. Ingress: the API only. Egress: the interface
     // endpoints and the S3 gateway only. There is deliberately no rule

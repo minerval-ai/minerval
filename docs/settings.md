@@ -336,6 +336,14 @@ still fix it. A machine setting always applies at a restart.
 | `outside_services.pangram.max_words` | `PANGRAM_MAX_WORDS` | administrators | live | `1500` | The most words one call sends. |
 | `outside_services.pangram.api_key` | `PANGRAM_API_KEY` | administrators (sealed) | live |  | Pangram's key. |
 
+#### `outside_services.common_notes`
+
+| Setting | Environment variable | Changed by | Applies | Default | What it decides |
+|---|---|---|---|---|---|
+| `outside_services.common_notes.url` | `COMMON_NOTES_URL` | administrators | live | `https://ugytvkevhsmcpunfvncw.supabase.co` | Common Notes' address. |
+| `outside_services.common_notes.public_key` | `COMMON_NOTES_PUBLIC_KEY` | administrators | live | empty | Common Notes' public key, which it wants on every call. |
+| `outside_services.common_notes.notewriter_key` | `COMMON_NOTES_NOTEWRITER_KEY` | administrators (sealed) | live |  | The graph's notewriter key at Common Notes: whoever holds it posts notes as the graph. |
+
 #### `outside_services.payments`
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
@@ -436,6 +444,13 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `private_runs.fetches` | `PRIVATE_RUN_FETCHES` | administrators | live | `any` | Whether a run that reads a private label may fetch any address, or only one the deployment was given. |
+
+#### `fetches`
+
+| Setting | Environment variable | Changed by | Applies | Default | What it decides |
+|---|---|---|---|---|---|
+| `fetches.allowlist` | `FETCH_ALLOWLIST` | administrators | live | `auto` | Whether an agent's fetches are held to the list of hosts: auto (where the deployment holds private material), on or off. |
+| `fetches.allowed_hosts` | `FETCH_ALLOWED_HOSTS` | administrators | live | `doi.org,crossref.org,openalex.org,semanticscholar.org,ope...` | The hosts an agent's fetches may go to, each with every host under it, where the list is in force. |
 
 #### `publishing`
 
@@ -714,6 +729,8 @@ still fix it. A machine setting always applies at a restart.
 | `eval_sessions.ecs_security_groups` | `EVAL_SESSION_ECS_SECURITY_GROUPS` | the machine | restart | empty | The security groups a session's task is placed in. |
 | `eval_sessions.ecs_public_ip` | `EVAL_SESSION_ECS_PUBLIC_IP` | the machine | restart | `false` | Whether a session's task gets a public address, where its subnets have no NAT. |
 | `eval_sessions.docker_network` | `EVAL_SESSION_DOCKER_NETWORK` | the machine | restart | empty | The Docker network a session's container joins. |
+| `eval_sessions.egress` | `EVAL_SESSION_EGRESS` | administrators | live | `allowlist` | Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open). |
+| `eval_sessions.allowed_hosts` | `EVAL_SESSION_ALLOWED_HOSTS` | administrators | live | `registry.npmjs.org,pypi.org,files.pythonhosted.org` | The hosts the gateway tunnels a session's container to, each with every host under it. |
 
 #### `mirror`
 

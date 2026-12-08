@@ -1307,6 +1307,10 @@ gap, ranks by frequency and severity, and records a reading through
 maintainers and that closes or annotates the issue. The triage note is
 stored whole up to `TRIAGE_NOTE_MAX_LENGTH` (4,000 characters); a longer
 one is refused with an error naming the limit, never cut (#439).
+A report that is never filed (raised from a private run, at a label other
+than public, sent private by a connected deployment, or where no tracker is
+set) is read and triaged on `/operate` by whoever holds the permission to
+operate, which says for each where it went and why (docs/operating.md).
 
 The administrators (Steward, Curator, Grantmaker, Contribution Reviewer,
 Dispute Arbitrator, Audit Agent) also carry a **`note_finding`** tool, the
@@ -2132,6 +2136,8 @@ follows describes a deployment that has turned it on. One that turns it on
 later starts with nothing recorded as given; its runs still use the address
 of every recorded source they can read, and what a search, a page or the
 identifier tool gives from then on.
+
+A separate setting holds where those addresses may lead: a list of hosts every hop of an agent's fetch must go to, on by default where the deployment holds material at a label other than `public` ([egress.md](egress.md)).
 
 Clearing `web_pages` for a label says that the open web may receive
 addresses from runs at that label. It does not say which addresses. An
