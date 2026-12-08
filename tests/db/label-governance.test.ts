@@ -599,6 +599,8 @@ describe("the columns", () => {
       // same whoever asks, and the owner's alone where reads are held to a clearance (owner_only in the enforcement step).
       "deployment_settings",
       "deployments",
+      "email_sends",
+      "email_suppressions",
       // Scorecards of the corpus harness, written by scripts into its own database.
       "eval_runs",
       // Where the subscription router has read the event log to: a number.

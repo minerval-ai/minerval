@@ -57,6 +57,10 @@ const KEPT: Record<string, string> = {
   uq_lookout_feeds_url: PINNED,
   correspondent_follows_account_id_correspondent_id_pk: PINNED,
   correspondent_saved_updates_account_id_update_id_pk: PINNED,
+  uq_email_subscriptions_address_correspondent:
+    "An email follow is always at its correspondent's label, which is the public label: nothing else may be followed by email (email-service.ts, subscribeByEmail).",
+  email_subscriptions_confirm_token_hash_unique: "The hash of a random token made for this row alone, which no other row's work could produce.",
+  email_subscriptions_unsubscribe_token_unique: "A random token made for this row alone, which no other row's work could produce.",
   uq_mandate_events_ref: PINNED,
   mandate_valuations_grant_id_action_id_pk: PINNED,
   uq_outbound_packages_hash: OWN_PARENT,

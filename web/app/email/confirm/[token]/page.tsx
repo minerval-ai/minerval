@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHead } from "@/components/PageHead";
 import { EmailLinkAction } from "@/components/correspondents/EmailLinkAction";
 import styles from "@/components/correspondents/correspondents.module.css";
 
@@ -9,7 +10,7 @@ export default async function ConfirmEmailPage({ params }: { params: Promise<{ t
   const { token } = await params;
   return (
     <main className={styles.emailPage}>
-      <h1>Confirm your email follow</h1>
+      <PageHead title="Confirm your email follow" />
       <p>
         Someone, we hope you, asked for a correspondent&apos;s outputs to be emailed to this address. Nothing is sent
         until you confirm. If it was not you, close this page and nothing will be sent.

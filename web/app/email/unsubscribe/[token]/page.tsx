@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHead } from "@/components/PageHead";
 import { EmailLinkAction } from "@/components/correspondents/EmailLinkAction";
 import styles from "@/components/correspondents/correspondents.module.css";
 
@@ -17,7 +18,7 @@ export default async function UnsubscribeEmailPage({
   const weekly = (await searchParams).scope === "weekly";
   return (
     <main className={styles.emailPage}>
-      <h1>Unsubscribe</h1>
+      <PageHead title="Unsubscribe" />
       <p>
         {weekly
           ? "Stop the weekly email to this address: every correspondent in it. Follows that send each output are not changed."
