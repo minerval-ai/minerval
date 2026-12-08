@@ -1124,6 +1124,9 @@ export async function acceptConversion(input: { conversionId: string; by: string
       [conv.account_id, `${ORGANIZATION_EXTERNAL_PREFIX}${conv.account_id}`, conv.name]
     );
     await tx.query(`UPDATE oauth_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [conv.account_id]);
+    // Nor does any sign-in reach it any longer, the shared login's own or one joined to it
+    // (docs/accounts.md, "Signing in more than one way").
+    await tx.query(`DELETE FROM sign_in_identities WHERE account_id = $1`, [conv.account_id]);
     // Its API keys stop too (docs/organizations.md, phase 9): nobody signs in as an organization, a
     // deployment reaches minerval.ai over its own connection, and a member acts as it as themselves.
     const stopped = await tx.query<{ id: string; key_prefix: string }>(

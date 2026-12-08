@@ -447,6 +447,37 @@ export const accountEmailDomains = pgTable("account_email_domains", {
 });
 
 // ---------------------------------------------------------------------------
+// sign_in_identities: the ways a person signs in to one account
+//
+// An account is made by its first sign-in and keeps that sign-in's subject
+// as contributors.external_id. Each sign-in that reaches the account has a
+// row here, the first included once it signs in again, keyed on its subject
+// ("<provider>:<id>"). A second provider reaches an existing account only
+// when both vouch for the same email address: the account's own sign-in
+// verified it (email_verified_at), and so does the new one at the moment it
+// is linked (docs/accounts.md, "Signing in more than one way").
+//
+// Says which account a sign-in is, as api_keys does for a key, so it is on
+// the wall: read by a cleared connection, written by the owner alone.
+// ---------------------------------------------------------------------------
+export const signInIdentities = pgTable(
+  "sign_in_identities",
+  {
+    externalId: text("external_id").primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references((): AnyPgColumn => contributors.id, { onDelete: "cascade" }),
+    // The address this sign-in last carried, and when it last vouched for
+    // it; null when its provider did not mark it verified.
+    email: text("email"),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_sign_in_identities_account").on(table.accountId)]
+);
+
+// ---------------------------------------------------------------------------
 // administrative_events: what administrators changed besides grants
 //
 // Append-only. A grant and its removal are logged in permission_grants
@@ -4019,7 +4050,10 @@ export const owlLedger = pgTable(
 // balance: a correction's refund, a released job's escrow, a purchase
 // credited. ledger_entry_id is the entry a correction wrote and
 // corrects_entry_id the entry it corrects, which is what holds the
-// refunds-only rule: a correction is never free-standing.
+// refunds-only rule: a correction is never free-standing. made_through is
+// how a supporter's act was made: at the desk ('page'), or by an agent
+// holding the supporter's credential ('api_key', 'mcp_client', 'assistant');
+// null for the operator key's.
 // ---------------------------------------------------------------------------
 export const supportActs = pgTable(
   "support_acts",
@@ -4030,6 +4064,7 @@ export const supportActs = pgTable(
       .references((): AnyPgColumn => contributors.id, { onDelete: "cascade" }),
     actorId: uuid("actor_id").references((): AnyPgColumn => contributors.id),
     via: text("via").notNull().default("supporter"),
+    madeThrough: text("made_through"),
     act: text("act").notNull(),
     reason: text("reason").notNull(),
     owlsMicroUsd: bigint("owls_micro_usd", { mode: "number" }).notNull().default(0),
@@ -4046,6 +4081,11 @@ export const supportActs = pgTable(
   (table) => [
     check("ck_support_acts_via", sql`${table.via} IN ('supporter', 'operator')`),
     check("ck_support_acts_actor", sql`(${table.actorId} IS NOT NULL) = (${table.via} = 'supporter')`),
+    check("ck_support_acts_made_through", sql`(${table.madeThrough} IS NOT NULL) = (${table.via} = 'supporter')`),
+    check(
+      "ck_support_acts_made_through_kind",
+      sql`${table.madeThrough} IS NULL OR ${table.madeThrough} IN ('page', 'api_key', 'mcp_client', 'assistant')`
+    ),
     check("ck_support_acts_reason", sql`length(btrim(${table.reason})) > 0`),
     check("ck_support_acts_owls", sql`${table.owlsMicroUsd} >= 0`),
     index("idx_support_acts_account").on(table.accountId, table.createdAt),
@@ -4087,6 +4127,10 @@ export const checkoutSessions = pgTable(
 // item quotes of what they wrote (an Assistant or granting conversation);
 // without it, and once the request is closed, a supporter sees the item's
 // facts and none of its words.
+//
+// handed_over_at marks a request passed to a person on the support team
+// (by an agent working the queue, or by a supporter), with the note saying
+// why; a reply from support at the desk clears it.
 // ---------------------------------------------------------------------------
 export const helpRequests = pgTable(
   "help_requests",
@@ -4104,8 +4148,12 @@ export const helpRequests = pgTable(
       .defaultNow(),
     closedAt: timestamp("closed_at", { withTimezone: true }),
     closedBy: uuid("closed_by").references((): AnyPgColumn => contributors.id),
+    handedOverAt: timestamp("handed_over_at", { withTimezone: true }),
+    handedOverBy: uuid("handed_over_by").references((): AnyPgColumn => contributors.id),
+    handoverNote: text("handover_note"),
   },
   (table) => [
+    check("ck_help_requests_handover", sql`(${table.handedOverAt} IS NULL) = (${table.handoverNote} IS NULL)`),
     check("ck_help_requests_status", sql`${table.status} IN ('open', 'closed')`),
     check("ck_help_requests_closed", sql`(${table.status} = 'closed') = (${table.closedAt} IS NOT NULL)`),
     check("ck_help_requests_subject", sql`(${table.subjectKind} IS NULL) = (${table.subjectId} IS NULL)`),
@@ -4123,12 +4171,20 @@ export const helpRequestMessages = pgTable(
       .references(() => helpRequests.id, { onDelete: "cascade" }),
     authorId: uuid("author_id").references((): AnyPgColumn => contributors.id, { onDelete: "set null" }),
     fromSupport: boolean("from_support").notNull().default(false),
+    /** How it was written: in a page, or by an agent through a credential (support_acts.made_through). */
+    madeThrough: text("made_through").notNull().default("page"),
     body: text("body").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("idx_help_request_messages_request").on(table.helpRequestId, table.createdAt)]
+  (table) => [
+    index("idx_help_request_messages_request").on(table.helpRequestId, table.createdAt),
+    check(
+      "ck_help_request_messages_made_through",
+      sql`${table.madeThrough} IN ('page', 'api_key', 'mcp_client', 'assistant')`
+    ),
+  ]
 );
 
 // ---------------------------------------------------------------------------
@@ -6105,6 +6161,10 @@ export const contributions = pgTable(
     // What reviewing it cost, metered across every attempt. NULL until a
     // review has run.
     reviewCostMicroUsd: bigint("review_cost_micro_usd", { mode: "number" }),
+    // The Contribution Reviewer's run on it: the latest attempt's, written
+    // when that run opens, so its progress can be followed live
+    // (services/work-progress.ts). No FK, like llm_usage.run_id.
+    reviewRunId: uuid("review_run_id"),
     submittedAt: timestamp("submitted_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

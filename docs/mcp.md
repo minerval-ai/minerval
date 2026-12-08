@@ -664,6 +664,22 @@ read of a claim, use a card.
 - **Tags, findings, platform health:** `get_tag`, `list_findings`,
   `get_finding`, `get_consistency_record`, `get_queue`, `list_monitors`,
   `get_monitor`.
+- **Reading tools** (`src/routes/reference-tools.ts`, `src/routes/lean.ts`):
+  the graph's own agents' tools that a caller's general web tools do not
+  replace. `check_doi` (a paper's standing on the Crossref record, which
+  carries the Retraction Watch database) and `recent_retractions` (notices
+  added lately), as the Lookout has them; `read_arxiv_source` (the TeX,
+  `.bbl` and data files arXiv holds for a paper, listed and read in
+  windows; an image is described, not returned, and a PDF figure is read
+  as its text); `cost_sheet` (what each kind of work has cost the graph's
+  agents, the list they price budgets from). These are free. Where
+  mathematics is on, `lean_search` (Mathlib at the platform's pin) and
+  `lean_elaborate` (type-check a draft statement as the graph will) are
+  metered from the checker's time and charged to the caller's owls, a few
+  cents a call; neither records anything. Crossref and arXiv are on the
+  open web, so on a deployment that has not cleared the web for a
+  request's label those tools say nothing could be fetched. Web search and
+  page reading are not here: an outside agent brings its own.
 - **Formal mathematics and prizes:** `get_formalization_lean`,
   `list_formalizations`, `get_lean_check`, `list_solver_attempts`,
   `get_attempt_stats`, `get_solver_attempt`, `list_prizes`,
@@ -687,6 +703,11 @@ claim page's form (`/claims/:id/prize/claim`) is where one is filed.
 - `minerval://constitution` — the constitution, verbatim.
 - `minerval://skills/{name}` — the caller skills (below), listed with their
   descriptions.
+- `minerval://skills/{name}/{file}` — a file a skill bundles beside its
+  SKILL.md, by its path in the skill's folder: the role prompts and
+  administrators' skills in `administrator-skills`
+  (`roles/curator.md`, `skills/search.md`, `CATALOG.md`) and
+  `minerval-constitution/constitution.md`.
 
 ## Principles for callers (#620)
 
@@ -720,8 +741,9 @@ than governance, from the **caller skills** in `plugin/skills/`:
 They reach callers three ways, from one set of files:
 
 - **As Agent Skills**, in the Claude Code / Cowork plugin.
-- **As resources** (`minerval://skills/{name}`, `minerval://constitution`),
-  for clients that load resources but not skills.
+- **As resources** (`minerval://skills/{name}`, each bundled file at
+  `minerval://skills/{name}/{file}`, and `minerval://constitution`), for
+  clients that load resources but not skills.
 - **In the initialize instructions** (`MCP_INSTRUCTIONS` in
   `src/mcp/caller-skills.ts`), the shortest form of the principles, which
   every client is shown, with pointers to the resources.
@@ -735,8 +757,14 @@ instructions and to the head of each skill it serves as a resource
 
 The Assistant (#646, docs/accounts.md) is a caller too. Its tools are this
 server's, built in process for its user at the trust of an API key
-(`src/llm/tools/assistant-tools.ts`), so it can do nothing a user's own
-agent over MCP could not, and it loads these same files with `load_skill`.
+(`src/llm/tools/assistant-tools.ts`), so it can do nothing to the graph
+that a user's own agent over MCP could not, and it loads these same files
+with `load_skill` (a bundled file by its path, as `file`). Beside them it
+has `web_search` and `read_page`, which an outside agent brings for itself
+and this server does not offer; they act on nothing in the graph, are
+withheld at a label the deployment has not cleared the web for, and are
+held to the rule on addresses where the conversation reads private
+material.
 A route added to `ROUTE_TOOLS` reaches it with no further change, except
 that a tool which is not a read must be classified there as held for the
 user or as running without asking, with the reason;

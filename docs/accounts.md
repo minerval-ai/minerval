@@ -45,6 +45,43 @@ production builds); with no keys configured the API likewise runs a dev bypass
 acting as the `dev:local` account, so the whole dashboard works with zero
 setup.
 
+### Signing in more than one way
+
+An account is made by its first sign-in and keeps that sign-in's subject
+(`github:123`) as its `externalId`. Every sign-in that reaches an account is
+kept in `sign_in_identities`, with the address it last carried and when it
+last vouched for that address. A sign-in never seen before whose address an
+account already holds (an account holds an address once) reaches that
+account only when both have vouched for it:
+
+- the new sign-in's provider marks the address verified: Google's and the
+  deployment's own provider's `email_verified` claim, or GitHub's list of
+  the person's addresses (`/user/emails`), which says which are verified;
+- and a sign-in of the account's own vouched for it the last time it signed
+  in.
+
+Then the new sign-in is joined to the account, and the session carries the
+account's `externalId`, not the new sign-in's. Otherwise `/users/provision`
+answers 409 `EMAIL_HELD_BY_ANOTHER_SIGN_IN` with the providers that do reach
+the account, no account is made, and `/signin` tells the person which to use.
+An account made before sign-ins were kept has no record of its address being
+vouched for: it signs in once more its own way, and from then on the second
+provider is joined. The account page lists the ways an account signs in
+(`sign_ins` on `GET /users/me`).
+
+A members-only deployment joins no second provider: there a single sign-on
+carries the person's groups, and a sign-in through another provider, which
+carries none, would keep the last single sign-on's groups for as long as it
+was used. A sign-in whose address an account holds is refused there.
+
+Converting a shared account to an organization's removes every sign-in
+kept for it, so neither the shared login nor one joined to it reaches the
+organization afterwards.
+
+A sign-in whose account cannot be made or found for any other reason (the
+API is down, say) is turned back to `/signin` as well, rather than leaving a
+session no account answers to.
+
 ## Organizations
 
 An account is a person, an organization, or the platform account
@@ -1212,6 +1249,40 @@ A node's page says when a pass on it is under way, to every reader:
 while an order for it waits, anyone's), and the page shows "Being
 assessed" in place of the button until the verdict lands.
 
+## Following work as it goes
+
+A person who sets work going can watch it happen. `GET /contributions/:id`
+and `GET /orders/:id` take `progress=true` (MCP's `get_contribution_status`
+takes `progress: true`; `get_order` the same) and add a `progress` object
+(`src/services/work-progress.ts`):
+
+- **For a contribution**: its `stage` (`waiting_for_review`, `reviewing`,
+  or the review status once decided); `review`, the Contribution
+  Reviewer's latest run on it (`contributions.review_run_id`, written when
+  each attempt's run opens); `node`, the card of the node it is about or
+  became; and `assessment`, the pass its charge paid for (the order whose
+  `contribution_id` is the contribution's) with the Steward's run for it.
+- **For an order**: `node`, the card of its node, and `assessment`, the
+  same pass.
+
+A run is given as `RunActivity`: its times, its outcome, and its latest
+model turns, each with what the agent said and the tools it called with
+what each call was about (a search's query, a page's address). It is read
+under the run log's own rule (`getRunActivity`,
+`src/services/run-view-service.ts`): a run the reader may not read comes
+back `withheld`, with its times and nothing of what it did. A model turn
+holds the model's own words and calls, never a source's text.
+
+The Assistant's card for an action that ran shows this live
+(`web/app/ask/WorkProgress.tsx`): it reads the record again every few
+seconds while a run is open and less often while the work waits on a
+queue or a person, and stops once nothing more will change. A
+contribution's card goes through being sent, the review (what the
+Reviewer is doing, then its decision with its reasoning folded under
+it), the node's card as soon as there is a node (a link to its page,
+re-read until the verdict shows on it), and the Steward's pass. The
+result as the tool returned it stays in the card, folded.
+
 ## Deep decomposition — a mandate on one claim
 
 `POST /claims/:id/decompose` `{budget_owls}` (5 owls or more) funds a
@@ -1365,8 +1436,15 @@ the graph means to be read, under a heading that says the document does
 not bind it (`src/llm/prompts/assistant.ts`). Its tools are the account's
 MCP tool list, whole, built in process for the user at the trust of an API
 key (`src/llm/tools/assistant-tools.ts`), plus `load_skill` over the caller
-skills, `note_progress`, and `delegate`, which hands one self-contained
-task to a fresh copy of itself (one level deep, same tools, same bill).
+skills and the files they bundle, `note_progress`, `delegate`, which hands
+one self-contained task to a fresh copy of itself (one level deep, same
+tools, same bill), and `web_search` and `read_page` for the open web. An
+outside agent over MCP brings its own search and page reader, so the MCP
+server offers neither; the Assistant has no other. They act on nothing in
+the graph and run without asking. A deployment that has not cleared the
+web for the conversation's label withholds them, as it does from any run
+there, and where the conversation reads private material `read_page` is
+held to the rule on addresses (docs/architecture.md, "The addresses a tool takes").
 
 **The bill.** The Assistant has no cap, no reply ceiling and no count of
 messages. Each model turn is charged to the user's balance as it finishes
@@ -1384,7 +1462,9 @@ the user's name (`HELD_TOOLS`) does not run when the Assistant calls it.
 The call is saved (`assistant_held_actions`) and shown to the user as a
 card; `POST /assistant/conversations/:id/held/:action_id` with
 `decision: "run"` performs the same call as the user, and `"decline"`
-records the refusal. The Assistant is told the outcome in its next reply.
+records the refusal. The Assistant is told the outcome in its next reply,
+including a press made while a reply was still being written: its context
+lists what was decided since the previous reply began.
 The user may allow kinds of action (`propose`, `submit`, `assess`, `fund`,
 `cancel`, and in a private deployment `send_outside`, which covers every
 act on the public graph in the organization's name: docs/outward-acts.md)
@@ -1501,6 +1581,18 @@ user keeps. Only a page at the public label can be shared (`src/labels.ts`).
 `/ask` with the question written and, from a node, the node named to the
 Assistant. The box sends nothing: the question is sent from the Ask page,
 where the bill and the balance are in view.
+
+**The home page.** The box at the top of `/` asks the Assistant rather than
+searching the claims: the graph covers a few areas, and a question outside
+them is better answered by an Assistant that says the graph holds nothing on
+it than by a list of unrelated claims. It opens `/ask?q=…&send=1`, and the
+question is sent as the page opens, for a guest and a signed-in person alike.
+It waits in the composer instead where something is left to choose or
+missing: a label to start at, a balance of 0, an organization the person may
+not spend for. A signed-out visitor where guests are not offered is asked to
+sign in, and the question is sent on their return. The conversation's
+address replaces `/ask?…`, so going back does not send it twice. Searching
+the claims stays one link away, under the box.
 
 **Model.** Claude Fable 5.2 by default (`ASSISTANT_MODEL`), with Claude
 Opus 5.5 as the cheaper choice per conversation (`ASSISTANT_STANDARD_MODEL`).
@@ -1749,7 +1841,7 @@ act ([support.md](support.md)); `help_requests` and their messages and
 `checkout_sessions` are rows keyed to the account it deletes, and the
 `support_acts` about the account are kept with the account detached, since
 the public record of support counts them. No deletion job exists yet; this is the scope one would
-have to cover (#356), so the promise stays keepable as tables are added.
+have to cover (#1309), so the promise stays keepable as tables are added.
 
 - **Nothing to delete, by construction.** Page text and chat from the
   browser extension, and text sent to the MCP's on-demand analysis tools,

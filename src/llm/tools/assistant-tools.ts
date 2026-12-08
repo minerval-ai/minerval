@@ -4,8 +4,11 @@
  * Its tool list is the account's MCP tool list, whole: the same server the
  * remote endpoint builds per request (src/mcp/server.ts) is built here for
  * the user and reached over an in-memory transport. Nothing is redefined, so
- * the Assistant can never do what the user's own agent over MCP could not,
- * and a route added to the MCP surface reaches the Assistant with it.
+ * the Assistant can never do to the graph what the user's own agent over MCP
+ * could not, and a route added to the MCP surface reaches the Assistant with
+ * it. Beside that list it has web_search and read_page
+ * (createAssistantWebTools), which an outside agent brings for itself and
+ * the MCP server therefore does not offer.
  *
  * What the Assistant adds is a gate. A tool that spends owls on the graph or
  * publishes under the user's name is HELD: the call is shown to the user as
@@ -39,14 +42,17 @@ import { decideRequestLabel } from "../../server/plugins/request-label.js";
 import { membersOnly, type PermissionName } from "../../permissions.js";
 import { resolveStanding } from "../../services/permission-service.js";
 import { withSupport } from "../../services/supporter-grants.js";
-import { getCallerSkill, listCallerSkills } from "../../mcp/caller-skills.js";
+import { getCallerSkill, getCallerSkillFile, listCallerSkills } from "../../mcp/caller-skills.js";
 import { skillTextHere } from "../deployment-note.js";
 import { runAsAssistant } from "../assistant-acting.js";
 import { rawSourceLabelsOf } from "../../raw-sources.js";
 import { isGuestExternalId } from "../../services/guest-account.js";
 import { NO_CONNECTION_TOOLS, type ConnectionToolBundle } from "./connection-tools.js";
+import { createWebSearch, WEB_SEARCH_TOOL_NAME } from "./web-search-tool.js";
+import { executeReadPage, getReadPageToolDefinition } from "./read-page-tool.js";
 
 type Tool = Anthropic.Tool;
+type ToolUnion = Anthropic.Messages.ToolUnion;
 
 /**
  * The acts a guest's Assistant is offered besides reads: proposing to the
@@ -327,6 +333,8 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
     "Free, and it moves nothing: a message to the deployment's supporters from the user's account. Letting a supporter read a conversation is a box the user ticks, which the tool's description says to set only with their agreement.",
   add_to_help_request: "As ask_for_help: a message in a thread the user or a supporter already opened. Free, and it moves nothing.",
   close_help_request: "Closes a request for help; it moves nothing, and the user can open another.",
+  support_hand_over_request:
+    "Passes a request for help to a person on the support team, with a note for them; it moves nothing and acts on no account.",
   start_grant_conversation:
     "Free and private to the user; nothing runs or is charged until a drafted mandate is funded, which is held.",
   send_grant_message: "As start_grant_conversation: free and private, and funding the draft is held.",
@@ -337,6 +345,8 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
     "Free, and it says nothing outside: it sets a public request aside in this deployment's own list, where every member sees who did and can put it back.",
   put_back_public_request: "Undoes pass_on_public_request; free, and it says nothing outside.",
   query_sql: "A read; priced by database time past a free daily allowance, which its description states.",
+  lean_search: "A read of Mathlib; metered at a few cents a call, which its description states, and it records nothing.",
+  lean_elaborate: "A type-check of a draft statement; metered at a few cents a call, which its description states, and it records nothing.",
   poll_events: "A read: events after a cursor the caller keeps. Free, and nothing is held for the caller.",
   follow_correspondent:
     "Private to the user and free: it changes what their Following list shows, spends nothing and publishes nothing, and unfollowing undoes it.",
@@ -396,8 +406,15 @@ function loadSkillTool(): Tool {
     name: LOAD_SKILL,
     description:
       "Read one of the caller skills in full: guidance and reference for using Minerval, the same " +
-      "files its MCP server serves. Free.\n\n" +
-      skills.map((s) => `- ${s.name}: ${s.description.replace(/\s+/g, " ").trim()}`).join("\n"),
+      "files its MCP server serves. Free. A skill's SKILL.md names the other files it bundles; " +
+      "pass one as file to read it.\n\n" +
+      skills
+        .map(
+          (s) =>
+            `- ${s.name}: ${s.description.replace(/\s+/g, " ").trim()}` +
+            (s.files.length > 0 ? ` Files: ${s.files.join(", ")}.` : "")
+        )
+        .join("\n"),
     input_schema: {
       type: "object" as const,
       properties: {
@@ -405,6 +422,10 @@ function loadSkillTool(): Tool {
           type: "string",
           enum: skills.map((s) => s.name),
           description: "The skill to load, by name.",
+        },
+        file: {
+          type: "string",
+          description: "One of the files the skill bundles, by the path listed for it. Leave out for its SKILL.md.",
         },
       },
       required: ["name"],
@@ -414,6 +435,19 @@ function loadSkillTool(): Tool {
 
 function executeLoadSkill(input: Record<string, unknown>): string {
   const wanted = String(input.name ?? "").trim();
+  const file = typeof input.file === "string" ? input.file.trim() : "";
+  if (file) {
+    const text = getCallerSkillFile(wanted, file);
+    if (text !== null) return text;
+    const files = getCallerSkill(wanted)?.files ?? [];
+    return JSON.stringify({
+      success: false,
+      message:
+        files.length > 0
+          ? `No file "${file}" in ${wanted}. Its files: ${files.join(", ")}`
+          : `The skill "${wanted}" bundles no files beside its SKILL.md.`,
+    });
+  }
   const skill = getCallerSkill(wanted);
   // The Assistant is told of a private deployment in its own prompt, so the
   // skill carries one line pointing there (llm/deployment-note.ts).
@@ -708,18 +742,52 @@ export interface AssistantToolHooks {
   used(tool: string, result: { text: string; isError: boolean }, input: Record<string, unknown>): void;
 }
 
+/** The open web's tools, as the Assistant is given them: definitions and their executor. */
+export interface WebToolBundle {
+  definitions: ToolUnion[];
+  /** The tool's answer, or null for a tool that is not one of these. */
+  execute: (name: string, input: Record<string, unknown>) => Promise<string | null>;
+}
+
+export const NO_WEB_TOOLS: WebToolBundle = { definitions: [], execute: async () => null };
+
+/**
+ * web_search and read_page, the two tools the Assistant has beyond the
+ * account's MCP list. An outside agent reaching the graph over MCP brings
+ * its own search and its own way to read a page, so the MCP server offers
+ * neither; the Assistant has no other, and without them it could only say
+ * what it remembered. They act on nothing in the graph and are not held.
+ * Where a deployment has not cleared the web for the conversation's label,
+ * the LLM client takes them out and tells the run so
+ * (uncleared-services-note.ts), and the rule on addresses holds read_page
+ * where the run reads private material (address-rule.ts).
+ */
+export function createAssistantWebTools(model: string): WebToolBundle {
+  const search = createWebSearch(model);
+  return {
+    definitions: [search.tool, getReadPageToolDefinition()],
+    execute: async (name, input) => {
+      if (name === WEB_SEARCH_TOOL_NAME) return search.execute ? search.execute(input) : null;
+      return executeReadPage(name, input);
+    },
+  };
+}
+
 /**
  * The Assistant's toolset for one run, and the executor the loop calls.
  * `connections` is the reading tools of the systems the deployment is
  * connected to that the Assistant is offered (createConnectionTools with the
  * assistant role, held to the labels whose raw sources its user may open):
  * reads, run without asking, and counted in the reply's account of its work.
+ * `web` is its search and page reader (createAssistantWebTools), run the
+ * same way.
  */
 export function createAssistantTools(
   account: AccountTools,
   hooks: AssistantToolHooks,
-  connections: Pick<ConnectionToolBundle, "definitions" | "execute"> = NO_CONNECTION_TOOLS
-) {
+  connections: Pick<ConnectionToolBundle, "definitions" | "execute"> = NO_CONNECTION_TOOLS,
+  web: WebToolBundle = NO_WEB_TOOLS
+): { definitions: ToolUnion[]; execute: (name: string, input: Record<string, unknown>) => Promise<string> } {
   const own: Tool[] = [
     loadSkillTool(),
     NOTE_PROGRESS_TOOL,
@@ -745,7 +813,7 @@ export function createAssistantTools(
       return report;
     }
     if (!accountNames.has(name)) {
-      const read = await connections.execute(name, input);
+      const read = (await web.execute(name, input)) ?? (await connections.execute(name, input));
       if (read !== null) {
         hooks.used(name, { text: read, isError: false }, input);
         return read;
@@ -781,5 +849,5 @@ export function createAssistantTools(
     return result.text;
   };
 
-  return { definitions: [...account.definitions, ...own], execute };
+  return { definitions: [...account.definitions, ...own, ...web.definitions], execute };
 }

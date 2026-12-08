@@ -188,7 +188,7 @@ async function ledgerLines(): Promise<Record<string, unknown>[]> {
   return lines;
 }
 
-const executeCostSheet: SkillToolExecutor = async () => {
+export const executeCostSheet: SkillToolExecutor = async () => {
   const config = loadConfig();
   const runs = await rawQuery<{ model_tier: string; runs: number; p50: string | null; p80: string | null; max: string | null }>(
     `SELECT model_tier, COUNT(*)::int AS runs,

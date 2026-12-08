@@ -19,7 +19,7 @@
  */
 import { rawQuery, withTransaction } from "../db/client.js";
 import { withSystemClearance } from "../db/clearance.js";
-import { recordSupportAct } from "./support-service.js";
+import { agentNote, recordSupportAct, type MadeThrough } from "./support-service.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -79,6 +79,12 @@ export interface HelpMessageView {
   from_support: boolean;
   /** The author's display name; a supporter's, or the person's own. */
   author: string | null;
+  /** How it was written: in a page, or by an agent through a credential (support-service.ts, MADE_THROUGH). */
+  made_through: string;
+  /** A message from support that an agent wrote with a supporter's credential. The person is shown this. */
+  by_agent: boolean;
+  /** The author as the thread names them: "Rae Okafor", or "Rae Okafor (an agent, with an API key)". */
+  author_label: string | null;
   body: string;
   created_at: Date;
 }
@@ -98,6 +104,14 @@ export interface HelpRequestView {
   closed_by_support: boolean | null;
   last_message_at: Date | null;
   last_from_support: boolean | null;
+  /**
+   * Whose turn it is on an open request: "support" when the person wrote last
+   * (or support has not answered), "person" when support did; null once closed.
+   */
+  waiting_on: "support" | "person" | null;
+  /** When it was passed to a person on the support team, and why; null when it was not, or a supporter at the desk has answered since. */
+  handed_over_at: Date | null;
+  handover_note: string | null;
   messages?: HelpMessageView[];
 }
 
@@ -122,6 +136,8 @@ type RequestRow = {
   closed_by_support: boolean | null;
   last_message_at: Date | null;
   last_from_support: boolean | null;
+  handed_over_at: Date | null;
+  handover_note: string | null;
 };
 
 function view(r: RequestRow): HelpRequestView {
@@ -139,17 +155,26 @@ function view(r: RequestRow): HelpRequestView {
     closed_by_support: r.status === "closed" ? r.closed_by_support : null,
     last_message_at: r.last_message_at,
     last_from_support: r.last_from_support,
+    waiting_on: r.status !== "open" ? null : r.last_from_support ? "person" : "support",
+    handed_over_at: r.handed_over_at,
+    handover_note: r.handover_note,
   };
 }
 
 async function messagesOf(requestId: string): Promise<HelpMessageView[]> {
-  return rawQuery<HelpMessageView>(
-    `SELECT m.id, m.from_support, c.display_name AS author, m.body, m.created_at
+  const rows = await rawQuery<Omit<HelpMessageView, "by_agent" | "author_label">>(
+    `SELECT m.id, m.from_support, c.display_name AS author, m.made_through, m.body, m.created_at
        FROM help_request_messages m LEFT JOIN contributors c ON c.id = m.author_id
       WHERE m.help_request_id = $1
       ORDER BY m.created_at, m.id`,
     [requestId]
   );
+  return rows.map((m) => {
+    // Only support's messages are marked: what the person sends through an
+    // agent of their own is still theirs.
+    const note = m.from_support ? agentNote(m.made_through) : null;
+    return { ...m, by_agent: note !== null, author_label: note && m.author ? `${m.author} (${note})` : m.author };
+  });
 }
 
 export type OpenFailure =
@@ -166,6 +191,7 @@ export async function openHelpRequest(input: {
   subjectKind?: string | null;
   subjectId?: string | null;
   shareContent?: boolean;
+  madeThrough?: MadeThrough;
 }): Promise<Result<HelpRequestView, OpenFailure>> {
   const message = input.message.trim();
   if (message.length === 0 || message.length > HELP_MESSAGE_MAX_CHARS) {
@@ -204,8 +230,9 @@ export async function openHelpRequest(input: {
       [input.accountId, kind, subjectId, share]
     );
     await tx.query(
-      `INSERT INTO help_request_messages (help_request_id, author_id, from_support, body) VALUES ($1, $2, false, $3)`,
-      [row!.id, input.accountId, message]
+      `INSERT INTO help_request_messages (help_request_id, author_id, from_support, body, made_through)
+       VALUES ($1, $2, false, $3, $4)`,
+      [row!.id, input.accountId, message, input.madeThrough ?? "page"]
     );
     return row!.id;
   });
@@ -233,8 +260,21 @@ export async function listMyHelpRequests(accountId: string): Promise<HelpRequest
   return rows.map(view);
 }
 
-/** The supporters' queue: open requests oldest first, or closed ones newest first, or every request of one account. */
-export async function listHelpRequests(opts: { status?: "open" | "closed"; accountId?: string; limit?: number }): Promise<HelpRequestView[]> {
+/**
+ * The supporters' queue: open requests oldest first, or closed ones newest
+ * first, or every request of one account. On open requests, `waitingOn`
+ * keeps those whose turn it is ("support": the person wrote last) and
+ * `handedOver` those passed, or not passed, to a person on the team: an
+ * agent working the queue asks for waiting_on "support" and handed_over
+ * false, and leaves the rest to people.
+ */
+export async function listHelpRequests(opts: {
+  status?: "open" | "closed";
+  accountId?: string;
+  limit?: number;
+  waitingOn?: "support" | "person";
+  handedOver?: boolean;
+}): Promise<HelpRequestView[]> {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
   if (opts.accountId) {
     const rows = await rawQuery<RequestRow>(`${SELECT_REQUEST} WHERE h.account_id = $1 ORDER BY h.opened_at DESC LIMIT $2`, [
@@ -245,10 +285,13 @@ export async function listHelpRequests(opts: { status?: "open" | "closed"; accou
   }
   const status = opts.status ?? "open";
   const rows = await rawQuery<RequestRow>(
-    `${SELECT_REQUEST} WHERE h.status = $1 ORDER BY h.opened_at ${status === "open" ? "ASC" : "DESC"} LIMIT $2`,
-    [status, limit]
+    `${SELECT_REQUEST} WHERE h.status = $1
+       AND ($3::boolean IS NULL OR (h.handed_over_at IS NOT NULL) = $3)
+     ORDER BY h.opened_at ${status === "open" ? "ASC" : "DESC"} LIMIT $2`,
+    [status, limit, status === "open" ? (opts.handedOver ?? null) : null]
   );
-  return rows.map(view);
+  const views = rows.map(view);
+  return status === "open" && opts.waitingOn ? views.filter((v) => v.waiting_on === opts.waitingOn) : views;
 }
 
 export type ReplyFailure = "NOT_FOUND" | "CLOSED" | "MESSAGE_REQUIRED";
@@ -263,6 +306,7 @@ export async function addHelpMessage(input: {
   authorId: string;
   asSupport: boolean;
   body: string;
+  madeThrough?: MadeThrough;
 }): Promise<Result<HelpRequestView, ReplyFailure>> {
   const body = input.body.trim();
   if (body.length === 0 || body.length > HELP_MESSAGE_MAX_CHARS) {
@@ -271,10 +315,55 @@ export async function addHelpMessage(input: {
   const request = await getHelpRequest(input.requestId);
   if (!request) return fail("NOT_FOUND", "No request for help has that id.");
   if (request.status !== "open") return fail("CLOSED", "This request is closed. Open a new one to ask again.");
-  await rawQuery(
-    `INSERT INTO help_request_messages (help_request_id, author_id, from_support, body) VALUES ($1, $2, $3, $4)`,
-    [input.requestId, input.authorId, input.asSupport, body]
+  const through = input.madeThrough ?? "page";
+  await withTransaction(async (tx) => {
+    await tx.query(
+      `INSERT INTO help_request_messages (help_request_id, author_id, from_support, body, made_through)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [input.requestId, input.authorId, input.asSupport, body, through]
+    );
+    // A person on the team answering at the desk has taken up what was
+    // handed over to them.
+    if (input.asSupport && through === "page") {
+      await tx.query(
+        `UPDATE help_requests SET handed_over_at = NULL, handed_over_by = NULL, handover_note = NULL
+          WHERE id = $1 AND handed_over_at IS NOT NULL`,
+        [input.requestId]
+      );
+    }
+  });
+  return { ok: true, value: (await getHelpRequest(input.requestId))! };
+}
+
+export const HANDOVER_NOTE_MAX_CHARS = 2000;
+
+/**
+ * Pass an open request to a person on the support team: an agent working
+ * the queue does this with what it cannot or should not settle (a correction
+ * above its ceilings, a judgment it is unsure of, a person who asks for a
+ * human). The note is for supporters and is not shown to the person; tell
+ * the person in a reply that a person will pick it up. It stays handed over
+ * until a supporter answers at the desk.
+ */
+export async function handOverHelpRequest(input: {
+  requestId: string;
+  by: string;
+  note: string;
+}): Promise<Result<HelpRequestView, "NOT_FOUND" | "CLOSED" | "NOTE_REQUIRED">> {
+  const note = input.note.trim();
+  if (note.length === 0 || note.length > HANDOVER_NOTE_MAX_CHARS) {
+    return fail("NOTE_REQUIRED", `Say what a person needs to know, in at most ${HANDOVER_NOTE_MAX_CHARS} characters.`);
+  }
+  if (!UUID_RE.test(input.requestId)) return fail("NOT_FOUND", "No request for help has that id.");
+  const rows = await rawQuery(
+    `UPDATE help_requests SET handed_over_at = now(), handed_over_by = $2, handover_note = $3
+      WHERE id = $1 AND status = 'open' RETURNING id`,
+    [input.requestId, input.by, note]
   );
+  if (rows.length === 0) {
+    const exists = await getHelpRequest(input.requestId);
+    return exists ? fail("CLOSED", "This request is closed.") : fail("NOT_FOUND", "No request for help has that id.");
+  }
   return { ok: true, value: (await getHelpRequest(input.requestId))! };
 }
 
@@ -305,6 +394,7 @@ export type SharedFailure = "NOT_FOUND" | "NOT_SHARED" | "CLOSED" | "GONE";
 export async function readSharedContent(input: {
   requestId: string;
   supporterId: string;
+  madeThrough?: MadeThrough;
 }): Promise<Result<{ kind: string; id: string; title: string | null; messages: unknown }, SharedFailure>> {
   const request = await getHelpRequest(input.requestId);
   if (!request) return fail("NOT_FOUND", "No request for help has that id.");
@@ -329,7 +419,7 @@ export async function readSharedContent(input: {
   await withTransaction((tx) =>
     recordSupportAct(tx, {
       accountId: request.account_id,
-      actor: { kind: "supporter", id: input.supporterId },
+      actor: { kind: "supporter", id: input.supporterId, through: input.madeThrough ?? "page" },
       act: "shared_content_read",
       reason: "Read the conversation the person shared in their request for help.",
       subjectKind: kind,

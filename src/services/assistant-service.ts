@@ -436,6 +436,25 @@ export async function decideHeldAction(input: {
   return { ok: true, action: done! };
 }
 
+/**
+ * The held actions decided since the Assistant's last context message was
+ * built, which is the ones it has not been told of. That message is built
+ * when a turn starts, at the time of the user message that starts it, so the
+ * cut is the previous turn's user message, not the end of its reply: a card
+ * pressed while a reply was still being written was no longer waiting when
+ * the next turn began, and would otherwise be reported in neither list.
+ * `messages` holds the turn now starting; actions that ran without a card
+ * are not decisions.
+ */
+export function decidedSinceLastContext<T extends Pick<AssistantHeldAction, "auto" | "decidedAt">>(
+  held: T[],
+  messages: Pick<AssistantMessage, "role" | "at">[]
+): T[] {
+  const previousTurnAt = messages.filter((m) => m.role === "user").at(-2)?.at;
+  const since = previousTurnAt ? new Date(previousTurnAt) : null;
+  return held.filter((h) => !h.auto && h.decidedAt && (!since || h.decidedAt > since));
+}
+
 async function heldActionsOf(conversationId: string): Promise<AssistantHeldAction[]> {
   return getDb()
     .select()
@@ -667,9 +686,6 @@ async function runTurn(
     if (!auth) throw new Error(NO_LONGER_ACTS);
     account = await openAccountTools(app, auth, `assistant:${convo.id}`);
     const model = modelFor(convo);
-    const lastReplyAt = ((convo.messages ?? []) as AssistantMessage[])
-      .filter((m) => m.role === "assistant")
-      .at(-1)?.at;
     const held = await heldActionsOf(convo.id);
     const context = getAssistantContext({
       openedFrom: await openedFrom(convo),
@@ -678,8 +694,7 @@ async function runTurn(
       conversationMicroUsd: convo.spentMicroUsd,
       allowedKinds: [...(await allowedKinds(convo))].map((k) => HELD_KINDS[k]),
       waiting: held.filter((h) => h.status === "held").map(heldSummary),
-      decided: held
-        .filter((h) => !h.auto && h.decidedAt && (!lastReplyAt || h.decidedAt > new Date(lastReplyAt)))
+      decided: decidedSinceLastContext(held, (convo.messages ?? []) as AssistantMessage[])
         .map((h) => {
           const result = h.result as { ok?: boolean; text?: string } | null;
           const what =

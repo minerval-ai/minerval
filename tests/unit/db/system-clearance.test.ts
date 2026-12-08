@@ -335,6 +335,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "Nothing while it sees every label: it reads which nodes have the withdrawn node under them by an edge of this deployment's own, and that edge's label. Each message is then written inside runAtLabel at that label, from rows read there.",
     ],
   ],
+  "src/services/contributor-service.ts": [
+    [
+      "Which account a sign-in reaches is as good as the account itself, so it is written on the owner's connection.",
+      "The row of the sign-in the web tier's service key vouched for: the account it reaches, which this sign-in made or which both its provider and the account's own sign-in vouched for by one address. Nothing that carries a label.",
+    ],
+  ],
   "src/services/curation-service.ts": [
     [
       "Pairing each of this deployment's own nodes with a public node that has just arrived means reading nodes at every label; each request is then raised at the deployment's node's label.",

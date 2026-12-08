@@ -61,6 +61,12 @@ export default async function SupportRequestPage({
           ["Conversation", request.shares_content ? "the person let a supporter read it while this is open" : "not shared"],
         ]}
       />
+      {request.handed_over_at && request.status === "open" && (
+        <Banner tone="warn">
+          Handed to a person on the team {shortWhen(request.handed_over_at)}: {request.handover_note}. Answering here takes it
+          up.
+        </Banner>
+      )}
       {request.shares_content && request.status === "open" && !shared && (
         <Banner>
           The person let a supporter read the conversation this is about. Reading it is recorded as a support act that they

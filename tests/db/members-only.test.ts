@@ -248,6 +248,25 @@ describe("an account that has signed in and holds nothing", () => {
   });
 });
 
+describe("a second provider on an address an account holds", () => {
+  it("is refused, though both vouched for it: a second provider would keep the last single sign-on's groups", async () => {
+    const tag = randomUUID();
+    const email = `bob-${tag}@example.com`;
+    const provision = (externalId: string) =>
+      app.inject({
+        method: "POST",
+        url: "/users/provision",
+        headers: { "x-api-key": SERVICE_KEY },
+        payload: { external_id: externalId, display_name: "Bob", email, email_verified: true, groups: [] },
+      });
+    expect((await provision(`oidc:bob-${tag}`)).statusCode).toBe(200);
+    const second = await provision(`google:bob-${tag}`);
+    expect(second.statusCode).toBe(409);
+    expect(second.json().code).toBe("EMAIL_HELD_BY_ANOTHER_SIGN_IN");
+    expect(second.json().providers).toEqual(["oidc"]);
+  });
+});
+
 describe("the first administrator", () => {
   it("is nobody until the person the setting names signs in", async () => {
     await signIn("someone-else");
@@ -645,6 +664,7 @@ describe("what a permission guards", () => {
       "POST /support/accounts/:account_id/hold/lift": ["support"],
       "GET /support/help-requests": ["support"],
       "GET /support/help-requests/:id/shared": ["support"],
+      "POST /support/help-requests/:id/hand-over": ["support"],
     });
     // The routes that any one of several permissions opens: the reads of
     // the file sets, for a person who directs, who uploads sets, or an

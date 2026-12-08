@@ -325,6 +325,83 @@ describe("asking for help", () => {
   });
 });
 
+describe("an agent at the desk", () => {
+  function withKey(key: string, request: { method?: string; url: string; payload?: unknown }) {
+    return app.inject({
+      method: (request.method ?? "GET") as "GET",
+      url: request.url,
+      headers: { "x-api-key": key },
+      ...(request.payload !== undefined ? { payload: request.payload as Record<string, unknown> } : {}),
+    });
+  }
+
+  it("works the queue with the supporter's key, says so to the person, and hands over to a person", async () => {
+    const made = await as(other, { method: "POST", url: "/api-keys", payload: { name: "support agent" } });
+    expect(made.statusCode, made.body).toBe(201);
+    const key = made.json().key as string;
+    const dee = await signIn("dee-asker");
+
+    const opened = await as(dee, { method: "POST", url: "/help-requests", payload: { message: "Someone is using my account." } });
+    expect(opened.statusCode, opened.body).toBe(201);
+    const id = opened.json().help_request.id as string;
+    expect(opened.json().help_request.waiting_on).toBe("support");
+
+    // The agent's queue: the person wrote last, and nobody handed it over.
+    const queue = await withKey(key, { url: "/support/help-requests?waiting_on=support&handed_over=false" });
+    expect(queue.statusCode, queue.body).toBe(200);
+    expect(queue.json().help_requests.map((r: { id: string }) => r.id)).toContain(id);
+
+    // An act made with the key is recorded as an agent's, and answers with the ceilings left.
+    const held = await withKey(key, {
+      method: "POST",
+      url: `/support/accounts/${dee.id}/hold`,
+      payload: { reason: "Held while we check who is using your account.", help_request_id: id },
+    });
+    expect(held.statusCode, held.body).toBe(201);
+    expect(held.json().act).toMatchObject({ made_through: "api_key", by_agent: true, by_label: "ola-other-supporter (an agent, with an API key)" });
+    expect(held.json().ceilings).toMatchObject({ act_max_owls: 5, day_max_owls: 8 });
+    expect(typeof held.json().ceilings.left_today_owls).toBe("number");
+
+    const reply = await withKey(key, { method: "POST", url: `/help-requests/${id}/messages`, payload: { body: "I've held spending on your account." } });
+    expect(reply.statusCode, reply.body).toBe(201);
+    expect(reply.json().help_request.waiting_on).toBe("person");
+
+    // The person sees that an agent acted and answered.
+    const acts = await as(dee, { url: "/users/me/support-acts" });
+    expect(acts.json().acts[0]).toMatchObject({ act: "spending_held", by_agent: true });
+    const thread = await as(dee, { url: `/help-requests/${id}` });
+    const fromSupport = thread.json().help_request.messages.filter((m: { from_support: boolean }) => m.from_support);
+    expect(fromSupport).toEqual([expect.objectContaining({ by_agent: true, author_label: "ola-other-supporter (an agent, with an API key)" })]);
+
+    // Handing over takes it out of the agent's queue and into the people's.
+    const empty = await withKey(key, { method: "POST", url: `/support/help-requests/${id}/hand-over`, payload: { note: "  " } });
+    expect(empty.statusCode).toBe(400);
+    const handed = await withKey(key, {
+      method: "POST",
+      url: `/support/help-requests/${id}/hand-over`,
+      payload: { note: "They say a stranger is signed in; a person should look at the sign-ins." },
+    });
+    expect(handed.statusCode, handed.body).toBe(200);
+    expect(handed.json().help_request.handover_note).toContain("stranger");
+    await as(dee, { method: "POST", url: `/help-requests/${id}/messages`, payload: { body: "Thanks. Anything else?" } });
+    const agentQueue = await withKey(key, { url: "/support/help-requests?waiting_on=support&handed_over=false" });
+    expect(agentQueue.json().help_requests.map((r: { id: string }) => r.id)).not.toContain(id);
+    const people = await as(supporter, { url: "/support/help-requests?handed_over=true" });
+    expect(people.json().help_requests.map((r: { id: string }) => r.id)).toContain(id);
+
+    // A supporter answering at the desk takes it up, and is not marked an agent.
+    const answered = await as(supporter, { method: "POST", url: `/help-requests/${id}/messages`, payload: { body: "I'm looking at it now." } });
+    expect(answered.statusCode, answered.body).toBe(201);
+    expect(answered.json().help_request.handed_over_at).toBeNull();
+    const last = answered.json().help_request.messages.at(-1);
+    expect(last).toMatchObject({ made_through: "page", by_agent: false, author_label: "sam-supporter" });
+
+    // Lifting at the desk is the supporter's own act.
+    const lifted = await as(supporter, { method: "POST", url: `/support/accounts/${dee.id}/hold/lift`, payload: { reason: "Checked; it was you." } });
+    expect(lifted.json().act).toMatchObject({ made_through: "page", by_agent: false, by_label: "sam-supporter" });
+  });
+});
+
 describe("the public record, and removing the permission", () => {
   it("counts the acts and the owls returned, naming nobody", async () => {
     const res = await app.inject({ method: "GET", url: "/support/record" });

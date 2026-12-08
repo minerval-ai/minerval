@@ -20,7 +20,11 @@ export function HelpThread({ request, viewer }: { request: HelpRequest; viewer: 
             return (
               <div key={m.id} className="w-card" style={{ marginLeft: mine ? 48 : 0, marginRight: mine ? 0 : 48 }}>
                 <div className="w-card-h">
-                  <span>{m.from_support ? `Support${m.author ? ` · ${m.author}` : ""}` : m.author ?? request.account_name}</span>
+                  <span>
+                    {m.from_support
+                      ? `Support${m.author_label ?? m.author ? ` · ${m.author_label ?? m.author}` : ""}`
+                      : m.author ?? request.account_name}
+                  </span>
                   <span className="w-muted">{shortWhen(m.created_at)}</span>
                 </div>
                 <div className="w-card-b" style={{ whiteSpace: "pre-wrap" }}>

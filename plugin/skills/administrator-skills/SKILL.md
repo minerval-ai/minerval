@@ -32,6 +32,11 @@ Three layers, in order of authority:
 `CATALOG.md` lists every skill and role with a one-line summary. Open it
 to find the file you need.
 
+Without the plugin on disk, read each file through the MCP server as the
+resource `minerval://skills/administrator-skills/<path>` (for example
+`minerval://skills/administrator-skills/skills/search.md`). The Assistant
+reads one with `load_skill`, giving the path as `file`.
+
 One agent you may meet has no role here, because it decides nothing
 about the graph. The tagger labels each claim with topic tags (the slugs
 `search_claims` and `list_tags` filter on): tags say what a claim is

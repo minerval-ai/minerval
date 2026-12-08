@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "../../auth";
+import { auth, oidcName } from "../../auth";
+import { signInRefusal } from "../../lib/sign-in";
 import { signInOptions } from "../../components/sign-in-options";
 import { isSafeRelativePath } from "../../lib/safe-redirect";
 import { PageHead } from "../../components/PageHead";
@@ -14,9 +15,11 @@ export const metadata: Metadata = { title: "Sign in · Minerval" };
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; error?: string; with?: string }>;
 }) {
-  const { callbackUrl } = await searchParams;
+  const { callbackUrl, error, with: withProviders } = await searchParams;
+  // Why the last sign-in was turned back, when it was (auth.ts, signIn).
+  const refusal = signInRefusal(error, withProviders, oidcName());
   // Same-site relative paths only — never an open redirect.
   const redirectTo = isSafeRelativePath(callbackUrl) ? callbackUrl : "/account";
 
@@ -39,6 +42,12 @@ export default async function SignInPage({
           </>
         }
       />
+
+      {refusal && (
+        <p className="form-error" role="alert">
+          {refusal}
+        </p>
+      )}
 
       {signInOptions({ redirectTo })}
     </div>

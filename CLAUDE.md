@@ -12,7 +12,7 @@ When you edit a prompt, the constitution, a tool description or a doc to drop a 
 
 MCP keeps parity with the REST API: every route an account can call is also an MCP tool unless there is a written reason it shouldn't be. When you add or rename a route, decide its MCP side in `src/mcp/route-tools.ts` (usually one line in `ROUTE_TOOLS`; an exclusion needs its reason). `tests/unit/mcp/parity.test.ts` fails until you do. See docs/mcp.md, "Parity with the REST API".
 
-The Assistant (`/ask`, docs/accounts.md) uses the MCP tool list as its own. A new tool that is not a read must be classified in `src/llm/tools/assistant-tools.ts` as held for the user or as running without asking, with its reason; `tests/unit/llm/assistant-tools.test.ts` fails until it is. When you add, move or remove a page under `web/app`, update the table in `plugin/skills/using-minerval/SKILL.md` (`tests/unit/plugin/using-minerval.test.ts`).
+The Assistant (`/ask`, docs/accounts.md) uses the MCP tool list as its own, plus `web_search` and `read_page`, which outside agents bring for themselves. A new tool that is not a read must be classified in `src/llm/tools/assistant-tools.ts` as held for the user or as running without asking, with its reason; `tests/unit/llm/assistant-tools.test.ts` fails until it is. When you add, move or remove a page under `web/app`, update the table in `plugin/skills/using-minerval/SKILL.md` (`tests/unit/plugin/using-minerval.test.ts`).
 
 The caller skills in `plugin/skills/` carry the graph's principles to outside agents and are served over MCP (#620). When you change the constitution, a skill in `skills/`, a role prompt, a tool's name, or how a tool or agent behaves, update them in the same change: run `npx tsx scripts/sync-frontend-content.ts` and read the skills that mention what you changed. See docs/mcp.md, "Keeping them current".
 
@@ -29,6 +29,8 @@ A setting added, retired or given a new default needs its line in `releases/next
 Read a node's current judgment through the `*_in_force` views (`src/db/schema.ts`), not by filtering on `is_current` by hand: a file under `src` that mentions `is_current` must be listed with its reason in `tests/unit/db/judgment-in-force.test.ts`, which fails until it is.
 
 Call a model only through `src/llm/client.ts`, from inside a run that `withAgent` opened: that is what puts the call on the run log. `tests/unit/llm/logged-runs.test.ts` fails on a file that calls the client without opening a run, reaches a provider around the client, or keeps work off the log with `untraced()`, until the file is listed there with its reason. Where the log is kept as a record (`RUN_LOG_MODE=record`) the provider seam refuses a call with no run open. See docs/run-log.md, "No model call outside a run".
+
+The public graph's site is https://minerval.ai and its API is https://api.claimgraph.io.
 
 A model named by family alone ("Opus", "Haiku", "Fable", ...) means the newest of that family: newer models are as a rule better and cheaper. Defaults and pins take the newest unless a written reason says otherwise; check the provider's live model list, not memory.
 

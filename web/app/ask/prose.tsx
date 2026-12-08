@@ -5,7 +5,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { OwlMark } from "../../components/OwlMark";
 import { StandingBadge, StatusBadge } from "../../components/Assessment";
-import { statusMeta } from "../../lib/ontology";
+import { statusMeta, UNASSESSED_META } from "../../lib/ontology";
 import type { AssistantCitationView } from "../../lib/account-api";
 
 // What a reply and a page share: markdown in which [claim:<uuid>] is a
@@ -63,7 +63,7 @@ export function Prose({
     a: ({ href, title, children }) => {
       const cited = title === "cite" && href ? byId.get(href.replace("/claims/", "")) : undefined;
       if (cited) {
-        const meta = cited.kind === "claim" ? statusMeta(cited.status) : null;
+        const meta = cited.kind === "claim" ? (cited.status ? statusMeta(cited.status) : UNASSESSED_META) : null;
         return (
           <Link
             href={href!}
@@ -104,7 +104,23 @@ export function Prose({
 }
 
 /** A cited node as a card: what the side panel shows for a citation. */
-export function ClaimPreview({ citation }: { citation: AssistantCitationView }) {
+/**
+ * A claim with no assessment is pending, not the "unknown" verdict, which
+ * StatusBadge would read a null status as (#160). `pending` names what is
+ * happening instead, where the caller knows ("Being assessed").
+ */
+function UnassessedBadge({ pending }: { pending?: string }) {
+  return (
+    <span className="badge unassessed" title={pending ? undefined : UNASSESSED_META.def}>
+      <span className="badge-glyph" aria-hidden>
+        {UNASSESSED_META.glyph}
+      </span>
+      {pending ?? UNASSESSED_META.label}
+    </span>
+  );
+}
+
+export function ClaimPreview({ citation, pending }: { citation: AssistantCitationView; pending?: string }) {
   return (
     <div className="card ask-preview">
       <Link href={`/claims/${citation.id}`} className="card-link">
@@ -112,7 +128,7 @@ export function ClaimPreview({ citation }: { citation: AssistantCitationView }) 
       </Link>
       <div className="card-foot">
         {citation.kind === "claim" ? (
-          <StatusBadge status={citation.status} />
+          citation.status ? <StatusBadge status={citation.status} /> : <UnassessedBadge pending={pending} />
         ) : citation.kind === "question" ? (
           <StandingBadge standing={citation.standing} />
         ) : (
@@ -135,7 +151,7 @@ export function Cited({ citations }: { citations: AssistantCitationView[] }) {
         <li key={c.id}>
           <Link href={`/claims/${c.id}`}>{c.text}</Link>{" "}
           {c.kind === "claim" ? (
-            <StatusBadge status={c.status} />
+            c.status ? <StatusBadge status={c.status} /> : <UnassessedBadge />
           ) : c.kind === "question" ? (
             <StandingBadge standing={c.standing} />
           ) : (

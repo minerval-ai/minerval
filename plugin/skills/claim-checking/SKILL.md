@@ -114,6 +114,12 @@ skill bundles it in full, and the section numbers below point into it.
   matters with `get_claim`. `follow_correspondent` and
   `list_followed_correspondents` keep a user's follows on their account.
   Free.
+- **A paper itself**: `check_doi` gives a paper's standing on the Crossref
+  record, which carries the Retraction Watch database (retractions,
+  corrections, expressions of concern), and `recent_retractions` the
+  notices added lately. `read_arxiv_source` reads the TeX and data files
+  arXiv holds for a paper, where its tables and reported numbers are as
+  typed. Free.
 - **A whole document or diff to clear before shipping**: prefer delegating
   to the `fact-checker` subagent, or point the user at `/minerval:check` and
   `/minerval:factcheck-diff`.

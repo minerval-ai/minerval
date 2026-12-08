@@ -106,6 +106,10 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "support_read_shared_conversation",
     note: "Each reading is logged and shown to the person, so read only what the request needs.",
   },
+  "POST /support/help-requests/:id/hand-over": {
+    name: "support_hand_over_request",
+    note: "For what an agent cannot or should not settle: the note is for supporters, so tell the person in a reply too.",
+  },
   "GET /users/me/support-acts": { name: "get_my_support_acts" },
   "POST /help-requests": {
     name: "ask_for_help",
@@ -140,6 +144,16 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "POST /sql": {
     name: "query_sql",
     note: "Load the sql skill (minerval://skills/sql) for the views and their columns before your first query.",
+  },
+  // ---- the agents' reading tools a caller lacks (routes/reference-tools.ts, routes/lean.ts) ----
+  "GET /retractions/doi": { name: "check_doi" },
+  "GET /retractions/recent": { name: "recent_retractions" },
+  "GET /arxiv/source": { name: "read_arxiv_source" },
+  "GET /costs": { name: "cost_sheet" },
+  "POST /lean/search": { name: "lean_search" },
+  "POST /lean/elaborate": {
+    name: "lean_elaborate",
+    note: "The administrators' mathematics skill (administrator-skills, skills/mathematics.md) gives the statement convention and the vacuity checklist.",
   },
   "GET /claims/:claim_id/citation": { name: "cite_claim" },
   "GET /claims/:claim_id/provenance": { name: "get_claim_provenance" },

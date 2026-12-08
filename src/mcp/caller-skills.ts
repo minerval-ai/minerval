@@ -12,7 +12,9 @@
  * `administrator-skills` the administrators' own skills and role prompts.
  *
  * Not every MCP client loads skills, so the server serves the same files as
- * resources (`minerval://skills/{name}`, `minerval://constitution`) and puts
+ * resources (`minerval://skills/{name}`, each file a skill bundles beside
+ * its SKILL.md at `minerval://skills/{name}/{file}`, and
+ * `minerval://constitution`) and puts
  * the shortest form of the principles in its initialize instructions. One
  * source of truth: the files under plugin/skills. The Assistant (#646)
  * loads these same files, since it is a caller like any other and can do
@@ -32,6 +34,23 @@ export interface CallerSkill {
   description: string;
   /** The whole SKILL.md, frontmatter included, as a skill loader reads it. */
   text: string;
+  /**
+   * The other files the skill bundles, as paths relative to its folder
+   * (`roles/curator.md`, `skills/search.md`), sorted. SKILL.md names them;
+   * a caller without the plugin on disk reads them through the server.
+   */
+  files: string[];
+}
+
+/** Every file under `dir` except its SKILL.md, as paths relative to it. */
+function bundledFiles(dir: string, under = ""): string[] {
+  return readdirSync(join(dir, under))
+    .flatMap((entry) => {
+      const rel = under ? `${under}/${entry}` : entry;
+      if (statSync(join(dir, rel)).isDirectory()) return bundledFiles(dir, rel);
+      return rel === "SKILL.md" ? [] : [rel];
+    })
+    .sort();
 }
 
 let _skills: CallerSkill[] | null = null;
@@ -60,13 +79,24 @@ export function listCallerSkills(): CallerSkill[] {
       if (typeof fm.description !== "string" || !fm.description) {
         throw new Error(`${path}: frontmatter needs a description`);
       }
-      return { name: dir, description: fm.description, text };
+      return { name: dir, description: fm.description, text, files: bundledFiles(join(CALLER_SKILLS_DIR, dir)) };
     });
   return _skills;
 }
 
 export function getCallerSkill(name: string): CallerSkill | null {
   return listCallerSkills().find((s) => s.name === name) ?? null;
+}
+
+/**
+ * One file a skill bundles, by its path relative to the skill's folder, or
+ * null when the skill bundles no such file. Only a path the skill lists is
+ * read, so nothing outside plugin/skills can be named.
+ */
+export function getCallerSkillFile(name: string, file: string): string | null {
+  const skill = getCallerSkill(name);
+  if (!skill || !skill.files.includes(file)) return null;
+  return readFileSync(join(CALLER_SKILLS_DIR, name, file), "utf-8");
 }
 
 /**
@@ -84,4 +114,4 @@ export const MCP_INSTRUCTIONS = `Minerval is a shared, public map of what is kno
 - Act in good faith. The graph is shared infrastructure that others rely on, and it presumes good faith of everyone who contributes to it or funds work on it. Funding buys attention, never conclusions: the Grantmaker declines mandates that try to steer outcomes, and you should not ask it to. Mandates and contributions are public.
 - Spend is your user's money. Graph reads are free; match_claim, extract_claims and assess_text run models and are charged. Check get_account and confirm amounts before anything that spends or escrows owls.
 
-Read the constitution (resource minerval://constitution) before you contribute or fund anything, and whenever a verdict surprises you. Fuller guidance is in the resources minerval://skills/claim-checking (checking and citing claims), minerval://skills/commissioning-research (funding work, appropriate mandates), minerval://skills/minerval-constitution (a reader's guide to the constitution), minerval://skills/administrator-skills (what each of the graph's own agents works under), minerval://skills/sql (the views query_sql reads, and queries for common questions), minerval://skills/using-minerval (the product and its site page by page, for helping someone find their way around it), and minerval://skills/writing-from-the-graph (facts that bear on making a document from the graph).`;
+Read the constitution (resource minerval://constitution) before you contribute or fund anything, and whenever a verdict surprises you. Fuller guidance is in the resources minerval://skills/claim-checking (checking and citing claims), minerval://skills/commissioning-research (funding work, appropriate mandates), minerval://skills/minerval-constitution (a reader's guide to the constitution), minerval://skills/administrator-skills (what each of the graph's own agents works under), minerval://skills/sql (the views query_sql reads, and queries for common questions), minerval://skills/supporting-accounts (working the support queue, for an agent given the permission to support accounts), minerval://skills/using-minerval (the product and its site page by page, for helping someone find their way around it), and minerval://skills/writing-from-the-graph (facts that bear on making a document from the graph).`;

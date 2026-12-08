@@ -302,7 +302,7 @@ describe("with every feature switched off", () => {
   // about features, so this is the test's own statement of the three.
   const FEATURE_ROUTES: Record<string, RegExp> = {
     extension: /^\/extension(\/|$)/,
-    mathematics: /\/formalization|^\/lean-checks\/|\/attempts(\/|$)/,
+    mathematics: /\/formalization|^\/lean-checks\/|^\/lean\/|\/attempts(\/|$)/,
     prizes: /priz|\/bount|^\/attachments\//,
   };
   const featureOf = (key: string): string | null => {

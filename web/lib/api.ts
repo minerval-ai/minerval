@@ -737,6 +737,21 @@ export async function fetchContributionStatus(id: string): Promise<{
   }
 }
 
+/** A contribution with its progress, for following it live (the Assistant's card). */
+export async function fetchContributionProgress(id: string): Promise<ContributionDetail | null> {
+  if (!BASE) return null;
+  try {
+    const res = await fetch(`${BASE}/contributions/${pathSegment(id)}?progress=true`, {
+      headers: (await readOptions()).headers,
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as ContributionDetail;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchLeaderboard(
   limit = 20,
 ): Promise<LeaderboardContributor[]> {

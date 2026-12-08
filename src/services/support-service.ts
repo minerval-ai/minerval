@@ -55,8 +55,40 @@ export const SUPPORT_ACTS = {
 
 export type SupportAct = keyof typeof SUPPORT_ACTS;
 
-/** Who acts: a supporter (an account), or the operator key, which names nobody. */
-export type SupportActor = { kind: "supporter"; id: string } | { kind: "operator" };
+/**
+ * How a supporter's act or message was made: at the desk, or by an agent
+ * holding the supporter's credential (docs/support.md, "Agents at the
+ * desk"). The person it concerns is told which.
+ */
+export const MADE_THROUGH = ["page", "api_key", "mcp_client", "assistant"] as const;
+export type MadeThrough = (typeof MADE_THROUGH)[number];
+
+/** A request's way of acting (server/plugins/auth.ts, howRequestActs) as support records it. */
+export function madeThroughOf(how: string): MadeThrough {
+  // A credential that is not a page is one an agent can hold; one this list
+  // does not name is recorded as a key, never as the person at the desk.
+  return (MADE_THROUGH as readonly string[]).includes(how) ? (how as MadeThrough) : "api_key";
+}
+
+/** What the person is told of how it was made, after the supporter's name. */
+export function agentNote(through: string | null): string | null {
+  switch (through) {
+    case "api_key":
+      return "an agent, with an API key";
+    case "mcp_client":
+      return "an agent, through an MCP client";
+    case "assistant":
+      return "the Assistant";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Who acts: a supporter (an account, at the desk or through an agent holding
+ * their credential), or the operator key, which names nobody.
+ */
+export type SupportActor = { kind: "supporter"; id: string; through: MadeThrough } | { kind: "operator" };
 
 export const SUPPORT_REASON_MAX_CHARS = 2000;
 
@@ -537,6 +569,12 @@ export interface SupportActView {
   by: string;
   by_id: string | null;
   via: string;
+  /** How a supporter's act was made: at the desk ("page") or by an agent; null for the operator key's. */
+  made_through: string | null;
+  /** True when an agent made it with the supporter's credential, not the supporter at the desk. */
+  by_agent: boolean;
+  /** Who made it, in the words the account is shown: "Rae Okafor", or "Rae Okafor (an agent, with an API key)". */
+  by_label: string;
   created_at: Date;
 }
 
@@ -553,9 +591,12 @@ function actView(r: {
   actor_id: string | null;
   actor_name: string | null;
   via: string;
+  made_through: string | null;
   created_at: Date;
 }): SupportActView {
   const micro = Number(r.owls_micro_usd);
+  const by = r.via === "operator" ? "the operator" : (r.actor_name ?? "a supporter");
+  const note = agentNote(r.made_through);
   return {
     id: r.id,
     act: r.act,
@@ -568,9 +609,12 @@ function actView(r: {
     subject_kind: r.subject_kind,
     subject_id: r.subject_id,
     help_request_id: r.help_request_id,
-    by: r.via === "operator" ? "the operator" : (r.actor_name ?? "a supporter"),
+    by,
     by_id: r.actor_id,
     via: r.via,
+    made_through: r.made_through,
+    by_agent: note !== null,
+    by_label: note ? `${by} (${note})` : by,
     created_at: r.created_at,
   };
 }
@@ -609,8 +653,8 @@ export async function recordSupportAct(
   const [row] = await tx.query<{ id: string }>(
     `INSERT INTO support_acts
        (id, account_id, actor_id, via, act, reason, owls_micro_usd, ledger_entry_id, corrects_entry_id,
-        subject_kind, subject_id, help_request_id, detail)
-     VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        subject_kind, subject_id, help_request_id, detail, made_through)
+     VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      RETURNING id`,
     [
       input.id ?? null,
@@ -626,6 +670,7 @@ export async function recordSupportAct(
       input.subjectId ?? null,
       input.helpRequestId ?? null,
       JSON.stringify(input.detail ?? {}),
+      input.actor.kind === "supporter" ? input.actor.through : null,
     ]
   );
   return row!.id;

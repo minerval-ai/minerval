@@ -129,6 +129,11 @@ export interface SupportAct {
   by: string;
   by_id: string | null;
   via: string;
+  /** How a supporter's act was made: at the desk ("page") or by an agent with their credential; null for the operator's. */
+  made_through: string | null;
+  by_agent: boolean;
+  /** Who made it, as the account is shown: "Rae Okafor (an agent, with an API key)". */
+  by_label: string;
   created_at: string;
 }
 
@@ -143,6 +148,10 @@ export interface HelpMessage {
   id: string;
   from_support: boolean;
   author: string | null;
+  made_through: string;
+  /** A message from support that an agent wrote with a supporter's credential. */
+  by_agent: boolean;
+  author_label: string | null;
   body: string;
   created_at: string;
 }
@@ -161,6 +170,10 @@ export interface HelpRequest {
   closed_by_support: boolean | null;
   last_message_at: string | null;
   last_from_support: boolean | null;
+  waiting_on: "support" | "person" | null;
+  /** Passed to a person on the support team, and why (for supporters; the person is not shown the note). */
+  handed_over_at: string | null;
+  handover_note: string | null;
   messages?: HelpMessage[];
 }
 
@@ -209,8 +222,10 @@ export async function fetchSupportAccount(externalId: string, accountId: string)
   return { account, ledger, purchases, work, credentials, contributions, acts, requests };
 }
 
-export async function listSupportQueue(externalId: string, status: "open" | "closed"): Promise<HelpRequest[]> {
-  const r = await accountFetch<{ help_requests: HelpRequest[] }>(`/support/help-requests?status=${status}`, { actingUser: externalId });
+/** The queue: every open request, the open ones an agent handed to a person, or the closed ones. */
+export async function listSupportQueue(externalId: string, queue: "open" | "handed" | "closed"): Promise<HelpRequest[]> {
+  const query = queue === "handed" ? "status=open&handed_over=true" : `status=${queue}`;
+  const r = await accountFetch<{ help_requests: HelpRequest[] }>(`/support/help-requests?${query}`, { actingUser: externalId });
   return r.help_requests;
 }
 

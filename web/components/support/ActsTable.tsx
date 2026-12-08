@@ -6,7 +6,7 @@ import { Empty, Table, shortWhen } from "@/components/work/ui";
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, "").replace(/\.$/, ""));
 
-export function ActsTable({ acts }: { acts: Array<{ id: string; what: string; reason: string; owls: number; by: string; created_at: string }> }) {
+export function ActsTable({ acts }: { acts: Array<{ id: string; what: string; reason: string; owls: number; by: string; by_label?: string; created_at: string }> }) {
   if (acts.length === 0) return <Empty>Nothing yet.</Empty>;
   return (
     <Table label="Support acts">
@@ -26,7 +26,7 @@ export function ActsTable({ acts }: { acts: Array<{ id: string; what: string; re
             <td>{a.what}</td>
             <td className="w-num">{a.owls > 0 ? fmt(a.owls) : ""}</td>
             <td>{a.reason}</td>
-            <td className="w-muted">{a.by}</td>
+            <td className="w-muted">{a.by_label ?? a.by}</td>
           </tr>
         ))}
       </tbody>
