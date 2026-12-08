@@ -24,7 +24,8 @@ import {
   executeReviewerTool,
 } from "../tools/reviewer-tools.js";
 import { loadConfig } from "../../config.js";
-import { withAgent, withDefaultPassBudget, withSkills } from "../usage-context.js";
+import { getUsageContext, withAgent, withDefaultPassBudget, withSkills } from "../usage-context.js";
+import { rawQuery } from "../../db/client.js";
 import { createReportTools } from "../tools/report-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
@@ -61,6 +62,16 @@ async function runContributionReviewImpl(input: {
 }): Promise<void> {
   const config = loadConfig();
   const model = input.model ?? config.governanceModel;
+
+  // Which run is reviewing it, so the person who made the contribution can
+  // follow the review as it goes (services/work-progress.ts). Each
+  // attempt names its own run; a failed write only costs that view.
+  const runId = getUsageContext().runId;
+  if (runId) {
+    await rawQuery(`UPDATE contributions SET review_run_id = $2 WHERE id = $1`, [input.contributionId, runId]).catch(
+      () => undefined
+    );
+  }
 
   // Every agent carries the report channel (#366).
   const reportTools = createReportTools({ model });

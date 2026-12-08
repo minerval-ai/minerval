@@ -11,6 +11,7 @@ import type { FastifyInstance } from "fastify";
 import {
   assistantAuth,
   createAssistantTools,
+  createAssistantWebTools,
   currentToolInput,
   currentToolName,
   HELD_KINDS,
@@ -88,10 +89,12 @@ describe("the Assistant's tools", () => {
       "set_setting",
       "reset_setting",
     ]);
-    // The support acts are offered only to a supporter (src/permissions.ts,
-    // "support"), which this test's account is not, and are classified all
-    // the same.
-    for (const name of Object.keys(HELD_TOOLS)) if (name.startsWith("support_")) membersOnly.add(name);
+    // The support and operate tools are offered only to their holders
+    // (src/permissions.ts), which this test's account is not, and are
+    // classified all the same.
+    for (const name of [...Object.keys(HELD_TOOLS), ...Object.keys(RUNS_WITHOUT_ASKING)]) {
+      if (name.startsWith("support_") || name.startsWith("operate_")) membersOnly.add(name);
+    }
     for (const name of membersOnly) expect(Object.values(ROUTE_TOOLS).map((t) => t.name)).toContain(name);
     const stale = [...Object.keys(HELD_TOOLS), ...Object.keys(RUNS_WITHOUT_ASKING)].filter(
       (name) => !names.has(name) && !membersOnly.has(name)
@@ -156,6 +159,24 @@ describe("the Assistant's tools", () => {
     const copy = createAssistantTools(account, hooks);
     expect(top.definitions.map((d) => d.name)).toContain("delegate");
     expect(copy.definitions.map((d) => d.name)).not.toContain("delegate");
+  });
+
+  it("searches the web and reads pages beside the account's tools, without asking", async () => {
+    const used: string[] = [];
+    const hooks = { hold: async () => null, note: () => undefined, used: (t: string) => void used.push(t) };
+    const web = {
+      definitions: createAssistantWebTools("openrouter/some-model").definitions,
+      execute: async (name: string) => (name === "read_page" ? '{"text":"page"}' : null),
+    };
+    const tools = createAssistantTools(account, hooks, undefined, web);
+    const names = tools.definitions.map((d) => d.name);
+    expect(names).toContain("web_search");
+    expect(names).toContain("read_page");
+    expect(await tools.execute("read_page", { url: "https://example.org" })).toBe('{"text":"page"}');
+    expect(used).toEqual(["read_page"]);
+    // The MCP surface offers neither: an outside agent brings its own.
+    expect(account.definitions.map((d) => d.name)).not.toContain("web_search");
+    expect(account.definitions.map((d) => d.name)).not.toContain("read_page");
   });
 });
 

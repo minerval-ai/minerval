@@ -63,7 +63,7 @@ import {
   MCP_DISPATCH_HEADER,
   resolveDispatchedAuth,
 } from "../../mcp/dispatch.js";
-import { membersOnly, type Standing } from "../../permissions.js";
+import { membersOnly, type PermissionName, type Standing } from "../../permissions.js";
 import type { DeploymentGrant, MemberPermission } from "../../db/schema.js";
 import { deploymentNeeds, memberMayCall } from "../organization-routes.js";
 import { deploymentByKey, deploymentStanding, liveDeploymentById, logDeploymentRequest, recordNonce } from "../../services/deployment-service.js";
@@ -95,6 +95,23 @@ export interface FixedLabel {
   of: "API key" | "access token" | "Assistant conversation";
 }
 
+/**
+ * How a request was made, as the records that keep it say
+ * (docs/organizations.md, "The record"; docs/support.md, "Agents at the
+ * desk"): in a page, by the Assistant (its calls carry no key of their own),
+ * by an API key, or by an MCP client. Anything but "page" is a credential an
+ * agent can hold.
+ */
+export type HowActed = "page" | "assistant" | "api_key" | "mcp_client";
+
+export function howRequestActs(a: Pick<RequestAuth, "isSession" | "method" | "apiKeyId" | "fixedLabel">): HowActed | AuthMethod {
+  if (a.isSession || a.method === "dev_bypass") return "page";
+  if (a.method === "oauth") return "mcp_client";
+  if (a.method === "api_key" && a.apiKeyId) return "api_key";
+  if (a.fixedLabel?.of === "Assistant conversation" || a.method === "api_key") return "assistant";
+  return a.method;
+}
+
 export interface RequestAuth {
   method: AuthMethod;
   /** Acting account id (contributors.id); null when no user identity applies. */
@@ -120,12 +137,13 @@ export interface RequestAuth {
    */
   standing?: Standing;
   /**
-   * On the public graph, whether the account holds a live grant of support
-   * (src/permissions.ts, BINDS_IN_BOTH_MODES), resolved where the tools an
-   * agent is offered are decided (mcp/route-tools.ts, withSupport). The
-   * route's own guard asks the database again on every call.
+   * On the public graph, which of the permissions that bind there too
+   * (src/permissions.ts, BINDS_IN_BOTH_MODES) the account holds a live grant
+   * of, resolved where the tools an agent is offered are decided
+   * (mcp/route-tools.ts, withPublicPermissions). The route's own guard asks
+   * the database again on every call.
    */
-  supporter?: boolean;
+  publicPermissions?: readonly PermissionName[];
   /**
    * Set when the request came with a credential an agent can hold: an API
    * key, an access token, or the Assistant acting in one conversation. Such
@@ -750,19 +768,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
     // The MCP transport carries tool calls, each logged as the request it makes.
     if (MCP_TRANSPORT.has(routeKeyOf(request))) return;
     const a = request.auth;
-    // How the act was made (docs/organizations.md, "The record"): in a page,
-    // by the Assistant (its calls carry no key of their own), by a key, or by
-    // an MCP client.
-    const how =
-      a.isSession || a.method === "dev_bypass"
-        ? "page"
-        : a.method === "oauth"
-          ? "mcp_client"
-          : a.method === "api_key" && a.apiKeyId
-            ? "api_key"
-            : a.fixedLabel?.of === "Assistant conversation" || a.method === "api_key"
-              ? "assistant"
-              : a.method;
+    const how = howRequestActs(a);
     try {
       await logActedAs({
         organizationId: request.auth.userId,

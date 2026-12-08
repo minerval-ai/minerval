@@ -277,6 +277,8 @@ npx tsx scripts/mirror.ts status               # how current the mirror is
 
 ## Not built yet
 
+These are designed in #1321.
+
 - A price for the feed.
 - Recomputing mirrored vectors for a deployment with its own embedding model.
 - Tags, provenance, mathematics, the reasoning of contribution reviews and the work done on requests in the feed.

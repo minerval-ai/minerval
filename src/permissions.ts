@@ -45,6 +45,7 @@ export const PERMISSIONS = [
   "administer",
   "clear_providers",
   "support",
+  "operate",
 ] as const;
 
 export type PermissionName = (typeof PERMISSIONS)[number];
@@ -160,16 +161,29 @@ export const PERMISSION_DEFINITIONS: Record<PermissionName, PermissionDefinition
       "ceilings allow, or any not against a debit on the account's ledger; read what a person wrote unless they shared it " +
       "in a request for help that is still open.",
   },
+  operate: {
+    scope: "none",
+    phrase: "operate the deployment's support and reports",
+    covers:
+      "Read and triage the reports agents and callers raise about the machinery, including those that are never filed as " +
+      "a public issue; grant and remove the permission to support accounts; read every supporter's acts and the operator " +
+      "key's corrections. Granted on the public graph only with the operator key.",
+    never:
+      "Grant itself or any permission but support; correct a balance above the supporters' ceilings, which takes the " +
+      "operator key; change a node, an assessment or a decision.",
+  },
 };
 
 /**
  * The permissions that bind on the public graph too. Every other permission
  * binds only where READS=members; support is how the public graph's
- * operators help its users, so a grant of it is checked in both modes
- * (server/require-permission.ts). On the public graph only the operator key
- * grants it.
+ * operators help its users, and operate is how they oversee that support
+ * and read what is reported about the machinery, so a grant of either is
+ * checked in both modes (server/require-permission.ts). On the public graph
+ * only the operator key grants operate; support is granted with the key or
+ * by a holder of operate (docs/operating.md).
  */
-export const BINDS_IN_BOTH_MODES: readonly PermissionName[] = ["support"];
+export const BINDS_IN_BOTH_MODES: readonly PermissionName[] = ["support", "operate"];
 
 export function bindsInBothModes(permission: PermissionName): boolean {
   return BINDS_IN_BOTH_MODES.includes(permission);
@@ -285,6 +299,12 @@ export function permissionRefusal(permission: PermissionName): string {
   if (permission === "support" && !membersOnly()) {
     return (
       "This needs the permission to support accounts, which this account does not hold. " +
+      "On the public graph it is granted with the operator key, or by whoever the operator lets oversee support."
+    );
+  }
+  if (permission === "operate" && !membersOnly()) {
+    return (
+      `This needs the permission to ${PERMISSION_DEFINITIONS.operate.phrase}, which this account does not hold. ` +
       "On the public graph it is granted only with the operator key."
     );
   }

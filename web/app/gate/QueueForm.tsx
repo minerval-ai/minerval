@@ -55,6 +55,11 @@ export function QueueForm({
   const check = (event: React.FormEvent<HTMLFormElement>) => {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const data = new FormData(event.currentTarget);
+    // "Put back" on one removal names its own part; nothing need be ticked.
+    if (submitter?.name === "restore") {
+      setMissing(null);
+      return;
+    }
     const problem =
       data.getAll("item").length === 0
         ? "Tick at least one item."

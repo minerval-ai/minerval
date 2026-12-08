@@ -337,7 +337,7 @@ const REPORT_COLUMNS = `id, kind, severity, title, body, surface, origin, agent,
   occurrence_count, first_seen_at, last_seen_at`;
 
 /** The same columns qualified for a statement that joins agent_reports. */
-const REPORT_COLUMNS_R = REPORT_COLUMNS.split(",")
+export const REPORT_COLUMNS_R = REPORT_COLUMNS.split(",")
   .map((c) => `r.${c.trim()}`)
   .join(", ");
 

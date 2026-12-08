@@ -60,6 +60,7 @@ new ApiStack(app, "EpistemeApi", {
   anthropicApiKeySecret: secrets.anthropicApiKeySecret,
   apiKeysSecret: secrets.apiKeysSecret,
   elicitApiKeySecret: secrets.elicitApiKeySecret,
+  commonNotesNotewriterKeySecret: secrets.commonNotesNotewriterKeySecret,
   stripeSecretKeySecret: secrets.stripeSecretKeySecret,
   stripeWebhookSecretSecret: secrets.stripeWebhookSecretSecret,
   githubTokenSecret: secrets.githubTokenSecret,
@@ -100,6 +101,7 @@ new SolverStack(app, "EpistemeSolver", {
 // Eval sessions (docs/eval-sessions.md): the worker and its gateway, and the
 // task each session runs as. Not part of a deploy unless asked for:
 //   cdk deploy -c evalSessions=true [-c evalSessionsEnabled=true] [-c evalPublicApiBaseUrl=https://...]
+//     [-c evalSessionEgress=open]   (the default, allowlist, keeps sessions to the gateway)
 if (app.node.tryGetContext("evalSessions") === "true") {
   new EvalSessionStack(app, "MinervalEvalSessions", {
     env,
@@ -113,5 +115,7 @@ if (app.node.tryGetContext("evalSessions") === "true") {
     githubAppPrivateKeySecret: secrets.githubAppPrivateKeySecret,
     enabled: app.node.tryGetContext("evalSessionsEnabled"),
     publicApiBaseUrl: app.node.tryGetContext("evalPublicApiBaseUrl"),
+    egress: app.node.tryGetContext("evalSessionEgress"),
+    endpoints: { securityGroup: leanChecker.endpointSg, s3PrefixListId: leanChecker.s3PrefixListId },
   });
 }

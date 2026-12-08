@@ -23,6 +23,7 @@
  * reads and the change stream), so anyone can build one outside Minerval
  * from MCP alone; such a one is not registered here and needs nothing here.
  */
+import { Marked, type Tokens } from "marked";
 import { rawQuery } from "../db/client.js";
 import { resolveProvider, unresolvableModelIdMessage } from "../llm/providers/routing.js";
 import {
@@ -34,6 +35,7 @@ import {
   type GraphChange,
 } from "./graph-change-service.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
+import { commonNotesUnavailable } from "./common-notes-service.js";
 
 /** Inputs a correspondent can wake on, beyond its heartbeat. */
 export const CORRESPONDENT_TRIGGER_KINDS = [
@@ -100,6 +102,22 @@ export interface CorrespondentRow {
   created_by: string | null;
   created_at: Date;
   updated_at: Date;
+  /** Where else it writes besides its feed: "common_notes", or none (docs/common-notes.md). */
+  outlet: CorrespondentOutlet | null;
+}
+
+export type CorrespondentOutlet = "common_notes";
+
+/**
+ * An outlet as asked for: none, "common_notes", or a problem. Common Notes
+ * is refused where it is not configured, or on a members-only deployment.
+ */
+function normalizeOutlet(raw: unknown): { outlet: CorrespondentOutlet | null } | { problem: string } {
+  if (raw === undefined || raw === null || raw === "" || raw === "none") return { outlet: null };
+  if (raw !== "common_notes") return { problem: `Unknown outlet "${String(raw)}": the one outlet is "common_notes".` };
+  const unavailable = commonNotesUnavailable();
+  if (unavailable) return { problem: unavailable };
+  return { outlet: "common_notes" };
 }
 
 /**
@@ -111,7 +129,7 @@ export const CORRESPONDENT_COLUMNS = [
   "id", "grant_id", "title", "name", "brief", "audience", "scope_claim_ids", "scope_tag_ids",
   "status", "heartbeat_hours", "triggers", "min_wake_hours", "model", "changes_cursor",
   "workspace", "last_note", "last_run_at", "next_due_at", "runs", "updates",
-  "last_update_at", "created_by", "created_at", "updated_at",
+  "last_update_at", "created_by", "created_at", "updated_at", "outlet",
 ] as const;
 
 const SELECT = `
@@ -202,6 +220,7 @@ export async function createCorrespondent(input: {
   minWakeHours?: number;
   triggers?: unknown;
   model?: string | null;
+  outlet?: unknown;
   createdBy: string;
 }): Promise<CorrespondentWriteResult> {
   const [grant] = await rawQuery<{ id: string }>(
@@ -242,6 +261,8 @@ export async function createCorrespondent(input: {
   }
   const model = input.model?.trim() || null;
   if (model && !resolveProvider(model)) return { ok: false, code: "MODEL", message: unresolvableModelIdMessage(model) };
+  const outlet = normalizeOutlet(input.outlet);
+  if ("problem" in outlet) return { ok: false, code: "OUTLET", message: outlet.problem };
   const heartbeat = clampInt(input.heartbeatHours, B.heartbeatHours.min, B.heartbeatHours.max, 168);
   if (heartbeat === 0 && triggers.length === 0) {
     return { ok: false, code: "NEVER_WAKES", message: "A correspondent with no heartbeat and no triggers would never run" };
@@ -249,8 +270,8 @@ export async function createCorrespondent(input: {
   const [row] = await rawQuery<{ id: string }>(
     `INSERT INTO correspondents
        (grant_id, title, brief, audience, scope_claim_ids, scope_tag_ids,
-        heartbeat_hours, min_wake_hours, triggers, model, changes_cursor, created_by, sensitivity_label, name)
-     VALUES ($1, $2, $3, $4, $5::uuid[], $6::uuid[], $7, $8, $9::jsonb, $10, $11, $12, $13, $14)
+        heartbeat_hours, min_wake_hours, triggers, model, changes_cursor, created_by, sensitivity_label, name, outlet)
+     VALUES ($1, $2, $3, $4, $5::uuid[], $6::uuid[], $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15)
      RETURNING id`,
     [
       input.grantId,
@@ -267,6 +288,7 @@ export async function createCorrespondent(input: {
       input.createdBy,
       currentLabel(),
       shortName(input.name),
+      outlet.outlet,
     ]
   );
   return {
@@ -291,6 +313,7 @@ export async function updateCorrespondent(input: {
   minWakeHours?: number;
   triggers?: unknown;
   model?: string | null;
+  outlet?: unknown;
 }): Promise<CorrespondentWriteResult> {
   const current = isUuid(input.correspondentId) ? await getCorrespondent(input.correspondentId) : null;
   if (!current || current.grant_id !== input.grantId) {
@@ -310,6 +333,11 @@ export async function updateCorrespondent(input: {
     set("title", t.slice(0, B.titleChars.max));
   }
   if (input.name !== undefined) set("name", shortName(input.name));
+  if (input.outlet !== undefined) {
+    const outlet = normalizeOutlet(input.outlet);
+    if ("problem" in outlet) return { ok: false, code: "OUTLET", message: outlet.problem };
+    set("outlet", outlet.outlet);
+  }
   if (input.brief !== undefined) {
     const b = String(input.brief).trim();
     if (b.length < B.briefChars.min) return { ok: false, code: "BRIEF", message: "Brief too short" };
@@ -961,13 +989,55 @@ export function renderUpdateText(
   return lines.join("\n");
 }
 
-/** GET /correspondents/:id/feed — the updates as an Atom feed, newest first. */
+/** A link's address, if it is one a feed may carry: http(s) or mailto, nothing that runs. */
+function safeHref(href: string): string | null {
+  return /^(https?:|mailto:)/i.test(href.trim()) ? href.trim() : null;
+}
+
+/**
+ * Markdown for a feed reader. An agent wrote the body, so nothing in it
+ * reaches the reader as markup it did not mean: raw HTML is shown as text,
+ * a link goes only to http(s) or mailto, and an image is a link to it.
+ */
+const feedMarkdown = new Marked({
+  gfm: true,
+  renderer: {
+    html({ text }: Tokens.HTML | Tokens.Tag) {
+      return xmlEscape(text);
+    },
+    link({ href, tokens }: Tokens.Link) {
+      const inner = this.parser.parseInline(tokens);
+      const safe = safeHref(href);
+      return safe ? `<a href="${xmlEscape(safe)}">${inner}</a>` : inner;
+    },
+    image({ href, text }: Tokens.Image) {
+      const safe = safeHref(href);
+      return safe ? `<a href="${xmlEscape(safe)}">${xmlEscape(text || safe)}</a>` : xmlEscape(text);
+    },
+  },
+});
+
+/** An update's prose (renderUpdateText) as HTML for a feed reader. */
+export function renderUpdateHtml(
+  u: Pick<CorrespondentUpdateRow, "body" | "not_covered">,
+  mandate: { title: string; url: string }
+): string {
+  return feedMarkdown.parse(renderUpdateText(u, mandate), { async: false });
+}
+
+/**
+ * GET /correspondents/:id/feed — the updates as an Atom feed, newest first.
+ * The correspondent is the feed's author, so its byline goes wherever the
+ * feed is read; each entry links to the output's page on the site, and its
+ * content is the Markdown rendered to HTML.
+ */
 export function correspondentAtom(
-  c: Pick<CorrespondentRow, "id" | "title" | "audience" | "updated_at">,
+  c: Pick<CorrespondentRow, "id" | "title" | "name" | "audience" | "updated_at">,
   updates: CorrespondentUpdateRow[],
-  opts: { apiBase: string; mandate: { title: string; url: string } }
+  opts: { apiBase: string; webBase: string; mandate: { title: string; url: string } }
 ): string {
   const updated = updates[0] ? new Date(updates[0].created_at).toISOString() : new Date(c.updated_at).toISOString();
+  const home = `${opts.webBase}/correspondents/${c.id}`;
   const entries = updates
     .map((u) => {
       const at = new Date(u.created_at).toISOString();
@@ -975,9 +1045,10 @@ export function correspondentAtom(
         `  <entry>\n` +
         `    <id>urn:minerval:correspondent-update:${u.id}</id>\n` +
         `    <title>${xmlEscape(u.title)}</title>\n` +
-        `    <link href="${xmlEscape(`${opts.apiBase}/correspondents/${c.id}/updates/${u.id}`)}"/>\n` +
+        `    <link href="${xmlEscape(`${home}/updates/${u.id}`)}"/>\n` +
         `    <updated>${at}</updated>\n` +
-        `    <content type="text">${xmlEscape(renderUpdateText(u, opts.mandate))}</content>\n` +
+        (u.summary ? `    <summary type="text">${xmlEscape(u.summary)}</summary>\n` : "") +
+        `    <content type="html">${xmlEscape(renderUpdateHtml(u, opts.mandate))}</content>\n` +
         `  </entry>`
       );
     })
@@ -988,8 +1059,10 @@ export function correspondentAtom(
     `  <title>${xmlEscape(c.title)}</title>\n` +
     `  <subtitle>${xmlEscape(`A Minerval Correspondent for ${c.audience}`)}</subtitle>\n` +
     `  <id>urn:minerval:correspondent:${c.id}</id>\n` +
+    `  <author><name>${xmlEscape(c.name ?? c.title)}</name><uri>${xmlEscape(home)}</uri></author>\n` +
     `  <link rel="self" href="${xmlEscape(`${opts.apiBase}/correspondents/${c.id}/feed`)}"/>\n` +
-    `  <link href="${xmlEscape(opts.mandate.url)}"/>\n` +
+    `  <link href="${xmlEscape(home)}"/>\n` +
+    `  <link rel="related" href="${xmlEscape(opts.mandate.url)}"/>\n` +
     `  <updated>${updated}</updated>\n` +
     (entries ? `${entries}\n` : "") +
     `</feed>\n`

@@ -1,4 +1,4 @@
-# A released page leaves the deployment and is read on the public graph
+# A released page leaves the deployment and is published beside the public graph
 
 Often the best evidence for something is more sensitive than the thing
 itself. [releasing-a-page.md](releasing-a-page.md) describes how a deployment
@@ -13,14 +13,17 @@ the bottom"). It is the organization's own and not the public graph's: once
 the public graph has admitted a page, the page comes back with the mirror at
 `public`, as the public graph's row, beside the record at `published` of what
 was sent. This document is the rest of the way: out of the deployment in a
-form anyone can check, onto the public graph as its publisher's own page,
-and, where the public graph holds the node, in front of a reader of the
+form anyone can check, published at minerval.ai as its publisher's own
+page, beside the public graph and not part of it, and, where the public graph holds the node, in front of a reader of the
 public node's page as a source its publisher submits (constitution §VIII.7).
 
 Publishing and submitting are two acts. A page that checks out is public
-on the public graph as its publisher's own, on its publisher's record,
+at minerval.ai as its publisher's own, on its publisher's record,
 whether or not the public graph holds its node and whatever the review
-there makes of it. It is never presented as the public graph's judgment.
+there makes of it. A published page is an organization's assessment laid
+beside the public graph, not part of it: it does not speak for the public
+graph or weigh all the evidence the public graph weighs, and it is never
+presented as the public graph's judgment.
 Where the public graph holds the node, the page is also submitted to it,
 and there it gets no special trust and no special standing: it is a
 source. It can be strong evidence, and how strong is the judgment of the
@@ -180,8 +183,8 @@ graph does not hold is published as the organization's own, and where a
 proposal of it stands: nothing proposed; words written and waiting on named
 parties; ready to send; proposed on a date and under review there; or not
 admitted, with the date. Once a package of a node's page has been admitted
-on the public graph, `public_page` gives the page's id there and its
-address on the public graph's site, read from the mirror's feed.
+at minerval.ai, `public_page` gives the page's id there and its
+address on minerval.ai, read from the mirror's feed.
 
 ### Sending
 

@@ -1,0 +1,87 @@
+# Egress: where agents' requests may go
+
+An agent reads text other people wrote, and some of what it reads is not
+public. An instruction planted in that text can ask the agent to send what
+it has read to a host the planter runs: in an address it fetches, or, where
+the agent runs code, in any request at all. A deployment can hold its
+agents to a list of hosts it trusts. There are two lists, one for the
+agents' fetches and one for eval sessions' containers. Each is on by
+default where it matters, and each can be turned off.
+
+The code: `src/services/egress-hosts.ts` (matching, when the fetch list is
+in force, the refusal), `src/egress-lists.ts` (the lists a deployment
+starts with), `src/services/url-guard.ts` (where fetches are held),
+`src/llm/host-list-note.ts` (what a run is told), and, for eval sessions,
+`src/services/eval-gateway.ts`, `src/services/eval-launcher.ts` and
+`eval-session/runner.mjs`.
+
+## What an entry admits
+
+An entry names a host and every host under it: `arxiv.org` admits
+`arxiv.org` and `export.arxiv.org`, and not `notarxiv.org`. `gov` admits
+every host under `gov`. A leading `*.` or `.` is the same as none, and case
+and a trailing dot do not count. An entry is a host name only, with no
+scheme, port or path.
+
+## The agents' fetches
+
+Every page, document, feed or file an agent's run fetches goes through one
+function, `fetchPublicBytes`. Where the list is in force, each hop of each
+fetch, a redirect included, goes to a host on the list or is refused with
+`HostNotListedError` before anything is sent. The host is checked before it
+is looked up, because a DNS lookup sends the name out too. The refusal
+names the host and says what the run can do instead.
+
+| Setting | | Environment variable |
+|---|---|---|
+| `fetches.allowlist` | `"auto"`, the starting value: in force where the deployment holds material at a label other than `public` (where reads are held to labels), and off on the public graph, where research reads the whole web and has nothing private to send. `"on"` and `"off"` say so whatever the deployment holds. | `FETCH_ALLOWLIST` |
+| `fetches.allowed_hosts` | The list. Left unset, the starter list: scholarly resolvers and indexes, preprint servers, the large publishers (a DOI redirects to its publisher), reference works, the Internet Archive, and official statistics and publications. Set to nothing, no host. | `FETCH_ALLOWED_HOSTS` |
+
+Both are the administrators' to change on the Settings page, and both
+apply within seconds.
+
+**What it holds.** It holds a call made in an agent's run: an agent on the
+usage context. A person's own request, such as a source they submit, is
+theirs to send and is not held to the list. It holds every caller in a run,
+including those whose address the run did not write (an identifier
+resolved at a fixed host, a feed's item, a recorded source), because what
+matters is where the request goes. The starter list holds every host the
+identifier tool resolves to.
+
+**What a run is told.** A run held to the list that has a tool taking an
+address is told, in its first message, that the list exists, why, what it
+costs, and which hosts are on it.
+
+**Beside the rule on addresses.** `private_runs.fetches` = `"given"`
+([architecture.md](architecture.md), "The addresses a tool takes") says
+which addresses a run may use: only ones the deployment was given from
+outside. The list says where those addresses may lead. The two are
+independent, and a deployment may hold either or both.
+
+**What it does not close.** A listed host that stores what is sent to it
+(a site with search or a form on a listed domain) still receives what is
+sent. A search query is text sent to the search provider. Connections and
+the model providers are not held to it: each is a host an administrator
+chose for its own purpose ([connections.md](connections.md), and
+`[provider_labels]` in [deployment.md](deployment.md)).
+
+## Eval sessions' containers
+
+An eval session runs code its own model writes, so a list on its fetches
+alone would not be enough: the container's network is what is held
+([eval-sessions.md](eval-sessions.md), "Its network").
+
+| Setting | | Environment variable |
+|---|---|---|
+| `eval_sessions.egress` | `"allowlist"`, the starting value: the container reaches nothing outside but the gateway, which tunnels HTTPS only to the listed hosts. `"open"`: whatever its network reaches. | `EVAL_SESSION_EGRESS` |
+| `eval_sessions.allowed_hosts` | The hosts the gateway tunnels to. Starts at the npm and Python package registries: the checkout, the model calls and the graph come through the gateway itself. | `EVAL_SESSION_ALLOWED_HOSTS` |
+
+Held to the list, a session that cannot be confined does not run: the
+launcher refuses to start a container it can see would reach more than the
+gateway, and the container's own probe catches what the launcher cannot
+see. Either way it is given nothing first.
+
+**What it does not close.** A listed registry accepts uploads from anyone
+with an account, so a session that holds a registry's credentials could
+publish to it; the container is given none. DNS queries to the network's
+resolver are not proxied, and a name can carry a little text.

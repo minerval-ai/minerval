@@ -280,7 +280,7 @@ export interface QueueItem {
    * rests on the material of outside parties they consent for and no one
    * else's, where they do not.
    */
-  removals?: Array<{ passage: string; category: string; redactor_note?: string }>;
+  removals?: Array<{ removal_id: string; passage: string; category: string; redactor_note?: string }>;
   /** What is shown whenever anything of the item is shown. */
   always_released?: Record<string, unknown>;
   /** The node's wording as the page would show it, where the node is at the page's label. */
@@ -304,7 +304,7 @@ export function fetchGateQueue(externalId: string): Promise<GateQueue> {
   return accountFetch("/gate/queue?limit=200", { actingUser: externalId });
 }
 
-export type GateDecision = "consent" | "approve" | "remove" | "hold" | "delay" | "lift";
+export type GateDecision = "consent" | "approve" | "remove" | "restore" | "hold" | "delay" | "lift";
 
 export interface Decided {
   decided: number;
@@ -320,7 +320,7 @@ export function decideAtGate(
     decision: GateDecision;
     reason?: string;
     until?: string;
-    items: Array<{ item_id: string; part?: number | null; passage?: string; category?: string }>;
+    items: Array<{ item_id: string; part?: number | null; passage?: string; category?: string; removal_id?: string }>;
   }
 ): Promise<Decided> {
   return accountFetch("/gate/decisions", { method: "POST", actingUser: externalId, body });

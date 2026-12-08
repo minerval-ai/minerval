@@ -759,6 +759,8 @@ export interface WaitingMessage {
   /** Who sent it, in a reader's terms. */
   from: string;
   sender_node_id: string | null;
+  /** The contribution it hands over, when a Reviewer or Arbitrator sent it. */
+  contribution_id?: string | null;
   sent_at: string;
   paid: boolean;
   summary: string;
@@ -1202,8 +1204,9 @@ export interface QuestionDetail {
   incomplete?: string | null;
 }
 
-// A request's life (Part VII, Requests). "Addressed" means asked of a
-// particular party; "in progress" that someone has taken it up.
+// A request's life (Part VII, Requests): "in progress" means someone has
+// taken it up. Who it is asked of is not a state (RequestItem.address);
+// "addressed" comes only from a graph older than that, and reads as open.
 export type RequestState =
   | "open" | "addressed" | "in_progress" | "met" | "declined" | "withdrawn" | "moot";
 
@@ -1225,11 +1228,27 @@ export interface RequestWork {
 }
 
 /** Something someone could do that would improve what the graph knows (Part VII, Requests). */
+/** Who a request is asked of (src/services/request-addressee.ts). */
+export interface RequestAddress {
+  name: string;
+  kind: "account" | "organization" | "party" | "outside";
+  on_minerval: boolean;
+  account_id?: string;
+  /** orcid:, ror:, domain: or doi: */
+  identifier?: string;
+  /** Addressed by a domain that an organization here has since verified. */
+  linked_by_domain?: boolean;
+  /** Accounts that said they sent it to a party not on Minerval. */
+  sent: { by: string; account_id: string; channel: string; at: string }[];
+  in_words: string;
+}
+
 /** What each filter of the requests index would leave, under the others (GET /requests?facets=true). */
 export interface RequestFacets {
   states: { state: RequestState; count: number }[];
   tags: { slug: string; name: string; count: number }[];
-  asked: { anyone: number; named: number };
+  /** mine: asked of the reader or an organization they are a member of; null where nobody is signed in. */
+  asked: { anyone: number; named: number; mine?: number | null };
   waiting: number;
 }
 
@@ -1284,6 +1303,11 @@ export interface RequestItem {
     published_page_id: string | null;
     node_id: string | null;
   }[];
+  // Who it is asked of, where it is asked of one party and not by a
+  // published mandate: on Minerval or not, the identifier it was addressed
+  // by, and the accounts that said they sent it to a party that is not here.
+  // Absent on a request open to anyone, and from an older API.
+  address?: RequestAddress;
   // Where the request was addressed to a mandate another graph published
   // here: the mandate, its publisher, and where the request stands with it.
   addressed_to_mandate?: {
@@ -1634,6 +1658,49 @@ export interface ContributionDetail {
   } | null;
   // Present on a view stated to the graph directly (§II.7).
   stated_view?: ContributionStatedView;
+  // Asked for with progress=true: where it has got to, for following it live.
+  progress?: ContributionProgress;
+}
+
+/** What a run has been doing, as GET /contributions/:id?progress=true shows it. */
+export interface RunActivity {
+  id: string;
+  agent: string;
+  started_at: string;
+  finished_at: string | null;
+  outcome: string | null;
+  /** The reader may not read the run: only its times. */
+  withheld: boolean;
+  turns: Array<{
+    seq: number;
+    at: string;
+    said: string | null;
+    calls: Array<{ tool: string; about: string | null }>;
+  }>;
+}
+
+/** A Steward pass an order bought, as it goes. */
+export interface PassProgress {
+  order_id: string;
+  /** pending | running | done | cancelled | failed */
+  status: string;
+  outcome: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  run: RunActivity | null;
+}
+
+/** GET /orders/:id?progress=true */
+export interface OrderProgress {
+  node: ClaimCard | null;
+  assessment: PassProgress;
+}
+
+export interface ContributionProgress {
+  stage: "waiting_for_review" | "reviewing" | "accepted" | "rejected" | "escalated" | "human_review" | "checking";
+  review: RunActivity | null;
+  node: ClaimCard | null;
+  assessment: PassProgress | null;
 }
 
 // "Cite this claim" (#290): the conventional citation served by

@@ -46,6 +46,9 @@ Conservative by default, progressively disclosing:
 - **Recorded by the graph**: on a page the graph has read as a source, the
   passages it took from it get a thin blue underline, with no analysis run.
   See [Pages the graph has read](#pages-the-graph-has-read).
+- **Minerval's note on Common Notes**: a passage Minerval posted a note on
+  at [Common Notes](https://commonnotes.net) gets an orange underline.
+  See [Notes on Common Notes](#notes-on-common-notes).
 
 The popup's **Page** tab says where the page stands: not analyzed (and
 nothing sent), analyzing, or what was found, e.g. "14 claims found · 3 in the
@@ -177,6 +180,27 @@ those passages where they sit, with no click, no charge and no API key.
   Everything served is already public on the source's page. Turn the marks
   off with **Underline passages the graph recorded from pages it has read**,
   or the lookup itself with **Show what's already known about a page**.
+
+## Notes on Common Notes
+
+Minerval writes notes for [Common Notes](https://commonnotes.net), beside
+passages of posts, from what the graph holds: where a reader is likely to be
+misled by a passage and something the graph holds would help. Each is let through by a
+person before it goes up. When you open a post Minerval wrote a note on,
+the extension underlines the passage in orange, as Common Notes' readers
+see it.
+
+- **Hover** for the note, and the graph's status of the claim it rests on.
+- **Click** for the note in full, its sources, readers' votes on it at
+  Common Notes, and the claim as the graph holds it now.
+- **Stale notes.** Where the graph's judgment of the claim has changed
+  since the note was written, the note says so, with what the graph found
+  then and finds now.
+- **Which notes.** Only notes that went up at Common Notes; never one still
+  waiting for a person's decision.
+- **Lookups.** They ride the same private lookup as pages the graph has
+  read. Turn them off with **Show the notes Minerval posted to Common
+  Notes**.
 
 ## Metering
 

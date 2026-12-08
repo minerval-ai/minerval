@@ -88,8 +88,8 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
         "the key, and where the deployment runs, as one of own_machines (the organization's own machines), minerval (Minerval's machines) or " +
         "third_party (a third party's machines). `signature` is the key's signature over a statement naming your account and that hosting, which the " +
         "deployment produces, so that nobody registers a key they do not hold. `declared_interest` is what you say of your own interest in what you " +
-        "publish, in a sentence or two; it is shown with every page. Registering gives no standing: a page you publish is reviewed and weighed as any " +
-        "contribution is. Registering a key again retires the earlier registration, which stays on record.",
+        "publish, in a sentence or two; it is shown with every page. Registering gives no standing: a page you publish is public on your record as your " +
+        "graph's own, beside the public graph and not part of it, and where the public graph holds its node it is also submitted there, reviewed and weighed as any contribution is. Registering a key again retires the earlier registration, which stays on record.",
       body: {
         type: "object",
         required: ["public_key", "hosting", "signature"],

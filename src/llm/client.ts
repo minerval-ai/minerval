@@ -61,7 +61,8 @@ import {
 import { holdsMirror, publicGraphAsOf as readPublicGraphAsOf } from "../services/mirrored-node-service.js";
 import { currentReadClearance } from "../db/client.js";
 import { enforcementLastKnown } from "../db/clearance.js";
-import { toldOfAddressRule, underAddressRule } from "./address-rule.js";
+import { toldOfAddressRule, toldOfHostList, underAddressRule } from "./address-rule.js";
+import { hostListNote, HOST_LIST_NOTE_HEADING } from "./host-list-note.js";
 import { fetchRuleNote, FETCH_RULE_NOTE_HEADING } from "./fetch-rule-note.js";
 import { RelayUnavailableError, stampErrorProvider } from "./errors.js";
 export { RelayUnavailableError };
@@ -137,9 +138,14 @@ async function withRunBrief(
   // A run that reads material that is not public and has a tool that takes
   // an address is told which addresses its tools take (fetch-rule-note.ts).
   // It is added before the label note, which then stands ahead of it.
-  const addressed = (await toldOfAddressRule(tools))
+  const given = (await toldOfAddressRule(tools))
     ? withLabelNote(messages, fetchRuleNote(), FETCH_RULE_NOTE_HEADING)
     : messages;
+  // A run held to the list of hosts, with a tool that takes an address, is
+  // told the list and why (host-list-note.ts), beside the rule above.
+  const addressed = (await toldOfHostList(tools))
+    ? withLabelNote(given, hostListNote(), HOST_LIST_NOTE_HEADING)
+    : given;
   return withLeadingNote(await withRunLabel(addressed), brief.join("\n\n"));
 }
 

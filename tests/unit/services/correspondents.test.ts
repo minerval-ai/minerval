@@ -20,6 +20,7 @@ import {
   computeNotCovered,
   correspondentAtom,
   cursorAt,
+  renderUpdateHtml,
   renderUpdateText,
   validateUpdateItems,
   type CorrespondentUpdateRow,
@@ -138,14 +139,58 @@ describe("the feed", () => {
   });
   it("is valid Atom with escaped text", () => {
     const xml = correspondentAtom(
-      { id: A, title: "X digest", audience: "people following X", updated_at: new Date() },
+      { id: A, title: "X digest", name: null, audience: "people following X", updated_at: new Date() },
       [update],
-      { apiBase: "https://api.example", mandate }
+      { apiBase: "https://api.example", webBase: "https://web.example", mandate }
     );
     expect(xml).toContain('<feed xmlns="http://www.w3.org/2005/Atom">');
     expect(xml).toContain("<title>A &lt;move&gt; &amp; more</title>");
     expect(xml).toContain(`<link rel="self" href="https://api.example/correspondents/${A}/feed"/>`);
     expect(xml).toContain("<updated>2026-11-05T12:00:00.000Z</updated>");
+  });
+  it("names the correspondent as its author, as Atom requires, by its short name where it has one", () => {
+    const base = { id: A, title: "X digest", audience: "people following X", updated_at: new Date() };
+    const opts = { apiBase: "https://api.example", webBase: "https://web.example", mandate };
+    expect(correspondentAtom({ ...base, name: null }, [update], opts)).toContain(
+      `<author><name>X digest</name><uri>https://web.example/correspondents/${A}</uri></author>`
+    );
+    expect(correspondentAtom({ ...base, name: "X weekly" }, [update], opts)).toContain("<author><name>X weekly</name>");
+  });
+  it("links each entry to the output's page on the site, not the API", () => {
+    const xml = correspondentAtom(
+      { id: A, title: "X digest", name: null, audience: "people following X", updated_at: new Date() },
+      [update],
+      { apiBase: "https://api.example", webBase: "https://web.example", mandate }
+    );
+    expect(xml).toContain(`<link href="https://web.example/correspondents/${A}/updates/${update.id}"/>`);
+    expect(xml).not.toContain(`https://api.example/correspondents/${A}/updates/`);
+  });
+  it("sends the body as HTML, with a summary where the update has one", () => {
+    const xml = correspondentAtom(
+      { id: A, title: "X digest", name: null, audience: "people following X", updated_at: new Date() },
+      [{ ...update, summary: "In short: doubtful.", body: "## What moved\n\n**X** is now doubtful." }],
+      { apiBase: "https://api.example", webBase: "https://web.example", mandate }
+    );
+    expect(xml).toContain('<content type="html">');
+    expect(xml).toContain("&lt;h2&gt;What moved&lt;/h2&gt;");
+    expect(xml).toContain("&lt;strong&gt;X&lt;/strong&gt;");
+    expect(xml).toContain('<summary type="text">In short: doubtful.</summary>');
+  });
+  it("lets no markup an agent wrote reach the reader", () => {
+    const html = renderUpdateHtml(
+      {
+        ...update,
+        body: 'Hi <script>alert(1)</script> [bad](javascript:alert(1)) [ok](https://e.example) ![p](data:x) <img src=x onerror=y>',
+      },
+      mandate
+    );
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain('href="data:');
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain('<a href="https://e.example">ok</a>');
+    expect(html).toContain("<li>Subclaims of X.</li>");
   });
 });
 

@@ -1612,6 +1612,21 @@ describe("every route that writes, driven against a private target", () => {
       expect(taken.statusCode, taken.body).toBe(201);
       return () => post(both, `/requests/${request.id}/take-up/decline`, { reason: "moot" });
     },
+    "POST /requests/:request_id/sent": async () => {
+      const { fileRequest } = await import("../../src/services/request-service.js");
+      const request = await runAtLabel(A, "a test", () =>
+        fileRequest({
+          ask: `Ask the first partner's archivist for the count (${randomUUID()}).`,
+          why: "The node turns on it.",
+          satisfiedBy: "The count, with its date.",
+          claimIds: [claimAt[A]!],
+          addressedTo: "The first partner's archivist",
+          addressee: { identifier: "domain:archive.example.org" },
+          filer: { kind: "admin", agent: "claim_steward" },
+        })
+      );
+      return () => post(both, `/requests/${request.id}/sent`, { channel: "email" });
+    },
     "POST /mandates/:id/raise": async () => {
       const { grantId } = await mandateAt(A, onlyA);
       const backed = await post(both, `/mandates/${grantId}/contribute`, { owls: 2 });
@@ -1678,6 +1693,21 @@ describe("every route that writes, driven against a private target", () => {
       const followed = await as(both, { method: "PUT", url: `/correspondents/${id}/follow`, payload: {} });
       expect(followed.statusCode, followed.body).toBe(200);
       return () => as(both, { method: "DELETE", url: `/correspondents/${id}/follow` });
+    },
+    // No correspondent on a members-only deployment can take Common Notes as
+    // its outlet, so a note here is written by hand: holding it back is the
+    // one decision that sends nothing outside.
+    "POST /common-notes/:id/decision": async () => {
+      const correspondentId = await correspondentAt(A);
+      const [n] = await rawQuery<{ id: string }>(
+        `INSERT INTO common_notes (correspondent_id, grant_id, post_id, post_url, passage, claim_id, stance, judgment, note, sources, sensitivity_label)
+         SELECT c.id, c.grant_id, 'post-1', 'https://writer.example/p/1', 'A passage of the post, long enough.',
+                (SELECT id FROM claims LIMIT 1), 'affirms', '{"kind":"claim","status":"contradicted"}'::jsonb,
+                'A note on the passage.', '[]'::jsonb, c.sensitivity_label
+           FROM correspondents c WHERE c.id = $1 RETURNING id`,
+        [correspondentId]
+      );
+      return () => post(both, `/common-notes/${n!.id}/decision`, { decision: "decline", reason: "Not a correction." });
     },
     "PUT /correspondent-updates/:id/save": async () => {
       const id = await correspondentUpdateAt(A);
@@ -1747,6 +1777,16 @@ describe("every route that writes, driven against a private target", () => {
         [`request-labels-${randomUUID()}`, A]
       );
       return () => as(both, { method: "PATCH", url: `/reports/${r!.id}`, payload: { status: "triaged" } });
+    },
+    "PATCH /operate/reports/:id": async () => {
+      // Triaged by a holder of the permission to operate (docs/operating.md).
+      await grant({ permission: "operate", account_id: both.id });
+      const [r] = await rawQuery<{ id: string }>(
+        `INSERT INTO agent_reports (dedupe_key, title, body, agent, severity, kind, sensitivity_label)
+         VALUES ($1, 'A report at a, kept here', 'details', 'claim_steward', 'degraded', 'tool_gap', $2) RETURNING id`,
+        [`request-labels-operate-${randomUUID()}`, A]
+      );
+      return () => as(both, { method: "PATCH", url: `/operate/reports/${r!.id}`, payload: { status: "triaged" } });
     },
     "PATCH /findings/:id": async () => {
       const [f] = await rawQuery<{ id: string }>(
@@ -1901,6 +1941,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /appeals",
     "POST /requests/:request_id/contribute",
     "POST /requests/:request_id/take-up",
+    "POST /requests/:request_id/sent",
     "POST /mandates/:id/raise",
     "POST /reports",
     "POST /releases/:release_id/pages/:page_id/commission",
@@ -1922,6 +1963,7 @@ describe("every route that writes, driven against a private target", () => {
   ];
   const MUST_SUCCEED = [
     ...ADDS_ROWS,
+    "POST /common-notes/:id/decision",
     "DELETE /orders/:id",
     "POST /budget-jobs/:id/topup",
     "POST /grants/:id/topup",
@@ -1931,6 +1973,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /assistant/conversations/:id/messages",
     "POST /pages",
     "PATCH /reports/:id",
+    "PATCH /operate/reports/:id",
     "PATCH /findings/:id",
     "PATCH /connections/:connection_id",
     "POST /connections/:connection_id/look",

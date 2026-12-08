@@ -194,7 +194,7 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
   ],
   "src/services/supporter-grants.ts": [
     [
-      "Removing a grant is written on the owner's connection. The route has checked the operator key.",
+      "Removing a grant is written on the owner's connection. The route has checked the operator key, or the permission to operate.",
       "The grant's own row, marked removed. Nothing read from a labelled table.",
     ],
   ],
@@ -466,6 +466,10 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
     ],
   ],
   "src/workers/correspondent-triggers.ts": [
+    [
+      "Readers' votes are copied onto every posted note, whatever its label.",
+      "Three counts from Common Notes onto the row of the note they are about, matched by Common Notes' id for it. Nothing is read from one note into another, and only the public graph posts notes.",
+    ],
     [
       "The change scan checks every correspondent, whatever its label, and wakes each at its own.",
       "One wake for each correspondent, written inside runAtLabel at its label, naming a change that was looked for at that label. A change it does not read is not found and not named.",

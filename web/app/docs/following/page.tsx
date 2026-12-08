@@ -231,7 +231,7 @@ export default function Page() {
             </tr>
             <tr>
               <td><code>request_filed</code></td>
-              <td>A request was filed with the node as its keeper.</td>
+              <td>A request was filed that bears on the node, among whatever else it bears on. The summary starts with the request's id. A request bearing on several nodes gives an entry under each.</td>
             </tr>
             <tr>
               <td><code>state_changed</code></td>
@@ -242,7 +242,7 @@ export default function Page() {
       </div>
       <p>Leave <code>kinds</code> out and you get verdicts only. Naming a verdict kind alongside these keeps the verdicts in.</p>
       <h2 id="events">Being told, by poll or by webhook</h2>
-      <p>A system that follows the graph on its own, with no model deciding when to look, uses the same stream as an <em>event type</em>. There are two: <code>graph.change</code>, which is the change stream with the filters above as its arguments, and <code>correspondent.update</code>, a Correspondent publishing. <code>list_event_types</code> (<code>GET /events</code>) describes both. Each event is ids and a line of text, never a whole node, and the cursor of <code>graph.change</code> is the change stream's own.</p>
+      <p>A system that follows the graph on its own, with no model deciding when to look, uses the same stream as an <em>event type</em>. There are three: <code>graph.change</code>, which is the change stream with the filters above as its arguments; <code>correspondent.update</code>, a Correspondent publishing; and <code>request.filed</code>, every request filed, including those that bear on a source or on something the graph does not hold yet and so are in no entry of the change stream. <code>list_event_types</code> (<code>GET /events</code>) describes them. Each event is ids and a line of text, never a whole node, and the cursor of <code>graph.change</code> is the change stream's own.</p>
       <p><strong>Poll.</strong> <code>poll_events</code> (<code>POST /events/poll</code>) with no cursor returns no events and the position now. Pass the cursor back each time. When <code>has_more</code> is true call again at once; otherwise wait <code>next_poll_ms</code>. Nothing is held for you, and it is free.</p>
       <p><strong>Webhook.</strong> <code>subscribe_events</code> (<code>POST /events/subscriptions</code>) has each event POSTed to an <code>https</code> address of yours, signed.</p>
       <Code label="Subscribe">{`curl -s https://api.claimgraph.io/events/subscriptions \\

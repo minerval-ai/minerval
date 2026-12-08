@@ -1,5 +1,5 @@
 {
-  "id": "e839aba8-737f-4402-83c3-d168b017fa1e",
+  "id": "474de391-596b-4e61-9b7e-579c38c0b7ad",
   "prevId": "609e5615-1427-4af6-a712-464240df8e5c",
   "version": "7",
   "dialect": "postgresql",
@@ -11157,6 +11157,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "review_run_id": {
+          "name": "review_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "submitted_at": {
           "name": "submitted_at",
           "type": "timestamp with time zone",
@@ -11240,12 +11246,6 @@
         },
         "about_published_page_id": {
           "name": "about_published_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "addressed_to_face_id": {
-          "name": "addressed_to_face_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -11487,19 +11487,6 @@
           "tableTo": "published_pages",
           "columnsFrom": [
             "about_published_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "contributions_addressed_to_face_id_label_faces_id_fk": {
-          "name": "contributions_addressed_to_face_id_label_faces_id_fk",
-          "tableFrom": "contributions",
-          "tableTo": "label_faces",
-          "columnsFrom": [
-            "addressed_to_face_id"
           ],
           "columnsTo": [
             "id"

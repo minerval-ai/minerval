@@ -80,7 +80,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   const q = (params.q ?? "").trim();
   const accountId = params.account?.trim() || null;
   const helpRequestId = params.request?.trim() || undefined;
-  const queueStatus = params.queue === "closed" ? "closed" : "open";
+  const queueStatus = params.queue === "closed" ? "closed" : params.queue === "handed" ? "handed" : "open";
 
   return (
     <WorkPage wide>
@@ -166,7 +166,7 @@ async function Found({ externalId, q }: { externalId: string; q: string }) {
 
 // ---- the queue ----
 
-async function Queue({ externalId, status }: { externalId: string; status: "open" | "closed" }) {
+async function Queue({ externalId, status }: { externalId: string; status: "open" | "handed" | "closed" }) {
   let requests: HelpRequest[];
   try {
     requests = await listSupportQueue(externalId, status);
@@ -176,19 +176,22 @@ async function Queue({ externalId, status }: { externalId: string; status: "open
   return (
     <Section
       title="Requests for help"
-      aside={status === "open" ? "oldest first" : "most recently closed first"}
+      aside={status === "closed" ? "most recently closed first" : "oldest first"}
       actions={
         <Seg
           current={status}
           options={[
             { key: "open", label: "Open", href: "/support/desk" },
+            { key: "handed", label: "Handed to a person", href: "/support/desk?queue=handed" },
             { key: "closed", label: "Closed", href: "/support/desk?queue=closed" },
           ]}
         />
       }
     >
       {requests.length === 0 ? (
-        <Empty>{status === "open" ? "Nobody is waiting." : "No request has been closed."}</Empty>
+        <Empty>
+          {status === "open" ? "Nobody is waiting." : status === "handed" ? "Nothing is waiting for a person." : "No request has been closed."}
+        </Empty>
       ) : (
         <Table label="Requests for help">
           <thead>
@@ -215,6 +218,14 @@ async function Queue({ externalId, status }: { externalId: string; status: "open
                       {" "}
                       <Pill tone="info" title="The person let a supporter read the conversation while the request is open">
                         shared
+                      </Pill>
+                    </>
+                  )}
+                  {r.handed_over_at && (
+                    <>
+                      {" "}
+                      <Pill tone="warn" title={r.handover_note ?? undefined}>
+                        for a person
                       </Pill>
                     </>
                   )}

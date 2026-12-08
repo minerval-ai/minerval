@@ -313,7 +313,7 @@ code decides who should hold which.
 | permission | held | lets its holder | never lets anyone |
 |---|---|---|---|
 | `direct` | | open a mandate and shape it with its Grantmaker, approve its plan, ask a mandate's Correspondent for an update, add sources, among them sets of files they upload, state the organization's own view on a node, release a node's page to readers who do not read its label, end a standing release, hold a page that has not been released ([releasing-a-page.md](releasing-a-page.md)), send the pages a release outside has released to the public graph and write the words a node is proposed there in ([published-pages.md](published-pages.md)), adopt a public request, and, unless the deployment names another permission for it (`PUBLIC_ACTS_BY`), act on the public graph in the organization's name ([outward-acts.md](outward-acts.md)) | edit an assessment or a run's log |
-| `consent` | for one party | act at a gate on what rests on that party's material: consent, approve, remove a passage from, hold or delay each part of a page or other item going to readers who do not read its label, and set the gate for that party's material ([the-gate.md](the-gate.md)), consent to the words a node is proposed to the public graph in, and, for the organization's own material, send an agent's report as redacted to Minerval's maintainers ([outward-acts.md](outward-acts.md)) | edit what the agents wrote, or consent for another party |
+| `consent` | for one party | act at a gate on what rests on that party's material: consent, approve, remove a passage from or put one back into, hold or delay each part of a page or other item going to readers who do not read its label, and set the gate for that party's material ([the-gate.md](the-gate.md)), consent to the words a node is proposed to the public graph in, and, for the organization's own material, send an agent's report as redacted to Minerval's maintainers ([outward-acts.md](outward-acts.md)) | edit what the agents wrote, or consent for another party |
 | `fund` | | put owls behind work: fund a drafted mandate, add to a mandate or a funded job, back a mandate, order or fund work on a node or a request | decide what the work concludes |
 | `read` | at one label | read what the agents wrote at that label and at the labels it reads | change anything the agents wrote |
 | `read_sources` | at one label | open the sources themselves at that label | change a source |
@@ -792,7 +792,7 @@ says so where an administrator's list leaves rows out.
 | `/gates` | every member | Boundaries, each one gate and its redaction policy (docs/the-gate.md): one row for each the person can see, with how much waits there toward a label the reader reads, in counts (`GET /gate/backlog`) |
 | `/gates/:id` | every member, as far as their labels reach; controls for `administer` and for `consent` | One boundary, in tabs of what the person may see. Waiting: how much waits, by kind, for how long and on whom. Rules: for a person with a say over the gate, its settings by kind of thing, scope and party (`PUT /gates/:gate_id/settings`). Policy: the boundary's redaction policy in full, for a reader of either side, with every version in a rail beside it, each with when and by whom it was saved (`GET /redaction-policies?boundary_id=…&all=true`; `?version=N` opens one, as `?policy=<id>` still does); an administrator who reads the label the pages are written at saves the next version (`PUT /redaction-policies`), with a refusal shown beside the form. Settings: what flows to the gate, whether its backlog is shown and, outside, whether what is released is sent (`GET /gates`, `PUT /gates/:gate_id`) |
 | `/redaction-policies`, `/redaction-policies/:id` | every member | Redirects: the first to `/gates`, the second to its boundary's Policy tab (`/gates/:id?tab=policy`, with `&version=N` for a version no longer in force) |
-| `/gate` | `consent` | Review: what waits on the person at a gate (`GET /gate/queue`): each waiting part as it would be released, with what is always shown of its item and what the Redactor proposes; for a holder who reads at the item's label, the Redactor's removals struck through in front of their marks and its notes, and for one who does not, the marks alone, except in a part that rests only on the material of an outside party they consent for; the boundary each item crosses and the policy it was redacted under, as the queue gives them; consent, approve, hold, delay, lift, or remove a passage under one of that policy's categories, for many items at once (`POST /gate/decisions`) |
+| `/gate` | `consent` | Review: what waits on the person at a gate (`GET /gate/queue`): each waiting part as it would be released, with what is always shown of its item and what the Redactor proposes; for a holder who reads at the item's label, the Redactor's removals struck through in front of their marks and its notes, each with "Put back" where the person consents for every party the part rests on and none has consented to it, and for one who does not, the marks alone, except in a part that rests only on the material of an outside party they consent for; the boundary each item crosses and the policy it was redacted under, as the queue gives them; consent, approve, hold, delay, lift, remove a passage under one of that policy's categories or put a removed one back, for many items at once (`POST /gate/decisions`) |
 | `/outbound` | every member; controls for `direct` and `consent` | The Outbox. Its Pages tab: docs/published-pages.md, "Inside the deployment": what a send shows outside, each package with its sends and the public graph's answers, sending, taking a package as a file, and the words a node that exists only here is proposed in. Its Reports tab: the agents' reports, with sending one on to Minerval's maintainers |
 | `/file-sets`, `/file-sets/:id` | `direct` or `administer` | docs/file-sets.md: the sets at labels the reader reads, adding one by upload (`direct`) or from a directory (`administer`), uploading with each file's progress and hash, a set's files and the commands run against it, switching it off |
 
@@ -1249,6 +1249,40 @@ A node's page says when a pass on it is under way, to every reader:
 while an order for it waits, anyone's), and the page shows "Being
 assessed" in place of the button until the verdict lands.
 
+## Following work as it goes
+
+A person who sets work going can watch it happen. `GET /contributions/:id`
+and `GET /orders/:id` take `progress=true` (MCP's `get_contribution_status`
+takes `progress: true`; `get_order` the same) and add a `progress` object
+(`src/services/work-progress.ts`):
+
+- **For a contribution**: its `stage` (`waiting_for_review`, `reviewing`,
+  or the review status once decided); `review`, the Contribution
+  Reviewer's latest run on it (`contributions.review_run_id`, written when
+  each attempt's run opens); `node`, the card of the node it is about or
+  became; and `assessment`, the pass its charge paid for (the order whose
+  `contribution_id` is the contribution's) with the Steward's run for it.
+- **For an order**: `node`, the card of its node, and `assessment`, the
+  same pass.
+
+A run is given as `RunActivity`: its times, its outcome, and its latest
+model turns, each with what the agent said and the tools it called with
+what each call was about (a search's query, a page's address). It is read
+under the run log's own rule (`getRunActivity`,
+`src/services/run-view-service.ts`): a run the reader may not read comes
+back `withheld`, with its times and nothing of what it did. A model turn
+holds the model's own words and calls, never a source's text.
+
+The Assistant's card for an action that ran shows this live
+(`web/app/ask/WorkProgress.tsx`): it reads the record again every few
+seconds while a run is open and less often while the work waits on a
+queue or a person, and stops once nothing more will change. A
+contribution's card goes through being sent, the review (what the
+Reviewer is doing, then its decision with its reasoning folded under
+it), the node's card as soon as there is a node (a link to its page,
+re-read until the verdict shows on it), and the Steward's pass. The
+result as the tool returned it stays in the card, folded.
+
 ## Deep decomposition — a mandate on one claim
 
 `POST /claims/:id/decompose` `{budget_owls}` (5 owls or more) funds a
@@ -1402,8 +1436,15 @@ the graph means to be read, under a heading that says the document does
 not bind it (`src/llm/prompts/assistant.ts`). Its tools are the account's
 MCP tool list, whole, built in process for the user at the trust of an API
 key (`src/llm/tools/assistant-tools.ts`), plus `load_skill` over the caller
-skills, `note_progress`, and `delegate`, which hands one self-contained
-task to a fresh copy of itself (one level deep, same tools, same bill).
+skills and the files they bundle, `note_progress`, `delegate`, which hands
+one self-contained task to a fresh copy of itself (one level deep, same
+tools, same bill), and `web_search` and `read_page` for the open web. An
+outside agent over MCP brings its own search and page reader, so the MCP
+server offers neither; the Assistant has no other. They act on nothing in
+the graph and run without asking. A deployment that has not cleared the
+web for the conversation's label withholds them, as it does from any run
+there, and where the conversation reads private material `read_page` is
+held to the rule on addresses (docs/architecture.md, "The addresses a tool takes").
 
 **The bill.** The Assistant has no cap, no reply ceiling and no count of
 messages. Each model turn is charged to the user's balance as it finishes
@@ -1421,7 +1462,9 @@ the user's name (`HELD_TOOLS`) does not run when the Assistant calls it.
 The call is saved (`assistant_held_actions`) and shown to the user as a
 card; `POST /assistant/conversations/:id/held/:action_id` with
 `decision: "run"` performs the same call as the user, and `"decline"`
-records the refusal. The Assistant is told the outcome in its next reply.
+records the refusal. The Assistant is told the outcome in its next reply,
+including a press made while a reply was still being written: its context
+lists what was decided since the previous reply began.
 The user may allow kinds of action (`propose`, `submit`, `assess`, `fund`,
 `cancel`, and in a private deployment `send_outside`, which covers every
 act on the public graph in the organization's name: docs/outward-acts.md)
@@ -1538,6 +1581,18 @@ user keeps. Only a page at the public label can be shared (`src/labels.ts`).
 `/ask` with the question written and, from a node, the node named to the
 Assistant. The box sends nothing: the question is sent from the Ask page,
 where the bill and the balance are in view.
+
+**The home page.** The box at the top of `/` asks the Assistant rather than
+searching the claims: the graph covers a few areas, and a question outside
+them is better answered by an Assistant that says the graph holds nothing on
+it than by a list of unrelated claims. It opens `/ask?q=…&send=1`, and the
+question is sent as the page opens, for a guest and a signed-in person alike.
+It waits in the composer instead where something is left to choose or
+missing: a label to start at, a balance of 0, an organization the person may
+not spend for. A signed-out visitor where guests are not offered is asked to
+sign in, and the question is sent on their return. The conversation's
+address replaces `/ask?…`, so going back does not send it twice. Searching
+the claims stays one link away, under the box.
 
 **Model.** Claude Fable 5.2 by default (`ASSISTANT_MODEL`), with Claude
 Opus 5.5 as the cheaper choice per conversation (`ASSISTANT_STANDARD_MODEL`).
@@ -1786,7 +1841,7 @@ act ([support.md](support.md)); `help_requests` and their messages and
 `checkout_sessions` are rows keyed to the account it deletes, and the
 `support_acts` about the account are kept with the account detached, since
 the public record of support counts them. No deletion job exists yet; this is the scope one would
-have to cover (#356), so the promise stays keepable as tables are added.
+have to cover (#1309), so the promise stays keepable as tables are added.
 
 - **Nothing to delete, by construction.** Page text and chat from the
   browser extension, and text sent to the MCP's on-demand analysis tools,

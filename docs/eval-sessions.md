@@ -51,9 +51,12 @@ source its report is filed as are all at that label. The Assistant holds the
 tool for the person's press, under "fund".
 
 An agent commissions one from its own budget with `commission` kind
-`eval_session`, where the deployment runs them: a Grantmaker for its
-mandate, a Steward for its node. The report goes to the node's inbox or
-the mandate's, and is filed as a source on the node the Steward serves.
+`eval_session`, where the deployment runs them. Every agent that holds the
+shared `commission` tool is offered the kind (the Steward, Curator,
+Auditor, Consistency checker and Correspondent), and it is accepted from a
+run that serves a node or is funded by a mandate, since the report has to
+go somewhere: the node's inbox or the mandate's. It is filed as a source
+on the node. The Grantmaker's own `commission` does not offer the kind.
 The commission tool offers the kind only where the deployment runs
 sessions, and says it is for evaluating Minerval, research on anything else
 being the Researcher's.
@@ -74,9 +77,11 @@ The session is a row on the ledger, kind `eval_session`, group
    budget the commission paid, mints a token for the session, registers it
    with the gateway, and has the launcher start the container. The run's
    first step records the brief, the commit, the budget and the hour rate.
-2. The container is given three things in its environment: the gateway's
-   address, the session's id and its token. It holds no production
-   credential. The runner (`eval-session/runner.mjs`) asks the gateway for
+2. The container is given four things in its environment: the gateway's
+   address, the session's id, its token, and whether it is held to the
+   list of hosts (below, "Its network"). It holds no production
+   credential. Held to the list, the runner (`eval-session/runner.mjs`)
+   first checks that it can reach nothing without the gateway. Then it asks the gateway for
    the session (brief, commit, budget, the claims, where its graph tools are),
    fetches the checkout through the gateway (which uses the worker's GitHub
    credential), starts its own Postgres, and runs Claude Code on the brief
@@ -132,6 +137,57 @@ that never reports closes `budget` or `failed`, with its spend settled.
 - **The transcript**: the session's Claude Code JSONL files, gzipped, kept
   on the row. The run log has every model call; the shell commands and
   edits are only in the transcript.
+
+## Its network
+
+Held to the list (`EVAL_SESSION_EGRESS=allowlist`, the default), a
+session's container reaches nothing outside but the gateway. Its HTTPS
+goes through the gateway as a proxy (`HTTPS_PROXY`, set for npm, pip, git,
+curl, Claude Code and Node). The gateway answers `CONNECT` with the
+session's token, and opens a tunnel only to port 443 of a host on
+`EVAL_SESSION_ALLOWED_HOSTS` (the npm and Python registries unless more
+are listed) that resolves to public addresses. Anything else is refused
+with the reason. The session is told the list and why in its brief, and
+the tunnels it asked for, opened and refused, are on its run's last step.
+The list is read again at each tunnel, so a host an administrator adds is
+open at once.
+
+What holds the container to the gateway is its network, and two checks
+make sure it is so before the session is given anything:
+
+- **The launcher's**, before a container starts. Docker: the session's
+  network (`EVAL_SESSION_DOCKER_NETWORK`) must be set and made with
+  `--internal`. ECS: the task must have no public address
+  (`EVAL_SESSION_ECS_PUBLIC_IP=false`). A session that fails it closes
+  `failed`, with the reason and how to set the network up, and nothing is
+  started.
+- **The container's**, before it asks for anything. The runner tries to
+  open connections to public addresses and to a registry without the
+  gateway, and reports what it reached (`POST /session/egress-probe`).
+  Until it reports that it reached nothing, the gateway refuses it the
+  brief, the checkout, the graph and model calls. A container that reached
+  something is stopped and the session closes `failed`, having been told
+  nothing.
+
+Setting the network up:
+
+- **Docker.** `docker network create --internal minerval_eval`; run the
+  worker on that network as well as one with a route out, and set
+  `EVAL_SESSION_DOCKER_NETWORK=minerval_eval` and `EVAL_GATEWAY_URL` to the
+  worker's name on it (`http://worker-eval:8790`). The worker must run in a
+  container for this: a container on an internal network cannot reach the
+  host.
+- **AWS.** The eval session stack does it: by default
+  (`-c evalSessionEgress=allowlist`) it places sessions in the isolated
+  subnets with no public address, and their security group reaches the
+  gateway's port and the VPC endpoints their image and logs come through
+  (the Lean checker stack's), and no CIDR.
+
+`EVAL_SESSION_EGRESS=open` runs sessions as before the list existed: the
+container's network is whatever the launcher gives it, and the stack's
+`-c evalSessionEgress=open` gives it public subnets, a public address and
+HTTPS to anywhere. [egress.md](egress.md) says what the list does not
+close.
 
 ## The gateway
 
@@ -190,9 +246,11 @@ makes no difference to what it can read.
    and give it a GitHub credential that can push to `EVAL_SESSION_REPO`
    (the GitHub App's, or `GITHUB_TOKEN`).
 3. Docker (`EVAL_SESSION_LAUNCHER=docker`): the worker needs the Docker CLI
-   and socket; `EVAL_GATEWAY_URL` is where a container reaches the worker
-   (`http://host.docker.internal:8790` when the worker runs on the host),
-   and `EVAL_SESSION_DOCKER_NETWORK` the network the containers join.
+   and socket; `EVAL_GATEWAY_URL` is where a container reaches the worker,
+   and `EVAL_SESSION_DOCKER_NETWORK` the network the containers join. Held
+   to the list, that network is an internal one the worker also joins
+   ("Its network"); open, `http://host.docker.internal:8790` reaches a
+   worker on the host.
 4. AWS (`EVAL_SESSION_LAUNCHER=ecs`): `cdk deploy -c evalSessions=true -c
    evalSessionsEnabled=true -c evalPublicApiBaseUrl=https://...` deploys the worker
    with a private name for the gateway and the session's task definition,
@@ -202,15 +260,13 @@ docs/settings.md lists every `eval_sessions.*` setting.
 
 ## What is not built
 
-- **Egress to the registries only.** The session's network reaches the
-  gateway, the API and HTTPS anywhere. Security groups cannot name hosts,
-  so the "package registries only" of the design is not enforced; the
-  container holds no credential worth taking, but what it reads from the
-  graph could leave it. An egress proxy with a host allowlist would close
-  that.
 - **Data beyond the code.** A session starts from the committed `corpus/`
   clusters; nothing hands it a snapshot of the private graph, though it can
   read the graph through MCP.
-- **A cost series.** cost_sheet has no `eval_session` series yet, so
-  agents price sessions from the costing skill's guidance alone.
+- **A cost series.** cost_sheet does not name `eval_session` among its
+  kinds of work. A line for it appears once a session has finished in the
+  last 30 days; until then agents price sessions from the costing skill's
+  guidance alone.
 - **A page in the web app.** Sessions are followed over the API and MCP.
+
+These are designed in #1318.

@@ -125,3 +125,4 @@ details.w-review-part-n > .w-code { margin-top: 8px; max-height: 280px; overflow
   .w-review-bar details.w-menu > .w-pop, .w-review-bar details.w-menu.w-review-end > .w-pop { left: 12px; right: 12px; width: auto; }
   .w-review-ctx { max-height: none; }
 }
+.w-review-part-b .w-review-putback { padding: 0 6px; font-size: 11px; vertical-align: baseline; }

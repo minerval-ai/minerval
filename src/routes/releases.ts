@@ -641,19 +641,21 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
       party_id?: string;
       reason?: string;
       until?: string;
-      items: Array<{ item_id?: string; page_id?: string; part?: number | null; decision?: keyof typeof GATE_ACTS; party_id?: string; reason?: string; until?: string; passage?: string; occurrence?: number; category?: string }>;
+      items: Array<{ item_id?: string; page_id?: string; part?: number | null; decision?: keyof typeof GATE_ACTS; party_id?: string; reason?: string; until?: string; passage?: string; occurrence?: number; category?: string; removal_id?: string }>;
     };
   }>("/gate/decisions", {
     schema: {
       tags: ["gate"],
-      summary: "Act at a gate on many items at once: consent, approve as the Redactor left it, remove a passage, hold, delay, or lift (people who consent for a party)",
+      summary: "Act at a gate on many items at once: consent, approve as the Redactor left it, remove a passage or take a removal back, hold, delay, or lift (people who consent for a party)",
       description:
         "Each item names an item (`item_id`, from the queue) and a part number, or the item alone for the item itself. `decision` is one of: " +
         Object.entries(GATE_ACTS).map(([k, v]) => `\`${k}\` (${v})`).join(" ") +
         " Give it once for the whole call or on each item. `hold` takes a `reason` from the fixed list; `delay` takes `until`, a date and time; " +
         "`remove` takes `passage` exactly as it appears in the part and a `category` of the policy the item was redacted under (its " +
         "`policy.categories` in GET /gate/queue; any other category is refused, with the policy's own), and can be done until the item " +
-        "itself has been released. An act is made for every party of yours the item rests on, or for `party_id` alone. No act changes a word. " +
+        "itself has been released. `restore` takes `removal_id`, a removal's id from the part's `removals` in GET /gate/queue, and puts " +
+        "that passage back as written. It needs you to read what was removed and to consent for every party the part rests on, and it is " +
+        "refused once any party has consented to the part or the item itself has been released. An act is made for every party of yours the item rests on, or for `party_id` alone. No act changes a word. " +
         "A consent is not taken back. Sending the same decision again changes nothing and is counted under `unchanged`; an item that cannot " +
         "be acted on as asked is listed under `refused` with the reason, and the others are decided.",
       body: {
@@ -681,6 +683,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
                 passage: { type: "string" },
                 occurrence: { type: "integer", minimum: 1 },
                 category: { type: "string" },
+                removal_id: UUID,
               },
             },
           },

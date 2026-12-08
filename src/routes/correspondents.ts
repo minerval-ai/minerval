@@ -432,9 +432,10 @@ export async function correspondentRoutes(app: FastifyInstance): Promise<void> {
       if (!c) return reply.code(404).send(errorBody("NOT_FOUND", "Correspondent not found"));
       const { updates } = await listCorrespondentUpdates(c.id, { limit: 50 });
       const apiBase = `${request.protocol}://${request.hostname}`;
+      const webBase = loadConfig().publicWebBaseUrl.replace(/\/$/, "");
       return reply
         .header("content-type", "application/atom+xml; charset=utf-8")
-        .send(correspondentAtom(c, updates, { apiBase, mandate: await mandateFor(c.grant_id) }));
+        .send(correspondentAtom(c, updates, { apiBase, webBase, mandate: await mandateFor(c.grant_id) }));
     },
   });
 

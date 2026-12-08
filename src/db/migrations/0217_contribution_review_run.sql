@@ -1,0 +1,1 @@
+ALTER TABLE "contributions" ADD COLUMN "review_run_id" uuid;

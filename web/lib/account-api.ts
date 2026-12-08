@@ -1,8 +1,9 @@
 import "server-only";
 import { WEB_VERSION, WEB_VERSION_HEADER } from "./version";
 import type { LabelLayers } from "./label-layers";
+import type { OrderProgress } from "./types";
 import type {
-  AttemptSummary, BountyStatus, OpenPrizeClaim, PrizeClaimStatus,
+  AttemptSummary, BountyStatus, OpenPrizeClaim, PrizeClaimStatus, RequestFacets, RequestItem,
 } from "./types";
 import { viewerExternalId } from "./viewer";
 
@@ -524,6 +525,17 @@ export async function listAssessmentOrders(
     actingUser: externalId, ...(await actingAs(as)),
   });
   return r.orders;
+}
+
+/** One of the account's orders with its progress: the node's card and what the Steward's run is doing. */
+export async function getAssessmentOrderProgress(
+  externalId: string,
+  orderId: string,
+  as: ActAs = "switch"
+): Promise<{ order: AssessmentOrderView; progress?: OrderProgress }> {
+  return accountFetch(`/orders/${pathSegment(orderId)}?progress=true`, {
+    actingUser: externalId, ...(await actingAs(as)),
+  });
 }
 
 /** Cancel a pending order (free — pending orders are uncharged). */
@@ -1280,6 +1292,9 @@ export interface MandateAssessedNode {
   importance: number | null;
   assessed_at: string | null;
   passes: number;
+  /** The node's judgment in force now, which a later pass, paid for by anyone, may have written. */
+  current_verdict?: string | null;
+  current_assessed_at?: string | null;
 }
 export interface MandateRequestWork {
   request_id: string;
@@ -1509,6 +1524,32 @@ export async function takeUpRequest(
     method: "POST",
     actingUser: externalId, ...(await actingAs(as)),
   });
+}
+
+// Say on a request's record that you sent it to the party it is asked of, who is not on Minerval.
+export async function sayRequestSent(
+  externalId: string,
+  requestId: string,
+  channel: string
+): Promise<{ already: boolean; in_words: string }> {
+  return accountFetch(`/requests/${pathSegment(requestId)}/sent`, {
+    method: "POST",
+    body: { channel },
+    actingUser: externalId,
+  });
+}
+
+// The requests index as the signed-in reader sees it: the same as anyone's,
+// plus what is asked of them (asked=me, facets.asked.mine).
+export async function fetchRequestsPageAs(
+  externalId: string,
+  query: URLSearchParams
+): Promise<{ requests: RequestItem[]; total: number; facets: RequestFacets | null }> {
+  const res = await accountFetch<{ requests: RequestItem[]; total?: number; facets?: RequestFacets }>(
+    `/requests?${query.toString()}`,
+    { actingUser: externalId }
+  );
+  return { requests: res.requests, total: res.total ?? res.requests.length, facets: res.facets ?? null };
 }
 
 // --- prize claims (docs/mathematics.md §8.4, §8.7) ---------------------------

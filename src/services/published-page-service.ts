@@ -205,7 +205,7 @@ export async function registerPublisher(input: {
       hosting: input.hosting,
       in_words:
         `This account is on record as the publisher for key ${keyId.slice(0, 16)}, of ${deploymentName ? `its deployment ${deploymentName}, which` : "a deployment that"} runs on ${HOSTING_WORDS[input.hosting as Hosting]}. ` +
-        `The registration is public. A page published under this key is submitted by this account, and is reviewed and weighed as any contribution is.`,
+        `The registration is public. A page published under this key is public on this account's record as its graph's own, beside the public graph and not part of it. Where the public graph holds the page's node, it is also submitted there as a source and reviewed and weighed as any contribution is.`,
     };
   });
 }

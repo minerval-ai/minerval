@@ -1,4 +1,5 @@
 import { supportRoutes } from "../routes/support.js";
+import { operationsRoutes } from "../routes/operations.js";
 import crypto from "crypto";
 import Fastify from "fastify";
 import formbody from "@fastify/formbody";
@@ -53,6 +54,7 @@ import { sqlRoutes } from "../routes/sql.js";
 import { referenceToolRoutes } from "../routes/reference-tools.js";
 import { leanRoutes } from "../routes/lean.js";
 import { correspondentRoutes, correspondentUpdateRoutes } from "../routes/correspondents.js";
+import { commonNotesRoutes } from "../routes/common-notes.js";
 import { consistencyRoutes } from "../routes/consistency.js";
 import { grantRoutes } from "../routes/grants.js";
 import { grantConversationRoutes } from "../routes/grant-conversations.js";
@@ -167,6 +169,10 @@ export async function buildApp() {
   await app.register(referenceToolRoutes);
   await app.register(correspondentRoutes, { prefix: "/correspondents" });
   await app.register(correspondentUpdateRoutes, { prefix: "/correspondent-updates" });
+  // Notes for Common Notes (docs/common-notes.md). Mounted everywhere, as
+  // every public route is; a members-only deployment never has one, since
+  // no correspondent there can take Common Notes as its outlet.
+  await app.register(commonNotesRoutes, { prefix: "/common-notes" });
   // The Consistency Checker's record (#330): sweeps, flags, precision.
   await app.register(consistencyRoutes, { prefix: "/consistency" });
   await app.register(grantRoutes, { prefix: "/grants" });
@@ -203,6 +209,7 @@ export async function buildApp() {
   await app.register(statedViewRoutes);
   // Support for the people who use the graph (docs/support.md), in both modes.
   await app.register(supportRoutes);
+  await app.register(operationsRoutes);
   await app.register(mcpRoutes, { prefix: "/mcp" });
   // Permissions, parties and labels exist only where a deployment is
   // members-only (src/permissions.ts). The public graph mounts none of

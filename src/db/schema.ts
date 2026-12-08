@@ -338,7 +338,7 @@ export const permissionGrants = pgTable(
   (table) => [
     check(
       "ck_permission_grants_permission",
-      sql`${table.permission} IN ('direct', 'consent', 'fund', 'read', 'read_sources', 'administer', 'clear_providers', 'support')`
+      sql`${table.permission} IN ('direct', 'consent', 'fund', 'read', 'read_sources', 'administer', 'clear_providers', 'support', 'operate')`
     ),
     check(
       "ck_permission_grants_subject",
@@ -4050,7 +4050,10 @@ export const owlLedger = pgTable(
 // balance: a correction's refund, a released job's escrow, a purchase
 // credited. ledger_entry_id is the entry a correction wrote and
 // corrects_entry_id the entry it corrects, which is what holds the
-// refunds-only rule: a correction is never free-standing.
+// refunds-only rule: a correction is never free-standing. made_through is
+// how a supporter's act was made: at the desk ('page'), or by an agent
+// holding the supporter's credential ('api_key', 'mcp_client', 'assistant');
+// null for the operator key's.
 // ---------------------------------------------------------------------------
 export const supportActs = pgTable(
   "support_acts",
@@ -4061,6 +4064,7 @@ export const supportActs = pgTable(
       .references((): AnyPgColumn => contributors.id, { onDelete: "cascade" }),
     actorId: uuid("actor_id").references((): AnyPgColumn => contributors.id),
     via: text("via").notNull().default("supporter"),
+    madeThrough: text("made_through"),
     act: text("act").notNull(),
     reason: text("reason").notNull(),
     owlsMicroUsd: bigint("owls_micro_usd", { mode: "number" }).notNull().default(0),
@@ -4077,6 +4081,11 @@ export const supportActs = pgTable(
   (table) => [
     check("ck_support_acts_via", sql`${table.via} IN ('supporter', 'operator')`),
     check("ck_support_acts_actor", sql`(${table.actorId} IS NOT NULL) = (${table.via} = 'supporter')`),
+    check("ck_support_acts_made_through", sql`(${table.madeThrough} IS NOT NULL) = (${table.via} = 'supporter')`),
+    check(
+      "ck_support_acts_made_through_kind",
+      sql`${table.madeThrough} IS NULL OR ${table.madeThrough} IN ('page', 'api_key', 'mcp_client', 'assistant')`
+    ),
     check("ck_support_acts_reason", sql`length(btrim(${table.reason})) > 0`),
     check("ck_support_acts_owls", sql`${table.owlsMicroUsd} >= 0`),
     index("idx_support_acts_account").on(table.accountId, table.createdAt),
@@ -4118,6 +4127,10 @@ export const checkoutSessions = pgTable(
 // item quotes of what they wrote (an Assistant or granting conversation);
 // without it, and once the request is closed, a supporter sees the item's
 // facts and none of its words.
+//
+// handed_over_at marks a request passed to a person on the support team
+// (by an agent working the queue, or by a supporter), with the note saying
+// why; a reply from support at the desk clears it.
 // ---------------------------------------------------------------------------
 export const helpRequests = pgTable(
   "help_requests",
@@ -4135,8 +4148,12 @@ export const helpRequests = pgTable(
       .defaultNow(),
     closedAt: timestamp("closed_at", { withTimezone: true }),
     closedBy: uuid("closed_by").references((): AnyPgColumn => contributors.id),
+    handedOverAt: timestamp("handed_over_at", { withTimezone: true }),
+    handedOverBy: uuid("handed_over_by").references((): AnyPgColumn => contributors.id),
+    handoverNote: text("handover_note"),
   },
   (table) => [
+    check("ck_help_requests_handover", sql`(${table.handedOverAt} IS NULL) = (${table.handoverNote} IS NULL)`),
     check("ck_help_requests_status", sql`${table.status} IN ('open', 'closed')`),
     check("ck_help_requests_closed", sql`(${table.status} = 'closed') = (${table.closedAt} IS NOT NULL)`),
     check("ck_help_requests_subject", sql`(${table.subjectKind} IS NULL) = (${table.subjectId} IS NULL)`),
@@ -4154,12 +4171,20 @@ export const helpRequestMessages = pgTable(
       .references(() => helpRequests.id, { onDelete: "cascade" }),
     authorId: uuid("author_id").references((): AnyPgColumn => contributors.id, { onDelete: "set null" }),
     fromSupport: boolean("from_support").notNull().default(false),
+    /** How it was written: in a page, or by an agent through a credential (support_acts.made_through). */
+    madeThrough: text("made_through").notNull().default("page"),
     body: text("body").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("idx_help_request_messages_request").on(table.helpRequestId, table.createdAt)]
+  (table) => [
+    index("idx_help_request_messages_request").on(table.helpRequestId, table.createdAt),
+    check(
+      "ck_help_request_messages_made_through",
+      sql`${table.madeThrough} IN ('page', 'api_key', 'mcp_client', 'assistant')`
+    ),
+  ]
 );
 
 // ---------------------------------------------------------------------------
@@ -5243,6 +5268,10 @@ export const lookoutFeeds = pgTable(
     lookoutId: uuid("lookout_id")
       .notNull()
       .references(() => lookouts.id, { onDelete: "cascade" }),
+    // What the feed is: 'rss' (an RSS, Atom or RDF document at url) or
+    // 'common_notes' (the post list of Common Notes, read through its
+    // notewriter API; docs/common-notes.md). url is then the API's address.
+    kind: text("kind").notNull().default("rss"),
     // The feed document itself (resolved from whatever URL was given).
     url: text("url").notNull(),
     siteUrl: text("site_url"),
@@ -5294,6 +5323,7 @@ export const lookoutFeeds = pgTable(
       "ck_lookout_feeds_wake",
       sql`${table.wake} IN ('batch', 'each', 'heartbeat', 'paused', 'auto_ingest')`
     ),
+    check("ck_lookout_feeds_kind", sql`${table.kind} IN ('rss', 'common_notes')`),
   ]
 );
 
@@ -5416,6 +5446,10 @@ export const correspondents = pgTable(
     minWakeHours: integer("min_wake_hours").notNull().default(24),
     // Per-correspondent model override; null = config.correspondentModel.
     model: text("model"),
+    // Somewhere outside the graph it also writes for, beside its updates:
+    // null, or 'common_notes', where it proposes notes on posts
+    // (common_notes, below; docs/common-notes.md).
+    outlet: text("outlet"),
     // Where its reading of the change stream stands (a changes cursor,
     // services/graph-change-service.ts). Changes after it are new to it.
     changesCursor: text("changes_cursor"),
@@ -5453,6 +5487,7 @@ export const correspondents = pgTable(
     ),
     check("ck_correspondents_heartbeat", sql`${table.heartbeatHours} >= 0`),
     check("ck_correspondents_min_wake", sql`${table.minWakeHours} >= 0`),
+    check("ck_correspondents_outlet", sql`${table.outlet} IS NULL OR ${table.outlet} IN ('common_notes')`),
   ]
 );
 
@@ -5589,6 +5624,80 @@ export const correspondentRuns = pgTable(
   },
   (table) => [index("idx_correspondent_runs").on(table.correspondentId, table.createdAt)]
 );
+
+// A note a Correspondent proposed for Common Notes (docs/common-notes.md):
+// a passage of a post the graph has read, what the graph holds of the claim
+// the passage states, and the note that reports it. A note is held until the
+// mandate's manager lets it through or holds it; letting it through reserves
+// the post at Common Notes, posts the note and finishes the reservation.
+// Readers' votes come back onto the row. A posted note cannot be changed or
+// withdrawn at Common Notes, so `judgment` keeps what the graph held when it
+// was proposed, and a note whose claim has since moved is shown as stale.
+export const commonNotes = pgTable(
+  "common_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    correspondentId: uuid("correspondent_id")
+      .notNull()
+      .references(() => correspondents.id, { onDelete: "cascade" }),
+    // The mandate that paid for the run that proposed it.
+    grantId: uuid("grant_id")
+      .notNull()
+      .references(() => grants.id, { onDelete: "cascade" }),
+    // The post at Common Notes: its id there, address and title.
+    postId: text("post_id").notNull(),
+    postUrl: text("post_url").notNull(),
+    postTitle: text("post_title"),
+    // The exact words of the post the note is about (at least 20 characters).
+    passage: text("passage").notNull(),
+    // The node the passage states, and the instance that records it.
+    claimId: uuid("claim_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    instanceId: uuid("instance_id").references(() => claimInstances.id, { onDelete: "set null" }),
+    // How the passage stands toward the node: the instance's stance, or
+    // "related" where the note cites a node the passage implies or bears on.
+    stance: text("stance").notNull(),
+    // What the graph held of the node when the note was proposed: status,
+    // credence, estimate, assessed_at.
+    judgment: jsonb("judgment").notNull(),
+    // The note (at most 1,000 characters) and its sources, the node's page
+    // among them: [{url, quote?, explanation?}].
+    note: text("note").notNull(),
+    sources: jsonb("sources").notNull(),
+    // held | posted | not_posted (Common Notes refused it, `outcome` says
+    // why) | declined (the manager held it back, `decision_note` says why)
+    status: text("status").notNull().default("held"),
+    decidedBy: uuid("decided_by").references(() => contributors.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionNote: text("decision_note"),
+    // What Common Notes answered: its note id once posted, or its reason.
+    externalNoteId: text("external_note_id"),
+    outcome: text("outcome"),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    // Readers' votes, as last read.
+    helpful: integer("helpful").notNull().default(0),
+    somewhatHelpful: integer("somewhat_helpful").notNull().default(0),
+    notHelpful: integer("not_helpful").notNull().default(0),
+    votesReadAt: timestamp("votes_read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // The correspondent's label (src/labels.ts).
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    index("idx_common_notes_correspondent").on(table.correspondentId, table.createdAt),
+    index("idx_common_notes_held").on(table.createdAt).where(sql`status = 'held'`),
+    uniqueIndex("uq_common_notes_external").on(table.externalNoteId),
+    check(
+      "ck_common_notes_status",
+      sql`${table.status} IN ('held', 'posted', 'not_posted', 'declined')`
+    ),
+  ]
+);
+
+export type CommonNote = typeof commonNotes.$inferSelect;
 
 // An account following a correspondent (#1281). Kept at the correspondent's
 // label: whoever follows reads it there, and the row says no more than that.
@@ -6136,6 +6245,10 @@ export const contributions = pgTable(
     // What reviewing it cost, metered across every attempt. NULL until a
     // review has run.
     reviewCostMicroUsd: bigint("review_cost_micro_usd", { mode: "number" }),
+    // The Contribution Reviewer's run on it: the latest attempt's, written
+    // when that run opens, so its progress can be followed live
+    // (services/work-progress.ts). No FK, like llm_usage.run_id.
+    reviewRunId: uuid("review_run_id"),
     submittedAt: timestamp("submitted_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -8425,6 +8538,19 @@ export const requests = pgTable(
     askedOfFaceId: uuid("asked_of_face_id").references((): AnyPgColumn => labelFaces.id),
     askedAs: text("asked_as"),
     askedBudgetMicroUsd: bigint("asked_budget_micro_usd", { mode: "number" }),
+    // Who a request is asked of, where it is asked of one party
+    // (request-service.ts, "Who a request is asked of"). addressed_to holds
+    // the party's name in words, always; these say which party it is where
+    // that can be said. An account or an organization on this graph (both
+    // are contributors rows), a party this deployment deals with, or, for a
+    // party that is not here, a stable outside identifier: orcid:, ror:,
+    // domain: or doi: (the authors of that work). An address by domain is
+    // read as the organization that verified the domain, once one has, so
+    // the party is linked when it arrives. Who a request is asked of is not
+    // a state: the request's state says how far its work has got.
+    addresseeAccountId: uuid("addressee_account_id").references((): AnyPgColumn => contributors.id, { onDelete: "set null" }),
+    addresseePartyId: uuid("addressee_party_id").references((): AnyPgColumn => parties.id, { onDelete: "set null" }),
+    addresseeIdentifier: text("addressee_identifier"),
     // The label of the run or request that filed it (src/labels.ts). The
     // ledger rows for its work are opened at it.
     sensitivityLabel: sensitivityLabelColumn(),
@@ -8443,7 +8569,16 @@ export const requests = pgTable(
     check("ck_requests_budget", sql`${table.budgetMicroUsd} IS NULL OR ${table.budgetMicroUsd} > 0`),
     check(
       "ck_requests_state",
-      sql`${table.state} IN ('open', 'addressed', 'in_progress', 'met', 'declined', 'withdrawn', 'moot')`
+      sql`${table.state} IN ('open', 'in_progress', 'met', 'declined', 'withdrawn', 'moot')`
+    ),
+    check(
+      "ck_requests_addressee_identifier",
+      sql`${table.addresseeIdentifier} IS NULL OR ${table.addresseeIdentifier} ~ '^(orcid|ror|domain|doi):[^[:space:]]+$'`
+    ),
+    // An address says which party it is only beside the party's name.
+    check(
+      "ck_requests_addressee_named",
+      sql`${table.addressedTo} IS NOT NULL OR (${table.addresseeAccountId} IS NULL AND ${table.addresseePartyId} IS NULL AND ${table.addresseeIdentifier} IS NULL)`
     ),
   ]
 );
@@ -8513,6 +8648,10 @@ export const requestWork = pgTable(
     // (withdrawn_at). What else followed is read from the record: a page
     // the account published on a node the request bears on.
     takenUp: boolean("taken_up").notNull().default(false),
+    // An account's own statement that it sent a request to the party it is
+    // asked of, where that party is not on this graph and so is told of it
+    // by nobody else, and by what means: fixed words, as a take-up is.
+    sentChannel: text("sent_channel"),
     declineReason: text("decline_reason"),
     outcomeAt: timestamp("outcome_at", { withTimezone: true }),
     // The label of the run that recorded the work (src/labels.ts).
@@ -8526,6 +8665,14 @@ export const requestWork = pgTable(
       "ck_request_work_outcome",
       sql`${table.outcome} IS NULL OR ${table.outcome} IN ('met', 'partly_met', 'negative', 'cannot_be_met', 'declined', 'revise')`
     ),
+    check(
+      "ck_request_work_sent_channel",
+      sql`${table.sentChannel} IS NULL OR (${table.sentChannel} IN ('email', 'issue_tracker', 'contact_form', 'in_person', 'other') AND NOT ${table.takenUp})`
+    ),
+    // One statement per account, request and label (a row at one label must not be stopped by one it may not read).
+    uniqueIndex("uq_request_work_sent")
+      .on(table.requestId, table.contributorId, table.sensitivityLabel)
+      .where(sql`sent_channel IS NOT NULL`),
   ]
 );
 
@@ -10217,7 +10364,7 @@ export const redactionPolicies = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// A shown page leaves the deployment and is read on the public graph
+// A shown page leaves the deployment and is published beside the public graph
 // (docs/published-pages.md).
 //
 // Two sides, in one codebase, and a deployment uses one of them.

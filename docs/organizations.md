@@ -1057,7 +1057,7 @@ Each phase is one pull request or a few, and leaves things working.
    stops its sign-in tokens. Keys a member made to act as the organization
    are the member's and stay.
 
-Each phase also does what CLAUDE.md asks of a new route: its MCP side in
+Each phase also does what a new route needs: its MCP side in
 `src/mcp/route-tools.ts`, its label in `src/server/request-labels.ts`, a
 classification in `src/llm/tools/assistant-tools.ts` for any tool that
 writes, the page table in `plugin/skills/using-minerval/SKILL.md` for new

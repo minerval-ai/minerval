@@ -22,13 +22,14 @@ import { Construct } from "constructs";
  *   room for a checkout, a Postgres and a build. Its task role holds no
  *   permission and it is given no secret: what it is told is the gateway's
  *   address, its session's id and its session's token.
- * - The network: the session's group reaches the gateway's port, the API's
- *   load balancer and the package registries over HTTPS. Security groups
- *   cannot name hosts, so "the registries only" is not enforced here: HTTPS
- *   is open. The container holds no credential worth taking, but what it
- *   reads from the graph could leave it; an egress proxy with a host
- *   allowlist is the way to close that (docs/eval-sessions.md, "What is not
- *   built").
+ * - The network (docs/eval-sessions.md, "Its network"). With
+ *   `-c evalSessionEgress=allowlist`, the default, a session's task is
+ *   placed in the isolated subnets with no public address, and its group
+ *   reaches the gateway's port and the VPC endpoints its image and logs
+ *   come through, and nothing else: the gateway is its only way out, and
+ *   the gateway tunnels only to the hosts on EVAL_SESSION_ALLOWED_HOSTS.
+ *   With `-c evalSessionEgress=open` it is placed as before the list
+ *   existed: public subnets, a public address and HTTPS to anywhere.
  *
  * Off unless the deploy says otherwise: `cdk deploy -c evalSessions=true`.
  */
@@ -45,6 +46,14 @@ export interface EvalSessionStackProps extends cdk.StackProps {
   enabled?: string;
   /** The API's public address: a session's report is filed as a source at an address under it. */
   publicApiBaseUrl?: string;
+  /** "allowlist" (the default): sessions reach only the gateway; "open": HTTPS anywhere. */
+  egress?: string;
+  /**
+   * The VPC endpoints a task in the isolated subnets pulls its image and
+   * writes its logs through (the Lean checker stack's). Needed for
+   * "allowlist".
+   */
+  endpoints?: { securityGroup: ec2.ISecurityGroup; s3PrefixListId: string };
 }
 
 /** The port the gateway listens on (EVAL_GATEWAY_PORT's default). */
@@ -65,10 +74,21 @@ export class EvalSessionStack extends cdk.Stack {
       defaultCloudMapNamespace: { name: "minerval-eval.internal", vpc: props.vpc },
     });
 
+    const egress = props.egress === "open" ? "open" : "allowlist";
+    if (egress === "allowlist" && !props.endpoints) {
+      throw new Error(
+        "Eval sessions held to a list of hosts (evalSessionEgress=allowlist) run in the isolated subnets and " +
+          "need the VPC endpoints for their image and logs: pass `endpoints`, or deploy with -c evalSessionEgress=open."
+      );
+    }
+
     // ---- the sessions ----
     this.sessionSg = new ec2.SecurityGroup(this, "SessionSg", {
       vpc: props.vpc,
-      description: "Eval session tasks: the gateway, the API and HTTPS out",
+      description:
+        egress === "allowlist"
+          ? "Eval session tasks: the gateway and the VPC endpoints only"
+          : "Eval session tasks: the gateway, the API and HTTPS out",
       allowAllOutbound: false,
     });
     this.gatewaySg = new ec2.SecurityGroup(this, "GatewaySg", {
@@ -78,8 +98,15 @@ export class EvalSessionStack extends cdk.Stack {
     });
     this.gatewaySg.addIngressRule(this.sessionSg, ec2.Port.tcp(EVAL_GATEWAY_PORT), "sessions call the gateway");
     this.sessionSg.addEgressRule(this.gatewaySg, ec2.Port.tcp(EVAL_GATEWAY_PORT), "the model gateway");
-    this.sessionSg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), "package registries and the API (HTTPS)");
-    this.sessionSg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.udp(53), "DNS");
+    if (egress === "allowlist") {
+      // No rule to any CIDR: the gateway is the only way out, and
+      // infra/test asserts the absence.
+      this.sessionSg.addEgressRule(props.endpoints!.securityGroup, ec2.Port.tcp(443), "ECR and Logs endpoints");
+      this.sessionSg.addEgressRule(ec2.Peer.prefixList(props.endpoints!.s3PrefixListId), ec2.Port.tcp(443), "S3 gateway endpoint (image layers)");
+    } else {
+      this.sessionSg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), "package registries and the API (HTTPS)");
+      this.sessionSg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.udp(53), "DNS");
+    }
 
     const sessionTask = new ecs.FargateTaskDefinition(this, "SessionTaskDef", {
       cpu: 2048,
@@ -121,7 +148,9 @@ export class EvalSessionStack extends cdk.Stack {
       })
     );
 
-    const publicSubnets = props.vpc.selectSubnets({ subnetType: ec2.SubnetType.PUBLIC }).subnetIds;
+    const sessionSubnets = props.vpc.selectSubnets({
+      subnetType: egress === "allowlist" ? ec2.SubnetType.PRIVATE_ISOLATED : ec2.SubnetType.PUBLIC,
+    }).subnetIds;
     workerTask.addContainer("worker", {
       image: ecs.ContainerImage.fromAsset("..", {
         platform: cdk.aws_ecr_assets.Platform.LINUX_AMD64,
@@ -141,10 +170,13 @@ export class EvalSessionStack extends cdk.Stack {
         EVAL_GATEWAY_URL: `http://eval-gateway.minerval-eval.internal:${EVAL_GATEWAY_PORT}`,
         EVAL_SESSION_ECS_CLUSTER: this.cluster.clusterName,
         EVAL_SESSION_ECS_TASK_DEFINITION: sessionTask.taskDefinitionArn,
-        EVAL_SESSION_ECS_SUBNETS: publicSubnets.join(","),
+        EVAL_SESSION_ECS_SUBNETS: sessionSubnets.join(","),
         EVAL_SESSION_ECS_SECURITY_GROUPS: this.sessionSg.securityGroupId,
-        // The VPC has no NAT: a session reaches the registries through the internet gateway.
-        EVAL_SESSION_ECS_PUBLIC_IP: "true",
+        // Held to the list, a session has no public address and its only
+        // way out is the gateway. Open, the VPC has no NAT, so a session
+        // reaches the registries through the internet gateway.
+        EVAL_SESSION_ECS_PUBLIC_IP: egress === "allowlist" ? "false" : "true",
+        EVAL_SESSION_EGRESS: egress,
         PUBLIC_API_BASE_URL: props.publicApiBaseUrl ?? "",
         GITHUB_APP_ID: "4911585",
         GITHUB_APP_INSTALLATION_ID: "160924398",

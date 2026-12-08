@@ -129,7 +129,7 @@ with the part's text when it is released (`received_parts.public_refs`), and
 the claim page links each to its node. A node held only inside that the
 public graph later admits gets its public id after the page that cites it
 was fingerprinted, so it is not named this way; that would take a statement
-the publisher signs when it builds the package, which is not built.
+the publisher signs when it builds the package, which is not built (#1326).
 
 **What is always shown** is not a part. It is the page's first leaf, shown
 whenever the page is released and never without it: the verdict with its
@@ -352,8 +352,8 @@ so that the answer cannot itself give anything away:
 - The reasoning shown does not show why the verdict was reached.
 
 Audit checks the page as the Redactor left it. A person at the gate may
-then remove more, or lift a hold the Redactor placed, and nothing checks
-that again. Where one did, the answer is shown with fixed words after it,
+then remove more, put back a passage that was removed, or lift a hold the
+Redactor placed, and nothing checks that again. Where one did, the answer is shown with fixed words after it,
 for example "The check was made before a person at the gate removed 2
 passages and lifted the Redactor's hold on the whole item, which it did not
 check." (`auditAnswerWords`). The acts themselves are on the destination
@@ -562,6 +562,8 @@ there can use their own agent or a script. The Assistant holds each act for
 its user, under the kind "Act at a gate".
 
 ## Not built here
+
+The first two are designed in #1326, the third in #1325.
 
 - What the web pages for this ([accounts.md](accounts.md), "The web app")
   could not be given: what the next piece of work on a page is expected to

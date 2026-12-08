@@ -703,6 +703,11 @@ claim page's form (`/claims/:id/prize/claim`) is where one is filed.
 - `minerval://constitution` — the constitution, verbatim.
 - `minerval://skills/{name}` — the caller skills (below), listed with their
   descriptions.
+- `minerval://skills/{name}/{file}` — a file a skill bundles beside its
+  SKILL.md, by its path in the skill's folder: the role prompts and
+  administrators' skills in `administrator-skills`
+  (`roles/curator.md`, `skills/search.md`, `CATALOG.md`) and
+  `minerval-constitution/constitution.md`.
 
 ## Principles for callers (#620)
 
@@ -736,8 +741,9 @@ than governance, from the **caller skills** in `plugin/skills/`:
 They reach callers three ways, from one set of files:
 
 - **As Agent Skills**, in the Claude Code / Cowork plugin.
-- **As resources** (`minerval://skills/{name}`, `minerval://constitution`),
-  for clients that load resources but not skills.
+- **As resources** (`minerval://skills/{name}`, each bundled file at
+  `minerval://skills/{name}/{file}`, and `minerval://constitution`), for
+  clients that load resources but not skills.
 - **In the initialize instructions** (`MCP_INSTRUCTIONS` in
   `src/mcp/caller-skills.ts`), the shortest form of the principles, which
   every client is shown, with pointers to the resources.
@@ -751,8 +757,14 @@ instructions and to the head of each skill it serves as a resource
 
 The Assistant (#646, docs/accounts.md) is a caller too. Its tools are this
 server's, built in process for its user at the trust of an API key
-(`src/llm/tools/assistant-tools.ts`), so it can do nothing a user's own
-agent over MCP could not, and it loads these same files with `load_skill`.
+(`src/llm/tools/assistant-tools.ts`), so it can do nothing to the graph
+that a user's own agent over MCP could not, and it loads these same files
+with `load_skill` (a bundled file by its path, as `file`). Beside them it
+has `web_search` and `read_page`, which an outside agent brings for itself
+and this server does not offer; they act on nothing in the graph, are
+withheld at a label the deployment has not cleared the web for, and are
+held to the rule on addresses where the conversation reads private
+material.
 A route added to `ROUTE_TOOLS` reaches it with no further change, except
 that a tool which is not a read must be classified there as held for the
 user or as running without asking, with the reason;

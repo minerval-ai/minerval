@@ -53,6 +53,8 @@ import { createPangramTools } from "../tools/pangram-tools.js";
 import { executeSkillTool, getActiveSkillToolDefinitions, isSkillTool } from "../tools/skill-tools.js";
 import { listSkills } from "../prompts/skills.js";
 import { getCorrespondentSystemPromptBlocks } from "../prompts/correspondent.js";
+import { createCommonNotesTools } from "../tools/common-notes-tools.js";
+import { commonNotesUnavailable } from "../../services/common-notes-service.js";
 import { graphChangeDefinition, runGraphChanges, type GraphChange } from "../../services/graph-change-service.js";
 import {
   computeNotCovered,
@@ -177,6 +179,11 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
   const elicitTools = elicitConfigured(config) ? await getElicitToolDefinitions(config) : [];
   const pangramTools = createPangramTools({ config });
   const skillTools = getActiveSkillToolDefinitions(listSkills(), "correspondent");
+  // Its outlet, where it writes for one: Common Notes' tools and standing,
+  // only while Common Notes is configured (docs/common-notes.md).
+  const commonNotes =
+    c.outlet === "common_notes" && !commonNotesUnavailable(config) ? createCommonNotesTools({ correspondentId: c.id }) : null;
+  const outletBriefing = commonNotes ? await commonNotes.briefing() : "";
 
   const events = await pendingCorrespondentEvents(c.id, 50);
   const window = await correspondentWindow(c);
@@ -222,6 +229,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
     ...figureTools.definitions,
     ...elicitTools,
     ...pangramTools.definitions,
+    ...(commonNotes?.definitions ?? []),
     ...getSpendToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
@@ -384,6 +392,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
       : "") +
     `.\n- At most one update a run, so your readers get one considered update for each time you run rather than a ` +
     `stream of partial ones; a run that resumes after waiting is the same run.\n\n` +
+    (outletBriefing ? `${outletBriefing}\n` : "") +
     `### What woke you\n\n${events.length === 0 ? "(your heartbeat)" : events.map(renderEvent).join("\n")}\n\n` +
     `### Your window: material changes in scope since your last update\n\n` +
     (last
@@ -543,6 +552,10 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
               not_covered: u.not_covered,
             })),
           });
+        }
+        if (commonNotes) {
+          const out = await commonNotes.execute(name, toolInput);
+          if (out !== null) return out;
         }
         if (name === "update_workspace") {
           const chars = await updateCorrespondentWorkspace(c.id, String(toolInput.content ?? ""));

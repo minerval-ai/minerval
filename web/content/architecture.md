@@ -418,10 +418,12 @@ question never carries an assessment status, judged or not, so on those rows
 wait for things the public graph does not have: evidence held at a private
 label, and a judgment held from the public copy. They are added as words in
 `on`, and on a row are listed like `evidence_not_shown`.
-A request put to a party and refused is not derivable: a request records
-whom it is addressed to (`addressed_to`), but its `declined` state and
-outcome are the keeper's or the Researcher's refusal of the request itself,
-and nothing records that the party declined or did not answer.
+A request put to a party and refused is derivable only where the party is
+on Minerval: the account or organization it is asked of may decline it on
+its record ("Who a request is asked of", below). A request's `declined`
+state and outcome are the keeper's or the Researcher's refusal of the
+request itself, and nothing records that a party outside Minerval declined
+or did not answer.
 
 ### Node kinds: quantities and questions
 
@@ -514,6 +516,54 @@ expected to cost in its task message, after every turn and in each
 submission's result, and the Grantmaker sees the same in the
 `get_research_run` results. A review that costs
 more than estimated can carry a run somewhat past its budget.
+
+### Who a request is asked of
+
+Most requests are open to anyone. One may be asked of a particular party,
+named in words (`addressed_to`, never a kind of party: that is `who_could`).
+Who it is asked of is not a state; an addressed request is `open` until
+someone takes it up. A name that says nobody in particular ("open to
+anyone", "unaddressed") is read as no party (`addressedParty`,
+`src/services/request-service.ts`).
+
+Beside the name, the request may say which party it is
+(`src/services/request-addressee.ts`):
+
+- `addressee_account_id`: an account or organization on Minerval. The
+  name defaults to its display name.
+- `addressee_party_id`: a party a private deployment deals with
+  (`parties`).
+- `addressee_identifier`: an identifier for a party that is not on
+  Minerval: `orcid:`, `ror:`, `domain:` or `doi:` (a work's authors), kept
+  in one canonical form (an ORCID's check digit is checked). It needs a
+  name.
+
+A request addressed by a domain reaches the organization that verifies that
+domain later ([organizations.md](organizations.md), "A verified domain"),
+read when the request is read, not copied onto it: the domain counts while
+the organization shows it, as published pages count it. A request addressed
+by a published mandate (`asked_of_face_id`) keeps its own address and
+record (`addressed_to_mandate`).
+
+A request's read carries `address`: its name and kind (account,
+organization, party, outside), whether it is on Minerval, the identifier,
+whether it was linked by domain, and `in_words`. The account it is asked of
+finds it with `GET /requests?asked=me` (signed in; itself and the
+organizations it is a live member of), counted in `facets.asked.mine`, and
+in a private deployment's inbox. It may decline it on the record without
+taking it up first (`POST /requests/:id/take-up/decline`); an
+organization's admin declines in the organization's name.
+
+A party outside Minerval learns of a request only if someone tells them.
+Until an account says it did (`POST /requests/:id/sent`, with how: by
+email, on their issue tracker, through their contact form, in person, or
+other), the record says nobody has, so they may not know of it. The
+statement is a `request_work` row with `sent_channel` set, fixed words,
+one per account, request and label; it is not work on the request and is
+not listed with the work.
+
+Revising `addressed_to` replaces the whole address with what the revision
+says; an addressee given alone says which party the present name is.
 
 ### Formal statements and machine-checked arguments
 
@@ -1307,6 +1357,10 @@ gap, ranks by frequency and severity, and records a reading through
 maintainers and that closes or annotates the issue. The triage note is
 stored whole up to `TRIAGE_NOTE_MAX_LENGTH` (4,000 characters); a longer
 one is refused with an error naming the limit, never cut (#439).
+A report that is never filed (raised from a private run, at a label other
+than public, sent private by a connected deployment, or where no tracker is
+set) is read and triaged on `/operate` by whoever holds the permission to
+operate, which says for each where it went and why (docs/operating.md).
 
 The administrators (Steward, Curator, Grantmaker, Contribution Reviewer,
 Dispute Arbitrator, Audit Agent) also carry a **`note_finding`** tool, the
@@ -2132,6 +2186,8 @@ follows describes a deployment that has turned it on. One that turns it on
 later starts with nothing recorded as given; its runs still use the address
 of every recorded source they can read, and what a search, a page or the
 identifier tool gives from then on.
+
+A separate setting holds where those addresses may lead: a list of hosts every hop of an agent's fetch must go to, on by default where the deployment holds material at a label other than `public` ([egress.md](egress.md)).
 
 Clearing `web_pages` for a label says that the open web may receive
 addresses from runs at that label. It does not say which addresses. An

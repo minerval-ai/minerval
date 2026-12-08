@@ -80,6 +80,15 @@ const SHARED_PROPERTIES = {
     type: "string",
     description: "Optional model id; the default is the standard tier, chosen for judgment and prose.",
   },
+  outlet: {
+    type: "string",
+    enum: ["none", "common_notes"],
+    description:
+      "Where else it writes besides its feed. 'common_notes': it reads the posts a Common Notes lookout " +
+      "feed brings in (add the feed https://commonnotes.net to the mandate's lookout) and proposes " +
+      "notes where a reader is likely to be misled by a passage and something the graph holds would help; each is held for the mandate's manager to " +
+      "post or hold back. Only on the public graph, where Common Notes is configured. Default none.",
+  },
 } as const;
 
 export function getCorrespondentManagementToolDefinitions(): Tool[] {
@@ -193,6 +202,7 @@ export async function executeCorrespondentManagementTool(
       minWakeHours: num(toolInput.min_wake_hours),
       triggers: toolInput.triggers,
       model: typeof toolInput.model === "string" ? toolInput.model : null,
+      outlet: toolInput.outlet,
       createdBy: opts.createdBy,
     });
     if (!res.ok) return JSON.stringify({ success: false, code: res.code, problem: res.message });
@@ -275,6 +285,7 @@ export async function executeCorrespondentManagementTool(
       ...(toolInput.min_wake_hours !== undefined ? { minWakeHours: Number(toolInput.min_wake_hours) } : {}),
       ...(toolInput.triggers !== undefined ? { triggers: toolInput.triggers } : {}),
       ...(toolInput.model !== undefined ? { model: String(toolInput.model) } : {}),
+      ...(toolInput.outlet !== undefined ? { outlet: toolInput.outlet } : {}),
     });
     return JSON.stringify(
       res.ok

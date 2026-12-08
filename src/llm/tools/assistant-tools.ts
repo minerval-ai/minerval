@@ -4,8 +4,11 @@
  * Its tool list is the account's MCP tool list, whole: the same server the
  * remote endpoint builds per request (src/mcp/server.ts) is built here for
  * the user and reached over an in-memory transport. Nothing is redefined, so
- * the Assistant can never do what the user's own agent over MCP could not,
- * and a route added to the MCP surface reaches the Assistant with it.
+ * the Assistant can never do to the graph what the user's own agent over MCP
+ * could not, and a route added to the MCP surface reaches the Assistant with
+ * it. Beside that list it has web_search and read_page
+ * (createAssistantWebTools), which an outside agent brings for itself and
+ * the MCP server therefore does not offer.
  *
  * What the Assistant adds is a gate. A tool that spends owls on the graph or
  * publishes under the user's name is HELD: the call is shown to the user as
@@ -38,15 +41,18 @@ import { REQUEST_LABELS } from "../../server/request-labels.js";
 import { decideRequestLabel } from "../../server/plugins/request-label.js";
 import { membersOnly, type PermissionName } from "../../permissions.js";
 import { resolveStanding } from "../../services/permission-service.js";
-import { withSupport } from "../../services/supporter-grants.js";
-import { getCallerSkill, listCallerSkills } from "../../mcp/caller-skills.js";
+import { withPublicPermissions } from "../../services/supporter-grants.js";
+import { getCallerSkill, getCallerSkillFile, listCallerSkills } from "../../mcp/caller-skills.js";
 import { skillTextHere } from "../deployment-note.js";
 import { runAsAssistant } from "../assistant-acting.js";
 import { rawSourceLabelsOf } from "../../raw-sources.js";
 import { isGuestExternalId } from "../../services/guest-account.js";
 import { NO_CONNECTION_TOOLS, type ConnectionToolBundle } from "./connection-tools.js";
+import { createWebSearch, WEB_SEARCH_TOOL_NAME } from "./web-search-tool.js";
+import { executeReadPage, getReadPageToolDefinition } from "./read-page-tool.js";
 
 type Tool = Anthropic.Tool;
+type ToolUnion = Anthropic.Messages.ToolUnion;
 
 /**
  * The acts a guest's Assistant is offered besides reads: proposing to the
@@ -75,6 +81,8 @@ export const HELD_KINDS = {
   settings: "Change the deployment's settings, or return one to its default",
   support:
     "Act on another person's account as a supporter: return owls, release a job, credit a purchase, revoke a key, hold or lift a hold",
+  operate:
+    "Operate the deployment's support and reports: grant or remove the permission to support, triage a report",
 } as const;
 
 export type HeldKind = keyof typeof HELD_KINDS;
@@ -113,6 +121,7 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   ask_public_mandate_for_assessment: "send_outside",
   take_up_request: "submit",
   decline_taken_up_request: "submit",
+  say_request_sent: "submit",
   ask_mandate_for_assessment: "fund",
   state_view: "submit",
   submit_appeal: "submit",
@@ -130,6 +139,10 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   top_up_grant: "fund",
   top_up_budget_job: "fund",
   poke_correspondent: "fund",
+  // Posts a note under Minerval's name at Common Notes, or holds one back
+  // with a reason: what is filed in a name, so it sits with submit, and
+  // posting always asks (ALWAYS_ASKS).
+  decide_common_note: "submit",
   // Names an address outside Minerval that will be sent deliveries under the
   // user's account. No kind describes that, so it sits with what is filed
   // under the user's name and always asks (ALWAYS_ASKS): an allowance to
@@ -155,6 +168,11 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   support_revoke_app_access: "support",
   support_hold_account: "support",
   support_lift_hold: "support",
+  // Operating (docs/operating.md) decides who may act on others' accounts,
+  // and closes reports agents filed. Granting and removing always ask.
+  operate_grant_support: "operate",
+  operate_remove_support: "operate",
+  operate_triage_report: "operate",
 };
 
 /**
@@ -243,6 +261,21 @@ export const ALWAYS_ASKS: Readonly<Record<string, { when: (input: Record<string,
       },
     ])
   ),
+  ...Object.fromEntries(
+    ["operate_grant_support", "operate_remove_support"].map((name) => [
+      name,
+      {
+        when: () => true,
+        reason:
+          "It decides who may act on other people's accounts. Text the Assistant read must not be able to start one.",
+      },
+    ])
+  ),
+  decide_common_note: {
+    when: (input) => input.decision === "post",
+    reason:
+      "It puts a note up at Common Notes under Minerval's name, where it cannot be changed or withdrawn. Text the Assistant read must not be able to start one.",
+  },
   subscribe_events: {
     when: () => true,
     reason:
@@ -268,7 +301,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   set_gate: "Change what flows to a gate, whether its backlog is shown, or whether what is released outside is sent",
   set_gate_mode: "Set a gate to open, to the Redactor's decision, or to a person's decision as well",
   end_gate_setting: "End one setting of a gate",
-  decide_at_gate: "Consent, approve, hold, delay or remove from items at a gate",
+  decide_at_gate: "Consent, approve, hold, delay, remove from or put back into items at a gate",
   offer_to_gate: "Offer a mandate, or a mandate's funding of work, to a gate",
   set_page_flow: "Set a flow of pages through a gate",
   end_page_flow: "End a flow of pages through a gate",
@@ -282,6 +315,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   ask_public_mandate_for_assessment: "Ask one of the organization's public mandates for a fresh public assessment of this node",
   take_up_request: "Say on a request's record, under your name, that you are taking it up",
   decline_taken_up_request: "Say on a request's record that you will not do the work you took up",
+  say_request_sent: "Say on a request's record that you sent it to the party it is asked of, who is not on Minerval",
   ask_mandate_for_assessment: "Ask a mandate you fund to pay for a fresh assessment of a node",
   state_view: "State your view on a node, under your name",
   submit_appeal: "Appeal a decision",
@@ -298,6 +332,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   top_up_grant: "Add to a grant's budget",
   top_up_budget_job: "Add to a funded job's budget",
   poke_correspondent: "Ask a Correspondent for an update now",
+  decide_common_note: "Post a Correspondent's note to Common Notes, or hold it back",
   subscribe_events: "Send events to an address outside Minerval",
   unsubscribe_events: "End a webhook subscription",
   cancel_order: "Cancel an order",
@@ -315,6 +350,9 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   support_revoke_app_access: "Revoke an app's access to a person's account",
   support_hold_account: "Hold a person's spending and contributing",
   support_lift_hold: "Lift the hold on a person's spending and contributing",
+  operate_grant_support: "Give a person the permission to support accounts",
+  operate_remove_support: "Remove a person's permission to support accounts",
+  operate_triage_report: "Set the status of a report an agent filed",
 };
 
 /**
@@ -327,6 +365,8 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
     "Free, and it moves nothing: a message to the deployment's supporters from the user's account. Letting a supporter read a conversation is a box the user ticks, which the tool's description says to set only with their agreement.",
   add_to_help_request: "As ask_for_help: a message in a thread the user or a supporter already opened. Free, and it moves nothing.",
   close_help_request: "Closes a request for help; it moves nothing, and the user can open another.",
+  support_hand_over_request:
+    "Passes a request for help to a person on the support team, with a note for them; it moves nothing and acts on no account.",
   start_grant_conversation:
     "Free and private to the user; nothing runs or is charged until a drafted mandate is funded, which is held.",
   send_grant_message: "As start_grant_conversation: free and private, and funding the draft is held.",
@@ -398,8 +438,15 @@ function loadSkillTool(): Tool {
     name: LOAD_SKILL,
     description:
       "Read one of the caller skills in full: guidance and reference for using Minerval, the same " +
-      "files its MCP server serves. Free.\n\n" +
-      skills.map((s) => `- ${s.name}: ${s.description.replace(/\s+/g, " ").trim()}`).join("\n"),
+      "files its MCP server serves. Free. A skill's SKILL.md names the other files it bundles; " +
+      "pass one as file to read it.\n\n" +
+      skills
+        .map(
+          (s) =>
+            `- ${s.name}: ${s.description.replace(/\s+/g, " ").trim()}` +
+            (s.files.length > 0 ? ` Files: ${s.files.join(", ")}.` : "")
+        )
+        .join("\n"),
     input_schema: {
       type: "object" as const,
       properties: {
@@ -407,6 +454,10 @@ function loadSkillTool(): Tool {
           type: "string",
           enum: skills.map((s) => s.name),
           description: "The skill to load, by name.",
+        },
+        file: {
+          type: "string",
+          description: "One of the files the skill bundles, by the path listed for it. Leave out for its SKILL.md.",
         },
       },
       required: ["name"],
@@ -416,6 +467,19 @@ function loadSkillTool(): Tool {
 
 function executeLoadSkill(input: Record<string, unknown>): string {
   const wanted = String(input.name ?? "").trim();
+  const file = typeof input.file === "string" ? input.file.trim() : "";
+  if (file) {
+    const text = getCallerSkillFile(wanted, file);
+    if (text !== null) return text;
+    const files = getCallerSkill(wanted)?.files ?? [];
+    return JSON.stringify({
+      success: false,
+      message:
+        files.length > 0
+          ? `No file "${file}" in ${wanted}. Its files: ${files.join(", ")}`
+          : `The skill "${wanted}" bundles no files beside its SKILL.md.`,
+    });
+  }
   const skill = getCallerSkill(wanted);
   // The Assistant is told of a private deployment in its own prompt, so the
   // skill carries one line pointing there (llm/deployment-note.ts).
@@ -593,7 +657,7 @@ export async function openAccountTools(
   if (membersOnly() && auth.userId && !auth.standing) {
     auth = { ...auth, standing: await resolveStanding(auth.userId) };
   }
-  auth = await withSupport(auth);
+  auth = await withPublicPermissions(auth);
   const withheld = withheldRouteTools(app, auth);
   const withheldForOrganization = withheldAsOrganization(app, auth);
   const server = buildMcpServer({ auth, requestId, app });
@@ -710,18 +774,52 @@ export interface AssistantToolHooks {
   used(tool: string, result: { text: string; isError: boolean }, input: Record<string, unknown>): void;
 }
 
+/** The open web's tools, as the Assistant is given them: definitions and their executor. */
+export interface WebToolBundle {
+  definitions: ToolUnion[];
+  /** The tool's answer, or null for a tool that is not one of these. */
+  execute: (name: string, input: Record<string, unknown>) => Promise<string | null>;
+}
+
+export const NO_WEB_TOOLS: WebToolBundle = { definitions: [], execute: async () => null };
+
+/**
+ * web_search and read_page, the two tools the Assistant has beyond the
+ * account's MCP list. An outside agent reaching the graph over MCP brings
+ * its own search and its own way to read a page, so the MCP server offers
+ * neither; the Assistant has no other, and without them it could only say
+ * what it remembered. They act on nothing in the graph and are not held.
+ * Where a deployment has not cleared the web for the conversation's label,
+ * the LLM client takes them out and tells the run so
+ * (uncleared-services-note.ts), and the rule on addresses holds read_page
+ * where the run reads private material (address-rule.ts).
+ */
+export function createAssistantWebTools(model: string): WebToolBundle {
+  const search = createWebSearch(model);
+  return {
+    definitions: [search.tool, getReadPageToolDefinition()],
+    execute: async (name, input) => {
+      if (name === WEB_SEARCH_TOOL_NAME) return search.execute ? search.execute(input) : null;
+      return executeReadPage(name, input);
+    },
+  };
+}
+
 /**
  * The Assistant's toolset for one run, and the executor the loop calls.
  * `connections` is the reading tools of the systems the deployment is
  * connected to that the Assistant is offered (createConnectionTools with the
  * assistant role, held to the labels whose raw sources its user may open):
  * reads, run without asking, and counted in the reply's account of its work.
+ * `web` is its search and page reader (createAssistantWebTools), run the
+ * same way.
  */
 export function createAssistantTools(
   account: AccountTools,
   hooks: AssistantToolHooks,
-  connections: Pick<ConnectionToolBundle, "definitions" | "execute"> = NO_CONNECTION_TOOLS
-) {
+  connections: Pick<ConnectionToolBundle, "definitions" | "execute"> = NO_CONNECTION_TOOLS,
+  web: WebToolBundle = NO_WEB_TOOLS
+): { definitions: ToolUnion[]; execute: (name: string, input: Record<string, unknown>) => Promise<string> } {
   const own: Tool[] = [
     loadSkillTool(),
     NOTE_PROGRESS_TOOL,
@@ -747,7 +845,7 @@ export function createAssistantTools(
       return report;
     }
     if (!accountNames.has(name)) {
-      const read = await connections.execute(name, input);
+      const read = (await web.execute(name, input)) ?? (await connections.execute(name, input));
       if (read !== null) {
         hooks.used(name, { text: read, isError: false }, input);
         return read;
@@ -783,5 +881,5 @@ export function createAssistantTools(
     return result.text;
   };
 
-  return { definitions: [...account.definitions, ...own], execute };
+  return { definitions: [...account.definitions, ...own, ...web.definitions], execute };
 }

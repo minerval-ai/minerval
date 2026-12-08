@@ -368,9 +368,13 @@ async function listEventChanges(
          FROM petitions p
         WHERE p.decided_at IS NOT NULL AND p.requester_node_id IS NOT NULL AND 'petition_decided' = ANY($6)
        UNION ALL
-       SELECT q.id, q.created_at, 'request_filed', q.keeper_claim_id, left(q.ask, 200)
-         FROM requests q
-        WHERE q.keeper_claim_id IS NOT NULL AND 'request_filed' = ANY($6)
+       -- One entry for each node a request bears on, so a reader following any
+       -- of them hears of it, keyed by the target row so each is its own
+       -- entry. A request bearing on no node is the request.filed event's
+       -- (event-types.ts).
+       SELECT t.id, q.created_at, 'request_filed', t.claim_id, left(concat('Request ', q.id, ': ', q.ask), 240)
+         FROM requests q JOIN request_targets t ON t.request_id = q.id
+        WHERE t.claim_id IS NOT NULL AND 'request_filed' = ANY($6)
        UNION ALL
        SELECT s.id, s.created_at, 'state_changed', s.claim_id,
               left(concat(s.from_state, ' -> ', s.to_state, ' by ', s.actor, ': ', s.reason,

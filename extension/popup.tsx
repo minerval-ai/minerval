@@ -171,11 +171,15 @@ function PageStatus({ settings, hook }: { settings: Settings; hook: PageHook }) 
   }
   if (!page.analyzed) {
     const recorded = page.recorded.length;
+    const notes = page.notes?.length ?? 0;
     return (
       <div className="page-status">
         <span className={error ? "error" : "muted"}>
           {error ??
-            (recorded > 0
+            (notes > 0
+              ? `Minerval posted ${notes} note${notes === 1 ? "" : "s"} to Common Notes on this page. ` +
+                `No analysis of the page has run.`
+              : recorded > 0
               ? `The graph has read this page as a source: ${recorded} passage` +
                 `${recorded === 1 ? "" : "s"} recorded from it. No analysis of the page has run.`
               : settings.sharedLookups && !page.isDraft
@@ -214,6 +218,53 @@ function PageStatus({ settings, hook }: { settings: Settings; hook: PageHook }) 
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * The notes Minerval posted to Common Notes on this page, each with
+ * the claim it rests on as the graph holds it now. Only posted notes.
+ */
+function NotesSection({ page }: { page: PageState }) {
+  if (!page.notes || page.notes.length === 0) return null;
+  return (
+    <section>
+      <h3>Minerval's notes on Common Notes ({page.notes.length})</h3>
+      <p className="muted">
+        Notes Minerval posted to Common Notes beside passages of this page,
+        written from the graph's assessments.
+      </p>
+      <ul>
+        {page.notes.map((a) => {
+          const n = a.note!;
+          const claim = a.claim!;
+          return (
+            <li key={n.id} className="claim-row">
+              <span className={`badge s-${claim.status}`}>{claim.status}</span>
+              <div>
+                <div>{n.note}</div>
+                {n.stale && (
+                  <div className="muted">
+                    The graph's judgment has changed since: it found the claim{" "}
+                    {n.judgment_then.status ?? "unassessed"} then.
+                  </div>
+                )}
+                <div className="muted">
+                  <a href={claim.url} target="_blank" rel="noopener noreferrer">the claim</a>
+                  {" · "}
+                  <a href="#" onClick={(e) => {
+                    e.preventDefault();
+                    void sendToTab({ type: "reveal-claim", verbatimText: a.verbatim_text });
+                  }}>
+                    show on the page
+                  </a>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -383,6 +434,7 @@ function PageView({ settings, hook }: { settings: Settings; hook: PageHook }) {
           the next reader sees the results without re-running them.
         </p>
         <div className="claims">
+          {page && <NotesSection page={page} />}
           {page && <RecordedSection page={page} />}
         </div>
       </div>
@@ -527,6 +579,7 @@ function PageView({ settings, hook }: { settings: Settings; hook: PageHook }) {
           </section>
         )}
 
+        <NotesSection page={page} />
         <RecordedSection page={page} />
       </div>
     </div>
@@ -842,6 +895,16 @@ function SettingsPane({
           onChange={(e) => void update({ showRecorded: e.target.checked })}
         />
         Underline passages the graph recorded from pages it has read
+      </label>
+
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={settings.sharedLookups && settings.showNotes}
+          disabled={!settings.sharedLookups}
+          onChange={(e) => void update({ showNotes: e.target.checked })}
+        />
+        Show the notes Minerval posted to Common Notes
       </label>
 
       <label className="row">

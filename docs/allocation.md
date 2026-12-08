@@ -550,7 +550,9 @@ user or tag, an arXiv category — added from whatever URL is to hand
 (`add_feed`, or `feeds` on `spawn_lookout`): the URL itself if it is a
 feed, else the feed the page advertises, else `/feed` or `/rss` on the
 site (services/feed-service.ts). There is no per-platform code and no
-relevance filter. An author is their feed with a near-empty brief; a
+relevance filter, with one exception: on the public graph,
+`https://commonnotes.net` is a feed of kind `common_notes`, read through
+Common Notes' API with each post's whole text ([common-notes.md](common-notes.md)). An author is their feed with a near-empty brief; a
 topic is a broad feed with a brief that says what is in scope.
 
 **Arrival and waking are separate.** The feed poller
@@ -740,7 +742,11 @@ which people read; at most one update a run. Items are checked against the
 run's window and the graph. Updates are served at
 `/correspondents/:id/updates` (MCP `list_correspondent_updates`) and as an
 Atom feed at `/correspondents/:id/feed` (also on the site at the same
-path), and each says which mandate funded it. An update may carry a short
+path), and each says which mandate funded it. The feed names the
+correspondent as its author, so the byline goes wherever it is read; each
+entry links to the output's page on the site and carries the body as HTML
+made from its Markdown, in which nothing the agent wrote acts as markup
+(raw HTML is shown as text, and a link goes only to http(s) or mailto). An update may carry a short
 `summary` beside its title. On publishing, each item keeps the graph's
 judgment of its node as it then stood (`then`: status, or a question's
 standing, or a quantity's estimate); a read adds the judgment `now`, so a
@@ -799,6 +805,12 @@ as mandates are (the mandate page lists them), and each output names the
 mandate that paid for it. The Grantmaker reads each one's record on its
 review briefing and in `correspondent_report`, and revises or retires one
 that is not serving its readers.
+
+**Outlets.** A correspondent may also write somewhere besides its feed.
+The one outlet is Common Notes (`outlet: common_notes`, public graph
+only): it proposes corrections of passages in posts the graph has read,
+each held for the mandate's manager to post or hold back
+([common-notes.md](common-notes.md)).
 
 Known next: more change kinds in the stream (#562: defeaters, argument
 evaluations, holds, findings; the ledger and message kinds are in, below);
@@ -2006,8 +2018,9 @@ verdict kinds (`first_assessment`, `status_moved`, `credence_moved`,
 `reassessed`), so a reader of verdicts sees what it always did. Asked with
 `kinds`, it also serves what moves on the ledger and around nodes:
 `work_commissioned`, `run_finished`, `message_arrived`, `message_answered`,
-`contribution_accepted`, `ruling`, `petition_decided` and `request_filed`,
-and `state_changed`, a node archived, restored, merged or deprecated, read
+`contribution_accepted`, `ruling`, `petition_decided` and `request_filed`
+(an entry under each node the request bears on, its summary starting with
+the request's id), and `state_changed`, a node archived, restored, merged or deprecated, read
 from `claim_state_changes` with who did it, why and the successors (#962).
 A lookout's graph feed reads the stream for its territory; a correspondent
 reads it for its readers. The stream is computed from the tables at read
@@ -2022,8 +2035,13 @@ of, recorded by the code that makes the change, with the refs it touches:
 running), `petition_decided`, `escalated` (an officer sent something to
 the Grantmaker, or a hold the Grantmaker placed came back), `inbox_item`
 (something raised to a mandate's inbox), `assessed`, `source_event` (a
-source retracted, corrected or superseded), `message_answered` and
-`mandate_changed` (its operating policy, pace, reserve or terms).
+source retracted, corrected or superseded), `message_answered`,
+`mandate_changed` (its operating policy, pace, reserve or terms) and
+`request_filed` (a request, with every node and source it bears on). An
+event that touches more than one node or source lists them in `refs.nodes`
+and `refs.sources`, and a filter by node, by what is beneath or over a
+node, by tag or by source matches any of them, so a mandate or a lookout
+that follows part of the graph hears of every request filed on it.
 Recording never fails the change it describes.
 
 **A subscription** (`subscriptions`, src/services/subscription-service.ts)

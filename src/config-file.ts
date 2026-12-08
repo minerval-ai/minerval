@@ -104,6 +104,9 @@ export const CONFIG_FILE_GROUPS: Readonly<Record<string, string>> = {
   "outside_services.elicit": "Elicit, a paid scholarly search the Steward can use. Its key is ELICIT_API_KEY.",
   "outside_services.pangram":
     "Pangram, paid detection of machine-written text and of a text's original source. Its key is PANGRAM_API_KEY.",
+  "outside_services.common_notes":
+    "Common Notes, for the public graph's notes there (docs/common-notes.md). On when both keys are set; " +
+    "its notewriter key is COMMON_NOTES_NOTEWRITER_KEY. A members-only deployment never connects.",
   "outside_services.payments":
     "Selling owls through Stripe. Its keys are STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.",
   "outside_services.github_issues":
@@ -126,6 +129,11 @@ export const CONFIG_FILE_GROUPS: Readonly<Record<string, string>> = {
     "public graph) or \"given\": a tool takes only an address the deployment was given from outside, which guards " +
     "against text a run read telling it to fetch an address with private material written into it. It narrows " +
     "that way out and does not close it, and a run can then not write an address for something it knows of.",
+  fetches:
+    "Where an agent's fetches may go (docs/egress.md). allowlist is \"auto\" (the starting value: every page, " +
+    "document, feed or file an agent's run fetches must be from a host on allowed_hosts where the deployment holds " +
+    "material at a label other than public), \"on\" or \"off\". allowed_hosts names each host with every host " +
+    "under it; left out, a starter list of scholarly, reference and official hosts.",
   publishing:
     "Releasing pages outside. hosting says where this deployment runs (own_machines, minerval or third_party) and is " +
     "stated in every package. The signing key is PUBLISH_SIGNING_KEY.",

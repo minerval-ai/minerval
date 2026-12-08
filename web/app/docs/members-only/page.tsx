@@ -61,7 +61,7 @@ export default function Page() {
             <tr>
               <td><code>consent</code> (stored as <code>release</code>)</td>
               <td>for one party</td>
-              <td>Act at a gate on what rests on that party's material: consent, approve, remove a passage from, hold or delay each part of a page or other item going to readers who do not read its label; set the gate for that party's material; consent to the words a node is proposed to the public graph in. For the organisation's own material, send an agent's report, as redacted, to Minerval's maintainers</td>
+              <td>Act at a gate on what rests on that party's material: consent, approve, remove a passage from or put one back into, hold or delay each part of a page or other item going to readers who do not read its label; set the gate for that party's material; consent to the words a node is proposed to the public graph in. For the organisation's own material, send an agent's report, as redacted, to Minerval's maintainers</td>
               <td>Edit what the agents wrote, or consent for another party</td>
             </tr>
             <tr>
