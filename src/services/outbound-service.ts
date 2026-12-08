@@ -262,11 +262,12 @@ export function nodeRef(keyId: string, nodeId: string): string {
 export function waitingWords(proposal: ProposalRow | null, parties: Map<string, string>, published: boolean): string {
   // Whether the page is out yet: the public graph has admitted a package of it, or nothing has reached it so far.
   const only = published
-    ? "This node exists only in this deployment. Its page is published on the public graph as this organization's own, on its " +
-      "publisher's record there, and is submitted to no node, since the public graph holds none for it."
-    : "This node exists only in this deployment. Its page is not on the public graph yet: once it is released and a package of it is " +
-      "sent and admitted there, it is published as this organization's own, on its publisher's record, and submitted to no node, " +
-      "since the public graph holds none for it.";
+    ? "This node exists only in this deployment. Its page is published at minerval.ai as this organization's own, on its " +
+      "publisher's record there, beside the public graph and not part of it, and is submitted to no node, since the public graph " +
+      "holds none for it."
+    : "This node exists only in this deployment. Its page is not published yet: once it is released and a package of it is sent " +
+      "to minerval.ai and admitted there, it is published as this organization's own, on its publisher's record, beside the public " +
+      "graph and not part of it, and submitted to no node, since the public graph holds none for it.";
   if (!proposal) {
     return (
       `${only} Proposing the node there, as anyone may propose a node, in words a person who directs this graph writes or ` +
@@ -285,7 +286,7 @@ export function waitingWords(proposal: ProposalRow | null, parties: Map<string, 
     case "sent":
       return `${only} It was proposed to the public graph on ${day(proposal.sent_at)}, in the words below, and the review of the proposal there has not finished. Once the public graph holds the node, the next package names it, which submits the page to it.`;
     case "not_admitted":
-      return `${only} It was proposed to the public graph on ${day(proposal.sent_at)} and the proposal was not admitted there (${day(proposal.settled_at)}). The proposal and the reasons given are public on the public graph${published ? ", and the page stays published there as this organization's own" : ""}. A person who directs this graph may propose it in other words.`;
+      return `${only} It was proposed to the public graph on ${day(proposal.sent_at)} and the proposal was not admitted there (${day(proposal.settled_at)}). The proposal and the reasons given are public on the public graph${published ? ", and the page stays published at minerval.ai as this organization's own" : ""}. A person who directs this graph may propose it in other words.`;
     default:
       return "";
   }

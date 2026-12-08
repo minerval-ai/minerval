@@ -1,5 +1,5 @@
 /**
- * A shown page leaves the deployment and is read on the public graph
+ * A shown page leaves the deployment and is published beside the public graph
  * (docs/published-pages.md).
  *
  * Two databases and two processes. The public graph is the real app on a
@@ -775,12 +775,12 @@ describe("a node that exists only in the deployment", () => {
     const overview = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
     expect(overview.nodes[0].public_node_id).toBeNull();
     // Built but not sent: the outbox does not yet call it published.
-    expect(overview.nodes[0].waiting).toContain("Its page is not on the public graph yet");
+    expect(overview.nodes[0].waiting).toContain("Its page is not published yet");
     expect(overview.nodes[0].waiting).toContain("Nothing has been proposed.");
     // A member who does not read `a` is not shown the node's wording.
     expect(overview.nodes[0].node).toBeNull();
 
-    // Sent: kept on the public graph under its publisher, submitted to no node, and charged nothing.
+    // Sent: kept at minerval.ai under its publisher, beside the public graph, submitted to no node, and charged nothing.
     const [{ owls: before }] = await pubRows<{ owls: string }>(`SELECT COALESCE(sum(amount_micro_usd), 0)::text AS owls FROM owl_ledger WHERE user_id = $1`, [id.orgAccount]);
     let sent = await sendAs(id.privateRelease!);
     expect(sent.sent.map((x) => [x.sequence, x.result])).toEqual([[1, "admitted"]]);
@@ -794,7 +794,7 @@ describe("a node that exists only in the deployment", () => {
     expect(publication).toMatchObject({ node_id: null, contribution_id: null });
     id.nodelessPage = publication!.id;
     const afterSend = (await everyone(() => outboundOverview({ releaseId: id.privateRelease }))) as { nodes: any[] };
-    expect(afterSend.nodes[0].waiting).toContain("Its page is published on the public graph as this organization's own");
+    expect(afterSend.nodes[0].waiting).toContain("Its page is published at minerval.ai as this organization's own");
 
     // Assessed at `a`, redacted, checked and released: the page follows, still on no node.
     await seedPrivateWork(id.n!);

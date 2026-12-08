@@ -221,7 +221,7 @@ function Pages({
           <li>
             Where the network does not join this deployment to the public graph, a person takes a package as a file and submits it there by hand;
             the public graph checks it the same way. Taking a file is recorded here with who took it. What became of a package carried by hand is
-            read on the public graph.
+            read at minerval.ai.
           </li>
         </ul>
       </details>

@@ -10239,7 +10239,7 @@ export const redactionPolicies = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// A shown page leaves the deployment and is read on the public graph
+// A shown page leaves the deployment and is published beside the public graph
 // (docs/published-pages.md).
 //
 // Two sides, in one codebase, and a deployment uses one of them.
