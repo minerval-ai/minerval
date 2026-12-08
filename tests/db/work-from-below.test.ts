@@ -219,7 +219,7 @@ describe("work asked for from below", () => {
     // Below: the asker's own record, an ordinary request at the company label, and nothing else.
     const asked = await at(A, () => getRequest(res.request_id));
     expect(asked).toMatchObject({
-      ask: "Assess this node against the finance department's own ledgers.", addressed_to: "Finance desk", state: "addressed",
+      ask: "Assess this node against the finance department's own ledgers.", addressed_to: "Finance desk", state: "open",
       asked_of: { face_id: face.finance, name: "Finance desk", as: "mandate", budget_usd: 20 }, ledger: null, work: [],
     });
     expect(asked).not.toHaveProperty("taken_up_at");
@@ -242,7 +242,7 @@ describe("work asked for from below", () => {
     expect(made!.mandate).toMatchObject({ title: "What the ledgers show about the node", objective: "Assess this node against the finance department's own ledgers.", origin: ASKED_FROM_BELOW });
     // Finance's Grantmaker has the asker's request as an open request of its own label, bearing on the node, to fund as it judges.
     const above = await at(C, () => getRequest(made!.request_id));
-    expect(above).toMatchObject({ state: "addressed", taken_up_from: { request_id: res.request_id, label: A }, paid_from_below: { label: A } });
+    expect(above).toMatchObject({ state: "open", taken_up_from: { request_id: res.request_id, label: A }, paid_from_below: { label: A } });
     expect(above!.bears_on.map((n) => n.id)).toEqual([node]);
     expect(await at(C, () => answerableBelow(made!.request_id)).then((x) => x?.asked)).toEqual({ request_id: res.request_id, label: A });
     // The company label reads none of it.

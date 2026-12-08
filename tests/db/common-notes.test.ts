@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 
 vi.hoisted(() => {
   process.env.COMMON_NOTES_PUBLIC_KEY = "test-public-key";
-  process.env.COMMON_NOTES_NOTEWRITER_KEY = "test-notewriter-key";
+  process.env.COMMON_NOTES_NOTEWRITER_KEY = "cnw_test-notewriter-key";
 });
 
 const cn = vi.hoisted(() => ({

@@ -3,11 +3,14 @@
  * (docs/events.md).
  *
  * An event type is a name, the arguments that narrow it, and the payload
- * each occurrence carries. There are two, and both are windows on reads the
- * graph already serves: `graph.change` is the change stream
- * (graph-change-service.ts), entry for entry and cursor for cursor, and
+ * each occurrence carries. There are three, and each is a window on reads
+ * the graph already serves: `graph.change` is the change stream
+ * (graph-change-service.ts), entry for entry and cursor for cursor;
  * `correspondent.update` is a Correspondent publishing
- * (correspondent-service.ts). Payloads are ids and summaries, never a whole
+ * (correspondent-service.ts); and `request.filed` is a request being filed
+ * (request-service.ts), whatever it bears on. The change stream is keyed by
+ * node, so a request bearing only on a source, or on something the graph
+ * does not hold yet, is in no entry of it; this carries every one. Payloads are ids and summaries, never a whole
  * node or an update's body: the reader opens what matters with the reads it
  * already has.
  *
@@ -32,7 +35,7 @@ import {
   toMicroIso,
 } from "./graph-change-service.js";
 
-export const EVENT_NAMES = ["graph.change", "correspondent.update"] as const;
+export const EVENT_NAMES = ["graph.change", "correspondent.update", "request.filed"] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
 export type DeliveryMode = "poll" | "webhook";
@@ -154,6 +157,30 @@ export function eventTypes(modes: DeliveryMode[] = ["poll", "webhook"]): EventTy
         },
       },
     },
+    {
+      name: "request.filed",
+      description:
+        "A request was filed: work that would improve what the graph knows, open to anyone to take up, fund or " +
+        "meet. Every filing, whatever it bears on: nodes, sources, or something the graph does not hold yet. Each " +
+        "event is the request's id, what it asks, what it bears on, who it is asked of if anyone, and its price " +
+        "if set; read the whole of it with get_request. A request bearing on nodes is also a request_filed entry " +
+        "of graph.change under each of them.",
+      delivery: modes,
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      payloadSchema: {
+        type: "object",
+        properties: {
+          request_id: { type: "string" },
+          ask: { type: "string", description: "What it asks, cut to 500 characters" },
+          node_ids: { type: "array", items: { type: "string" } },
+          source_ids: { type: "array", items: { type: "string" } },
+          bears_on_text: { type: ["string", "null"], description: "What it bears on that the graph does not hold yet" },
+          addressed_to: { type: ["string", "null"], description: "Who it is asked of; null when it is open to anyone" },
+          budget_usd: { type: ["number", "null"], description: "What doing it should cost; null until it is priced" },
+          page_url: { type: "string" },
+        },
+      },
+    },
   ];
 }
 
@@ -178,6 +205,11 @@ export function validateArguments(
   const args = (raw ?? {}) as Record<string, unknown>;
   const bad = (message: string): EventError => ({ ok: false, code: "INVALID_PARAMS", message });
   const eventName = name as EventName;
+  if (eventName === "request.filed") {
+    const extra = Object.keys(args)[0];
+    if (extra) return bad(`request.filed takes no arguments, not "${extra}".`);
+    return { ok: true, name: eventName, arguments: {} };
+  }
   if (eventName === "correspondent.update") {
     const extra = Object.keys(args).find((k) => k !== "correspondent_id");
     if (extra) return bad(`correspondent.update takes correspondent_id only, not "${extra}".`);
@@ -266,7 +298,9 @@ export async function pollEvents(input: PollInput): Promise<{ ok: true; page: Ev
   const page =
     checked.name === "graph.change"
       ? await graphChangePage(checked.arguments, cursor, limit)
-      : await correspondentUpdatePage(String(checked.arguments.correspondent_id), cursor, limit);
+      : checked.name === "request.filed"
+        ? await requestFiledPage(cursor, limit)
+        : await correspondentUpdatePage(String(checked.arguments.correspondent_id), cursor, limit);
   if (!page.ok) return page;
   return { ok: true, page: { ...page.page, truncated } };
 }
@@ -317,6 +351,49 @@ async function correspondentUpdatePage(correspondentId: string, cursor: string, 
       feed_url: `${api}/correspondents/${correspondentId}/feed`,
     },
     cursor: encodeChangeCursor(u.at, u.id),
+  }));
+  return { ok: true, page: { events, cursor: events.at(-1)?.cursor ?? cursor, hasMore: rows.length > limit } };
+}
+
+async function requestFiledPage(cursor: string, limit: number): Promise<PageResult> {
+  const at = decodeChangeCursor(cursor)!;
+  const rows = await rawQuery<{
+    id: string;
+    ask: string;
+    bears_on_text: string | null;
+    addressed_to: string | null;
+    budget_micro_usd: string | null;
+    node_ids: string[];
+    source_ids: string[];
+    at: string;
+  }>(
+    `SELECT r.id, left(r.ask, 500) AS ask, r.bears_on_text, r.addressed_to, r.budget_micro_usd,
+            COALESCE(array_agg(t.claim_id) FILTER (WHERE t.claim_id IS NOT NULL), '{}') AS node_ids,
+            COALESCE(array_agg(t.source_id) FILTER (WHERE t.source_id IS NOT NULL), '{}') AS source_ids,
+            to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
+       FROM requests r LEFT JOIN request_targets t ON t.request_id = r.id
+      WHERE (r.created_at, r.id) > ($1::timestamptz, $2::uuid)
+      GROUP BY r.id
+      ORDER BY r.created_at, r.id LIMIT $3`,
+    [at.at, at.id, limit + 1]
+  );
+  const page = rows.slice(0, limit);
+  const base = webBase();
+  const events = page.map((r) => ({
+    eventId: r.id,
+    name: "request.filed" as const,
+    timestamp: r.at,
+    data: {
+      request_id: r.id,
+      ask: r.ask,
+      node_ids: r.node_ids,
+      source_ids: r.source_ids,
+      bears_on_text: r.bears_on_text,
+      addressed_to: r.addressed_to,
+      budget_usd: r.budget_micro_usd == null ? null : Number(r.budget_micro_usd) / 1e6,
+      page_url: `${base}/requests/${r.id}`,
+    },
+    cursor: encodeChangeCursor(r.at, r.id),
   }));
   return { ok: true, page: { events, cursor: events.at(-1)?.cursor ?? cursor, hasMore: rows.length > limit } };
 }

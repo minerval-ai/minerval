@@ -60,6 +60,7 @@ new ApiStack(app, "EpistemeApi", {
   anthropicApiKeySecret: secrets.anthropicApiKeySecret,
   apiKeysSecret: secrets.apiKeysSecret,
   elicitApiKeySecret: secrets.elicitApiKeySecret,
+  commonNotesNotewriterKeySecret: secrets.commonNotesNotewriterKeySecret,
   stripeSecretKeySecret: secrets.stripeSecretKeySecret,
   stripeWebhookSecretSecret: secrets.stripeWebhookSecretSecret,
   githubTokenSecret: secrets.githubTokenSecret,

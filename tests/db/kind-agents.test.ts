@@ -178,7 +178,7 @@ describe("keeping requests", () => {
     expect((await getRequest(id))!.keeper.kind).toBe("curator");
 
     await reviseRequest({ requestId: id, ask: "A sharper ask", addressedTo: "An archive" });
-    expect(await getRequest(id)).toMatchObject({ ask: "A sharper ask", addressed_to: "An archive", state: "addressed" });
+    expect(await getRequest(id)).toMatchObject({ ask: "A sharper ask", addressed_to: "An archive", state: "open" });
     await expect(reviseRequest({ requestId: id, why: "" })).rejects.toThrow(/keeps its why/);
 
     expect(await setRequestTargets({ requestId: id, claimIds: [b] })).toEqual({ keeper: "steward", keeperClaimId: b });

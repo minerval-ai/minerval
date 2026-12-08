@@ -25,6 +25,7 @@
 import { rawQuery } from "../db/client.js";
 import { currentLabel } from "../llm/usage-context.js";
 import { CLOSED_REQUEST_STATES } from "../schemas/kinds.js";
+import { addresseeAccountSql } from "./request-addressee.js";
 
 export class TakeUpError extends Error {
   constructor(
@@ -51,6 +52,8 @@ export const TAKEN_UP_SUMMARY =
 
 /** What the record says where an account declines a request addressed to a mandate it published, without having taken it up. */
 export const DECLINED_UNTAKEN_SUMMARY = "Says it will not do the work this request asks for, which was addressed to a mandate it published.";
+/** The same, where the request was asked of the account itself or of an organization it administers. */
+export const DECLINED_ASKED_SUMMARY = "Says it will not do the work this request asks for, which was asked of it.";
 
 const day = (d: Date | string) => new Date(d).toISOString().slice(0, 10);
 const daysSince = (d: Date | string) => Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000));
@@ -119,17 +122,24 @@ export async function declineTakenUpRequest(input: { requestId: string; accountI
   if (!row) {
     // A request addressed to a mandate this account published can be declined without first being taken up: a
     // refusal is a complete answer to a request put to someone, and is part of its record (Part VII, "Requests").
-    const [addressed] = await rawQuery<{ id: string; by: string }>(
-      `SELECT r.id, c.display_name AS by FROM requests r JOIN label_faces f ON f.id = r.asked_of_face_id JOIN contributors c ON c.id = f.publisher_account_id
-        WHERE r.id = $1 AND f.publisher_account_id = $2
-          AND NOT EXISTS (SELECT 1 FROM request_work w WHERE w.request_id = r.id AND w.contributor_id = $2 AND w.taken_up)`,
+    // So can a request asked of this account, or of an organization it administers, which then answers in the organization's name.
+    const [addressed] = await rawQuery<{ id: string; by: string; party: string; face: boolean }>(
+      `SELECT r.id, c.display_name AS by, c.id AS party, r.asked_of_face_id IS NOT NULL AS face
+         FROM requests r
+         JOIN contributors c ON c.id = COALESCE(
+           (SELECT f.publisher_account_id FROM label_faces f WHERE f.id = r.asked_of_face_id),
+           ${addresseeAccountSql("r")})
+        WHERE r.id = $1
+          AND (c.id = $2 OR EXISTS (SELECT 1 FROM organization_members m
+                                     WHERE m.organization_id = c.id AND m.account_id = $2 AND m.role = 'admin' AND m.removed_at IS NULL))
+          AND NOT EXISTS (SELECT 1 FROM request_work w WHERE w.request_id = r.id AND w.contributor_id = c.id AND w.taken_up)`,
       [input.requestId, input.accountId]
     );
     if (!addressed) throw new TakeUpError("NOT_TAKEN_UP", "This account is not on the request's record as taking it up, or has already said it will not do the work.");
     await rawQuery(
       `INSERT INTO request_work (request_id, by_label, contributor_id, summary, taken_up, outcome, decline_reason, outcome_at, sensitivity_label)
        VALUES ($1, $2, $3, $4, true, 'declined', $5, now(), $6)`,
-      [input.requestId, addressed.by, input.accountId, DECLINED_UNTAKEN_SUMMARY, input.reason, currentLabel()]
+      [input.requestId, addressed.by, addressed.party, addressed.face ? DECLINED_UNTAKEN_SUMMARY : DECLINED_ASKED_SUMMARY, input.reason, currentLabel()]
     );
     return {
       in_words: `The request's record now says that this account, which it was addressed to, will not do the work, and why: ${DECLINE_REASONS[input.reason as DeclineReason]}.`,
@@ -174,7 +184,7 @@ export async function takenUpOn(requestIds: string[]): Promise<Map<string, Taken
       [r.request_id, r.contributor_id, r.created_at]
     );
     const released = page && (page.state === "released_whole" || page.state === "released_in_part");
-    const untaken = r.summary === DECLINED_UNTAKEN_SUMMARY;
+    const untaken = r.summary === DECLINED_UNTAKEN_SUMMARY || r.summary === DECLINED_ASKED_SUMMARY;
     const took = untaken ? "" : `${r.by_label} said on ${day(r.created_at)} that it is taking this request up.`;
     const pageOf = page ? (page.node ? `"${page.node}"` : "a node this request bears on") : "";
     let followed: TakenUp["followed"];

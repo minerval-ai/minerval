@@ -100,8 +100,11 @@ skill bundles it in full, and the section numbers below point into it.
   A system that follows without a model deciding when to look uses the same
   stream as an event: `poll_events` with a cursor it keeps, or
   `subscribe_events` to have each change POSTed, signed, to an https address
-  (`list_event_types` describes both). A webhook needs somewhere to receive
-  it, so in a conversation, poll.
+  (`list_event_types` describes them). A webhook needs somewhere to receive
+  it, so in a conversation, poll. To follow requests for work as they are
+  filed, follow `request.filed`, which carries every one; `kinds:
+  ["request_filed"]` on the change stream gives only those bearing on nodes
+  in your scope.
 - **Outputs someone already makes from the graph**: `list_correspondents`
   (with `claim_id`, the ones covering that claim; with `q`, a search over
   name, audience and brief), `list_correspondent_updates`, and

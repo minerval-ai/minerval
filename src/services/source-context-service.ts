@@ -431,7 +431,7 @@ export async function getSourceHistory(sourceId: string): Promise<SourceHistoryE
 }
 
 const REVIEW_REQUESTS = 20;
-const LIVE_STATES = ["open", "addressed", "in_progress"];
+const LIVE_STATES = ["open", "in_progress"];
 
 /** What has been asked and done about the document as a whole (#865). */
 export async function getSourceReviews(sourceId: string): Promise<SourceReviews> {
@@ -605,7 +605,7 @@ export async function listDocumentsForReview(opts: {
      live AS (
        SELECT t.source_id, (array_agg(q.id ORDER BY q.created_at DESC))[1] AS id
          FROM request_targets t JOIN requests q ON q.id = t.request_id
-        WHERE t.source_id IS NOT NULL AND q.state IN ('open', 'addressed', 'in_progress')
+        WHERE t.source_id IS NOT NULL AND q.state IN ('open', 'in_progress')
         GROUP BY t.source_id
      ),
      docs AS (
