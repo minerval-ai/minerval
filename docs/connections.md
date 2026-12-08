@@ -756,11 +756,11 @@ no run will be offered; the runs say so in their briefs.
 
 - **Calls nobody kept are not expired.** Every call's result stays in
   `connection_calls` whether or not it was kept. Whether those should
-  expire, and when, is not decided.
+  expire, and when, is not decided (#1320).
 - **Servers that ask for OAuth are not supported.** A connection
   authenticates with one static credential in a header. A server that
   wants an OAuth flow is a follow-up, as is a server run as a local
-  process.
+  process (#1319).
 - **The rate is counted across every label.** The count is the service's,
   not a run's read: it runs with the system's clearance
   (`callsInLastMinute` in `reading-service.ts`, listed with its reason in
@@ -770,7 +770,7 @@ no run will be offered; the runs say so in their briefs.
   labels it does not read.
 - **A held call waits until an administrator decides it.** Nothing expires
   one. The agent is told it is waiting and carries on; a call nobody
-  decides stays in the list of writes as waiting.
+  decides stays in the list of writes as waiting (#1320).
 - **A held call sent after its run's job has settled.** It is charged to
   the job that was paying for the run, as kept on the call. Where that job
   has already been settled, the charge is recorded and falls to the

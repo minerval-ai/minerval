@@ -534,7 +534,7 @@ The same list is in `sandbox/README.md`.
 
 - **Commands nobody kept are not expired.** Every command's output stays in
   `sandbox_calls`. Whether those should expire, and when, is not decided,
-  as for a connection's calls.
+  as for a connection's calls (#1320).
 - **A source has one party.** An analysis over two parties' sets belongs
   to neither alone (its party is empty), and one interest row names those
   of them whose sets were given a stake, with each one's. The gate reads the parties of an analysis
@@ -559,8 +559,6 @@ The same list is in `sandbox/README.md`.
   judges what it read (docs/releasing-a-page.md, "What this does not protect
   against").
 
-Not built here: the Docker Compose packaging (the sandbox's Dockerfile,
-settings, network requirement and probe are ready for it); file sets
-on the public graph. The pages for adding and reading sets are
+Not built here: file sets on the public graph. The pages for adding and reading sets are
 `/file-sets` and `/file-sets/:id` ([accounts.md](accounts.md), "The web
 app").

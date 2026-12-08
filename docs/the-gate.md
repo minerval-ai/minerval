@@ -418,14 +418,14 @@ at the gate may lift it.
 
 - **A trial takes pasted text only.** Trying the Redactor again on an item
   that already crossed, to compare with what a person decided, is not
-  built.
+  built (#1326).
 
 - **Whose material a message, a mandate or a funding item rests on is not
   traced.** Their parts are taken to be the organization's own. An
   answer's findings rest on the parties of the sources the request bears
   on, the connections its run called and the file sets it had mounted,
   each paragraph on all of them, since a run's log does not say which
-  sentence came from which.
+  sentence came from which (#1326).
 - **A petition that comes through is not waited for.** It reaches the
   paying mandate's officers as an item in their inbox; the run that
   petitioned has usually ended by then, and adding to what was asked
