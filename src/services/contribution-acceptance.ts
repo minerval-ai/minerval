@@ -141,6 +141,9 @@ export async function applyAcceptanceEffects(
     const bearsOnText =
       text(bears.text) ||
       (claimIds.length === 0 && sourceIds.length === 0 ? c.content.slice(0, 1000) : "");
+    // Put to a mandate another graph published here, where the contributor chose one: the contributor's choice, not the
+    // Reviewer's. A mandate withdrawn since takes nothing new, so the request is then filed open to anyone.
+    const toMandate = await addressedMandate(c.addressedToFaceId);
     try {
       const filed = await fileRequest({
         ask: text(r.ask),
@@ -148,7 +151,7 @@ export async function applyAcceptanceEffects(
         satisfiedBy: text(r.satisfied_by),
         budgetUsd: typeof r.budget_usd === "number" && r.budget_usd > 0 ? r.budget_usd : null,
         whoCould: text(r.who_could) || null,
-        addressedTo: text(r.addressed_to) || null,
+        addressedTo: toMandate === undefined ? text(r.addressed_to) || null : toMandate,
         claimIds,
         sourceIds,
         bearsOnText: bearsOnText || null,
@@ -157,7 +160,9 @@ export async function applyAcceptanceEffects(
           ? { kind: "mandate", grantId: c.grantId }
           : { kind: "contributor", contributorId: c.contributorId },
       });
-      note = ` Request ${filed.id} filed.`;
+      note =
+        ` Request ${filed.id} filed.` +
+        (toMandate === null ? " The mandate it was put to has been withdrawn since, so it is filed open to anyone." : "");
     } catch (err) {
       return {
         ok: false,
@@ -215,4 +220,17 @@ export async function applyAcceptanceEffects(
     ? await materializeAcceptedIntake(contributionId)
     : null;
   return { ok: true, note, materialization };
+}
+
+/**
+ * The mandate a propose_request was put to (contributions.addressed_to_face_id), as fileRequest takes it: its id
+ * while it is published and not withdrawn, null once it is withdrawn, undefined where none was chosen.
+ */
+async function addressedMandate(faceId: string | null | undefined): Promise<string | null | undefined> {
+  if (!faceId) return undefined;
+  const [face] = await rawQuery<{ id: string }>(
+    `SELECT id FROM label_faces WHERE id = $1 AND publisher_account_id IS NOT NULL AND withdrawn_at IS NULL`,
+    [faceId]
+  );
+  return face ? face.id : null;
 }

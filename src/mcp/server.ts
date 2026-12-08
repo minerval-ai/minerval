@@ -68,6 +68,7 @@ import {
   createContribution,
   formatContribution,
   checkAboutPublishedPage,
+  checkAddressedMandate,
   checkArgumentTarget,
   getContributionById,
   getReviewForContribution,
@@ -1076,6 +1077,14 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
             "A published page, when the contribution is made through it (get_published_page; list_published_pages lists them): a challenge to what the page says or to how it was made, or a proposal about what the node rests on. For a page on a node this graph holds, give that node as claim_id. A page of a node this graph does not hold takes a challenge alone, with no claim_id. It is reviewed as any contribution is, and the graph that published the page learns of it from the public record."
           ),
         proposed_canonical_form: z.string().max(2000).optional(),
+        addressed_to_mandate: z
+          .guid()
+          .optional()
+          .describe(
+            "With propose_request, and only with it: a mandate another graph published here (list_published_mandates gives its face_id), " +
+              "which the request is put to. The request is reviewed as any is; once filed it is addressed to that mandate, and its record " +
+              "shows what the mandate's publisher did about it."
+          ),
         request_id: z
           .guid()
           .optional()
@@ -1159,6 +1168,9 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
       const aboutPage = await checkAboutPublishedPage(input.claim_id ?? null, input.about_published_page_id);
       if (!aboutPage.ok) return errorResult("PUBLISHED_PAGE", aboutPage.message);
 
+      const addressed = await checkAddressedMandate(input.contribution_type, input.addressed_to_mandate);
+      if (!addressed.ok) return errorResult("PUBLISHED_MANDATE", addressed.message);
+
       const contributor = await getOrCreateContributor({
         externalId,
         displayName: externalId,
@@ -1220,6 +1232,7 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
           mergeTargetArgumentId: argumentTarget.mergeTargetArgumentId,
           proposedCanonicalForm: input.proposed_canonical_form,
           aboutPublishedPageId: aboutPage.publishedPageId,
+          addressedToFaceId: addressed.faceId,
         });
         await attachPassCharge(taken.entryId, contribution.id);
       } catch (err) {

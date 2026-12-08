@@ -703,7 +703,10 @@ process, and what changes on the page stays the owning admins' judgment.
   matter either way. A request may bear on several nodes, on sources, or on
   something the graph does not hold yet, and may arrive with no target
   claim: say what it bears on in request.bears_on (the nodes and sources,
-  and in words what the graph lacks).
+  and in words what the graph lacks). A request the contributor put to a
+  mandate another graph published here comes with addressed_to_mandate:
+  it is filed addressed to that mandate, and whether the mandate takes it
+  up is its publisher's decision, not yours.
 - **answer_request**: material offered to meet one of the node's requests;
   name the request with request_id. Your gate is form, good faith, and how
   the material was obtained; whether it meets the request is its keeper's

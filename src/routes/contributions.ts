@@ -18,6 +18,7 @@ import {
   withAnsweredRequest,
   checkAboutPublishedPage,
   checkArgumentTarget,
+  checkAddressedMandate,
 } from "../services/contribution-service.js";
 import { getClaimById } from "../services/claim-service.js";
 import { enqueueContribution } from "../services/queue-service.js";
@@ -79,6 +80,14 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
             description:
               "A published page on this node (get_published_page, or the second tab of the node's page), when the contribution is made through it: a challenge to what the page says or to how it was made, or a proposal about what the node rests on. It is reviewed as any contribution on the node is, and the graph that published the page learns of it from the public record.",
           },
+          addressed_to_mandate: {
+            type: "string",
+            format: "uuid",
+            description:
+              "With propose_request, and only with it: a mandate another graph published here (GET /published-mandates lists them, as `face_id`), " +
+              "which the request is put to. The request is reviewed as any is; once filed it is addressed to that mandate, and its record shows " +
+              "what the mandate's publisher did about it.",
+          },
           assess: {
             type: "boolean",
             description:
@@ -107,6 +116,7 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
                 review_status: { type: "string" },
                 page_url: { type: "string", nullable: true },
                 became_claim_id: { type: "string", format: "uuid", nullable: true },
+                addressed_to_mandate: { type: "string", format: "uuid", nullable: true },
               },
             },
             // Whether the pass it asks for was paid for now; absent for a type that asks for none.
@@ -256,6 +266,11 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(422).send({ error: { code: "PUBLISHED_PAGE", message: aboutPage.message } });
       }
 
+      const addressed = await checkAddressedMandate(body.contribution_type, body.addressed_to_mandate);
+      if (!addressed.ok) {
+        return reply.code(422).send({ error: { code: "PUBLISHED_MANDATE", message: addressed.message } });
+      }
+
       // Whether the pass it asks for is paid for now: decided before
       // the gate, because a priced submission is bounded by its charge and
       // not by the hourly count of free ones.
@@ -277,6 +292,7 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
       try {
         contribution = await createContribution({
         aboutPublishedPageId: aboutPage.publishedPageId,
+        addressedToFaceId: addressed.faceId,
         claimId: body.claim_id ?? null,
         contributorId: contributor.id,
         contributionType: body.contribution_type,

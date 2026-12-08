@@ -231,7 +231,8 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
         "is what its publisher has said it will release, as its deployment's gate to outside is set: for each thing that answers a request, " +
         "`the_gate` is `open`, `redactor` (what its Redactor lets through under its published policy goes, with no person deciding after it) " +
         "or `person` (a person decides as well). `history` lists every package received with what changed in it. To address a request to " +
-        "one, give its `face_id` as the request's `addressed_to` when proposing or filing the request. The request stays an ordinary one: " +
+        "one, give its `face_id` as `addressed_to_mandate` on a propose_request (POST /contributions), or, where you file the request " +
+        "yourself, as its `addressed_to`. The request stays an ordinary one: " +
         "anyone may fund or meet it, and its record shows whether the publisher took it up, declined it with a reason, published a page on " +
         "a node it bears on, or has done nothing yet, with how long. Work the publisher does on it is paid for inside its own graph; owls " +
         "here do not pay for it.",

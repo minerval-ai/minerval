@@ -367,8 +367,9 @@ export default function Page() {
       <h3 id="face">A public face people can ask</h3>
       <p>
         A mandate can stand on the public graph as the organisation&rsquo;s face there. On the mandate&rsquo;s page,{" "}
-        <b>Offer this mandate on the public graph</b>. Once the gate lets its terms through, anyone on the public graph can address a
-        request to it, its Grantmaker decides which to take up under its terms, and the request&rsquo;s public record shows what
+        <b>Offer this mandate on the public graph</b>. Once the gate lets its terms through, it is listed on the organisation&rsquo;s page
+        there, and anyone signed in to the public graph can put a request to it with <b>Ask this mandate</b>. The request is reviewed
+        there like any contribution, its Grantmaker decides which to take up under its terms, and the request&rsquo;s public record shows what
         followed. A mandate whose terms are &ldquo;questions about this organisation&rsquo;s own work&rdquo; is how an organisation
         invites the public to ask.
       </p>

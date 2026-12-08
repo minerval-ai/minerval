@@ -771,6 +771,8 @@ export async function submitContribution(
     proposedCanonicalForm?: string;
     /** A published page, when the contribution is made through it. */
     aboutPublishedPageId?: string;
+    /** With propose_request: the published mandate the request is put to. */
+    addressedToMandate?: string;
     displayName?: string;
     /** false: never pay for the pass it asks for. Left out: pay when the balance covers it. */
     assess?: boolean;
@@ -797,6 +799,9 @@ export async function submitContribution(
           : {}),
         ...(input.aboutPublishedPageId
           ? { about_published_page_id: input.aboutPublishedPageId }
+          : {}),
+        ...(input.addressedToMandate
+          ? { addressed_to_mandate: input.addressedToMandate }
           : {}),
         ...(input.displayName
           ? { contributor_display_name: input.displayName }
