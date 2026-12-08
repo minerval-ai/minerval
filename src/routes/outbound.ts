@@ -136,7 +136,8 @@ export async function outboundRoutes(app: FastifyInstance): Promise<void> {
       summary: "Send what waits under one release outside to the public graph: proposals of nodes that exist only here, then each node's packages in order",
       description:
         "What is sent has passed the gate: released parts as written, held parts by kind and hash, and the record of how the page was made. " +
-        "It is submitted under the organization's account on the public graph, where it is reviewed and weighed as any contribution is. Sending shows " +
+        "It is published at minerval.ai on the organization's record as its graph's own, beside the public graph and not part of it, and where the " +
+        "public graph holds the node it is also submitted to that node as a source, reviewed and weighed as any contribution is. Sending shows " +
         "outside that this graph assessed the node and when. It is recorded here with who sent it.",
       body: { type: "object", required: ["release_id"], properties: { release_id: UUID } },
     },

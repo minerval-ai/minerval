@@ -1016,6 +1016,17 @@ const configSchema = z.object({
   // size the tool states, not a cost control (the run's budget is that).
   // 1500 words is $0.75 at the default rate.
   pangramMaxWords: z.coerce.number().int().min(50).default(1500),
+  // Common Notes (docs/common-notes.md): the site that puts sourced notes
+  // beside passages of posts, where the public graph is registered as a
+  // notewriter. Its posts come in through a lookout's feed, and a
+  // Correspondent proposes notes on them. Empty notewriter key (the default)
+  // leaves the feature off: no Common Notes feed can be added and no
+  // Correspondent is offered the outlet. Only the public graph uses it.
+  commonNotesUrl: z.string().default("https://ugytvkevhsmcpunfvncw.supabase.co"),
+  // The site's public key, sent on every call. Not a secret.
+  commonNotesPublicKey: z.string().default(""),
+  // Our notewriter key: whoever holds it posts notes as the graph.
+  commonNotesNotewriterKey: z.string().default(""),
 
   // --- File sets and the sandbox (docs/file-sets.md) ---
   // A members-only deployment takes in sets of files and lets its agents
@@ -2043,6 +2054,9 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     pangramAiUsdPerWord: env.PANGRAM_AI_USD_PER_WORD,
     pangramPlagiarismUsdPerWord: env.PANGRAM_PLAGIARISM_USD_PER_WORD,
     pangramMaxWords: env.PANGRAM_MAX_WORDS,
+    commonNotesUrl: env.COMMON_NOTES_URL,
+    commonNotesPublicKey: env.COMMON_NOTES_PUBLIC_KEY,
+    commonNotesNotewriterKey: env.COMMON_NOTES_NOTEWRITER_KEY,
     fileSetStoreDir: env.FILE_SET_STORE_DIR,
     fileSetDirectoryRoot: env.FILE_SET_DIRECTORY_ROOT,
     fileSetUploadMaxBytes: env.FILE_SET_UPLOAD_MAX_BYTES || undefined,

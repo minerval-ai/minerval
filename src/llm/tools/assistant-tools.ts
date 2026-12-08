@@ -136,6 +136,10 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   top_up_grant: "fund",
   top_up_budget_job: "fund",
   poke_correspondent: "fund",
+  // Posts a note under Minerval's name at Common Notes, or holds one back
+  // with a reason: what is filed in a name, so it sits with submit, and
+  // posting always asks (ALWAYS_ASKS).
+  decide_common_note: "submit",
   // Names an address outside Minerval that will be sent deliveries under the
   // user's account. No kind describes that, so it sits with what is filed
   // under the user's name and always asks (ALWAYS_ASKS): an allowance to
@@ -249,6 +253,11 @@ export const ALWAYS_ASKS: Readonly<Record<string, { when: (input: Record<string,
       },
     ])
   ),
+  decide_common_note: {
+    when: (input) => input.decision === "post",
+    reason:
+      "It puts a note up at Common Notes under Minerval's name, where it cannot be changed or withdrawn. Text the Assistant read must not be able to start one.",
+  },
   subscribe_events: {
     when: () => true,
     reason:
@@ -304,6 +313,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   top_up_grant: "Add to a grant's budget",
   top_up_budget_job: "Add to a funded job's budget",
   poke_correspondent: "Ask a Correspondent for an update now",
+  decide_common_note: "Post a Correspondent's note to Common Notes, or hold it back",
   subscribe_events: "Send events to an address outside Minerval",
   unsubscribe_events: "End a webhook subscription",
   cancel_order: "Cancel an order",

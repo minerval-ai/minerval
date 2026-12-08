@@ -110,6 +110,13 @@ ai_usd_per_word = 0.0005
 plagiarism_usd_per_word = 0.0005
 max_words = 1500
 
+# Common Notes, for the public graph's notes there (docs/common-notes.md).
+# On when both keys are set; its notewriter key is COMMON_NOTES_NOTEWRITER_KEY.
+# A members-only deployment never connects.
+[outside_services.common_notes]
+url = "https://ugytvkevhsmcpunfvncw.supabase.co"
+# public_key = ""
+
 # Selling owls through Stripe. Its keys are STRIPE_SECRET_KEY and
 # STRIPE_WEBHOOK_SECRET.
 [outside_services.payments]

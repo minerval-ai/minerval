@@ -444,7 +444,7 @@ afterAll(async () => {
 }, 120_000);
 
 describe("a page shown outside, to begin from", () => {
-  it("is published on the public graph, and its package says how the deployment's setting for keeping public versions current stands", async () => {
+  it("is published at minerval.ai, and its package says how the deployment's setting for keeping public versions current stands", async () => {
     await personDecidesAt(A, null);
     const asked = await askRelease({ nodeId: id.p!, pageLabel: A, toLabel: null, form: "standing", scope: "node", actor: actor.director! });
     id.release = asked.release_id;

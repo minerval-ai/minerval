@@ -35,6 +35,7 @@ import {
   type GraphChange,
 } from "./graph-change-service.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
+import { commonNotesUnavailable } from "./common-notes-service.js";
 
 /** Inputs a correspondent can wake on, beyond its heartbeat. */
 export const CORRESPONDENT_TRIGGER_KINDS = [
@@ -101,6 +102,22 @@ export interface CorrespondentRow {
   created_by: string | null;
   created_at: Date;
   updated_at: Date;
+  /** Where else it writes besides its feed: "common_notes", or none (docs/common-notes.md). */
+  outlet: CorrespondentOutlet | null;
+}
+
+export type CorrespondentOutlet = "common_notes";
+
+/**
+ * An outlet as asked for: none, "common_notes", or a problem. Common Notes
+ * is refused where it is not configured, or on a members-only deployment.
+ */
+function normalizeOutlet(raw: unknown): { outlet: CorrespondentOutlet | null } | { problem: string } {
+  if (raw === undefined || raw === null || raw === "" || raw === "none") return { outlet: null };
+  if (raw !== "common_notes") return { problem: `Unknown outlet "${String(raw)}": the one outlet is "common_notes".` };
+  const unavailable = commonNotesUnavailable();
+  if (unavailable) return { problem: unavailable };
+  return { outlet: "common_notes" };
 }
 
 /**
@@ -112,7 +129,7 @@ export const CORRESPONDENT_COLUMNS = [
   "id", "grant_id", "title", "name", "brief", "audience", "scope_claim_ids", "scope_tag_ids",
   "status", "heartbeat_hours", "triggers", "min_wake_hours", "model", "changes_cursor",
   "workspace", "last_note", "last_run_at", "next_due_at", "runs", "updates",
-  "last_update_at", "created_by", "created_at", "updated_at",
+  "last_update_at", "created_by", "created_at", "updated_at", "outlet",
 ] as const;
 
 const SELECT = `
@@ -203,6 +220,7 @@ export async function createCorrespondent(input: {
   minWakeHours?: number;
   triggers?: unknown;
   model?: string | null;
+  outlet?: unknown;
   createdBy: string;
 }): Promise<CorrespondentWriteResult> {
   const [grant] = await rawQuery<{ id: string }>(
@@ -243,6 +261,8 @@ export async function createCorrespondent(input: {
   }
   const model = input.model?.trim() || null;
   if (model && !resolveProvider(model)) return { ok: false, code: "MODEL", message: unresolvableModelIdMessage(model) };
+  const outlet = normalizeOutlet(input.outlet);
+  if ("problem" in outlet) return { ok: false, code: "OUTLET", message: outlet.problem };
   const heartbeat = clampInt(input.heartbeatHours, B.heartbeatHours.min, B.heartbeatHours.max, 168);
   if (heartbeat === 0 && triggers.length === 0) {
     return { ok: false, code: "NEVER_WAKES", message: "A correspondent with no heartbeat and no triggers would never run" };
@@ -250,8 +270,8 @@ export async function createCorrespondent(input: {
   const [row] = await rawQuery<{ id: string }>(
     `INSERT INTO correspondents
        (grant_id, title, brief, audience, scope_claim_ids, scope_tag_ids,
-        heartbeat_hours, min_wake_hours, triggers, model, changes_cursor, created_by, sensitivity_label, name)
-     VALUES ($1, $2, $3, $4, $5::uuid[], $6::uuid[], $7, $8, $9::jsonb, $10, $11, $12, $13, $14)
+        heartbeat_hours, min_wake_hours, triggers, model, changes_cursor, created_by, sensitivity_label, name, outlet)
+     VALUES ($1, $2, $3, $4, $5::uuid[], $6::uuid[], $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15)
      RETURNING id`,
     [
       input.grantId,
@@ -268,6 +288,7 @@ export async function createCorrespondent(input: {
       input.createdBy,
       currentLabel(),
       shortName(input.name),
+      outlet.outlet,
     ]
   );
   return {
@@ -292,6 +313,7 @@ export async function updateCorrespondent(input: {
   minWakeHours?: number;
   triggers?: unknown;
   model?: string | null;
+  outlet?: unknown;
 }): Promise<CorrespondentWriteResult> {
   const current = isUuid(input.correspondentId) ? await getCorrespondent(input.correspondentId) : null;
   if (!current || current.grant_id !== input.grantId) {
@@ -311,6 +333,11 @@ export async function updateCorrespondent(input: {
     set("title", t.slice(0, B.titleChars.max));
   }
   if (input.name !== undefined) set("name", shortName(input.name));
+  if (input.outlet !== undefined) {
+    const outlet = normalizeOutlet(input.outlet);
+    if ("problem" in outlet) return { ok: false, code: "OUTLET", message: outlet.problem };
+    set("outlet", outlet.outlet);
+  }
   if (input.brief !== undefined) {
     const b = String(input.brief).trim();
     if (b.length < B.briefChars.min) return { ok: false, code: "BRIEF", message: "Brief too short" };
