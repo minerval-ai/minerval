@@ -80,7 +80,8 @@ const VIDEO_SOURCES = new Set(["youtube"]);
 
 /**
  * Why Common Notes cannot be used here, or null when it can. The public
- * graph only, and only with both keys set.
+ * graph only, and only with both keys set and the notewriter key one
+ * Common Notes issued (cnw_...).
  */
 export function commonNotesUnavailable(config: Config = loadConfig()): string | null {
   if (membersOnly(config)) {
@@ -88,6 +89,12 @@ export function commonNotesUnavailable(config: Config = loadConfig()): string | 
   }
   if (!config.commonNotesNotewriterKey || !config.commonNotesPublicKey) {
     return "Common Notes is not set up on this deployment (its notewriter key and public key are not set).";
+  }
+  // Common Notes issues notewriter keys as cnw_...; anything else is a
+  // placeholder (the public graph's Secrets Manager entry holds one until
+  // the real key is pasted in), and calling with it would only fail.
+  if (!config.commonNotesNotewriterKey.startsWith("cnw_")) {
+    return "Common Notes is not set up on this deployment (its notewriter key is not one Common Notes issued: those start cnw_).";
   }
   return null;
 }

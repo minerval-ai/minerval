@@ -18,7 +18,7 @@ const config = (over: Partial<Config> = {}) =>
   ({
     commonNotesUrl: "https://cn.example",
     commonNotesPublicKey: "pk",
-    commonNotesNotewriterKey: "nk",
+    commonNotesNotewriterKey: "cnw_nk",
     reads: "open",
     ...over,
   }) as unknown as Config;
@@ -52,6 +52,7 @@ describe("where Common Notes is used", () => {
   it("is used on the public graph with both keys, and nowhere else", () => {
     expect(commonNotesUnavailable(config())).toBeNull();
     expect(commonNotesUnavailable(config({ commonNotesNotewriterKey: "" }))).toMatch(/not set up/);
+    expect(commonNotesUnavailable(config({ commonNotesNotewriterKey: "placeholder-from-cdk" }))).toMatch(/cnw_/);
     expect(commonNotesUnavailable(config({ reads: "members" } as Partial<Config>))).toMatch(/public graph/);
   });
 

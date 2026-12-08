@@ -27,7 +27,10 @@ Three settings turn it on (docs/settings.md):
 | `outside_services.common_notes.public_key` | `COMMON_NOTES_PUBLIC_KEY` | Common Notes' public key, as its documentation gives it. Not a secret. |
 | `outside_services.common_notes.notewriter_key` | `COMMON_NOTES_NOTEWRITER_KEY` | The key Common Notes issued for Minerval. A secret. |
 
-With either key empty, Common Notes is off.
+With either key empty, or a notewriter key that does not start `cnw_`
+(as every key Common Notes issues does), Common Notes is off. On the
+public graph the public key is in the API task's environment and the
+notewriter key in Secrets Manager (docs/infrastructure.md, "Secrets").
 
 ## The pieces
 

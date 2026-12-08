@@ -8,6 +8,7 @@ export class SecretsStack extends cdk.Stack {
   public readonly anthropicApiKeySecret: secretsmanager.Secret;
   public readonly apiKeysSecret: secretsmanager.Secret;
   public readonly elicitApiKeySecret: secretsmanager.Secret;
+  public readonly commonNotesNotewriterKeySecret: secretsmanager.ISecret;
   public readonly stripeSecretKeySecret: secretsmanager.Secret;
   public readonly stripeWebhookSecretSecret: secretsmanager.Secret;
   public readonly githubTokenSecret: secretsmanager.Secret;
@@ -68,6 +69,18 @@ export class SecretsStack extends cdk.Stack {
         description:
           "Elicit API key for Steward scholarly search (#299). Must be manually populated after deploy.",
       }
+    );
+
+    // Common Notes (docs/common-notes.md): the notewriter key Common Notes
+    // issued for the public graph. Whoever holds it posts notes under the
+    // graph's name. Imported, not created, like the operator key below: it
+    // was created by hand on 2026-12-08, so its value never passes through
+    // CloudFormation. Common Notes uses it only when it starts "cnw_"
+    // (commonNotesUnavailable in src/services/common-notes-service.ts).
+    this.commonNotesNotewriterKeySecret = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      "CommonNotesNotewriterKeySecret",
+      "episteme/common-notes-notewriter-key"
     );
 
     // Stripe (#309). Like the Elicit key, these hold CDK-generated

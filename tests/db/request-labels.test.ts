@@ -1623,6 +1623,21 @@ describe("every route that writes, driven against a private target", () => {
       expect(taken.statusCode, taken.body).toBe(201);
       return () => post(both, `/requests/${request.id}/take-up/decline`, { reason: "moot" });
     },
+    "POST /requests/:request_id/sent": async () => {
+      const { fileRequest } = await import("../../src/services/request-service.js");
+      const request = await runAtLabel(A, "a test", () =>
+        fileRequest({
+          ask: `Ask the first partner's archivist for the count (${randomUUID()}).`,
+          why: "The node turns on it.",
+          satisfiedBy: "The count, with its date.",
+          claimIds: [claimAt[A]!],
+          addressedTo: "The first partner's archivist",
+          addressee: { identifier: "domain:archive.example.org" },
+          filer: { kind: "admin", agent: "claim_steward" },
+        })
+      );
+      return () => post(both, `/requests/${request.id}/sent`, { channel: "email" });
+    },
     "POST /mandates/:id/raise": async () => {
       const { grantId } = await mandateAt(A, onlyA);
       const backed = await post(both, `/mandates/${grantId}/contribute`, { owls: 2 });
@@ -1951,6 +1966,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /appeals",
     "POST /requests/:request_id/contribute",
     "POST /requests/:request_id/take-up",
+    "POST /requests/:request_id/sent",
     "POST /mandates/:id/raise",
     "POST /reports",
     "POST /releases/:release_id/pages/:page_id/commission",

@@ -30,6 +30,11 @@ export const EVENT_KINDS = [
   "message_answered",
   /** A mandate's operating policy, pace, reserve or terms changed: grant. */
   "mandate_changed",
+  /**
+   * A request was filed: request, and every node and source it bears on
+   * (refs.nodes, refs.sources; node_id and source_id hold the first of each).
+   */
+  "request_filed",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
@@ -39,7 +44,11 @@ export interface EventInput {
   actionId?: string | null;
   grantId?: string | null;
   sourceId?: string | null;
-  /** Any other refs: petition, research_run, request, lookout, correspondent, session, item. */
+  /**
+   * Any other refs: petition, research_run, request, lookout, correspondent, session, item.
+   * `nodes` and `sources`, lists of ids, are matched as node_id and source_id
+   * are, for an event that touches more than one (subscription-service.ts).
+   */
   refs?: Record<string, string | string[] | null | undefined>;
   /** One line a subscriber reads: what happened, where. */
   summary: string;

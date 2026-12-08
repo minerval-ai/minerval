@@ -8605,6 +8605,19 @@ export const requests = pgTable(
     askedOfFaceId: uuid("asked_of_face_id").references((): AnyPgColumn => labelFaces.id),
     askedAs: text("asked_as"),
     askedBudgetMicroUsd: bigint("asked_budget_micro_usd", { mode: "number" }),
+    // Who a request is asked of, where it is asked of one party
+    // (request-service.ts, "Who a request is asked of"). addressed_to holds
+    // the party's name in words, always; these say which party it is where
+    // that can be said. An account or an organization on this graph (both
+    // are contributors rows), a party this deployment deals with, or, for a
+    // party that is not here, a stable outside identifier: orcid:, ror:,
+    // domain: or doi: (the authors of that work). An address by domain is
+    // read as the organization that verified the domain, once one has, so
+    // the party is linked when it arrives. Who a request is asked of is not
+    // a state: the request's state says how far its work has got.
+    addresseeAccountId: uuid("addressee_account_id").references((): AnyPgColumn => contributors.id, { onDelete: "set null" }),
+    addresseePartyId: uuid("addressee_party_id").references((): AnyPgColumn => parties.id, { onDelete: "set null" }),
+    addresseeIdentifier: text("addressee_identifier"),
     // The label of the run or request that filed it (src/labels.ts). The
     // ledger rows for its work are opened at it.
     sensitivityLabel: sensitivityLabelColumn(),
@@ -8623,7 +8636,16 @@ export const requests = pgTable(
     check("ck_requests_budget", sql`${table.budgetMicroUsd} IS NULL OR ${table.budgetMicroUsd} > 0`),
     check(
       "ck_requests_state",
-      sql`${table.state} IN ('open', 'addressed', 'in_progress', 'met', 'declined', 'withdrawn', 'moot')`
+      sql`${table.state} IN ('open', 'in_progress', 'met', 'declined', 'withdrawn', 'moot')`
+    ),
+    check(
+      "ck_requests_addressee_identifier",
+      sql`${table.addresseeIdentifier} IS NULL OR ${table.addresseeIdentifier} ~ '^(orcid|ror|domain|doi):[^[:space:]]+$'`
+    ),
+    // An address says which party it is only beside the party's name.
+    check(
+      "ck_requests_addressee_named",
+      sql`${table.addressedTo} IS NOT NULL OR (${table.addresseeAccountId} IS NULL AND ${table.addresseePartyId} IS NULL AND ${table.addresseeIdentifier} IS NULL)`
     ),
   ]
 );
@@ -8693,6 +8715,10 @@ export const requestWork = pgTable(
     // (withdrawn_at). What else followed is read from the record: a page
     // the account published on a node the request bears on.
     takenUp: boolean("taken_up").notNull().default(false),
+    // An account's own statement that it sent a request to the party it is
+    // asked of, where that party is not on this graph and so is told of it
+    // by nobody else, and by what means: fixed words, as a take-up is.
+    sentChannel: text("sent_channel"),
     declineReason: text("decline_reason"),
     outcomeAt: timestamp("outcome_at", { withTimezone: true }),
     // The label of the run that recorded the work (src/labels.ts).
@@ -8706,6 +8732,14 @@ export const requestWork = pgTable(
       "ck_request_work_outcome",
       sql`${table.outcome} IS NULL OR ${table.outcome} IN ('met', 'partly_met', 'negative', 'cannot_be_met', 'declined', 'revise')`
     ),
+    check(
+      "ck_request_work_sent_channel",
+      sql`${table.sentChannel} IS NULL OR (${table.sentChannel} IN ('email', 'issue_tracker', 'contact_form', 'in_person', 'other') AND NOT ${table.takenUp})`
+    ),
+    // One statement per account, request and label (a row at one label must not be stopped by one it may not read).
+    uniqueIndex("uq_request_work_sent")
+      .on(table.requestId, table.contributorId, table.sensitivityLabel)
+      .where(sql`sent_channel IS NOT NULL`),
   ]
 );
 

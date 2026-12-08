@@ -537,6 +537,16 @@ storage past about 5 GB, or a second region.
   with, read by the API task only while `mirrorPublish` is on. Created by
   hand and imported by name, like the operator key ("The mirror feed",
   above).
+- `episteme/common-notes-notewriter-key`: the notewriter key Common Notes
+  issued for the public graph (docs/common-notes.md), read by the API task
+  as `COMMON_NOTES_NOTEWRITER_KEY`. Created by hand and imported by name,
+  like the operator key, so its value never passes through CloudFormation.
+  To replace it (Common Notes issues a new one if it leaks): `aws
+  secretsmanager put-secret-value --secret-id
+  episteme/common-notes-notewriter-key --secret-string 'cnw_...'`, then
+  force a new deployment of the API service, since a running task reads
+  its secrets only when it starts. Common Notes' public key is not a
+  secret and is set in the task's environment (`infra/lib/api-stack.ts`).
 - Nothing else is baked into the checker image or its environment, because
   the cold lane runs a claimant's code.
 - A payout provider's key arrives only with cash payouts, in its own entry,

@@ -42,6 +42,7 @@ export interface ApiStackProps extends cdk.StackProps {
   anthropicApiKeySecret: secretsmanager.Secret;
   apiKeysSecret: secretsmanager.Secret;
   elicitApiKeySecret: secretsmanager.Secret;
+  commonNotesNotewriterKeySecret: secretsmanager.ISecret;
   stripeSecretKeySecret: secretsmanager.Secret;
   stripeWebhookSecretSecret: secretsmanager.Secret;
   githubTokenSecret: secretsmanager.Secret;
@@ -89,6 +90,7 @@ export class ApiStack extends cdk.Stack {
     props.anthropicApiKeySecret.grantRead(taskDef.taskRole);
     props.apiKeysSecret.grantRead(taskDef.taskRole);
     props.elicitApiKeySecret.grantRead(taskDef.taskRole);
+    props.commonNotesNotewriterKeySecret.grantRead(taskDef.taskRole);
     props.stripeSecretKeySecret.grantRead(taskDef.taskRole);
     props.githubTokenSecret.grantRead(taskDef.taskRole);
     props.githubAppPrivateKeySecret.grantRead(taskDef.taskRole);
@@ -347,6 +349,11 @@ export class ApiStack extends cdk.Stack {
       GITHUB_ISSUES_INCLUDE_EXTERNAL: "true",
       GITHUB_APP_ID: "4911585",
       GITHUB_APP_INSTALLATION_ID: "160924398",
+      // Common Notes (docs/common-notes.md): its public key, the Supabase
+      // anon key commonnotes.net itself sends from every browser. Not a
+      // secret.
+      COMMON_NOTES_PUBLIC_KEY:
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVneXR2a2V2aHNtY3B1bmZ2bmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3NjQ0NjEsImV4cCI6MjA4MzM0MDQ2MX0.usre2NRqCKhQi80gtIq-8O7AZbzWvHv5V8ZFkZkeGus",
     };
 
     const secrets: Record<string, ecs.Secret> = {
@@ -381,6 +388,11 @@ export class ApiStack extends cdk.Stack {
       // degrades to the tools being omitted from Steward runs.
       ELICIT_API_KEY: ecs.Secret.fromSecretsManager(
         props.elicitApiKeySecret
+      ),
+      // Common Notes' notewriter key (docs/common-notes.md), imported by
+      // name from Secrets Manager.
+      COMMON_NOTES_NOTEWRITER_KEY: ecs.Secret.fromSecretsManager(
+        props.commonNotesNotewriterKeySecret
       ),
       // Stripe (#309): placeholder values keep payments disabled (the
       // provider only activates on a real "sk_…" key).
