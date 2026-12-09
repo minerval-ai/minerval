@@ -38,6 +38,7 @@ import {
 import { describeIdShape, isMalformedIdError } from "../seen-ids.js";
 import { repairRead, type IdTarget } from "./id-repair.js";
 import { overlaid } from "../../services/overlay-service.js";
+import { annotateOpenActions } from "../../services/open-actions-service.js";
 
 export const GRAPH_READ_TOOL_NAMES = [
   "search_claims",
@@ -217,6 +218,16 @@ export async function executeGraphReadTool(
   name: string,
   input: Record<string, unknown>
 ): Promise<string | null> {
+  const result = await executeGraphReadRepaired(name, input);
+  // Every agent's reads carry, on each node, the work open there and
+  // whether someone has commissioned it (#1345).
+  return result === null ? null : annotateOpenActions(name, result);
+}
+
+async function executeGraphReadRepaired(
+  name: string,
+  input: Record<string, unknown>
+): Promise<string | null> {
   const first = await executeGraphReadOnce(name, input);
   const idField = READ_ID_FIELDS[name];
   if (first === null || !idField || readMiss(first) === null) return first;
@@ -253,6 +264,28 @@ async function executeGraphReadOnce(
   }
 }
 
+/** What a version keeps when its judgment is the one the read serves as the node's. */
+const VERSION_REFERENCE_FIELDS = ["id", "label", "in_force", "made_beside", "versions_since", "made_against_earlier"];
+
+/**
+ * On a deployment with more than one label, a node read's `versions` begins
+ * with the judgment the read also serves as the node's own. The site shows
+ * the versions side by side and needs each whole; an agent reading the node
+ * would read that judgment, reasoning and all, twice (#1342). Its read keeps
+ * that version's place and what is said of it beside the others, and says
+ * where the judgment is.
+ */
+export function withoutServedJudgmentRepeated<T>(view: T): T {
+  const versions = (view as { versions?: unknown }).versions;
+  if (!Array.isArray(versions) || versions.length === 0) return view;
+  const first = versions[0] as Record<string, unknown>;
+  if (!first || first.in_force !== true) return view;
+  const reference: Record<string, unknown> = {};
+  for (const key of VERSION_REFERENCE_FIELDS) if (key in first) reference[key] = first[key];
+  reference.judgment = "the node's judgment served in this read; not repeated here";
+  return { ...view, versions: [reference, ...versions.slice(1)] };
+}
+
 async function executeGraphReadToolUnchecked(
   name: string,
   input: Record<string, unknown>
@@ -263,7 +296,7 @@ async function executeGraphReadToolUnchecked(
       dependentsLimit: optionalNumber(input.dependents_limit),
       dependentsOffset: optionalNumber(input.dependents_offset),
     });
-    return JSON.stringify(view ?? claimNotFoundError(input.claim_id));
+    return JSON.stringify(view ? withoutServedJudgmentRepeated(view) : claimNotFoundError(input.claim_id));
   }
   if (name === "get_argument") {
     const view = await getArgumentView(String(input.argument_id ?? ""), {
