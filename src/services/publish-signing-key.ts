@@ -71,6 +71,26 @@ export async function signingKeyMadeIfNone(madeBy: string | null): Promise<Store
   return (await storedSigningKey())!;
 }
 
+/**
+ * The keys the deployment signed with before the one it signs with now, that
+ * it still holds: the key the machine set before (PUBLISH_SIGNING_KEY_PREVIOUS),
+ * and the key the deployment made for itself, where the machine now sets
+ * another. Each can sign that the key now continues its record
+ * (outbound-service.ts, signedRegistration).
+ */
+export async function previousSigningKeys(): Promise<string[]> {
+  const config = loadConfig();
+  const machine = config.publishSigningKey?.trim();
+  const out: string[] = [];
+  const before = config.publishSigningKeyPrevious?.trim();
+  if (before && before !== machine) out.push(before);
+  if (machine) {
+    const here = await madeKey();
+    if (here && here.pem.trim() !== machine) out.push(here.pem);
+  }
+  return out;
+}
+
 /** For tests: forget the key this process read. */
 export function forgetMadeSigningKey(): void {
   made = null;

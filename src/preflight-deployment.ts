@@ -181,6 +181,12 @@ function checkPublishing(facts: DeploymentCheckFacts): DeploymentOutcome {
   if (key && !isEd25519PrivateKey(key)) {
     return fail("PUBLISH_SIGNING_KEY is set but is not an Ed25519 private key in PEM form, so no package can be signed with it.");
   }
+  const previous = config.publishSigningKeyPrevious?.trim();
+  if (previous && !isEd25519PrivateKey(previous)) {
+    return fail(
+      "PUBLISH_SIGNING_KEY_PREVIOUS is set but is not an Ed25519 private key in PEM form, so it cannot sign that the key now continues its record."
+    );
+  }
   const whose = key ? "the Ed25519 key the machine sets (PUBLISH_SIGNING_KEY)" : "the Ed25519 key the deployment made for itself";
   if (!hosting) {
     return fail(

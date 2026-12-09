@@ -85,7 +85,9 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
     throw err;
   };
 
-  app.post<{ Body: { public_key: string; hosting: string; signature: string; declared_interest?: string; deployment_id?: string } }>("/publishers", {
+  app.post<{
+    Body: { public_key: string; hosting: string; signature: string; declared_interest?: string; deployment_id?: string; continues?: Array<{ public_key: string; signature: string }> };
+  }>("/publishers", {
     schema: {
       tags: ["published pages"],
       summary: "Register a deployment's signing key to your account, so that pages it publishes can be submitted under it",
@@ -95,7 +97,8 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
         "third_party (a third party's machines). `signature` is the key's signature over a statement naming your account and that hosting, which the " +
         "deployment produces, so that nobody registers a key they do not hold. `declared_interest` is what you say of your own interest in what you " +
         "publish, in a sentence or two; it is shown with every page. Registering gives no standing: a page you publish is public on your record as your " +
-        "graph's own, beside the public graph and not part of it, and where the public graph holds its node it is also submitted there, reviewed and weighed as any contribution is. Registering a key again retires the earlier registration, which stays on record.",
+        "graph's own, beside the public graph and not part of it, and where the public graph holds its node it is also submitted there, reviewed and weighed as any contribution is. Registering a key again retires the earlier registration, which stays on record. " +
+        "`continues` carries, for a key that replaces one this account registered before, that key's signature over a statement naming your account, the old key and the new one, which the deployment produces where it still holds the old key: the new key's pages then continue the old key's record. Without it a new key's pages start a record of their own, shown as yours and not joined to the earlier one.",
       body: {
         type: "object",
         required: ["public_key", "hosting", "signature"],
@@ -106,6 +109,15 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
           declared_interest: { type: "string", maxLength: DECLARED_INTEREST_MAX_CHARS },
           // An admin acting as the organization, registering the key of one of its deployments that the network does not join.
           deployment_id: UUID,
+          continues: {
+            type: "array",
+            maxItems: 4,
+            items: {
+              type: "object",
+              required: ["public_key", "signature"],
+              properties: { public_key: { type: "string", minLength: 40, maxLength: 200 }, signature: { type: "string", minLength: 40, maxLength: 200 } },
+            },
+          },
         },
       },
     },
@@ -126,6 +138,7 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
             deploymentId: request.auth?.deployment?.id ?? (request.auth?.actingMember ? (request.body.deployment_id ?? null) : null),
             statementNamesDeployment: Boolean(request.auth?.deployment),
             organizationId: request.auth?.actingMember ? request.auth.userId : null,
+            continues: request.body.continues ?? null,
           })
         );
       } catch (err) {

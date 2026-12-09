@@ -310,6 +310,28 @@ function Cited({ id, view }: { id: string; view: PublishedPageView }) {
   );
 }
 
+/** A node of the publisher's own graph, cited by the publisher's ref for it (#1334). */
+function CitedOwn({ nodeRef, view }: { nodeRef: string; view: PublishedPageView }) {
+  // Inside a deployment, and from an older API, there is nothing to resolve the ref against.
+  if (!view.cited_refs) return <em>a node of the publisher&rsquo;s graph, cited by its ref</em>;
+  const page = view.cited_refs[nodeRef];
+  if (!page) return <em>a node of this publisher&rsquo;s graph whose page is not published</em>;
+  return (
+    <>
+      <Link href={`/published/${page.published_page_id}`}>{page.text ?? "its page in this publisher\u2019s graph"}</Link>
+      {page.node_id && (
+        <>
+          {" "}
+          <span style={quiet}>
+            (<Link href={`/claims/${page.node_id}`}>on this graph</Link>)
+          </span>
+        </>
+      )}
+      {page.status && <span className={`swatch st-${page.status}`} title={`On this graph: ${page.status}`} style={{ marginLeft: ".4rem" }} />}
+    </>
+  );
+}
+
 export function PublishedDecomposition({ view }: { view: PublishedPageView }) {
   const shape = view.page!;
   const categories = Object.keys(shape.removals);
@@ -324,6 +346,17 @@ export function PublishedDecomposition({ view }: { view: PublishedPageView }) {
         ) : (
           <div key={a.part}>
             <ArgumentBlock group={groupOf(a)} check={null} published={{ categories }} />
+            {(a.premise_refs ?? []).length > 0 && (
+              <p className="published-premises" style={quiet}>
+                <span className="sc">Its premises in this publisher&rsquo;s graph</span>{" "}
+                {(a.premise_refs ?? []).map((r, i) => (
+                  <span key={r}>
+                    {i > 0 ? "; " : ""}
+                    <CitedOwn nodeRef={r} view={view} />
+                  </span>
+                ))}
+              </p>
+            )}
             {a.premises.length > 0 && (
               <p className="published-premises" style={quiet}>
                 <span className="sc">Its premises on this graph</span>{" "}
@@ -362,6 +395,8 @@ export function PublishedDecomposition({ view }: { view: PublishedPageView }) {
                         <ArgumentText content={s.wording} categories={categories} />
                       ) : s.node_id ? (
                         <Cited id={s.node_id} view={view} />
+                      ) : s.ref ? (
+                        <CitedOwn nodeRef={s.ref} view={view} />
                       ) : (
                         <em>a node held only where the page was written, which the page does not name</em>
                       )}

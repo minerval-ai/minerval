@@ -38,7 +38,10 @@ export interface LayerNode {
   /** The public graph's judgment in a word: a status, a standing, "estimate", "not assessed" or "not on the public graph". */
   on_public: string;
   compared: Compared;
+  /** The keys of the layer's nodes its page releases as subclaims. */
   subclaims: string[];
+  /** Subclaims that are nodes of the publisher's graph whose page is not published here. Absent from an older API. */
+  unpublished_subclaims?: number;
   release_id: string;
   received_at: string;
 }
@@ -60,6 +63,8 @@ export interface PublishedLayer {
   table: Array<{ here: string; on_public: string; count: number }>;
   roots: Array<LayerNode & { under: number }>;
   roots_total: number;
+  /** The records of keys its pages are read under, the newest first; more than one where a new key did not continue the old. Absent from an older API. */
+  records?: Array<{ record: string; keys: string[]; from: string; nodes: number }>;
   releases: Array<{
     release_id: string;
     form: "once" | "standing";

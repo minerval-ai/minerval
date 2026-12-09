@@ -136,6 +136,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "The one row of public_graph_connection: the key made here and what minerval.ai said of it. Nothing that carries a label.",
     ],
   ],
+  "src/services/outside-ref.ts": [
+    [
+      "The secret a node's ref outside is made from is the owner's alone; it is made once, the first time a page is recorded for outside or a node is named there, and read to make refs.",
+      "The one row of outside_ref_salt. Nothing that carries a label.",
+    ],
+  ],
   "src/services/publish-signing-key.ts": [
     [
       "The deployment's own signing key is the owner's alone; it is made once when an administrator registers the deployment as a publisher, and read to sign what is released outside.",

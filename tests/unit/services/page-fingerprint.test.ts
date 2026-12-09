@@ -10,6 +10,7 @@ import {
   FINGERPRINT_FORMAT,
   FINGERPRINT_FORMAT_1,
   FINGERPRINT_FORMAT_2,
+  FINGERPRINT_FORMAT_3,
   type FingerprintFormat,
   leafHash,
   markOf,
@@ -71,14 +72,21 @@ describe("the construction", () => {
     expect(partCommitment(salt, "A paragraph.", [], [], FINGERPRINT_FORMAT_2)).toBe(sha(`part\n${salt}\n[]\nA paragraph.`));
     expect(partCommitment(salt, "A paragraph.", [], [], FINGERPRINT_FORMAT_1)).toBe(sha(`part\n${salt}\n[]\nA paragraph.`));
     expect(() => partCommitment(salt, "A paragraph.", [], [PUBLIC_NODE], FINGERPRINT_FORMAT_2)).toThrow(/carries no refs/);
+    // Under /4 a part also cites the publisher's refs for nodes the public graph does not hold, after the public ids
+    // (#1334); under /3 it cites public ids alone, with the same line.
+    const ref = "ab".repeat(32);
+    expect(partCommitment(salt, "Subclaim (supports)", [], [PUBLIC_NODE, ref])).toBe(sha(`part\n${salt}\n[]\n["${PUBLIC_NODE}","${ref}"]\nSubclaim (supports)`));
+    expect(partCommitment(salt, "Subclaim (supports)", [], [PUBLIC_NODE], FINGERPRINT_FORMAT_3)).toBe(partCommitment(salt, "Subclaim (supports)", [], [PUBLIC_NODE]));
+    expect(() => partCommitment(salt, "Subclaim (supports)", [], [ref], FINGERPRINT_FORMAT_3)).toThrow(/public ids alone/);
     const leaf = (n: number, d: string, c: string) => sha(`leaf\n${n}\n${d}\n${c}`);
     expect(leafHash(3, "argument:against", commitment)).toBe(leaf(3, "argument:against", commitment));
     const leaves = [0, 1, 2].map((n) => ({ position: n, descriptor: n ? "reasoning" : "verdict", commitment: sha(String(n)) }));
     const [a, b, c] = leaves.map((l) => leaf(l.position, l.descriptor, l.commitment));
     // Three leaves split two and one, as RFC 6962 splits them.
     const top = sha(`node\n${sha(`node\n${a}\n${b}`)}\n${c}`);
-    expect(FINGERPRINT_FORMAT).toBe("minerval-released-page/3");
-    expect(pageRoot(leaves, FINGERPRINT_FORMAT)).toBe(sha(`root\nminerval-released-page/3\n3\n${top}`));
+    expect(FINGERPRINT_FORMAT).toBe("minerval-released-page/4");
+    expect(pageRoot(leaves, FINGERPRINT_FORMAT)).toBe(sha(`root\nminerval-released-page/4\n3\n${top}`));
+    expect(pageRoot(leaves, FINGERPRINT_FORMAT_3)).toBe(sha(`root\nminerval-released-page/3\n3\n${top}`));
     expect(pageRoot(leaves, FINGERPRINT_FORMAT_2)).toBe(sha(`root\nminerval-released-page/2\n3\n${top}`));
     // A page recorded before the construction was renamed keeps its root under the name it was made with.
     expect(pageRoot(leaves, FINGERPRINT_FORMAT_1)).toBe(sha(`root\nminerval-shown-page/1\n3\n${top}`));

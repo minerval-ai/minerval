@@ -12,6 +12,7 @@ import { sign as cryptoSign } from "node:crypto";
 import {
   FINGERPRINT_FORMAT,
   FINGERPRINT_FORMAT_1,
+  FINGERPRINT_FORMAT_3,
   VERDICT_DESCRIPTOR,
   newSalt,
   pageRoot,
@@ -79,13 +80,13 @@ async function example(opts: { released?: boolean; fingerprintFormat?: Fingerpri
   const headerSalt = newSalt();
   // Under the current construction the argument for and the subclaim cite nodes the public graph holds (#1157).
   const refsOf = (w: { kind: string; descriptor: string }) =>
-    fingerprintFormat !== FINGERPRINT_FORMAT ? [] : w.kind === "subclaim" ? [CALIBRATED] : w.descriptor === "argument:for" ? [CALIBRATED, METERED] : [];
+    fingerprintFormat !== FINGERPRINT_FORMAT && fingerprintFormat !== FINGERPRINT_FORMAT_3 ? [] : w.kind === "subclaim" ? [CALIBRATED] : w.descriptor === "argument:for" ? [CALIBRATED, METERED] : [];
   const parts: PackagePart[] = written.map((w, i) => {
     const salt = newSalt();
     const refs = refsOf(w);
     const hash = partCommitment(salt, w.text, w.marks, refs, fingerprintFormat);
     return shown && !w.held
-      ? { part: i + 1, kind: w.kind, descriptor: w.descriptor, hash, text: w.text, marks: w.marks, salt, ...(fingerprintFormat === FINGERPRINT_FORMAT ? { refs } : {}) }
+      ? { part: i + 1, kind: w.kind, descriptor: w.descriptor, hash, text: w.text, marks: w.marks, salt, ...(refs.length > 0 || fingerprintFormat === FINGERPRINT_FORMAT || fingerprintFormat === FINGERPRINT_FORMAT_3 ? { refs } : {}) }
       : { part: i + 1, kind: w.kind, descriptor: w.descriptor, hash, held: { by: ["Acme"], reasons: w.held ? ["confidential to the party"] : [], since: w.held ? "2026-10-13T00:00:00.000Z" : null } };
   });
   const headerHash = partCommitment(headerSalt, header, [], [], fingerprintFormat);
@@ -196,7 +197,7 @@ describe("the check of a published page", () => {
     expect((await verifyPublishedPage(await sign(withoutSeal(unnamed)))).failed[0]).toContain("its page does not name a construction of the fingerprint this check knows");
     // A format this check does not read is refused for that.
     const unknown = await verifyPublishedPage({ ...now, format: "minerval-published-page/9" });
-    expect(unknown.failed[0]).toContain('its format is "minerval-published-page/9" and this check reads "minerval-published-page/3" and "minerval-published-page/2" and "minerval-published-page/1"');
+    expect(unknown.failed[0]).toContain('its format is "minerval-published-page/9" and this check reads "minerval-published-page/4" and "minerval-published-page/3" and "minerval-published-page/2" and "minerval-published-page/1"');
   });
 
   it("confirms a page of a node the public graph does not hold, which names the node by its publisher's reference alone", async () => {
@@ -321,12 +322,12 @@ describe("a published page in the shape of a node's page", () => {
     expect(shape.verdict).toEqual({ status: "supported", confidence: 0.8, credence: 0.85 });
     expect(shape.summary).toEqual([{ part: 1, text: "The target was met.", marks: [] }]);
     expect(shape.reasoning[0]).toEqual({ part: 2, text: "The meters show [redacted: commercial figures] against a target of 4500.", marks: [{ at: 16, category: "commercial figures" }] });
-    expect(shape.arguments[0]).toEqual({ part: 3, stance: "for", name: "From the meters", content: "The meters record more than the target.", rating: "likely if the premises hold", decisive: true, evaluation: "The meters are direct evidence.", premises: [CALIBRATED, METERED] });
+    expect(shape.arguments[0]).toEqual({ part: 3, stance: "for", name: "From the meters", content: "The meters record more than the target.", rating: "likely if the premises hold", decisive: true, evaluation: "The meters are direct evidence.", premises: [CALIBRATED, METERED], premise_refs: [] });
     // A held argument says nothing of what it cites.
     expect(shape.arguments[1]).toMatchObject({ part: 4, stance: "against", content: null, premises: [], held: { what: "An argument against", by: ["Acme"], reasons: ["confidential to the party"] } });
     // A passage that itself holds a blank line stays whole.
     expect(shape.readings[0]).toMatchObject({ stance: "affirms", passage: "Output was above target.\n\nIt was so in every month.", context: "The annual report.", how_read: "supports. A direct statement." });
-    expect(shape.subclaims[0]).toEqual({ part: 6, relation: "supports", wording: "The meters were calibrated", reasoning: "Calibrated meters make the count reliable.", node_id: CALIBRATED });
+    expect(shape.subclaims[0]).toEqual({ part: 6, relation: "supports", wording: "The meters were calibrated", reasoning: "Calibrated meters make the count reliable.", node_id: CALIBRATED, ref: null });
     expect([shape.parts, shape.held_parts, shape.held_kinds]).toEqual([6, 1, "an argument against"]);
     expect(shapeOfPublishedPage(await example({ released: false }))).toBeNull();
   });
@@ -364,12 +365,50 @@ describe("the nodes a released part cites (#1157)", () => {
     expect(dropped.ok).toBe(false);
     const notAnId = await resign((p) => { p.page!.parts[5]!.refs = ["the calibration claim"]; });
     expect(notAnId.ok).toBe(false);
-    expect(notAnId.failed.join(" ")).toContain("cites something that is not a node's id");
+    expect(notAnId.failed.join(" ")).toContain("cites something that is neither a node's id nor its publisher's ref for one");
     const before = await example({ fingerprintFormat: FINGERPRINT_FORMAT_1 });
     const copy = JSON.parse(JSON.stringify(withoutSeal(before))) as PublishedPagePackage;
     copy.page!.parts[0]!.refs = [CALIBRATED];
     const earlier = await verifyPublishedPage(await sign(copy), { publisherKey: key.publicKey });
     expect(earlier.failed).toContain(`Part 1 cites nodes, which a page fingerprinted under "${FINGERPRINT_FORMAT_1}" cannot.`);
+  });
+});
+
+describe("the nodes of its publisher's graph a released part cites (#1334)", () => {
+  const REF = "cd".repeat(32);
+  const withRef = async (fingerprintFormat: FingerprintFormat) => {
+    // The page's subclaim re-recorded to cite a node the public graph does not hold, by the publisher's ref for it.
+    const base = await example({ fingerprintFormat });
+    const copy = JSON.parse(JSON.stringify(withoutSeal(base))) as PublishedPagePackage;
+    const part = copy.page!.parts[5]!;
+    part.refs = [REF];
+    // Under /3 the deployment could not have recorded it: the commitment is made as /4 makes it, under /3's name.
+    part.hash = partCommitment(part.salt!, part.text!, part.marks ?? [], [REF], FINGERPRINT_FORMAT);
+    const leaves = [
+      { position: 0, descriptor: VERDICT_DESCRIPTOR, commitment: copy.page!.always_released_hash },
+      ...copy.page!.parts.map((p) => ({ position: p.part, descriptor: p.descriptor, commitment: p.hash })),
+    ];
+    copy.page!.fingerprint = pageRoot(leaves, fingerprintFormat);
+    copy.record.versions[0]!.fingerprint = copy.page!.fingerprint;
+    return copy;
+  };
+
+  it("reads a publisher's ref under /4 as the subclaim's ref, covered by the part's hash", async () => {
+    const copy = await withRef(FINGERPRINT_FORMAT);
+    const pkg = await sign(copy);
+    const checked = await verifyPublishedPage(pkg, { publisherKey: key.publicKey });
+    expect(checked.failed).toEqual([]);
+    expect(checked.ok).toBe(true);
+    const shape = shapeOfPublishedPage(pkg)!;
+    expect(shape.subclaims[0]).toMatchObject({ node_id: null, ref: REF });
+    expect(publishedPageAsText(pkg)).toContain(`Cites, in its publisher's graph: node ref ${REF}`);
+  });
+
+  it("does not read one under a construction before /4", async () => {
+    const copy = await withRef(FINGERPRINT_FORMAT_3);
+    const checked = await verifyPublishedPage(await sign(copy), { publisherKey: key.publicKey });
+    expect(checked.ok).toBe(false);
+    expect(checked.failed.join(" ")).toContain("neither a node's id nor its publisher's ref for one");
   });
 });
 

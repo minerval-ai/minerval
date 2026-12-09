@@ -134,6 +134,7 @@ describe("the table of settings", () => {
         "MINERVAL_HOSTING_TOKEN",
         "OIDC_SIGNING_KEY",
         "PUBLISH_SIGNING_KEY",
+        "PUBLISH_SIGNING_KEY_PREVIOUS",
         "SANDBOX_TOKEN",
         "SQL_AGENT_DATABASE_URL",
         "SQL_AGENT_DB_PASSWORD",

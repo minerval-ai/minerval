@@ -14,9 +14,18 @@
  * it. Where the publisher has released the same node under several releases,
  * the newest package received is the layer's.
  *
- * Edges are the subclaims a page releases with the public id of the node they
- * cite (#1157). A subclaim held only in the publisher's graph has no id that
- * crosses yet, so it is not an edge here (#1334, the package format /4).
+ * Edges are the subclaims a page releases. A subclaim the public graph holds
+ * is cited by its public id (#1157); any other by the publisher's ref for it
+ * (#1334), which joins it to the node's own page in the layer where one is
+ * published, and is otherwise a node of the layer whose page is not
+ * published. A node proposed to this graph and admitted is the public node
+ * once a page of it names that node, and the edges that cite its ref follow.
+ *
+ * A layer is one account's, and holds a record for each line of keys that
+ * continue one another (published-page-service.ts, recordsOf). A key that
+ * does not continue an earlier one starts a record of its own: refs are
+ * joined within a record and never across, so a node of its publisher's
+ * graph read under two such keys is two nodes here.
  *
  * The layer is computed when it is read. That is enough while publishers
  * release hundreds of pages; a read model kept on admission is the next step
@@ -26,13 +35,18 @@ import { rawQuery } from "../db/client.js";
 import { shapeOfPublishedPage } from "../published-page/shape.js";
 import { HOSTING_WORDS, currentPackage, type Hosting, type PublishedPagePackage } from "../published-page/verify.js";
 import { getClaimCards, type ClaimCard } from "./claim-card-service.js";
+import { recordsOf } from "./published-page-service.js";
 
 /** How a node of a layer stands against the public graph. */
 export type Compared = "agrees" | "differs" | "not_assessed_on_the_public_graph" | "not_on_the_public_graph" | "held_here" | "not_compared";
 export const COMPARED: readonly Compared[] = ["agrees", "differs", "not_assessed_on_the_public_graph", "not_on_the_public_graph", "held_here", "not_compared"];
 
 export interface LayerNode {
-  /** The node's key in the layer: its public id where this graph holds it, else the publisher's ref for it. */
+  /**
+   * The node's key in the layer: its public id where this graph holds it,
+   * else the publisher's ref for it, with its record's first key before it
+   * where the record is not the account's newest.
+   */
   key: string;
   node_id: string | null;
   /** The publisher's ref for the node, where the package carries one. */
@@ -52,8 +66,12 @@ export interface LayerNode {
   /** The public judgment in a word: its status or standing, "estimate", "not assessed", or "not on the public graph". */
   on_public: string;
   compared: Compared;
-  /** The public ids of the nodes the page releases as subclaims. */
+  /** The keys of the layer's nodes the page releases as subclaims. */
   subclaims: string[];
+  /** How many subclaims it releases that are nodes of the publisher's graph whose page is not published here. */
+  unpublished_subclaims: number;
+  /** The record of keys it is read under: the first key of those that continue one another. */
+  record: string;
   release_id: string;
   received_at: string;
 }
@@ -109,12 +127,23 @@ function comparedOf(here: string, card: ClaimCard | undefined, kind: string | nu
 /** Every node of an account's layer, newest first. */
 async function layerOf(accountId: string): Promise<LayerNode[]> {
   const rows = await latestPackages(accountId);
-  const byKey = new Map<string, { row: LatestRow; pkg: PublishedPagePackage }>();
+  const records = await recordsOf(accountId);
+  const recordOf = (keyId: string) => records.get(keyId) ?? keyId;
+  // The account's newest record is read without a prefix on its keys.
+  const newest = rows.length > 0 ? recordOf([...rows].sort((a, b) => (a.received_at < b.received_at ? 1 : -1))[0]!.key_id) : null;
+  const keyOf = (record: string, nodeId: string | null, ref: string | null, id: string) =>
+    nodeId ?? (ref ? (record === newest ? ref : `${record.slice(0, 16)}:${ref}`) : id);
+  const byKey = new Map<string, { row: LatestRow; pkg: PublishedPagePackage; record: string }>();
+  // Each publisher's ref, within its record, to the key of the node it names in the layer.
+  const byRef = new Map<string, string>();
   for (const row of rows) {
     const pkg = currentPackage(row.package);
-    const key = row.node_id ?? row.node_ref ?? pkg.node.ref ?? row.id;
+    const record = recordOf(row.key_id);
+    const ref = row.node_ref ?? pkg.node.ref ?? null;
+    const key = keyOf(record, row.node_id, ref, row.id);
+    if (ref) byRef.set(`${record}\u0000${ref}`, key);
     const had = byKey.get(key);
-    if (!had || had.row.received_at < row.received_at) byKey.set(key, { row, pkg });
+    if (!had || had.row.received_at < row.received_at) byKey.set(key, { row, pkg, record });
   }
   const publicIds = [...byKey.values()].map((v) => v.row.node_id).filter((id): id is string => !!id);
   const cards = new Map<string, ClaimCard>();
@@ -122,8 +151,18 @@ async function layerOf(accountId: string): Promise<LayerNode[]> {
     for (const [id, card] of await getClaimCards(publicIds.slice(i, i + 100))) cards.set(id, card);
   }
   const out: LayerNode[] = [];
-  for (const [key, { row, pkg }] of byKey) {
+  for (const [key, { row, pkg, record }] of byKey) {
     const shape = shapeOfPublishedPage(pkg);
+    const subclaims: string[] = [];
+    let unpublished = 0;
+    for (const s of shape?.subclaims ?? []) {
+      if (s.node_id) subclaims.push(s.node_id);
+      else if (s.ref) {
+        const to = byRef.get(`${record}\u0000${s.ref}`);
+        if (to) subclaims.push(to);
+        else unpublished++;
+      }
+    }
     const card = row.node_id ? cards.get(row.node_id) : undefined;
     const kind = shape?.node_kind ?? card?.kind ?? null;
     const verdict = shape?.verdict ?? null;
@@ -142,7 +181,9 @@ async function layerOf(accountId: string): Promise<LayerNode[]> {
       public: card ? { status: card.assessment_status, confidence: card.assessment_confidence, standing: card.standing, estimate: card.estimate } : null,
       on_public: publicWord(card),
       compared: comparedOf(here, card, kind),
-      subclaims: (shape?.subclaims ?? []).map((s) => s.node_id).filter((id): id is string => !!id),
+      subclaims: [...new Set(subclaims)],
+      unpublished_subclaims: unpublished,
+      record,
       release_id: row.release_id,
       received_at: row.received_at.toISOString(),
     });
@@ -246,22 +287,47 @@ export async function listPublishedLayers(): Promise<Array<Record<string, unknow
 /** Nodes of the layer no other node of it releases as a subclaim: where its pages start. */
 function rootsOf(nodes: LayerNode[]): LayerNode[] {
   const cited = new Set(nodes.flatMap((n) => n.subclaims));
-  return nodes.filter((n) => !(n.node_id && cited.has(n.node_id)));
+  return nodes.filter((n) => !cited.has(n.key));
 }
 
 /** How many nodes of the layer sit under a node, through the subclaims its pages release. */
-function underCount(node: LayerNode, byId: Map<string, LayerNode>): number {
+function underCount(node: LayerNode, byKey: Map<string, LayerNode>): number {
   const seen = new Set<string>();
   const walk = (n: LayerNode) => {
     for (const id of n.subclaims) {
       if (seen.has(id)) continue;
       seen.add(id);
-      const next = byId.get(id);
+      const next = byKey.get(id);
       if (next) walk(next);
     }
   };
   walk(node);
   return seen.size;
+}
+
+/** The records a layer's nodes are read under, with when each began and how many nodes it holds, the newest first. */
+async function recordsSummary(accountId: string, nodes: LayerNode[]): Promise<Array<{ record: string; keys: string[]; from: string; nodes: number }>> {
+  const records = await recordsOf(accountId);
+  const keys = await rawQuery<{ key_id: string; first: Date }>(
+    `SELECT key_id, min(registered_at) AS first FROM publishers WHERE account_id = $1 GROUP BY key_id`,
+    [accountId]
+  );
+  const out = new Map<string, { record: string; keys: string[]; from: Date; nodes: number }>();
+  for (const k of keys) {
+    const record = records.get(k.key_id) ?? k.key_id;
+    const had = out.get(record) ?? { record, keys: [], from: k.first, nodes: 0 };
+    had.keys.push(k.key_id);
+    if (k.first < had.from) had.from = k.first;
+    out.set(record, had);
+  }
+  for (const n of nodes) {
+    const had = out.get(n.record);
+    if (had) had.nodes++;
+  }
+  return [...out.values()]
+    .filter((r) => r.nodes > 0)
+    .sort((a, b) => (a.from < b.from ? 1 : -1))
+    .map((r) => ({ record: r.record, keys: r.keys, from: r.from.toISOString(), nodes: r.nodes }));
 }
 
 /**
@@ -274,7 +340,7 @@ export async function readPublishedLayer(accountId: string): Promise<Record<stri
   const nodes = await layerOf(accountId);
   if (nodes.length === 0) return null;
   const publisher = (await publishersOf([accountId])).get(accountId) ?? null;
-  const byId = new Map(nodes.filter((n) => n.node_id).map((n) => [n.node_id!, n]));
+  const byKey = new Map(nodes.map((n) => [n.key, n]));
   const table = new Map<string, number>();
   for (const n of nodes) table.set(`${n.here}\u0000${n.on_public}`, (table.get(`${n.here}\u0000${n.on_public}`) ?? 0) + 1);
   const releaseRows = await rawQuery<{ release_id: string; package: PublishedPagePackage; pages: string; last: Date }>(
@@ -284,7 +350,7 @@ export async function readPublishedLayer(accountId: string): Promise<Record<stri
     [accountId]
   );
   const roots = rootsOf(nodes)
-    .map((n) => ({ ...n, under: underCount(n, byId) }))
+    .map((n) => ({ ...n, under: underCount(n, byKey) }))
     .sort((a, b) => b.under - a.under || (a.received_at < b.received_at ? 1 : -1));
   return {
     account_id: accountId,
@@ -297,6 +363,9 @@ export async function readPublishedLayer(accountId: string): Promise<Record<stri
     }),
     roots: roots.slice(0, 12),
     roots_total: roots.length,
+    // Each record of keys its pages are read under, the newest first. More than one where a key did not continue the
+    // one before: its pages are this publisher's, and not joined to the earlier record's.
+    records: await recordsSummary(accountId, nodes),
     releases: releaseRows
       .map((r) => {
         const pkg = currentPackage(r.package);

@@ -116,6 +116,20 @@ export default async function PublishedLayerPage({ params }: { params: Promise<{
         <dd>
           <Link href={claimsAt(accountId)}>All {layer.counts.nodes} in Claims →</Link>
         </dd>
+        {(layer.records ?? []).length > 1 && (
+          <>
+            <dt>Keys</dt>
+            <dd>
+              {(layer.records ?? []).map((r, i) => (
+                <div key={r.record}>
+                  {i === 0 ? "Since" : "From"} {new Date(r.from).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, key{" "}
+                  <code>{r.keys[0]!.slice(0, 16)}</code>: {r.nodes === 1 ? "1 node" : `${r.nodes} nodes`}
+                  {i === 0 && ", not joined to those before: this key did not sign as continuing the earlier one"}
+                </div>
+              ))}
+            </dd>
+          </>
+        )}
       </dl>
 
       <h2>Released</h2>
@@ -137,6 +151,9 @@ export default async function PublishedLayerPage({ params }: { params: Promise<{
               )}
               {n.compared === "not_on_the_public_graph" && <span>not on the public graph</span>}
               {n.under > 0 && <span>{n.under === 1 ? "1 node under it" : `${n.under} nodes under it`}</span>}
+              {(n.unpublished_subclaims ?? 0) > 0 && (
+                <span>{n.unpublished_subclaims === 1 ? "cites 1 node whose page is not published" : `cites ${n.unpublished_subclaims} nodes whose pages are not published`}</span>
+              )}
               {n.node_id && <Link href={`/claims/${n.node_id}?at=${accountId}`}>On the public graph →</Link>}
             </div>
           </li>

@@ -47,6 +47,7 @@ import { publishedPageAsText, shapeOfPublishedPage, releaseCovers, type Publishe
 import {
   ATTESTATION_WORDS,
   HOSTING_WORDS,
+  keyContinuationStatement,
   registrationStatement,
   currentPackage,
   verifyPublishedPage,
@@ -89,10 +90,12 @@ interface PublisherRow {
   deployment_name: string | null;
   /** The publisher's verified domain, where one is shown (organization-domains.ts). */
   domain: string | null;
+  /** The key this one continues, where the old key signed that it does (docs/published-pages.md, "A new key"). */
+  continues_key_id: string | null;
 }
 
 const PUBLISHER_COLUMNS = `p.id, p.account_id, p.key_id, p.public_key, p.hosting, p.declared_interest, p.registered_at, p.retired_at, c.display_name AS name,
-  p.deployment_id, (SELECT d.name FROM deployments d WHERE d.id = p.deployment_id) AS deployment_name,
+  p.deployment_id, (SELECT d.name FROM deployments d WHERE d.id = p.deployment_id) AS deployment_name, p.continues_key_id,
   (SELECT od.domain FROM organization_domains od WHERE od.organization_id = p.account_id AND od.removed_at IS NULL AND od.confirmed_at IS NOT NULL
       AND (od.failing_since IS NULL OR od.failing_since > now() - interval '7 days')
     ORDER BY od.failing_since IS NOT NULL, od.confirmed_at DESC LIMIT 1) AS domain`;
@@ -121,7 +124,12 @@ export async function registerPublisher(input: {
   statementNamesDeployment?: boolean;
   /** The organization an admin acts as, where one does: a deployment named by hand must be its own. */
   organizationId?: string | null;
-}): Promise<{ publisher_id: string; key_id: string; hosting: string; in_words: string }> {
+  /**
+   * Statements by keys the deployment signed with before that this key continues their record
+   * (docs/published-pages.md, "A new key"). The first whose key this account registered before is kept.
+   */
+  continues?: Array<{ public_key: string; signature: string }> | null;
+}): Promise<{ publisher_id: string; key_id: string; hosting: string; continues_key_id: string | null; in_words: string }> {
   if (!(input.hosting in HOSTING_WORDS)) {
     throw new PublishedPageError("BAD_HOSTING", `Say where the deployment runs as one of: ${Object.entries(HOSTING_WORDS).map(([k, v]) => `${k} (${v})`).join(", ")}.`);
   }
@@ -187,6 +195,31 @@ export async function registerPublisher(input: {
   if (interest && interest.length > DECLARED_INTEREST_MAX_CHARS) {
     throw new PublishedPageError("TOO_LONG", `A statement of interest is at most ${DECLARED_INTEREST_MAX_CHARS} characters: it is shown whole beside every page you publish.`);
   }
+  // A key continues the record of an earlier one where that key, registered to this account before, signed that it
+  // does. A statement from a key the account never registered, or that does not check, is passed over: the new key
+  // then starts a record of its own, and the answer says so.
+  let continuesKeyId: string | null = null;
+  for (const c of input.continues ?? []) {
+    let oldKeyId: string;
+    try {
+      oldKeyId = keyIdOf(c.public_key.trim());
+      if (oldKeyId === keyId) continue;
+      const ok = cryptoVerify(
+        null,
+        Buffer.from(keyContinuationStatement({ account: input.account, oldPublicKey: c.public_key.trim(), newPublicKey: input.publicKey.trim() }), "utf8"),
+        parsePublicKey(c.public_key),
+        Buffer.from(c.signature, "base64")
+      );
+      if (!ok) continue;
+    } catch {
+      continue;
+    }
+    const [had] = await rawQuery<{ id: string }>(`SELECT id FROM publishers WHERE key_id = $1 AND account_id = $2 LIMIT 1`, [oldKeyId, input.accountId]);
+    if (had) {
+      continuesKeyId = oldKeyId;
+      break;
+    }
+  }
   return withTransaction(async (tx) => {
     await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`publisher-key:${keyId}`]);
     const [live] = await tx.query<{ id: string; account_id: string }>(`SELECT id, account_id FROM publishers WHERE key_id = $1 AND retired_at IS NULL`, [keyId]);
@@ -194,18 +227,35 @@ export async function registerPublisher(input: {
       throw new PublishedPageError("KEY_REGISTERED", "Another account has registered this key. A key speaks for one account at a time.");
     }
     if (live) await tx.query(`UPDATE publishers SET retired_at = now() WHERE id = $1`, [live.id]);
+    // Registered again without a statement, a key keeps the record it was registered as continuing.
+    if (!continuesKeyId) {
+      const [before] = await tx.query<{ continues_key_id: string | null }>(
+        `SELECT continues_key_id FROM publishers WHERE key_id = $1 AND account_id = $2 AND continues_key_id IS NOT NULL ORDER BY registered_at DESC LIMIT 1`,
+        [keyId, input.accountId]
+      );
+      continuesKeyId = before?.continues_key_id ?? null;
+    }
     const [row] = await tx.query<{ id: string }>(
-      `INSERT INTO publishers (account_id, key_id, public_key, hosting, declared_interest, deployment_id, sensitivity_label)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [input.accountId, keyId, input.publicKey.trim(), input.hosting, interest, input.deploymentId ?? null, currentLabel()]
+      `INSERT INTO publishers (account_id, key_id, public_key, hosting, declared_interest, deployment_id, continues_key_id, sensitivity_label)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [input.accountId, keyId, input.publicKey.trim(), input.hosting, interest, input.deploymentId ?? null, continuesKeyId, currentLabel()]
     );
+    const [earlier] = continuesKeyId
+      ? [null]
+      : await tx.query<{ key_id: string }>(`SELECT key_id FROM publishers WHERE account_id = $1 AND key_id <> $2 LIMIT 1`, [input.accountId, keyId]);
     return {
       publisher_id: row!.id,
       key_id: keyId,
       hosting: input.hosting,
+      continues_key_id: continuesKeyId,
       in_words:
         `This account is on record as the publisher for key ${keyId.slice(0, 16)}, of ${deploymentName ? `its deployment ${deploymentName}, which` : "a deployment that"} runs on ${HOSTING_WORDS[input.hosting as Hosting]}. ` +
-        `The registration is public. A page published under this key is public on this account's record as its graph's own, beside the public graph and not part of it. Where the public graph holds the page's node, it is also submitted there as a source and reviewed and weighed as any contribution is.`,
+        `The registration is public. A page published under this key is public on this account's record as its graph's own, beside the public graph and not part of it. Where the public graph holds the page's node, it is also submitted there as a source and reviewed and weighed as any contribution is.` +
+        (continuesKeyId
+          ? ` The key continues the record of key ${continuesKeyId.slice(0, 16)}, which signed that it does: pages published under it carry on from that key's.`
+          : earlier
+            ? ` No key this account registered before signed that this one continues it, so pages published under it start a record of their own, shown as this account's beside the earlier one's and not joined to it.`
+            : ""),
     };
   });
 }
@@ -386,6 +436,99 @@ export async function citedNodes(
   return Object.fromEntries(rows.map((r) => [r.id, { ...r, page_url: `${base}/claims/${r.id}` }]));
 }
 
+/**
+ * The keys of one record: a key with every key it continues or that
+ * continues it, among one account's (docs/published-pages.md, "A new key").
+ * A publisher's ref is read within one record: a key that does not continue
+ * another starts a record of its own, whose refs are not joined to the
+ * other's.
+ */
+export async function recordKeys(accountId: string, keyId: string): Promise<Set<string>> {
+  const records = await recordsOf(accountId);
+  const mine = records.get(keyId) ?? keyId;
+  return new Set([keyId, ...[...records].filter(([, r]) => r === mine).map(([k]) => k)]);
+}
+
+/**
+ * Each key an account registered, with the record it belongs to: the first
+ * key registered of those that continue one another.
+ */
+export async function recordsOf(accountId: string): Promise<Map<string, string>> {
+  const rows = await rawQuery<{ key_id: string; continues_key_id: string | null; first: Date }>(
+    `SELECT key_id, continues_key_id, min(registered_at) OVER (PARTITION BY key_id) AS first FROM publishers WHERE account_id = $1`,
+    [accountId]
+  );
+  const near = new Map<string, Set<string>>();
+  const first = new Map<string, number>();
+  for (const r of rows) {
+    if (!near.has(r.key_id)) near.set(r.key_id, new Set());
+    first.set(r.key_id, r.first.getTime());
+    if (r.continues_key_id) {
+      near.get(r.key_id)!.add(r.continues_key_id);
+      if (!near.has(r.continues_key_id)) near.set(r.continues_key_id, new Set());
+      near.get(r.continues_key_id)!.add(r.key_id);
+    }
+  }
+  const out = new Map<string, string>();
+  for (const start of near.keys()) {
+    if (out.has(start)) continue;
+    const group = [start];
+    const seen = new Set(group);
+    for (let i = 0; i < group.length; i++) {
+      for (const k of near.get(group[i]!) ?? []) {
+        if (!seen.has(k)) {
+          seen.add(k);
+          group.push(k);
+        }
+      }
+    }
+    const head = group.sort((a, b) => (first.get(a) ?? Infinity) - (first.get(b) ?? Infinity) || (a < b ? -1 : 1))[0]!;
+    for (const k of group) out.set(k, head);
+  }
+  return out;
+}
+
+/** What a publisher's ref a page cites resolves to: the page its publisher published of that node, in the same record, or null where none is published. */
+export interface CitedRef {
+  published_page_id: string;
+  /** The node here, where the page names one: a node the publisher proposed and this graph admitted is followed to it. */
+  node_id: string | null;
+  /** The node's wording: this graph's where it holds the node, else the page's own where it releases it. */
+  text: string | null;
+  status: string | null;
+}
+
+/**
+ * The publisher's refs a page cites (#1334), each resolved to the page the
+ * same publisher published of that node under a key of the same record, or
+ * to null: a node of its graph whose page is not published here. Where that
+ * node's page names a node this graph holds (a proposal admitted since), the
+ * ref is followed to it.
+ */
+export async function citedRefs(accountId: string, keyId: string, shape: PublishedPageShape | null): Promise<Record<string, CitedRef | null>> {
+  if (!shape) return {};
+  const refs = [...new Set([...shape.subclaims.flatMap((s) => (s.ref ? [s.ref] : [])), ...shape.arguments.flatMap((a) => a.premise_refs ?? [])])];
+  if (refs.length === 0) return {};
+  const keys = [...(await recordKeys(accountId, keyId))];
+  const rows = await rawQuery<{ id: string; node_id: string | null; node_ref: string; text: string | null; status: string | null; package: PublishedPagePackage }>(
+    `SELECT DISTINCT ON (p.node_ref) p.id, p.node_id, p.node_ref, c.text, a.status, k.package
+       FROM published_pages p
+       JOIN published_page_packages k ON k.published_page_id = p.id
+       LEFT JOIN claims c ON c.id = p.node_id AND c.state = 'active'
+       LEFT JOIN assessments_in_force a ON a.claim_id = c.id
+      WHERE p.account_id = $1 AND p.key_id = ANY($2::text[]) AND p.node_ref = ANY($3::text[])
+      ORDER BY p.node_ref, k.received_at DESC`,
+    [accountId, keys, refs]
+  );
+  const found = new Map(
+    rows.map((r) => {
+      const own = shapeOfPublishedPage(currentPackage(r.package))?.wording;
+      return [r.node_ref, { published_page_id: r.id, node_id: r.node_id, text: r.text ?? (own && !own.held ? (own.text ?? null) : null), status: r.status }] as const;
+    })
+  );
+  return Object.fromEntries(refs.map((ref) => [ref, found.get(ref) ?? null]));
+}
+
 const SOURCE_ADDRESS = (publishedPageId: string, sequence: number) => `minerval:published-page/${publishedPageId}/${sequence}`;
 
 // ---- what the Reviewer and the Steward are told -----------------------------------------
@@ -558,7 +701,25 @@ export async function examinePackage(input: { accountId: string; pkg: unknown })
     `SELECT id, sequence, source_id, published_page_id FROM published_page_packages WHERE hash = $1`,
     [pkg.hash]
   );
-  const publication = await findPublication(rawQuery, { keyId: pkg.publisher.key_id, releaseId: pkg.release.id, ref, publicId });
+  let publication = await findPublication(rawQuery, { keyId: pkg.publisher.key_id, releaseId: pkg.release.id, ref, publicId });
+  // Where no publication has this key and ref, the package may still carry on a chain this graph holds: the node's
+  // ref changed when its deployment moved to format /4, or a new key signs it. The package it names as the one before
+  // says which. Under a key that continues that package's key the chain is the same publication; under one that does
+  // not, the package starts a record of its own after it (docs/published-pages.md, "A new key").
+  let startsAfter: number | null = null;
+  if (!publication && !already && pkg.sequence > 1 && pkg.previous_hash) {
+    const [before] = await rawQuery<PublicationRow & { sequence: number }>(
+      `SELECT ${PUBLICATION_COLUMNS.split(", ").map((c) => `p.${c}`).join(", ")}, k.sequence
+         FROM published_page_packages k JOIN published_pages p ON p.id = k.published_page_id
+        WHERE k.hash = $1 AND p.account_id = $2 AND p.release_id = $3`,
+      [pkg.previous_hash, publisher.account_id, pkg.release.id]
+    );
+    if (before) {
+      const { sequence, ...row } = before;
+      if ((await keysContinued(publisher.account_id, pkg.publisher.key_id)).has(row.key_id)) publication = row;
+      else startsAfter = sequence;
+    }
+  }
   if (publication?.node_id && publication.node_id !== publicId) {
     // A page submitted to a node stays that node's: its record there is the node's. A node merged since is followed.
     const [merged] = publicId ? await rawQuery<{ merged_into: string | null }>(`SELECT merged_into FROM claims WHERE id = $1`, [publication.node_id]) : [];
@@ -572,7 +733,7 @@ export async function examinePackage(input: { accountId: string; pkg: unknown })
     }
   }
   if (!already) {
-    const have = publication?.latest_sequence ?? 0;
+    const have = publication?.latest_sequence ?? startsAfter ?? 0;
     if (pkg.sequence !== have + 1) {
       throw new PublishedPageError(
         "OUT_OF_ORDER",
@@ -593,6 +754,31 @@ export async function examinePackage(input: { accountId: string; pkg: unknown })
 }
 
 type Query = <T>(text: string, params?: unknown[]) => Promise<T[]>;
+
+/**
+ * The keys whose record a key carries on: itself, the key it was registered
+ * as continuing, and so back, among the keys of one account
+ * (docs/published-pages.md, "A new key").
+ */
+export async function keysContinued(accountId: string, keyId: string): Promise<Set<string>> {
+  const rows = await rawQuery<{ key_id: string; continues_key_id: string | null }>(
+    `SELECT DISTINCT key_id, continues_key_id FROM publishers WHERE account_id = $1 AND continues_key_id IS NOT NULL`,
+    [accountId]
+  );
+  const continues = new Map<string, string[]>();
+  for (const r of rows) continues.set(r.key_id, [...(continues.get(r.key_id) ?? []), r.continues_key_id!]);
+  const out = new Set<string>([keyId]);
+  const walk = [keyId];
+  while (walk.length > 0) {
+    for (const k of continues.get(walk.pop()!) ?? []) {
+      if (!out.has(k)) {
+        out.add(k);
+        walk.push(k);
+      }
+    }
+  }
+  return out;
+}
 
 /**
  * The publication a package belongs to: by the publisher's reference where
@@ -656,12 +842,14 @@ export async function admitPackage(examined: Awaited<ReturnType<typeof examinePa
         )[0]!;
     }
     // The publication takes on what this package says of the node and it did not: the publisher's reference, on the
-    // first package in format /3; the node here, on the first package that names one, which submits the page to it.
-    if ((ref && !publication.node_ref) || (publicId && publication.node_id !== publicId)) {
+    // first package in format /3, and the new one where it changed (format /4, which makes it without the key); the
+    // key, where one that continues the old signs it now; the node here, on the first package that names one, which
+    // submits the page to it.
+    if ((ref && publication.node_ref !== ref) || publication.key_id !== pkg.publisher.key_id || (publicId && publication.node_id !== publicId)) {
       publication = (
         await tx.query<PublicationRow>(
-          `UPDATE published_pages SET node_ref = COALESCE(node_ref, $2), node_id = COALESCE($3, node_id) WHERE id = $1 RETURNING ${PUBLICATION_COLUMNS}`,
-          [publication.id, ref, publicId]
+          `UPDATE published_pages SET node_ref = COALESCE($2, node_ref), key_id = $4, node_id = COALESCE($3, node_id) WHERE id = $1 RETURNING ${PUBLICATION_COLUMNS}`,
+          [publication.id, ref, publicId, pkg.publisher.key_id]
         )
       )[0]!;
     }
@@ -1018,6 +1206,8 @@ export async function readPublishedPage(publishedPageId: string, opts: { sequenc
     released_version_of: shapeOfPublishedPage(releasedPkg) ? releasedPkg.page!.version_of : null,
     page: shapeOfPublishedPage(releasedPkg),
     cited: await citedNodes(shapeOfPublishedPage(releasedPkg)),
+    // The nodes of its publisher's graph it cites that this graph did not hold, each with its own page here where one is published (#1334).
+    cited_refs: await citedRefs(publication.account_id, publication.key_id, shapeOfPublishedPage(releasedPkg)),
     source_id: releasedRow.source_id,
     audit: releasedPkg.page?.audit ?? null,
     fingerprint: releasedPkg.page?.fingerprint ?? null,
@@ -1071,6 +1261,8 @@ export async function publisherRecord(accountId: string): Promise<Record<string,
       declared_interest: r.declared_interest,
       registered_at: r.registered_at.toISOString(),
       retired_at: r.retired_at?.toISOString() ?? null,
+      // The key it continues, which signed that it does; null where it starts a record of its own.
+      continues_key_id: r.continues_key_id,
     })),
     published_pages: await listPublishedPages({ accountId }),
     // The mandates it has published, which a request here can be addressed to, each with how its gate is set for the mandate's work (published-mandate-service.ts).

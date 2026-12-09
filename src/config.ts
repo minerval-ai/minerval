@@ -1707,6 +1707,13 @@ const configSchema = z.object({
   // (`npx tsx scripts/published-page.ts keygen`). Its public half is
   // registered on the public graph by the organization's account there.
   publishSigningKey: z.string().default("").transform(normalizePrivateKey),
+  // The key the deployment signed with before PUBLISH_SIGNING_KEY, where it
+  // was another the machine set and the deployment still holds it. The new
+  // key's registration carries a statement signed with it, so that the
+  // public graph takes the pages signed after as the same record as those
+  // signed before (docs/published-pages.md, "A new key"). Unset where there
+  // is none; the key the deployment made for itself needs no setting.
+  publishSigningKeyPrevious: z.string().default("").transform(normalizePrivateKey),
   // Where this deployment runs, stated on every package in fixed words:
   // "own_machines" (the organization's own), "minerval" (Minerval's) or
   // "third_party" (a third party's). No default: a package is not built
@@ -2250,6 +2257,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     mirrorFeedNextPublicKeys: env.MIRROR_FEED_NEXT_PUBLIC_KEYS,
     mirrorApplyIntervalSeconds: env.MIRROR_APPLY_INTERVAL_SECONDS,
     publishSigningKey: env.PUBLISH_SIGNING_KEY,
+    publishSigningKeyPrevious: env.PUBLISH_SIGNING_KEY_PREVIOUS,
     deploymentHosting: env.DEPLOYMENT_HOSTING,
     publicGraphApiUrl: env.PUBLIC_GRAPH_API_URL,
     publicActsBy: env.PUBLIC_ACTS_BY || undefined,

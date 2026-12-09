@@ -647,6 +647,8 @@ describe("the columns", () => {
       "organization_settings",
       // A deployment's choice whether its acts outside send the person's name: one flag.
       "outside_naming",
+      // The secret this deployment's nodes' refs outside are made from: the owner's alone (docs/published-pages.md).
+      "outside_ref_salt",
       // The owl ledger and what is paid out of it.
       "owl_ledger",
       // Whose material a source is, and who may do what (src/permissions.ts).
