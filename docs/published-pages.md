@@ -319,12 +319,80 @@ its key.
   lists them too ("Cites, on this graph: claim <id>"). With it: the record,
   the history of versions, and the check.
 - `GET /published-pages/:id/package`: the package exactly as signed.
+- `GET /published-layers`, `GET /published-layers/:account_id` and
+  `GET /published-layers/:account_id/nodes`: each publisher's layer, below.
+
+### A publisher's layer
+
+What one organization publishes is a graph of its own laid over the public
+graph: its judgments of nodes the public graph holds, kept beside the public
+graph's and never replacing them, and nodes the public graph does not hold.
+Read whole it is a **layer**, the same thing a label is inside a deployment
+(`web/lib/label-layers.ts`, `src/services/overlay-service.ts`); the site
+calls a publisher's layer its **published graph**
+(`src/services/published-layer-service.ts`, #1334).
+
+- **Its nodes.** One per node of the publisher's graph: the public node
+  where a page names one, else the publisher's ref for it. Where the
+  publisher released one node under several releases, the newest package
+  received is the layer's.
+- **Its edges** are the subclaims a page releases with the public id of the
+  node they cite (#1157). A subclaim held only in the publisher's graph has
+  no id that crosses, so it is not an edge yet.
+- **Against the public graph.** Each node has `here`, the layer's judgment
+  in a word (a claim's status, a question's standing, `estimate`, or `held`
+  where no page is shown), and `on_public`, the public graph's (the same
+  words, `not assessed`, or `not on the public graph`). `compared` is
+  `agrees`, `differs`, `not_assessed_on_the_public_graph`,
+  `not_on_the_public_graph`, `held_here`, or `not_compared` for estimates of
+  a quantity, which are read side by side.
+- **Computed when read**, from the packages kept. It is a view of them, not a
+  record of its own, and takes no trust of its own.
+
+`GET /published-layers` lists the layers, the one most recently added to
+first, each with its publisher, its counts and its newest few nodes.
+`GET /published-layers/:account_id` is one layer: `table` crosses `here`
+with `on_public`, one cell per pair that occurs; `roots` are the nodes no
+other node of it releases as a subclaim, those with most under them first;
+and its releases. `GET /published-layers/:account_id/nodes` lists its nodes,
+narrowed by `compared`, by a cell of the table (`here`, `on_public`), by
+words (`q`) or to given public nodes (`node_id`).
+
+On the site:
+
+- **`/published`** lists published graphs, one card per publisher: its
+  counts, each linking into Claims at it, its newest nodes, and links to its
+  page and to Claims at it. "Recent pages" (`?view=recent`) is every
+  published page, newest first, whoever published it.
+- **`/published/graph/:accountId`** is one published graph: its statement
+  of interest, a search of it, who writes and reads it and where it runs,
+  "Released" (its roots, each with its judgment, the public graph's where
+  they differ, and how many nodes sit under it), the table of its judgments
+  against the public graph's, each cell opening those nodes in Claims, its
+  releases, and a link to its record.
+- **Claims at a layer.** On the public graph, `/claims?at=<account id>`
+  lists the layer's nodes, each badge marked with the layer's purple square,
+  with the public graph's judgment beside it where they differ, and filters
+  for nodes judged differently and nodes the public graph does not hold.
+- **The reading bar.** On the public graph it is hidden until a reader
+  chooses a publisher's layer (from a claim's "Assessed in" strip, a
+  published graph's page, or a published graph's counts). It names the
+  layer, holds a picker that searches the others, and has "Public graph
+  only" to go back. Inside a deployment a node is read at a label through
+  the label strip instead (`web/components/claim/InsideVersions.tsx`).
+- **Colour.** A publisher's layer is purple wherever it appears, the colour
+  of an organization speaking (`--org-voice` in `web/app/globals.css`), also
+  used in the header when a member acts as an organization. It is never a
+  status: the status keeps its own colour beside it. Inside a deployment the
+  `published` label takes the same purple, and no other label's hue is a
+  purple (`labelColour`, `web/components/work/ui.tsx`).
 
 ### On a page of its own
 
-Every published page is read at `/published/:id`, and listed at
-`/published` (linked from the site's footer and from the publisher's
-contributor page). The head says first whose page it is: published by its
+Every published page is read at `/published/:id`, listed under its
+publisher's published graph and in "Recent pages" at `/published?view=recent`
+(linked from the site's footer and from the publisher's contributor page).
+The head says first whose page it is: published by its
 publisher from its own graph, that graph's assessment and not the public
 graph's. Then whether the public graph holds the node, and if it does
 where the page stands on it (among its sources and on its second tab,
@@ -344,8 +412,11 @@ The public assessment is the page's default and stays the one assessment of
 everything public, the published page included once the Steward has weighed
 it. A line under the verdict says whether it has.
 
-A published page that is on the node's page is a second tab, "Redacted
-assessment on sealed evidence". It is the claim page's own reading column
+Where a published page is on the node's page, an "Assessed in" strip above
+the page names the public graph and each such publisher, its newest page of
+the node for each. Choosing one reads the node at that publisher's layer
+(`?at=<account id>`; `?published=<id>` opens one page), with the reading bar
+above. The page shown is the redacted assessment on sealed evidence. It is the claim page's own reading column
 (`ClaimView`) fed the published page: the same verdict band, Assessment,
 Full reasoning, Decomposition and Provenance, drawn by the same components.
 What differs is marks and holds. A removal is marked inline. A held part
@@ -413,6 +484,10 @@ MCP). The members-only build does not show the button.
   graph looks among published pages for one whose wording matches a node
   the public graph came to hold some other way.
 
+- **A layer's own nodes joined to each other.** A subclaim of a node held
+  only in the publisher's graph has no id that crosses, so a layer's edges
+  run only to public nodes; the claim map is not yet read at a layer, nor a
+  public claim's decomposition through one (#1334, phases 2 and 3).
 - **What else passes between the two graphs** is in
   [outward-acts.md](outward-acts.md): what the public says back about a
   published page, requests taken up in public, public mandates and funding

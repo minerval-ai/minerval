@@ -2,13 +2,17 @@ import { OnThePublicGraph } from "@/components/outside/OnThePublicGraph";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { loadClaim, loadFeatures, loadMergedFrom, loadPublishedPage, loadPublishedPages } from "@/lib/data";
+import { loadClaim, loadFeatures, loadMergedFrom, loadPublishedLayers, loadPublishedPage, loadPublishedPages } from "@/lib/data";
+import { membersOnly } from "@/lib/members";
+import { ReadingBar } from "@/components/published/ReadingBar";
 import { loadInsideNode } from "@/lib/inside-node";
 import { mergedFromParam, mergedRedirectPath } from "@/lib/merged";
 import { claimPreview, describePreview, truncateText } from "@/lib/preview";
 import { ClaimMargins } from "@/components/claim/ClaimMargins";
 import { MergedFromNote } from "@/components/claim/MergedFromNote";
 import { PageHead } from "@/components/PageHead";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // What a pasted link to this page unfurls into: the claim as the title, and
 // the graph's judgment of it, whole, as the description (lib/preview.ts). The
@@ -87,9 +91,19 @@ export default async function ClaimPage({
   // that is on the node's page is a second tab, read at ?published=<id>.
   const publishedPages = source === "live" ? await loadPublishedPages(detail.claim.id) : [];
   const query = await searchParams;
-  const wanted = typeof query.published === "string" ? query.published : null;
+  // On the public graph, ?at=<account> reads the node at that publisher's layer (docs/published-pages.md,
+  // "A publisher's layer"): its newest page of the node, where that page is on the node's page. Inside a
+  // deployment `at` names a label, and lib/inside-node.ts reads it.
+  const atLayer = !membersOnly() && typeof query.at === "string" && UUID.test(query.at) ? query.at : null;
+  const ofLayer = atLayer ? publishedPages.find((p) => p.publisher.account_id === atLayer) : undefined;
+  const wanted = typeof query.published === "string" ? query.published : (ofLayer?.published_page_id ?? null);
   const onPage = wanted ? publishedPages.find((p) => p.published_page_id === wanted && p.on_the_node.on_the_nodes_page) : undefined;
   const published = onPage ? await loadPublishedPage(onPage.published_page_id, Number(query.package) || undefined) : null;
+  // The reading bar: shown on the public graph only once a reader has chosen a publisher's layer.
+  const readingAt = atLayer ?? (published ? published.publisher.account_id : null);
+  const layers = readingAt ? await loadPublishedLayers() : null;
+  const readingName =
+    layers?.find((l) => l.account_id === readingAt)?.publisher?.name ?? publishedPages.find((p) => p.publisher.account_id === readingAt)?.publisher.name;
   // Inside a private deployment that holds material at more than one label:
   // the node's assessment at each label this reader reads, and the pages of
   // it released to a label they read (lib/inside-node.ts). Null on the public
@@ -104,6 +118,26 @@ export default async function ClaimPage({
   return (
     <>
       {mergedFrom && <MergedFromNote from={mergedFrom} />}
+      {readingAt && readingName && (
+        <div className="col-wide">
+          <ReadingBar
+            current={{ account_id: readingAt, name: readingName }}
+            layers={(layers ?? []).map((l) => ({ account_id: l.account_id, name: l.publisher?.name ?? "A publisher" }))}
+            path={`/claims/${detail.claim.id}`}
+          />
+          {ofLayer && !onPage && (
+            <p className="layer-whose" style={{ margin: "-.4rem 0 1rem" }}>
+              {readingName}&rsquo;s page of this node is on its published graph and not on this node&rsquo;s page:{" "}
+              <Link href={`/published/${ofLayer.published_page_id}`}>read it there</Link>.
+            </p>
+          )}
+          {atLayer && !ofLayer && (
+            <p className="layer-whose" style={{ margin: "-.4rem 0 1rem" }}>
+              {readingName}&rsquo;s published graph does not judge this node. The public graph&rsquo;s assessment is below.
+            </p>
+          )}
+        </div>
+      )}
       <ClaimMargins detail={detail} source={source} features={await loadFeatures()} publishedPages={publishedPages} published={published} inside={inside} />
       {/* In a private deployment, for a node the mirror holds: paying for its public assessment (docs/outward-acts.md). */}
       {source === "live" && !published && <OnThePublicGraph nodeId={detail.claim.id} />}

@@ -66,7 +66,7 @@ export default async function PublishedPagePage({ params, searchParams }: { para
   return (
     <article className="col claim-page published-standalone">
       <PageHead
-        back={{ href: "/published", label: "published pages" }}
+        back={{ href: `/published/graph/${view.publisher.account_id}`, label: `${view.publisher.name}’s published graph` }}
         kicker={<>Published page · {SEALED_TAB.toLowerCase()}</>}
         variant="statement"
         title={title}
@@ -75,7 +75,7 @@ export default async function PublishedPagePage({ params, searchParams }: { para
       {/* Whose page this is, before anything it says: the publisher's graph's assessment, never the public graph's. */}
       <div className="published-intro published-owner">
         <p style={{ ...quiet, margin: 0 }}>
-          Published by <Link href={`/contributors/${view.publisher.account_id}`}>{view.publisher.name}</Link> from its own graph. It is the page that
+          Published by <Link href={`/published/graph/${view.publisher.account_id}`}>{view.publisher.name}</Link> from its own graph. It is the page that
           graph&rsquo;s Steward wrote of this node, on evidence that is not public, under the same constitution as the public graph&rsquo;s, and shown
           after redaction under that graph&rsquo;s published policy. It is {view.publisher.name}&rsquo;s graph&rsquo;s assessment, not the public
           graph&rsquo;s.
@@ -170,7 +170,7 @@ export default async function PublishedPagePage({ params, searchParams }: { para
 
       <hr className="thin" />
       <p style={{ fontFamily: "var(--sans)", fontSize: ".74rem", color: "var(--faint)" }}>
-        Published pages are listed on <Link href="/published">the index of published pages</Link>. A publisher is an account that registered its
+        Each page is one node of its publisher&rsquo;s <Link href="/published">published graph</Link>. A publisher is an account that registered its
         deployment&rsquo;s signing key; that says who publishes under the key and nothing about how far a page is to be believed.
       </p>
     </article>

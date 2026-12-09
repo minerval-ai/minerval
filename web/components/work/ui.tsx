@@ -1,4 +1,4 @@
-import { PUBLIC_GRAPH_LABEL } from "@/lib/label-layers";
+import { PUBLIC_GRAPH_LABEL, type LabelLayers } from "@/lib/label-layers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageHead } from "../PageHead";
@@ -77,10 +77,13 @@ export function Count({ n, hot = false }: { n: number; hot?: boolean }) {
 
 // A label's colour: labels are named by each deployment, so each gets one of a
 // fixed set of hues from its name, the same wherever it appears. The public
-// graph's label is grey.
-const LABEL_HUES = ["#6aa2e6", "#d9a441", "#a993e8", "#e88aa6", "#5fb39a", "#e0875a", "#7fa7c9", "#b9a35a"];
-export function labelColour(name: string): string {
+// graph's label is grey, and the published one is purple, the colour of an
+// organization speaking, as a publisher's layer is drawn outside. No other
+// label takes a purple, so none can be read as published.
+const LABEL_HUES = ["#6aa2e6", "#d9a441", "#e88aa6", "#5fb39a", "#e0875a", "#7fa7c9", "#b9a35a"];
+export function labelColour(name: string, layers?: LabelLayers): string {
   if (name === PUBLIC_GRAPH_LABEL) return "#8b8d88";
+  if (layers ? layers.split && name === layers.published : name === "published") return "var(--org-voice)";
   // FNV-1a: spreads short names across the hues better than a plain sum.
   let h = 2166136261;
   for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;

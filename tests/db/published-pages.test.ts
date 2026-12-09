@@ -590,6 +590,28 @@ describe("a mirrored node's page, shown outside and standing", () => {
     expect(everything.includes(SECRET)).toBe(false);
   });
 
+  it("is read as a node of its publisher's layer, judged beside the public graph and never in its place", async () => {
+    const index = await pubApi("GET", `/published-layers`, undefined, null);
+    expect(index.status).toBe(200);
+    const mine = index.json.published_layers.find((l: any) => l.account_id === id.orgAccount);
+    expect(mine.publisher).toMatchObject({ name: `Halden Works ${tag}`, runs_on: "the organization's own machines" });
+    expect(mine.counts).toMatchObject({ nodes: 1, on_the_public_graph: 1, differs: 1, not_on_the_public_graph: 0 });
+    const layer = await pubApi("GET", `/published-layers/${id.orgAccount}`, undefined, null);
+    expect(layer.status).toBe(200);
+    // Supported here, inconclusive on the public graph: one cell of the table.
+    expect(layer.json.table).toEqual([{ here: "supported", on_public: "inconclusive", count: 1 }]);
+    // The node it releases a subclaim of is not in the layer, so the page's node is a root with one node under it.
+    expect(layer.json.roots.map((r: any) => [r.node_id, r.under, r.subclaims])).toEqual([[id.p, 1, [id.q]]]);
+    expect(layer.json.releases).toHaveLength(1);
+    const nodes = await pubApi("GET", `/published-layers/${id.orgAccount}/nodes?compared=differs`, undefined, null);
+    expect(nodes.json.total).toBe(1);
+    expect(nodes.json.nodes[0]).toMatchObject({ node_id: id.p, published_page_id: publishedPageId, here: "supported", on_public: "inconclusive", compared: "differs" });
+    expect((await pubApi("GET", `/published-layers/${id.orgAccount}/nodes?compared=agrees`, undefined, null)).json.total).toBe(0);
+    expect((await pubApi("GET", `/published-layers/${randomUUID()}`, undefined, null)).status).toBe(404);
+    // The layer serves nothing the page holds back.
+    expect(JSON.stringify([index.json, layer.json, nodes.json]).includes(SECRET)).toBe(false);
+  });
+
   it("fails the check on each tampering, and the public graph keeps none of them", async () => {
     const resign = async (pkg: PublishedPagePackage, pem = publishKey.privateKeyPem, publicKey = publishKey.publicKey): Promise<PublishedPagePackage> => {
       const body = { ...pkg, publisher: { key_id: keyIdOf(publicKey), public_key: publicKey } };

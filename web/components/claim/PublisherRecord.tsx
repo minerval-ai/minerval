@@ -17,6 +17,11 @@ export function PublisherRecordSection({ record }: { record: PublisherRecord }) 
         registration says who submits pages under the key and nothing about how far they are to be believed. A page it publishes is reviewed and
         weighed as any contribution is.
       </p>
+      {record.published_pages.length > 0 && (
+        <p style={{ fontFamily: "var(--sans)", fontSize: ".86rem" }}>
+          <Link href={`/published/graph/${record.account_id}`}>Its published graph →</Link>
+        </p>
+      )}
       <dl className="record-rows">
         <dt>Where it runs</dt>
         <dd>{live.runs_on.charAt(0).toUpperCase() + live.runs_on.slice(1)}, by its own statement. {live.attested_by.charAt(0).toUpperCase() + live.attested_by.slice(1)}.</dd>

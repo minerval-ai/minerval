@@ -20,6 +20,9 @@ import { loadStanding } from "@/lib/standing";
 import { membersOnly } from "@/lib/members";
 import { FidelityBadge } from "@/components/list/ListView";
 import { Lbl } from "@/components/work/ui";
+import { LayerClaims } from "@/components/published/LayerClaims";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // How many newest claims the demoted "recently added" strip shows in the
 // overview. Small on purpose: it is orientation, not the feed.
@@ -83,13 +86,19 @@ export default async function ClaimsIndex({
 }: {
   searchParams: Promise<{
     q?: string; assessed?: string; imp?: string; prizes?: string; type?: string; tag?: string; kind?: string;
-    label?: string;
+    label?: string; at?: string; compared?: string; here?: string; on_public?: string; offset?: string;
   }>;
 }) {
   const {
     q, assessed: assessedRaw, imp: impRaw, prizes: prizesRaw, type: typeRaw, tag: tagRaw, kind: kindRaw,
-    label: labelRaw,
+    label: labelRaw, at, compared, here, on_public: onPublic, offset,
   } = await searchParams;
+
+  // Read at a publisher's layer (docs/published-pages.md, "A publisher's layer"): on the public graph only,
+  // where `at` names a publisher's account. Inside a deployment a node is read at a label instead.
+  if (at && UUID.test(at) && !membersOnly()) {
+    return <LayerClaims accountId={at} q={q?.trim() || undefined} compared={compared} here={here} onPublic={onPublic} offset={Math.max(Number(offset) || 0, 0)} />;
+  }
 
   // The browse feed defaults to assessed-only (the unassessed long tail is mostly
   // queued stubs). "all" and "unassessed" are opt-in; anything else is the default.
