@@ -21,6 +21,7 @@ delete process.env.API_KEYS;
 
 const { buildApp } = await import("../../../src/server/app.js");
 const { executeReviewerTool } = await import("../../../src/llm/tools/reviewer-tools.js");
+const { executeGovernanceTool } = await import("../../../src/llm/tools/governance-tools.js");
 const { executeStewardTool } = await import("../../../src/llm/tools/steward-tools.js");
 const { executeKindTool } = await import("../../../src/llm/tools/kind-tools.js");
 const { withAgent } = await import("../../../src/llm/usage-context.js");
@@ -39,7 +40,10 @@ const agents = createServer((req, res) => {
         const { agent, tool, input } = JSON.parse(body) as { agent: string; tool: string; input: Record<string, unknown> };
         const out =
           agent === "reviewer"
-            ? await withAgent("contribution_reviewer", () => executeReviewerTool(tool, input))
+            ? await withAgent("contribution_reviewer", () =>
+                // The Reviewer reads the contribution through the governance tools it shares with the Arbitrator.
+                tool === "get_contribution_details" ? executeGovernanceTool(tool, input) : executeReviewerTool(tool, input)
+              )
             : agent === "steward"
               ? await withAgent("steward", () => executeStewardTool(tool, input, {} as never))
               : agent === "curator"

@@ -6317,6 +6317,13 @@ export const contributions = pgTable(
       (): any => publishedPages.id,
       { onDelete: "set null" }
     ),
+    // A propose_request addressed to a mandate another graph published here
+    // (docs/published-pages.md, "A published mandate"): which one. The
+    // contributor chose it, so the request the Reviewer files on acceptance
+    // is addressed to it whatever the Reviewer passes as addressed_to.
+    addressedToFaceId: uuid("addressed_to_face_id").references((): AnyPgColumn => labelFaces.id, {
+      onDelete: "set null",
+    }),
     // Crash-safe processing claim, mirroring the Steward's stewarded_at
     // reclaim (#218): the pipeline handler atomically stamps this before
     // running, so duplicate messages (recovery-sweep re-enqueues, SQS

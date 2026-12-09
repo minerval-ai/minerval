@@ -1,5 +1,5 @@
 {
-  "id": "6e7aac1c-19e2-4b6b-9139-41c41dcba721",
+  "id": "e839aba8-737f-4402-83c3-d168b017fa1e",
   "prevId": "ffe3ecf1-32bf-4255-99c5-0cc85313d397",
   "version": "7",
   "dialect": "postgresql",
@@ -4085,37 +4085,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coherence": {
-          "name": "coherence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coherence_basis": {
-          "name": "coherence_basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "regimes": {
-          "name": "regimes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "comparison": {
-          "name": "comparison",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "headline": {
-          "name": "headline",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "confidence": {
           "name": "confidence",
           "type": "real",
@@ -4283,14 +4252,6 @@
           "name": "ck_artifact_assessments_verdict",
           "value": "\"artifact_assessments\".\"verdict\" IS NULL OR (\"artifact_assessments\".\"verdict\" IN ('established', 'not_established') AND \"artifact_assessments\".\"verdict_basis\" IS NOT NULL)"
         },
-        "ck_artifact_assessments_coherence": {
-          "name": "ck_artifact_assessments_coherence",
-          "value": "\"artifact_assessments\".\"coherence\" IS NULL OR (\"artifact_assessments\".\"coherence\" IN ('coherent', 'strained', 'incoherent_as_held') AND \"artifact_assessments\".\"coherence_basis\" IS NOT NULL)"
-        },
-        "ck_artifact_assessments_headline": {
-          "name": "ck_artifact_assessments_headline",
-          "value": "\"artifact_assessments\".\"headline\" IS NULL OR \"artifact_assessments\".\"headline\" IN ('reliable', 'useful_approximation', 'contested', 'poor', 'untested', 'superseded')"
-        },
         "ck_artifact_assessments_fidelity": {
           "name": "ck_artifact_assessments_fidelity",
           "value": "\"artifact_assessments\".\"fidelity\" IN ('faithful', 'incomplete', 'misleading', 'ill_specified')"
@@ -4394,24 +4355,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "phenomenon": {
-          "name": "phenomenon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "orientation": {
-          "name": "orientation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "held_by": {
-          "name": "held_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -4508,7 +4451,7 @@
         },
         "ck_artifact_specs_subtype": {
           "name": "ck_artifact_specs_subtype",
-          "value": "\"artifact_specs\".\"subtype\" IN ('list', 'safety_case', 'model', 'other')"
+          "value": "\"artifact_specs\".\"subtype\" IN ('list', 'safety_case')"
         },
         "ck_artifact_specs_list": {
           "name": "ck_artifact_specs_list",
@@ -4517,10 +4460,6 @@
         "ck_artifact_specs_safety_case": {
           "name": "ck_artifact_specs_safety_case",
           "value": "\"artifact_specs\".\"subtype\" <> 'safety_case' OR (\n          (\"artifact_specs\".\"system\" IS NULL) = (\"artifact_specs\".\"deployment\" IS NULL)\n          AND (\"artifact_specs\".\"system\" IS NULL) = (\"artifact_specs\".\"standard\" IS NULL)\n          AND (\"artifact_specs\".\"system\" IS NULL) = (\"artifact_specs\".\"standard_of\" IS NULL)\n          AND (\"artifact_specs\".\"framework\" IS NULL OR \"artifact_specs\".\"framework\" IN ('assurance_2_cae', 'none')))"
-        },
-        "ck_artifact_specs_model": {
-          "name": "ck_artifact_specs_model",
-          "value": "\"artifact_specs\".\"subtype\" <> 'model' OR (\n          (\"artifact_specs\".\"phenomenon\" IS NULL) = (\"artifact_specs\".\"orientation\" IS NULL)\n          AND (\"artifact_specs\".\"orientation\" IS NULL OR \"artifact_specs\".\"orientation\" IN ('descriptive', 'prescriptive')))"
         }
       },
       "isRLSEnabled": false
@@ -11643,6 +11582,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "minerval_default_label()"
+        },
+        "addressed_to_face_id": {
+          "name": "addressed_to_face_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -11861,6 +11806,19 @@
           "tableTo": "published_pages",
           "columnsFrom": [
             "about_published_page_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "contributions_addressed_to_face_id_label_faces_id_fk": {
+          "name": "contributions_addressed_to_face_id_label_faces_id_fk",
+          "tableFrom": "contributions",
+          "tableTo": "label_faces",
+          "columnsFrom": [
+            "addressed_to_face_id"
           ],
           "columnsTo": [
             "id"
@@ -35012,478 +34970,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "public.artifact_documents": {
-      "name": "artifact_documents",
-      "schema": "",
-      "columns": {
-        "claim_id": {
-          "name": "claim_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "history": {
-          "name": "history",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'local'"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "artifact_documents_claim_id_claims_id_fk": {
-          "name": "artifact_documents_claim_id_claims_id_fk",
-          "tableFrom": "artifact_documents",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "claim_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "artifact_documents_sensitivity_label_labels_name_fk": {
-          "name": "artifact_documents_sensitivity_label_labels_name_fk",
-          "tableFrom": "artifact_documents",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "artifact_documents_claim_id_sensitivity_label_origin_pk": {
-          "name": "artifact_documents_claim_id_sensitivity_label_origin_pk",
-          "columns": [
-            "claim_id",
-            "sensitivity_label",
-            "origin"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_artifact_documents_origin": {
-          "name": "ck_artifact_documents_origin",
-          "value": "\"artifact_documents\".\"origin\" IN ('local', 'mirror')"
-        },
-        "ck_artifact_documents_revision": {
-          "name": "ck_artifact_documents_revision",
-          "value": "\"artifact_documents\".\"revision\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.model_components": {
-      "name": "model_components",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "model_id": {
-          "name": "model_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "node_id": {
-          "name": "node_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "statement": {
-          "name": "statement",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'local'"
-        }
-      },
-      "indexes": {
-        "uq_model_components_node": {
-          "name": "uq_model_components_node",
-          "columns": [
-            {
-              "expression": "model_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "node_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sensitivity_label",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "origin",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_model_components_node": {
-          "name": "idx_model_components_node",
-          "columns": [
-            {
-              "expression": "node_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "model_components_model_id_claims_id_fk": {
-          "name": "model_components_model_id_claims_id_fk",
-          "tableFrom": "model_components",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "model_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "model_components_node_id_claims_id_fk": {
-          "name": "model_components_node_id_claims_id_fk",
-          "tableFrom": "model_components",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "node_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "model_components_sensitivity_label_labels_name_fk": {
-          "name": "model_components_sensitivity_label_labels_name_fk",
-          "tableFrom": "model_components",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_model_components_origin": {
-          "name": "ck_model_components_origin",
-          "value": "\"model_components\".\"origin\" IN ('local', 'mirror')"
-        },
-        "ck_model_components_role": {
-          "name": "ck_model_components_role",
-          "value": "\"model_components\".\"role\" IN ('mechanism', 'assumption', 'prediction', 'scope_condition')"
-        },
-        "ck_model_components_not_self": {
-          "name": "ck_model_components_not_self",
-          "value": "\"model_components\".\"model_id\" <> \"model_components\".\"node_id\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.model_relations": {
-      "name": "model_relations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "model_id": {
-          "name": "model_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "other_model_id": {
-          "name": "other_model_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "relation": {
-          "name": "relation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'local'"
-        }
-      },
-      "indexes": {
-        "uq_model_relations_pair": {
-          "name": "uq_model_relations_pair",
-          "columns": [
-            {
-              "expression": "model_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "other_model_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sensitivity_label",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "origin",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_model_relations_other": {
-          "name": "idx_model_relations_other",
-          "columns": [
-            {
-              "expression": "other_model_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "model_relations_model_id_claims_id_fk": {
-          "name": "model_relations_model_id_claims_id_fk",
-          "tableFrom": "model_relations",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "model_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "model_relations_other_model_id_claims_id_fk": {
-          "name": "model_relations_other_model_id_claims_id_fk",
-          "tableFrom": "model_relations",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "other_model_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "model_relations_sensitivity_label_labels_name_fk": {
-          "name": "model_relations_sensitivity_label_labels_name_fk",
-          "tableFrom": "model_relations",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_model_relations_origin": {
-          "name": "ck_model_relations_origin",
-          "value": "\"model_relations\".\"origin\" IN ('local', 'mirror')"
-        },
-        "ck_model_relations_relation": {
-          "name": "ck_model_relations_relation",
-          "value": "\"model_relations\".\"relation\" IN ('rival', 'refines', 'special_case_of', 'variant_of')"
-        },
-        "ck_model_relations_not_self": {
-          "name": "ck_model_relations_not_self",
-          "value": "\"model_relations\".\"model_id\" <> \"model_relations\".\"other_model_id\""
-        }
-      },
-      "isRLSEnabled": false
     }
   },
   "enums": {},
@@ -35745,37 +35231,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coherence": {
-          "name": "coherence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coherence_basis": {
-          "name": "coherence_basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "regimes": {
-          "name": "regimes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "comparison": {
-          "name": "comparison",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "headline": {
-          "name": "headline",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "confidence": {
           "name": "confidence",
           "type": "real",
@@ -35854,7 +35309,7 @@
           "default": "'local'"
         }
       },
-      "definition": "select \"id\", \"claim_id\", \"fidelity\", \"summary\", \"reasoning_trace\", \"gaps\", \"entry_order\", \"left_out\", \"verdict\", \"verdict_basis\", \"would_change\", \"coherence\", \"coherence_basis\", \"regimes\", \"comparison\", \"headline\", \"confidence\", \"marginal_yield\", \"model\", \"funded_by_job_id\", \"run_id\", \"inputs_recorded\", \"is_current\", \"trigger\", \"trigger_context\", \"assessed_at\", \"sensitivity_label\", \"origin\", minerval_version_in_force('artifact_assessments', \"claim_id\", \"sensitivity_label\") as \"in_force\" from \"artifact_assessments\" where \"artifact_assessments\".\"is_current\" = true",
+      "definition": "select \"id\", \"claim_id\", \"fidelity\", \"summary\", \"reasoning_trace\", \"gaps\", \"entry_order\", \"left_out\", \"verdict\", \"verdict_basis\", \"would_change\", \"confidence\", \"marginal_yield\", \"model\", \"funded_by_job_id\", \"run_id\", \"inputs_recorded\", \"is_current\", \"trigger\", \"trigger_context\", \"assessed_at\", \"sensitivity_label\", \"origin\", minerval_version_in_force('artifact_assessments', \"claim_id\", \"sensitivity_label\") as \"in_force\" from \"artifact_assessments\" where \"artifact_assessments\".\"is_current\" = true",
       "name": "artifact_assessments_versions",
       "schema": "public",
       "isExisting": false,
@@ -35934,37 +35389,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coherence": {
-          "name": "coherence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coherence_basis": {
-          "name": "coherence_basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "regimes": {
-          "name": "regimes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "comparison": {
-          "name": "comparison",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "headline": {
-          "name": "headline",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "confidence": {
           "name": "confidence",
           "type": "real",
@@ -36043,7 +35467,7 @@
           "default": "'local'"
         }
       },
-      "definition": "select \"id\", \"claim_id\", \"fidelity\", \"summary\", \"reasoning_trace\", \"gaps\", \"entry_order\", \"left_out\", \"verdict\", \"verdict_basis\", \"would_change\", \"coherence\", \"coherence_basis\", \"regimes\", \"comparison\", \"headline\", \"confidence\", \"marginal_yield\", \"model\", \"funded_by_job_id\", \"run_id\", \"inputs_recorded\", \"is_current\", \"trigger\", \"trigger_context\", \"assessed_at\", \"sensitivity_label\", \"origin\" from \"artifact_assessments\" where (\"artifact_assessments\".\"is_current\" = true and minerval_version_gone_by('artifact_assessments', \"artifact_assessments\".\"claim_id\", \"artifact_assessments\".\"sensitivity_label\"))",
+      "definition": "select \"id\", \"claim_id\", \"fidelity\", \"summary\", \"reasoning_trace\", \"gaps\", \"entry_order\", \"left_out\", \"verdict\", \"verdict_basis\", \"would_change\", \"confidence\", \"marginal_yield\", \"model\", \"funded_by_job_id\", \"run_id\", \"inputs_recorded\", \"is_current\", \"trigger\", \"trigger_context\", \"assessed_at\", \"sensitivity_label\", \"origin\" from \"artifact_assessments\" where (\"artifact_assessments\".\"is_current\" = true and minerval_version_gone_by('artifact_assessments', \"artifact_assessments\".\"claim_id\", \"artifact_assessments\".\"sensitivity_label\"))",
       "name": "artifact_assessments_in_force",
       "schema": "public",
       "isExisting": false,

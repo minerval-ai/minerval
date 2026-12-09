@@ -1,0 +1,2 @@
+ALTER TABLE "contributions" ADD COLUMN "addressed_to_face_id" uuid;--> statement-breakpoint
+ALTER TABLE "contributions" ADD CONSTRAINT "contributions_addressed_to_face_id_label_faces_id_fk" FOREIGN KEY ("addressed_to_face_id") REFERENCES "public"."label_faces"("id") ON DELETE set null ON UPDATE no action;
