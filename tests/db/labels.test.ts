@@ -192,7 +192,7 @@ describe("the labels table", () => {
         "claim_predictions", "claim_provenance_edges", "claim_provenance_roots", "claim_relationships", "claim_source_maps",
         "claim_state_changes", "claims", "common_notes", "connection_calls", "connection_tools", "connections", "consent_rules", "consistency_flags",
         "consistency_sweeps", "contribution_reviews", "contributions", "correspondent_events", "correspondent_follows", "correspondent_plan_items",
-        "correspondent_runs", "correspondent_saved_updates", "correspondent_updates", "correspondents", "curation_requests", "enqueue_events", "eval_sessions", "events", "examination_coverage",
+        "correspondent_runs", "correspondent_saved_updates", "correspondent_updates", "correspondents", "curation_requests", "email_subscriptions", "enqueue_events", "eval_sessions", "events", "examination_coverage",
         "examination_findings", "examinations", "feed_contributions", "feed_request_targets", "feed_requests",
         "file_set_files", "file_set_keeps", "file_sets", "gate_settings", "gates", "given_addresses", "grant_conversations", "grant_sources",
         "grants", "inbound_contributions", "ingest_focuses", "jobs", "judgment_inputs",

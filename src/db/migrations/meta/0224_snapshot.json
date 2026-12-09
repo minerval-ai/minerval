@@ -1,5 +1,5 @@
 {
-  "id": "6e7aac1c-19e2-4b6b-9139-41c41dcba721",
+  "id": "842d72b8-d36b-46c7-b414-7642df2653c2",
   "prevId": "e839aba8-737f-4402-83c3-d168b017fa1e",
   "version": "7",
   "dialect": "postgresql",
@@ -4085,37 +4085,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coherence": {
-          "name": "coherence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coherence_basis": {
-          "name": "coherence_basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "regimes": {
-          "name": "regimes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "comparison": {
-          "name": "comparison",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "headline": {
-          "name": "headline",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "confidence": {
           "name": "confidence",
           "type": "real",
@@ -4283,14 +4252,6 @@
           "name": "ck_artifact_assessments_verdict",
           "value": "\"artifact_assessments\".\"verdict\" IS NULL OR (\"artifact_assessments\".\"verdict\" IN ('established', 'not_established') AND \"artifact_assessments\".\"verdict_basis\" IS NOT NULL)"
         },
-        "ck_artifact_assessments_coherence": {
-          "name": "ck_artifact_assessments_coherence",
-          "value": "\"artifact_assessments\".\"coherence\" IS NULL OR (\"artifact_assessments\".\"coherence\" IN ('coherent', 'strained', 'incoherent') AND \"artifact_assessments\".\"coherence_basis\" IS NOT NULL)"
-        },
-        "ck_artifact_assessments_headline": {
-          "name": "ck_artifact_assessments_headline",
-          "value": "\"artifact_assessments\".\"headline\" IS NULL OR \"artifact_assessments\".\"headline\" IN ('reliable', 'useful_approximation', 'contested', 'poor', 'untested', 'superseded')"
-        },
         "ck_artifact_assessments_fidelity": {
           "name": "ck_artifact_assessments_fidelity",
           "value": "\"artifact_assessments\".\"fidelity\" IN ('faithful', 'incomplete', 'misleading', 'ill_specified')"
@@ -4394,24 +4355,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "phenomenon": {
-          "name": "phenomenon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "orientation": {
-          "name": "orientation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "held_by": {
-          "name": "held_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -4508,7 +4451,7 @@
         },
         "ck_artifact_specs_subtype": {
           "name": "ck_artifact_specs_subtype",
-          "value": "\"artifact_specs\".\"subtype\" IN ('list', 'safety_case', 'model', 'other')"
+          "value": "\"artifact_specs\".\"subtype\" IN ('list', 'safety_case')"
         },
         "ck_artifact_specs_list": {
           "name": "ck_artifact_specs_list",
@@ -4517,10 +4460,6 @@
         "ck_artifact_specs_safety_case": {
           "name": "ck_artifact_specs_safety_case",
           "value": "\"artifact_specs\".\"subtype\" <> 'safety_case' OR (\n          (\"artifact_specs\".\"system\" IS NULL) = (\"artifact_specs\".\"deployment\" IS NULL)\n          AND (\"artifact_specs\".\"system\" IS NULL) = (\"artifact_specs\".\"standard\" IS NULL)\n          AND (\"artifact_specs\".\"system\" IS NULL) = (\"artifact_specs\".\"standard_of\" IS NULL)\n          AND (\"artifact_specs\".\"framework\" IS NULL OR \"artifact_specs\".\"framework\" IN ('assurance_2_cae', 'none')))"
-        },
-        "ck_artifact_specs_model": {
-          "name": "ck_artifact_specs_model",
-          "value": "\"artifact_specs\".\"subtype\" <> 'model' OR (\n          (\"artifact_specs\".\"phenomenon\" IS NULL) = (\"artifact_specs\".\"orientation\" IS NULL)\n          AND (\"artifact_specs\".\"orientation\" IS NULL OR \"artifact_specs\".\"orientation\" IN ('descriptive', 'prescriptive')))"
         }
       },
       "isRLSEnabled": false
@@ -35032,120 +34971,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.artifact_documents": {
-      "name": "artifact_documents",
-      "schema": "",
-      "columns": {
-        "claim_id": {
-          "name": "claim_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "history": {
-          "name": "history",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'local'"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "artifact_documents_claim_id_claims_id_fk": {
-          "name": "artifact_documents_claim_id_claims_id_fk",
-          "tableFrom": "artifact_documents",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "claim_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "artifact_documents_sensitivity_label_labels_name_fk": {
-          "name": "artifact_documents_sensitivity_label_labels_name_fk",
-          "tableFrom": "artifact_documents",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "artifact_documents_claim_id_sensitivity_label_origin_pk": {
-          "name": "artifact_documents_claim_id_sensitivity_label_origin_pk",
-          "columns": [
-            "claim_id",
-            "sensitivity_label",
-            "origin"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_artifact_documents_origin": {
-          "name": "ck_artifact_documents_origin",
-          "value": "\"artifact_documents\".\"origin\" IN ('local', 'mirror')"
-        },
-        "ck_artifact_documents_revision": {
-          "name": "ck_artifact_documents_revision",
-          "value": "\"artifact_documents\".\"revision\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.model_relations": {
-      "name": "model_relations",
+    "public.email_sends": {
+      "name": "email_sends",
       "schema": "",
       "columns": {
         "id": {
@@ -35155,35 +34982,210 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "model_id": {
-          "name": "model_id",
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subscription_id": {
+          "name": "subscription_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "update_id": {
+          "name": "update_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_message_id": {
+          "name": "provider_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_email_sends_address": {
+          "name": "idx_email_sends_address",
+          "columns": [
+            {
+              "expression": "address",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "uq_email_sends_output": {
+          "name": "uq_email_sends_output",
+          "columns": [
+            {
+              "expression": "subscription_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "update_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind = 'output'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "email_sends_subscription_id_email_subscriptions_id_fk": {
+          "name": "email_sends_subscription_id_email_subscriptions_id_fk",
+          "tableFrom": "email_sends",
+          "tableTo": "email_subscriptions",
+          "columnsFrom": [
+            "subscription_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "email_sends_update_id_correspondent_updates_id_fk": {
+          "name": "email_sends_update_id_correspondent_updates_id_fk",
+          "tableFrom": "email_sends",
+          "tableTo": "correspondent_updates",
+          "columnsFrom": [
+            "update_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_email_sends_kind": {
+          "name": "ck_email_sends_kind",
+          "value": "\"email_sends\".\"kind\" IN ('confirm', 'output', 'weekly')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.email_subscriptions": {
+      "name": "email_subscriptions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "correspondent_id": {
+          "name": "correspondent_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "other_model_id": {
-          "name": "other_model_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "relation": {
-          "name": "relation",
+        "cadence": {
+          "name": "cadence",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "note": {
-          "name": "note",
+        "pending_cadence": {
+          "name": "pending_cadence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirm_token_hash": {
+          "name": "confirm_token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirm_expires_at": {
+          "name": "confirm_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unsubscribe_token": {
+          "name": "unsubscribe_token",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
+        "unsubscribed_at": {
+          "name": "unsubscribed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -35198,39 +35200,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "minerval_default_label()"
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'local'"
         }
       },
       "indexes": {
-        "uq_model_relations_pair": {
-          "name": "uq_model_relations_pair",
+        "uq_email_subscriptions_address_correspondent": {
+          "name": "uq_email_subscriptions_address_correspondent",
           "columns": [
             {
-              "expression": "model_id",
+              "expression": "address",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "other_model_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sensitivity_label",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "origin",
+              "expression": "correspondent_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -35241,11 +35224,26 @@
           "method": "btree",
           "with": {}
         },
-        "idx_model_relations_other": {
-          "name": "idx_model_relations_other",
+        "idx_email_subscriptions_correspondent": {
+          "name": "idx_email_subscriptions_correspondent",
           "columns": [
             {
-              "expression": "other_model_id",
+              "expression": "correspondent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_email_subscriptions_account": {
+          "name": "idx_email_subscriptions_account",
+          "columns": [
+            {
+              "expression": "account_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -35258,12 +35256,25 @@
         }
       },
       "foreignKeys": {
-        "model_relations_model_id_claims_id_fk": {
-          "name": "model_relations_model_id_claims_id_fk",
-          "tableFrom": "model_relations",
-          "tableTo": "claims",
+        "email_subscriptions_account_id_contributors_id_fk": {
+          "name": "email_subscriptions_account_id_contributors_id_fk",
+          "tableFrom": "email_subscriptions",
+          "tableTo": "contributors",
           "columnsFrom": [
-            "model_id"
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "email_subscriptions_correspondent_id_correspondents_id_fk": {
+          "name": "email_subscriptions_correspondent_id_correspondents_id_fk",
+          "tableFrom": "email_subscriptions",
+          "tableTo": "correspondents",
+          "columnsFrom": [
+            "correspondent_id"
           ],
           "columnsTo": [
             "id"
@@ -35271,22 +35282,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "model_relations_other_model_id_claims_id_fk": {
-          "name": "model_relations_other_model_id_claims_id_fk",
-          "tableFrom": "model_relations",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "other_model_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "model_relations_sensitivity_label_labels_name_fk": {
-          "name": "model_relations_sensitivity_label_labels_name_fk",
-          "tableFrom": "model_relations",
+        "email_subscriptions_sensitivity_label_labels_name_fk": {
+          "name": "email_subscriptions_sensitivity_label_labels_name_fk",
+          "tableFrom": "email_subscriptions",
           "tableTo": "labels",
           "columnsFrom": [
             "sensitivity_label"
@@ -35299,22 +35297,65 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_model_relations_origin": {
-          "name": "ck_model_relations_origin",
-          "value": "\"model_relations\".\"origin\" IN ('local', 'mirror')"
+      "uniqueConstraints": {
+        "email_subscriptions_confirm_token_hash_unique": {
+          "name": "email_subscriptions_confirm_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "confirm_token_hash"
+          ]
         },
-        "ck_model_relations_relation": {
-          "name": "ck_model_relations_relation",
-          "value": "\"model_relations\".\"relation\" IN ('rival', 'refines', 'special_case_of', 'variant_of')"
-        },
-        "ck_model_relations_not_self": {
-          "name": "ck_model_relations_not_self",
-          "value": "\"model_relations\".\"model_id\" <> \"model_relations\".\"other_model_id\""
+        "email_subscriptions_unsubscribe_token_unique": {
+          "name": "email_subscriptions_unsubscribe_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "unsubscribe_token"
+          ]
         }
       },
+      "policies": {},
+      "checkConstraints": {
+        "ck_email_subscriptions_cadence": {
+          "name": "ck_email_subscriptions_cadence",
+          "value": "\"email_subscriptions\".\"cadence\" IN ('each', 'weekly')"
+        },
+        "ck_email_subscriptions_address": {
+          "name": "ck_email_subscriptions_address",
+          "value": "\"email_subscriptions\".\"address\" = lower(\"email_subscriptions\".\"address\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.email_suppressions": {
+      "name": "email_suppressions",
+      "schema": "",
+      "columns": {
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
@@ -35577,37 +35618,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coherence": {
-          "name": "coherence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coherence_basis": {
-          "name": "coherence_basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "regimes": {
-          "name": "regimes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "comparison": {
-          "name": "comparison",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "headline": {
-          "name": "headline",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "confidence": {
           "name": "confidence",
           "type": "real",
@@ -35686,7 +35696,7 @@
           "default": "'local'"
         }
       },
-      "definition": "select \"id\", \"claim_id\", \"fidelity\", \"summary\", \"reasoning_trace\", \"gaps\", \"entry_order\", \"left_out\", \"verdict\", \"verdict_basis\", \"would_change\", \"coherence\", \"coherence_basis\", \"regimes\", \"comparison\", \"headline\", \"confidence\", \"marginal_yield\", \"model\", \"funded_by_job_id\", \"run_id\", \"inputs_recorded\", \"is_current\", \"trigger\", \"trigger_context\", \"assessed_at\", \"sensitivity_label\", \"origin\", minerval_version_in_force('artifact_assessments', \"claim_id\", \"sensitivity_label\") as \"in_force\" from \"artifact_assessments\" where \"artifact_assessments\".\"is_current\" = true",
+      "definition": "select \"id\", \"claim_id\", \"fidelity\", \"summary\", \"reasoning_trace\", \"gaps\", \"entry_order\", \"left_out\", \"verdict\", \"verdict_basis\", \"would_change\", \"confidence\", \"marginal_yield\", \"model\", \"funded_by_job_id\", \"run_id\", \"inputs_recorded\", \"is_current\", \"trigger\", \"trigger_context\", \"assessed_at\", \"sensitivity_label\", \"origin\", minerval_version_in_force('artifact_assessments', \"claim_id\", \"sensitivity_label\") as \"in_force\" from \"artifact_assessments\" where \"artifact_assessments\".\"is_current\" = true",
       "name": "artifact_assessments_versions",
       "schema": "public",
       "isExisting": false,
@@ -35766,37 +35776,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coherence": {
-          "name": "coherence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coherence_basis": {
-          "name": "coherence_basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "regimes": {
-          "name": "regimes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "comparison": {
-          "name": "comparison",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "headline": {
-          "name": "headline",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "confidence": {
           "name": "confidence",
           "type": "real",
@@ -35875,7 +35854,7 @@
           "default": "'local'"
         }
       },
-      "definition": "select \"id\", \"claim_id\", \"fidelity\", \"summary\", \"reasoning_trace\", \"gaps\", \"entry_order\", \"left_out\", \"verdict\", \"verdict_basis\", \"would_change\", \"coherence\", \"coherence_basis\", \"regimes\", \"comparison\", \"headline\", \"confidence\", \"marginal_yield\", \"model\", \"funded_by_job_id\", \"run_id\", \"inputs_recorded\", \"is_current\", \"trigger\", \"trigger_context\", \"assessed_at\", \"sensitivity_label\", \"origin\" from \"artifact_assessments\" where (\"artifact_assessments\".\"is_current\" = true and minerval_version_gone_by('artifact_assessments', \"artifact_assessments\".\"claim_id\", \"artifact_assessments\".\"sensitivity_label\"))",
+      "definition": "select \"id\", \"claim_id\", \"fidelity\", \"summary\", \"reasoning_trace\", \"gaps\", \"entry_order\", \"left_out\", \"verdict\", \"verdict_basis\", \"would_change\", \"confidence\", \"marginal_yield\", \"model\", \"funded_by_job_id\", \"run_id\", \"inputs_recorded\", \"is_current\", \"trigger\", \"trigger_context\", \"assessed_at\", \"sensitivity_label\", \"origin\" from \"artifact_assessments\" where (\"artifact_assessments\".\"is_current\" = true and minerval_version_gone_by('artifact_assessments', \"artifact_assessments\".\"claim_id\", \"artifact_assessments\".\"sensitivity_label\"))",
       "name": "artifact_assessments_in_force",
       "schema": "public",
       "isExisting": false,

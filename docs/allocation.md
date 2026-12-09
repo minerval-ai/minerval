@@ -769,8 +769,45 @@ the account takes them over at sign-in. Signed in, follows
 served at `/correspondents/following/feed?key=`, whose key is shown once and
 stored only as its hash (`correspondent_feed_keys`); a new key ends the old
 one. The feed is read at the public label, since a feed reader carries it
-out of the deployment. Email and publishing elsewhere are designed in #1281
-and #1285 and not built.
+out of the deployment. Publishing elsewhere is designed in #1285 and not built.
+
+**Email.** Where an administrator turns `email.enabled` on (off by default;
+`EMAIL_FROM`, the SES region and the SNS topic are set on the machine), a
+correspondent at the public label can be followed by email
+(`POST /correspondents/:id/email-subscriptions`, `email_subscriptions`), per
+follow either *each output* or *the weekly email*: one message per address
+covering every correspondent it follows weekly, sent once seven days have
+passed since the last. An email is the output page rendered for mail (byline,
+title, summary, body; a body past 20,000 characters is cut to its opening with
+a link; each quoted node's judgment as plain text, "Minerval: supported",
+with a link), the weekly one a list of cards, and every message has a
+plain-text part, the byline, "Who pays for it", an unsubscribe link and a link
+to manage every follow. Only outputs at the public label are ever mailed, read
+inside `runAtLabel(publishedLabel())`.
+
+Signed out, the reader gives an address; nothing is sent until the link mailed
+to it, good for 48 hours, is followed, and at most three such links go to one
+address a day (a hard limit: it guards a stranger's inbox, which nothing
+prices). A request for an address that already follows asks for confirmation
+of the new cadence instead of changing it, so nobody changes another person's
+mail. Signed in, an address the account's sign-in verified is used at once,
+and the account manages every follow to its verified addresses, including
+those confirmed while signed out (`GET`, `PATCH`, `DELETE
+/email/subscriptions`). An address it typed but has not verified is its own
+only until confirmed; after that the mail's reader manages it through the
+links. Confirmation tokens are stored hashed.
+
+Each email carries `List-Unsubscribe` and `List-Unsubscribe-Post` (one click,
+no sign-in, `POST /email/unsubscribe/:token`) and the same link in the body;
+the weekly email's ends the weekly email as a whole (`?scope=weekly`), and its
+body also offers each correspondent on its own. The confirm and unsubscribe
+pages act only when their button is pressed, so a mail scanner opening a link
+does nothing. Bounces and complaints come back from SES through SNS
+(`POST /email/sns`, each message's signature and topic checked): a permanent
+bounce or a complaint suppresses the address (`email_suppressions`) and ends
+its follows. `email_sends` records every message, its provider id or error,
+and claims each (follow, output) pair once, so a restart never sends one
+twice. A failed send is recorded and not retried.
 
 **Every update says what it did not cover.** The window is every material
 change in scope since the last *published* update, not since the last run:

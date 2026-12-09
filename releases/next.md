@@ -76,6 +76,14 @@ settings:
       note: "Common Notes' public API key (COMMON_NOTES_PUBLIC_KEY), as its documentation gives it. Not a secret. Empty, the starting value, leaves Common Notes off."
     - key: outside_services.common_notes.notewriter_key
       note: "The key Common Notes issued for Minerval as a notewriter (COMMON_NOTES_NOTEWRITER_KEY). A secret. Empty, the starting value, leaves Common Notes off. The public graph only: a members-only deployment never connects."
+    - key: email.enabled
+      note: "Whether correspondents' outputs are mailed to people who follow them by email (EMAIL_ENABLED). Off, the starting value: nothing is mailed, and following by email is refused, until an administrator turns it on."
+    - key: email.from
+      note: "The address mail is sent from (EMAIL_FROM), on a domain verified in SES. Set on the machine."
+    - key: email.ses_region
+      note: "The AWS region SES sends from (EMAIL_SES_REGION). Set on the machine; empty, the machine's AWS region."
+    - key: email.sns_topic_arn
+      note: "The SNS topic SES reports bounces and complaints to (EMAIL_SNS_TOPIC_ARN). Set on the machine; a notice from any other topic is refused."
   retired:
     - key: models.extractor_fallback
       replaced_by: "nothing: a model's refusal is no longer retried on another model, and the Extractor's refusal is shown as one"
@@ -85,7 +93,8 @@ settings:
       from: "math_solver"
       to: "math_solver,eval_session"
       why: "An eval session's run is the record of every model call it made, so it is logged whatever TRACE_LEVEL says. A deployment that set TRACE_ALWAYS_AGENTS itself keeps its own list."
-operator_steps: []
+operator_steps:
+  - "Only where email is to be turned on: verify the EMAIL_FROM domain in SES (SPF, DKIM, DMARC) and leave the SES sandbox; create an SNS topic, point the identity's bounce and complaint notifications at it, subscribe https://<api>/email/sns to it over HTTPS, and set EMAIL_SNS_TOPIC_ARN; give the API's role ses:SendEmail. Then set EMAIL_FROM and turn email.enabled on."
 ---
 
 ## What is new
@@ -143,3 +152,5 @@ operator_steps: []
 
 Nothing beyond the upgrade's own commands. A private deployment's agents will now fetch only from the listed hosts: where they read from a host the starter list leaves out, add it on the Settings page (`fetches.allowed_hosts`), or set `fetches.allowlist` to `off` to keep the open web. Models set in `.env` stay fixed there; take one out of `.env` to choose it in the app instead.
 **Putting back what the Redactor removed.** In Review, a passage the Redactor removed that did not need removing can now be put back: "Put back" beside the struck-through passage, or the decision `restore` with the `removal_id` that `GET /gate/queue` now gives with each removal. It is open to someone who reads what was removed and consents for every party the part rests on, until any party has consented to the part; Audit's answer then says that a person put a passage back after its check. [docs/the-gate.md](../docs/the-gate.md), "The acts, and who performs them".
+
+**Following a correspondent by email.** Where an administrator turns email on (`email.enabled`, off until then), a reader can follow a correspondent by email from its follow sheet: each output as it is published, or one weekly email covering every correspondent the address follows weekly. Signed out, a confirmation link must be followed before anything is sent; signed in, the account's verified address is used. Every email carries the byline, who pays for the correspondent, a one-click unsubscribe and a link to manage every follow; only what the correspondent published at the public label is ever mailed. Mail goes through Amazon SES, and a hard bounce or a complaint, reported through SNS, stops all mail to that address. [docs/allocation.md](../docs/allocation.md), "Email".

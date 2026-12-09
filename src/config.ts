@@ -1131,6 +1131,22 @@ const configSchema = z.object({
   // so this one is a query. Calibration runs (§7.5) get the lower cap.
   solverDailyCapOwls: z.coerce.number().min(0).default(400),
   solverCalibrationDailyCapOwls: z.coerce.number().min(0).default(100),
+  // Email to correspondents' readers (docs/allocation.md, "Email"). Off by
+  // default: a deployment sends no mail until its administrators choose to,
+  // and until the sending domain is verified at the provider. Read on every
+  // tick and request.
+  emailEnabled: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
+  // The sender. It must be an identity verified in SES, so it is a fact
+  // about the machine's account there, not a choice made in the app.
+  emailFrom: z.string().default(""),
+  // The SES region; empty, the SDK's own (AWS_REGION).
+  emailSesRegion: z.string().default(""),
+  // The SNS topic SES reports bounces and complaints to. A notification
+  // from any other topic is refused.
+  emailSnsTopicArn: z.string().default(""),
   // Eval sessions (docs/eval-sessions.md, #1183): commissioned Claude Code
   // sessions that design and run evals of Minerval. Off by default, like
   // the solver: no deployment launches containers without someone choosing
@@ -2074,6 +2090,10 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     solverEnabled: env.SOLVER_ENABLED,
     solverDailyCapOwls: env.SOLVER_DAILY_CAP_OWLS,
     solverCalibrationDailyCapOwls: env.SOLVER_CALIBRATION_DAILY_CAP_OWLS,
+    emailEnabled: env.EMAIL_ENABLED,
+    emailFrom: env.EMAIL_FROM || undefined,
+    emailSesRegion: env.EMAIL_SES_REGION || undefined,
+    emailSnsTopicArn: env.EMAIL_SNS_TOPIC_ARN || undefined,
     evalSessionsEnabled: env.EVAL_SESSIONS_ENABLED,
     evalSessionModel: env.EVAL_SESSION_MODEL || undefined,
     evalSessionHourCostMicroUsd: env.EVAL_SESSION_HOUR_COST_MICRO_USD || undefined,

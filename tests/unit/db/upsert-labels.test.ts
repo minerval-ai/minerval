@@ -96,7 +96,7 @@ describe("an upsert onto a labelled table", () => {
   const tables = labelledTables();
 
   it("writes its words only into a row at its writer's own label, or is listed here with why it writes none", () => {
-    expect(tables.sql.size).toBe(153);
+    expect(tables.sql.size).toBe(154);
     const unheld = new Set<string>();
     let held = 0;
     for (const path of sourceFiles(join(repo, "src"))) {
@@ -112,8 +112,9 @@ describe("an upsert onto a labelled table", () => {
     // a safety case's specification and the edges to what it draws on, a
     // model's specification and its relations to other models, a kindless
     // artifact's specification, the document either keeps and the edges to
-    // what it draws on (#488, #1324), and a follow of a Correspondent.
-    expect(held).toBe(23);
+    // what it draws on (#488, #1324), and a follow of a Correspondent, and an
+    // email follow of one, two ways.
+    expect(held).toBe(25);
   });
 
   it("never takes a row's label from the incoming row: a ledger row reopened takes the new work's text and target, and keeps its label", () => {

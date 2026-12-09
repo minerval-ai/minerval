@@ -5756,6 +5756,80 @@ export const correspondentFeedKeys = pgTable("correspondent_feed_keys", {
 });
 
 // ---------------------------------------------------------------------------
+// Email for a correspondent's readers (#1281, "Email"; docs/allocation.md,
+// "Email"). A subscription is an address following one correspondent, by
+// each output or in the weekly email. Signed out, nothing is sent until the
+// address is confirmed by a link; signed in, the account's verified address
+// needs none. Only outputs at the published label are ever emailed, so a
+// subscription is to a correspondent at that label and is written there.
+// ---------------------------------------------------------------------------
+export const emailSubscriptions = pgTable(
+  "email_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Lower-cased.
+    address: text("address").notNull(),
+    accountId: uuid("account_id").references(() => contributors.id, { onDelete: "set null" }),
+    correspondentId: uuid("correspondent_id")
+      .notNull()
+      .references(() => correspondents.id, { onDelete: "cascade" }),
+    // "each": every output as it is published. "weekly": in one weekly email per address.
+    cadence: text("cadence").notNull(),
+    // A cadence asked for without signing in, on a subscription already in
+    // force: it takes effect when its confirmation link is followed.
+    pendingCadence: text("pending_cadence"),
+    // The confirmation link's token, as its sha256; cleared once confirmed.
+    confirmTokenHash: text("confirm_token_hash").unique(),
+    confirmExpiresAt: timestamp("confirm_expires_at", { withTimezone: true }),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    // The token in every email's unsubscribe link. It can only end this subscription.
+    unsubscribeToken: text("unsubscribe_token").notNull().unique(),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    uniqueIndex("uq_email_subscriptions_address_correspondent").on(table.address, table.correspondentId),
+    index("idx_email_subscriptions_correspondent").on(table.correspondentId),
+    index("idx_email_subscriptions_account").on(table.accountId),
+    check("ck_email_subscriptions_cadence", sql`${table.cadence} IN ('each', 'weekly')`),
+    check("ck_email_subscriptions_address", sql`${table.address} = lower(${table.address})`),
+  ]
+);
+
+// An address nothing is sent to: it bounced hard, complained, or asked.
+export const emailSuppressions = pgTable("email_suppressions", {
+  address: text("address").primaryKey(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// One row per message sent or tried: the weekly email's window, the
+// throttle on confirmation links, and the record for diagnosing delivery.
+export const emailSends = pgTable(
+  "email_sends",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    address: text("address").notNull(),
+    // "confirm", "output" or "weekly".
+    kind: text("kind").notNull(),
+    subscriptionId: uuid("subscription_id").references(() => emailSubscriptions.id, { onDelete: "set null" }),
+    updateId: uuid("update_id").references(() => correspondentUpdates.id, { onDelete: "set null" }),
+    // What the provider called the message, once accepted; the error otherwise.
+    providerMessageId: text("provider_message_id"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_email_sends_address").on(table.address, table.kind, table.createdAt),
+    uniqueIndex("uq_email_sends_output")
+      .on(table.subscriptionId, table.updateId)
+      .where(sql`kind = 'output'`),
+    check("ck_email_sends_kind", sql`${table.kind} IN ('confirm', 'output', 'weekly')`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // consistency_sweeps
 //
 // One Consistency Checker sweep (#330; docs/allocation.md, "Consistency

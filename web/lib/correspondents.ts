@@ -86,6 +86,8 @@ export interface Correspondent {
   feed_path: string;
   created_at: string;
   mandate?: { title: string; url: string };
+  /** Whether it can be followed by email here: email is on and it publishes at the public label. */
+  email_follow?: boolean;
   plan?: Array<{ id: string; status: string; text: string; note: string | null }>;
 }
 

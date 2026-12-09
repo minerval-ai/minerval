@@ -65,6 +65,7 @@ export const CARRIERS = {
   budget_job: { table: "budget_jobs", noun: "funded job" },
   correspondent: { table: "correspondents", noun: "Correspondent" },
   correspondent_update: { table: "correspondent_updates", noun: "Correspondent's output" },
+  email_subscription: { table: "email_subscriptions", noun: "email follow" },
   common_note: { table: "common_notes", noun: "note for Common Notes" },
   mandate: { table: "grants", noun: "mandate" },
   grant_conversation: { table: "grant_conversations", noun: "granting conversation" },
@@ -251,6 +252,25 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   ),
   "DELETE /correspondents/:id/follow": from("correspondent", "id", "Ends a follow kept at this Correspondent's label."),
   "POST /correspondents/following/feed-key": { rule: "none", why: ACCOUNT },
+  "POST /correspondents/:id/email-subscriptions": from(
+    "correspondent",
+    "id",
+    "An email follow is kept at its Correspondent's label, which must be the published label: mail leaves the deployment (services/email-service.ts)."
+  ),
+  "PATCH /email/subscriptions/:id": from("email_subscription", "id", "Changes an email follow kept at its own label."),
+  "DELETE /email/subscriptions/:id": from("email_subscription", "id", "Ends an email follow kept at its own label."),
+  "POST /email/confirm/:token": {
+    rule: "none",
+    why: "A link from an email, carrying no credential. It changes an email follow, which is always at the published label, and the service works there (services/email-service.ts, confirmSubscription).",
+  },
+  "POST /email/unsubscribe/:token": {
+    rule: "none",
+    why: "As POST /email/confirm/:token: a link from an email, and the service ends the follow at the published label.",
+  },
+  "POST /email/sns": {
+    rule: "none",
+    why: "SES's bounces and complaints, from AWS. The suppression list carries no label, and the follows it ends are at the published label, where the service works (services/email-feedback-service.ts).",
+  },
   "PUT /correspondent-updates/:id/save": from(
     "correspondent_update",
     "id",
