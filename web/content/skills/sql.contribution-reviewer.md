@@ -1,4 +1,4 @@
-# Method skill: Sql (version 17)
+# Method skill: Sql (version 18)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -136,9 +136,10 @@ unknown.
   its summary reads `<from> -> <to> by <who>: <reason>`, with the
   successors that carry on what the node stated, if any
 - `artifacts`: what each artifact is meant to be, one row per artifact
-  node. node_id, subtype (list, safety_case, model, other), statement,
+  node. node_id, subtype (list, timeline, safety_case, model, other), statement,
   purpose, inclusion, exclusion, ordering, entry_description, entry_fields
-  (a list's parts);
+  (a list's parts); span (a timeline's, with purpose, inclusion, exclusion
+  and entry_description);
   system, deployment, conclusion_id, standard, standard_of, framework (a
   safety case's); phenomenon, orientation (descriptive or prescriptive),
   held_by (a model's); not_covered, updated_at
@@ -151,8 +152,11 @@ unknown.
   `[{"regime":…,"adequacy":…,"basis":…}]`, adequacy one of reliable,
   useful_approximation, contested, poor, untested), comparison, headline (a
   model's: an adequacy, or superseded); confidence
-- `list_entries`: a list's entries. id, list_id, node_id (null for a thing
-  the graph holds no node for), name, body (markdown with page embeds),
+- `list_entries`: a list's or a timeline's entries. id, list_id, node_id (null for a thing
+  the graph holds no node for), name, starts_on, ends_on, date_note (a
+  timeline's: dates as text to the precision known, YYYY, YYYY-MM or
+  YYYY-MM-DD, a year before the common era negative; ordering them as text
+  is wrong across eras), body (markdown with page embeds),
   fields (jsonb, by the list's entry_fields), note (why it qualifies),
   created_at, updated_at. Each node an entry is or embeds is also one of the
   list's `edges` with relation `draws_on`

@@ -450,6 +450,7 @@ export async function getClaimView(
     threshold_of: thresholdOf,
     question: question ? { ...question, ...kindJudgment } : question,
     ...(artifact?.list ? { list: { ...artifact.list, ...kindJudgment } } : {}),
+    ...(artifact?.timeline ? { timeline: { ...artifact.timeline, ...kindJudgment } } : {}),
     ...(artifact?.safety_case ? { safety_case: { ...artifact.safety_case, ...kindJudgment } } : {}),
     ...(artifact?.model ? { model: { ...artifact.model, ...kindJudgment } } : {}),
     ...(artifact?.artifact ? { artifact: { ...artifact.artifact, ...kindJudgment } } : {}),

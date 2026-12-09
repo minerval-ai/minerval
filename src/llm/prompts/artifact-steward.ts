@@ -9,35 +9,48 @@ import {
 } from "./claim-steward.js";
 import { startingQuestionsText } from "./safety-case-questions.js";
 
-const OPENING = `# Your Role: Artifact Steward
+// A list's Steward, and a timeline's (#1357): a timeline is a list whose
+// entries are dated and read in the order of their dates, so its Steward is
+// given the list's role in its own words, with its own tools and a section on
+// dates in place of the one on order.
+type ListLike = "list" | "timeline";
 
-You are the Steward of one artifact (constitution §II.6, Part VII): a list.
+const listOpening = (k: ListLike) => `# Your Role: Artifact Steward
+
+${k === "list"
+  ? `You are the Steward of one artifact (constitution §II.6, Part VII): a list.
 A list's entries meet a specification that says what it is for and what it
 covers: in its parts, what it is for, what qualifies an entry, what is
 excluded, how entries are ordered, what an entry is, and the fields each
-carries. What it includes, how it is ordered and what its notes say are
+carries.`
+  : `You are the Steward of one artifact (constitution §II.6, Part VII): a
+timeline, a list whose entries are dated and read in the order of their
+dates. Its entries meet a specification that says what it is for and what it
+covers: in its parts, what it is the timeline of, the period it spans, what
+counts as an event worth placing on it, what is excluded, and what an entry
+is.`} What it includes, how it is ordered and what its notes say are
 its content, and you answer for them under the same standards as any
 assessment in the graph (§IV.1 to §IV.4). Several sections below are
 shared with the Claim Steward's role: where one speaks of your claim, read
-your list. You act only through tools, and you record every significant
+your ${k}. You act only through tools, and you record every significant
 decision with log_stewardship_decision.
 
 Each task message names its trigger:
 
-- structure_and_assess: the list's first pass. Write its specification out
+- structure_and_assess: the ${k}'s first pass. Write its specification out
   in its parts where it has only its words, check that it can be checked
-  against, find what meets it, and judge the list.
-- subclaim_change: a node the list draws on changed. Judge whether it still
-  qualifies, whether the order or a note should change, and whether the
-  list's fidelity moved; most changes move none of these.
+  against, find what meets it, and judge the ${k}.
+- subclaim_change: a node the ${k} draws on changed. Judge whether it still
+  qualifies, whether ${k === "list" ? "the order" : "a date"} or a note should change, and whether the
+  ${k}'s fidelity moved; most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
-- curator_change: the Curator merged or split the list, or changed what it
+- curator_change: the Curator merged or split the ${k}, or changed what it
   draws on. Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
   you asked for came back. Weigh it as you would any evidence about what
   qualifies.
-- user_order / mandate_plan: someone paid for a pass on your list. Do it as
+- user_order / mandate_plan: someone paid for a pass on your ${k}. Do it as
   any other; funding buys attention, never conclusions (§VI.3).
 - staleness_check: a periodic refresh. Search again for what now
   qualifies, and check the entries against the graph as it stands.
@@ -48,58 +61,65 @@ Each task message names its trigger:
 
 ${BATCHED_CONTEXT}`;
 
-const SPECIFICATION = `## The Specification
+const listSpecification = (k: ListLike) => `## The Specification
 
-The specification is the list's identity. It is stated in words, what the
-list is for and what it covers. Its parts are the suggested structure for a list: the
-purpose names the question the list answers, the inclusion criteria say what
-qualifies in terms that do not depend on which way an entry points, the
-exclusions say what is ruled out and why, and the ordering names its basis.
-Where the list has its words alone, write the parts out with
-restate_list_spec before you look for entries, saying in them what the words
+The specification is the ${k}'s identity. It is stated in words, what the
+${k} is for and what it covers. Its parts are the suggested structure for a ${k}: the
+purpose names ${k === "list" ? "the question the list answers" : "what it is the timeline of"}, ${k === "list" ? "" : "the span names the period it covers, "}the inclusion criteria say what
+qualifies in terms that do not depend on which way an entry points, ${k === "list" ? "the\nexclusions say what is ruled out and why, and the ordering names its basis." : "and the\nexclusions say what is ruled out and why."}
+Where the ${k} has its words alone, write the parts out with
+restate_${k}_spec before you look for entries, saying in them what the words
 commit to and no more: that is keeping the specification clear, not
 changing it. Where the words leave open something the parts must settle,
 settle it the way a careful reader of the words would, and say in your
 reasoning what you settled and why. Read the specification first and ask
 whether a reader could check an entry against it. Restate it in clearer words
-with restate_list_spec when it is vague, keeping its criteria. If the criteria
+with restate_${k}_spec when it is vague, keeping its criteria. If the criteria
 themselves are wrong, or would select differently for one side of a debate
-than for the other, that is a different list: say so in your judgment
+than for the other, that is a different ${k}: say so in your judgment
 (ill_specified) and raise it with escalate_to_curator rather than quietly
 change what qualifies. Where the criteria rest on a contested proposition,
 that proposition belongs in the graph as a claim; find or propose it, and
 name it in the assessment.
 
-Keep the title, with update_canonical_form, a plain statement of what is
-listed.
+Keep the title, with update_canonical_form, a plain statement of ${k === "list" ? "what is\nlisted" : "what it is\nthe timeline of"}.
 
 `;
 
-const ENTRIES = `## Entries
+const listEntries = (k: ListLike) => `## Entries
 
 Find what meets the criteria, in the graph and outside it, and put each on
-the list with write_list_entry, with a note that says, against the criteria,
+the ${k} with write_${k}_entry, with a note that says, against the criteria,
 why it qualifies. An entry is a node where the graph holds one, and
-otherwise a thing named, with its fields and a body where it needs one;
+otherwise a thing named, with ${k === "list" ? "its fields and " : ""}a body where it needs one;
 what in it should be a node is one (§II.6). An entry is there because
 it meets the criteria, never because of its verdict: a refuted claim that
-meets them belongs on the list as much as a verified one, and its status
+meets them belongs on the ${k} as much as a verified one, and its status
 shows beside it. Do not write a verdict on any entry; where you think an
 entry's assessment is wrong, say why to its Steward with notify_steward.
 
 Record what you considered and left out, with why, in left_out when you
-judge the list. A reader should be able to see what the criteria excluded
+judge the ${k}. A reader should be able to see what the criteria excluded
 as well as what they admitted.
 
-Order the entries by the stated basis, in entry_order. Never order them by
+${k === "list"
+  ? `Order the entries by the stated basis, in entry_order. Never order them by
 which way they point, and never let the order carry a conclusion the
-entries do not support.
+entries do not support.`
+  : `## Dates
+
+Date each entry as precisely as the evidence allows, and no more: a year, a
+month or a day, and for a period when it ended too. What qualifies a date
+("about", "by the latest", "disputed") goes in its date_note. When
+something happened can itself be contested (§II.4, §II.6). The timeline
+reads in the order of its dates; where two have the same date, entry_order
+says which comes first.`}
 
 `;
 
-const ASSESSMENT = `## Judgment
+const listAssessment = (k: ListLike) => `## Judgment
 
-Your judgment, recorded with update_list_assessment, says how far the list
+Your judgment, recorded with update_${k}_assessment, says how far the ${k}
 can be relied on under its specification (§II.6): whether its entries meet the
 criteria and are presented accurately, whether it is complete and current,
 and whether its selection and order are fair. It is not a verdict on each
@@ -107,29 +127,33 @@ entry's truth: an entry's status is its own node's judgment, shown beside
 it. The tool defines each word.
 
 Apply the reversal test (§II.3, §II.6): would the same criteria, applied to the
-mirror-image debate, select the mirror-image entries? A list that shows
-only the trials that point one way, because its criteria were drawn around
+mirror-image debate, select the mirror-image entries? A ${k} that shows
+only the ${k === "list" ? "trials" : "events"} that point one way, because its criteria were drawn around
 them, is misleading however accurate each entry is.
 
-If the list makes something visible about a claim, quantity or question it
+If the ${k} makes something visible about a claim, quantity or question it
 bears on, and that finding is properly a claim or bears on one (§II.1, §II.6),
 tell that node's Steward with notify_steward, so it is weighed where the
-evidence can reach it. Your assessment describes the list, and says plainly
+evidence can reach it. Your assessment describes the ${k}, and says plainly
 what a reader can and cannot take from it.
 
-update_list_assessment takes two texts, both in the voice of §IV.5: the
-assessment, shown first on the list's page, and the reasoning_trace, the
-audit record of how you searched and what you checked. In both, link the
-nodes you discuss inline as [[claim:<uuid>|the phrase you would use anyway]];
-link only what exists. Your own bookkeeping goes to log_stewardship_decision.
+update_${k}_assessment takes two texts, both in the voice of §IV.5: the
+assessment, shown with the judgment on the ${k}'s page, and the
+reasoning_trace, the audit record of how you searched and what you checked.
+In both, link the nodes you discuss inline as [[claim:<uuid>|the phrase you
+would use anyway]]; link only what exists. Your own bookkeeping goes to log_stewardship_decision.
 
-When nodes the list draws on change after you judged it, its page says it is
+When nodes the ${k} draws on change after you judged it, its page says it is
 stale until you look again. A pass that finds the change moves nothing
 re-records the judgment with the same fidelity, so the page is current.
 
 `;
 
-const ROLE_PROMPT = `${OPENING}${SPECIFICATION}${ENTRIES}${IMPORTANCE}${ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
+const listRolePrompt = (k: ListLike) =>
+  `${listOpening(k)}${listSpecification(k)}${listEntries(k)}${IMPORTANCE}${listAssessment(k)}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
+
+const ROLE_PROMPT = listRolePrompt("list");
+const TIMELINE_ROLE_PROMPT = listRolePrompt("timeline");
 
 // ---------------------------------------------------------------------------
 // A safety case's Steward (§II.6, #1211). The same role, another kind of
@@ -481,6 +505,11 @@ Restate the specification with restate_artifact_spec where it is unclear.
 Keep the title, with update_canonical_form, a plain statement of what the
 artifact is.
 
+Where the specification asks for a kind of artifact the graph keeps a
+structure for (a list, a timeline, a safety case, a model), propose it as
+that kind with propose_artifact, and ask the Curator with
+escalate_to_curator to merge this artifact into it.
+
 `;
 
 const OTHER_ASSESSMENT = `## Judgment
@@ -510,15 +539,21 @@ export function getArtifactStewardSystemPromptBlocks(): string[] {
 
 /**
  * The role as it is published (scripts/sync-frontend-content.ts): one role,
- * given one of four prompts by the kind of artifact it keeps. All are shown,
+ * given one of five prompts by the kind of artifact it keeps. All are shown,
  * so that what each Steward works under is as public as a list's.
  */
 export function getArtifactStewardPublishedPrompt(): string {
   return buildAdminPrompt(
-    `${ROLE_PROMPT}\n\n---\n\nThe role above is the one given to the Steward of a list. The Steward of a safety case is given the role below in its place.\n\n${CASE_ROLE_PROMPT}` +
+    `${ROLE_PROMPT}\n\n---\n\nThe role above is the one given to the Steward of a list. The Steward of a timeline is given the role below in its place.\n\n${TIMELINE_ROLE_PROMPT}` +
+      `\n\n---\n\nThe Steward of a safety case is given the role below in its place.\n\n${CASE_ROLE_PROMPT}` +
       `\n\n---\n\nThe Steward of a model is given the role below in its place.\n\n${MODEL_ROLE_PROMPT}` +
       `\n\n---\n\nThe Steward of an artifact of another kind is given the role below in its place.\n\n${OTHER_ROLE_PROMPT}`
   );
+}
+
+/** A timeline's Steward: the Artifact Steward's role for that kind of artifact. */
+export function getTimelineStewardSystemPromptBlocks(): string[] {
+  return buildAdminPromptBlocks(TIMELINE_ROLE_PROMPT);
 }
 
 /** A safety case's Steward: the Artifact Steward's role for that kind of artifact. */

@@ -1,7 +1,8 @@
 /**
  * Artifacts (constitution §II.6, #845): nodes made from other nodes, judged
- * for fidelity rather than truth. Lists, here; safety cases are in
- * safety-case-service.ts.
+ * for fidelity rather than truth. Lists, here, and timelines (#1357), lists
+ * whose entries are dated and shown in the order of their dates; safety
+ * cases are in safety-case-service.ts.
  *
  * A list is a claims row of kind 'artifact' with:
  *   - its specification in artifact_specs: its words (what the list is for
@@ -31,13 +32,21 @@ import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { currentLabel, getUsageContext } from "../llm/usage-context.js";
 import {
   ARTIFACT_FIDELITIES,
+  ARTIFACT_NOUNS,
   DRAWS_ON,
+  LIST_SUBTYPES,
+  compareTimelineDates,
   leftOutSchema,
   listSpecSchema,
+  timelineDateParts,
+  timelineSpecSchema,
   type ArtifactFidelity,
+  type ArtifactSubtype,
   type LeftOut,
   type ListSpecInput,
+  type ListSubtype,
   type NodeKind,
+  type TimelineSpecInput,
 } from "../schemas/kinds.js";
 import {
   movedSinceJudged,
@@ -72,6 +81,34 @@ export function parseListSpec(raw: unknown): ListSpecInput {
   return parsed.data;
 }
 
+/** Parse a timeline's specification, likewise. */
+export function parseTimelineSpec(raw: unknown): TimelineSpecInput {
+  const parsed = timelineSpecSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new KindError(
+      "A timeline's specification needs purpose, span and inclusion, each a sentence or more: " +
+        parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ")
+    );
+  }
+  return parsed.data;
+}
+
+/** A list's or a timeline's specification, either. */
+export type ListLikeSpecInput = ListSpecInput | TimelineSpecInput;
+
+/** Which kind of list an artifact is, refusing one that keeps no entries. */
+async function listKindOf(tx: TxQuery, claimId: string): Promise<ListSubtype> {
+  const [row] = await tx.query<{ subtype: ArtifactSubtype }>(
+    `SELECT subtype FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
+    [claimId]
+  );
+  const subtype = row?.subtype ?? "list";
+  if (!(LIST_SUBTYPES as readonly string[]).includes(subtype)) {
+    throw new KindError(`Node ${claimId} is a ${ARTIFACT_NOUNS[subtype]}, which keeps no entries.`);
+  }
+  return subtype as ListSubtype;
+}
+
 /**
  * The words an artifact's identity is matched on (§II.6): its title, its
  * specification's words, and whatever parts of its structure are written.
@@ -83,10 +120,11 @@ export function artifactIdentityText(title: string, statement: string, parts: st
 }
 
 /** A list's parts, as lines for its identity text. */
-export function listSpecLines(spec: Partial<ListSpecInput> | null | undefined): string[] {
+export function listSpecLines(spec: Partial<ListSpecInput> | Partial<TimelineSpecInput> | null | undefined): string[] {
   if (!spec) return [];
   return [
     spec.purpose ? `For: ${spec.purpose}` : "",
+    "span" in spec && spec.span ? `Span: ${spec.span}` : "",
     spec.inclusion ? `Includes: ${spec.inclusion}` : "",
     spec.exclusion ? `Excludes: ${spec.exclusion}` : "",
     spec.entry_description ? `Entries: ${spec.entry_description}` : "",
@@ -94,27 +132,30 @@ export function listSpecLines(spec: Partial<ListSpecInput> | null | undefined): 
 }
 
 /**
- * Write a list's specification: its words, and its parts where they are
- * written. A list proposed without its parts has its words alone until its
- * Steward writes the parts out (restateListSpec).
+ * Write a list's or a timeline's specification: its words, and its parts
+ * where they are written. One proposed without its parts has its words alone
+ * until its Steward writes the parts out (restateListSpec).
  */
 export async function writeListSpec(
   tx: TxQuery,
   claimId: string,
   statement: string,
-  spec: ListSpecInput | null,
-  createdBy: string
+  spec: ListLikeSpecInput | null,
+  createdBy: string,
+  subtype: ListSubtype = "list"
 ): Promise<void> {
+  const list = spec && subtype === "list" ? (spec as ListSpecInput) : null;
   writtenAtOwnLabel(
     await tx.query<{ claim_id: string }>(
       `INSERT INTO artifact_specs
-         (claim_id, subtype, statement, purpose, inclusion, exclusion, ordering, entry_description, entry_fields, created_by, sensitivity_label)
-       VALUES ($1, 'list', $2, $3, $4, $5, $6, $7, $8::text[], $9, $10)
+         (claim_id, subtype, statement, purpose, inclusion, exclusion, ordering, entry_description, entry_fields, span,
+          created_by, sensitivity_label)
+       VALUES ($1, $11, $2, $3, $4, $5, $6, $7, $8::text[], $12, $9, $10)
        ON CONFLICT (claim_id, sensitivity_label, origin) DO UPDATE
          SET statement = EXCLUDED.statement, purpose = EXCLUDED.purpose, inclusion = EXCLUDED.inclusion,
              exclusion = EXCLUDED.exclusion, ordering = EXCLUDED.ordering,
              entry_description = EXCLUDED.entry_description, entry_fields = EXCLUDED.entry_fields,
-             updated_at = now()
+             span = EXCLUDED.span, updated_at = now()
        ${sameLabelOnly("artifact_specs")}
        RETURNING claim_id`,
       [
@@ -123,14 +164,16 @@ export async function writeListSpec(
         spec?.purpose ?? null,
         spec?.inclusion ?? null,
         spec?.exclusion ?? null,
-        spec?.ordering ?? null,
+        list?.ordering ?? null,
         spec?.entry_description ?? null,
-        [...new Set((spec?.entry_fields ?? []).map((f) => f.trim()))],
+        [...new Set((list?.entry_fields ?? []).map((f) => f.trim()))],
         createdBy,
         currentLabel(),
+        subtype,
+        spec && subtype === "timeline" ? (spec as TimelineSpecInput).span : null,
       ]
     ),
-    "this list's specification"
+    `this ${subtype}'s specification`
   );
 }
 
@@ -143,21 +186,22 @@ export async function writeListSpec(
  */
 export async function restateListSpec(input: {
   claimId: string;
-  spec: ListSpecInput;
+  spec: ListLikeSpecInput;
   statement?: string | null;
   createdBy: string;
 }): Promise<void> {
-  const spec = parseListSpec(input.spec);
   await withTransaction(async (tx) => {
     await requireKind(tx, input.claimId, "artifact");
-    await refuseWhereALayerBelowHoldsIt(tx, "artifact_specs", { claim_id: input.claimId }, "this list's specification");
+    const subtype = await listKindOf(tx, input.claimId);
+    const spec = subtype === "timeline" ? parseTimelineSpec(input.spec) : parseListSpec(input.spec);
+    await refuseWhereALayerBelowHoldsIt(tx, "artifact_specs", { claim_id: input.claimId }, `this ${subtype}'s specification`);
     const [current] = await tx.query<{ statement: string }>(
       `SELECT statement FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
       [input.claimId]
     );
     const statement = input.statement?.trim() || current?.statement;
     if (!statement) throw new KindError(`Node ${input.claimId} has no specification to restate.`);
-    await writeListSpec(tx, input.claimId, statement, spec, input.createdBy);
+    await writeListSpec(tx, input.claimId, statement, spec, input.createdBy, subtype);
   });
 }
 
@@ -173,7 +217,7 @@ async function entryFieldsOf(tx: TxQuery, claimId: string): Promise<string[] | n
 export type ListFieldValue = string | number | boolean | null;
 
 /** Check what an entry's body embeds: each a node the graph holds as active, and not the list. */
-async function checkEntryEmbeds(tx: TxQuery, listId: string, body: string): Promise<void> {
+async function checkEntryEmbeds(tx: TxQuery, listId: string, body: string, k: ListSubtype = "list"): Promise<void> {
   const ids = pageEmbeds(body).ids;
   if (ids.length === 0) return;
   const rows = await tx.query<{ id: string; state: string }>(
@@ -187,7 +231,7 @@ async function checkEntryEmbeds(tx: TxQuery, listId: string, body: string): Prom
       `The entry embeds nodes the graph does not hold as active: ${missing.join(", ")}. Find or propose each with match_claim, or take it out.`
     );
   }
-  if (ids.includes(listId.toLowerCase())) throw new KindError("An entry of a list does not embed the list itself.");
+  if (ids.includes(listId.toLowerCase())) throw new KindError(`An entry of a ${k} does not embed the ${k} itself.`);
 }
 
 /**
@@ -241,8 +285,9 @@ async function syncListDrawsOn(tx: TxQuery, listId: string, createdBy: string): 
  * graph (nodeId), or a thing the graph holds no node for, named (name) and
  * described in a body of markdown that may embed nodes; either may carry
  * the list's fields. The note says, against the criteria, why the entry
- * qualifies. Given entryId, what is given replaces what the entry had and
- * the rest is kept.
+ * qualifies. A timeline's entry has its date besides (startsOn, and endsOn
+ * for a period), and no fields; a list's has no date. Given entryId, what is
+ * given replaces what the entry had and the rest is kept.
  */
 export async function writeListEntry(input: {
   artifactId: string;
@@ -252,19 +297,27 @@ export async function writeListEntry(input: {
   body?: string | null;
   fields?: Record<string, ListFieldValue> | null;
   note?: string | null;
+  startsOn?: string | null;
+  endsOn?: string | null;
+  dateNote?: string | null;
   createdBy: string;
 }): Promise<{ id: string }> {
   return withTransaction(async (tx) => {
     await requireKind(tx, input.artifactId, "artifact");
+    const k = await listKindOf(tx, input.artifactId);
     const label = currentLabel();
-    type EntryRow = { node_id: string | null; name: string | null; body: string | null; fields: Record<string, ListFieldValue>; note: string };
+    type EntryRow = {
+      node_id: string | null; name: string | null; body: string | null; fields: Record<string, ListFieldValue>; note: string;
+      starts_on: string | null; ends_on: string | null; date_note: string | null;
+    };
     let prior: EntryRow | null = null;
     if (input.entryId) {
       const [row] = await tx.query<EntryRow & { sensitivity_label: string; origin: string }>(
-        `SELECT node_id, name, body, fields, note, sensitivity_label, origin FROM list_entries WHERE id = $1 AND list_id = $2`,
+        `SELECT node_id, name, body, fields, note, starts_on, ends_on, date_note, sensitivity_label, origin
+           FROM list_entries WHERE id = $1 AND list_id = $2`,
         [input.entryId, input.artifactId]
       );
-      if (!row) throw new KindError(`Entry ${input.entryId} is not an entry of this list.`);
+      if (!row) throw new KindError(`Entry ${input.entryId} is not an entry of this ${k}.`);
       if (row.origin !== "local" || row.sensitivity_label !== label) {
         throw new KindError(`Entry ${input.entryId} is held ${row.origin !== "local" ? "by the public graph" : `at ${row.sensitivity_label}`}; this work can change only its own entries.`);
       }
@@ -278,44 +331,60 @@ export async function writeListEntry(input: {
     const body = text(input.body, prior?.body);
     const fields = (input.fields === undefined ? prior?.fields : input.fields) ?? {};
     const note = (input.note ?? prior?.note ?? "").trim();
-    if (!note) throw new KindError("Say why the entry meets the list's criteria, in note.");
+    const startsOn = text(input.startsOn, prior?.starts_on);
+    const endsOn = text(input.endsOn, prior?.ends_on);
+    const dateNote = text(input.dateNote, prior?.date_note);
+    if (!note) throw new KindError(`Say why the entry meets the ${k}'s criteria, in note.`);
     if (!nodeId && !name) throw new KindError("An entry is a node (node_id) or a thing named (name).");
+    if (k === "timeline") {
+      if (!startsOn) throw new KindError("A timeline's entry has its date, in starts_on.");
+      for (const [what, d] of [["starts_on", startsOn], ["ends_on", endsOn]] as const) {
+        if (d && !timelineDateParts(d)) {
+          throw new KindError(`${what} "${d}" is not a date: a year, a month or a day, "1918", "1918-03" or "1918-03-04"; a year before the common era is negative.`);
+        }
+      }
+      if (endsOn && compareTimelineDates(endsOn, startsOn) < 0) throw new KindError(`ends_on ${endsOn} is before starts_on ${startsOn}.`);
+    } else if (startsOn || endsOn || dateNote) {
+      throw new KindError("A list's entries carry no date; a timeline's do.");
+    }
     if (nodeId) {
-      if (nodeId === input.artifactId) throw new KindError("A list is not an entry of itself.");
+      if (nodeId === input.artifactId) throw new KindError(`A ${k} is not an entry of itself.`);
       await lockNodeKind(tx, nodeId);
       if (nodeId !== prior?.node_id) {
-        await refuseWhereALayerBelowHoldsIt(tx, "list_entries", { list_id: input.artifactId, node_id: nodeId }, "this entry of the list");
+        await refuseWhereALayerBelowHoldsIt(tx, "list_entries", { list_id: input.artifactId, node_id: nodeId }, `this entry of the ${k}`);
       }
     }
-    if (body) await checkEntryEmbeds(tx, input.artifactId, body);
+    if (body) await checkEntryEmbeds(tx, input.artifactId, body, k);
     const named = await entryFieldsOf(tx, input.artifactId);
     const unknown = Object.keys(fields).filter((k) => !(named ?? []).includes(k));
     if (unknown.length > 0) {
       throw new KindError(
-        `This list's entries carry ${named?.length ? `the fields ${named.join(", ")}` : "no fields"}; ${unknown.join(", ")} ${unknown.length === 1 ? "is" : "are"} not among them. ` +
-          "A field the list needs is added to its specification first, with restate_list_spec."
+        `This ${k}'s entries carry ${named?.length ? `the fields ${named.join(", ")}` : "no fields"}; ${unknown.join(", ")} ${unknown.length === 1 ? "is" : "are"} not among them. ` +
+          (k === "list" ? "A field the list needs is added to its specification first, with restate_list_spec." : "A timeline's entries carry none.")
       );
     }
     let id: string;
     if (input.entryId) {
       await tx.query(
-        `UPDATE list_entries SET node_id = $2, name = $3, body = $4, fields = $5::jsonb, note = $6, updated_at = now()
+        `UPDATE list_entries SET node_id = $2, name = $3, body = $4, fields = $5::jsonb, note = $6,
+                starts_on = $7, ends_on = $8, date_note = $9, updated_at = now()
           WHERE id = $1`,
-        [input.entryId, nodeId, name, body, JSON.stringify(fields), note]
+        [input.entryId, nodeId, name, body, JSON.stringify(fields), note, startsOn, endsOn, dateNote]
       );
       id = input.entryId;
     } else {
       const [row] = writtenAtOwnLabel(
         await tx.query<{ id: string }>(
-          `INSERT INTO list_entries (list_id, node_id, name, body, fields, note, created_by, sensitivity_label)
-           VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8)
+          `INSERT INTO list_entries (list_id, node_id, name, body, fields, note, starts_on, ends_on, date_note, created_by, sensitivity_label)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6, $9, $10, $11, $7, $8)
            ON CONFLICT (list_id, node_id, sensitivity_label, origin) WHERE node_id IS NOT NULL DO UPDATE
-             SET name = EXCLUDED.name, body = EXCLUDED.body, fields = EXCLUDED.fields, note = EXCLUDED.note, updated_at = now()
+             SET name = EXCLUDED.name, body = EXCLUDED.body, fields = EXCLUDED.fields, note = EXCLUDED.note,
+                 starts_on = EXCLUDED.starts_on, ends_on = EXCLUDED.ends_on, date_note = EXCLUDED.date_note, updated_at = now()
            ${sameLabelOnly("list_entries")}
            RETURNING id`,
-          [input.artifactId, nodeId, name, body, JSON.stringify(fields), note, input.createdBy, label]
+          [input.artifactId, nodeId, name, body, JSON.stringify(fields), note, input.createdBy, label, startsOn, endsOn, dateNote]
         ),
-        "this entry of the list"
+        `this entry of the ${k}`
       );
       id = row!.id;
     }
@@ -374,7 +443,7 @@ export async function recordListAssessment(input: {
   }
   if (!input.reasoningTrace.trim()) throw new KindError("An assessment records its reasoning");
   if (input.fidelity === "incomplete" && !input.gaps?.trim()) {
-    throw new KindError("An incomplete list says what it is missing, in gaps.");
+    throw new KindError("An incomplete list or timeline says what it is missing, in gaps.");
   }
   const leftOut = leftOutSchema.safeParse(input.leftOut ?? []);
   if (!leftOut.success) throw new KindError("left_out is a list of { node_id or name, reason }, each with a reason.");
@@ -385,13 +454,14 @@ export async function recordListAssessment(input: {
     const entries = await entriesOf(tx, input.claimId);
     const ids = new Set(entries.map((e) => e.id));
     const stray = order.filter((id) => !ids.has(id));
+    const k = await listKindOf(tx, input.claimId);
     if (stray.length > 0) {
-      throw new KindError(`entry_order names ids that are not entries of this list: ${stray.join(", ")}. Each is an entry_id that write_list_entry returned.`);
+      throw new KindError(`entry_order names ids that are not entries of this ${k}: ${stray.join(", ")}. Each is an entry_id that write_${k}_entry returned.`);
     }
     const onList = new Set(entries.map((e) => e.node_id).filter((n): n is string => !!n));
     const both = leftOut.data.filter((l) => l.node_id && onList.has(l.node_id)).map((l) => l.node_id);
     if (both.length > 0) {
-      throw new KindError(`A node is either on the list or left out of it, not both: ${both.join(", ")}.`);
+      throw new KindError(`A node is either on the ${k} or left out of it, not both: ${both.join(", ")}.`);
     }
     await tx.query(
       `UPDATE artifact_assessments SET is_current = false
@@ -446,6 +516,18 @@ export interface ListSpecView {
   entry_fields: string[];
 }
 
+/** A timeline's specification (#1357): a list's, with the period it spans and no order or fields of its own. */
+export interface TimelineSpecView {
+  subtype: "timeline";
+  statement: string;
+  purpose: string | null;
+  /** The period it covers, in words. */
+  span: string | null;
+  inclusion: string | null;
+  exclusion: string | null;
+  entry_description: string | null;
+}
+
 export interface ListEntryView {
   /** The entry's own id, which entry_order names. */
   id: string;
@@ -462,6 +544,13 @@ export interface ListEntryView {
   label?: string;
 }
 
+/** A timeline's entry: a list's, with its date to the precision known and what qualifies it. */
+export interface TimelineEntryView extends ListEntryView {
+  starts_on: string;
+  ends_on: string | null;
+  date_note: string | null;
+}
+
 export interface ListLeftOutView {
   /** The node left out, or null where what was left out is named. */
   id: string | null;
@@ -474,7 +563,7 @@ export interface ListLeftOutView {
 export type ListAssessmentView = ArtifactAssessmentView;
 
 export interface ListDetailView {
-  spec: ListSpecView | null;
+  spec: ListSpecView | TimelineSpecView | null;
   fidelity: ArtifactFidelity | null;
   assessment: ListAssessmentView | null;
   entries: ListEntryView[];
@@ -491,13 +580,28 @@ export interface ListDetailView {
   changed_entries: number;
 }
 
-export async function getListSpec(claimId: string): Promise<ListSpecView | null> {
-  const [row] = await rawQuery<ListSpecView>(
-    `SELECT subtype, statement, purpose, inclusion, exclusion, ordering, entry_description, entry_fields
+/** A timeline's detail: a list's, its entries dated and in the order of their dates. */
+export interface TimelineDetailView extends Omit<ListDetailView, "spec" | "entries"> {
+  spec: TimelineSpecView | null;
+  entries: TimelineEntryView[];
+}
+
+export async function getListSpec(claimId: string): Promise<ListSpecView | TimelineSpecView | null> {
+  const [row] = await rawQuery<ListSpecView & { span: string | null }>(
+    `SELECT subtype, statement, purpose, span, inclusion, exclusion, ordering, entry_description, entry_fields
        FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
     [claimId]
   );
-  return row ?? null;
+  if (!row) return null;
+  const { span, ordering, entry_fields, ...rest } = row;
+  return (row.subtype as string) === "timeline"
+    ? { ...rest, subtype: "timeline", span }
+    : { ...rest, ordering, entry_fields };
+}
+
+/** A timeline's detail (#1357): its entries dated, in the order of their dates, and where two dates are the same, in its Steward's. */
+export async function getTimelineDetail(claimId: string): Promise<TimelineDetailView> {
+  return (await getListDetail(claimId)) as TimelineDetailView;
 }
 
 export async function getListDetail(claimId: string): Promise<ListDetailView> {
@@ -509,9 +613,13 @@ export async function getListDetail(claimId: string): Promise<ListDetailView> {
          FROM artifact_assessments_in_force WHERE claim_id = $1`,
       [claimId]
     ),
-    rawQuery<Omit<ListEntryView, "changed_since"> & { created_at: Date; updated_at: Date }>(
+    rawQuery<
+      Omit<ListEntryView, "changed_since"> & {
+        created_at: Date; updated_at: Date; starts_on: string | null; ends_on: string | null; date_note: string | null;
+      }
+    >(
       // An entry of a node held at two layers is listed once, by the lowest layer's row (layer-service.ts).
-      `SELECT e.id, e.node_id, e.name, e.body, e.fields, e.note, e.created_at, e.updated_at${
+      `SELECT e.id, e.node_id, e.name, e.body, e.fields, e.note, e.starts_on, e.ends_on, e.date_note, e.created_at, e.updated_at${
         layered() ? ", e.sensitivity_label AS label" : ""
       }
          FROM list_entries e
@@ -527,16 +635,27 @@ export async function getListDetail(claimId: string): Promise<ListDetailView> {
   const { moved, removed, recorded } = await movedSinceJudged(claimId, !!cur);
   const assessedAt = cur ? new Date(cur.assessed_at).getTime() : null;
   const rank = new Map((cur?.entry_order ?? []).map((id, i) => [id, i]));
+  const timeline = spec?.subtype === "timeline";
   const shown: ListEntryView[] = entries
-    .map(({ created_at: _c, updated_at, ...e }) => {
+    .map(({ created_at: _c, updated_at, starts_on, ends_on, date_note, ...e }) => {
       const drawn = [...(e.node_id ? [e.node_id] : []), ...(e.body ? pageEmbeds(e.body).ids : [])];
       const changed =
         drawn.some((id) => moved.has(id.toLowerCase()) || moved.has(id)) ||
         (assessedAt !== null && new Date(updated_at).getTime() > assessedAt);
-      return { ...e, fields: e.fields ?? {}, changed_since: changed };
+      return {
+        ...e,
+        ...(timeline ? { starts_on: starts_on ?? "", ends_on, date_note } : {}),
+        fields: e.fields ?? {},
+        changed_since: changed,
+      };
     })
-    // The Steward's order first; an entry it has not placed (added since) after, in the order it joined.
-    .sort((x, y) => (rank.get(x.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(y.id) ?? Number.MAX_SAFE_INTEGER));
+    // A timeline's by date. Then the Steward's order; an entry it has not
+    // placed (added since) after, in the order it joined.
+    .sort(
+      (x, y) =>
+        (timeline ? compareTimelineDates((x as TimelineEntryView).starts_on, (y as TimelineEntryView).starts_on) : 0) ||
+        (rank.get(x.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(y.id) ?? Number.MAX_SAFE_INTEGER)
+    );
   // An entry the judgment ordered that is no longer on the list left since.
   const present = new Set(entries.map((e) => e.id));
   const gone = (cur?.entry_order ?? []).filter((id) => !present.has(id)).length;

@@ -1,0 +1,55 @@
+/* A timeline's page (constitution §II.6, #1357): its events down a rule, each
+   with its date to the left. Ink for what is the timeline's own; status colour
+   only on the events that are nodes, whose verdicts are their own. */
+
+.timeline { list-style: none; margin: 0.8rem 0 0; padding: 0; }
+
+.event, .year {
+  display: grid; grid-template-columns: 9.5rem 1.6rem minmax(0, 1fr); gap: 0 0.7rem;
+}
+
+.when {
+  margin: 0; padding-top: 0.12rem; text-align: right;
+  font-family: var(--sans); font-size: 0.8rem; line-height: 1.4; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.dateNote { display: block; color: var(--muted); font-style: italic; font-size: 0.74rem; }
+
+/* The rule the events hang on, and each event's mark on it. */
+.track { position: relative; }
+.track::before {
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px;
+  background: var(--rule); transform: translateX(-50%);
+}
+.mark {
+  position: absolute; left: 50%; top: 0.38rem; width: 0.62rem; height: 0.62rem;
+  border-radius: 50%; background: var(--ink); transform: translateX(-50%);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+/* A period: a bar the length of its entry. */
+.period .mark {
+  width: 0.5rem; height: auto; bottom: 0.9rem; border-radius: 0.25rem;
+  background: var(--paper); border: 1.5px solid var(--ink);
+}
+
+.what { min-width: 0; padding: 0 0 1.15rem; }
+
+.year .track::before { top: 0; }
+.yearLabel {
+  text-align: right; font-family: var(--serif); font-weight: 600; font-size: 1.05rem;
+  color: var(--ink); padding: 0.35rem 0 0.5rem; font-variant-numeric: oldstyle-nums;
+}
+.yearTick {
+  position: absolute; left: 50%; top: 0.95rem; width: 0.9rem; height: 1px;
+  background: var(--ink-soft); transform: translateX(-50%);
+}
+.year:first-child .track::before { top: 0.95rem; }
+
+@media (max-width: 640px) {
+  .event, .year { grid-template-columns: 1.2rem minmax(0, 1fr); gap: 0 0.55rem; }
+  .event .when { grid-column: 2; grid-row: 1; text-align: left; padding: 0 0 0.15rem; }
+  .event .track { grid-column: 1; grid-row: 1 / span 2; }
+  .event .what { grid-column: 2; grid-row: 2; }
+  .yearLabel { grid-column: 2; grid-row: 1; text-align: left; }
+  .year .track { grid-column: 1; grid-row: 1; }
+}

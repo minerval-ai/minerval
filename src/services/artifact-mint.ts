@@ -73,6 +73,8 @@ export async function mintArtifact(input: MintArtifactInput): Promise<{ id: stri
     const id = created!.id;
     if (p.subtype === "list") {
       await writeListSpec(tx, id, statement, p.parts ?? null, input.createdBy);
+    } else if (p.subtype === "timeline") {
+      await writeListSpec(tx, id, statement, p.parts ?? null, input.createdBy, "timeline");
     } else if (p.subtype === "safety_case") {
       const parts = p.parts ?? {};
       await writeCaseSpec(

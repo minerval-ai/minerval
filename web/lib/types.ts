@@ -746,6 +746,8 @@ export interface ClaimDetail {
   question?: QuestionDetail | null;
   /** A list's specification, entries, what it left out, its fidelity and whether it is stale (constitution §II.6). */
   list?: ListDetail | null;
+  /** A timeline's specification, dated entries, what it left out, its fidelity and whether it is stale (constitution §II.6, #1357). */
+  timeline?: TimelineDetail | null;
   /**
    * A safety case's specification, conclusion, structure, form, fidelity and verdict (constitution §II.6).
    * An artifact carries this or `list`, never both.
@@ -781,7 +783,7 @@ export interface WaitingMessage {
 export type NodeKind = "claim" | "quantity" | "question" | "artifact";
 
 /** Which artifact a node of kind "artifact" is (constitution §II.6). "other" is an artifact of another kind. */
-export type ArtifactSubtype = "list" | "safety_case" | "model" | "other";
+export type ArtifactSubtype = "list" | "timeline" | "safety_case" | "model" | "other";
 
 // ---------------------------------------------------------------------------
 // Artifacts: lists (constitution §II.6)
@@ -855,6 +857,47 @@ export interface ListDetail {
   /** True when an entry moved, joined or left since the judgment; null when there is nothing to compare. */
   stale: boolean | null;
   changed_entries: number;
+}
+
+// ---------------------------------------------------------------------------
+// Artifacts: timelines (constitution §II.6, #1357)
+// ---------------------------------------------------------------------------
+
+// A timeline is a list whose entries are dated and read in the order of their
+// dates. It is judged for fidelity as a list is.
+
+export interface TimelineSpec {
+  subtype: "timeline";
+  /** The specification in words. */
+  statement?: string;
+  /** What it is the timeline of. Null until written out from the words. */
+  purpose: string | null;
+  /** The period it covers, in words. */
+  span: string | null;
+  /** What counts as an event worth placing. Null until written out from the words. */
+  inclusion: string | null;
+  exclusion?: string | null;
+  /** What an entry is, in words. */
+  entry_description?: string | null;
+}
+
+/**
+ * An entry of a timeline: a list's entry with its date. A date is written to
+ * the precision known: "1918", "1918-03" or "1918-03-04"; a year before the
+ * common era is negative ("-0490").
+ */
+export interface TimelineEntry extends ListEntry {
+  starts_on: string;
+  /** Where the entry is a period, when it ended. */
+  ends_on: string | null;
+  /** What qualifies the date: "about", "early in the year", "disputed". */
+  date_note: string | null;
+}
+
+export interface TimelineDetail extends Omit<ListDetail, "spec" | "entries"> {
+  spec: TimelineSpec | null;
+  /** In the order of their dates; where two dates agree as far as both go, in the Steward's order. */
+  entries: TimelineEntry[];
 }
 
 // ---------------------------------------------------------------------------

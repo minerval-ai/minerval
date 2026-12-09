@@ -52,7 +52,7 @@ export function getArtifactProposalToolDefinition(): Tool {
     name: PROPOSE_ARTIFACT_TOOL,
     description:
       "Propose an artifact the graph does not hold (§II.6): knowledge not best held as one claim, quantity or question. " +
-      "A list (nodes that meet stated criteria), a safety case (one conclusion about one system in one deployment, to a stated " +
+      "A list (entries that meet stated criteria), a timeline (a list whose entries are dated, read in the order of their dates), a safety case (one conclusion about one system in one deployment, to a stated " +
       "standard), a model (an explicit account of how something works: its moving parts, how they interact, and what that " +
       "explains or predicts), or other (an artifact of another kind, whose Steward keeps a document). The Matcher decides " +
       "first whether the graph already holds an artifact with the same specification, searching artifacts of that kind only: " +
@@ -69,7 +69,7 @@ export function getArtifactProposalToolDefinition(): Tool {
           type: "string",
           description:
             "What the artifact is for and what it covers, in words a reader could check a candidate against: for a list, what " +
-            "qualifies an entry; for a safety case, the conclusion about which system in which deployment, to whose standard; for " +
+            "qualifies an entry; for a timeline, what it is the timeline of, over what period, and what counts as an event; for a safety case, the conclusion about which system in which deployment, to whose standard; for " +
             "a model, which model of what; for other, what a reader would use it for and what it covers.",
         },
         parts: {
@@ -77,7 +77,8 @@ export function getArtifactProposalToolDefinition(): Tool {
           additionalProperties: true,
           description:
             "Optional parts of the kind's structure; its Steward writes what you leave out. A list: purpose and inclusion together, " +
-            "with exclusion, ordering, entry_description and entry_fields optional. A safety case: conclusion_claim_id, framework (assurance_2_cae or " +
+            "with exclusion, ordering, entry_description and entry_fields optional. A timeline: purpose, span and " +
+            "inclusion together, with exclusion and entry_description optional. A safety case: conclusion_claim_id, framework (assurance_2_cae or " +
             "none), not_covered, and system, deployment, standard and standard_of together. A model: phenomenon and orientation " +
             "(descriptive or prescriptive) together, with held_by and not_covered optional. Other: not_covered.",
         },

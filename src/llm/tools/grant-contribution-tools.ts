@@ -63,7 +63,7 @@ export function getGrantContributionToolDefinition(): Tool {
           type: "string",
           enum: [...ARTIFACT_SUBTYPES],
           description:
-            "propose_artifact only, required: which kind of artifact, list, safety_case, model, or other (any other kind).",
+            "propose_artifact only, required: which kind of artifact, list, timeline, safety_case, model, or other (any other kind).",
         },
         artifact_parts: {
           type: "object",
@@ -71,7 +71,8 @@ export function getGrantContributionToolDefinition(): Tool {
           description:
             "propose_artifact only, optional: parts of the artifact's suggested structure, where you have them; its " +
             "Steward writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering, " +
-            "entry_description and entry_fields optional. A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, " +
+            "entry_description and entry_fields optional. A timeline: purpose, span and inclusion together, with " +
+            "exclusion and entry_description optional. A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, " +
             "standard and standard_of together. A model: phenomenon and orientation (descriptive or prescriptive) together, " +
             "with held_by and not_covered optional. Other: not_covered.",
         },
