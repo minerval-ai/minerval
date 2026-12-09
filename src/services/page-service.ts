@@ -21,7 +21,7 @@ import { isOpenLabel } from "../labels.js";
 import { getDb } from "../db/client.js";
 import { assistantPages, type AssistantPage } from "../db/schema.js";
 import { loadConfig } from "../config.js";
-import { getClaimCards, CLAIM_CARDS_MAX_IDS, type ClaimCard } from "./claim-card-service.js";
+import { getClaimCards, type ClaimCard } from "./claim-card-service.js";
 import { getClaimTree } from "./tree-service.js";
 import { currentLabel } from "../llm/usage-context.js";
 
@@ -29,10 +29,6 @@ export const PAGE_MAX_BODY_CHARS = 200_000;
 export const PAGE_MAX_TITLE_CHARS = 200;
 /** Earlier saves kept beside the current one. */
 export const PAGE_VERSIONS_KEPT = 20;
-/** Distinct nodes one page may embed: what one card read returns. */
-export const PAGE_MAX_NODES = CLAIM_CARDS_MAX_IDS;
-/** Decompositions one page may embed; each is a tree read. */
-export const PAGE_MAX_DECOMPOSITIONS = 10;
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const INLINE_RE = new RegExp(`\\[claim:(${UUID})\\]`, "gi");
@@ -90,7 +86,7 @@ export type PageResult =
   | { ok: true; page: AssistantPage }
   | {
       ok: false;
-      code: "NOT_FOUND" | "EMPTY" | "TOO_LONG" | "TOO_MANY_NODES";
+      code: "NOT_FOUND" | "EMPTY" | "TOO_LONG";
       message: string;
     };
 
@@ -118,15 +114,6 @@ export async function savePage(input: {
     };
   }
   const embeds = pageEmbeds(body);
-  if (embeds.ids.length > PAGE_MAX_NODES || embeds.decompositions.length > PAGE_MAX_DECOMPOSITIONS) {
-    return {
-      ok: false,
-      code: "TOO_MANY_NODES",
-      message:
-        `A page embeds at most ${PAGE_MAX_NODES} distinct nodes and ${PAGE_MAX_DECOMPOSITIONS} decompositions; ` +
-        `this one names ${embeds.ids.length} and ${embeds.decompositions.length}. Split it, or link the rest by page_url`,
-    };
-  }
   const cards = await getClaimCards(embeds.ids);
   const snapshot: Record<string, Held> = {};
   for (const [id, card] of cards) snapshot[id] = heldOf(card);
@@ -280,9 +267,10 @@ export async function serializePage(page: AssistantPage) {
     Array<{ id: string; relation: string | null; argument: string | null; stance: string | null }>
   > = {};
   const ids = [...embeds.ids];
-  for (const id of embeds.decompositions) {
-    const tree = await getClaimTree(id, 1).catch(() => null);
-    if (!tree) continue;
+  const trees = await Promise.all(embeds.decompositions.map((id) => getClaimTree(id, 1).catch(() => null)));
+  embeds.decompositions.forEach((id, i) => {
+    const tree = trees[i];
+    if (!tree) return;
     decompositions[id] = (tree.children ?? []).map((child) => ({
       id: child.id,
       relation: child.relation_type,
@@ -290,9 +278,9 @@ export async function serializePage(page: AssistantPage) {
       stance: child.argument_stance,
     }));
     for (const child of decompositions[id]!) if (!ids.includes(child.id)) ids.push(child.id);
-  }
+  });
 
-  const cards = await getClaimCards(ids.slice(0, CLAIM_CARDS_MAX_IDS));
+  const cards = await getClaimCards(ids);
   const nodes: Record<string, ClaimCard & { saved?: Held }> = {};
   for (const [id, card] of cards) {
     const was = snapshot[id];
