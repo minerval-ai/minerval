@@ -310,9 +310,12 @@ destination side at once, with each part's place, kind and hash, before
 any party consents to anything (`src/services/page-fingerprint.ts`, which
 gives the construction in full). The root is made under a named
 construction, which the page's record keeps beside it
-(`fingerprint_format`): `minerval-released-page/3` for a page recorded
-now, whose part commitments cover the public ids a part cites;
-`minerval-released-page/2` for one recorded before parts carried them, which
+(`fingerprint_format`): `minerval-released-page/4` for a page recorded
+now, whose part commitments cover the nodes a part cites, by their public
+ids where the public graph holds them and by the deployment's refs for them
+where it does not ([published-pages.md](published-pages.md), "The node's
+ref"); `minerval-released-page/3` for one recorded while parts cited public
+ids alone; `minerval-released-page/2` for one recorded before parts carried them, which
 has no line for them; and `minerval-shown-page/1` for one recorded before the
 name changed, which differs from `/2` in its name alone. Every check rebuilds
 a root under the name its record gives.

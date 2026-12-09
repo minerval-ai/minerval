@@ -23,13 +23,17 @@
  *     marks is JSON: [[offset, "category"], ...], the place of each
  *     "[redacted: category]" in `text`, in order, as written by
  *     JSON.stringify with no spaces. offset counts UTF-16 code units.
- *     refs is JSON: ["<id>", ...], the public graph's ids of the nodes the
- *     part cites that the public graph holds (a subclaim's child, an
- *     argument's premises), in order, as written by JSON.stringify; "[]"
- *     where there are none, and for what is always shown. Inside the
- *     commitment, a held part says nothing of what it cites, and a released
- *     one cannot be made to cite another node. Under the two constructions
- *     before "minerval-released-page/3" there is no refs line.
+ *     refs is JSON: ["<ref>", ...], the nodes the part cites (a subclaim's
+ *     child, an argument's premises, a case's element), as written by
+ *     JSON.stringify; "[]" where there are none, and for what is always
+ *     shown. Those the public graph held when the page was recorded come
+ *     first, by their public ids, in order; then those it did not, by the
+ *     publisher's ref for each (services/outside-ref.ts), the same ref the
+ *     node's own page carries, in order. Inside the commitment, a held part
+ *     says nothing of what it cites, and a released one cannot be made to
+ *     cite another node. Under "minerval-released-page/3" the line holds
+ *     public ids alone; under the two constructions before it there is no
+ *     refs line.
  *   leaf of a part        = H("leaf\n" + position + "\n" + descriptor + "\n" + commitment)
  *     position is the part's place on the page in decimal; the verdict and
  *     everything else that is always shown is position 0, descriptor
@@ -40,8 +44,9 @@
  *   root                  = H("root\n" + FORMAT + "\n" + count + "\n" + top)
  *     count is the number of leaves in decimal, and FORMAT is the
  *     construction's name, which the page's record keeps beside its root
- *     (`fingerprint_format`): "minerval-released-page/3" for a page recorded
- *     now; "minerval-released-page/2" for one recorded before parts carried
+ *     (`fingerprint_format`): "minerval-released-page/4" for a page recorded
+ *     now; "minerval-released-page/3" for one recorded while parts cited
+ *     public ids alone; "minerval-released-page/2" for one recorded before parts carried
  *     refs, which has no refs line; "minerval-shown-page/1" for one recorded
  *     before the name changed, which differs from /2 in its name alone. A
  *     root is rebuilt under the name its record gives, never under each in
@@ -55,15 +60,23 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 
-/** The construction a page recorded now is fingerprinted under: a part's commitment covers the public ids it cites. */
-export const FINGERPRINT_FORMAT = "minerval-released-page/3";
+/** The construction a page recorded now is fingerprinted under: a part's commitment covers the nodes it cites, by public id or publisher's ref. */
+export const FINGERPRINT_FORMAT = "minerval-released-page/4";
+/** The construction before parts cited the publisher's refs: its refs line holds public ids alone. */
+export const FINGERPRINT_FORMAT_3 = "minerval-released-page/3";
 /** The construction before parts carried refs, for the pages recorded under it. */
 export const FINGERPRINT_FORMAT_2 = "minerval-released-page/2";
 /** The construction before the name changed (docs/releasing-a-page.md, "Old names in the code"). */
 export const FINGERPRINT_FORMAT_1 = "minerval-shown-page/1";
-export const FINGERPRINT_FORMATS: readonly string[] = [FINGERPRINT_FORMAT, FINGERPRINT_FORMAT_2, FINGERPRINT_FORMAT_1];
-export type FingerprintFormat = typeof FINGERPRINT_FORMAT | typeof FINGERPRINT_FORMAT_2 | typeof FINGERPRINT_FORMAT_1;
+export const FINGERPRINT_FORMATS: readonly string[] = [FINGERPRINT_FORMAT, FINGERPRINT_FORMAT_3, FINGERPRINT_FORMAT_2, FINGERPRINT_FORMAT_1];
+export type FingerprintFormat = typeof FINGERPRINT_FORMAT | typeof FINGERPRINT_FORMAT_3 | typeof FINGERPRINT_FORMAT_2 | typeof FINGERPRINT_FORMAT_1;
 export const isFingerprintFormat = (f: unknown): f is FingerprintFormat => typeof f === "string" && FINGERPRINT_FORMATS.includes(f);
+/** Whether a part's commitment under this construction has a refs line. */
+export const hasRefsLine = (format: string): boolean => format === FINGERPRINT_FORMAT || format === FINGERPRINT_FORMAT_3;
+/** A public id, as a refs line names a node the public graph holds. */
+export const PUBLIC_REF = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A publisher's ref, as a refs line names a node the public graph did not hold. */
+export const PUBLISHER_REF = /^[0-9a-f]{64}$/;
 
 /** The descriptor of the leaf that holds what is always shown. */
 export const VERDICT_DESCRIPTOR = "verdict";
@@ -96,9 +109,10 @@ export function refsJson(refs: readonly string[]): string {
 
 /**
  * A part's commitment under the construction its page is recorded under.
- * Under "minerval-released-page/3" it covers the public ids the part cites;
- * under the constructions before it there is no refs line, and `refs` must
- * be empty, since nothing recorded then carried any.
+ * Under "minerval-released-page/4" it covers the refs the part cites, public
+ * ids and publisher's refs; under /3, public ids alone; under the
+ * constructions before it there is no refs line, and `refs` must be empty,
+ * since nothing recorded then carried any.
  */
 export function partCommitment(
   salt: string,
@@ -107,9 +121,21 @@ export function partCommitment(
   refs: readonly string[] = [],
   format: FingerprintFormat = FINGERPRINT_FORMAT
 ): string {
-  if (format === FINGERPRINT_FORMAT) return sha256(`part\n${salt}\n${marksJson(marks)}\n${refsJson(refs)}\n${text}`);
+  if (format === FINGERPRINT_FORMAT_3 && refs.some((r) => !PUBLIC_REF.test(r))) {
+    throw new Error(`A part recorded under "${format}" cites public ids alone.`);
+  }
+  if (hasRefsLine(format)) return sha256(`part\n${salt}\n${marksJson(marks)}\n${refsJson(refs)}\n${text}`);
   if (refs.length > 0) throw new Error(`A part recorded under "${format}" carries no refs.`);
   return sha256(`part\n${salt}\n${marksJson(marks)}\n${text}`);
+}
+
+/**
+ * The refs a part's commitment covers, in the order the refs line gives
+ * them: the public ids it cites, then the publisher's refs. A page recorded
+ * under a construction before FINGERPRINT_FORMAT has no publisher's refs.
+ */
+export function citedRefs(part: { public_refs?: readonly string[] | null; own_refs?: readonly string[] | null }): string[] {
+  return [...(part.public_refs ?? []), ...(part.own_refs ?? [])];
 }
 
 export function leafHash(position: number, descriptor: string, commitment: string): string {
@@ -144,7 +170,7 @@ export interface ReleasedPartForCheck extends LeafRecord {
   text?: string | null;
   marks?: readonly Mark[] | null;
   salt?: string | null;
-  /** The public ids the part cites, released with its text (FINGERPRINT_FORMAT only). */
+  /** The refs the part cites, released with its text (under the constructions with a refs line). */
   refs?: readonly string[] | null;
 }
 
@@ -196,8 +222,10 @@ export function verifyReleasedPage(page: ReleasedPageForCheck): Verification {
       }
     }
     const refs = part.refs ?? [];
-    if (format !== FINGERPRINT_FORMAT && refs.length > 0) {
+    if (!hasRefsLine(format) && refs.length > 0) {
       problems.push(`${name} cites nodes, which a page recorded under "${format}" cannot.`);
+    } else if (refs.some((r) => !(PUBLIC_REF.test(r) || (format === FINGERPRINT_FORMAT && PUBLISHER_REF.test(r))))) {
+      problems.push(`${name} cites something that is neither a node's public id nor, under "${FINGERPRINT_FORMAT}", its publisher's ref for one.`);
     } else if (partCommitment(part.salt, part.text!, marks, refs, format) !== part.commitment) {
       problems.push(`${name} does not match its hash: its text, its marks, the nodes it cites or its salt is not what was recorded.`);
     }

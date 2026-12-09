@@ -47,10 +47,12 @@ export interface SearchResult {
   unit?: unknown | null;
   // An artifact's fidelity (§II.6): never a verdict on what it draws on.
   fidelity?: string | null;
-  // Which artifact: a list or a safety case. Absent on every other kind.
+  // Which artifact: list, safety_case, model or other. Absent on every other kind.
   artifact_subtype?: string | null;
   // A safety case: whether the case establishes its conclusion to its standard. Not the conclusion's status.
   case_verdict?: string | null;
+  // A model: its headline, where one is honest (MODEL_HEADLINES). Not a status of any claim it draws on.
+  model_headline?: string | null;
 }
 
 // Filter on whether a node carries a current assessment. "unassessed" matches
@@ -89,7 +91,7 @@ const kindJoinSql = () => `LEFT JOIN quantity_estimates_in_force qe ON qe.claim_
     LEFT JOIN question_assessments_in_force qa ON qa.claim_id = c.id
     LEFT JOIN artifact_assessments_in_force aa ON aa.claim_id = c.id`;
 // An artifact's subtype is the same at every layer that holds its specification, so any row of it answers.
-const KIND_SELECT_SQL = `c.kind, qa.standing, qe.estimate, qd.unit, aa.fidelity, aa.verdict AS case_verdict,
+const KIND_SELECT_SQL = `c.kind, qa.standing, qe.estimate, qd.unit, aa.fidelity, aa.verdict AS case_verdict, aa.headline AS model_headline,
     CASE WHEN c.kind = 'artifact' THEN (SELECT s.subtype FROM artifact_specs s WHERE s.claim_id = c.id LIMIT 1) END AS artifact_subtype`;
 // The label a node is filed at. Read from the table, not from `c`: where
 // reads are held, `c` is minerval_readable.claims_search, which carries no
@@ -138,12 +140,13 @@ interface KindRow {
   fidelity?: string | null;
   artifact_subtype?: string | null;
   case_verdict?: string | null;
+  model_headline?: string | null;
 }
 
 /** The kind, and the verdict fields of that kind only (a claim carries none). */
 export function kindFields(
   r: KindRow
-): Pick<SearchResult, "kind" | "standing" | "estimate" | "unit" | "fidelity" | "artifact_subtype" | "case_verdict"> {
+): Pick<SearchResult, "kind" | "standing" | "estimate" | "unit" | "fidelity" | "artifact_subtype" | "case_verdict" | "model_headline"> {
   if (r.kind === "question") return { kind: "question", standing: r.standing ?? null };
   if (r.kind === "artifact") {
     const subtype = r.artifact_subtype ?? null;
@@ -152,6 +155,7 @@ export function kindFields(
       fidelity: r.fidelity ?? null,
       artifact_subtype: subtype,
       ...(subtype === "safety_case" ? { case_verdict: r.case_verdict ?? null } : {}),
+      ...(subtype === "model" ? { model_headline: r.model_headline ?? null } : {}),
     };
   }
   if (r.kind === "quantity") {

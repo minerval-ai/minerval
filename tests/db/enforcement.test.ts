@@ -178,7 +178,7 @@ describe("the catalog, with a second label defined", () => {
     expect(facts.on).toBe(true);
     expect(facts.labels).toEqual(expect.arrayContaining(ALL));
     // The schema's ninety-nine (tests/db/label-columns.test.ts lists them).
-    expect(facts.labelledTables.length).toBe(152);
+    expect(facts.labelledTables.length).toBe(156);
     expect(facts.uncoveredTables).toEqual([]);
     expect(facts.viewsReadingAsOwner).toEqual([]);
     expect(facts.sqlViewsUnheld).toEqual([]);
@@ -331,6 +331,8 @@ describe("every labelled table", () => {
     artifact_specs: { purpose: "'enf'", inclusion: "'enf'" },
     // A claim of the case's structure presents a node.
     case_elements: { node_id: "gen_random_uuid()" },
+    // A list's entry is a node or a thing named.
+    list_entries: { name: "'enf'" },
     // Kept by a Steward exactly when it names the node.
     requests: { keeper_kind: "'steward'", keeper_claim_id: "gen_random_uuid()" },
     // A source is an input by its id alone.
@@ -439,7 +441,7 @@ describe("every labelled table", () => {
   it("can be given a row at each label by this test", () => {
     // A table here needs a value this test does not know how to make: teach valueFor.
     expect(unwritable).toEqual([]);
-    expect(written.size).toBe(152);
+    expect(written.size).toBe(156);
   });
 
   for (const reader of READERS) {

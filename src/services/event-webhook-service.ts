@@ -194,6 +194,7 @@ const LOG_KIND_FOR: Record<string, EventKind> = {
   run_finished: "run_settled",
   message_answered: "message_answered",
   petition_decided: "petition_decided",
+  request_filed: "request_filed",
 };
 
 /** The router's filter for a `graph.change` subscription, or null when no kind it asks for is on the log. */
@@ -434,7 +435,13 @@ export async function subscribeWebhook(
         input.cursor != null,
       ]
     );
-    const filter = checked.name === "graph.change" ? routerFilterFor(checked.arguments) : null;
+    // A request.filed subscription is woken by every filing on the log; graph.change by the kinds it asks for.
+    const filter =
+      checked.name === "graph.change"
+        ? routerFilterFor(checked.arguments)
+        : checked.name === "request.filed"
+          ? { kinds: ["request_filed" as EventKind] }
+          : null;
     if (filter) {
       // The router's row is at the published label: it is matched as that label reads the graph, and only against events anyone may read.
       const sub = await runAtLabel(publishedLabel(), "a webhook subscription", () =>

@@ -90,7 +90,11 @@ describe("publishing and the public graph", () => {
     expect(noHosting.message).toContain("to own_machines, minerval or third_party.");
     const ok = run("publishing", facts({ config: config({ publishSigningKey: ED25519, deploymentHosting: "third_party" }) }));
     expect(ok).toMatchObject({ status: "pass" });
-    for (const out of [rsa, noHosting, ok]) expect(out.message).not.toContain("PRIVATE KEY");
+    // A previous key that does not parse cannot sign that the key now continues its record.
+    const badPrevious = run("publishing", facts({ config: config({ publishSigningKey: ED25519, publishSigningKeyPrevious: RSA, deploymentHosting: "third_party" }) }));
+    expect(badPrevious).toMatchObject({ status: "fail" });
+    expect(badPrevious.message).toContain("PUBLISH_SIGNING_KEY_PREVIOUS");
+    for (const out of [rsa, noHosting, ok, badPrevious]) expect(out.message).not.toContain("PRIVATE KEY");
     expect(isEd25519PrivateKey(ED25519)).toBe(true);
     expect(isEd25519PrivateKey("not a key")).toBe(false);
   });

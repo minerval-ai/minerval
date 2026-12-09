@@ -211,12 +211,15 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "propose_artifact",
     note:
       "An artifact (constitution §II.6) is a node for knowledge not best held as a single claim, quantity or question: a list " +
-      "made from nodes the graph holds, judged for fidelity to its criteria rather than for truth, or a safety case arguing one " +
-      "conclusion about one system in one deployment to a stated standard. Propose it by its specification, which may be one " +
+      "of entries that meet stated criteria, judged for fidelity to them rather than for truth, or a safety case arguing one " +
+      "conclusion about one system in one deployment to a stated standard, a model of how something works, or one of another " +
+      "kind. Propose it by its specification, which may be one " +
       "sentence: say what it is for and what it covers clearly enough that a reader could check a candidate against it, whichever " +
       "way it points. The proposal is reviewed by the Contribution Reviewer before anything enters the graph, and on acceptance " +
       "the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted and handed to " +
-      "its Steward, who writes out whatever parts of its structure you did not give. Track it with get_contribution_status, " +
+      "its Steward, who writes out whatever parts of its structure you did not give. For a model or one of no kind you may send " +
+      "material for its Steward, your own account or a saved page: it is read as a source, never shown as the artifact's, " +
+      "whose text its Steward writes when it assesses it. Track it with get_contribution_status, " +
       "which returns became_claim_id and page_url once it is accepted. " +
       SPENDS_OWLS +
       " A rejected good-faith proposal refunds.",
@@ -295,6 +298,13 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   },
   "PUT /correspondent-updates/:id/save": { name: "save_correspondent_update" },
   "DELETE /correspondent-updates/:id/save": { name: "unsave_correspondent_update" },
+  "POST /correspondents/:id/email-subscriptions": {
+    name: "follow_correspondent_by_email",
+    note: "Mail goes to a person's inbox: use it only for an address your person gave you for this, or their own (no address).",
+  },
+  "GET /email/subscriptions": { name: "list_email_follows" },
+  "PATCH /email/subscriptions/:id": { name: "set_email_follow_cadence" },
+  "DELETE /email/subscriptions/:id": { name: "stop_email_follow" },
   // ---- events for outside clients (docs/events.md) ----
   "GET /events": { name: "list_event_types" },
   "POST /events/poll": {
@@ -564,6 +574,13 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
       "graph's, with its publisher and what its record says, and keep it apart from this graph's own assessment of the node.",
   },
   "GET /published-pages/:published_page_id/package": { name: "get_published_page_package" },
+  // A publisher's published graph, read as one layer over this one (published-layer-service.ts).
+  "GET /published-layers": { name: "list_published_layers" },
+  "GET /published-layers/:account_id": {
+    name: "get_published_layer",
+    note: "Free. A layer's judgments are its publisher's, never this graph's: report them as the publisher's, beside this graph's own.",
+  },
+  "GET /published-layers/:account_id/nodes": { name: "list_published_layer_nodes" },
   // A mandate another graph published here, which a request can be addressed to (published-mandate-service.ts).
   "POST /published-mandates": {
     name: "submit_published_mandate",
@@ -661,6 +678,10 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "POST /requests/:request_id/take-up/decline": {
     name: "decline_taken_up_request",
     note: "Public at once under your account's name. Free. Ask your user first.",
+  },
+  "POST /requests/:request_id/sent": {
+    name: "say_request_sent",
+    note: "Only after you or your user actually sent it. Public at once under your account's name. Free. Ask your user first.",
   },
   "POST /mandates/:id/raise": {
     name: "ask_mandate_for_assessment",
@@ -1062,6 +1083,10 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "GET /correspondents/following/feed":
     "The Atom feed rendering of list_latest_correspondent_updates with following, fetched by a feed reader with a key instead of credentials.",
   "GET /correspondents/following/opml": "The OPML rendering of list_followed_correspondents, a file for a feed reader.",
+  "POST /email/confirm/:token": "Reached by the confirmation link in an email, by the person who received it, not by an account.",
+  "POST /email/unsubscribe/:token":
+    "Reached by the unsubscribe link in an email or by a mail reader's one-click unsubscribe, not by an account; stop_email_follow does the same for an account.",
+  "POST /email/sns": "Reached by AWS SNS with SES's bounces and complaints, signed by AWS; not an account's route.",
 
   "POST /extension/analyze":
     "The browser extension's page protocol (content hashing, polling, " +

@@ -44,6 +44,9 @@ describe("the mirror manifest", () => {
       "arguments",
       "argument_subclaims",
       "case_elements",
+      "list_entries",
+      "model_relations",
+      "artifact_documents",
       "claim_instances",
       "argument_instances",
       "quantity_readings",
@@ -127,7 +130,7 @@ describe("the mirror manifest", () => {
     // key names other rows: there a deployment can hold a row of its own
     // with the same key, beside the mirrored one.
     for (const table of tables) expect(table.key, table.name).not.toContain("origin");
-    expect(tables.filter((t) => t.keyPerGraph).map((t) => t.name).sort()).toEqual(["argument_subclaims", "artifact_specs", "quantity_cuts", "quantity_definitions"]);
+    expect(tables.filter((t) => t.keyPerGraph).map((t) => t.name).sort()).toEqual(["argument_subclaims", "artifact_documents", "artifact_specs", "quantity_cuts", "quantity_definitions"]);
     expect(tables.find((t) => t.name === "quantity_cuts")!.key).toEqual(["claim_id"]);
     expect(tables.find((t) => t.name === "argument_subclaims")!.key).toEqual(["argument_id", "relationship_id"]);
     // Every other key besides an id that a replicated table has is unique
@@ -150,6 +153,7 @@ describe("the mirror manifest", () => {
       answer_relations: ["question_id,claim_a_id,claim_b_id,sensitivity_label,origin"],
       claim_links: ["claim_a_id,claim_b_id,kind,sensitivity_label,origin"],
       claim_relationships: ["parent_claim_id,child_claim_id,relation_type,sensitivity_label,origin"],
+      model_relations: ["model_id,other_model_id,sensitivity_label,origin"],
       source_segments: ["source_id,ordinal,origin"],
       sources: ["url,sensitivity_label,origin"],
     });

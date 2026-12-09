@@ -1,5 +1,5 @@
 import "server-only";
-import type { MyPermissions } from "./account-api";
+import { fetchRequestsPageAs, type MyPermissions } from "./account-api";
 import { fetchConnections, fetchParties, fetchSetupChecklist, type SetupChecklist } from "./admin-api";
 import { attentionItems } from "./health";
 import { fetchGateQueue, fetchGates, fetchOutbound, fetchReleases, type QueueItem } from "./inside-api";
@@ -57,7 +57,7 @@ export async function loadInbox(who: string, mine: MyPermissions): Promise<Inbox
   const administers = has(mine, "administer");
   const outward = has(mine, "direct", "consent");
 
-  const [queue, checklist, releases, requests, saidBack, outbound, parties] = await Promise.all([
+  const [queue, checklist, releases, requests, saidBack, outbound, parties, askedOfMe] = await Promise.all([
     consents ? safe(fetchGateQueue(who)) : null,
     administers ? safe(fetchSetupChecklist(who)) : null,
     directs ? safe(fetchReleases(who)) : null,
@@ -65,6 +65,8 @@ export async function loadInbox(who: string, mine: MyPermissions): Promise<Inbox
     outward ? safe(fetchSaidBack(who)) : null,
     directs ? safe(fetchOutbound(who)) : null,
     safe(fetchParties(who)),
+    // Requests on this graph asked of the person, or of an organization they are a member of (request-addressee.ts).
+    safe(fetchRequestsPageAs(who, new URLSearchParams({ asked: "me", state: "live", limit: "50" }))),
   ]);
 
   const items: InboxItem[] = [];
@@ -174,6 +176,21 @@ export async function loadInbox(who: string, mine: MyPermissions): Promise<Inbox
         action: { href: "/admin/outside/requests", label: "View" },
       });
     }
+  }
+
+  if (askedOfMe && askedOfMe.total > 0) {
+    const first = askedOfMe.requests[0]!;
+    const ask = first.ask.length > 140 ? `${first.ask.slice(0, 137).trimEnd()}…` : first.ask;
+    items.push({
+      key: "requests-asked-of-me",
+      group: "decisions",
+      icon: "review",
+      tone: "plain",
+      title: askedOfMe.total === 1 ? `A request asked of ${first.addressed_to ?? "you"}: ${ask}` : `${plural(askedOfMe.total, "request")} asked of you or your organization`,
+      facts: ["take it up or decline it on its record"],
+      since: oldest(askedOfMe.requests.map((r) => r.filed_at)),
+      action: askedOfMe.total === 1 ? { href: `/requests/${first.id}`, label: "Open" } : { href: "/requests?asked=me", label: "View" },
+    });
   }
 
   if (saidBack) {

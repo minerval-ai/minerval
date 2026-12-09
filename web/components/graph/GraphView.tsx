@@ -16,7 +16,7 @@ import {
   nodeStatusMeta, UNASSESSED_META, CREDENCE_GLOSS,
   DEFINED_IN, STEWARD_SOURCE, RULES_SOURCE, isAssumesRelation,
   seedVerity, SEED_PRELIM_GLOSS, QUESTION_STANDING, isStanding, showsMark,
-  LIST_FIDELITY, isFidelity, CASE_VERDICT, isCaseVerdict,
+  LIST_FIDELITY, isFidelity, CASE_VERDICT, isCaseVerdict, MODEL_ADEQUACY, isModelAdequacy,
 } from "@/lib/ontology";
 import { FidelityBadge } from "@/components/list/FidelityBadge";
 import { describeEstimate, makeScale, valuesOf } from "@/lib/quantity";
@@ -29,7 +29,7 @@ import { ArgumentText } from "@/components/ArgumentText";
 import { Term } from "@/components/Term";
 import { MachineChecked } from "@/components/claim/MachineChecked";
 import {
-  BEDROCK, bedrockOf, computeLayout, defaultExpanded,
+  BEDROCK, artifactSubtypeOfDetail, bedrockOf, computeLayout, defaultExpanded,
   type ClaimBits, type LEdge, type LNode, type Layout,
 } from "./layout";
 import { useRouter } from "next/navigation";
@@ -152,12 +152,19 @@ const ARTIFACT_GLOSS = {
   safety_case:
     "A safety case: it argues one conclusion about one system in one deployment, to a stated standard. It is judged for how far it can be relied on, and for whether it establishes that conclusion, which is not the conclusion's own status (constitution §II.6).",
   list:
-    "A list: made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
+    "A list: entries that meet criteria a reader can check, nodes of the graph or things it holds no node for. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
+  model:
+    "A model: a gears-level account of how something works, held by a field, school or tradition. It is judged for whether its description is faithful to the model as held, and for how well the model does in each regime it is used for; each gear keeps its own status (constitution §II.6).",
+  other:
+    "An artifact of a kind the graph keeps no structure for: a document its Steward keeps, presenting nodes as the graph holds them. It is judged for how far it can be relied on, not for truth (constitution §II.6).",
 } as const;
+
+const ARTIFACT_WORD: Record<string, string> = { safety_case: "safety case", list: "list", model: "model", other: "artifact" };
+const FIDELITY_OF: Record<string, "list" | "case" | "model" | "artifact"> = { safety_case: "case", list: "list", model: "model", other: "artifact" };
 
 /** What a node is, in a word: a claim, a quantity, a question, a list or a safety case. */
 function kindWord(c: Pick<ClaimBits, "kind" | "artifactSubtype">): string {
-  if (c.kind === "artifact") return c.artifactSubtype === "safety_case" ? "safety case" : c.artifactSubtype === "list" ? "list" : "artifact";
+  if (c.kind === "artifact") return ARTIFACT_WORD[c.artifactSubtype ?? ""] ?? "artifact";
   return c.kind === "quantity" ? "quantity" : c.kind === "question" ? "question" : "claim";
 }
 
@@ -166,7 +173,12 @@ function ArtifactMarks({ c }: { c: ClaimBits }) {
   const isCase = c.artifactSubtype === "safety_case";
   return (
     <>
-      <FidelityBadge fidelity={c.fidelity ?? null} of={isCase ? "case" : "list"} />
+      {c.artifactSubtype === "model" && isModelAdequacy(c.modelHeadline) ? (
+        <span className={styles.focusQtyWords} title={MODEL_ADEQUACY[c.modelHeadline].def}>
+          {MODEL_ADEQUACY[c.modelHeadline].label.toLowerCase()}
+        </span>
+      ) : null}
+      <FidelityBadge fidelity={c.fidelity ?? null} of={FIDELITY_OF[c.artifactSubtype ?? ""] ?? "list"} />
       {isCase && (
         <span className={styles.focusQtyWords} title={isCaseVerdict(c.caseVerdict) ? `${CASE_VERDICT[c.caseVerdict]}. This is the case's verdict, not the conclusion's status.` : undefined}>
           {c.caseVerdict === "established"
@@ -544,12 +556,16 @@ export function GraphView({
   const plinthNote = useMemo(() => {
     const d = view.detail;
     if (view.partial) return "Loading decomposition…";
-    // An artifact is made from nodes the graph holds and is not decomposed:
+    // An artifact is not decomposed:
     // what it draws on hangs beneath it, and its page has the rest.
     if (d.claim.kind === "artifact") {
       return d.safety_case
         ? "The nodes this case draws on are not shown here. Its page sets out its structure."
-        : "The entries of this list are not shown here. Its page sets them out.";
+        : d.model
+          ? "The gears of this model are not shown here. Its page sets them out by role."
+          : d.artifact
+            ? "The nodes this artifact presents are not shown here. Its page shows them in its document."
+            : "The entries of this list are not shown here. Its page sets them out.";
     }
     // A childless root is only bedrock when the cap didn't drop its children.
     const rootTruncated = !!d.tree?.children_truncated;
@@ -715,7 +731,7 @@ export function GraphView({
             <div className={styles.eyebrow}>
               {focusBits.kind === "artifact" ? (
                 <Term
-                  gloss={focusBits.artifactSubtype === "safety_case" ? ARTIFACT_GLOSS.safety_case : ARTIFACT_GLOSS.list}
+                  gloss={ARTIFACT_GLOSS[(focusBits.artifactSubtype ?? "list") as keyof typeof ARTIFACT_GLOSS]}
                   href={DEFINED_IN.list}
                   align="start"
                   className="sc"
@@ -1111,7 +1127,7 @@ export function GraphView({
                     {m.pending ? (
                       <span className={styles.depNone}>…</span>
                     ) : m.n === 0 ? (
-                      <span className={styles.depNone}>Nothing in the graph builds on this {kindWord({ kind: d.claim.kind, artifactSubtype: d.safety_case ? "safety_case" : d.list ? "list" : null })} yet.</span>
+                      <span className={styles.depNone}>Nothing in the graph builds on this {kindWord({ kind: d.claim.kind, artifactSubtype: artifactSubtypeOfDetail(d) })} yet.</span>
                     ) : (
                       <>
                         <span className={styles.depCount}>{m.n}</span>

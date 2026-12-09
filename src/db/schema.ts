@@ -3547,6 +3547,25 @@ export const publishSigningKey = pgTable(
   (table) => [check("ck_publish_signing_key_one", sql`${table.id} = 'this'`)]
 );
 
+// ---------------------------------------------------------------------------
+// outside_ref_salt: the secret a node's ref outside is made from
+// (services/outside-ref.ts, docs/published-pages.md, "The node's ref"). One
+// row, made the first time a page is recorded for a release or a node is
+// named outside, before any signing key need exist, and never replaced: a
+// new salt would give every node a new ref and cut every page outside from
+// the pages before it. It is not the signing key and outlives it. The
+// owner's alone, as publish_signing_key is.
+// ---------------------------------------------------------------------------
+export const outsideRefSalt = pgTable(
+  "outside_ref_salt",
+  {
+    id: text("id").primaryKey().default("this"),
+    salt: text("salt").notNull(),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("ck_outside_ref_salt_one", sql`${table.id} = 'this'`)]
+);
+
 export type OrganizationMember = typeof organizationMembers.$inferSelect;
 export type OrganizationInvitation = typeof organizationInvitations.$inferSelect;
 export type AccountConversion = typeof accountConversions.$inferSelect;
@@ -5791,6 +5810,80 @@ export const correspondentFeedKeys = pgTable("correspondent_feed_keys", {
 });
 
 // ---------------------------------------------------------------------------
+// Email for a correspondent's readers (#1281, "Email"; docs/allocation.md,
+// "Email"). A subscription is an address following one correspondent, by
+// each output or in the weekly email. Signed out, nothing is sent until the
+// address is confirmed by a link; signed in, the account's verified address
+// needs none. Only outputs at the published label are ever emailed, so a
+// subscription is to a correspondent at that label and is written there.
+// ---------------------------------------------------------------------------
+export const emailSubscriptions = pgTable(
+  "email_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Lower-cased.
+    address: text("address").notNull(),
+    accountId: uuid("account_id").references(() => contributors.id, { onDelete: "set null" }),
+    correspondentId: uuid("correspondent_id")
+      .notNull()
+      .references(() => correspondents.id, { onDelete: "cascade" }),
+    // "each": every output as it is published. "weekly": in one weekly email per address.
+    cadence: text("cadence").notNull(),
+    // A cadence asked for without signing in, on a subscription already in
+    // force: it takes effect when its confirmation link is followed.
+    pendingCadence: text("pending_cadence"),
+    // The confirmation link's token, as its sha256; cleared once confirmed.
+    confirmTokenHash: text("confirm_token_hash").unique(),
+    confirmExpiresAt: timestamp("confirm_expires_at", { withTimezone: true }),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    // The token in every email's unsubscribe link. It can only end this subscription.
+    unsubscribeToken: text("unsubscribe_token").notNull().unique(),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    uniqueIndex("uq_email_subscriptions_address_correspondent").on(table.address, table.correspondentId),
+    index("idx_email_subscriptions_correspondent").on(table.correspondentId),
+    index("idx_email_subscriptions_account").on(table.accountId),
+    check("ck_email_subscriptions_cadence", sql`${table.cadence} IN ('each', 'weekly')`),
+    check("ck_email_subscriptions_address", sql`${table.address} = lower(${table.address})`),
+  ]
+);
+
+// An address nothing is sent to: it bounced hard, complained, or asked.
+export const emailSuppressions = pgTable("email_suppressions", {
+  address: text("address").primaryKey(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// One row per message sent or tried: the weekly email's window, the
+// throttle on confirmation links, and the record for diagnosing delivery.
+export const emailSends = pgTable(
+  "email_sends",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    address: text("address").notNull(),
+    // "confirm", "output" or "weekly".
+    kind: text("kind").notNull(),
+    subscriptionId: uuid("subscription_id").references(() => emailSubscriptions.id, { onDelete: "set null" }),
+    updateId: uuid("update_id").references(() => correspondentUpdates.id, { onDelete: "set null" }),
+    // What the provider called the message, once accepted; the error otherwise.
+    providerMessageId: text("provider_message_id"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_email_sends_address").on(table.address, table.kind, table.createdAt),
+    uniqueIndex("uq_email_sends_output")
+      .on(table.subscriptionId, table.updateId)
+      .where(sql`kind = 'output'`),
+    check("ck_email_sends_kind", sql`${table.kind} IN ('confirm', 'output', 'weekly')`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // consistency_sweeps
 //
 // One Consistency Checker sweep (#330; docs/allocation.md, "Consistency
@@ -6352,6 +6445,13 @@ export const contributions = pgTable(
       (): any => publishedPages.id,
       { onDelete: "set null" }
     ),
+    // A propose_request addressed to a mandate another graph published here
+    // (docs/published-pages.md, "A published mandate"): which one. The
+    // contributor chose it, so the request the Reviewer files on acceptance
+    // is addressed to it whatever the Reviewer passes as addressed_to.
+    addressedToFaceId: uuid("addressed_to_face_id").references((): AnyPgColumn => labelFaces.id, {
+      onDelete: "set null",
+    }),
     // Crash-safe processing claim, mirroring the Steward's stewarded_at
     // reclaim (#218): the pipeline handler atomically stamps this before
     // running, so duplicate messages (recovery-sweep re-enqueues, SQS
@@ -8255,8 +8355,12 @@ export const artifactSpecs = pgTable("artifact_specs", {
   exclusion: text("exclusion"),
   // The stated basis of the order, never which way an entry points (§II.6).
   ordering: text("ordering"),
-  // Which kinds of node may be entries; empty means any.
-  entryKinds: text("entry_kinds").array().notNull().default([]),
+  // A list: what an entry is, in words: a node of the graph, or an event, a
+  // person, a dataset, a site... Null where the inclusion says it.
+  entryDescription: text("entry_description"),
+  // A list: the named fields each entry carries (years, subtype, deaths...),
+  // which the list shows as columns. Empty when entries carry none.
+  entryFields: text("entry_fields").array().notNull().default([]),
   // A safety case: the system it is about, named specifically enough that a
   // later model is plainly another case.
   system: text("system"),
@@ -8271,8 +8375,18 @@ export const artifactSpecs = pgTable("artifact_specs", {
   standardOf: text("standard_of"),
   // A safety case: CASE_FRAMEWORKS in src/schemas/kinds.ts.
   framework: text("framework"),
-  // A safety case: what it does not cover. Null when it names nothing.
+  // A safety case, a model or an artifact of no kind: what it does not
+  // cover. Null when it names nothing.
   notCovered: text("not_covered"),
+  // A model (#488): the phenomenon or question it accounts for, which is how
+  // its rivals are found and compared.
+  phenomenon: text("phenomenon"),
+  // A model: MODEL_ORIENTATIONS, whether it describes how something works or
+  // prescribes how it was designed to work.
+  orientation: text("orientation"),
+  // A model: who uses it, where that helps a reader place it. Optional, and
+  // no part of its identity: the model is the same whoever states it.
+  heldBy: text("held_by"),
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -8283,7 +8397,7 @@ export const artifactSpecs = pgTable("artifact_specs", {
   origin: originColumn(),
 }, (table) => [
   originCheck("ck_artifact_specs_origin", table.origin),
-  check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'safety_case')`),
+  check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'safety_case', 'model', 'other')`),
   // A specification may be its words alone (§II.6): the parts of its subtype's
   // suggested structure are written by its Steward, or given by the
   // proposer. What is required is that a structure, once written, is whole:
@@ -8302,8 +8416,118 @@ export const artifactSpecs = pgTable("artifact_specs", {
           AND (${table.system} IS NULL) = (${table.standardOf} IS NULL)
           AND (${table.framework} IS NULL OR ${table.framework} IN ('assurance_2_cae', 'none')))`
   ),
+  // A model's phenomenon comes with its orientation (#488).
+  check(
+    "ck_artifact_specs_model",
+    sql`${table.subtype} <> 'model' OR (
+          (${table.phenomenon} IS NULL) = (${table.orientation} IS NULL)
+          AND (${table.orientation} IS NULL OR ${table.orientation} IN ('descriptive', 'prescriptive')))`
+  ),
   primaryKey({ columns: [table.claimId, table.sensitivityLabel, table.origin] }),
 ]);
+
+// What the Steward of a model or of an artifact of no kind keeps (#488,
+// #1324): a document, markdown with the embeds a saved page uses
+// (page-service.ts) and figures. For a model it is the description of the
+// model; for an artifact of no kind it is the artifact. Every node it embeds is a
+// 'draws_on' edge from the artifact, kept beside it by the service
+// (artifact-document-service.ts), so propagation and judgment_inputs reach
+// it as they reach a list. One row for each artifact in each layer. The
+// bodies it replaced are kept in `history`, newest first, so a reader can
+// see what it said before.
+export const artifactDocuments = pgTable(
+  "artifact_documents",
+  {
+    claimId: uuid("claim_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    // How many times its Steward has written it. Every body is the Steward's,
+    // written in its passes: a proposer's text reaches the Steward as a
+    // message and is never stored here (constitution §II.6).
+    revision: integer("revision").notNull().default(1),
+    // The bodies it replaced, newest first: [{ revision, body, at }].
+    history: jsonb("history").notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_artifact_documents_origin", table.origin),
+    check("ck_artifact_documents_revision", sql`${table.revision} >= 1`),
+    primaryKey({ columns: [table.claimId, table.sensitivityLabel, table.origin] }),
+  ]
+);
+
+// How one model stands to another (#488, MODEL_RELATIONS): rival, refines,
+// special_case_of, variant_of, read "model relation other". Written by the
+// first model's Steward. A rival is recorded once, from either side, and
+// read from both. No 'draws_on' edge follows it: a model does not present its
+// rivals, and its Steward reads them on each pass.
+export const modelRelations = pgTable(
+  "model_relations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    modelId: uuid("model_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    otherModelId: uuid("other_model_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    relation: text("relation").notNull(),
+    // How the two differ.
+    note: text("note").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_model_relations_origin", table.origin),
+    check("ck_model_relations_relation", sql`${table.relation} IN ('rival', 'refines', 'special_case_of', 'variant_of')`),
+    check("ck_model_relations_not_self", sql`${table.modelId} <> ${table.otherModelId}`),
+    uniqueIndex("uq_model_relations_pair").on(table.modelId, table.otherModelId, table.sensitivityLabel, table.origin),
+    index("idx_model_relations_other").on(table.otherModelId),
+  ]
+);
+
+// A list's entries (#1359). An entry is either a node of the graph (node_id)
+// or a thing the graph holds no node for, named (name), described in a body
+// of markdown that may embed nodes, and given the list's fields. Its note is
+// why it qualifies. Each node an entry is or embeds is also a 'draws_on' edge
+// from the list (artifact-service.ts keeps the two together), so propagation
+// and judgment_inputs reach the list.
+export const listEntries = pgTable(
+  "list_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    nodeId: uuid("node_id").references(() => claims.id, { onDelete: "cascade" }),
+    name: text("name"),
+    body: text("body"),
+    // { field: value } for the list's entry_fields.
+    fields: jsonb("fields").notNull().default({}),
+    note: text("note").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_list_entries_origin", table.origin),
+    check("ck_list_entries_named", sql`${table.name} IS NOT NULL OR ${table.nodeId} IS NOT NULL`),
+    check("ck_list_entries_not_self", sql`${table.nodeId} IS NULL OR ${table.nodeId} <> ${table.listId}`),
+    uniqueIndex("uq_list_entries_node")
+      .on(table.listId, table.nodeId, table.sensitivityLabel, table.origin)
+      .where(sql`${table.nodeId} IS NOT NULL`),
+    index("idx_list_entries_list").on(table.listId),
+    index("idx_list_entries_node").on(table.nodeId),
+  ]
+);
 
 // The structure of a safety case as its Steward writes it (#1211): a tree of
 // claims, argument steps, side claims, evidence and defeaters. Every element
@@ -8401,11 +8625,11 @@ export const artifactAssessments = pgTable(
     // What the Steward knows is missing: qualifying nodes the graph does not
     // hold yet, or searches it could not make. Null when it knows of none.
     gaps: text("gaps"),
-    // The entries in the order the list shows them. Not foreign keys (a uuid
+    // The entries (list_entries ids) in the order the list shows them. Not foreign keys (a uuid
     // array cannot be); read paths join and drop ids that are no longer
     // entries, and show entries missing from it after the ordered ones.
     entryOrder: uuid("entry_order").array().notNull().default([]),
-    // Nodes considered and left out: [{ node_id, reason }].
+    // What was considered and left out: [{ node_id?, name?, reason }].
     leftOut: jsonb("left_out").notNull().default([]),
     // A safety case's second judgment (#1211): whether the case establishes
     // its conclusion to the standard in its specification (CASE_VERDICTS).
@@ -8416,6 +8640,19 @@ export const artifactAssessments = pgTable(
     verdictBasis: text("verdict_basis"),
     // What would change the verdict.
     wouldChange: text("would_change"),
+    // A model's judgment (#488), beside its fidelity, which for a model says
+    // whether the description is faithful to the model. Whether its parts
+    // fit together (MODEL_COHERENCES), and why.
+    coherence: text("coherence"),
+    coherenceBasis: text("coherence_basis"),
+    // A model: how well it does in each regime or on each question it is used
+    // for: [{ regime, adequacy, basis }] (MODEL_ADEQUACIES).
+    regimes: jsonb("regimes").notNull().default([]),
+    // A model: how it stands among its rivals of the same phenomenon.
+    comparison: text("comparison"),
+    // A model: a headline only where one is honest (MODEL_HEADLINES). Null
+    // for most models, whose standing is their regimes.
+    headline: text("headline"),
     confidence: real("confidence"),
     marginalYield: real("marginal_yield"),
     model: text("model"),
@@ -8434,6 +8671,14 @@ export const artifactAssessments = pgTable(
     check(
       "ck_artifact_assessments_verdict",
       sql`${table.verdict} IS NULL OR (${table.verdict} IN ('established', 'not_established') AND ${table.verdictBasis} IS NOT NULL)`
+    ),
+    check(
+      "ck_artifact_assessments_coherence",
+      sql`${table.coherence} IS NULL OR (${table.coherence} IN ('coherent', 'strained', 'incoherent') AND ${table.coherenceBasis} IS NOT NULL)`
+    ),
+    check(
+      "ck_artifact_assessments_headline",
+      sql`${table.headline} IS NULL OR ${table.headline} IN ('reliable', 'useful_approximation', 'contested', 'poor', 'untested', 'superseded')`
     ),
     // As idx_assessments_current: swapped for one for each node and label by
     // the enforcement step where a deployment has a second label.
@@ -8566,6 +8811,19 @@ export const requests = pgTable(
     askedOfFaceId: uuid("asked_of_face_id").references((): AnyPgColumn => labelFaces.id),
     askedAs: text("asked_as"),
     askedBudgetMicroUsd: bigint("asked_budget_micro_usd", { mode: "number" }),
+    // Who a request is asked of, where it is asked of one party
+    // (request-service.ts, "Who a request is asked of"). addressed_to holds
+    // the party's name in words, always; these say which party it is where
+    // that can be said. An account or an organization on this graph (both
+    // are contributors rows), a party this deployment deals with, or, for a
+    // party that is not here, a stable outside identifier: orcid:, ror:,
+    // domain: or doi: (the authors of that work). An address by domain is
+    // read as the organization that verified the domain, once one has, so
+    // the party is linked when it arrives. Who a request is asked of is not
+    // a state: the request's state says how far its work has got.
+    addresseeAccountId: uuid("addressee_account_id").references((): AnyPgColumn => contributors.id, { onDelete: "set null" }),
+    addresseePartyId: uuid("addressee_party_id").references((): AnyPgColumn => parties.id, { onDelete: "set null" }),
+    addresseeIdentifier: text("addressee_identifier"),
     // The label of the run or request that filed it (src/labels.ts). The
     // ledger rows for its work are opened at it.
     sensitivityLabel: sensitivityLabelColumn(),
@@ -8584,7 +8842,16 @@ export const requests = pgTable(
     check("ck_requests_budget", sql`${table.budgetMicroUsd} IS NULL OR ${table.budgetMicroUsd} > 0`),
     check(
       "ck_requests_state",
-      sql`${table.state} IN ('open', 'addressed', 'in_progress', 'met', 'declined', 'withdrawn', 'moot')`
+      sql`${table.state} IN ('open', 'in_progress', 'met', 'declined', 'withdrawn', 'moot')`
+    ),
+    check(
+      "ck_requests_addressee_identifier",
+      sql`${table.addresseeIdentifier} IS NULL OR ${table.addresseeIdentifier} ~ '^(orcid|ror|domain|doi):[^[:space:]]+$'`
+    ),
+    // An address says which party it is only beside the party's name.
+    check(
+      "ck_requests_addressee_named",
+      sql`${table.addressedTo} IS NOT NULL OR (${table.addresseeAccountId} IS NULL AND ${table.addresseePartyId} IS NULL AND ${table.addresseeIdentifier} IS NULL)`
     ),
   ]
 );
@@ -8654,6 +8921,10 @@ export const requestWork = pgTable(
     // (withdrawn_at). What else followed is read from the record: a page
     // the account published on a node the request bears on.
     takenUp: boolean("taken_up").notNull().default(false),
+    // An account's own statement that it sent a request to the party it is
+    // asked of, where that party is not on this graph and so is told of it
+    // by nobody else, and by what means: fixed words, as a take-up is.
+    sentChannel: text("sent_channel"),
     declineReason: text("decline_reason"),
     outcomeAt: timestamp("outcome_at", { withTimezone: true }),
     // The label of the run that recorded the work (src/labels.ts).
@@ -8667,6 +8938,14 @@ export const requestWork = pgTable(
       "ck_request_work_outcome",
       sql`${table.outcome} IS NULL OR ${table.outcome} IN ('met', 'partly_met', 'negative', 'cannot_be_met', 'declined', 'revise')`
     ),
+    check(
+      "ck_request_work_sent_channel",
+      sql`${table.sentChannel} IS NULL OR (${table.sentChannel} IN ('email', 'issue_tracker', 'contact_form', 'in_person', 'other') AND NOT ${table.takenUp})`
+    ),
+    // One statement per account, request and label (a row at one label must not be stopped by one it may not read).
+    uniqueIndex("uq_request_work_sent")
+      .on(table.requestId, table.contributorId, table.sensitivityLabel)
+      .where(sql`sent_channel IS NOT NULL`),
   ]
 );
 
@@ -9931,7 +10210,7 @@ export const releasePages = pgTable(
     root: text("root"),
     // The construction the root is made under (services/page-fingerprint.ts).
     // A page recorded before the construction was renamed keeps the old one.
-    fingerprintFormat: text("fingerprint_format").notNull().default("minerval-released-page/3"),
+    fingerprintFormat: text("fingerprint_format").notNull().default("minerval-released-page/4"),
     // The parties whose consent the verdict takes: every party whose
     // material the version read. Empty means the organization's own.
     restsOn: uuid("rests_on").array().notNull().default([]),
@@ -9995,6 +10274,13 @@ export const releaseParts = pgTable(
     // page is recorded, covered by the part's commitment, and the only ids
     // of this part that may cross: a node at a private label is never named.
     publicRefs: uuid("public_refs").array().notNull().default([]),
+    // The nodes the part cites that the public graph does not hold, by the
+    // publisher's ref for each (services/outside-ref.ts), the same ref the
+    // node's own page carries outside (#1334). Fixed when the page is
+    // recorded and covered by the part's commitment after `public_refs`:
+    // the ref says nothing of the node, and lets the public graph join the
+    // node's page to the pages that cite it.
+    ownRefs: text("own_refs").array().notNull().default([]),
     // The part as written. Never changed.
     original: text("original").notNull(),
     salt: text("salt").notNull(),
@@ -10116,7 +10402,7 @@ export const receivedPages = pgTable(
     root: text("root"),
     roots: jsonb("roots").notNull().default([]),
     // The construction its roots are made under, the same as on the page's side.
-    fingerprintFormat: text("fingerprint_format").notNull().default("minerval-released-page/3"),
+    fingerprintFormat: text("fingerprint_format").notNull().default("minerval-released-page/4"),
     headerCommitment: text("header_commitment"),
     header: text("header"),
     headerSalt: text("header_salt"),
@@ -10162,6 +10448,9 @@ export const receivedParts = pgTable(
     // The public ids the part cites (release_parts.public_refs), released
     // with its text. Null while the part is held.
     publicRefs: uuid("public_refs").array(),
+    // The publisher's refs it cites (release_parts.own_refs), released with
+    // its text. Null while the part is held.
+    ownRefs: text("own_refs").array(),
     releasedAt: timestamp("released_at", { withTimezone: true }),
     sensitivityLabel: sensitivityLabelColumn(),
   },
@@ -10499,6 +10788,11 @@ export const publishers = pgTable(
     // (docs/organizations.md, "Publishing"), so a page names the deployment as
     // well as the organization; null for a key registered by an account key.
     deploymentId: uuid("deployment_id"),
+    // The key this one continues, where the registration carried a statement
+    // signed by that key naming this one, and that key was registered to the
+    // same account (docs/published-pages.md, "A new key"). Null where the key
+    // starts a record of its own.
+    continuesKeyId: text("continues_key_id"),
     registeredAt: timestamp("registered_at", { withTimezone: true }).notNull().defaultNow(),
     retiredAt: timestamp("retired_at", { withTimezone: true }),
     sensitivityLabel: sensitivityLabelColumn(),

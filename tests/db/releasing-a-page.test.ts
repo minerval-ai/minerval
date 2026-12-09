@@ -526,8 +526,8 @@ describe("what the destination sees", () => {
       parts: (page.parts as any[]).map((p) => ({ position: p.part, descriptor: p.descriptor, commitment: p.hash, text: p.text ?? null, marks: p.removals_marked ?? null, salt: p.salt ?? null, refs: p.refs ?? null })),
     });
     // A page recorded now is fingerprinted under the current construction, and what is always released with it says so.
-    expect(page.fingerprint_format).toBe("minerval-released-page/3");
-    expect(JSON.parse(hashed.text).format).toBe("minerval-released-page/3");
+    expect(page.fingerprint_format).toBe("minerval-released-page/4");
+    expect(JSON.parse(hashed.text).format).toBe("minerval-released-page/4");
     expect(verifyReleasedPage(given()).ok).toBe(true);
 
     const altered = given();

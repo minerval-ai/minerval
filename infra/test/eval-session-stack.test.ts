@@ -27,6 +27,8 @@ function synth(egress?: string): { template: Template; stack: EvalSessionStack }
     dbInstance: database.dbInstance,
     dbSecret: database.dbSecret,
     anthropicApiKeySecret: secrets.anthropicApiKeySecret,
+    openaiApiKeySecret: secrets.openaiApiKeySecret,
+    openrouterApiKeySecret: secrets.openrouterApiKeySecret,
     apiKeysSecret: secrets.apiKeysSecret,
     githubTokenSecret: secrets.githubTokenSecret,
     githubAppPrivateKeySecret: secrets.githubAppPrivateKeySecret,
@@ -51,6 +53,20 @@ test("a session's task is given no secret and its role no permission", () => {
   for (const policy of Object.values(policies)) {
     const roles = JSON.stringify(policy.Properties.Roles ?? []);
     assert.ok(!roles.includes(roleId), "no policy is attached to the session's task role");
+  }
+});
+
+test("the worker holds every provider key the gateway relays with", () => {
+  const { template } = synth();
+  const defs = template.findResources("AWS::ECS::TaskDefinition");
+  const worker = Object.values(defs).find((d) =>
+    JSON.stringify(d.Properties.ContainerDefinitions).includes('"Name":"worker"')
+  );
+  assert.ok(worker, "the worker task definition exists");
+  const names = (worker!.Properties.ContainerDefinitions as { Secrets?: { Name: string }[] }[])
+    .flatMap((c) => (c.Secrets ?? []).map((s) => s.Name));
+  for (const key of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"]) {
+    assert.ok(names.includes(key), `the worker is given ${key}`);
   }
 });
 

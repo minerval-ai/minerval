@@ -105,7 +105,7 @@ describe("the label column, in the catalog", () => {
         WHERE c.table_schema = 'public' AND c.column_name = 'sensitivity_label' AND t.table_type = 'BASE TABLE'
         ORDER BY c.table_name`
     );
-    expect(columns).toHaveLength(152);
+    expect(columns).toHaveLength(156);
     for (const column of columns) {
       expect(column, column.table_name).toMatchObject({ column_default: "minerval_default_label()", is_nullable: "NO", data_type: "text" });
     }
@@ -210,6 +210,8 @@ describe("the label column, in the catalog", () => {
       // same whoever asks, and the owner's alone where reads are held to a clearance (owner_only in the enforcement step).
       "deployment_settings",
       "deployments",
+      "email_sends",
+      "email_suppressions",
       // Scorecards of the corpus harness, written by scripts into its own database.
       "eval_runs",
       // Where the subscription router has read the event log to: a number.
@@ -256,6 +258,8 @@ describe("the label column, in the catalog", () => {
       "organization_settings",
       // A deployment's choice whether its acts outside send the person's name: one flag.
       "outside_naming",
+      // The secret this deployment's nodes' refs outside are made from: the owner's alone (docs/published-pages.md).
+      "outside_ref_salt",
       // The owl ledger and what is paid out of it.
       "owl_ledger",
       // Whose material a source is, and who may do what (src/permissions.ts).

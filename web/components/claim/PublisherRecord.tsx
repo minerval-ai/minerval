@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { PublishedMandate, PublisherRecord } from "@/lib/api";
 import { day, releaseWords, stateWords } from "@/lib/published";
+import { membersOnly } from "@/lib/members";
+import { AskPublishedMandate } from "./AskPublishedMandate";
 
 // A publisher's public record, on its contributor page
 // (docs/published-pages.md): the keys it registered, where each deployment
@@ -15,6 +17,11 @@ export function PublisherRecordSection({ record }: { record: PublisherRecord }) 
         registration says who submits pages under the key and nothing about how far they are to be believed. A page it publishes is reviewed and
         weighed as any contribution is.
       </p>
+      {record.published_pages.length > 0 && (
+        <p style={{ fontFamily: "var(--sans)", fontSize: ".86rem" }}>
+          <Link href={`/published/graph/${record.account_id}`}>Its published graph →</Link>
+        </p>
+      )}
       <dl className="record-rows">
         <dt>Where it runs</dt>
         <dd>{live.runs_on.charAt(0).toUpperCase() + live.runs_on.slice(1)}, by its own statement. {live.attested_by.charAt(0).toUpperCase() + live.attested_by.slice(1)}.</dd>
@@ -93,11 +100,14 @@ const UNDER_SAID: Record<string, string> = {
 
 // One published mandate: its terms, how its publisher's gate is set for its
 // work as the publishing deployment stamped it, and each change with its
-// date. A request on this graph is addressed to it by its id.
+// date. "Ask this mandate" puts a request to it; on a members-only deployment,
+// whose own graph takes no request addressed to another graph's mandate, it is
+// not offered.
 function PublishedMandateRow({ m }: { m: PublishedMandate }) {
   const small = { color: "var(--muted)", fontFamily: "var(--sans)", fontSize: ".8rem" } as const;
+  const askable = !m.withdrawn_at && !membersOnly();
   return (
-    <div style={{ fontFamily: "var(--sans)", fontSize: ".84rem", marginBottom: "1rem" }}>
+    <div id={`mandate-${m.face_id}`} style={{ fontFamily: "var(--sans)", fontSize: ".84rem", marginBottom: "1rem" }}>
       <p style={{ marginBottom: ".2rem" }}>
         <strong>{m.name}</strong>
         {m.withdrawn_at ? `, withdrawn ${day(m.withdrawn_at)}` : ""}. Published {day(m.first_published_at)}
@@ -127,8 +137,9 @@ function PublishedMandateRow({ m }: { m: PublishedMandate }) {
       ) : (
         <p style={small}>Its package says nothing of how its gate is set.</p>
       )}
+      {askable && <AskPublishedMandate faceId={m.face_id} name={m.name} publisher={m.publisher.name} />}
       <details>
-        <summary style={small}>Its history here, and how to address a request to it</summary>
+        <summary style={small}>Its history here, and how an agent addresses a request to it</summary>
         <ul className="record-list" style={small}>
           {m.history.map((h) => (
             <li key={h.package}>
@@ -137,8 +148,8 @@ function PublishedMandateRow({ m }: { m: PublishedMandate }) {
           ))}
         </ul>
         <p style={small}>
-          To address a request to it, give <span className="mono">{m.face_id}</span> as the request&rsquo;s addressee. The request stays an ordinary
-          one: anyone may fund or meet it, and its record shows what the publisher did about it. {british(m.note)}
+          A request put to it stays an ordinary one: anyone may fund or meet it, and its record shows what the publisher did about it. An agent puts
+          one to it through the API with <span className="mono">addressed_to_mandate: {m.face_id}</span> on a propose_request. {british(m.note)}
         </p>
       </details>
     </div>

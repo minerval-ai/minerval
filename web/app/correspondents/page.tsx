@@ -3,7 +3,7 @@ import Link from "next/link";
 import { auth } from "../../auth";
 import { PageHead } from "@/components/PageHead";
 import { apiConfigured, fetchCorrespondentDirectory, fetchLatestOutputs } from "@/lib/api";
-import { listFollowedCorrespondents, listMyOutputs } from "@/lib/account-api";
+import { listEmailFollows, listFollowedCorrespondents, listMyOutputs } from "@/lib/account-api";
 import { CADENCES, cadenceOf, nameOf, type Cadence, type Correspondent } from "@/lib/correspondents";
 import { Avatar, OutputList, dateOf } from "@/components/correspondents/OutputCard";
 import { FollowButton } from "@/components/correspondents/FollowButton";
@@ -193,9 +193,10 @@ async function Following({ sp }: { sp: Record<string, string | string[] | undefi
   }
 
   const saved = one(sp.show) === "saved";
-  const [follows, { updates, next }] = await Promise.all([
+  const [follows, { updates, next }, emailFollows] = await Promise.all([
     listFollowedCorrespondents(session.externalId),
     listMyOutputs(session.externalId, saved ? "saved" : "following", { before }),
+    listEmailFollows(session.externalId).catch(() => []),
   ]);
   const base = `/correspondents?tab=following${saved ? "&show=saved" : ""}`;
   return (
@@ -219,7 +220,7 @@ async function Following({ sp }: { sp: Record<string, string | string[] | undefi
           </p>
         )}
       </div>
-      <FollowsPanel follows={follows} />
+      <FollowsPanel follows={follows} emailFollows={emailFollows} />
     </section>
   );
 }

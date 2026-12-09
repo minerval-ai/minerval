@@ -196,6 +196,11 @@ const id = {
   standing: randomUUID(),
   listJudgment: randomUUID(),
   safetyCase: randomUUID(),
+  model: randomUUID(),
+  rivalModel: randomUUID(),
+  modelRival: randomUUID(),
+  listEntry: randomUUID(),
+  listNamedEntry: randomUUID(),
   caseTop: randomUUID(),
   caseStep: randomUUID(),
   evaluation: randomUUID(),
@@ -240,8 +245,25 @@ async function seedPublicGraph(): Promise<void> {
     statement: "Every study that measured heart regrowth in adult zebrafish after ventricular resection.",
     purpose: "Which studies have measured regrowth after ventricular resection.",
     inclusion: "A claim reporting regrowth measured after resection in adult zebrafish.",
-    entry_kinds: ["claim"],
+    entry_description: "A claim of the graph, or a study it holds no claim for.",
+    entry_fields: ["year"],
     created_by: "user",
+  });
+  await ins(pub, "list_entries", {
+    id: id.listEntry,
+    list_id: id.list,
+    node_id: id.child,
+    note: "Reports regrowth after resection.",
+    created_by: "artifact_steward",
+  });
+  await ins(pub, "list_entries", {
+    id: id.listNamedEntry,
+    list_id: id.list,
+    name: "Poss et al. 2002",
+    body: `The first resection study. [claim:${id.child}]`,
+    fields: JSON.stringify({ year: 2002 }),
+    note: "Measured regrowth after a 20% apical resection.",
+    created_by: "artifact_steward",
   });
 
   await ins(pub, "quantity_definitions", {
@@ -330,6 +352,32 @@ async function seedPublicGraph(): Promise<void> {
     block: "concretion",
     statement: "Regrowth is the replacement of lost muscle.",
     position: 1,
+    created_by: "artifact_steward",
+  });
+
+  // A model (#488): its specification, its description and a rival.
+  await claim("model", "Model: cardiomyocyte dedifferentiation drives zebrafish heart regeneration", 10, { kind: "artifact" });
+  await claim("rivalModel", "Model: progenitor cells drive zebrafish heart regeneration", 11, { kind: "artifact" });
+  for (const [key, phenomenon] of [["model", "Heart regrowth after resection"], ["rivalModel", "Heart regrowth after resection"]] as const) {
+    await ins(pub, "artifact_specs", {
+      claim_id: id[key],
+      subtype: "model",
+      statement: "How the zebrafish ventricle regrows after resection.",
+      phenomenon,
+      orientation: "descriptive",
+      created_by: "user",
+    });
+  }
+  await ins(pub, "artifact_documents", {
+    claim_id: id.model,
+    body: `Spared muscle cells dedifferentiate and divide. [claim:${id.child}]`,
+  });
+  await ins(pub, "model_relations", {
+    id: id.modelRival,
+    model_id: id.model,
+    other_model_id: id.rivalModel,
+    relation: "rival",
+    note: "They name different sources of new muscle.",
     created_by: "artifact_steward",
   });
 
@@ -633,7 +681,7 @@ describe("applying: a mirror from nothing", () => {
       feed_id: last.feed_id,
       key_id: keyIdOf(publicKeyString(signing.publicKey)),
       public_web_base_url: "https://public.example",
-      searchable_claims: 10,
+      searchable_claims: 12,
       last_refusal: null,
     });
     expect(Date.parse(status.applied_at!)).toBeGreaterThanOrEqual(Date.parse(last.cut_at));

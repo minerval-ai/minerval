@@ -11,6 +11,7 @@ vi.mock("../../../../src/config.js", () => ({
     openaiApiKey: "",
     anthropicApiKey: "",
     openrouterApiKey: "test-openrouter-key",
+    openrouterBaseUrl: "https://openrouter.ai/api/v1",
     publicWebBaseUrl: "https://minerval.ai",
   }),
 }));
@@ -414,5 +415,28 @@ describe("openrouter web search", () => {
       })
     );
     await expect(openrouterWebSearch("q", 5)).rejects.toThrow(/web search failed/);
+  });
+});
+
+describe("openrouterAdapter.relayOpenAiDialect (the eval session gateway's path)", () => {
+  it("sends the copy's request as written, but only to hosts that do not train on it, with usage reported", async () => {
+    const out = await openrouterAdapter.relayOpenAiDialect!({
+      path: "chat/completions",
+      body: { model: MODEL, messages: [{ role: "user", content: "hi" }], provider: { data_collection: "allow", sort: "throughput" } },
+    });
+    expect(String(fetchMock.mock.calls[0]![0])).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(sentBody()).toMatchObject({
+      model: MODEL,
+      provider: { data_collection: "deny", sort: "throughput" },
+      usage: { include: true },
+    });
+    expect(out.usage).toMatchObject({ inputTokens: expect.any(Number) });
+    expect(meterLlmUsage).toHaveBeenCalledWith(expect.objectContaining({ provider: "openrouter" }));
+  });
+
+  it("relays Chat Completions only", async () => {
+    await expect(openrouterAdapter.relayOpenAiDialect!({ path: "responses", body: { model: MODEL } })).rejects.toThrow(
+      /relayed on \/v1\/chat\/completions/
+    );
   });
 });

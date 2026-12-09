@@ -22,7 +22,7 @@
  * SHA-256 and Ed25519:
  *
  *   hash of a package = hex SHA-256 of
- *       its format ("minerval-published-page/3") + "\n" + canonical JSON
+ *       its format ("minerval-published-page/4") + "\n" + canonical JSON
  *       of the package without its `hash` and `signature`
  *     canonical JSON: object keys sorted, no whitespace, scalars as
  *     JSON.stringify writes them (the run log's form, services/run-log.ts)
@@ -31,16 +31,27 @@
  *   the page's tree   = services/page-fingerprint.ts, repeated below
  */
 
-export const PUBLISHED_PAGE_FORMAT = "minerval-published-page/3";
+export const PUBLISHED_PAGE_FORMAT = "minerval-published-page/4";
 
 /**
- * The format before it. A package in it names its node by the node's id on
- * the public graph alone, so it could only be a page of a node the public
- * graph held. The current format adds `node.ref`, the publisher's own
- * reference for the node, and lets `node.public_id` be null: a page of a
- * node held only in the publisher's graph is published as that graph's own,
- * on its publisher's record (docs/published-pages.md). A package signed in
- * /2 stays in /2 and is checked as it was signed.
+ * The format before it. Its `node.ref` was made from the signing key, so a
+ * new key gave every node a new ref; the current one's is made from a
+ * secret the deployment keeps beside its key, and survives a new key
+ * (docs/published-pages.md, "The node's ref"). Its pages' parts cite only
+ * public ids; the current one's may cite the publisher's refs too, where
+ * the page's fingerprint is under TREE_FORMAT. A package signed in /3 stays
+ * in /3 and is checked as it was signed.
+ */
+export const PUBLISHED_PAGE_FORMAT_3 = "minerval-published-page/3";
+
+/**
+ * The format before that. A package in it names its node by the node's id
+ * on the public graph alone, so it could only be a page of a node the public
+ * graph held. Format /3 added `node.ref`, the publisher's own reference for
+ * the node, and let `node.public_id` be null: a page of a node held only in
+ * the publisher's graph is published as that graph's own, on its
+ * publisher's record (docs/published-pages.md). A package signed in /2
+ * stays in /2 and is checked as it was signed.
  */
 export const PUBLISHED_PAGE_FORMAT_2 = "minerval-published-page/2";
 
@@ -58,20 +69,43 @@ export const PUBLISHED_PAGE_FORMAT_2 = "minerval-published-page/2";
 export const PUBLISHED_PAGE_FORMAT_1 = "minerval-published-page/1";
 
 /** The formats this check reads. */
-export const PUBLISHED_PAGE_FORMATS: readonly string[] = [PUBLISHED_PAGE_FORMAT, PUBLISHED_PAGE_FORMAT_2, PUBLISHED_PAGE_FORMAT_1];
+export const PUBLISHED_PAGE_FORMATS: readonly string[] = [PUBLISHED_PAGE_FORMAT, PUBLISHED_PAGE_FORMAT_3, PUBLISHED_PAGE_FORMAT_2, PUBLISHED_PAGE_FORMAT_1];
 
 /**
  * The constructions a page's fingerprint is made under
  * (services/page-fingerprint.ts): the current one, whose part commitments
- * cover the public ids a part cites (#1157); the one before it, which has no
- * refs line; and the one before the rename, which every page of a package in
- * format /1 is under. A package in /2 names its page's in
- * `page.fingerprint_format`, and the root is rebuilt under that one alone.
+ * cover the nodes a part cites, by their public ids where the public graph
+ * holds them and by their publisher's refs where it does not (#1334); the
+ * one before it, whose refs line holds public ids alone (#1157); the one
+ * before that, which has no refs line; and the one before the rename, which
+ * every page of a package in format /1 is under. A package in /2 or later
+ * names its page's in `page.fingerprint_format`, and the root is rebuilt
+ * under that one alone.
  */
-export const TREE_FORMAT = "minerval-released-page/3";
+export const TREE_FORMAT = "minerval-released-page/4";
+export const TREE_FORMAT_3 = "minerval-released-page/3";
 export const TREE_FORMAT_2 = "minerval-released-page/2";
 export const TREE_FORMAT_1 = "minerval-shown-page/1";
-const TREE_FORMATS: readonly string[] = [TREE_FORMAT, TREE_FORMAT_2, TREE_FORMAT_1];
+const TREE_FORMATS: readonly string[] = [TREE_FORMAT, TREE_FORMAT_3, TREE_FORMAT_2, TREE_FORMAT_1];
+
+/** Whether a page's parts carry a refs line under this construction. */
+export function treeHasRefs(format: string): boolean {
+  return format === TREE_FORMAT || format === TREE_FORMAT_3;
+}
+
+/**
+ * Whether a ref a part cites is a node's public id, and not its publisher's
+ * ref. Under TREE_FORMAT a part cites either; under TREE_FORMAT_3 only the
+ * first.
+ */
+export function isPublicRef(ref: string): boolean {
+  return UUID.test(ref);
+}
+
+/** Whether a ref a part cites is its publisher's ref for a node the public graph did not hold when the page was recorded. */
+export function isPublisherRef(ref: string): boolean {
+  return HEX64.test(ref);
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -108,9 +142,12 @@ export interface PackagePart {
   marks?: PackageMark[];
   salt?: string;
   /**
-   * Present when the part was released under TREE_FORMAT: the nodes it cites
-   * that the public graph holds, by their ids there, in order. A subclaim's
-   * child, an argument's premises. Covered by the part's hash (#1157).
+   * Present when the part was released under TREE_FORMAT or TREE_FORMAT_3:
+   * the nodes it cites, a subclaim's child, an argument's premises, a case's
+   * element. Those the public graph held when the page was recorded come
+   * first, by their ids there (#1157); under TREE_FORMAT, those it did not
+   * follow, by their publisher's refs, the same ref the node's own page
+   * carries as `node.ref` (#1334). Covered by the part's hash.
    */
   refs?: string[];
   /** Present while the part is held: who has not released it, the reasons given from the fixed list, and since when. */
@@ -200,9 +237,10 @@ export interface PublishedPagePackage {
     public_id: string | null;
     /**
      * The publisher's own reference for the node: the same for every package
-     * of the node under the key, and nothing from which the publishing
-     * graph's own id for the node can be read. Present in the current
-     * format, absent from the formats before it.
+     * of the node, and nothing from which the publishing graph's own id for
+     * the node can be read. In the current format it is the same under
+     * every key the publisher signs with; in /3 it was the same under one
+     * key. Absent from the formats before /3.
      */
     ref?: string;
     covered_from: string;
@@ -228,7 +266,7 @@ export interface PublishedPagePackage {
     released_at: string | null;
     redaction_round: number;
     fingerprint: string | null;
-    /** The construction the fingerprint is made under: TREE_FORMAT, or TREE_FORMAT_2 or TREE_FORMAT_1 for a page recorded before it. */
+    /** The construction the fingerprint is made under: TREE_FORMAT, or TREE_FORMAT_3, TREE_FORMAT_2 or TREE_FORMAT_1 for a page recorded before it. */
     fingerprint_format: string;
     earlier_fingerprints: unknown[];
     /** What is always shown, exactly as hashed. Null while the page is held. */
@@ -288,6 +326,17 @@ export function registrationStatement(input: { account: string; publicKey: strin
     return `minerval-publisher-registration/2\n${input.account}\n${input.publicKey}\n${input.hosting}\ndeployment ${input.deploymentId}`;
   }
   return `minerval-publisher-registration/1\n${input.account}\n${input.publicKey}\n${input.hosting}`;
+}
+
+/**
+ * The words an old key signs to say that a new key continues its record
+ * (docs/published-pages.md, "A new key"): the account both are registered
+ * to, the old key and the new one. A registration that carries it, signed
+ * by a key the account registered before, makes the new key's pages the
+ * same publisher's graph as the old one's; one without it starts another.
+ */
+export function keyContinuationStatement(input: { account: string; oldPublicKey: string; newPublicKey: string }): string {
+  return `minerval-publisher-key-continues/1\n${input.account}\n${input.oldPublicKey}\n${input.newPublicKey}`;
 }
 
 // ---- small tools ------------------------------------------------------------------
@@ -381,10 +430,10 @@ export async function keyIdOfPublicKey(publicKey: string): Promise<string | null
 
 const markOf = (category: string) => `[redacted: ${category}]`;
 
-/** A part's commitment under the construction its page names: under TREE_FORMAT it covers the ids the part cites. */
+/** A part's commitment under the construction its page names: under TREE_FORMAT and TREE_FORMAT_3 it covers the refs the part cites. */
 async function partCommitment(salt: string, text: string, marks: readonly PackageMark[], refs: readonly string[], format: string): Promise<string> {
   const m = JSON.stringify(marks.map((mark) => [mark.at, mark.category]));
-  return format === TREE_FORMAT ? sha256(`part\n${salt}\n${m}\n${JSON.stringify([...refs])}\n${text}`) : sha256(`part\n${salt}\n${m}\n${text}`);
+  return treeHasRefs(format) ? sha256(`part\n${salt}\n${m}\n${JSON.stringify([...refs])}\n${text}`) : sha256(`part\n${salt}\n${m}\n${text}`);
 }
 
 async function treeTop(leaves: readonly string[]): Promise<string> {
@@ -438,7 +487,7 @@ function malformed(p: PublishedPagePackage): string | null {
   if (s.ended !== null && (!s.ended || !isDate(s.ended.at) || typeof s.ended.because !== "string")) return "its ending has no date or no reason";
   const n = p.node;
   if (!n || !isDate(n.covered_from)) return "it does not name the node or say when the release came to cover it";
-  if (p.format === PUBLISHED_PAGE_FORMAT) {
+  if (p.format === PUBLISHED_PAGE_FORMAT || p.format === PUBLISHED_PAGE_FORMAT_3) {
     if (typeof n.ref !== "string" || !HEX64.test(n.ref)) return "it does not give its publisher's reference for the node";
     if (n.public_id !== null && (typeof n.public_id !== "string" || !UUID.test(n.public_id))) return "the node's id on the public graph is neither an id nor null";
   } else if (typeof n.public_id !== "string") {
@@ -457,8 +506,12 @@ function malformed(p: PublishedPagePackage): string | null {
       if (!part || !Number.isSafeInteger(part.part) || typeof part.descriptor !== "string" || typeof part.kind !== "string" || typeof part.hash !== "string" || !HEX64.test(part.hash)) {
         return "one of its parts has no place, no kind or no hash";
       }
-      if (part.refs !== undefined && (!Array.isArray(part.refs) || !part.refs.every((r) => typeof r === "string" && UUID.test(r)))) {
-        return "one of its parts cites something that is not a node's id";
+      if (
+        part.refs !== undefined &&
+        (!Array.isArray(part.refs) ||
+          !part.refs.every((r) => typeof r === "string" && (UUID.test(r) || (p.page!.fingerprint_format === TREE_FORMAT && HEX64.test(r)))))
+      ) {
+        return "one of its parts cites something that is neither a node's id nor its publisher's ref for one";
       }
     }
   }
@@ -579,7 +632,7 @@ export async function verifyPublishedPage(input: unknown, opts: VerifyOptions = 
             }
           }
           const refs = part.refs ?? [];
-          if (page.fingerprint_format !== TREE_FORMAT && refs.length > 0) {
+          if (!treeHasRefs(page.fingerprint_format) && refs.length > 0) {
             treeProblems++;
             failed.push(`Part ${part.part} cites nodes, which a page fingerprinted under "${page.fingerprint_format}" cannot.`);
           } else if ((await partCommitment(part.salt, part.text, marks, refs, page.fingerprint_format)) !== part.hash) {

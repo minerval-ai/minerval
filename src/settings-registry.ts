@@ -160,6 +160,8 @@ export const SETTINGS: readonly Setting[] = [
 
   live("model_providers.openrouter_provider_sort", "OPENROUTER_PROVIDER_SORT", "text", "openrouterProviderSort",
     "How OpenRouter picks among a model's hosts: by price, throughput or latency."),
+  live("model_providers.openrouter_base_url", "OPENROUTER_BASE_URL", "text", "openrouterBaseUrl",
+    "OpenRouter's API address."),
   issuedKey("model_providers.anthropic_api_key", "ANTHROPIC_API_KEY", "Anthropic's key."),
   issuedKey("model_providers.openai_api_key", "OPENAI_API_KEY", "OpenAI's key, for its models and for embeddings."),
   issuedKey("model_providers.openrouter_api_key", "OPENROUTER_API_KEY", "OpenRouter's key."),
@@ -321,6 +323,7 @@ export const SETTINGS: readonly Setting[] = [
   // secret, and the deployment's own: it is what a reader outside trusts.
   live("publishing.hosting", "DEPLOYMENT_HOSTING", "text", "deploymentHosting", "Where this deployment runs, stated on every page it releases outside."),
   machineSecret("publishing.signing_key", "PUBLISH_SIGNING_KEY", "The key pages released outside are signed with. Unset, the deployment makes its own when an administrator registers it as a publisher."),
+  machineSecret("publishing.previous_signing_key", "PUBLISH_SIGNING_KEY_PREVIOUS", "The key the machine set before PUBLISH_SIGNING_KEY, kept so the new key's registration can say it continues the old one's record."),
 
   // The public graph, as this deployment reaches it and pays toward it
   // (docs/outward-acts.md, docs/usage-report.md).
@@ -348,6 +351,12 @@ export const SETTINGS: readonly Setting[] = [
   // Not CONNECTION_..., which a connection may name as its credential.
   machineSecret("connections.credential_key", "CREDENTIAL_ENCRYPTION_KEY", "The key credentials and keys given in the app are sealed with."),
   machineSecret("connections.previous_credential_keys", "CREDENTIAL_ENCRYPTION_PREVIOUS_KEYS", "The keys that sealed credentials before the current one."),
+
+  // ---- Email to correspondents' readers (docs/allocation.md, "Email") ----
+  live("email.enabled", "EMAIL_ENABLED", "boolean", "emailEnabled", "Whether readers may subscribe to correspondents by email, and mail is sent."),
+  machine("email.from", "EMAIL_FROM", "text", "emailFrom", "The address mail is sent from, an identity verified in SES."),
+  machine("email.ses_region", "EMAIL_SES_REGION", "text", "emailSesRegion", "The AWS region mail is sent through; empty, AWS_REGION."),
+  machine("email.sns_topic_arn", "EMAIL_SNS_TOPIC_ARN", "text", "emailSnsTopicArn", "The SNS topic SES reports bounces and complaints to."),
 
   // ---- Releases (docs/releases.md) ----
   atStart("releases.check", "RELEASES_CHECK", "text", "releasesCheck",

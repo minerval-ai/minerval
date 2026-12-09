@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { SeveralAssessments, SeveralCounted, severalAmong } from "@/components/SeveralAssessments";
-import type { ClaimDetail, ListDetail, ListEntry, ListFidelity } from "@/lib/types";
+import { SeveralCounted, severalAmong } from "@/components/SeveralAssessments";
+import type { ClaimDetail, ListDetail, ListEntry, PresentedNode } from "@/lib/types";
 import { DEFINED_IN, LIST_FIDELITY, isFidelity } from "@/lib/ontology";
 import { FidelityBadge } from "./FidelityBadge";
 
 export { FidelityBadge };
 import { buildClaimTextMap } from "@/lib/claim-links";
 import { modelDisplayName } from "@/lib/model-names";
-import { describeEstimate } from "@/lib/quantity";
-import { StatusBadge, StandingBadge, Importance, Unassessed } from "@/components/Assessment";
+import { Importance } from "@/components/Assessment";
+import { ArtifactDocumentBody, NodeJudgment } from "@/components/artifact/ArtifactDocument";
 import { AssessmentText } from "@/components/AssessmentText";
 import { Term } from "@/components/Term";
 import { Contribute } from "@/components/claim/Contribute";
@@ -16,10 +16,12 @@ import { CiteClaim } from "@/components/claim/CiteClaim";
 import { PageHead } from "@/components/PageHead";
 import styles from "./list.module.css";
 
-// A list's page (constitution §II.6). It leads with what the list is for and
-// what qualifies an entry, then how faithful the list is to those criteria,
-// then the entries in the Steward's order, each with its own verdict and why
-// it is on the list, then what was considered and left out. The list's
+// A list's page (constitution §II.6). It leads with the entries in the
+// Steward's order, each a node with its own verdict or a thing named with
+// what the Steward wrote of it, its fields as columns where the list has
+// fields, and why it is on the list; then how faithful the list is to its
+// criteria, then what was considered and left out; the specification is in
+// the rail. The list's
 // judgment is never a verdict on its entries: those show beside each entry,
 // in the status colour that is theirs, and the list's own marks are ink.
 
@@ -30,18 +32,59 @@ function fmtDate(iso: string) {
     : d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
-const KIND_WORD: Record<string, string> = { claim: "claim", quantity: "quantity", question: "question" };
+type Nodes = Map<string, PresentedNode>;
 
-/** An entry's own judgment, as the node's page shows it. */
-function EntryMark({ e }: { e: ListEntry }) {
-  if (e.kind === "quantity") {
-    return e.estimate && e.unit ? <span className="qty-chip">{describeEstimate(e.estimate, e.unit).lead}</span> : <Unassessed />;
-  }
-  if (e.kind === "question") return <StandingBadge standing={e.standing ?? null} />;
+function fieldText(v: ListEntry["fields"][string]): string {
+  if (v === null || v === undefined || v === "") return "–";
+  if (typeof v === "number") return v.toLocaleString("en-US");
+  if (typeof v === "boolean") return v ? "yes" : "no";
+  return v;
+}
+
+/** What an entry is called, and, for a node, its own judgment as the node's page shows it. */
+function EntryHead({ e, nodes }: { e: ListEntry; nodes: Nodes }) {
+  const node = e.node_id ? nodes.get(e.node_id) : undefined;
   return (
     <>
-      {e.status ? <StatusBadge status={e.status} /> : <Unassessed />}
-      <SeveralAssessments id={e.id} n={e.judgments_in_force} />
+      <p className={styles.entryText}>
+        {node ? (
+          <Link href={`/claims/${node.id}`}>{e.name ?? node.text}</Link>
+        ) : e.name ? (
+          <span className={styles.entryName}>{e.name}</span>
+        ) : (
+          <span className={styles.gone}>A node no longer in the graph</span>
+        )}
+      </p>
+      {(node || e.changed_since) && (
+        <div className={styles.entryMeta}>
+          {node && <NodeJudgment node={node} />}
+          {node && node.kind !== "claim" && <span className={styles.kind}>{node.kind}</span>}
+          {node && e.name && <span className={styles.kind}>{node.text}</span>}
+          {e.changed_since && (
+            <Term
+              gloss="This entry, or a node it presents, changed after the list was last judged, or it joined the list since. The list's Steward has not yet looked at it as it stands."
+              href={DEFINED_IN.list}
+              className={styles.moved}
+            >
+              changed since judged
+            </Term>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** What the Steward wrote of an entry: its body, then why it is on the list. */
+function EntryWords({ e, nodes }: { e: ListEntry; nodes: Nodes }) {
+  return (
+    <>
+      {e.body && (
+        <div className={styles.entryDoc}>
+          <ArtifactDocumentBody document={{ body: e.body }} nodes={nodes} noun="list" />
+        </div>
+      )}
+      <p className={styles.note}>{e.note}</p>
     </>
   );
 }
@@ -53,8 +96,7 @@ function Spec({ list, title }: { list: ListDetail; title: string }) {
   // made before it had words of its own takes its title as them).
   const words = spec.statement && spec.statement.trim() !== title.trim() ? spec.statement : null;
   return (
-    <section id="criteria" className={styles.spec} aria-label="What the list is">
-      <dl>
+    <dl id="criteria" className={styles.railSpec} aria-label="What the list is">
         {words && (
           <>
             <dt>Specification</dt>
@@ -71,7 +113,7 @@ function Spec({ list, title }: { list: ListDetail; title: string }) {
         ) : (
           <>
             <dt>Criteria</dt>
-            <dd className={styles.unwritten}>Not yet written out from the specification.</dd>
+            <dd className={styles.unwritten}>not yet written out</dd>
           </>
         )}
         {spec.exclusion && (
@@ -86,18 +128,18 @@ function Spec({ list, title }: { list: ListDetail; title: string }) {
             <dd>{spec.ordering}</dd>
           </>
         )}
-        {spec.entry_kinds && spec.entry_kinds.length > 0 && (
+        {spec.entry_description && (
           <>
-            <dt>Entries are</dt>
-            <dd>{spec.entry_kinds.map((k) => `${KIND_WORD[k] ?? k}s`).join(" and ")}</dd>
+            <dt>An entry is</dt>
+            <dd>{spec.entry_description}</dd>
           </>
         )}
-      </dl>
-    </section>
+    </dl>
   );
 }
 
-function Entries({ list }: { list: ListDetail }) {
+function Entries({ list, nodes }: { list: ListDetail; nodes: Nodes }) {
+  const fields = list.spec?.entry_fields ?? [];
   return (
     <section id="entries">
       <h2>
@@ -105,29 +147,54 @@ function Entries({ list }: { list: ListDetail }) {
       </h2>
       {list.entries.length === 0 ? (
         <p className={styles.empty}>Nothing is on the list yet.</p>
+      ) : fields.length > 0 ? (
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col" className={styles.tn}>
+                  <span className="visually-hidden">Place</span>
+                </th>
+                <th scope="col">Entry</th>
+                {fields.map((f) => (
+                  <th scope="col" key={f}>
+                    {f}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {list.entries.map((e, i) => (
+              <tbody key={e.id} className={styles.row}>
+                <tr>
+                  <td className={styles.tn} rowSpan={2}>
+                    {i + 1}
+                  </td>
+                  <th scope="row" className={styles.tEntry}>
+                    <EntryHead e={e} nodes={nodes} />
+                  </th>
+                  {fields.map((f) => (
+                    <td key={f} className={fieldText(e.fields[f]).length <= 14 ? `${styles.tField} ${styles.short}` : styles.tField}>
+                      {fieldText(e.fields[f])}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td colSpan={fields.length + 1} className={styles.tWords}>
+                    <EntryWords e={e} nodes={nodes} />
+                  </td>
+                </tr>
+              </tbody>
+            ))}
+          </table>
+        </div>
       ) : (
         <ol className={styles.entries}>
           {list.entries.map((e, i) => (
             <li key={e.id} className={styles.entry}>
               <span className={styles.n} aria-hidden>{i + 1}</span>
               <div className={styles.entryBody}>
-                <p className={styles.entryText}>
-                  <Link href={`/claims/${e.id}`}>{e.text}</Link>
-                </p>
-                <div className={styles.entryMeta}>
-                  <EntryMark e={e} />
-                  {e.kind !== "claim" && <span className={styles.kind}>{KIND_WORD[e.kind] ?? e.kind}</span>}
-                  {e.changed_since && (
-                    <Term
-                      gloss="This entry's verdict moved, or it joined the list, after the list was last judged. The list's Steward has not yet looked at it as it stands."
-                      href={DEFINED_IN.list}
-                      className={styles.moved}
-                    >
-                      changed since judged
-                    </Term>
-                  )}
-                </div>
-                <p className={styles.note}>{e.note}</p>
+                <EntryHead e={e} nodes={nodes} />
+                <EntryWords e={e} nodes={nodes} />
               </div>
             </li>
           ))}
@@ -143,9 +210,15 @@ function LeftOut({ list }: { list: ListDetail }) {
     <section id="left-out">
       <h2>Considered and left out</h2>
       <ul className={styles.leftOut}>
-        {list.left_out.map((l) => (
-          <li key={l.id}>
-            {l.text ? <Link href={`/claims/${l.id}`}>{l.text}</Link> : <span className={styles.gone}>A node no longer in the graph</span>}
+        {list.left_out.map((l, i) => (
+          <li key={l.id ?? `${i}`}>
+            {l.id && l.text ? (
+              <Link href={`/claims/${l.id}`}>{l.text}</Link>
+            ) : l.name ? (
+              <span>{l.name}</span>
+            ) : (
+              <span className={styles.gone}>A node no longer in the graph</span>
+            )}
             <span className={styles.reason}>{l.reason}</span>
           </li>
         ))}
@@ -159,7 +232,8 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
   const list = detail.list!;
   const a = list.assessment;
   const texts = buildClaimTextMap(detail.tree);
-  for (const e of list.entries) texts.set(e.id, e.text);
+  const nodes: Nodes = new Map((list.nodes ?? []).map((n) => [n.id, n]));
+  for (const n of list.nodes ?? []) texts.set(n.id, n.text);
 
   return (
     <article className="col">
@@ -185,55 +259,52 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
         title={claim.text}
       />
 
-      <Spec list={list} title={claim.text} />
+      <Entries list={list} nodes={nodes} />
 
-      <div className="claim-assess">
-        <span className="verdict-pair">
-          <FidelityBadge fidelity={list.fidelity} size="lg" />
-        </span>
-        {a && (
-          <span className="assess-when">
-            last judged {fmtDate(a.assessed_at)}
-            {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
-          </span>
+      <section id="assessment">
+        <h2>Assessment</h2>
+        {list.stale && (
+          <p className={styles.stale} role="status">
+            <span className="sc">Stale</span>{" "}
+            {list.changed_entries === 1
+              ? "One entry has changed since this list was judged."
+              : `${list.changed_entries} entries have changed since this list was judged.`}{" "}
+            The judgment below was made against the graph as it was; the entries show their verdicts as they are now.
+          </p>
         )}
-      </div>
-
-      {list.stale && (
-        <p className={styles.stale} role="status">
-          <span className="sc">Stale</span>{" "}
-          {list.changed_entries === 1
-            ? "One entry has changed since this list was judged."
-            : `${list.changed_entries} entries have changed since this list was judged.`}{" "}
-          The judgment below was made against the graph as it was; the entries show their verdicts as they are now.
-        </p>
-      )}
-
-      {a?.summary ? (
-        <section>
-          <h2>Assessment</h2>
+        {a ? (
+          <div className="claim-assess">
+            <span className="verdict-pair">
+              <FidelityBadge fidelity={list.fidelity} size="lg" />
+            </span>
+            <span className="assess-when">
+              last judged {fmtDate(a.assessed_at)}
+              {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
+            </span>
+          </div>
+        ) : (
+          <p className={styles.empty}>Not yet judged.</p>
+        )}
+        {a?.summary && (
           <div className="assessment-body">
             <AssessmentText content={a.summary} texts={texts} />
           </div>
-          {a.gaps && (
-            <p className={styles.gaps}>
-              <span className="sc">Known to be missing</span> {a.gaps}
-            </p>
-          )}
-          {a.reasoning_trace && a.reasoning_trace !== a.summary && (
-            <details className="reasoning-detail">
-              <summary>Full reasoning</summary>
-              <div className="reasoning">
-                <AssessmentText content={a.reasoning_trace} texts={texts} />
-              </div>
-            </details>
-          )}
-        </section>
-      ) : (
-        <p className={styles.empty}>Not yet judged.</p>
-      )}
+        )}
+        {a?.gaps && (
+          <p className={styles.gaps}>
+            <span className="sc">Known to be missing</span> {a.gaps}
+          </p>
+        )}
+        {a?.reasoning_trace && a.reasoning_trace !== a.summary && (
+          <details className="reasoning-detail">
+            <summary>Full reasoning</summary>
+            <div className="reasoning">
+              <AssessmentText content={a.reasoning_trace} texts={texts} />
+            </div>
+          </details>
+        )}
+      </section>
 
-      <Entries list={list} />
       <LeftOut list={list} />
 
       <div className="page-exits">
@@ -245,7 +316,7 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
       <p className={styles.foot}>
         Created by {claim.created_by} · {fmtDate(claim.created_at)}.{" "}
         <Term
-          gloss="A list is made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth, and carries no weight as evidence (constitution §II.6)."
+          gloss="A list's entries meet criteria a reader can check: nodes of the graph, shown with their own verdicts, or things the graph holds no node for. It is judged for fidelity to those criteria, not for truth, and carries no weight as evidence (constitution §II.6)."
           href={DEFINED_IN.list}
         >
           What a list is
@@ -272,7 +343,6 @@ export function ListRail({ detail }: { detail: ClaimDetail }) {
         {list.stale && <span className={styles.railStale}> · stale</span>}
       </p>
       <ul className={styles.railList}>
-        <li><a href="#criteria">criteria</a></li>
         {items.filter(([, , n]) => n > 0).map(([id, label, n]) => (
           <li key={id}>
             <a href={`#${id}`}>
@@ -281,7 +351,8 @@ export function ListRail({ detail }: { detail: ClaimDetail }) {
           </li>
         ))}
       </ul>
-      <SeveralCounted n={severalAmong(list.entries)} of="entries" />
+      <SeveralCounted n={severalAmong(list.nodes ?? [])} of="entries" />
+      <Spec list={list} title={detail.claim.text} />
     </aside>
   );
 }

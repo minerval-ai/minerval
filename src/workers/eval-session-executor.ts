@@ -38,7 +38,8 @@ import { gunzipSync } from "node:zlib";
 import { rawQuery, closeDb } from "../db/client.js";
 import { loadConfig } from "../config.js";
 import { startStoredSettings } from "../services/settings-service.js";
-import { relayMessages } from "../llm/client.js";
+import { relayMessages, relayOpenAiDialect } from "../llm/client.js";
+import { SETTINGS } from "../settings-registry.js";
 import { getUsageContext, runAtLabel, runWithUsageContext, withAgent, withPassBudget } from "../llm/usage-context.js";
 import { recordAgentStep } from "../services/trace-service.js";
 import { meterExternalUsage } from "../services/usage-service.js";
@@ -404,11 +405,16 @@ async function serveSession(
       graph: { mcp_path: "/mcp" },
       requested_by: session.requested_by,
       egress: egressMode === "allowlist" ? { mode: egressMode, hosts: loadConfig().evalSessionAllowedHosts } : { mode: egressMode },
+      ...relayedProviders(),
     })),
     spend: () => ({ spentMicroUsd: meter.billedMicroUsd, ceilingMicroUsd: ceiling, hostingMicroUsd: hosting }),
     relay: AsyncResource.bind(async (input) => {
       if (input.path === "messages") calls += 1;
       return relayMessages({ ...input, record: input.path === "messages" ? deltas.record(input.body) : undefined });
+    }),
+    relayOpenAiDialect: AsyncResource.bind(async (input) => {
+      calls += 1;
+      return relayOpenAiDialect(input);
     }),
     checkout: async () => {
       const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
@@ -661,4 +667,37 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       process.exitCode = 1;
     })
     .finally(() => closeDb());
+}
+
+/**
+ * What the session's start tells its runner of the models the copy of
+ * Minerval it runs can call: the providers besides Anthropic the gateway
+ * relays to (those the deployment holds a key for, and its declared
+ * endpoints with their rates), and the deployment's own model settings, so
+ * the copy can be run the way the deployment runs. Whether a provider is
+ * allowed and cleared for the session's label is asked at each call.
+ */
+export function relayedProviders(): {
+  providers: { openai: boolean; openrouter: boolean; endpoints: { name: string; input_usd_per_mtok: number; output_usd_per_mtok: number }[] };
+  models: Record<string, string>;
+} {
+  const config = loadConfig();
+  const models: Record<string, string> = {};
+  for (const row of SETTINGS) {
+    if (!row.key.startsWith("models.") || !row.field || row.retired) continue;
+    const value = (config as unknown as Record<string, unknown>)[row.field];
+    if (typeof value === "string" && value) models[row.env] = value;
+  }
+  return {
+    providers: {
+      openai: Boolean(config.openaiApiKey),
+      openrouter: Boolean(config.openrouterApiKey),
+      endpoints: config.modelEndpoints.map((e) => ({
+        name: e.name,
+        input_usd_per_mtok: e.inputUsdPerMtok,
+        output_usd_per_mtok: e.outputUsdPerMtok,
+      })),
+    },
+    models,
+  };
 }

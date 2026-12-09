@@ -3,10 +3,13 @@ import {
   apiConfigured, fetchArgumentPage, fetchAttempt, fetchClaimCard, fetchClaimDetail, fetchClaimEvents, fetchClaimTree,
   fetchFeatures, fetchList, fetchOpenPrizes, fetchRequest, fetchRequestsPage, fetchSearch, fetchSourcePage,
   fetchTag, fetchTags, fetchPublishedPage, fetchPublishedPages, fetchPublishedIndex,
+  fetchPublishedLayers, fetchPublishedLayer, fetchPublishedLayerNodes,
 } from "./api";
 import type { PublishedPageSummary, PublishedPageView } from "./published";
+import type { LayerNode, PublishedLayer, PublishedLayerSummary } from "./published-layers";
 import { claimWithoutOffFeatures, listWithoutOffFeatures } from "./features";
 import { membersOnly } from "./members";
+import { accountApiConfigured, fetchRequestsPageAs } from "./account-api";
 import { refusedByMembersOnly } from "./viewer";
 import { getSourcePageFixture } from "./fixtures-source";
 import { getArgumentPageFixture } from "./fixtures-argument";
@@ -130,7 +133,8 @@ function fixtureRequestsPage(view: RequestsView): { requests: RequestItem[]; tot
     (!view.q || matchesRequest(r, view.q)) &&
     (without === "stands" || view.stands === "any" || (view.stands === "live" ? isLive(r) : r.state === view.stands)) &&
     (without === "tag" || !view.tag || (r.tags ?? []).some((t) => t.slug === view.tag)) &&
-    (without === "asked" || !view.asked || (view.asked === "named") === named(r)) &&
+    // Offline nobody is signed in, so nothing is asked of the reader.
+    (without === "asked" || !view.asked || (view.asked !== "me" && (view.asked === "named") === named(r))) &&
     (without === "waiting" || !view.waiting || waiting(r));
   const order = requestsOrderInForce(view);
   const kept = REQUESTS.filter((r) => keep(r)).sort((a, b) =>
@@ -152,7 +156,7 @@ function fixtureRequestsPage(view: RequestsView): { requests: RequestItem[]; tot
     requests: kept.slice(from, from + REQUESTS_PER_PAGE),
     total: kept.length,
     facets: {
-      states: (["open", "addressed", "in_progress", "met", "declined", "withdrawn", "moot"] as const)
+      states: (["open", "in_progress", "met", "declined", "withdrawn", "moot"] as const)
         .filter((st) => byState.has(st))
         .map((state) => ({ state, count: byState.get(state)! })),
       tags: [...byTag].sort((a, b) => b[1] - a[1]).map(([slug, n]) => ({ slug, name: tags.get(slug) ?? slug, count: n })),
@@ -165,7 +169,7 @@ function fixtureRequestsPage(view: RequestsView): { requests: RequestItem[]; tot
 // Requests (Part VII). Offline, the fixtures stand in so the pages can be
 // seen. Live, a failure shows none rather than the design fixtures, which
 // would read as real requests; `failed` says so.
-export async function loadRequestsPage(view: RequestsView): Promise<{
+export async function loadRequestsPage(view: RequestsView, externalId?: string | null): Promise<{
   requests: RequestItem[];
   total: number;
   facets: RequestFacets | null;
@@ -177,7 +181,14 @@ export async function loadRequestsPage(view: RequestsView): Promise<{
     return { ...fixtureRequestsPage(view), failed: false, source: "fixture" };
   }
   try {
-    return { ...(await fetchRequestsPage(requestsApiQuery(view))), failed: false, source: "live" };
+    // A signed-in reader is also told what is asked of them; asked=me needs one.
+    const page =
+      externalId && accountApiConfigured()
+        ? await fetchRequestsPageAs(externalId, requestsApiQuery(view))
+        : view.asked === "me"
+          ? { requests: [], total: 0, facets: null }
+          : await fetchRequestsPage(requestsApiQuery(view));
+    return { ...page, failed: false, source: "live" };
   } catch (err) {
     console.error("[minerval] live requests fetch failed:", err);
     return { requests: [], total: 0, facets: null, failed: true, source: "live" };
@@ -415,6 +426,37 @@ export async function loadPublishedIndex(opts: Parameters<typeof fetchPublishedI
   if (!apiConfigured()) return null;
   try {
     return await fetchPublishedIndex(opts);
+  } catch {
+    return null;
+  }
+}
+
+// Publishers' layers (docs/published-pages.md, "A publisher's layer"), or null where they cannot be read.
+export async function loadPublishedLayers(): Promise<PublishedLayerSummary[] | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchPublishedLayers();
+  } catch {
+    return null;
+  }
+}
+
+export async function loadPublishedLayer(accountId: string): Promise<PublishedLayer | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchPublishedLayer(accountId);
+  } catch {
+    return null;
+  }
+}
+
+export async function loadPublishedLayerNodes(
+  accountId: string,
+  opts: Parameters<typeof fetchPublishedLayerNodes>[1] = {}
+): Promise<{ nodes: LayerNode[]; total: number } | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchPublishedLayerNodes(accountId, opts);
   } catch {
     return null;
   }

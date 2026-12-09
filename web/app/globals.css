@@ -20,9 +20,11 @@
 
   /* — links — */
   --link:       #2a5078;
-  /* acting as an organization (components/account/ActingAs.tsx): a colour
-     nothing else uses, so the header's sign cannot be read as a status */
-  --acting:      #6b3f8f;  --acting-tint: #f1eaf6;
+  /* an organization speaking, not the public graph: in the header when a
+     member acts as one (components/account/ActingAs.tsx), and wherever a
+     publisher's published judgment is shown (lib/published-layers.ts). Never
+     a status: the status keeps its own colour beside it */
+  --org-voice:      #6b3f8f;  --org-voice-tint: #f1eaf6;
   --link-visited:#5a4a78;
 
   /* — assessment status: muted, serious, never traffic-light — */
@@ -81,7 +83,7 @@
   --rule-heavy: #4a4d50;
 
   --link:       #84b4ea;
-  --acting:      #c39be6;  --acting-tint: #251c2d;
+  --org-voice:      #c39be6;  --org-voice-tint: #251c2d;
   --link-visited:#b3a2dc;
 
   --st-verified:      #62c08a;  --st-verified-tint:    #15261c;
@@ -241,16 +243,16 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
    says so on every page, and a form says who it is sent as */
 .acting-chip {
   display: inline-flex; align-items: center; gap: 0.35rem; align-self: center;
-  padding: 0.12rem 0.25rem 0.12rem 0.55rem; border: 1px solid var(--acting); border-radius: 999px;
-  background: var(--acting-tint); color: var(--acting);
+  padding: 0.12rem 0.25rem 0.12rem 0.55rem; border: 1px solid var(--org-voice); border-radius: 999px;
+  background: var(--org-voice-tint); color: var(--org-voice);
   font-family: var(--sans); font-size: 0.72rem; font-weight: 600; white-space: nowrap;
   max-width: 14rem; overflow: hidden; text-overflow: ellipsis;
 }
-.acting-chip a, .acting-chip a:visited { color: var(--acting); }
-.acting-chip .linklike { color: var(--acting); font-size: 0.8rem; padding: 0 0.25rem; text-decoration: none; }
+.acting-chip a, .acting-chip a:visited { color: var(--org-voice); }
+.acting-chip .linklike { color: var(--org-voice); font-size: 0.8rem; padding: 0 0.25rem; text-decoration: none; }
 .acting-line {
-  margin: 0.4rem 0; padding-left: 0.6rem; border-left: 2px solid var(--acting);
-  font-family: var(--sans); font-size: 0.74rem; color: var(--acting);
+  margin: 0.4rem 0; padding-left: 0.6rem; border-left: 2px solid var(--org-voice);
+  font-family: var(--sans); font-size: 0.74rem; color: var(--org-voice);
 }
 .acting-line.acting-blocked { color: var(--ink-soft); }
 .acting-line .linklike { font-size: inherit; }
@@ -1909,7 +1911,7 @@ a.acct-buy:hover { background: var(--ink-soft); text-decoration: none; }
   background: var(--paper-card);
 }
 .org-acting p { flex: 1 1 22rem; margin: 0; font-size: 0.86rem; color: var(--ink-soft); }
-.org-acting-on { border-color: var(--acting); background: var(--acting-tint); }
+.org-acting-on { border-color: var(--org-voice); background: var(--org-voice-tint); }
 .org-acting-on p { color: var(--ink); }
 p.org-acting { display: block; border: 0; padding: 0; background: none; }
 .org-home .admin-form input[type="radio"] { width: auto; padding: 0; border: 0; background: none; }
@@ -2755,6 +2757,40 @@ a.label-chip:hover { border-color: var(--rule-strong); color: var(--ink); }
 .label-strip-warn { margin: 0; color: var(--st-inconclusive); font-size: 0.76rem; max-width: 40rem; }
 .label-strip-about summary { color: var(--muted); cursor: pointer; font-size: 0.74rem; width: fit-content; }
 .label-strip-about .version-note { margin: 0.4rem 0 0; }
+
+/* A publisher's layer (lib/published-layers.ts): its square in the colour of an
+   organization speaking, wherever its judgments are shown. */
+.layer-sq { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--org-voice); vertical-align: 0.05em; }
+.layer-sq-public { background: #8b8d88; }
+.layer-name { display: inline-flex; align-items: center; gap: 0.4rem; }
+.layer-word { font-family: var(--sans); font-size: 0.78rem; color: var(--muted); }
+.layer-whose { font-family: var(--sans); font-size: 0.78rem; color: var(--org-voice); }
+.layer-cards { display: grid; gap: 1rem; list-style: none; padding: 0; margin: 0 0 1.5rem; }
+.layer-card { border: 1px solid var(--rule); border-left: 3px solid var(--org-voice); border-radius: 4px; background: var(--paper-card); padding: 1rem 1.2rem; }
+.layer-card h2 { margin: 0 0 0.2rem; font-size: 1.3rem; }
+.layer-meta { font-family: var(--sans); font-size: 0.8rem; color: var(--muted); margin: 0 0 0.7rem; }
+.layer-counts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-family: var(--sans); font-size: 0.8rem; color: var(--muted); margin: 0 0 0.7rem; }
+.layer-counts a { color: inherit; }
+.layer-counts strong { font-family: var(--serif); font-size: 1.05rem; color: var(--ink); font-weight: 600; margin-right: 0.25rem; }
+.layer-rows { list-style: none; padding: 0; margin: 0 0 0.7rem; display: grid; gap: 0.45rem; }
+.layer-rows li { display: flex; gap: 0.6rem; align-items: baseline; }
+.layer-rows li > :first-child { flex: none; }
+.layer-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-family: var(--sans); font-size: 0.84rem; }
+.layer-table { border-collapse: collapse; font-family: var(--sans); font-size: 0.82rem; margin: 0 0 1.5rem; }
+.layer-table th, .layer-table td { border-bottom: 1px solid var(--rule); padding: 0.35rem 0.7rem; text-align: center; }
+.layer-table th:first-child, .layer-table td:first-child { text-align: left; }
+.layer-table thead th { color: var(--muted); font-weight: 500; font-size: 0.74rem; }
+.layer-table .empty { color: var(--faint); }
+.layer-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; font-family: var(--sans); font-size: 0.82rem; margin: 0 0 1.5rem; }
+.layer-facts dt { color: var(--muted); }
+.layer-facts dd { margin: 0; }
+/* The reading bar: which layer the page is read at. Shown on the public graph
+   once a reader chooses a publisher's layer, with the way back. */
+.reading-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0 0 1.1rem; padding: 0.5rem 0.8rem;
+  border: 1px solid var(--org-voice); border-radius: 4px; background: var(--org-voice-tint); font-family: var(--sans); font-size: 0.82rem; color: var(--ink-soft); }
+.reading-bar .reading-head { color: var(--faint); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.reading-bar select { font: inherit; padding: 0.1rem 0.3rem; border: 1px solid var(--rule); border-radius: 3px; background: var(--paper-card); color: var(--ink); }
+.reading-bar .reading-back { margin-left: auto; color: var(--muted); }
 @media (max-width: 640px) { .label-row-head { min-width: 0; width: 100%; } }
 .published-intro { margin: -0.4rem 0 1rem; }
 .published-wording { margin-top: 0.7rem; border-left: 2px solid var(--rule); padding-left: 0.9rem; }
@@ -2801,6 +2837,23 @@ a.label-chip:hover { border-color: var(--rule-strong); color: var(--ink); }
 .kept-share-row { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: center; }
 .kept-share-row input {
   flex: 1; min-width: 12rem; font-family: var(--mono); font-size: 0.74rem; padding: 0.35rem 0.5rem;
+  border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink);
+}
+
+/* an artifact proposed from a saved page (#1324) */
+.kept-propose {
+  font-family: var(--sans); font-size: 0.82rem; color: var(--ink-soft);
+  border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; background: var(--paper-card);
+  margin: 0.6rem 0;
+}
+.kept-propose p { margin: 0 0 0.5rem; line-height: 1.5; }
+.kept-propose-kind { border: none; margin: 0.4rem 0 0.7rem; padding: 0; display: grid; gap: 0.35rem; }
+.kept-propose-kind legend { font-variant: small-caps; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 0.25rem; }
+.kept-propose-kind label { display: block; line-height: 1.45; color: var(--ink); }
+.kept-propose-spec { display: grid; gap: 0.3rem; margin-bottom: 0.4rem; }
+.kept-propose-spec span { font-variant: small-caps; letter-spacing: 0.04em; color: var(--muted); }
+.kept-propose-spec textarea {
+  font-family: var(--serif); font-size: 0.95rem; padding: 0.45rem 0.55rem; line-height: 1.45;
   border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink);
 }
 

@@ -313,6 +313,9 @@ const configSchema = z.object({
   // run on a cheap-tier model wants (a slow host there turns an hour into a
   // day). Any value still routes only to data_collection: deny hosts.
   openrouterProviderSort: z.enum(["price", "throughput", "latency"]).optional(),
+  // OpenRouter's API address. Changed in an eval session's copy of Minerval,
+  // whose OpenRouter calls go to the session's gateway (docs/eval-sessions.md).
+  openrouterBaseUrl: z.string().url().default("https://openrouter.ai/api/v1"),
 
   // Claude on Amazon Bedrock (src/llm/providers/bedrock.ts): the region its
   // calls go to, from BEDROCK_REGION, else AWS_REGION. Empty, a
@@ -1131,6 +1134,22 @@ const configSchema = z.object({
   // so this one is a query. Calibration runs (§7.5) get the lower cap.
   solverDailyCapOwls: z.coerce.number().min(0).default(400),
   solverCalibrationDailyCapOwls: z.coerce.number().min(0).default(100),
+  // Email to correspondents' readers (docs/allocation.md, "Email"). Off by
+  // default: a deployment sends no mail until its administrators choose to,
+  // and until the sending domain is verified at the provider. Read on every
+  // tick and request.
+  emailEnabled: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
+  // The sender. It must be an identity verified in SES, so it is a fact
+  // about the machine's account there, not a choice made in the app.
+  emailFrom: z.string().default(""),
+  // The SES region; empty, the SDK's own (AWS_REGION).
+  emailSesRegion: z.string().default(""),
+  // The SNS topic SES reports bounces and complaints to. A notification
+  // from any other topic is refused.
+  emailSnsTopicArn: z.string().default(""),
   // Eval sessions (docs/eval-sessions.md, #1183): commissioned Claude Code
   // sessions that design and run evals of Minerval. Off by default, like
   // the solver: no deployment launches containers without someone choosing
@@ -1688,6 +1707,13 @@ const configSchema = z.object({
   // (`npx tsx scripts/published-page.ts keygen`). Its public half is
   // registered on the public graph by the organization's account there.
   publishSigningKey: z.string().default("").transform(normalizePrivateKey),
+  // The key the deployment signed with before PUBLISH_SIGNING_KEY, where it
+  // was another the machine set and the deployment still holds it. The new
+  // key's registration carries a statement signed with it, so that the
+  // public graph takes the pages signed after as the same record as those
+  // signed before (docs/published-pages.md, "A new key"). Unset where there
+  // is none; the key the deployment made for itself needs no setting.
+  publishSigningKeyPrevious: z.string().default("").transform(normalizePrivateKey),
   // Where this deployment runs, stated on every package in fixed words:
   // "own_machines" (the organization's own), "minerval" (Minerval's) or
   // "third_party" (a third party's). No default: a package is not built
@@ -1945,6 +1971,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     anthropicApiKey: env.ANTHROPIC_API_KEY,
     openrouterApiKey: env.OPENROUTER_API_KEY,
     openrouterProviderSort: env.OPENROUTER_PROVIDER_SORT || undefined,
+    openrouterBaseUrl: env.OPENROUTER_BASE_URL || undefined,
     bedrockRegion: env.BEDROCK_REGION || env.AWS_REGION || undefined,
     bedrockApiKey: env.AWS_BEARER_TOKEN_BEDROCK,
     vertexRegion: env.VERTEX_REGION || env.CLOUD_ML_REGION || undefined,
@@ -2074,6 +2101,10 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     solverEnabled: env.SOLVER_ENABLED,
     solverDailyCapOwls: env.SOLVER_DAILY_CAP_OWLS,
     solverCalibrationDailyCapOwls: env.SOLVER_CALIBRATION_DAILY_CAP_OWLS,
+    emailEnabled: env.EMAIL_ENABLED,
+    emailFrom: env.EMAIL_FROM || undefined,
+    emailSesRegion: env.EMAIL_SES_REGION || undefined,
+    emailSnsTopicArn: env.EMAIL_SNS_TOPIC_ARN || undefined,
     evalSessionsEnabled: env.EVAL_SESSIONS_ENABLED,
     evalSessionModel: env.EVAL_SESSION_MODEL || undefined,
     evalSessionHourCostMicroUsd: env.EVAL_SESSION_HOUR_COST_MICRO_USD || undefined,
@@ -2226,6 +2257,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     mirrorFeedNextPublicKeys: env.MIRROR_FEED_NEXT_PUBLIC_KEYS,
     mirrorApplyIntervalSeconds: env.MIRROR_APPLY_INTERVAL_SECONDS,
     publishSigningKey: env.PUBLISH_SIGNING_KEY,
+    publishSigningKeyPrevious: env.PUBLISH_SIGNING_KEY_PREVIOUS,
     deploymentHosting: env.DEPLOYMENT_HOSTING,
     publicGraphApiUrl: env.PUBLIC_GRAPH_API_URL,
     publicActsBy: env.PUBLIC_ACTS_BY || undefined,

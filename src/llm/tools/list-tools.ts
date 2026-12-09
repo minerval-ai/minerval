@@ -1,6 +1,6 @@
 /**
  * The tools of a list's Steward (constitution §II.6, #845): keep the
- * specification clear, put nodes on the list and take them off, and judge
+ * specification clear, put entries on the list and take them off, and judge
  * the list's fidelity. Each acts on the run's own node and takes no node id
  * for the list, so a Steward cannot write to another node's list (Part
  * VIII, "Working Together").
@@ -14,15 +14,16 @@ import { ZodError } from "zod";
 import { refusalForCaller } from "../../db/clearance.js";
 import { rawQuery } from "../../db/client.js";
 import {
-  addListEntry,
   recordListAssessment,
   removeListEntry,
   restateListSpec,
+  writeListEntry,
+  type ListFieldValue,
 } from "../../services/artifact-service.js";
 import { mergedAliasRefusal } from "../../services/claim-alias-service.js";
 import { mirroredRefusalForAgent } from "../../services/mirrored-node-service.js";
 import { KindError } from "../../services/node-kind.js";
-import { ARTIFACT_FIDELITIES, TEXT_NODE_KINDS, type ArtifactFidelity, type LeftOut } from "../../schemas/kinds.js";
+import { ARTIFACT_FIDELITIES, type ArtifactFidelity, type LeftOut } from "../../schemas/kinds.js";
 import { getUsageContext } from "../usage-context.js";
 import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
 
@@ -38,7 +39,7 @@ const SPEC_PROPERTIES = {
   inclusion: {
     type: "string",
     description:
-      "What qualifies an entry, stated so that a node can be checked against it and the same test " +
+      "What qualifies an entry, stated so that an entry can be checked against it and the same test " +
       "applies whichever way an entry points.",
   },
   exclusion: { type: "string", description: "What is ruled out even where it would otherwise qualify. Omit when nothing is." },
@@ -46,10 +47,14 @@ const SPEC_PROPERTIES = {
     type: "string",
     description: "The stated basis of the order (date, size, importance by a named measure), never which way an entry points.",
   },
-  entry_kinds: {
+  entry_description: {
+    type: "string",
+    description: "What an entry is: a node of the graph, or a thing such as an event, a person or a dataset. Omit where the inclusion says it.",
+  },
+  entry_fields: {
     type: "array",
-    items: { type: "string", enum: [...TEXT_NODE_KINDS] },
-    description: "Which kinds of node may be entries. Omit for any.",
+    items: { type: "string" },
+    description: "The fields every entry carries, which the list shows as columns (\"years\", \"subtype\", \"estimated deaths\"). Omit for none.",
   },
 } as const;
 
@@ -77,33 +82,47 @@ export function getListToolDefinitions(): Tool[] {
       },
     },
     {
-      name: "add_list_entry",
+      name: "write_list_entry",
       description:
-        "Put a node on this list, or change the note on one already there. The node must exist: " +
-        "find it with match_claim or search_claims. The note says, against the inclusion criteria, " +
-        "why it qualifies, and is shown beside it. An entry carries no weight as evidence; it is " +
-        "on the list because it meets the criteria, whatever its verdict.",
+        "Put an entry on this list, or change one (give entry_id). An entry is a node of the graph (node_id), " +
+        "or a thing the graph holds no node for, named, with a body where it needs one; on what should be a " +
+        "node instead, see §II.6. Either carries the list's fields. The note says, against the criteria, why " +
+        "it qualifies. Returns the entry's id. On a change, what you give replaces what the entry had and the " +
+        "rest is kept.",
       input_schema: {
         type: "object",
         properties: {
-          node_id: { type: "string", description: "The claim, quantity or question to put on the list." },
+          entry_id: { type: "string", description: "The entry to change. Omit to add one." },
+          node_id: { type: "string", description: "The node the entry is, found with match_claim or search_claims." },
+          name: { type: "string", description: "What the entry is called, where it is not a node." },
+          body: {
+            type: "string",
+            description:
+              "Markdown, where the entry needs more than its name and fields. Embeds nodes as a saved page does: " +
+              "[claim:<uuid>] inline, {{node <uuid>}} on a line of its own; each is shown with its judgment.",
+          },
+          fields: {
+            type: "object",
+            description: "Values for the list's fields, by name: text or numbers. A field the specification does not name is refused.",
+            additionalProperties: { type: ["string", "number", "boolean", "null"] },
+          },
           note: { type: "string", description: "Why it meets the criteria, in a sentence a reader can check." },
         },
-        required: ["node_id", "note"],
+        required: ["note"],
       },
     },
     {
       name: "remove_list_entry",
       description:
-        "Take a node off this list. Say why in reason; when it was considered and does not qualify, " +
+        "Take an entry off this list. Say why in reason; when it was considered and does not qualify, " +
         "name it in left_out on your next update_list_assessment too, so the reader sees it.",
       input_schema: {
         type: "object",
         properties: {
-          node_id: { type: "string" },
+          entry_id: { type: "string" },
           reason: { type: "string" },
         },
-        required: ["node_id", "reason"],
+        required: ["entry_id", "reason"],
       },
     },
     {
@@ -111,12 +130,12 @@ export function getListToolDefinitions(): Tool[] {
       description:
         "Record this list's judgment: how far it can be relied on under its specification (§II.6). " +
         "fidelity is one of: faithful (every entry meets the criteria and is presented accurately, " +
-        "every node the graph holds that meets them is on it or accounted for in left_out, and the " +
+        "everything known that meets them is on it or accounted for in left_out, and the " +
         "order and notes present the entries fairly); incomplete (qualifying entries are known to be " +
         "missing: say which in gaps); misleading (the selection, order or framing would lead a reader " +
         "to a conclusion the entries do not support, and you cannot yet repair it); ill_specified (the " +
         "criteria cannot be checked against, or quietly assert something contested). Also records the " +
-        "order the entries are shown in and the nodes considered and left out, each with why.",
+        "order the entries are shown in and what was considered and left out, each with why.",
       input_schema: {
         type: "object",
         properties: {
@@ -128,20 +147,20 @@ export function getListToolDefinitions(): Tool[] {
               "should know before relying on it. Link nodes as [[claim:<uuid>|phrase]].",
           },
           reasoning_trace: { type: "string", description: "The audit record: how you searched, what you checked each entry against, what you left out and why." },
-          gaps: { type: "string", description: "What you know is missing: qualifying nodes the graph does not hold, searches you could not make. Required when incomplete." },
+          gaps: { type: "string", description: "What you know is missing: qualifying entries not yet on the list, searches you could not make. Required when incomplete." },
           entry_order: {
             type: "array",
             items: { type: "string" },
-            description: "The entries' ids in the order the list shows them, by the stated ordering. Entries you leave out of this follow, in the order they joined.",
+            description: "Entry ids in the order the list shows them, by the stated ordering. Entries you leave out of this follow, in the order they joined.",
           },
           left_out: {
             type: "array",
             items: {
               type: "object",
-              properties: { node_id: { type: "string" }, reason: { type: "string" } },
-              required: ["node_id", "reason"],
+              properties: { node_id: { type: "string" }, name: { type: "string" }, reason: { type: "string" } },
+              required: ["reason"],
             },
-            description: "Nodes you considered and did not put on the list, each with why, against the criteria.",
+            description: "What you considered and did not put on the list, a node (node_id) or a thing named (name), each with why, against the criteria.",
           },
           confidence: { type: "number", description: "How sure you are of the fidelity, 0..1." },
           marginal_yield: { type: "number", description: MARGINAL_YIELD_DESCRIPTION },
@@ -201,29 +220,46 @@ async function executeListToolImpl(name: string, input: Record<string, unknown>,
           inclusion: str(input.inclusion),
           exclusion: optStr(input.exclusion) ?? null,
           ordering: optStr(input.ordering) ?? null,
-          ...(Array.isArray(input.entry_kinds) ? { entry_kinds: input.entry_kinds as never } : {}),
+          entry_description: optStr(input.entry_description) ?? null,
+          ...(Array.isArray(input.entry_fields) ? { entry_fields: input.entry_fields.map(String) } : {}),
         },
         statement: optStr(input.statement) ?? null,
         createdBy: "artifact_steward",
       });
       return ok("Restated the list's specification. Log the change with log_stewardship_decision.");
     }
-    case "add_list_entry": {
-      const nodeId = str(input.node_id);
-      const [node] = await rawQuery<{ state: string }>(`SELECT state FROM claims WHERE id::text = $1`, [nodeId]);
-      if (!node || node.state !== "active") {
-        return refuse((await mergedAliasRefusal(nodeId))?.message ?? `No active node ${nodeId}.`);
+    case "write_list_entry": {
+      const nodeId = optStr(input.node_id);
+      if (nodeId) {
+        const [node] = await rawQuery<{ state: string }>(`SELECT state FROM claims WHERE id::text = $1`, [nodeId]);
+        if (!node || node.state !== "active") {
+          return refuse((await mergedAliasRefusal(nodeId))?.message ?? `No active node ${nodeId}.`);
+        }
       }
-      await addListEntry({ artifactId: listId, nodeId, note: str(input.note), createdBy: "artifact_steward" });
-      return ok(`Node ${nodeId} is on the list.`);
+      const given = (k: string) => Object.prototype.hasOwnProperty.call(input, k);
+      const fields = input.fields;
+      if (given("fields") && fields !== null && (typeof fields !== "object" || Array.isArray(fields))) {
+        return refuse("fields is an object of values by field name.");
+      }
+      const { id } = await writeListEntry({
+        artifactId: listId,
+        entryId: optStr(input.entry_id) ?? null,
+        ...(given("node_id") ? { nodeId: nodeId ?? null } : {}),
+        ...(given("name") ? { name: typeof input.name === "string" ? input.name : null } : {}),
+        ...(given("body") ? { body: typeof input.body === "string" ? input.body : null } : {}),
+        ...(given("fields") ? { fields: (fields ?? {}) as Record<string, ListFieldValue> } : {}),
+        ...(given("note") ? { note: str(input.note) } : {}),
+        createdBy: "artifact_steward",
+      });
+      return ok(input.entry_id ? `Changed entry ${id}.` : `Entry ${id} is on the list.`, { entry_id: id });
     }
     case "remove_list_entry": {
-      const nodeId = str(input.node_id);
-      if (!str(input.reason)) return refuse("Say why the node comes off the list.");
-      const removed = await removeListEntry({ artifactId: listId, nodeId });
+      const entryId = str(input.entry_id);
+      if (!str(input.reason)) return refuse("Say why the entry comes off the list.");
+      const removed = await removeListEntry({ artifactId: listId, entryId, createdBy: "artifact_steward" });
       return removed
-        ? ok(`Took node ${nodeId} off the list. Name it in left_out on your next ${LIST_ASSESSMENT_TOOL} if a reader should see why.`)
-        : refuse(`Node ${nodeId} is not an entry of this list at this run's label.`);
+        ? ok(`Took entry ${entryId} off the list. Name it in left_out on your next ${LIST_ASSESSMENT_TOOL} if a reader should see why.`)
+        : refuse(`${entryId} is not an entry of this list.`);
     }
     case LIST_ASSESSMENT_TOOL: {
       const fidelity = str(input.fidelity) as ArtifactFidelity;

@@ -218,6 +218,7 @@ export function headlineShortened(ask: string): boolean {
 // What a request's figures say
 // ---------------------------------------------------------------------------
 
+// "addressed" only from a graph older than request addresses (types.ts, RequestState).
 export const LIVE_STATES: RequestState[] = ["open", "addressed", "in_progress"];
 
 export function isLive(r: Pick<RequestItem, "state">): boolean {
@@ -273,7 +274,8 @@ export interface RequestsView {
   q: string | null;
   tag: string | null;
   stands: RequestsStands;
-  asked: "anyone" | "named" | null;
+  /** me: asked of the signed-in reader or an organization they are a member of. */
+  asked: "anyone" | "named" | "me" | null;
   /** Only those whose work waits for a funder. */
   waiting: boolean;
   /** Null is the default: closest first under a search, most important otherwise. */
@@ -283,7 +285,7 @@ export interface RequestsView {
 
 export const REQUESTS_PER_PAGE = 30;
 
-const STATES: RequestState[] = ["open", "addressed", "in_progress", "met", "declined", "withdrawn", "moot"];
+const STATES: RequestState[] = ["open", "in_progress", "met", "declined", "withdrawn", "moot"];
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -302,7 +304,7 @@ export function parseRequestsView(sp: Params): RequestsView {
     q: one(sp.q)?.slice(0, 300) ?? null,
     tag: one(sp.tag)?.slice(0, 120) ?? null,
     stands: stands === "any" || STATES.includes(stands as RequestState) ? (stands as RequestsStands) : "live",
-    asked: asked === "anyone" || asked === "named" ? asked : null,
+    asked: asked === "anyone" || asked === "named" || asked === "me" ? asked : null,
     waiting: one(sp.waiting) === "1",
     order: order === "importance" || order === "recent" || order === "relevance" ? order : null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
@@ -329,7 +331,7 @@ export function requestsHref(
     q: string | null;
     tag: string | null;
     stands: RequestsStands;
-    asked: "anyone" | "named" | null;
+    asked: "anyone" | "named" | "me" | null;
     waiting: boolean;
     order: RequestsOrder | null;
     page: number;

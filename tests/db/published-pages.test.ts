@@ -28,7 +28,16 @@ import { runAtLabel, withAgent } from "../../src/llm/usage-context.js";
 import { executeAuditTool } from "../../src/llm/tools/audit-tools.js";
 import { executeRedactorTool } from "../../src/llm/tools/redactor-tools.js";
 import { shapeOfPublishedPage } from "../../src/published-page/shape.js";
-import { packageHash, verifyPublishedPage, type PublishedPagePackage } from "../../src/published-page/verify.js";
+import {
+  PUBLISHED_PAGE_FORMAT,
+  keyContinuationStatement,
+  packageHash,
+  registrationStatement,
+  verifyPublishedPage,
+  type PublishedPagePackage,
+} from "../../src/published-page/verify.js";
+import { FINGERPRINT_FORMAT, VERDICT_DESCRIPTOR, newSalt, pageRoot, partCommitment } from "../../src/services/page-fingerprint.js";
+import { hashPolicy } from "../../src/services/redaction-policy.js";
 import { generateSigningKey, keyIdOf, parseSigningKey } from "../../src/services/mirror-batch.js";
 import { syncMirror, type BatchSource } from "../../src/services/mirror-apply-service.js";
 import { poolDb, type MirrorDb } from "../../src/services/mirror-db.js";
@@ -48,6 +57,7 @@ import { decideAtGate, gateQueue, receivedRelease, type GateActor } from "../../
 import { askRelease, endRelease, followReleases } from "../../src/services/release-service.js";
 import { takeInPublicContributions } from "../../src/services/inbound-service.js";
 import { forgetMadeSigningKey, signingKeyMadeIfNone } from "../../src/services/publish-signing-key.js";
+import { nodeRef } from "../../src/services/outside-ref.js";
 import { A, B, C, asPerson, attachSource, seedNode, seedUser, system, tag, unwall, wall, personDecidesAt, sendAsReleasedAt } from "./review-3-common.js";
 import { mirrorDatabaseUrl } from "./urls.js";
 import { connectForTest, disconnectForTest } from "./connect-for-test.js";
@@ -399,17 +409,24 @@ describe("a mirrored node's page, shown outside and standing", () => {
       ["against", null, "An argument against"],
     ]);
     expect(shape.arguments[1]!.held).toMatchObject({ by: [id.orgName], reasons: ["confidential to the party"] });
-    // The argument for names its premise the public graph holds by its public id, and its premise held only at `a` not at all.
+    // The node's ref outside is made from the deployment's salt, not from the key, so a new key keeps it (#1334).
+    const privateRef = await nodeRef(id.privateChild!);
+    expect(first.node.ref).toBe(await nodeRef(id.p!));
+    expect(privateRef).toMatch(/^[0-9a-f]{64}$/);
+    // The argument for names its premise the public graph holds by its public id (#1157), and its premise held only
+    // at `a` by the deployment's ref for it, which says nothing of the node (#1334).
     expect(shape.arguments[0]!.premises).toEqual([id.q]);
-    // Each subclaim with how it bears: the public one names its node, the private one names none (#1157).
-    expect(shape.subclaims.map((s) => [s.relation, s.wording, s.node_id])).toEqual([
-      ["supports", null, id.q],
-      ["supports", `${PRIVATE_CHILD_TEXT} (${tag})`, null],
+    expect(shape.arguments[0]!.premise_refs).toEqual([privateRef]);
+    // Each subclaim with how it bears: the public one names its node, the private one its ref.
+    expect(shape.subclaims.map((s) => [s.relation, s.wording, s.node_id, s.ref])).toEqual([
+      ["supports", null, id.q, null],
+      ["supports", `${PRIVATE_CHILD_TEXT} (${tag})`, null, privateRef],
     ]);
     const released = first.page!.parts.filter((p) => typeof p.text === "string");
     expect(released.filter((p) => p.refs && p.refs.length > 0).map((p) => [p.kind, p.refs])).toEqual([
-      ["argument", [id.q]],
+      ["argument", [id.q, privateRef]],
       ["subclaim", [id.q]],
+      ["subclaim", [privateRef]],
     ]);
     expect(JSON.stringify(first)).not.toContain(id.privateChild!);
     expect(shape.removals).toEqual({ "commercial figures": 1 });
@@ -588,6 +605,30 @@ describe("a mirrored node's page, shown outside and standing", () => {
     const everything = JSON.stringify([read.json, signed.json, (await pubApi("GET", `/published-pages?node_id=${id.p}`, undefined, null)).json]);
     expect(everything.includes(HELD_TEXT)).toBe(false);
     expect(everything.includes(SECRET)).toBe(false);
+  });
+
+  it("is read as a node of its publisher's layer, judged beside the public graph and never in its place", async () => {
+    const index = await pubApi("GET", `/published-layers`, undefined, null);
+    expect(index.status).toBe(200);
+    const mine = index.json.published_layers.find((l: any) => l.account_id === id.orgAccount);
+    expect(mine.publisher).toMatchObject({ name: `Halden Works ${tag}`, runs_on: "the organization's own machines" });
+    expect(mine.counts).toMatchObject({ nodes: 1, on_the_public_graph: 1, differs: 1, not_on_the_public_graph: 0 });
+    const layer = await pubApi("GET", `/published-layers/${id.orgAccount}`, undefined, null);
+    expect(layer.status).toBe(200);
+    // Supported here, inconclusive on the public graph: one cell of the table.
+    expect(layer.json.table).toEqual([{ here: "supported", on_public: "inconclusive", count: 1 }]);
+    // The node it releases a subclaim of is not in the layer, so the page's node is a root with one node under it.
+    expect(layer.json.roots.map((r: any) => [r.node_id, r.under, r.subclaims])).toEqual([[id.p, 1, [id.q]]]);
+    // Its subclaim held only in the deployment is cited by ref, and no page of it is published (#1334).
+    expect(layer.json.roots[0].unpublished_subclaims).toBe(1);
+    expect(layer.json.releases).toHaveLength(1);
+    const nodes = await pubApi("GET", `/published-layers/${id.orgAccount}/nodes?compared=differs`, undefined, null);
+    expect(nodes.json.total).toBe(1);
+    expect(nodes.json.nodes[0]).toMatchObject({ node_id: id.p, published_page_id: publishedPageId, here: "supported", on_public: "inconclusive", compared: "differs" });
+    expect((await pubApi("GET", `/published-layers/${id.orgAccount}/nodes?compared=agrees`, undefined, null)).json.total).toBe(0);
+    expect((await pubApi("GET", `/published-layers/${randomUUID()}`, undefined, null)).status).toBe(404);
+    // The layer serves nothing the page holds back.
+    expect(JSON.stringify([index.json, layer.json, nodes.json]).includes(SECRET)).toBe(false);
   });
 
   it("fails the check on each tampering, and the public graph keeps none of them", async () => {
@@ -999,5 +1040,162 @@ describe("a gate to outside set to send what is released", () => {
       forgetMadeSigningKey();
       Object.assign(loadConfig(), { publishSigningKey: machineKey });
     }
+  });
+});
+
+/**
+ * Packages in format /4 as the public graph reads them (#1334): a page that
+ * cites a node of its publisher's graph by ref, a ref that changes inside a
+ * chain, and a new key with and without the old key's statement that it
+ * continues it. Built here by hand, signed with keys registered to the
+ * organization's account, each naming no public node, so nothing is charged.
+ */
+describe("refs to the publisher's own nodes, and a new key", () => {
+  const RELEASE = randomUUID();
+  const hex = () => createHash("sha256").update(randomUUID()).digest("hex");
+  const [RX, RX2, RY] = [hex(), hex(), hex()];
+  const keys = [generateSigningKey(), generateSigningKey(), generateSigningKey()];
+
+  async function register(k: ReturnType<typeof generateSigningKey>, continues?: ReturnType<typeof generateSigningKey>) {
+    const sig = (pem: string, words: string) => cryptoSign(null, Buffer.from(words, "utf8"), parseSigningKey(pem)).toString("base64");
+    return pubApi("POST", "/publishers", {
+      public_key: k.publicKey,
+      hosting: "own_machines",
+      signature: sig(k.privateKeyPem, registrationStatement({ account: orgAccount, publicKey: k.publicKey, hosting: "own_machines" })),
+      ...(continues
+        ? { continues: [{ public_key: continues.publicKey, signature: sig(continues.privateKeyPem, keyContinuationStatement({ account: orgAccount, oldPublicKey: continues.publicKey, newPublicKey: k.publicKey })) }] }
+        : {}),
+    });
+  }
+
+  /** A node's page, released whole: its wording, and a subclaim citing a node by the publisher's ref where one is given. */
+  async function page(input: { k: ReturnType<typeof generateSigningKey>; ref: string; wording: string; cites?: string; sequence: number; previous: string | null }): Promise<PublishedPagePackage> {
+    const policy = "# Redaction policy, version 1\n";
+    const written = [
+      { kind: "wording", descriptor: "wording", text: input.wording, refs: [] as string[] },
+      ...(input.cites ? [{ kind: "subclaim", descriptor: "subclaim", text: "Subclaim (supports)\n\nIt bears on the node.", refs: [input.cites] }] : []),
+    ];
+    const header = JSON.stringify({
+      format: FINGERPRINT_FORMAT,
+      node_kind: "claim",
+      verdict: { status: "supported", confidence: 0.7, credence: 0.75 },
+      judged_at: "2026-11-01T00:00:00.000Z",
+      coverage: { examined: true, on: [] },
+      sources: [],
+      gaps: { requests: [], names_what_remains_open: false },
+      made: { assessed_by_model: "a-model", prompt_set: "ab".repeat(32), policy: { version: 1, hash: hashPolicy(policy) }, redacted_by_model: "r-model", role_additions: [] },
+      removals: {},
+      parts: written.length,
+    });
+    const headerSalt = newSalt();
+    const headerHash = partCommitment(headerSalt, header, [], [], FINGERPRINT_FORMAT);
+    const parts = written.map((w, i) => {
+      const salt = newSalt();
+      return { part: i + 1, kind: w.kind, descriptor: w.descriptor, hash: partCommitment(salt, w.text, [], w.refs), text: w.text, marks: [], salt, refs: w.refs };
+    });
+    const fingerprint = pageRoot([{ position: 0, descriptor: VERDICT_DESCRIPTOR, commitment: headerHash }, ...parts.map((p) => ({ position: p.part, descriptor: p.descriptor, commitment: p.hash }))], FINGERPRINT_FORMAT);
+    const pageId = randomUUID();
+    const body = {
+      format: PUBLISHED_PAGE_FORMAT,
+      publisher: { key_id: input.k.keyId, public_key: input.k.publicKey },
+      deployment: { hosting: "own_machines", attested_by: "nothing" },
+      release: { id: RELEASE, form: "standing", scope: "node", asked_at: "2026-10-01T00:00:00.000Z", send: "by_a_person_each_time", ended: null },
+      node: { public_id: null, ref: input.ref, covered_from: "2026-10-01T00:00:00.000Z", first_assessed_at: "2026-11-01T00:00:00.000Z", release_began: "before the node was first assessed", left: null },
+      sequence: input.sequence,
+      previous_hash: input.previous,
+      state: "released_whole",
+      page: {
+        id: pageId,
+        version_of: "2026-11-01T00:00:00.000Z",
+        state: "released_whole",
+        held: null,
+        released_at: "2026-11-02T00:00:00.000Z",
+        redaction_round: 1,
+        fingerprint,
+        fingerprint_format: FINGERPRINT_FORMAT,
+        earlier_fingerprints: [],
+        always_released: { text: header, salt: headerSalt },
+        always_released_hash: headerHash,
+        parts,
+        audit: "The reasoning shown supports the verdict.",
+      },
+      policy: { version: 1, hash: hashPolicy(policy), text: policy },
+      record: {
+        made: { prompt_set: "ab".repeat(32), assessed_by_model: "a-model", redacted_by_model: "r-model", role_additions: [], run_log: { sealed: false, steps: 3, chain_verifies: true } },
+        acts: [{ at: "2026-10-01T00:00:00.000Z", what: "asked for the release", by: "person 1", holding: ["direct"] }],
+        versions: [{ page_id: pageId, version_of: "2026-11-01T00:00:00.000Z", state: "released_whole", fingerprint }],
+      },
+      built_at: new Date().toISOString(),
+    };
+    const hash = await packageHash(body as unknown as Record<string, unknown>);
+    return { ...body, hash, signature: cryptoSign(null, Buffer.from(hash, "hex"), parseSigningKey(input.k.privateKeyPem)).toString("base64") } as unknown as PublishedPagePackage;
+  }
+
+  const send = (pkg: PublishedPagePackage) => pubApi("POST", "/published-pages", { package: pkg });
+  const layerNodes = async () => (await pubApi("GET", `/published-layers/${id.orgAccount}/nodes?limit=200`, undefined, null)).json.nodes as any[];
+  const pkgs: Record<string, PublishedPagePackage> = {};
+
+  it("joins a subclaim cited by ref to the node's own page once that page is published, and says so where it is not", async () => {
+    expect((await register(keys[0]!)).status).toBe(201);
+    pkgs.x1 = await page({ k: keys[0]!, ref: RX, wording: `The line was retooled (${tag})`, cites: RY, sequence: 1, previous: null });
+    const x = await send(pkgs.x1);
+    expect(x.status, JSON.stringify(x.json)).toBe(201);
+    id.xPage = x.json.published_page_id;
+    let nodes = await layerNodes();
+    expect(nodes.find((n) => n.ref === RX)).toMatchObject({ subclaims: [], unpublished_subclaims: 1 });
+    expect((await pubApi("GET", `/published-pages/${id.xPage}`, undefined, null)).json.cited_refs).toEqual({ [RY]: null });
+
+    pkgs.y1 = await page({ k: keys[0]!, ref: RY, wording: `The retooling was finished in May (${tag})`, sequence: 1, previous: null });
+    const y = await send(pkgs.y1);
+    expect(y.status, JSON.stringify(y.json)).toBe(201);
+    nodes = await layerNodes();
+    const yNode = nodes.find((n) => n.ref === RY);
+    expect(nodes.find((n) => n.ref === RX)).toMatchObject({ subclaims: [yNode.key], unpublished_subclaims: 0 });
+    const read = (await pubApi("GET", `/published-pages/${id.xPage}`, undefined, null)).json;
+    expect(read.cited_refs[RY]).toMatchObject({ published_page_id: y.json.published_page_id, node_id: null, text: `The retooling was finished in May (${tag})` });
+    // The roots of the layer leave out the node cited from another.
+    const layer = (await pubApi("GET", `/published-layers/${id.orgAccount}`, undefined, null)).json;
+    expect(layer.roots.some((r: any) => r.ref === RY)).toBe(false);
+  });
+
+  it("carries a chain on when its ref changes, as when a deployment moves to format /4", async () => {
+    pkgs.x2 = await page({ k: keys[0]!, ref: RX2, wording: `The line was retooled (${tag})`, cites: RY, sequence: 2, previous: pkgs.x1!.hash });
+    const x = await send(pkgs.x2);
+    expect(x.status, JSON.stringify(x.json)).toBe(201);
+    expect(x.json.published_page_id).toBe(id.xPage);
+    const [row] = await pubRows<{ node_ref: string; latest_sequence: number }>(`SELECT node_ref, latest_sequence FROM published_pages WHERE id = $1`, [id.xPage]);
+    expect(row).toEqual({ node_ref: RX2, latest_sequence: 2 });
+  });
+
+  it("continues a record under a new key the old one signed for, and starts another under one it did not", async () => {
+    const continued = await register(keys[1]!, keys[0]!);
+    expect(continued.status).toBe(201);
+    expect(continued.json.continues_key_id).toBe(keys[0]!.keyId);
+    pkgs.x3 = await page({ k: keys[1]!, ref: RX2, wording: `The line was retooled (${tag})`, cites: RY, sequence: 3, previous: pkgs.x2!.hash });
+    const x3 = await send(pkgs.x3);
+    expect(x3.status, JSON.stringify(x3.json)).toBe(201);
+    expect(x3.json.published_page_id).toBe(id.xPage);
+    expect((await pubRows<{ key_id: string }>(`SELECT key_id FROM published_pages WHERE id = $1`, [id.xPage]))[0]!.key_id).toBe(keys[1]!.keyId);
+    // Under the continuing key the subclaim still finds the node's page, signed with the key before.
+    expect((await layerNodes()).find((n) => n.ref === RX2)).toMatchObject({ unpublished_subclaims: 0 });
+
+    // A key registered with no statement from the old one starts a record of its own.
+    const fresh = await register(keys[2]!);
+    expect(fresh.status).toBe(201);
+    expect(fresh.json.continues_key_id).toBeNull();
+    expect(fresh.json.in_words).toContain("start a record of their own");
+    pkgs.x4 = await page({ k: keys[2]!, ref: RX2, wording: `The line was retooled (${tag})`, cites: RY, sequence: 4, previous: pkgs.x3!.hash });
+    const x4 = await send(pkgs.x4);
+    expect(x4.status, JSON.stringify(x4.json)).toBe(201);
+    expect(x4.json.published_page_id).not.toBe(id.xPage);
+    const nodes = await layerNodes();
+    const xs = nodes.filter((n) => n.ref === RX2);
+    expect(xs).toHaveLength(2);
+    // In the new record the node it cites has no page: the earlier record's page of it is not joined to this one.
+    expect(xs.find((n) => n.record === keys[2]!.keyId)).toMatchObject({ key: RX2, unpublished_subclaims: 1 });
+    expect(xs.find((n) => n.record === keys[0]!.keyId)).toMatchObject({ key: `${keys[0]!.keyId.slice(0, 16)}:${RX2}`, unpublished_subclaims: 0 });
+    const layer = (await pubApi("GET", `/published-layers/${id.orgAccount}`, undefined, null)).json;
+    expect(layer.records[0]).toMatchObject({ record: keys[2]!.keyId, nodes: 1 });
+    expect(layer.records.some((r: any) => r.record === keys[0]!.keyId && r.keys.includes(keys[1]!.keyId))).toBe(true);
   });
 });

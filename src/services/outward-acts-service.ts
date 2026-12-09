@@ -911,6 +911,8 @@ export async function registerPublisherOutside(input: { declaredInterest?: strin
       public_key: statement.public_key,
       hosting: statement.hosting,
       signature: statement.signature,
+      // Where the deployment still holds a key it signed with before: that key's statement that this one continues it.
+      ...(statement.continues ? { continues: statement.continues } : {}),
       ...(interest ? { declared_interest: interest } : {}),
     },
   });
@@ -919,6 +921,7 @@ export async function registerPublisherOutside(input: { declaredInterest?: strin
     publisher_id: answer.publisher_id ?? null,
     key_id: answer.key_id ?? null,
     hosting: answer.hosting ?? statement.hosting,
+    continues_key_id: answer.continues_key_id ?? null,
     in_words: answer.in_words ?? null,
   };
 }

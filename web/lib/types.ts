@@ -122,9 +122,11 @@ export interface TreeNode {
   node_kind?: NodeKind;
   // An artifact (constitution §II.6): which one, its fidelity, and a safety
   // case's verdict, which is not a status. Present only on an artifact.
-  artifact_subtype?: "list" | "safety_case" | null;
+  artifact_subtype?: ArtifactSubtype | null;
   fidelity?: ListFidelity | string | null;
   case_verdict?: CaseVerdict | null;
+  /** A model's headline, where its Steward gave one. */
+  model_headline?: ModelHeadline | null;
   estimate?: QuantityEstimate | null;
   unit?: QuantityUnit | null;
   standing?: QuestionStanding | null;
@@ -457,9 +459,11 @@ export interface DependentClaim {
   node_kind?: NodeKind;
   // An artifact (constitution §II.6): which one, its fidelity, and a safety
   // case's verdict, which is not a status. Present only on an artifact.
-  artifact_subtype?: "list" | "safety_case" | null;
+  artifact_subtype?: ArtifactSubtype | null;
   fidelity?: ListFidelity | string | null;
   case_verdict?: CaseVerdict | null;
+  /** A model's headline, where its Steward gave one. */
+  model_headline?: ModelHeadline | null;
   cut?: { direction: "above" | "below"; value: number } | null;
 }
 
@@ -747,6 +751,10 @@ export interface ClaimDetail {
    * An artifact carries this or `list`, never both.
    */
   safety_case?: SafetyCaseDetail | null;
+  /** A model's specification, description, components, relations and judgment (constitution §II.6, #488). */
+  model?: ModelDetail | null;
+  /** An artifact of another kind's specification, document and fidelity (constitution §II.6, #1324). */
+  artifact?: OtherArtifactDetail | null;
   /** Requests that bear on this node (Part VII, Requests). */
   requests?: RequestItem[];
   /** What has arrived for the node's Steward since its last pass and has not yet been weighed. */
@@ -772,6 +780,9 @@ export interface WaitingMessage {
 
 export type NodeKind = "claim" | "quantity" | "question" | "artifact";
 
+/** Which artifact a node of kind "artifact" is (constitution §II.6). "other" is an artifact of another kind. */
+export type ArtifactSubtype = "list" | "safety_case" | "model" | "other";
+
 // ---------------------------------------------------------------------------
 // Artifacts: lists (constitution §II.6)
 // ---------------------------------------------------------------------------
@@ -792,27 +803,30 @@ export interface ListSpec {
   exclusion?: string | null;
   /** The stated basis of the order. */
   ordering?: string | null;
-  entry_kinds?: string[];
+  /** What an entry is, in words. */
+  entry_description?: string | null;
+  /** The fields each entry carries, shown as columns. */
+  entry_fields?: string[];
 }
 
+/** An entry of a list: a node of the graph (its card in the list's `nodes`), or a thing named. */
 export interface ListEntry {
   id: string;
-  text: string;
-  kind: NodeKind;
+  node_id: string | null;
+  name: string | null;
+  /** Markdown with a saved page's embeds. */
+  body: string | null;
+  fields: Record<string, string | number | boolean | null>;
   /** Why it qualifies, against the criteria, in the Steward's words. */
   note: string;
-  status?: string | null;
-  credence?: number | null;
-  standing?: string | null;
-  estimate?: QuantityEstimate | null;
-  unit?: QuantityUnit | null;
-  /** Its verdict moved, or it joined, after the list was last judged. */
+  /** It, or a node it is or embeds, changed after the list was last judged, or it joined since. */
   changed_since?: boolean;
-  judgments_in_force?: number;
 }
 
 export interface ListLeftOut {
-  id: string;
+  /** The node left out; null where what was left out is named. */
+  id: string | null;
+  name?: string | null;
   text: string | null;
   kind: NodeKind | null;
   reason: string;
@@ -835,6 +849,8 @@ export interface ListDetail {
   fidelity: ListFidelity | null;
   assessment: ListAssessment | null;
   entries: ListEntry[];
+  /** Every node the list draws on, with the graph's judgment of each. */
+  nodes: PresentedNode[];
   left_out: ListLeftOut[];
   /** True when an entry moved, joined or left since the judgment; null when there is nothing to compare. */
   stale: boolean | null;
@@ -1204,8 +1220,9 @@ export interface QuestionDetail {
   incomplete?: string | null;
 }
 
-// A request's life (Part VII, Requests). "Addressed" means asked of a
-// particular party; "in progress" that someone has taken it up.
+// A request's life (Part VII, Requests): "in progress" means someone has
+// taken it up. Who it is asked of is not a state (RequestItem.address);
+// "addressed" comes only from a graph older than that, and reads as open.
 export type RequestState =
   | "open" | "addressed" | "in_progress" | "met" | "declined" | "withdrawn" | "moot";
 
@@ -1227,11 +1244,27 @@ export interface RequestWork {
 }
 
 /** Something someone could do that would improve what the graph knows (Part VII, Requests). */
+/** Who a request is asked of (src/services/request-addressee.ts). */
+export interface RequestAddress {
+  name: string;
+  kind: "account" | "organization" | "party" | "outside";
+  on_minerval: boolean;
+  account_id?: string;
+  /** orcid:, ror:, domain: or doi: */
+  identifier?: string;
+  /** Addressed by a domain that an organization here has since verified. */
+  linked_by_domain?: boolean;
+  /** Accounts that said they sent it to a party not on Minerval. */
+  sent: { by: string; account_id: string; channel: string; at: string }[];
+  in_words: string;
+}
+
 /** What each filter of the requests index would leave, under the others (GET /requests?facets=true). */
 export interface RequestFacets {
   states: { state: RequestState; count: number }[];
   tags: { slug: string; name: string; count: number }[];
-  asked: { anyone: number; named: number };
+  /** mine: asked of the reader or an organization they are a member of; null where nobody is signed in. */
+  asked: { anyone: number; named: number; mine?: number | null };
   waiting: number;
 }
 
@@ -1286,6 +1319,11 @@ export interface RequestItem {
     published_page_id: string | null;
     node_id: string | null;
   }[];
+  // Who it is asked of, where it is asked of one party and not by a
+  // published mandate: on Minerval or not, the identifier it was addressed
+  // by, and the accounts that said they sent it to a party that is not here.
+  // Absent on a request open to anyone, and from an older API.
+  address?: RequestAddress;
   // Where the request was addressed to a mandate another graph published
   // here: the mandate, its publisher, and where the request stands with it.
   addressed_to_mandate?: {
@@ -1325,8 +1363,10 @@ export interface SearchResultItem {
   // quantity's estimate and unit. Present only on that kind.
   // An artifact's fidelity (constitution §II.6): a list's to its criteria, a safety case's to what it draws on.
   fidelity?: ListFidelity | null;
-  // Which artifact the row is: a list or a safety case. Present only on an artifact.
-  artifact_subtype?: "list" | "safety_case" | null;
+  // Which artifact the row is. Present only on an artifact.
+  artifact_subtype?: ArtifactSubtype | null;
+  // A model's headline, where its Steward gave one.
+  model_headline?: ModelHeadline | null;
   // A safety case: whether the case establishes its conclusion to its standard. Not the conclusion's status.
   case_verdict?: "established" | "not_established" | null;
   standing?: QuestionStanding | null;
@@ -2455,4 +2495,111 @@ export interface ContributionStatedView {
 export interface AssessmentUnderWay {
   state: "running" | "queued";
   since: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Artifacts that keep a document: models (#488) and artifacts of other
+// kinds (#1324). These mirror src/services/model-service.ts and
+// src/services/artifact-document-service.ts.
+// ---------------------------------------------------------------------------
+
+/** The document a model's or another artifact's Steward writes in its passes: markdown with the embeds a saved page uses. */
+export interface ArtifactDocument {
+  body: string;
+  revision: number;
+  updated_at: string;
+  history: Array<{ revision: number; at: string }>;
+}
+
+/** A node an artifact presents, with the graph's own judgment of it. */
+export interface PresentedNode {
+  id: string;
+  text: string;
+  kind: "claim" | "quantity" | "question";
+  status: string | null;
+  credence: number | null;
+  standing: QuestionStanding | null;
+  estimate: QuantityEstimate | null;
+  unit: QuantityUnit | null;
+  changed_since: boolean;
+  judgments_in_force?: number;
+}
+
+export interface ArtifactAssessment {
+  id: string;
+  fidelity: ListFidelity;
+  summary: string | null;
+  reasoning_trace: string;
+  gaps: string | null;
+  confidence: number | null;
+  model: string | null;
+  run_id: string | null;
+  assessed_at: string;
+}
+
+export type ModelOrientation = "descriptive" | "prescriptive";
+export type ModelCoherence = "coherent" | "strained" | "incoherent";
+export type ModelAdequacy = "reliable" | "useful_approximation" | "contested" | "poor" | "untested";
+export type ModelHeadline = ModelAdequacy | "superseded";
+export type ModelRelationWord = "rival" | "refines" | "special_case_of" | "variant_of" | "refined_by" | "has_special_case" | "has_variant";
+
+export interface ModelSpec {
+  subtype: "model";
+  statement: string;
+  phenomenon: string | null;
+  orientation: ModelOrientation | null;
+  held_by: string | null;
+  not_covered: string | null;
+}
+
+export interface ModelRelation {
+  id: string;
+  /** Read from this model's side. */
+  relation: ModelRelationWord;
+  other: { id: string; title: string; headline: ModelHeadline | null; fidelity: ListFidelity | null; page_url: string };
+  note: string;
+}
+
+export interface ModelRegime {
+  regime: string;
+  adequacy: ModelAdequacy;
+  basis: string;
+}
+
+export interface ModelAssessment extends ArtifactAssessment {
+  coherence: ModelCoherence | null;
+  coherence_basis: string | null;
+  regimes: ModelRegime[];
+  comparison: string | null;
+  headline: ModelHeadline | null;
+}
+
+export interface ModelDetail {
+  spec: ModelSpec | null;
+  document: ArtifactDocument | null;
+  relations: ModelRelation[];
+  /** The nodes the description presents. */
+  nodes: PresentedNode[];
+  fidelity: ListFidelity | null;
+  coherence: ModelCoherence | null;
+  headline: ModelHeadline | null;
+  assessment: ModelAssessment | null;
+  stale: boolean | null;
+  changed_nodes: number;
+}
+
+export interface OtherArtifactSpec {
+  subtype: "other";
+  statement: string;
+  not_covered: string | null;
+}
+
+export interface OtherArtifactDetail {
+  spec: OtherArtifactSpec | null;
+  document: ArtifactDocument | null;
+  nodes: PresentedNode[];
+  fidelity: ListFidelity | null;
+  assessment: ArtifactAssessment | null;
+  stale: boolean | null;
+  changed_nodes: number;
 }

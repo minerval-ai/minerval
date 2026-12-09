@@ -61,8 +61,11 @@ import {
   quantityReadings,
   questionAssessments,
   artifactAssessments,
+  artifactDocuments,
   artifactSpecs,
   caseElements,
+  listEntries,
+  modelRelations,
   sourceInterests,
   sourceSegments,
   sources,
@@ -203,6 +206,12 @@ const ENTRIES: readonly TableEntry[] = [
   { table: argumentSubclaims, removeBeforeWrite: true },
   // A safety case's structure (#1211): after the arguments its steps may name.
   { table: caseElements },
+  // A list's entries (#1359), a model's relations to other models (#488),
+  // and the document a model's or an artifact of no kind's Steward writes
+  // (#1324): each belongs to the specification it follows.
+  { table: listEntries },
+  { table: modelRelations },
+  { table: artifactDocuments },
   {
     table: claimInstances,
     keepWhenReferenced: `detached_at = COALESCE(detached_at, now()), detached_reason = COALESCE(detached_reason, 'Withdrawn by the public graph.')`,

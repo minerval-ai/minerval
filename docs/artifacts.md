@@ -1,12 +1,15 @@
 # Artifacts: how one enters the graph
 
 An artifact (constitution §II.6) is a node for knowledge not best held as a
-single claim, quantity or question: a list made from nodes the graph holds,
-or a safety case arguing one conclusion about one system in one deployment.
-Each has its own Steward, and is judged for how far it can be relied on.
-What a safety case holds is in [safety-cases.md](safety-cases.md). This
-document is about how an artifact comes to exist, and who pays for keeping
-it.
+single claim, quantity or question. Three kinds recur and have a suggested
+structure: a list of entries that meet stated criteria; a safety case arguing one
+conclusion about one system in one deployment; and a model, an explicit
+account of how something works. An artifact of another kind (subtype
+`other`) is a document its Steward keeps. Each has its own Steward, and is
+judged for how far it can be relied on. What a safety case holds is in
+[safety-cases.md](safety-cases.md), and what a model holds in
+[models.md](models.md). This document is about how an artifact comes to
+exist, what an artifact of no kind holds, and who pays for keeping it.
 
 ## It enters as every node does
 
@@ -31,8 +34,38 @@ against it: the Matcher's search for a text node excludes artifacts
 of the proposal's kind. And the identity of an artifact is a judgment about
 its specification, never a similarity threshold.
 
-The graph's own agents do not create artifacts today. A Steward's or the
-Curator's minting is for claims, quantities and questions.
+### Proposed by the graph's own agents
+
+Every Steward and the Curator can propose an artifact with
+`propose_artifact` (`src/llm/tools/artifact-proposal-tools.ts`) when the
+graph needs one that no node it holds can be: a list a question's answer
+rests on, a model several claims are parts of. It proposes one as it
+mints any node, by asking the Matcher first (constitution, "Working
+Together"): a match names the artifact the graph holds and nothing is
+made; otherwise the artifact is minted with the specification and any
+parts given, and handed to a Steward of its own. It does not pass the
+Contribution Reviewer, which is the gate for what comes from outside the
+graph's agents. Its first pass is commissioned like any node's.
+
+### Material for the Steward, and a page proposed as an artifact
+
+Before its first pass an artifact's page holds only its specification: as
+the Contribution Reviewer admitted it, or as an agent of the graph proposed
+it. Everything else it says, a model's description or an
+artifact of no kind's document, is written by its Steward when it assesses
+it.
+
+A proposal of a model or an artifact of no kind may carry material for the
+Steward: the proposer's own account (`material`, at most 60,000
+characters), or the text of a page they saved (`page_id`; on the page,
+`/ask/pages/:id`, "Propose as an artifact"). The Contribution Reviewer
+reads it with the proposal, and it is part of the proposal's record. Once
+the artifact exists the material waits in its inbox as a message
+(`sendProposalMaterial` in `src/services/artifact-mint.ts`), read on its
+next pass as a source; it is never written to the artifact's document or
+shown on its page. A saved page stays the person's and private; what goes
+with the proposal is a copy of its text as it was then. An agent of the
+graph proposing an artifact may send material the same way.
 
 ## The specification and its parts
 
@@ -40,7 +73,8 @@ Every artifact's specification is held in words
 (`artifact_specs.statement`): what it is for and what it covers; for a list,
 for example, "Every randomized trial of rent control that reports effects on
 housing supply". The parts of a kind's suggested structure (a
-list's purpose, criteria, exclusions, ordering and entry kinds; a case's
+list's purpose, criteria, exclusions, ordering, what an entry is and the
+fields entries carry; a case's
 system, deployment, standard and whose it is, the claim it argues for, the
 framework, what it leaves out) are optional on a proposal. The proposer may
 give them; otherwise the artifact's Steward writes them out from the words
@@ -88,16 +122,46 @@ a Steward's pass on a node like any other, on the same ledger
   propagation, and the pass that follows is commissioned by whoever
   commissions passes: an order, a mandate's plan or lookout, or the General
   mandate's officers where a published verdict rests on what changed.
-## Not built
 
-These are designed in #1324.
+## A list's entries
 
-- **An artifact of no recurring kind.** §II.6 allows one, but every artifact
-  the code holds is a list or a safety case: each kind has the content its
-  Steward keeps and the tools to keep it, and an artifact of no kind needs
-  both before one can be proposed.
-- **An artifact proposed by a Steward or a Curator.** Neither has a tool
-  that proposes one. A mandate's Grantmaker does: it proposes an artifact
-  as a contribution, reviewed like any other.
-- **A page made into an artifact.** A page a person keeps (`save_page`) is
-  their own and is not a node; nothing turns one into a proposal.
+A list's entries are rows of `list_entries` (#1359), written by its Steward
+with `write_list_entry` and `remove_list_entry`
+(`src/services/artifact-service.ts`). An entry is a node of the graph
+(`node_id`), shown with the node's own judgment, or a thing the graph holds
+no node for, named (`name`). Either may have a body, markdown with a saved
+page's embeds, and values for the fields the specification names
+(`artifact_specs.entry_fields`), which the list's page shows as columns;
+`entry_description` says in words what an entry is. Every entry has a note,
+why it meets the criteria. What in an entry is contested or relied on
+elsewhere is a node, embedded or linked (§II.6).
+
+Each node an entry is or embeds is a `draws_on` edge from the list, kept
+beside the entries, so a change in one reaches the Steward and
+`judgment_inputs` records what the judgment was made against. The judgment's
+`entry_order` names entry ids; `left_out` names a node or a thing, each with
+a reason. A list is stale when a node it presents has moved, or an entry
+was added, changed or taken off, since it was judged. Migration 0227 made
+each list's former `draws_on` edges into entries with the edges' ids.
+
+## An artifact of another kind
+
+An artifact of subtype `other` is its specification's words (with what it
+does not cover, where it says) and a document: markdown with a page's
+embeds, kept in `artifact_documents` by its Steward
+(`src/services/artifact-document-service.ts`). Whoever reads it sees each
+embedded node as the graph holds it then. Every embedded node is a
+`draws_on` edge, so a change in one reaches the Steward. Its Steward is the
+Artifact Steward in the role for artifacts of no kind, with
+`restate_artifact_spec`, `write_artifact_document` and
+`update_artifact_assessment`; its judgment is the fidelity every artifact
+has, whether the document is a faithful account of what its specification
+says it covers. A model keeps its description in the same table
+([models.md](models.md)).
+
+## Read with SQL
+
+`query_sql` reads `artifacts` (each artifact's specification),
+`artifact_assessments` (the judgments in force), `list_entries`,
+`case_elements`, `model_relations` and
+`artifact_documents` (skills/sql/SKILL.md).

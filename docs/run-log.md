@@ -314,5 +314,6 @@ a vector comes back, with no prompt, reasoning or output to log.
 A model call that another program makes, the eval sessions' Claude Code and
 the copy of Minerval each one runs, is no exception: it reaches the
 provider through the eval session worker's gateway, which relays it with
-`relayMessages` inside the session's own run, so it is metered and logged
-there like any other call (docs/eval-sessions.md, "The gateway").
+`relayMessages`, or `relayOpenAiDialect` for the copy's other providers,
+inside the session's own run, so it is metered and logged there like any
+other call (docs/eval-sessions.md, "The gateway").

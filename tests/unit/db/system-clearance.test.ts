@@ -100,6 +100,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "A connect request, the deployment an admin approved with its grants and the organization's log entry for it, the nonces of signed writes, and the record of those writes: all for a key whose signature was checked or an admin of the organization. Nothing that carries a label.",
     ],
   ],
+  "src/services/email-service.ts": [
+    [
+      "An account's verified email address is read to send it the correspondents it follows by email.",
+      "Nothing: it reads sign_in_identities, which carries no label, for one account's own verified addresses. The subscription it starts is written afterwards, at the correspondent's label, outside this clearance.",
+    ],
+  ],
   "src/services/event-webhook-service.ts": [
     [
       "A webhook subscription is the account's own record, kept on the owner's connection as an API key is; making one reads the account's standing and its other subscriptions, none of which carries a label.",
@@ -128,6 +134,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
     [
       "The deployment's connection key is the owner's alone; it is written when an administrator connects and read to sign requests to the public graph.",
       "The one row of public_graph_connection: the key made here and what minerval.ai said of it. Nothing that carries a label.",
+    ],
+  ],
+  "src/services/outside-ref.ts": [
+    [
+      "The secret a node's ref outside is made from is the owner's alone; it is made once, the first time a page is recorded for outside or a node is named there, and read to make refs.",
+      "The one row of outside_ref_salt. Nothing that carries a label.",
     ],
   ],
   "src/services/publish-signing-key.ts": [

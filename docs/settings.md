@@ -23,7 +23,7 @@ of three kinds.
 | Kind | Settings | Why |
 | --- | --- | --- |
 | **Needed before the database answers** | `[database]` and `DATABASE_URL`; `hosting.environment`, `hosting.host`, `hosting.port`; `READS`; `FIRST_ADMINISTRATOR`; `SIGN_IN_VALID_HOURS`, which the web app reads too | The settings table is in the database. |
-| **The trust root** | `API_KEYS`, `SANDBOX_TOKEN`, `LEAN_CHECKER_TOKEN`, `CREDENTIAL_ENCRYPTION_KEY` and its previous keys, `MINERVAL_OPERATOR_KEY`, the database's passwords, `CLEARED_ROLE_PASSWORD`, and the deployment's own signing keys (`PUBLISH_SIGNING_KEY`, `MIRROR_SIGNING_KEY`, `OIDC_SIGNING_KEY`, `MINERVAL_HOSTING_TOKEN`) | Whoever could change these from the app would hold the machine: an administrator could seal keys under a key of their choosing, or give themselves the operator key, which is the way back when every administrator is gone ([accounts.md](accounts.md), "The first administrator"). The split between who runs the machine and who runs the graph rests on these. So no one sets or replaces one of these from the app. The deployment does make two keys for itself, which nobody chooses and no route returns: the key of its connection to minerval.ai ([organizations.md](organizations.md)), and, where the machine sets no `PUBLISH_SIGNING_KEY`, the key it signs what it publishes with ([published-pages.md](published-pages.md), "The key"). |
+| **The trust root** | `API_KEYS`, `SANDBOX_TOKEN`, `LEAN_CHECKER_TOKEN`, `CREDENTIAL_ENCRYPTION_KEY` and its previous keys, `MINERVAL_OPERATOR_KEY`, the database's passwords, `CLEARED_ROLE_PASSWORD`, and the deployment's own signing keys (`PUBLISH_SIGNING_KEY` and the one before it, `MIRROR_SIGNING_KEY`, `OIDC_SIGNING_KEY`, `MINERVAL_HOSTING_TOKEN`) | Whoever could change these from the app would hold the machine: an administrator could seal keys under a key of their choosing, or give themselves the operator key, which is the way back when every administrator is gone ([accounts.md](accounts.md), "The first administrator"). The split between who runs the machine and who runs the graph rests on these. So no one sets or replaces one of these from the app. The deployment does make two keys for itself, which nobody chooses and no route returns: the key of its connection to minerval.ai ([organizations.md](organizations.md)), and, where the machine sets no `PUBLISH_SIGNING_KEY`, the key it signs what it publishes with ([published-pages.md](published-pages.md), "The key"). |
 | **Facts about the machine** | `sandbox.url`, `file_sets.store_dir`, `file_sets.directory_root`, the queues (`SQS_*`, `AWS_REGION`), the SQL replica's address and roles, `LEAN_CHECKER_URL`, the directories reports and feeds are read from and written to (`usage_report.dir`, `mirror.feed_dir`), which process cuts the mirror feed, and what an image was built from | They say where things are on this machine and its network, not what the deployment should do. |
 
 The web app's own settings (`AUTH_SECRET`, the sign-in client's
@@ -304,6 +304,7 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `model_providers.openrouter_provider_sort` | `OPENROUTER_PROVIDER_SORT` | administrators | live | none | How OpenRouter picks among a model's hosts: by price, throughput or latency. |
+| `model_providers.openrouter_base_url` | `OPENROUTER_BASE_URL` | administrators | live | `https://openrouter.ai/api/v1` | OpenRouter's API address. |
 | `model_providers.anthropic_api_key` | `ANTHROPIC_API_KEY` | administrators (sealed) | live |  | Anthropic's key. |
 | `model_providers.openai_api_key` | `OPENAI_API_KEY` | administrators (sealed) | live |  | OpenAI's key, for its models and for embeddings. |
 | `model_providers.openrouter_api_key` | `OPENROUTER_API_KEY` | administrators (sealed) | live |  | OpenRouter's key. |
@@ -458,6 +459,7 @@ still fix it. A machine setting always applies at a restart.
 |---|---|---|---|---|---|
 | `publishing.hosting` | `DEPLOYMENT_HOSTING` | administrators | live | empty | Where this deployment runs, stated on every page it releases outside. |
 | `publishing.signing_key` | `PUBLISH_SIGNING_KEY` | the machine | restart |  | The key pages released outside are signed with. Unset, the deployment makes its own when an administrator registers it as a publisher. |
+| `publishing.previous_signing_key` | `PUBLISH_SIGNING_KEY_PREVIOUS` | the machine | restart |  | The key the machine set before PUBLISH_SIGNING_KEY, kept so the new key's registration can say it continues the old one's record. |
 
 #### `public_graph`
 
@@ -503,6 +505,15 @@ still fix it. A machine setting always applies at a restart.
 |---|---|---|---|---|---|
 | `connections.credential_key` | `CREDENTIAL_ENCRYPTION_KEY` | the machine | restart |  | The key credentials and keys given in the app are sealed with. |
 | `connections.previous_credential_keys` | `CREDENTIAL_ENCRYPTION_PREVIOUS_KEYS` | the machine | restart |  | The keys that sealed credentials before the current one. |
+
+#### `email`
+
+| Setting | Environment variable | Changed by | Applies | Default | What it decides |
+|---|---|---|---|---|---|
+| `email.enabled` | `EMAIL_ENABLED` | administrators | live | `false` | Whether readers may subscribe to correspondents by email, and mail is sent. |
+| `email.from` | `EMAIL_FROM` | the machine | restart | empty | The address mail is sent from, an identity verified in SES. |
+| `email.ses_region` | `EMAIL_SES_REGION` | the machine | restart | empty | The AWS region mail is sent through; empty, AWS_REGION. |
+| `email.sns_topic_arn` | `EMAIL_SNS_TOPIC_ARN` | the machine | restart | empty | The SNS topic SES reports bounces and complaints to. |
 
 #### `releases`
 

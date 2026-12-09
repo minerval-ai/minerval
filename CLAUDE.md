@@ -2,6 +2,8 @@
 
 The constitution (`admin_constitution.md`) is the best source for understanding how Minerval works and what it is about. It is often appropriate to read it, preferably in whole, before design work, and especially before writing a prompt.
 
+Constitutional avoidance. Every agent reads the constitution before its role prompt. Before writing or changing a prompt, a tool description or a constitution passage, read the whole constitution, not the section that seems relevant. In the prompt, don't restate or reinterpret what the constitution says: cite the section, and write only what the role needs beyond it (its job, its tools, how its work is recorded). A paraphrase drifts from the text and the agent then reads two rules. Most of all, don't put a reading into the prompt the constitution does not give; a narrower or looser version of a principle, stated with confidence, is worse than none.
+
 Jackson often takes a few days to get to a PR review, so after opening a PR a check-in or two is plenty. Hourly re-checks over several days are not needed.
 
 Comments and docs in the code describe what was built; they're good evidence of how it works and weaker evidence of what was intended. Most design choices are deliberate, but when something looks wrong from a user's point of view (an admin setting up a deployment, a member using a page), say so plainly and ask, rather than explaining it away.

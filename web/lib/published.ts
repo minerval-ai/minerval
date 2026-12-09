@@ -67,6 +67,14 @@ export interface CitedNode {
   page_url: string;
 }
 
+/** A node of the publisher's own graph a page cites by its ref (#1334), with its page here where one is published. */
+export interface CitedRef {
+  published_page_id: string;
+  node_id: string | null;
+  text: string | null;
+  status: string | null;
+}
+
 export interface PublishedPageView extends Omit<PublishedPageSummary, "publisher" | "said_back"> {
   package: number;
   received_at: string;
@@ -83,6 +91,8 @@ export interface PublishedPageView extends Omit<PublishedPageSummary, "publisher
   page: PublishedPageShape | null;
   /** The nodes the page cites that this graph holds, by id, in this graph's words (#1157). Absent from an older API. */
   cited?: Record<string, CitedNode>;
+  /** The nodes of the publisher's graph it cites by ref, each its page here or null where none is published (#1334). Absent from an older API. */
+  cited_refs?: Record<string, CitedRef | null>;
   source_id: string | null;
   audit: string | null;
   fingerprint: string | null;

@@ -121,6 +121,7 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   ask_public_mandate_for_assessment: "send_outside",
   take_up_request: "submit",
   decline_taken_up_request: "submit",
+  say_request_sent: "submit",
   ask_mandate_for_assessment: "fund",
   state_view: "submit",
   submit_appeal: "submit",
@@ -290,7 +291,7 @@ export function alwaysAsks(tool: string, input: Record<string, unknown>): boolea
 /** What each held tool does, as its card says it to the user. */
 export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   propose_claim: "Propose a node to the graph",
-  propose_artifact: "Propose an artifact to the graph, a list or a safety case, by what it is for and what it covers",
+  propose_artifact: "Propose an artifact to the graph (a list, a safety case, a model, or one of another kind) by what it is for and what it covers, optionally with material for its Steward, its own account or a saved page",
   submit_source: "Submit a source for the graph to read",
   submit_contribution: "Submit a contribution",
   submit_published_page: "Submit a page your deployment publishes, as a source on its node",
@@ -314,6 +315,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   ask_public_mandate_for_assessment: "Ask one of the organization's public mandates for a fresh public assessment of this node",
   take_up_request: "Say on a request's record, under your name, that you are taking it up",
   decline_taken_up_request: "Say on a request's record that you will not do the work you took up",
+  say_request_sent: "Say on a request's record that you sent it to the party it is asked of, who is not on Minerval",
   ask_mandate_for_assessment: "Ask a mandate you fund to pay for a fresh assessment of a node",
   state_view: "State your view on a node, under your name",
   submit_appeal: "Appeal a decision",
@@ -383,6 +385,10 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
   unfollow_correspondent: "As follow_correspondent: private, free, and following again undoes it.",
   save_correspondent_update: "Private to the user and free: a bookmark on an output, undone by unsave_correspondent_update.",
   unsave_correspondent_update: "As save_correspondent_update: private, free, and saving again undoes it.",
+  follow_correspondent_by_email:
+    "Free and reversible: with no address it uses the user's own verified address and they can stop it from any email or with stop_email_follow; any other address only gets a confirmation link, and nothing more unless its owner follows it.",
+  set_email_follow_cadence: "The user's own email follow, changed between each output and the weekly email; free, and changing it back undoes it.",
+  stop_email_follow: "Ends one of the user's own email follows; free, and following again restores it.",
   reset_following_feed_address:
     "Private to the user and free: a new address for their own feed of what they follow. It sends nothing anywhere; the old address stops working and the new one is shown to the user.",
   match_claim: "A private analysis, metered and charged as its description states; it writes nothing to the graph.",

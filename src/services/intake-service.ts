@@ -43,13 +43,15 @@ import { loadConfig } from "../config.js";
 import { createOrder } from "./order-service.js";
 import { rawQuery } from "../db/client.js";
 import {
+  ARTIFACT_NOUNS,
   proposedArtifactSchema,
   type NodeKind,
   type ProposedArtifact,
   type TextNodeKind,
 } from "../schemas/kinds.js";
 import { artifactIdentityText, listSpecLines } from "./artifact-service.js";
-import { mintArtifact } from "./artifact-mint.js";
+import { mintArtifact, sendProposalMaterial } from "./artifact-mint.js";
+import { modelSpecLines } from "./model-service.js";
 import { caseSpecLines, conclusionOf } from "./safety-case-service.js";
 import { namedPerson } from "./named-person.js";
 
@@ -153,8 +155,9 @@ export async function createClaimProposal(input: {
  * enqueue it for review. Writes nothing to the claims table: an artifact is
  * a node like any other, and enters only once the Contribution Reviewer has
  * admitted it and the Matcher has found the graph does not already hold it.
- * The specification's words ride in proposed_canonical_form; its subtype
- * and any parts of its structure the proposer gave, in proposed_artifact.
+ * The specification's words ride in proposed_canonical_form; its subtype,
+ * any parts of its structure the proposer gave, and for a model or an
+ * artifact of no kind any material for its Steward, in proposed_artifact.
  */
 export async function createArtifactProposal(input: {
   specification: string;
@@ -472,8 +475,7 @@ async function materializeProposedArtifact(contribution: {
     proposed.subtype === "safety_case" && proposed.parts?.conclusion_claim_id
       ? await conclusionOf(proposed.parts.conclusion_claim_id)
       : null;
-  const parts =
-    proposed.subtype === "list" ? listSpecLines(proposed.parts) : caseSpecLines(proposed.parts, conclusion?.text ?? null);
+  const parts = artifactPartLines(proposed, conclusion?.text ?? null);
 
   const match = await matchClaim({
     extractedText: statement,
@@ -497,9 +499,17 @@ async function materializeProposedArtifact(contribution: {
       claimId: match.matched_claim_id,
       trigger: "contribution_accepted",
       context:
-        `An accepted propose_artifact contribution matched this ${proposed.subtype.replace(/_/g, " ")}. ` +
+        `An accepted propose_artifact contribution matched this ${ARTIFACT_NOUNS[proposed.subtype]}. ` +
         `Proposed specification: "${statement}"` +
         (parts.length > 0 ? `\n${parts.join("\n")}` : ""),
+    });
+    await sendProposalMaterial({
+      artifactId: match.matched_claim_id,
+      proposed,
+      specification: statement,
+      trigger: "contribution_accepted",
+      sender: { kind: "contribution_reviewer", ref: contribution.id },
+      minted: false,
     });
     if (assessesOnAccept(contribution)) await createProposalFundedOrder(contribution, match.matched_claim_id);
     return { action: "matched_existing_artifact", claimId: match.matched_claim_id };
@@ -523,6 +533,16 @@ async function materializeProposedArtifact(contribution: {
     pipelineEpoch,
   });
   await db.update(contributions).set({ claimId: id }).where(eq(contributions.id, contribution.id));
+  // What the proposer gave beside the specification waits in the new
+  // artifact's inbox for its first pass, as a source (artifact-mint.ts).
+  await sendProposalMaterial({
+    artifactId: id,
+    proposed,
+    specification: statement,
+    trigger: "contribution_accepted",
+    sender: { kind: "contribution_reviewer", ref: contribution.id },
+    minted: true,
+  });
 
   // A near-miss the Matcher could not rule out goes to the Curator (#738).
   // Lazy: the worker module reaches the queue, which reaches this one.
@@ -539,6 +559,24 @@ async function materializeProposedArtifact(contribution: {
     await enqueueClaimPipeline({ claimId: id, jobId });
   }
   return { action: "created_artifact", claimId: id, canonicalText: title, ...(jobId ? { jobId } : {}) };
+}
+
+/**
+ * The parts of a proposed artifact's structure, as lines the Matcher reads
+ * beside its words and its embedding is made from. A proposer's material is
+ * not a part: identity is the specification (§II.6).
+ */
+export function artifactPartLines(proposed: ProposedArtifact, conclusionText: string | null): string[] {
+  switch (proposed.subtype) {
+    case "list":
+      return listSpecLines(proposed.parts);
+    case "safety_case":
+      return caseSpecLines(proposed.parts, conclusionText);
+    case "model":
+      return modelSpecLines(proposed.parts);
+    case "other":
+      return proposed.parts?.not_covered ? [`Does not cover: ${proposed.parts.not_covered}`] : [];
+  }
 }
 
 /** A title is one line: the first of the words given, cut at a sentence's length. */

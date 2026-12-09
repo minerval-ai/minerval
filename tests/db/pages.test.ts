@@ -10,7 +10,6 @@ import {
   getPage,
   listPages,
   pageEmbeds,
-  PAGE_MAX_NODES,
   getSharedPage,
   savePage,
   serializePage,
@@ -114,20 +113,14 @@ describe("pages", () => {
     expect(Object.keys(page.nodes).sort()).toEqual([parent, child].sort());
   });
 
-  it("refuses an empty page and one that names too many nodes, saying the limit", async () => {
+  it("refuses an empty page, and saves one that names many nodes", async () => {
     const userId = await seedUser("page-limits");
     const empty = await savePage({ userId, title: " ", body: "text" });
     expect(empty.ok).toBe(false);
-    const ids = Array.from(
-      { length: PAGE_MAX_NODES + 1 },
-      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`
-    );
+    const ids = await Promise.all(Array.from({ length: 120 }, (_, i) => seedClaim(`page node ${i}`)));
     const many = await savePage({ userId, title: "Many", body: `{{nodes ${ids.join(" ")}}}` });
-    expect(many.ok).toBe(false);
-    if (!many.ok) {
-      expect(many.code).toBe("TOO_MANY_NODES");
-      expect(many.message).toContain(String(PAGE_MAX_NODES));
-    }
+    if (!many.ok) throw new Error(many.message);
+    expect(Object.keys((await serializePage(many.page)).nodes)).toHaveLength(120);
   });
 
   it("is another user's 404", async () => {

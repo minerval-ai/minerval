@@ -79,6 +79,7 @@ on the machine. The secrets are:
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Payments. |
 | `GITHUB_APP_PRIVATE_KEY`, `GITHUB_TOKEN` | The credential for filing reports as GitHub issues. |
 | `PUBLISH_SIGNING_KEY` | Optional. The Ed25519 private key, in PEM form, that signs packages of pages released outside; unset, the deployment makes its own when an administrator registers it as a publisher ([published-pages.md](published-pages.md), "The key"). |
+| `PUBLISH_SIGNING_KEY_PREVIOUS` | Optional. The key `PUBLISH_SIGNING_KEY` replaced, where the machine set that one too and still holds it. The new key's registration then carries the old key's statement that the new one continues it, so pages signed after the change carry on the record of those signed before ([published-pages.md](published-pages.md), "A new key"). The key the deployment made for itself needs no setting: it is read where it is. |
 | `OIDC_SIGNING_KEY` | Only on the public graph: the RSA private key, PEM, that minerval.ai signs its ID tokens with as an OpenID Connect provider for organizations ([organizations.md](organizations.md), "Signing in"). Its public half is served at `/oidc/jwks`. Unset in production, the provider says it is not set up. |
 | `MINERVAL_HOSTING_TOKEN` | Only on a deployment Minerval runs: the token its provisioning gave it. Sent when it connects to minerval.ai, which accepts "Minerval's machines" as where it runs only with a live token, and fixes that answer in the Connect drawer ([organizations.md](organizations.md), "Hosted by Minerval"). |
 | `SANDBOX_TOKEN` | The secret the API and the sandbox service share ([file-sets.md](file-sets.md)). |
@@ -166,6 +167,7 @@ endpoint, or a rate negotiated with the cloud, is stated in
 | Name | What it sets | Environment variable |
 |---|---|---|
 | `openrouter_provider_sort` | How OpenRouter picks among a model's hosts: `"price"`, `"throughput"` or `"latency"`. Left out, OpenRouter decides. | `OPENROUTER_PROVIDER_SORT` |
+| `openrouter_base_url` | OpenRouter's API address. Left out, `https://openrouter.ai/api/v1`. An eval session's copy of Minerval sets it to the session's gateway (eval-sessions.md, "The gateway"). | `OPENROUTER_BASE_URL` |
 | `allowed` | The model providers this deployment may call at all: a list of their names (`"anthropic"`, `"openai"`, `"openrouter"`, `"bedrock"`, `"vertex"`, `"endpoint:<name>"`). Left out, every one may be. Set, a call to any other is refused before anything is sent, at every label, and a role whose model is on another stops the server at start, naming the role. It is how a deployment that runs every agent on a cloud account it controls says so once, rather than with a `[provider_labels]` line for each provider it does not use. It covers model calls only: the outside services (embeddings, web search, and the rest) are switched and cleared on their own. | `MODEL_PROVIDERS_ALLOWED` (comma-separated) |
 | `bedrock_region` | The AWS region calls to Claude on Amazon Bedrock go to. Left out, `AWS_REGION`. A role on a `bedrock:` model with neither set fails the preflight's `models` check. | `BEDROCK_REGION` |
 | `vertex_region` | The Google Cloud region calls to Claude on Vertex AI go to, `"global"` for the global endpoint. Left out, `CLOUD_ML_REGION`. A role on a `vertex:` model with neither set fails the preflight's `models` check. | `VERTEX_REGION` |
@@ -406,6 +408,17 @@ The signing key is a secret (above).
 |---|---|---|
 | `url` | The address of the sandbox service agents run commands over file sets in. Left out, sets can be added and not explored. | `SANDBOX_URL` |
 | `hour_cost_micro_usd` | What an hour of sandbox time is charged to a run, in millionths of a dollar. `0` charges nothing, and each run is told so. | `SANDBOX_HOUR_COST_MICRO_USD` |
+
+#### `[email]`
+
+Email to correspondents' readers ([allocation.md](allocation.md), "Email"). Nothing is sent until `enabled` is true and `from` is set.
+
+| Name | What it sets | Environment variable |
+|---|---|---|
+| `enabled` | Whether readers may follow a correspondent by email, and mail is sent. `false`, the starting value. The administrators may change it in the app. | `EMAIL_ENABLED` |
+| `from` | The address mail is sent from. It must be an identity verified in SES, with SPF, DKIM and DMARC set for its domain. | `EMAIL_FROM` |
+| `ses_region` | The AWS region mail is sent through. Left out, `AWS_REGION`. | `EMAIL_SES_REGION` |
+| `sns_topic_arn` | The SNS topic SES reports bounces and complaints to. Subscribe `https://<api>/email/sns` to it; a message from any other topic, or one whose signature does not check out, is refused. | `EMAIL_SNS_TOPIC_ARN` |
 
 #### `[releases]`
 

@@ -537,11 +537,11 @@ export const REQUESTS: RequestItem[] = [
     why: "A virus from an early outbreak matching the pandemic strain would favor the place it came from; finding a different virus in each early outbreak would count against all three single-origin answers and toward a gradual emergence.",
     satisfied_by: "Published sequences, with the provenance of each sample: place, date, and clinical context.",
     who_could: "Pathology archives holding autopsy material from the period, and laboratories able to sequence degraded RNA.",
-    addressed_to: "Pathology archives holding 1917–1918 autopsy material",
+    addressed_to: null,
     bears_on: [ORIGIN_REF, { id: "flu-earliest-outbreaks", text: "Which respiratory outbreaks before March 1918 were caused by the pandemic virus?", kind: "question" }],
     filed_by: { kind: "admin", label: "Question Steward" },
     keeper: { kind: "curator", label: "the Curator" },
-    state: "addressed",
+    state: "open",
     filed_at: "2026-10-21T11:30:00Z",
   },
   {
@@ -622,11 +622,20 @@ REQUESTS.push({
   why: "India's toll is the largest single input to the global estimate, and the provinces outside British administration are estimated by assuming British India's rates. Registers near those rates would narrow the estimate; registers well above or below them would move its centre by several million.",
   satisfied_by: "District-level monthly series for states holding at least a third of the population outside British India, each with its source and a stated completeness.",
   who_could: "Archivists at the national and state archives, or historians with access to the administration reports. Locating the published reports is within the graph's Researcher's reach; reading the unpublished registers is not.",
-  addressed_to: "The National Archives of India and the state archives",
+  addressed_to: "The National Archives of India",
+  address: {
+    name: "The National Archives of India",
+    kind: "outside",
+    on_minerval: false,
+    identifier: "domain:nationalarchives.nic.in",
+    sent: [],
+    in_words:
+      "Asked of The National Archives of India (nationalarchives.nic.in), not on Minerval. Nobody has said they sent it to them, so they may not know of it.",
+  },
   bears_on: [QTY_REF],
   filed_by: { kind: "admin", label: "Claim Steward" },
   keeper: { kind: "steward", label: "the quantity's Steward" },
-  state: "addressed",
+  state: "open",
   filed_at: "2026-11-02T08:40:00Z",
   ledger: { action_id: "act-flu-registers", variant: "scope", status: "open", cost_usd: 0.4, backing_usd: 0 },
 });
@@ -699,7 +708,8 @@ export const FLU_ORIGIN_LIST: ClaimDetail = {
         "A claim that the pandemic began in a named place or places, advanced in peer-reviewed work or a scholarly monograph with evidence from before March 1918.",
       exclusion: "Claims about how the pandemic spread once it had begun, and claims about its later waves.",
       ordering: "By the earliest date the hypothesis puts the start, earliest first; a hypothesis with no single date last.",
-      entry_kinds: ["claim"],
+      entry_description: "A claim of the graph.",
+      entry_fields: [],
     },
     fidelity: "incomplete",
     assessment: {
@@ -716,24 +726,38 @@ export const FLU_ORIGIN_LIST: ClaimDetail = {
     },
     entries: [
       {
-        id: "flu-origin-france", kind: "claim", status: "inconclusive",
-        text: "The 1918 influenza pandemic began in British army camps in northern France in 1916–1917.",
+        id: "e-france", node_id: "flu-origin-france", name: null, body: null, fields: {},
         note: "Names a place (Étaples and Aldershot camps); argued by Oxford and colleagues from outbreaks of purulent bronchitis in 1916–1917.",
       },
       {
-        id: "flu-origin-china", kind: "claim", status: "inconclusive",
-        text: "The 1918 influenza pandemic began in northern China and reached Europe with the Chinese Labour Corps.",
+        id: "e-china", node_id: "flu-origin-china", name: null, body: null, fields: {},
         note: "Names a place; argued by Humphries from respiratory outbreaks in Shanxi in late 1917 and the Corps' transit through Canada.",
       },
       {
-        id: "flu-origin-kansas", kind: "claim", status: "doubtful", changed_since: true,
-        text: "The 1918 influenza pandemic began in rural Kansas in early 1918.",
+        id: "e-kansas", node_id: "flu-origin-kansas", name: null, body: null, fields: {}, changed_since: true,
         note: "Names a place (Haskell County); argued by Barry from a local physician's report of severe influenza in January–February 1918.",
       },
       {
-        id: "flu-origin-diffuse", kind: "claim", status: null,
-        text: "The 1918 pandemic virus emerged gradually in several places before the spring 1918 wave.",
+        id: "e-diffuse", node_id: "flu-origin-diffuse", name: null, body: null, fields: {},
         note: "Names several places at once; argued from phylogenetic dating that puts the virus's emergence years before 1918.",
+      },
+    ],
+    nodes: [
+      {
+        id: "flu-origin-france", kind: "claim", status: "inconclusive", credence: null, standing: null, estimate: null, unit: null, changed_since: false,
+        text: "The 1918 influenza pandemic began in British army camps in northern France in 1916–1917.",
+      },
+      {
+        id: "flu-origin-china", kind: "claim", status: "inconclusive", credence: null, standing: null, estimate: null, unit: null, changed_since: false,
+        text: "The 1918 influenza pandemic began in northern China and reached Europe with the Chinese Labour Corps.",
+      },
+      {
+        id: "flu-origin-kansas", kind: "claim", status: "doubtful", credence: null, standing: null, estimate: null, unit: null, changed_since: true,
+        text: "The 1918 influenza pandemic began in rural Kansas in early 1918.",
+      },
+      {
+        id: "flu-origin-diffuse", kind: "claim", status: null, credence: null, standing: null, estimate: null, unit: null, changed_since: false,
+        text: "The 1918 pandemic virus emerged gradually in several places before the spring 1918 wave.",
       },
     ],
     left_out: [
@@ -745,6 +769,99 @@ export const FLU_ORIGIN_LIST: ClaimDetail = {
     ],
     stale: true,
     changed_entries: 1,
+  },
+  dependents: [],
+  related: [],
+};
+
+// A list whose entries are not nodes (#1359): the influenza pandemics since
+// 1900, each a thing named, with the list's fields as columns. The death
+// toll of 1918 is a contested quantity the graph holds, so its entry embeds
+// that node rather than stating a figure of its own (§II.6).
+export const FLU_PANDEMICS_LIST_ID = "flu-pandemics-since-1900";
+// The 1918 death toll as this list presents it. Embeds are matched by uuid, so
+// it stands in for FLU_DEATHS here under one.
+const FLU_DEATHS_EMBED = "7c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5";
+
+export const FLU_PANDEMICS_LIST: ClaimDetail = {
+  claim: {
+    id: FLU_PANDEMICS_LIST_ID,
+    kind: "artifact",
+    text: "Influenza pandemics since 1900",
+    claim_type: "empirical_derived",
+    state: "active",
+    decomposition_status: "complete",
+    importance: 0.3,
+    contestation: null,
+    steward_state: "done",
+    created_by: "user",
+    created_at: CREATED,
+    updated_at: ASSESSED,
+  },
+  subclaim_count: 1,
+  formalization: null, verification: null, bounty: null, attempts: [], prize_claims: [], research_runs: [],
+  assessment: null,
+  list: {
+    spec: {
+      subtype: "list",
+      statement: "Every influenza pandemic since 1900, with when it ran, the virus that caused it, and how many it killed.",
+      purpose: "Which influenza pandemics there have been since 1900, and how they compare.",
+      inclusion: "An outbreak of a novel influenza A virus that the WHO, or the scholarship before the WHO existed, counts as a pandemic.",
+      exclusion: "Seasonal epidemics, however severe, and outbreaks of zoonotic influenza that did not spread between people.",
+      ordering: "By the year it began.",
+      entry_description: "A pandemic.",
+      entry_fields: ["Years", "Subtype", "Estimated deaths"],
+    },
+    fidelity: "faithful",
+    assessment: {
+      fidelity: "faithful",
+      summary:
+        `Faithful. The list holds the four pandemics the WHO and the scholarship count since 1900. Death tolls are estimates of very different quality: the 1918 figure is [[claim:${FLU_DEATHS_EMBED}|a contested quantity the graph assesses]], and the list shows that assessment rather than a figure of its own; the later figures are the ranges the WHO and CDC give.`,
+      reasoning_trace:
+        "Checked each candidate against the inclusion: a novel influenza A virus, counted as a pandemic. The 1977 Russian flu was considered and left out: it was a reintroduction of an H1N1 strain, not a novel virus. Fields were filled from the WHO's pandemic fact sheets and the CDC's past-pandemics page.",
+      gaps: null,
+      confidence: 0.8,
+      model: "claude-opus-5-5",
+      assessed_at: ASSESSED,
+    },
+    entries: [
+      {
+        id: "e-1918", node_id: null, name: "1918 pandemic (\"Spanish flu\")",
+        body: `Three waves, the second the deadliest, killing young adults at unusual rates.\n\n{{node ${FLU_DEATHS_EMBED}}}`,
+        fields: { Years: "1918–1920", Subtype: "H1N1", "Estimated deaths": "see below" },
+        note: "A novel H1N1 virus; counted as a pandemic everywhere.",
+      },
+      {
+        id: "e-1957", node_id: null, name: "1957 pandemic (\"Asian flu\")", body: null,
+        fields: { Years: "1957–1958", Subtype: "H2N2", "Estimated deaths": "1–4 million" },
+        note: "A novel H2N2 reassortant, first reported in East Asia.",
+      },
+      {
+        id: "e-1968", node_id: null, name: "1968 pandemic (\"Hong Kong flu\")", body: null,
+        fields: { Years: "1968–1969", Subtype: "H3N2", "Estimated deaths": "1–4 million" },
+        note: "A novel H3N2 reassortant.",
+      },
+      {
+        id: "e-2009", node_id: null, name: "2009 pandemic", body: null,
+        fields: { Years: "2009–2010", Subtype: "H1N1pdm09", "Estimated deaths": "151,700–575,400" },
+        note: "Declared a pandemic by the WHO in June 2009; the range is the CDC's estimate for its first year.",
+      },
+    ],
+    nodes: [
+      {
+        id: FLU_DEATHS_EMBED, kind: "quantity", status: null, credence: null, standing: null, changed_since: false,
+        text: "Worldwide deaths from the 1918–1920 influenza pandemic",
+        estimate: FLU_ESTIMATE, unit: FLU_DEFINITION.unit,
+      },
+    ],
+    left_out: [
+      {
+        id: null, name: "1977 Russian flu", text: null, kind: null,
+        reason: "A reintroduction of an H1N1 strain circulating before 1957, not a novel virus; the inclusion asks for a novel one.",
+      },
+    ],
+    stale: false,
+    changed_entries: 0,
   },
   dependents: [],
   related: [],
@@ -940,7 +1057,212 @@ export const SAFETY_CASE: ClaimDetail = {
   related: [],
 };
 
-export const KIND_CLAIMS: ClaimDetail[] = [FLU_DEATHS, FLU_OVER_50M, FLU_ORIGIN, FLU_ORIGIN_LIST, SAFETY_CASE];
+// A model (constitution §II.6, #488): the SIR model of epidemic spread, a
+// shared account held across epidemiology. Its gears are ordinary claims with
+// their own verdicts; the model's judgment says how it does regime by regime,
+// with a headline for the use that dominates it. One component has moved
+// since the judgment, and a refinement and a rival are recorded.
+export const SIR_MODEL_ID = "sir-model";
+const SIR = {
+  massAction: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a01",
+  recovery: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a02",
+  mixing: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a03",
+  immunity: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a04",
+  peak: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a05",
+  herd: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a06",
+  scope: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a07",
+  r0: "5b0f6c1e-7d3a-4f0e-9a51-0c2f4e8d9a08",
+};
+
+const sirNode = (id: string, text: string, status: string | null, changed = false) => ({
+  id, text, kind: "claim" as const, status, credence: null, standing: null, estimate: null, unit: null, changed_since: changed,
+});
+
+export const SIR_MODEL: ClaimDetail = {
+  claim: {
+    id: SIR_MODEL_ID,
+    kind: "artifact",
+    text: "The SIR model of epidemic spread",
+    claim_type: "empirical_derived",
+    state: "active",
+    decomposition_status: "complete",
+    importance: 0.55,
+    contestation: null,
+    steward_state: "done",
+    created_by: "claim_steward",
+    created_at: CREATED,
+    updated_at: ASSESSED,
+  },
+  subclaim_count: 7,
+  formalization: null, verification: null, bounty: null, attempts: [], prize_claims: [], research_runs: [],
+  // A model has no status; its judgment is model.assessment.
+  assessment: null,
+  model: {
+    spec: {
+      subtype: "model",
+      statement:
+        "The susceptible–infectious–recovered (SIR) compartmental model of an epidemic's course in a population, first set out by Kermack and McKendrick (1927).",
+      phenomenon: "The rise, peak and end of an epidemic of an infection that confers lasting immunity, in a closed population.",
+      orientation: "descriptive",
+      held_by: "Mathematical epidemiology, as its base model, and outbreak response.",
+      not_covered: "Infections with a long latent period, waning immunity, vaccination, and spatial or age structure, each of which its refinements add.",
+    },
+    document: {
+      body: `The SIR model follows an epidemic of an infection that confers immunity through a closed population of N people. It divides the population into three compartments and describes how people move between them.
+
+\`\`\`svg The three compartments, and the two flows that move people between them.
+<svg viewBox="0 0 560 150" width="560" height="150" font-family="Georgia, serif" font-size="15">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<rect x="20" y="45" width="120" height="60" rx="6" fill="#f3f1ea" stroke="#333"/><text x="80" y="72" text-anchor="middle" font-size="22">S</text><text x="80" y="94" text-anchor="middle" font-size="12" fill="#555">susceptible</text>
+<rect x="220" y="45" width="120" height="60" rx="6" fill="#f6e9e4" stroke="#333"/><text x="280" y="72" text-anchor="middle" font-size="22">I</text><text x="280" y="94" text-anchor="middle" font-size="12" fill="#555">infectious</text>
+<rect x="420" y="45" width="120" height="60" rx="6" fill="#e8eef0" stroke="#333"/><text x="480" y="72" text-anchor="middle" font-size="22">R</text><text x="480" y="94" text-anchor="middle" font-size="12" fill="#555">recovered, immune</text>
+<line x1="140" y1="75" x2="218" y2="75" stroke="#333" stroke-width="1.5" marker-end="url(#a)"/><text x="179" y="62" text-anchor="middle" font-style="italic">βSI/N</text>
+<line x1="340" y1="75" x2="418" y2="75" stroke="#333" stroke-width="1.5" marker-end="url(#a)"/><text x="379" y="62" text-anchor="middle" font-style="italic">γI</text>
+</svg>
+\`\`\`
+
+## How it works
+
+Susceptible people become infectious through contact with someone who is already infectious. Each infectious person makes contacts at a rate β, and a contact passes the infection on if the other person is susceptible, which they are with probability S/N. New infections therefore arise at the rate βSI/N. This is the law of mass action, borrowed from chemistry: it treats the population as well mixed, so that any infectious person is as likely to meet any susceptible person as any other.
+
+Infectious people recover at a constant rate γ, so that a person stays infectious for D = 1/γ on average, and recovery confers immunity for the rest of the epidemic. Together these give three equations:
+
+dS/dt = −βSI/N  
+dI/dt = βSI/N − γI  
+dR/dt = γI
+
+## What follows from it
+
+Everything the model predicts turns on one number, R₀ = β/γ: how many people one case infects in a population with no immunity.
+
+- The number of infectious people grows while βS/N exceeds γ, that is while the susceptible share S/N is above 1/R₀. Below R₀ = 1 an outbreak dies out.
+- Above it, the epidemic grows, at first roughly exponentially at the rate (R₀ − 1)γ, and peaks when the susceptible share has fallen to 1/R₀.
+- It ends before everyone is infected, because infectious people stop finding susceptible ones. The share it finally infects, z, satisfies z = 1 − e^(−R₀z): about 80% for R₀ = 2.
+- Immunizing a share 1 − 1/R₀ of the population in advance keeps an outbreak from growing at all.
+
+{{nodes ${SIR.peak} ${SIR.herd}}}
+
+Fitting the model to an epidemic means estimating R₀ and D from its early growth; for the autumn wave of the 1918 influenza, for example, estimates of R₀ fall between 1.5 and 2.5 [claim:${SIR.r0}].
+
+## What it assumes
+
+Each of these results rests on three simplifications. Mixing is homogeneous, where real contacts cluster by household, age and place [claim:${SIR.mixing}]. Infectiousness ends at a constant rate, which makes the time a person stays infectious exponentially distributed [claim:${SIR.recovery}]. And immunity lasts at least the length of the epidemic [claim:${SIR.immunity}]. The population is also closed: the model ignores births, deaths and migration, which is reasonable over a single wave [claim:${SIR.scope}] and not over years.
+
+It is the base its refinements build on. The SEIR model adds a latent period between infection and infectiousness; others add waning immunity, age structure, or a network of contacts in place of homogeneous mixing.`,
+      revision: 3,
+      updated_at: ASSESSED,
+      history: [
+        { revision: 2, at: "2026-10-01T10:00:00Z" },
+        { revision: 1, at: "2026-09-12T10:00:00Z" },
+      ],
+    },
+    relations: [
+      {
+        id: "r1", relation: "refined_by",
+        other: { id: "seir-model", title: "The SEIR model of epidemic spread", headline: "reliable", fidelity: "faithful", page_url: "/claims/seir-model" },
+        note: "Adds an exposed compartment between infection and infectiousness, for infections with a latent period.",
+      },
+      {
+        id: "r2", relation: "rival",
+        other: { id: "network-epidemic-model", title: "Contact-network models of epidemic spread", headline: null, fidelity: "incomplete", page_url: "/claims/network-epidemic-model" },
+        note: "Replaces homogeneous mixing with a contact network, so that who meets whom sets the course and the final size of the epidemic.",
+      },
+    ],
+    nodes: [
+      sirNode(SIR.peak, "An epidemic of an immunizing infection peaks when the susceptible share of the population falls to about the inverse of its basic reproduction number.", "supported"),
+      sirNode(SIR.herd, "The share of a population that must be immune to stop an epidemic's growth is 1 − 1/R₀.", "inconclusive"),
+      sirNode(SIR.r0, "The basic reproduction number of the 1918 pandemic influenza in its autumn wave was between 1.5 and 2.5 in most cities studied.", "supported"),
+      sirNode(SIR.mixing, "In human populations, contacts relevant to respiratory transmission are close to homogeneously mixed.", "contradicted", true),
+      sirNode(SIR.recovery, "For many acute infections, the time a person stays infectious is roughly exponentially distributed around a stable mean.", "doubtful"),
+      sirNode(SIR.immunity, "Recovery from pandemic influenza confers immunity to the same strain lasting at least a year.", "supported"),
+      sirNode(SIR.scope, "Over the course of a single epidemic wave of influenza, births, deaths from other causes and migration change a city's population by under one percent.", "verified"),
+    ],
+    fidelity: "faithful",
+    coherence: "coherent",
+    headline: "useful_approximation",
+    assessment: {
+      id: "sir-a1",
+      fidelity: "faithful",
+      summary:
+        "The SIR model is a useful approximation for the early course and peak timing of an outbreak of an immunizing infection, and its predictions there are [[claim:" + SIR.peak + "|well supported]]. Its homogeneous-mixing assumption is [[claim:" + SIR.mixing + "|contradicted]] for real human populations, which is why it overstates the share an epidemic finally infects and the immunity needed to stop it.",
+      reasoning_trace:
+        "Read Kermack and McKendrick (1927), two standard textbooks, and three reviews that criticize the mixing assumption. Checked the predictions against the graph's assessments of them and against the 1918 autumn-wave data the graph holds.",
+      gaps: null,
+      confidence: 0.75,
+      model: "claude-opus-5-5",
+      run_id: null,
+      assessed_at: ASSESSED,
+      coherence: "coherent",
+      coherence_basis: "The two rates and the three compartments determine the predictions, and nothing in it pulls against anything else.",
+      regimes: [
+        { regime: "Early growth of an outbreak in a large population", adequacy: "reliable", basis: "Exponential growth at rate (R₀ − 1)/D fits early case counts in the outbreaks the graph holds, before mixing structure matters." },
+        { regime: "Timing and height of the peak", adequacy: "useful_approximation", basis: "Predicts the peak near the right time; overstates its height where contacts cluster." },
+        { regime: "Final size and the herd-immunity threshold", adequacy: "poor", basis: "Overstates both where contact rates vary, because the most connected are infected first; the threshold claim is inconclusive in the graph." },
+        { regime: "Infections with waning immunity, over years", adequacy: "untested", basis: "Outside its scope condition; its refinements are used here instead." },
+      ],
+      comparison:
+        "Its refinement, the SEIR model, does better wherever the latent period matters and is used in its place for influenza forecasting. Contact-network models do better on final size and on targeted interventions, at the cost of needing contact data the SIR model does without.",
+      headline: "useful_approximation",
+    },
+    stale: true,
+    changed_nodes: 1,
+  },
+  dependents: [],
+  related: [],
+};
+
+// An artifact of another kind (#1324): a timeline proposed from a page a
+// reader saved and accepted, which no Steward has assessed yet: its page holds
+// only the specification it was admitted with, and the nodes it was proposed
+// with.
+export const FLU_TIMELINE_ID = "flu-1918-timeline";
+const TL = {
+  spring: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b01",
+  autumn: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b02",
+  w3: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b03",
+};
+
+export const FLU_TIMELINE: ClaimDetail = {
+  claim: {
+    id: FLU_TIMELINE_ID,
+    kind: "artifact",
+    text: "A timeline of the three waves of the 1918–1920 influenza pandemic",
+    claim_type: "empirical_derived",
+    state: "active",
+    decomposition_status: "complete",
+    importance: 0.3,
+    contestation: null,
+    steward_state: "idle",
+    created_by: "user",
+    created_at: ASSESSED,
+    updated_at: ASSESSED,
+  },
+  subclaim_count: 3,
+  formalization: null, verification: null, bounty: null, attempts: [], prize_claims: [], research_runs: [],
+  assessment: null,
+  artifact: {
+    spec: {
+      subtype: "other",
+      statement:
+        "A timeline of the 1918–1920 influenza pandemic's three waves, for a reader who wants to see when each began, where, and how deadly it was, with the graph's judgment of each dated claim.",
+      not_covered: "Where the pandemic began, which the graph's list of origin hypotheses covers.",
+    },
+    document: null,
+    nodes: [
+      { id: TL.spring, text: "The first wave of the 1918 influenza pandemic, in spring 1918, had a case fatality rate below 1% in most places recorded.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: TL.autumn, text: "Most deaths in the 1918–1920 influenza pandemic occurred between September and December 1918.", kind: "claim", status: "verified", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: TL.w3, text: "A third wave of the 1918 influenza pandemic occurred in early 1919 in Europe, North America and Australia.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+    ],
+    fidelity: null,
+    assessment: null,
+    stale: null,
+    changed_nodes: 0,
+  },
+  dependents: [],
+  related: [],
+};
+
+export const KIND_CLAIMS: ClaimDetail[] = [FLU_DEATHS, FLU_OVER_50M, FLU_ORIGIN, FLU_ORIGIN_LIST, FLU_PANDEMICS_LIST, SAFETY_CASE, SIR_MODEL, FLU_TIMELINE];
 
 // The quantity and the question as the browse list and search serve them,
 // so the offline /claims shows every kind (the cut claim is a plain claim).
@@ -958,15 +1280,33 @@ export const KIND_INDEX: SearchResultItem[] = [
     standing: "open",
   },
   {
-    id: FLU_ORIGIN_LIST_ID, kind: "artifact", text: FLU_ORIGIN_LIST.claim.text, claim_type: "empirical_derived",
+    id: FLU_ORIGIN_LIST_ID, kind: "artifact", artifact_subtype: "list", text: FLU_ORIGIN_LIST.claim.text, claim_type: "empirical_derived",
     state: "active", similarity_score: 0.44, importance: FLU_ORIGIN_LIST.claim.importance,
     assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
     fidelity: "incomplete",
   },
   {
-    id: CASE_ID, kind: "artifact", text: SAFETY_CASE.claim.text, claim_type: "empirical_derived",
+    id: FLU_PANDEMICS_LIST_ID, kind: "artifact", artifact_subtype: "list", text: FLU_PANDEMICS_LIST.claim.text, claim_type: "empirical_derived",
+    state: "active", similarity_score: 0.42, importance: FLU_PANDEMICS_LIST.claim.importance,
+    assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
+    fidelity: "faithful",
+  },
+  {
+    id: CASE_ID, kind: "artifact", artifact_subtype: "safety_case", text: SAFETY_CASE.claim.text, claim_type: "empirical_derived",
     state: "active", similarity_score: 0.4, importance: SAFETY_CASE.claim.importance,
     assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
     fidelity: "incomplete",
+  },
+  {
+    id: SIR_MODEL_ID, kind: "artifact", artifact_subtype: "model", text: SIR_MODEL.claim.text, claim_type: "empirical_derived",
+    state: "active", similarity_score: 0.38, importance: SIR_MODEL.claim.importance,
+    assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
+    fidelity: "faithful", model_headline: "useful_approximation",
+  },
+  {
+    id: FLU_TIMELINE_ID, kind: "artifact", artifact_subtype: "other", text: FLU_TIMELINE.claim.text, claim_type: "empirical_derived",
+    state: "active", similarity_score: 0.36, importance: FLU_TIMELINE.claim.importance,
+    assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
+    fidelity: null,
   },
 ];

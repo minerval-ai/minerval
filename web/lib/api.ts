@@ -115,6 +115,7 @@ function pathSegment(id: string): string {
 }
 
 import type { PublishedPageSummary, PublishedPageView } from "./published";
+import type { LayerNode, PublishedLayer, PublishedLayerSummary } from "./published-layers";
 import type { ListedTool } from "./tool-catalog";
 import type { GraphEdges, GraphLayout, GraphTags, GraphTagView } from "./graph";
 
@@ -1011,6 +1012,33 @@ export async function fetchPublishedIndex(opts: { onANode?: boolean; accountId?:
   q.set("limit", String(opts.limit ?? 50));
   const res = await apiGet<{ published_pages: PublishedPageSummary[] }>(`/published-pages?${q.toString()}`);
   return res.published_pages ?? [];
+}
+
+// Every publisher's layer: the graph its published pages make (docs/published-pages.md, "A publisher's layer").
+export async function fetchPublishedLayers(): Promise<PublishedLayerSummary[]> {
+  const res = await apiGet<{ published_layers: PublishedLayerSummary[] }>(`/published-layers`);
+  return res.published_layers ?? [];
+}
+
+// One publisher's layer: its roots, its releases, and its judgments against the public graph's.
+export async function fetchPublishedLayer(accountId: string): Promise<PublishedLayer> {
+  return apiGet<PublishedLayer>(`/published-layers/${pathSegment(accountId)}`);
+}
+
+// The nodes of a publisher's layer, newest first, narrowed as the API allows.
+export async function fetchPublishedLayerNodes(
+  accountId: string,
+  opts: { compared?: string; here?: string; onPublic?: string; q?: string; nodeIds?: string[]; limit?: number; offset?: number } = {}
+): Promise<{ nodes: LayerNode[]; total: number }> {
+  const q = new URLSearchParams();
+  if (opts.compared) q.set("compared", opts.compared);
+  if (opts.here) q.set("here", opts.here);
+  if (opts.onPublic) q.set("on_public", opts.onPublic);
+  if (opts.q) q.set("q", opts.q);
+  for (const id of opts.nodeIds ?? []) q.append("node_id", id);
+  q.set("limit", String(opts.limit ?? 50));
+  if (opts.offset) q.set("offset", String(opts.offset));
+  return apiGet(`/published-layers/${pathSegment(accountId)}/nodes?${q.toString()}`);
 }
 
 // One published page in the shape of a node's page, with its record.

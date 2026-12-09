@@ -15,6 +15,11 @@
  *     shape of a node's page, with its record and history.
  *   GET  /published-pages/:published_page_id/package: one package exactly
  *     as signed, for anyone to check.
+ *   GET  /published-layers: every publisher's layer, the published graph
+ *     its pages make (services/published-layer-service.ts).
+ *   GET  /published-layers/:account_id: one publisher's layer: its roots,
+ *     its releases, and its judgments against the public graph's.
+ *   GET  /published-layers/:account_id/nodes: the nodes of a layer.
  *
  * A publisher has no standing an account lacks. Its page is its own record
  * here, public as its own and in nobody else's voice. Where the page names
@@ -30,6 +35,7 @@ import { gateContributor } from "../server/contributor-gate.js";
 import { chargeAgenticOp, refundAgenticOp } from "../server/plugins/quota.js";
 import { attachChargeContribution } from "../services/owl-ledger-service.js";
 import { HOSTING_WORDS } from "../published-page/verify.js";
+import { COMPARED, listLayerNodes, listPublishedLayers, readPublishedLayer, type Compared } from "../services/published-layer-service.js";
 import {
   DECLARED_INTEREST_MAX_CHARS,
   PublishedPageError,
@@ -79,7 +85,9 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
     throw err;
   };
 
-  app.post<{ Body: { public_key: string; hosting: string; signature: string; declared_interest?: string; deployment_id?: string } }>("/publishers", {
+  app.post<{
+    Body: { public_key: string; hosting: string; signature: string; declared_interest?: string; deployment_id?: string; continues?: Array<{ public_key: string; signature: string }> };
+  }>("/publishers", {
     schema: {
       tags: ["published pages"],
       summary: "Register a deployment's signing key to your account, so that pages it publishes can be submitted under it",
@@ -89,7 +97,8 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
         "third_party (a third party's machines). `signature` is the key's signature over a statement naming your account and that hosting, which the " +
         "deployment produces, so that nobody registers a key they do not hold. `declared_interest` is what you say of your own interest in what you " +
         "publish, in a sentence or two; it is shown with every page. Registering gives no standing: a page you publish is public on your record as your " +
-        "graph's own, beside the public graph and not part of it, and where the public graph holds its node it is also submitted there, reviewed and weighed as any contribution is. Registering a key again retires the earlier registration, which stays on record.",
+        "graph's own, beside the public graph and not part of it, and where the public graph holds its node it is also submitted there, reviewed and weighed as any contribution is. Registering a key again retires the earlier registration, which stays on record. " +
+        "`continues` carries, for a key that replaces one this account registered before, that key's signature over a statement naming your account, the old key and the new one, which the deployment produces where it still holds the old key: the new key's pages then continue the old key's record. Without it a new key's pages start a record of their own, shown as yours and not joined to the earlier one.",
       body: {
         type: "object",
         required: ["public_key", "hosting", "signature"],
@@ -100,6 +109,15 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
           declared_interest: { type: "string", maxLength: DECLARED_INTEREST_MAX_CHARS },
           // An admin acting as the organization, registering the key of one of its deployments that the network does not join.
           deployment_id: UUID,
+          continues: {
+            type: "array",
+            maxItems: 4,
+            items: {
+              type: "object",
+              required: ["public_key", "signature"],
+              properties: { public_key: { type: "string", minLength: 40, maxLength: 200 }, signature: { type: "string", minLength: 40, maxLength: 200 } },
+            },
+          },
         },
       },
     },
@@ -120,6 +138,7 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
             deploymentId: request.auth?.deployment?.id ?? (request.auth?.actingMember ? (request.body.deployment_id ?? null) : null),
             statementNamesDeployment: Boolean(request.auth?.deployment),
             organizationId: request.auth?.actingMember ? request.auth.userId : null,
+            continues: request.body.continues ?? null,
           })
         );
       } catch (err) {
@@ -231,7 +250,8 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
         "is what its publisher has said it will release, as its deployment's gate to outside is set: for each thing that answers a request, " +
         "`the_gate` is `open`, `redactor` (what its Redactor lets through under its published policy goes, with no person deciding after it) " +
         "or `person` (a person decides as well). `history` lists every package received with what changed in it. To address a request to " +
-        "one, give its `face_id` as the request's `addressed_to` when proposing or filing the request. The request stays an ordinary one: " +
+        "one, give its `face_id` as `addressed_to_mandate` on a propose_request (POST /contributions), or, where you file the request " +
+        "yourself, as its `addressed_to`. The request stays an ordinary one: " +
         "anyone may fund or meet it, and its record shows whether the publisher took it up, declined it with a reason, published a page on " +
         "a node it bears on, or has done nothing yet, with how long. Work the publisher does on it is paid for inside its own graph; owls " +
         "here do not pay for it.",
@@ -322,6 +342,82 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
     handler: async (request, reply) => {
       const found = await packageAsSigned(request.params.published_page_id, request.query.package);
       if (!found) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "No published page has that id, or it has no such package." } });
+      return reply.send(found);
+    },
+  });
+
+  app.get("/published-layers", {
+    schema: {
+      tags: ["published pages"],
+      summary: "Published layers: one per publisher, the graph its published pages make, laid over this one",
+      description:
+        "What an organization publishes is a graph of its own: its judgments of nodes this graph holds, kept beside this graph's and never " +
+        "replacing them, and nodes this graph does not hold. Each is a layer. `counts` says how many nodes it judges, how many this graph holds, " +
+        "and how many it judges differently from this graph. `recent` is a few of its nodes, the newest. A layer's judgments are its publisher's, " +
+        "never this graph's: report them as the publisher's.",
+    },
+    handler: async (_request, reply) => reply.send({ published_layers: await listPublishedLayers() }),
+  });
+
+  app.get<{ Params: { account_id: string } }>("/published-layers/:account_id", {
+    schema: {
+      tags: ["published pages"],
+      summary: "One publisher's layer: who publishes it, its roots, its releases, and its judgments against the public graph's",
+      description:
+        "`table` crosses the judgment in the layer (`here`: a claim's status, a question's standing, `estimate`, or `held` where no page is shown) " +
+        "with the public graph's (`on_public`: the same words, `not assessed`, or `not on the public graph`), one cell per pair that occurs. " +
+        "`roots` are the layer's nodes no other node of it releases as a subclaim, those with most under them first, each with `under`, how many " +
+        "nodes of the layer sit under it. Subclaims count where the page releases the public id of the node they cite; a subclaim held only in " +
+        "the publisher's graph is not yet an edge here. Where a publisher has released one node under several releases, the newest package is " +
+        "the layer's.",
+      params: { type: "object", required: ["account_id"], properties: { account_id: UUID } },
+    },
+    handler: async (request, reply) => {
+      const layer = await readPublishedLayer(request.params.account_id);
+      if (!layer) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "That account has published no page." } });
+      return reply.send(layer);
+    },
+  });
+
+  app.get<{
+    Params: { account_id: string };
+    Querystring: { compared?: Compared; here?: string; on_public?: string; q?: string; node_id?: string[]; limit?: number; offset?: number };
+  }>("/published-layers/:account_id/nodes", {
+    schema: {
+      tags: ["published pages"],
+      summary: "The nodes of a publisher's layer, newest first, each with its judgment there and the public graph's",
+      description:
+        "Each node has `here`, the layer's judgment in a word, and `on_public`, the public graph's, as in the layer's table; `verdict` is the " +
+        "judgment as the page carries it, and `public` the public graph's. `compared` is agrees, differs, not_assessed_on_the_public_graph, " +
+        "not_on_the_public_graph, held_here (the layer shows no page), or not_compared (estimates of a quantity, which are read side by side). " +
+        "`published_page_id` opens the node's page in the layer. Narrow by `compared`, by `here` and `on_public` (a cell of the table), by " +
+        "words in the wording (`q`), or to given public nodes (`node_id`, repeated).",
+      params: { type: "object", required: ["account_id"], properties: { account_id: UUID } },
+      querystring: {
+        type: "object",
+        properties: {
+          compared: { type: "string", enum: [...COMPARED] },
+          here: { type: "string", maxLength: 64 },
+          on_public: { type: "string", maxLength: 64 },
+          q: { type: "string", maxLength: 200 },
+          node_id: { type: "array", items: UUID, maxItems: 100 },
+          limit: { type: "integer", minimum: 1, maximum: 200 },
+          offset: { type: "integer", minimum: 0 },
+        },
+      },
+    },
+    handler: async (request, reply) => {
+      const q = request.query;
+      const found = await listLayerNodes(request.params.account_id, {
+        compared: q.compared,
+        here: q.here,
+        onPublic: q.on_public,
+        q: q.q,
+        nodeIds: q.node_id,
+        limit: q.limit ?? 50,
+        offset: q.offset,
+      });
+      if (!found) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "That account has published no page." } });
       return reply.send(found);
     },
   });
