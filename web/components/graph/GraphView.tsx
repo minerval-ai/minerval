@@ -152,7 +152,7 @@ const ARTIFACT_GLOSS = {
   safety_case:
     "A safety case: it argues one conclusion about one system in one deployment, to a stated standard. It is judged for how far it can be relied on, and for whether it establishes that conclusion, which is not the conclusion's own status (constitution §II.6).",
   list:
-    "A list: made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
+    "A list: entries that meet criteria a reader can check, nodes of the graph or things it holds no node for. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
   model:
     "A model: a gears-level account of how something works, held by a field, school or tradition. It is judged for whether its description is faithful to the model as held, and for how well the model does in each regime it is used for; each gear keeps its own status (constitution §II.6).",
   other:
@@ -556,7 +556,7 @@ export function GraphView({
   const plinthNote = useMemo(() => {
     const d = view.detail;
     if (view.partial) return "Loading decomposition…";
-    // An artifact is made from nodes the graph holds and is not decomposed:
+    // An artifact is not decomposed:
     // what it draws on hangs beneath it, and its page has the rest.
     if (d.claim.kind === "artifact") {
       return d.safety_case

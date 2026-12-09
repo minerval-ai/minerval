@@ -52,7 +52,7 @@ const KIND_TAG: Record<Exclude<NodeKind, "claim">, { label: string; gloss: strin
   },
   artifact: {
     label: "List",
-    gloss: "A list: made from nodes the graph holds, under criteria a reader can check. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
+    gloss: "A list: entries that meet criteria a reader can check, nodes of the graph or things it holds no node for. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
     href: DEFINED_IN.list,
   },
 };

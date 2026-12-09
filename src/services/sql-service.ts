@@ -77,6 +77,7 @@ export const SQL_VIEWS = [
   // case's elements, a model's relations, and documents.
   "artifacts",
   "artifact_assessments",
+  "list_entries",
   "case_elements",
   "model_relations",
   "artifact_documents",

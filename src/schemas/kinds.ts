@@ -75,7 +75,8 @@ export const listSpecSchema = z
     inclusion: z.string().trim().min(1),
     exclusion: z.string().trim().min(1).nullish(),
     ordering: z.string().trim().min(1).nullish(),
-    entry_kinds: z.array(z.enum(TEXT_NODE_KINDS)).optional(),
+    entry_description: z.string().trim().min(1).nullish(),
+    entry_fields: z.array(z.string().trim().min(1)).optional(),
   })
   .strict();
 export type ListSpecInput = z.infer<typeof listSpecSchema>;
@@ -297,7 +298,16 @@ export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
 export type ProposedArtifact = z.infer<typeof proposedArtifactSchema>;
 
 export const leftOutSchema = z
-  .array(z.object({ node_id: z.string().uuid(), reason: z.string().trim().min(1) }).strict())
+  .array(
+    z
+      .object({
+        node_id: z.string().uuid().optional(),
+        name: z.string().trim().min(1).optional(),
+        reason: z.string().trim().min(1),
+      })
+      .strict()
+      .refine((l) => l.node_id || l.name, { message: "names a node (node_id) or a thing (name)" })
+  )
   .max(500);
 export type LeftOut = z.infer<typeof leftOutSchema>;
 

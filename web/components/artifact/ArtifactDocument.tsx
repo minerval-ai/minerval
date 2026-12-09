@@ -139,7 +139,7 @@ export function ArtifactDocumentBody({
   nodes,
   noun,
 }: {
-  document: Doc;
+  document: Pick<Doc, "body">;
   /** Every node the artifact presents, by id. */
   nodes: Map<string, PresentedNode>;
   noun: string;

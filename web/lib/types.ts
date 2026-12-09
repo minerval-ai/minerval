@@ -803,27 +803,30 @@ export interface ListSpec {
   exclusion?: string | null;
   /** The stated basis of the order. */
   ordering?: string | null;
-  entry_kinds?: string[];
+  /** What an entry is, in words. */
+  entry_description?: string | null;
+  /** The fields each entry carries, shown as columns. */
+  entry_fields?: string[];
 }
 
+/** An entry of a list: a node of the graph (its card in the list's `nodes`), or a thing named. */
 export interface ListEntry {
   id: string;
-  text: string;
-  kind: NodeKind;
+  node_id: string | null;
+  name: string | null;
+  /** Markdown with a saved page's embeds. */
+  body: string | null;
+  fields: Record<string, string | number | boolean | null>;
   /** Why it qualifies, against the criteria, in the Steward's words. */
   note: string;
-  status?: string | null;
-  credence?: number | null;
-  standing?: string | null;
-  estimate?: QuantityEstimate | null;
-  unit?: QuantityUnit | null;
-  /** Its verdict moved, or it joined, after the list was last judged. */
+  /** It, or a node it is or embeds, changed after the list was last judged, or it joined since. */
   changed_since?: boolean;
-  judgments_in_force?: number;
 }
 
 export interface ListLeftOut {
-  id: string;
+  /** The node left out; null where what was left out is named. */
+  id: string | null;
+  name?: string | null;
   text: string | null;
   kind: NodeKind | null;
   reason: string;
@@ -846,6 +849,8 @@ export interface ListDetail {
   fidelity: ListFidelity | null;
   assessment: ListAssessment | null;
   entries: ListEntry[];
+  /** Every node the list draws on, with the graph's judgment of each. */
+  nodes: PresentedNode[];
   left_out: ListLeftOut[];
   /** True when an entry moved, joined or left since the judgment; null when there is nothing to compare. */
   stale: boolean | null;

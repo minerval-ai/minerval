@@ -2012,7 +2012,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             additionalProperties: true,
             description:
               "Optional. Parts of the kind's suggested structure, where you have them; the Steward writes what you leave out. " +
-              "A list: purpose and inclusion together, with exclusion, ordering and entry_kinds (claim, quantity, question) optional. " +
+              "A list: purpose and inclusion together, with exclusion, ordering, entry_description and entry_fields optional. " +
               "A safety case: conclusion_claim_id (a claim the graph holds), framework (assurance_2_cae or none), not_covered, and " +
               "system, deployment, standard and standard_of, which come together. " +
               "A model: phenomenon (what it accounts for) and orientation (descriptive or prescriptive) together, with held_by and " +

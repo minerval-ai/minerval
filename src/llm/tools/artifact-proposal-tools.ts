@@ -77,7 +77,7 @@ export function getArtifactProposalToolDefinition(): Tool {
           additionalProperties: true,
           description:
             "Optional parts of the kind's structure; its Steward writes what you leave out. A list: purpose and inclusion together, " +
-            "with exclusion, ordering and entry_kinds optional. A safety case: conclusion_claim_id, framework (assurance_2_cae or " +
+            "with exclusion, ordering, entry_description and entry_fields optional. A safety case: conclusion_claim_id, framework (assurance_2_cae or " +
             "none), not_covered, and system, deployment, standard and standard_of together. A model: phenomenon and orientation " +
             "(descriptive or prescriptive) together, with held_by and not_covered optional. Other: not_covered.",
         },
