@@ -110,8 +110,8 @@ describe("an upsert onto a labelled table", () => {
     // quantity, the three question edges, the five rows of a node's source
     // map, a page's shared analysis, a list's specification and entries,
     // a safety case's specification and the edges to what it draws on, a
-    // model's specification and its relations to other models, a kindless
-    // artifact's specification, the document either keeps and the edges to
+    // model's specification and its relations to other models, the
+    // specification of an artifact of another kind, the document either keeps and the edges to
     // what it draws on (#488, #1324), and a follow of a Correspondent, and an
     // email follow of one, two ways.
     expect(held).toBe(25);

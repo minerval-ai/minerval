@@ -4,7 +4,7 @@ An artifact (constitution §II.6) is a node for knowledge not best held as a
 single claim, quantity or question. Three kinds recur and have a suggested
 structure: a list made from nodes the graph holds; a safety case arguing one
 conclusion about one system in one deployment; and a model, an explicit
-account of how something works. An artifact of no recurring kind (subtype
+account of how something works. An artifact of another kind (subtype
 `other`) is a document its Steward keeps. Each has its own Steward, and is
 judged for how far it can be relied on. What a safety case holds is in
 [safety-cases.md](safety-cases.md), and what a model holds in
@@ -121,7 +121,7 @@ a Steward's pass on a node like any other, on the same ledger
   propagation, and the pass that follows is commissioned by whoever
   commissions passes: an order, a mandate's plan or lookout, or the General
   mandate's officers where a published verdict rests on what changed.
-## An artifact of no recurring kind
+## An artifact of another kind
 
 An artifact of subtype `other` is its specification's words (with what it
 does not cover, where it says) and a document: markdown with a page's

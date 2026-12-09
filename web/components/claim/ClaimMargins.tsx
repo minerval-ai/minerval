@@ -96,7 +96,7 @@ export function ClaimMargins({
   // conclusion to a stated standard, with a verdict of its own that is never
   // the conclusion's status.
   const isCase = detail.claim.kind === "artifact" && !isList && !!detail.safety_case;
-  // A model (#488) and an artifact of no recurring kind (#1324) keep a
+  // A model (#488) and an artifact of another kind (#1324) keep a
   // document; a model's page adds its gears, its relations and its regimes.
   const isModel = detail.claim.kind === "artifact" && !isList && !isCase && !!detail.model;
   const isOther = detail.claim.kind === "artifact" && !isList && !isCase && !isModel && !!detail.artifact;

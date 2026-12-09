@@ -94,7 +94,7 @@ function Missing({ id }: { id: string }) {
 
 /**
  * An artifact proposed from a saved page (constitution §II.6, #1324): a model,
- * or an artifact of no recurring kind. The proposer says what it is for and
+ * or an artifact of another kind. The proposer says what it is for and
  * what it covers; the page's text goes with it as material the artifact's own
  * Steward reads as a source. Everything the artifact says is the Steward's.
  * Reviewed like any proposal before anything is made.

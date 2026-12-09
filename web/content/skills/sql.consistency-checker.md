@@ -157,7 +157,7 @@ unknown.
 - `model_relations`: id, model_id, other_model_id, relation (rival,
   refines, special_case_of, variant_of: model_id refines other_model_id;
   a rival pair is one row, read from both sides), note, created_at
-- `artifact_documents`: a model's description, or the document a kindless artifact keeps.
+- `artifact_documents`: a model's description, or the document an artifact of another kind keeps.
   node_id, body (markdown with page embeds and svg figures, written by the
   artifact's Steward), revision, updated_at
 

@@ -870,7 +870,7 @@ export const MODEL_FIDELITY_DEF: Record<ListFidelity, string> = {
   ill_specified: "Its specification does not fix which model of which phenomenon this is, or quietly asserts something contested.",
 };
 
-// An artifact of no recurring kind (#1324): the four words said of a document.
+// An artifact of another kind (#1324): the four words said of a document.
 export const OTHER_FIDELITY_DEF: Record<ListFidelity, string> = {
   faithful: "Accurate to what it draws on, complete for its specification, current, and fair in what it selects and how it presents it.",
   incomplete: "Something its specification covers is known to be missing; the page says what.",

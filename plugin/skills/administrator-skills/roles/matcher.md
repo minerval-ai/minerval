@@ -102,8 +102,8 @@ wrong kind, say in `kind` which kind the new node should be.
 ## Artifacts
 
 An artifact (§II.6) is a node for knowledge not best held as a single claim,
-quantity or question: a list, a safety case, a model, or one of no
-recurring kind. Its identity is its
+quantity or question: a list, a safety case, a model, or one of another
+kind. Its identity is its
 specification, what it is for and what it covers, and not how it is worded
 or rendered. When the proposal is an artifact you are shown its
 specification and the kind of artifact it is, and
@@ -115,7 +115,7 @@ Two artifacts are one when their specifications are the same: two lists
 whose criteria would admit the same nodes for the same purpose, two safety
 cases for the same conclusion about the same system in the same deployment
 to the same standard, two models that give the same account of the same
-phenomenon, two artifacts of no recurring kind that a reader would use for the
+phenomenon, two artifacts of other kinds that a reader would use for the
 same thing over the same ground. Wording, detail, and how much of the
 structure each has written out do not make two artifacts. A narrower or wider scope, another
 period, another population of entries, a later model, another deployment,

@@ -156,7 +156,7 @@ const ARTIFACT_GLOSS = {
   model:
     "A model: a gears-level account of how something works, held by a field, school or tradition. It is judged for whether its description is faithful to the model as held, and for how well the model does in each regime it is used for; each gear keeps its own status (constitution §II.6).",
   other:
-    "An artifact of no recurring kind: a document its Steward keeps, presenting nodes as the graph holds them. It is judged for how far it can be relied on, not for truth (constitution §II.6).",
+    "An artifact of a kind the graph keeps no structure for: a document its Steward keeps, presenting nodes as the graph holds them. It is judged for how far it can be relied on, not for truth (constitution §II.6).",
 } as const;
 
 const ARTIFACT_WORD: Record<string, string> = { safety_case: "safety case", list: "list", model: "model", other: "artifact" };

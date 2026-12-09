@@ -3,7 +3,7 @@ import { auth } from "../../../../../../auth";
 import { accountApiConfigured, proposeArtifactIntake, AccountApiError } from "../../../../../../lib/account-api";
 import { gettingOwlsFor } from "../../../../../../lib/load-owl-source";
 
-// A model or an artifact of no recurring kind proposed from a saved page
+// A model or an artifact of another kind proposed from a saved page
 // (constitution §II.6, #1324), under a specification the proposer writes.
 // Nothing is minted here: the proposal goes to the Contribution Reviewer and,
 // accepted, through the Matcher. The page's text goes with it as material

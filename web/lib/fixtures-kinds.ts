@@ -1103,7 +1103,7 @@ It is the base its refinements build on. The SEIR model adds a latent period bet
   related: [],
 };
 
-// An artifact of no recurring kind (#1324): a timeline proposed from a page a
+// An artifact of another kind (#1324): a timeline proposed from a page a
 // reader saved and accepted, which no Steward has assessed yet: its page holds
 // only the specification it was admitted with, and the nodes it was proposed
 // with.

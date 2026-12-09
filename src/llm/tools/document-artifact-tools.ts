@@ -1,6 +1,6 @@
 /**
  * The tools of the Steward of an artifact that keeps a document
- * (constitution §II.6): a model (#488) and an artifact of no recurring kind
+ * (constitution §II.6): a model (#488) and an artifact of another kind
  * (#1324). Each acts on the run's own node and takes no node id for the
  * artifact, so a Steward cannot write to another node's artifact (Part VII,
  * "Working Together").
@@ -35,7 +35,6 @@ import {
 } from "../../services/model-service.js";
 import { KindError } from "../../services/node-kind.js";
 import { postMessage } from "../../services/inbox-service.js";
-import { PAGE_MAX_BODY_CHARS, PAGE_MAX_DECOMPOSITIONS, PAGE_MAX_NODES } from "../../services/page-service.js";
 import {
   ARTIFACT_FIDELITIES,
   MODEL_ADEQUACIES,
@@ -79,8 +78,7 @@ function writeDocumentDefinition(noun: "model" | "artifact"): Tool {
       "([claim:<uuid>] inline; {{node <uuid>}}, {{nodes <uuid> <uuid> ...}} or {{decomposition <uuid>}} on a line of its own), " +
       "and figures: a fenced block whose info string is svg holds one SVG figure, and the text after svg on the fence line is " +
       "its caption. An embedded node is shown with its own judgment, and its change reaches you. " +
-      `At most ${PAGE_MAX_NODES} distinct nodes, ${PAGE_MAX_DECOMPOSITIONS} decompositions and ${PAGE_MAX_BODY_CHARS} characters; ` +
-      "no artifact embeds itself or another artifact. Give the whole body, or edits to it as it stands (each old_text found " +
+      "Give the whole body, or edits to it as it stands (each old_text found " +
       "exactly once); nothing is written if an edit cannot be applied.",
     input_schema: {
       type: "object",
@@ -119,7 +117,7 @@ const COMMON_JUDGMENT_PROPERTIES = {
   marginal_yield: { type: "number", description: MARGINAL_YIELD_DESCRIPTION },
 } as const;
 
-/** The tools of an artifact of no recurring kind's Steward. */
+/** The tools of any other artifact's Steward. */
 export function getOtherArtifactToolDefinitions(): Tool[] {
   return [
     {

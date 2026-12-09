@@ -62,7 +62,7 @@ const CASE_TAG = {
   href: DEFINED_IN.list,
 };
 
-// A model (#488) and an artifact of no recurring kind (#1324) say which they are too.
+// A model (#488) and an artifact of another kind (#1324) say which they are too.
 const MODEL_TAG = {
   label: "Model",
   gloss:
@@ -72,7 +72,7 @@ const MODEL_TAG = {
 const OTHER_TAG = {
   label: "Artifact",
   gloss:
-    "An artifact of no recurring kind: a document its Steward keeps, presenting nodes as the graph holds them, judged for how far it can be relied on (constitution §II.6).",
+    "An artifact of a kind the graph keeps no structure for: a document its Steward keeps, presenting nodes as the graph holds them, judged for how far it can be relied on (constitution §II.6).",
   href: DEFINED_IN.artifact,
 };
 const ARTIFACT_TAG: Record<string, typeof CASE_TAG> = { safety_case: CASE_TAG, model: MODEL_TAG, other: OTHER_TAG };

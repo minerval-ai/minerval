@@ -240,7 +240,7 @@ can still be worth mapping.
     list's specification, what would qualify an entry; a safety case's,
     what conclusion it argues about which system in which deployment, and
     to whose standard where it names one; a model's, which account of which
-    phenomenon; an artifact of no recurring kind's, what a reader would use
+    phenomenon; any other artifact's, what a reader would use
     it for and what ground it covers. The parts of its kind's suggested
     structure are the artifact's Steward's to write out from the words.
   - It must be an artifact, not a claim, quantity or question in another
@@ -249,7 +249,7 @@ can still be worth mapping.
     say which kind to propose it as.
   - A model whose specification names a single proposition ("the model
     that X causes Y") is that claim instead.
-  - An artifact of no recurring kind is admitted where no list, safety
+  - An artifact of another kind is admitted where no list, safety
     case or model would hold it, and a reader would use it as a whole: a
     timeline, a reading of a debate, a primer. One that is a list or a
     model in another form is admitted as that kind: say so, and the

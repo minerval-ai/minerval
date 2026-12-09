@@ -54,7 +54,7 @@ export function getArtifactProposalToolDefinition(): Tool {
       "Propose an artifact the graph does not hold (§II.6): knowledge not best held as one claim, quantity or question. " +
       "A list (nodes that meet stated criteria), a safety case (one conclusion about one system in one deployment, to a stated " +
       "standard), a model (an explicit account of how something works: its moving parts, how they interact, and what that " +
-      "explains or predicts), or other (an artifact of no recurring kind, whose Steward keeps a document). The Matcher decides " +
+      "explains or predicts), or other (an artifact of another kind, whose Steward keeps a document). The Matcher decides " +
       "first whether the graph already holds an artifact with the same specification, searching artifacts of that kind only: " +
       "a match names it and nothing is made. Otherwise the artifact is minted and handed to a Steward of its own; you do not " +
       "keep it, and its first pass waits until someone commissions one (an order, a mandate's plan, or the graph's own " +

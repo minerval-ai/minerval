@@ -234,7 +234,7 @@ export const PLAN_KIND_RULES =
   "is accepted: the Matcher settles the node's kind and canonical wording, " +
   "or lands it on a node the graph already holds under other words, and " +
   "the result names the node either way. An artifact (a list, a safety " +
-  "case, a model, or one of no recurring kind: knowledge not best held as " +
+  "case, a model, or one of another kind: knowledge not best held as " +
   "one claim, quantity or question) is proposed the same way, with kind " +
   "artifact, artifact_subtype list, safety_case, model or other, and in " +
   "text its specification: what it is for and what it covers. Give artifact_parts where you have " +
@@ -390,7 +390,7 @@ export const PLAN_ITEM_SCHEMA = {
       type: "string",
       enum: [...ARTIFACT_SUBTYPES],
       description:
-        "Required for propose with kind artifact: which kind of artifact, list, safety_case, model, or other (of no recurring kind).",
+        "Required for propose with kind artifact: which kind of artifact, list, safety_case, model, or other (any other kind).",
     },
     artifact_parts: {
       type: "object",

@@ -1,5 +1,5 @@
 /**
- * Models (#488) and artifacts of no recurring kind (#1324) against a real
+ * Models (#488) and artifacts of other kinds (#1324) against a real
  * database: minted with only their specification, written and kept by their
  * Steward's tools, and judged; a proposer's material reaches the Steward as a
  * message. The Matcher is the only thing faked.
@@ -163,21 +163,32 @@ describe("a model", () => {
 
   it("is kept through its Steward's tools, which answer with refusals it can act on", async () => {
     const model = await mintModel();
+    const other = await mintModel();
+    const ok = JSON.parse(
+      (await executeDocumentArtifactTool(
+        "write_artifact_document",
+        { body: `It refines this one:\n\n{{node ${other}}}\n\nAnd names itself: [claim:${model}].`, reasoning: "embed artifacts" },
+        { claimId: model, subtype: "model" }
+      ))!
+    );
+    expect(ok).toMatchObject({ success: true });
+    // Another artifact it presents is drawn on; itself is not.
+    expect(await drawsOn(model)).toEqual([other]);
     const refused = JSON.parse(
       (await executeDocumentArtifactTool(
         "write_artifact_document",
-        { body: `{{node ${model}}}`, reasoning: "embed itself" },
+        { body: `{{node 00000000-0000-4000-8000-000000000000}}`, reasoning: "a node the graph does not hold" },
         { claimId: model, subtype: "model" }
       ))!
     );
     expect(refused).toMatchObject({ success: false });
-    expect(refused.message).toMatch(/does not embed its own artifact/);
+    expect(refused.message).toMatch(/does not hold as active/);
     // A tool another kind of artifact keeps is not this one's.
     expect(await executeDocumentArtifactTool("restate_artifact_spec", { reasoning: "x" }, { claimId: model, subtype: "model" })).toBeNull();
   });
 });
 
-describe("an artifact of no recurring kind", () => {
+describe("an artifact of another kind", () => {
   it("is judged on its document, and with no document only as ill-specified", async () => {
     const { id } = await mintArtifact({
       title: "A timeline of the 1918 pandemic's waves",

@@ -220,7 +220,7 @@ skill bundles it in full, and the section numbers below point into it.
   `open`, `ill_posed`, `unknown`); `ill_posed` means it rests on a false
   presupposition, which is worth saying.
 - **A list's judgment is about the list.** A node of kind `artifact` (§II.6)
-  is a list, a safety case, a model, or an artifact of no recurring kind
+  is a list, a safety case, a model, or an artifact of another kind
   (`artifact_subtype` `other`). A list is made from nodes the graph holds under criteria in
   `list.spec`, and judged for how far it can be relied on under them
   (`faithful`, `incomplete`, `misleading`, `ill_specified`). Cite an
@@ -259,7 +259,7 @@ skill bundles it in full, and the section numbers below point into it.
   a model can be a useful approximation while an assumption of it is
   false. A model its Steward has not yet assessed has its specification
   and no description.
-- **An artifact of no recurring kind** (`artifact` on `get_claim`) is a
+- **An artifact of another kind** (`artifact` on `get_claim`) is a
   document its Steward keeps, judged for fidelity as a list is. Cite the
   nodes it presents for what they assert, each with its own verdict.
 

@@ -23,7 +23,7 @@ const ARTIFACT_PLURALS: Record<ArtifactSubtype, string> = {
   list: "lists",
   safety_case: "safety cases",
   model: "models",
-  other: "artifacts of no recurring kind",
+  other: "artifacts of other kinds",
 };
 
 /**

@@ -28,7 +28,7 @@ export function getGrantContributionToolDefinition(): Tool {
       "answer to a question, a request, a structural proposal (two nodes " +
       "that are one, one node that is two, a better canonical wording), or " +
       "a node the graph does not hold yet: a claim, question or quantity, or an artifact (a list, a safety " +
-      "case, a model or one of no recurring kind, proposed by its specification). It is reviewed like anyone's and shown as from " +
+      "case, a model or one of another kind, proposed by its specification). It is reviewed like anyone's and shown as from " +
       "\"a funded mandate\"; the review is paid from the escrow (cost_sheet " +
       "lists what one costs), and the node's Steward decides what an " +
       "accepted contribution changes. A proposed node enters through the " +
@@ -63,7 +63,7 @@ export function getGrantContributionToolDefinition(): Tool {
           type: "string",
           enum: [...ARTIFACT_SUBTYPES],
           description:
-            "propose_artifact only, required: which kind of artifact, list, safety_case, model, or other (of no recurring kind).",
+            "propose_artifact only, required: which kind of artifact, list, safety_case, model, or other (any other kind).",
         },
         artifact_parts: {
           type: "object",

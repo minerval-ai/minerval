@@ -386,7 +386,7 @@ const CASE_ROLE_PROMPT = `${CASE_OPENING}${CASE_SPECIFICATION}${CASE_STRUCTURE}$
 
 // ---------------------------------------------------------------------------
 // The Steward of an artifact that keeps a document: a model (#488) and an
-// artifact of no recurring kind (#1324). The triggers and the document are
+// artifact of another kind (#1324). The triggers and the document are
 // shared; each has its own opening, specification and judgment.
 // ---------------------------------------------------------------------------
 
@@ -520,7 +520,7 @@ export function getArtifactStewardPublishedPrompt(): string {
   return buildAdminPrompt(
     `${ROLE_PROMPT}\n\n---\n\nThe role above is the one given to the Steward of a list. The Steward of a safety case is given the role below in its place.\n\n${CASE_ROLE_PROMPT}` +
       `\n\n---\n\nThe Steward of a model is given the role below in its place.\n\n${MODEL_ROLE_PROMPT}` +
-      `\n\n---\n\nThe Steward of an artifact of no recurring kind is given the role below in its place.\n\n${OTHER_ROLE_PROMPT}`
+      `\n\n---\n\nThe Steward of an artifact of another kind is given the role below in its place.\n\n${OTHER_ROLE_PROMPT}`
   );
 }
 
@@ -534,7 +534,7 @@ export function getModelStewardSystemPromptBlocks(): string[] {
   return buildAdminPromptBlocks(MODEL_ROLE_PROMPT);
 }
 
-/** The Steward of an artifact of no recurring kind. */
+/** The Steward of an artifact of another kind. */
 export function getOtherArtifactStewardSystemPromptBlocks(): string[] {
   return buildAdminPromptBlocks(OTHER_ROLE_PROMPT);
 }

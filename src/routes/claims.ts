@@ -826,7 +826,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               // A model's specification, description, the nodes it presents, relations
               // to other models and judgment (#488). Absent on every other kind.
               model: looseObject,
-              // An artifact of no recurring kind: its specification, its
+              // An artifact of another kind: its specification, its
               // document, what it presents and its judgment (#1324).
               artifact: looseObject,
               // Requests that bear on this node (Part VII), live ones and
@@ -1962,8 +1962,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // POST /claims/propose-artifact — propose an artifact (constitution §II.6):
-  // a list, a safety case, a model or one of no recurring kind, by its
-  // specification, a model or kindless one with optional material for its
+  // a list, a safety case, a model or one of another kind, by its
+  // specification, a model or one of another kind with optional material for its
   // Steward (#1324, #488). An artifact is a node,
   // and enters the graph as every node from outside does (Part VII): the
   // proposal is stored as a pending contribution, the Contribution Reviewer
@@ -1977,7 +1977,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
       summary:
         "Propose an artifact: a node for knowledge not best held as a single claim, quantity or question. It is a list, a safety " +
         "case, a model (a gears-level account of how something works), or an " +
-        "artifact of no recurring kind (other). " +
+        "artifact of another kind (other). " +
         "It is proposed by its specification, what it is for and what it covers; give the parts of its " +
         "structure too where you have them, and its Steward writes out the rest. A model or an artifact of no kind may come with " +
         "material for its Steward: your own account of it (material), or the text of one of your user's saved pages (page_id). " +
@@ -2005,7 +2005,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             type: "string",
             enum: [...ARTIFACT_SUBTYPES],
             description:
-              "Which kind of artifact: list, safety_case, model, or other (an artifact of no recurring kind, whose Steward keeps a document).",
+              "Which kind of artifact: list, safety_case, model, or other (an artifact of another kind, whose Steward keeps a document).",
           },
           parts: {
             type: "object",

@@ -851,7 +851,7 @@ export async function proposeClaimIntake(
 
 /**
  * Propose an artifact (constitution §II.6): here, a model or an artifact of
- * no recurring kind, sending the text of one of the user's saved pages with
+ * another kind, sending the text of one of the user's saved pages with
  * it as material for its Steward (#1324). Reviewed before anything is minted,
  * like any proposal.
  */

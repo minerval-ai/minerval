@@ -11,7 +11,7 @@ import type { ArtifactDocument as Doc, PresentedNode } from "@/lib/types";
 import { Prose } from "@/app/ask/prose";
 import styles from "./artifact.module.css";
 
-// The document a model's or a kindless artifact's Steward writes
+// The document a model's or another artifact's Steward writes
 // (constitution §II.6): markdown with the embeds a saved page uses, each
 // embedded node shown as the graph holds it now, with its own judgment, and
 // figures (a fenced block whose info string is svg).

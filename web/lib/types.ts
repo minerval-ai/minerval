@@ -753,7 +753,7 @@ export interface ClaimDetail {
   safety_case?: SafetyCaseDetail | null;
   /** A model's specification, description, components, relations and judgment (constitution §II.6, #488). */
   model?: ModelDetail | null;
-  /** An artifact of no recurring kind's specification, document and fidelity (constitution §II.6, #1324). */
+  /** An artifact of another kind's specification, document and fidelity (constitution §II.6, #1324). */
   artifact?: OtherArtifactDetail | null;
   /** Requests that bear on this node (Part VII, Requests). */
   requests?: RequestItem[];
@@ -780,7 +780,7 @@ export interface WaitingMessage {
 
 export type NodeKind = "claim" | "quantity" | "question" | "artifact";
 
-/** Which artifact a node of kind "artifact" is (constitution §II.6). "other" is an artifact of no recurring kind. */
+/** Which artifact a node of kind "artifact" is (constitution §II.6). "other" is an artifact of another kind. */
 export type ArtifactSubtype = "list" | "safety_case" | "model" | "other";
 
 // ---------------------------------------------------------------------------
@@ -2493,12 +2493,12 @@ export interface AssessmentUnderWay {
 }
 
 // ---------------------------------------------------------------------------
-// Artifacts that keep a document: models (#488) and artifacts of no recurring
-// kind (#1324). These mirror src/services/model-service.ts and
+// Artifacts that keep a document: models (#488) and artifacts of other
+// kinds (#1324). These mirror src/services/model-service.ts and
 // src/services/artifact-document-service.ts.
 // ---------------------------------------------------------------------------
 
-/** The document a model's or a kindless artifact's Steward writes in its passes: markdown with the embeds a saved page uses. */
+/** The document a model's or another artifact's Steward writes in its passes: markdown with the embeds a saved page uses. */
 export interface ArtifactDocument {
   body: string;
   revision: number;

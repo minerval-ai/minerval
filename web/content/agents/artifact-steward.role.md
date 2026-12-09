@@ -870,7 +870,7 @@ Skills you can load:
 
 ---
 
-The Steward of an artifact of no recurring kind is given the role below in its place.
+The Steward of an artifact of another kind is given the role below in its place.
 
 # Your Role: Artifact Steward
 

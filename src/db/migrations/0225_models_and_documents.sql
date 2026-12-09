@@ -1,11 +1,11 @@
--- Models, and artifacts of no recurring kind (constitution §II.6, #488,
+-- Models, and artifacts of other kinds (constitution §II.6, #488,
 -- #1324).
 --
 -- artifact_specs admits two more subtypes. 'model' is an explicit account of
 -- how something works: its specification names the phenomenon it accounts
 -- for and whether it describes or prescribes (which come together), who
 -- uses it where that helps place it, and what it does not account for. 'other' is an
--- artifact of no recurring kind, whose specification is its words alone.
+-- artifact of another kind, whose specification is its words alone.
 --
 -- artifact_documents holds the document the Steward of either keeps: for a
 -- model its description, for an artifact of no kind the artifact itself, markdown with the embeds a saved page uses. Every body in it is

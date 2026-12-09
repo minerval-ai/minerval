@@ -1,7 +1,7 @@
 /**
  * The document an artifact's Steward keeps (constitution §II.6, #488,
- * #1324): a model's description, or the whole of an artifact of no
- * recurring kind.
+ * #1324): a model's description, or the whole of an artifact of
+ * another kind.
  *
  * A document is markdown with the embeds a saved page uses (page-service.ts):
  * `[claim:<uuid>]` inline, `{{node <uuid>}}`, `{{nodes <uuid> ...}}` and
@@ -44,7 +44,7 @@ import { markSeveralInForce, recordMadeBeside } from "./judgment-version-service
 import { oneDefinitionForQuantitySql, oneForKeySql, refuseWhereHeldBelow } from "./layer-service.js";
 import { publicGraphJudges, publicJudgmentMessage } from "./mirrored-node-service.js";
 import { KindError, requireKind } from "./node-kind.js";
-import { PAGE_MAX_BODY_CHARS, PAGE_MAX_DECOMPOSITIONS, PAGE_MAX_NODES, pageEmbeds } from "./page-service.js";
+import { pageEmbeds } from "./page-service.js";
 
 /** Bodies a document keeps of what it said before, newest first: as many as a saved page keeps. */
 export const DOCUMENT_HISTORY_KEPT = 20;
@@ -81,27 +81,12 @@ async function requireDocumentArtifact(tx: TxQuery, claimId: string): Promise<Ar
   return subtype;
 }
 
-/**
- * Check what a document embeds: no more than a page may, and each an active
- * claim, quantity or question the graph holds. An artifact presents nodes
- * that hold judgments; it does not embed another artifact or itself.
- */
-export async function checkDocumentEmbeds(
-  tx: TxQuery,
-  claimId: string,
-  body: string
-): Promise<string[]> {
+/** Check what a document embeds: each a node the graph holds as active. */
+export async function checkDocumentEmbeds(tx: TxQuery, body: string): Promise<string[]> {
   const embeds = pageEmbeds(body);
-  if (embeds.ids.length > PAGE_MAX_NODES || embeds.decompositions.length > PAGE_MAX_DECOMPOSITIONS) {
-    throw new KindError(
-      `A document embeds at most ${PAGE_MAX_NODES} distinct nodes and ${PAGE_MAX_DECOMPOSITIONS} decompositions, as a page does; ` +
-        `this one names ${embeds.ids.length} and ${embeds.decompositions.length}. State the rest as nodes of their own and link the ones that matter.`
-    );
-  }
-  if (embeds.ids.includes(claimId.toLowerCase())) throw new KindError("A document does not embed its own artifact.");
   if (embeds.ids.length === 0) return [];
-  const rows = await tx.query<{ id: string; kind: NodeKind; state: string }>(
-    `SELECT id, kind, state FROM claims WHERE id = ANY($1::uuid[])`,
+  const rows = await tx.query<{ id: string; state: string }>(
+    `SELECT id, state FROM claims WHERE id = ANY($1::uuid[])`,
     [embeds.ids]
   );
   const byId = new Map(rows.map((r) => [r.id.toLowerCase(), r]));
@@ -109,13 +94,6 @@ export async function checkDocumentEmbeds(
   if (missing.length > 0) {
     throw new KindError(
       `The document embeds nodes the graph does not hold as active: ${missing.join(", ")}. Find or propose each with match_claim, or take it out.`
-    );
-  }
-  const artifacts = embeds.ids.filter((id) => byId.get(id)?.kind === "artifact");
-  if (artifacts.length > 0) {
-    throw new KindError(
-      `The document embeds other artifacts (${artifacts.join(", ")}). An artifact presents claims, quantities and questions; ` +
-        `name another artifact in words, with its page, where the reader needs it.`
     );
   }
   return embeds.ids;
@@ -139,7 +117,9 @@ export async function syncDocumentDrawsOn(tx: TxQuery, claimId: string, createdB
   const label = currentLabel();
   const embedded = await documentEmbedsIn(tx, claimId);
   const why = new Map<string, string>();
-  for (const id of embedded) why.set(id, "Presented in the artifact's document.");
+  // An artifact that names itself draws on nothing by it: an edge to itself
+  // would wake its own Steward with each pass.
+  for (const id of embedded) if (id !== claimId.toLowerCase()) why.set(id, "Presented in the artifact's document.");
   const wanted = [...why.keys()];
   for (const id of wanted) {
     // sameLabelOnly: the key holds the label, so an edge this conflicts with is this label's own.
@@ -173,9 +153,7 @@ async function writeDocumentIn(
 ): Promise<{ revision: number }> {
   const body = input.body.trim();
   if (!body) throw new KindError("A document has a body.");
-  const max = PAGE_MAX_BODY_CHARS;
-  if (body.length > max) throw new KindError(`A document holds at most ${max} characters; this one is ${body.length}.`);
-  await checkDocumentEmbeds(tx, input.claimId, body);
+  await checkDocumentEmbeds(tx, body);
   await refuseWhereHeldBelow(
     tx.query.bind(tx),
     "artifact_documents",
@@ -268,7 +246,7 @@ export async function writeArtifactDocument(input: {
 }
 
 // ---------------------------------------------------------------------------
-// An artifact of no recurring kind (#1324)
+// An artifact of another kind (#1324)
 // ---------------------------------------------------------------------------
 
 /** Write an artifact of no kind's specification: its words, and what it does not cover where it says. */
@@ -311,7 +289,7 @@ export async function restateOtherSpec(input: {
       `SELECT subtype, statement, not_covered FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
       [input.claimId]
     );
-    if (!current || current.subtype !== "other") throw new KindError(`Node ${input.claimId} is not an artifact of no recurring kind.`);
+    if (!current || current.subtype !== "other") throw new KindError(`Node ${input.claimId} is not an artifact of another kind.`);
     await refuseWhereHeldBelow(tx.query.bind(tx), "artifact_specs", { claim_id: input.claimId }, "this artifact's specification", (m) => new KindError(m));
     const statement = input.statement?.trim() || current.statement;
     const notCovered = input.notCovered === undefined ? current.not_covered : input.notCovered?.trim() || null;

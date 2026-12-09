@@ -128,7 +128,7 @@ export const CLAIM_VIEW_DESCRIPTION =
   "`nodes` (what it presents, each with its own judgment), `relations` to other models, and its judgment: fidelity, " +
   "`coherence`, `assessment.regimes` (adequacy in each regime it is used for), `assessment.comparison` and `headline` where " +
   "one is honest; " +
-  "`artifact` on an artifact of no recurring kind (§II.6): its specification, `document` (markdown whose embeds name nodes, " +
+  "`artifact` on an artifact of another kind (§II.6): its specification, `document` (markdown whose embeds name nodes, " +
   "written by its Steward; absent before its first pass), `nodes` (what it presents, with each node's own judgment), its fidelity " +
   "and `stale`; " +
   "`threshold_of` on a claim that cuts a quantity); `coverage`, " +

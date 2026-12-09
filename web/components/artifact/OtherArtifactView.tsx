@@ -14,7 +14,7 @@ import listStyles from "@/components/list/list.module.css";
 import { ArtifactDocumentBody } from "./ArtifactDocument";
 import styles from "./artifact.module.css";
 
-// The page of an artifact of no recurring kind (constitution §II.6, #1324):
+// The page of an artifact of another kind (constitution §II.6, #1324):
 // the artifact first, then how far it can be relied on. Its specification is
 // in the rail.
 

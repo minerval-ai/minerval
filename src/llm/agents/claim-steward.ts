@@ -863,7 +863,7 @@ async function runClaimStewardImpl(input: {
   const kindRole =
     kind === "question" ? "question_steward" : kind === "artifact" ? "artifact_steward" : "claim_steward";
   // Which artifact (§II.6): a list, a safety case, a model and an artifact of
-  // no recurring kind have one role, and each its own tools and prompt.
+  // another kind have one role, and each its own tools and prompt.
   const subtype = kind === "artifact" ? await artifactSubtypeOf(input.claimId) : null;
   const isCase = subtype === "safety_case";
   const documentSubtype = subtype === "model" || subtype === "other" ? subtype : null;

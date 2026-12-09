@@ -864,8 +864,8 @@ export async function exportCase(claimId: string): Promise<CaseExport | null> {
 
 /**
  * An artifact's record as a read of its node serves it, under the key of its
- * kind: `list`, `safety_case`, `model`, or `artifact` for an artifact of no
- * recurring kind. Exactly one is set on an artifact whose specification this
+ * kind: `list`, `safety_case`, `model`, or `artifact` for an artifact of
+ * another kind. Exactly one is set on an artifact whose specification this
  * reader reads; none on any other node.
  */
 export interface ArtifactDetail {

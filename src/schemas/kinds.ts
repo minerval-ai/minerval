@@ -34,7 +34,7 @@ export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
 /**
  * The kinds of artifact (§II.6). Three recur and have a suggested structure:
  * lists (#845), safety cases (#1211) and models (#488). `other` is an
- * artifact of no recurring kind (#1324): its specification is its words
+ * artifact of another kind (#1324): its specification is its words
  * alone, and what its Steward keeps is a document, markdown that presents
  * the nodes it draws on live, as a saved page does.
  */
@@ -240,7 +240,7 @@ export type ModelSpecInput = z.infer<typeof modelSpecSchema>;
 export const modelSpecPartsSchema = modelSpecSchema;
 
 // ---------------------------------------------------------------------------
-// Artifacts of no recurring kind (§II.6, #1324)
+// Artifacts of other kinds (§II.6, #1324)
 // ---------------------------------------------------------------------------
 
 /** An artifact of no kind has no suggested structure; its specification may say what it does not cover. */

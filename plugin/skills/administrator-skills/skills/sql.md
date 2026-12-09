@@ -9,7 +9,7 @@ metadata:
     version: 16
     since_epoch: 2026-11-responsive-funding
     changelog:
-      16: "artifacts, artifact_assessments, case_elements, model_relations and artifact_documents: what each artifact is meant to be, its Steward's judgments, a safety case's structure, a model's relations to other models, and the document a model or a kindless artifact keeps"
+      16: "artifacts, artifact_assessments, case_elements, model_relations and artifact_documents: what each artifact is meant to be, its Steward's judgments, a safety case's structure, a model's relations to other models, and the document a model or an artifact of another kind keeps"
       15: "ledger carries closed_reason (#1045): why a cancelled row was cancelled, in the platform's words (an ingest whose site refused the fetch, a document too long to read, an extraction given up on), null on any other row; a cancelled row's money is back with its payers"
       14: "ledger carries partition (#1005): the tag slug, residual or graph a consistency_sweep row reads, so a sweep joins nodes.tags; the skill says what target_ref holds for each kind of row"
       13: "plan_items carries added_by, added_at and added_run_id: who put each item in the plan (the Grantmaker's draft, its planning pass, its chat with the funder, or its own review pass) and when; null on items added before they were recorded"
@@ -182,7 +182,7 @@ unknown.
 - `model_relations`: id, model_id, other_model_id, relation (rival,
   refines, special_case_of, variant_of: model_id refines other_model_id;
   a rival pair is one row, read from both sides), note, created_at
-- `artifact_documents`: a model's description, or the document a kindless artifact keeps.
+- `artifact_documents`: a model's description, or the document an artifact of another kind keeps.
   node_id, body (markdown with page embeds and svg figures, written by the
   artifact's Steward), revision, updated_at
 
