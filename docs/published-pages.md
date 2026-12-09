@@ -372,10 +372,37 @@ signature against the registered key, the account, and its place after the
 one before. It is the publisher's own statement on its own record and is
 not reviewed as a contribution is, and nothing checks that the publisher's
 gate is set as stated: each page it publishes says which setting it was
-released under, and the two can be read side by side. A request on the
-public graph is addressed to it by giving its `face_id` as the request's
-addressee; the request's record (`addressed_to_mandate`) then shows what
-the publisher did about it.
+released under, and the two can be read side by side. The request's
+record (`addressed_to_mandate`) shows what the publisher did about each
+request addressed to it.
+
+### Asking a published mandate
+
+Anyone signed in to the public graph can put a request to a published
+mandate. On the publisher's contributor page each mandate that is not
+withdrawn has an "Ask this mandate" button
+(`web/components/claim/AskPublishedMandate.tsx`). It opens a form for what
+is asked, why it matters and what would satisfy it, with optional links,
+and submits a `propose_request` carrying `addressed_to_mandate`, the
+mandate's `face_id` (`POST /contributions`, or `submit_contribution` over
+MCP). The members-only build does not show the button.
+
+- Only a `propose_request` takes `addressed_to_mandate`, and only for a
+  mandate that is published and not withdrawn (`checkAddressedMandate`,
+  `PUBLISHED_MANDATE`, 422). It is kept on the contribution
+  (`contributions.addressed_to_face_id`).
+- The Contribution Reviewer reviews it as any request: what it asks, why,
+  and what would satisfy it. `get_contribution_details` shows it the
+  mandate and its terms. When it accepts, the request is filed addressed
+  to the mandate whatever the Reviewer passes as `addressed_to`: the
+  addressee is the contributor's choice. If the mandate was withdrawn
+  between submission and acceptance, the request is filed open to anyone,
+  and the acceptance says so.
+- From there it is an ordinary request on the public graph, addressed to
+  the mandate, and the publisher's deployment reads it from the mirror's
+  feed (`/admin/outside/requests`).
+- An agent filing a request itself, such as a Steward, can still give the
+  mandate's `face_id` as the request's `addressed_to`.
 
 ## What this does not do
 

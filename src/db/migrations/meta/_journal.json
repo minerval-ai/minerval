@@ -1566,8 +1566,15 @@
     {
       "idx": 223,
       "version": "7",
-      "when": 1796771583283,
-      "tag": "0223_models_and_documents",
+      "when": 1796770620774,
+      "tag": "0223_contribution_addressed_mandate",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1796828189973,
+      "tag": "0224_models_and_documents",
       "breakpoints": true
     }
   ]
