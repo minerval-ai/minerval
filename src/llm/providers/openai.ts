@@ -26,7 +26,9 @@ import { getUsageContext } from "../usage-context.js";
 import { logCacheUsage, recordCallUsage } from "./metering.js";
 import {
   assertAnthropicOnlyCapabilitiesUnused,
+  assertRelayable,
   joinSystemBlocks,
+  relayUsage,
   sanitizeSchemaName,
   toStrictJsonSchema,
 } from "./openai-dialect.js";
@@ -40,7 +42,9 @@ import {
 import type {
   CompleteRequest,
   CompletionResult,
+  OpenAiDialectRelayRequest,
   ProviderAdapter,
+  RelayResult,
   StructuredRequest,
   SystemPrompt,
   ToolCompleteRequest,
@@ -160,6 +164,20 @@ function meter(response: OpenAI.Responses.Response, model: string) {
 
 export const openaiAdapter: ProviderAdapter = {
   name: "openai",
+
+  /**
+   * A Responses API request as the copy of Minerval in an eval session wrote
+   * it. Sent as written but for `store: false`, the deployment's own terms
+   * with OpenAI (see the header). The response is passed back as it came, a
+   * refusal or a failed status included: the copy's adapter reads them itself.
+   */
+  async relayOpenAiDialect(req: OpenAiDialectRelayRequest): Promise<RelayResult> {
+    assertRelayable(req, "OpenAI", "responses");
+    const model = String(req.body.model ?? "");
+    const response = await getClient().responses.create({ ...req.body, store: false, stream: false } as unknown as ResponseCreateParams);
+    const usage = meter(response, model);
+    return { body: response as unknown as Record<string, unknown>, usage: relayUsage(usage), servedModel: response.model ?? null };
+  },
 
   async complete(req: CompleteRequest): Promise<CompletionResult> {
     assertAnthropicOnlyCapabilitiesUnused("OpenAI", req.model, req);

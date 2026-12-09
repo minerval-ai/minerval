@@ -20,7 +20,9 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { toolUseLoop } from "../client.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
-import { currentLabel, runBudget, runWithUsageContext, withAgent, withPassBudget, withSkills } from "../usage-context.js";
+import { currentLabel, getUsageContext, runBudget, runWithUsageContext, withAgent, withPassBudget, withSkills } from "../usage-context.js";
+import { evalSessionSentence } from "../tools/spend-tools.js";
+import { commissionEvalSession } from "../../services/eval-session-service.js";
 import { getProgramOfficerSystemPromptBlocks } from "../prompts/program-officer.js";
 import { getGraphReadToolDefinitions, executeGraphReadTool } from "../tools/graph-read-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
@@ -106,7 +108,13 @@ const DECIDE_PETITIONS: Tool = {
   },
 };
 
-export const COMMISSION_FOR_MANDATE: Tool = {
+/**
+ * The Grantmaker's and officers' commission, built per run: the eval_session
+ * kind is offered only where the deployment runs sessions.
+ */
+export function commissionForMandate(): Tool {
+  const evalSessions = loadConfig().evalSessionsEnabled;
+  return {
   name: "commission",
   description:
     "Pay for runs from your mandate's money: one entry or many, paid from the " +
@@ -129,7 +137,11 @@ export const COMMISSION_FOR_MANDATE: Tool = {
     "more is spent. A node that already has a pass paid for gets your " +
     "brief in its inbox, at no cost. A pass named by its row's action_id " +
     "is commissioned on that row's tier and queues its node, like one " +
-    "named by target.",
+    "named by target." +
+    (evalSessions
+      ? " An entry of kind eval_session is paid from the mandate's money like the rest, its brief the session's " +
+        "whole task, with target the node it bears on if there is one. " + evalSessionSentence().trim()
+      : ""),
   input_schema: {
     type: "object" as const,
     properties: {
@@ -139,17 +151,33 @@ export const COMMISSION_FOR_MANDATE: Tool = {
           type: "object",
           properties: {
             item: { type: "string", description: "Optional: the inbox item this answers (i1, i2, …, or its id); it is marked handled." },
-            kind: { type: "string", enum: ["pass", "research"], description: "pass (the default, with target or action_id) or research." },
+            kind: {
+              type: "string",
+              enum: evalSessions ? ["pass", "research", "eval_session"] : ["pass", "research"],
+              description:
+                "pass (the default, with target or action_id) or research." +
+                (evalSessions ? " eval_session: an instrument that evaluates Minerval." : ""),
+            },
             research_tier: { type: "string", enum: ["cheap", "standard", "strong"], description: "For research: the Researcher's tier." },
             contribution_budget_owls: {
               type: "number",
               description: "For research: owls of the mandate's money for reviewing the contributions it submits (default 0: it only reports).",
             },
-            target: { type: "string", description: "For a Steward pass: the node's id." },
+            target: {
+              type: "string",
+              description:
+                "For a Steward pass: the node's id." +
+                (evalSessions ? " For an eval session, optional: the node it bears on, where its report is filed as a source." : ""),
+            },
             action_id: { type: "string", description: "For any other work: the ledger row's id." },
             budget_owls: { type: "number" },
             tier: { type: "string", enum: ["standard", "strong"] },
-            brief: { type: "string", description: "What the Steward should look at, and why." },
+            brief: {
+              type: "string",
+              description:
+                "What the Steward should look at, and why." +
+                (evalSessions ? " For an eval session, its whole task: what to measure about Minerval and why." : ""),
+            },
             reason: { type: "string", description: "Why this is worth the mandate's money, in a line." },
           },
           required: ["budget_owls", "brief", "reason"],
@@ -158,7 +186,8 @@ export const COMMISSION_FOR_MANDATE: Tool = {
     },
     required: ["entries"],
   },
-};
+  };
+}
 
 const HOLD: Tool = {
   name: "hold",
@@ -287,7 +316,7 @@ export const WRITE_OPERATING_POLICY: Tool = {
 
 export function getOfficerToolDefinitions(role: Role): Tool[] {
   const costing = getActiveSkillToolDefinitions(listSkills(), "program-officer");
-  const base = [DECIDE_PETITIONS, COMMISSION_FOR_MANDATE, HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), ...costing];
+  const base = [DECIDE_PETITIONS, commissionForMandate(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), ...costing];
   return role === "officer" ? [...base, ESCALATE] : [...base, WRITE_OPERATING_POLICY];
 }
 
@@ -885,6 +914,35 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
         results.push({ target, ok: false, message: `More than your limit of ${owls(ctx.limitMicroUsd)} owls in one decision. Escalate it.` });
         continue;
       }
+      if (e.kind === "eval_session") {
+        // An officer may commission one too: the report goes to the
+        // mandate's inbox, so no session needs to wait for it.
+        const r = await commissionEvalSession({
+          payer: { kind: "grant", grantId: ctx.grant.id },
+          brief: String(e.brief ?? ""),
+          budgetMicroUsd: budget,
+          requestedBy: ctx.decidedBy === "officer" ? "program_officer" : "grantmaker",
+          requesterRunId: getUsageContext().runId ?? null,
+          grantId: ctx.grant.id,
+          deliverToNode: null,
+          claimIds: target ? [target] : [],
+        });
+        if (r.ok) {
+          await markHandled(ctx, e.item ? ctx.labels.get(String(e.item))?.item : undefined);
+          await logDecision(ctx, { itemKind: "commission", decision: "commissioned an eval session", target: r.sessionId, owls: budget, reason: String(e.reason ?? ""), actionId: r.actionId });
+          results.push({
+            target: `eval session ${r.sessionId}`,
+            ok: true,
+            message:
+              `Commissioned eval session ${r.sessionId} at ${owls(budget)} owls. It runs on its own for hours; its report ` +
+              `comes to the mandate's inbox` + (target ? `, filed as a source on ${target}` : "") +
+              `, and its code changes go to a branch a person reviews.`,
+          });
+        } else {
+          results.push({ target: "eval session", ok: false, message: r.message });
+        }
+        continue;
+      }
       if (e.kind === "research") {
         // Research is the Grantmaker's: its report returns into its
         // session, which an officer's sitting does not have.
@@ -1364,7 +1422,7 @@ export const AMEND_COMMISSIONS: Tool = {
 export function getMandateOperationsToolDefinitions(opts: { chat: boolean }): Tool[] {
   return [
     WRITE_OPERATING_POLICY,
-    COMMISSION_FOR_MANDATE,
+    commissionForMandate(),
     DECIDE_PETITIONS,
     HOLD,
     DECLINE,

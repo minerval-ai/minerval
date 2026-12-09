@@ -23,7 +23,7 @@ import {
 import { processNextEvalAction } from "../../src/workers/eval-session-executor.js";
 import { startGateway, type Gateway } from "../../src/services/eval-gateway.js";
 import { EgressNotConfinedError, type EvalLauncher, type LaunchSpec } from "../../src/services/eval-launcher.js";
-import { OWL, creditOwls, owlBalance, seedClaim, seedUser } from "./helpers.js";
+import { OWL, creditOwls, owlBalance, seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
 
 const BRIEF =
   "Measure how often the Matcher joins paraphrases of a claim to the existing claim on the lableak cluster, and compare it with the last release.";
@@ -324,5 +324,38 @@ describe("eval sessions", () => {
     expect(out).toMatchObject({ sessionId: res.sessionId, sessionStatus: "orphaned" });
     expect(launcher.stopped).toEqual(["left-behind"]);
     expect(await owlBalance(person)).toBe(9 * OWL);
+  });
+
+  it("is commissioned by a mandate's Grantmaker from the mandate's money, its report bound for the mandate", async () => {
+    const { commissionForMandate, executeMandateOperationsTool } = await import("../../src/llm/agents/program-officer.js");
+    const kinds = () => {
+      const entries = (commissionForMandate().input_schema.properties as Record<string, { items: { properties: { kind: { enum: string[] } } } }>).entries!;
+      return entries.items.properties.kind.enum;
+    };
+    expect(kinds()).toContain("eval_session");
+    expect(commissionForMandate().description).toMatch(/kind eval_session: an instrument for evaluating Minerval/);
+
+    const funder = await seedUser("eval-mandate-funder");
+    const { grantId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 50 * OWL });
+    const node = await seedClaim("a claim about how Minerval's Matcher performs");
+    const brief = "Measure how often the Matcher merges claims that differ in scope, on the corpus clusters, and say why it does.";
+    const commission = async (entry: Record<string, unknown>) =>
+      JSON.parse((await executeMandateOperationsTool(grantId, "commission", { entries: [{ kind: "eval_session", brief, reason: "the mission needs it", ...entry }] }, { chat: false }))!);
+
+    const ok = await commission({ budget_owls: 20, target: node });
+    expect(ok.results[0]).toMatchObject({ ok: true });
+    const [row] = await rawQuery<{ grant_id: string; requested_by: string; claim_ids: string[]; deliver_to_node: string | null; ceiling_micro_usd: string }>(
+      `SELECT grant_id, requested_by, claim_ids, deliver_to_node, ceiling_micro_usd FROM eval_sessions WHERE grant_id = $1`,
+      [grantId]
+    );
+    expect(row).toMatchObject({ grant_id: grantId, requested_by: "grantmaker", claim_ids: [node], deliver_to_node: null });
+    expect(Number(row!.ceiling_micro_usd)).toBe(20 * OWL);
+    const [decision] = await rawQuery<{ decision: string }>(`SELECT decision FROM mandate_decisions WHERE grant_id = $1 AND item_kind = 'commission'`, [grantId]);
+    expect(decision!.decision).toBe("commissioned an eval session");
+
+    // Past what the escrow holds uncommitted, nothing is commissioned.
+    const over = await commission({ budget_owls: 40 });
+    expect(over.results[0]).toMatchObject({ ok: false });
+
   });
 });

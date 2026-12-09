@@ -64,6 +64,8 @@ import type { ModelEndpoint } from "./endpoint-config.js";
 import { logCacheUsage, recordCallUsage } from "./metering.js";
 import {
   assertAnthropicOnlyCapabilitiesUnused,
+  assertRelayable,
+  relayUsage,
   fromChatMessage,
   mapFinishReason,
   sanitizeSchemaName,
@@ -71,12 +73,14 @@ import {
   toChatTools,
   toStrictJsonSchema,
 } from "./openai-dialect.js";
-import { endpointProviderName, parseEndpointModelId } from "./routing.js";
+import { ENDPOINT_ID_PREFIX, endpointProviderName, parseEndpointModelId } from "./routing.js";
 import type {
   CompleteRequest,
   CompletionResult,
   EndpointProviderName,
+  OpenAiDialectRelayRequest,
   ProviderAdapter,
+  RelayResult,
   StructuredRequest,
   ToolCompleteRequest,
   ToolCompletionResult,
@@ -346,6 +350,21 @@ export function endpointAdapterFor(modelId: string): ProviderAdapter {
 
   return {
     name,
+
+    /**
+     * A Chat Completions request as the copy of Minerval in an eval session
+     * wrote it, `model` the model as this endpoint knows it. Priced from the
+     * rates the deployment declares for the endpoint, so a reply that comes
+     * without token counts is refused here as it is on every other call.
+     */
+    async relayOpenAiDialect(req: OpenAiDialectRelayRequest): Promise<RelayResult> {
+      assertRelayable(req, label, "chat/completions");
+      const wireModel = String(req.body.model ?? "");
+      const { completion } = await create(endpoint, wireModel, { ...req.body, stream: false } as unknown as ChatParams);
+      // Recorded under the id a deployment would configure, as every call here is.
+      const usage = meter(endpoint, `${ENDPOINT_ID_PREFIX}${endpoint.name}/${wireModel}`, completion);
+      return { body: completion as unknown as Record<string, unknown>, usage: relayUsage(usage), servedModel: completion.model ?? null };
+    },
 
     async complete(req: CompleteRequest): Promise<CompletionResult> {
       const { endpoint, wireModel } = endpointFor(req.model);

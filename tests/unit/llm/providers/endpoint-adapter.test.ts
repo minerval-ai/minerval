@@ -453,3 +453,21 @@ describe("a model id that cannot be served", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("a relayed call (the eval session gateway's path)", () => {
+  it("goes to the endpoint as written, priced from its declared rates under the id a deployment configures", async () => {
+    const adapter = getAdapter(MODEL);
+    const out = await adapter.relayOpenAiDialect!({ path: "chat/completions", body: { model: WIRE_MODEL, messages: [{ role: "user", content: "hi" }] } });
+    expect(String(fetchMock.mock.calls[0]![0])).toBe("http://vllm.internal:8000/v1/chat/completions");
+    expect(sentBody()).toMatchObject({ model: WIRE_MODEL });
+    expect(out.usage).toMatchObject({ inputTokens: 100, outputTokens: 20 });
+    expect(meterLlmUsage).toHaveBeenCalledWith(expect.objectContaining({ model: MODEL, providerCostMicroUsd: 80 }));
+  });
+
+  it("is refused when the endpoint reports no token counts", async () => {
+    fetchMock.mockImplementation(async () => json(completion({ usage: undefined })));
+    await expect(
+      getAdapter(MODEL).relayOpenAiDialect!({ path: "chat/completions", body: { model: WIRE_MODEL, messages: [] } })
+    ).rejects.toBeInstanceOf(EndpointUnmeteredError);
+  });
+});

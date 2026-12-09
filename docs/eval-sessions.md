@@ -56,7 +56,12 @@ shared `commission` tool is offered the kind (the Steward, Curator,
 Auditor, Consistency checker and Correspondent), and it is accepted from a
 run that serves a node or is funded by a mandate, since the report has to
 go somewhere: the node's inbox or the mandate's. It is filed as a source
-on the node. The Grantmaker's own `commission` does not offer the kind.
+on the node. The Grantmaker's own `commission`, and its officers', offer the
+kind too (`src/llm/agents/program-officer.ts`): the session is paid from the
+mandate's escrow under its pace like any entry, its report comes to the
+mandate's inbox, and an entry's optional `target` names the node it is filed
+on as a source. An officer may commission one within its per-decision limit,
+since nothing waits in a session for the report.
 The commission tool offers the kind only where the deployment runs
 sessions, and says it is for evaluating Minerval, research on anything else
 being the Researcher's.
@@ -203,8 +208,35 @@ Each call goes through `relayMessages`, the seventh function of the LLM
 seam: the same door as every other call (the logged-run guard, the
 provider allowed and cleared for the run's label, the model priced), so
 "no model call outside a run" (docs/run-log.md) holds without an
-exception. Anthropic models only, by decision: this instrument does not
-follow the model-agnostic preference elsewhere.
+exception. The session itself runs on a Claude model, since it is a Claude
+Code session.
+
+The copy of Minerval a session runs calls its other providers through the
+gateway too, each on the API Minerval's own adapter for it speaks:
+`POST /openai/v1/responses` for OpenAI, `POST /openrouter/v1/chat/completions`
+for OpenRouter, and `POST /endpoints/<name>/v1/chat/completions` for each
+endpoint the deployment declares (`MODEL_ENDPOINTS`). Each goes through
+`relayOpenAiDialect`, the eighth function of the seam, by the same door:
+the request's model must route to the provider the path names, the provider
+is allowed and cleared for the session's label, and the call is metered on
+the session's budget and recorded on its run. The request is sent as the
+copy wrote it, but for the deployment's own terms with each provider:
+`store: false` for OpenAI, and for OpenRouter usage reported and only hosts
+that do not train on prompts (`data_collection: deny`). An endpoint's call is
+priced from its declared rates, and refused when it reports no token counts,
+as every call to one is. These calls are not streamed, since Minerval's own
+adapters never stream them. Embeddings are not relayed: Minerval does not
+meter them, so a session's budget could not bound them, and the copy
+searches and matches by keywords without them.
+
+The session's start tells the runner which of these the deployment has: a
+provider it holds a key for, and its endpoints with their rates. The runner
+points the copy's adapters at the gateway for each, with the session's token
+as the key (`eval-session/copy-env.mjs`: `OPENAI_BASE_URL`,
+`OPENROUTER_BASE_URL`, and `MODEL_ENDPOINTS` naming each endpoint at its
+route), and the brief names them, with the deployment's own model settings
+(`STEWARD_MODEL`, `MATCHER_MODEL` and the rest), which the copy does not use
+until the session sets them.
 
 What the run log keeps of a call is what is new since the session's last
 call in the same conversation (a conversation is known by its system prompt

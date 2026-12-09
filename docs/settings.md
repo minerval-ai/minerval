@@ -304,6 +304,7 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `model_providers.openrouter_provider_sort` | `OPENROUTER_PROVIDER_SORT` | administrators | live | none | How OpenRouter picks among a model's hosts: by price, throughput or latency. |
+| `model_providers.openrouter_base_url` | `OPENROUTER_BASE_URL` | administrators | live | `https://openrouter.ai/api/v1` | OpenRouter's API address. |
 | `model_providers.anthropic_api_key` | `ANTHROPIC_API_KEY` | administrators (sealed) | live |  | Anthropic's key. |
 | `model_providers.openai_api_key` | `OPENAI_API_KEY` | administrators (sealed) | live |  | OpenAI's key, for its models and for embeddings. |
 | `model_providers.openrouter_api_key` | `OPENROUTER_API_KEY` | administrators (sealed) | live |  | OpenRouter's key. |
