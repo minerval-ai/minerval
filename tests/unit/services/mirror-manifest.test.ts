@@ -44,6 +44,7 @@ describe("the mirror manifest", () => {
       "arguments",
       "argument_subclaims",
       "case_elements",
+      "list_entries",
       "model_relations",
       "artifact_documents",
       "claim_instances",

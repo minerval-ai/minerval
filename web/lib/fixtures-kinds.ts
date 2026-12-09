@@ -708,7 +708,8 @@ export const FLU_ORIGIN_LIST: ClaimDetail = {
         "A claim that the pandemic began in a named place or places, advanced in peer-reviewed work or a scholarly monograph with evidence from before March 1918.",
       exclusion: "Claims about how the pandemic spread once it had begun, and claims about its later waves.",
       ordering: "By the earliest date the hypothesis puts the start, earliest first; a hypothesis with no single date last.",
-      entry_kinds: ["claim"],
+      entry_description: "A claim of the graph.",
+      entry_fields: [],
     },
     fidelity: "incomplete",
     assessment: {
@@ -725,24 +726,38 @@ export const FLU_ORIGIN_LIST: ClaimDetail = {
     },
     entries: [
       {
-        id: "flu-origin-france", kind: "claim", status: "inconclusive",
-        text: "The 1918 influenza pandemic began in British army camps in northern France in 1916–1917.",
+        id: "e-france", node_id: "flu-origin-france", name: null, body: null, fields: {},
         note: "Names a place (Étaples and Aldershot camps); argued by Oxford and colleagues from outbreaks of purulent bronchitis in 1916–1917.",
       },
       {
-        id: "flu-origin-china", kind: "claim", status: "inconclusive",
-        text: "The 1918 influenza pandemic began in northern China and reached Europe with the Chinese Labour Corps.",
+        id: "e-china", node_id: "flu-origin-china", name: null, body: null, fields: {},
         note: "Names a place; argued by Humphries from respiratory outbreaks in Shanxi in late 1917 and the Corps' transit through Canada.",
       },
       {
-        id: "flu-origin-kansas", kind: "claim", status: "doubtful", changed_since: true,
-        text: "The 1918 influenza pandemic began in rural Kansas in early 1918.",
+        id: "e-kansas", node_id: "flu-origin-kansas", name: null, body: null, fields: {}, changed_since: true,
         note: "Names a place (Haskell County); argued by Barry from a local physician's report of severe influenza in January–February 1918.",
       },
       {
-        id: "flu-origin-diffuse", kind: "claim", status: null,
-        text: "The 1918 pandemic virus emerged gradually in several places before the spring 1918 wave.",
+        id: "e-diffuse", node_id: "flu-origin-diffuse", name: null, body: null, fields: {},
         note: "Names several places at once; argued from phylogenetic dating that puts the virus's emergence years before 1918.",
+      },
+    ],
+    nodes: [
+      {
+        id: "flu-origin-france", kind: "claim", status: "inconclusive", credence: null, standing: null, estimate: null, unit: null, changed_since: false,
+        text: "The 1918 influenza pandemic began in British army camps in northern France in 1916–1917.",
+      },
+      {
+        id: "flu-origin-china", kind: "claim", status: "inconclusive", credence: null, standing: null, estimate: null, unit: null, changed_since: false,
+        text: "The 1918 influenza pandemic began in northern China and reached Europe with the Chinese Labour Corps.",
+      },
+      {
+        id: "flu-origin-kansas", kind: "claim", status: "doubtful", credence: null, standing: null, estimate: null, unit: null, changed_since: true,
+        text: "The 1918 influenza pandemic began in rural Kansas in early 1918.",
+      },
+      {
+        id: "flu-origin-diffuse", kind: "claim", status: null, credence: null, standing: null, estimate: null, unit: null, changed_since: false,
+        text: "The 1918 pandemic virus emerged gradually in several places before the spring 1918 wave.",
       },
     ],
     left_out: [
@@ -754,6 +769,99 @@ export const FLU_ORIGIN_LIST: ClaimDetail = {
     ],
     stale: true,
     changed_entries: 1,
+  },
+  dependents: [],
+  related: [],
+};
+
+// A list whose entries are not nodes (#1359): the influenza pandemics since
+// 1900, each a thing named, with the list's fields as columns. The death
+// toll of 1918 is a contested quantity the graph holds, so its entry embeds
+// that node rather than stating a figure of its own (§II.6).
+export const FLU_PANDEMICS_LIST_ID = "flu-pandemics-since-1900";
+// The 1918 death toll as this list presents it. Embeds are matched by uuid, so
+// it stands in for FLU_DEATHS here under one.
+const FLU_DEATHS_EMBED = "7c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5";
+
+export const FLU_PANDEMICS_LIST: ClaimDetail = {
+  claim: {
+    id: FLU_PANDEMICS_LIST_ID,
+    kind: "artifact",
+    text: "Influenza pandemics since 1900",
+    claim_type: "empirical_derived",
+    state: "active",
+    decomposition_status: "complete",
+    importance: 0.3,
+    contestation: null,
+    steward_state: "done",
+    created_by: "user",
+    created_at: CREATED,
+    updated_at: ASSESSED,
+  },
+  subclaim_count: 1,
+  formalization: null, verification: null, bounty: null, attempts: [], prize_claims: [], research_runs: [],
+  assessment: null,
+  list: {
+    spec: {
+      subtype: "list",
+      statement: "Every influenza pandemic since 1900, with when it ran, the virus that caused it, and how many it killed.",
+      purpose: "Which influenza pandemics there have been since 1900, and how they compare.",
+      inclusion: "An outbreak of a novel influenza A virus that the WHO, or the scholarship before the WHO existed, counts as a pandemic.",
+      exclusion: "Seasonal epidemics, however severe, and outbreaks of zoonotic influenza that did not spread between people.",
+      ordering: "By the year it began.",
+      entry_description: "A pandemic.",
+      entry_fields: ["Years", "Subtype", "Estimated deaths"],
+    },
+    fidelity: "faithful",
+    assessment: {
+      fidelity: "faithful",
+      summary:
+        `Faithful. The list holds the four pandemics the WHO and the scholarship count since 1900. Death tolls are estimates of very different quality: the 1918 figure is [[claim:${FLU_DEATHS_EMBED}|a contested quantity the graph assesses]], and the list shows that assessment rather than a figure of its own; the later figures are the ranges the WHO and CDC give.`,
+      reasoning_trace:
+        "Checked each candidate against the inclusion: a novel influenza A virus, counted as a pandemic. The 1977 Russian flu was considered and left out: it was a reintroduction of an H1N1 strain, not a novel virus. Fields were filled from the WHO's pandemic fact sheets and the CDC's past-pandemics page.",
+      gaps: null,
+      confidence: 0.8,
+      model: "claude-opus-5-5",
+      assessed_at: ASSESSED,
+    },
+    entries: [
+      {
+        id: "e-1918", node_id: null, name: "1918 pandemic (\"Spanish flu\")",
+        body: `Three waves, the second the deadliest, killing young adults at unusual rates.\n\n{{node ${FLU_DEATHS_EMBED}}}`,
+        fields: { Years: "1918–1920", Subtype: "H1N1", "Estimated deaths": "see below" },
+        note: "A novel H1N1 virus; counted as a pandemic everywhere.",
+      },
+      {
+        id: "e-1957", node_id: null, name: "1957 pandemic (\"Asian flu\")", body: null,
+        fields: { Years: "1957–1958", Subtype: "H2N2", "Estimated deaths": "1–4 million" },
+        note: "A novel H2N2 reassortant, first reported in East Asia.",
+      },
+      {
+        id: "e-1968", node_id: null, name: "1968 pandemic (\"Hong Kong flu\")", body: null,
+        fields: { Years: "1968–1969", Subtype: "H3N2", "Estimated deaths": "1–4 million" },
+        note: "A novel H3N2 reassortant.",
+      },
+      {
+        id: "e-2009", node_id: null, name: "2009 pandemic", body: null,
+        fields: { Years: "2009–2010", Subtype: "H1N1pdm09", "Estimated deaths": "151,700–575,400" },
+        note: "Declared a pandemic by the WHO in June 2009; the range is the CDC's estimate for its first year.",
+      },
+    ],
+    nodes: [
+      {
+        id: FLU_DEATHS_EMBED, kind: "quantity", status: null, credence: null, standing: null, changed_since: false,
+        text: "Worldwide deaths from the 1918–1920 influenza pandemic",
+        estimate: FLU_ESTIMATE, unit: FLU_DEFINITION.unit,
+      },
+    ],
+    left_out: [
+      {
+        id: null, name: "1977 Russian flu", text: null, kind: null,
+        reason: "A reintroduction of an H1N1 strain circulating before 1957, not a novel virus; the inclusion asks for a novel one.",
+      },
+    ],
+    stale: false,
+    changed_entries: 0,
   },
   dependents: [],
   related: [],
@@ -1154,7 +1262,7 @@ export const FLU_TIMELINE: ClaimDetail = {
   related: [],
 };
 
-export const KIND_CLAIMS: ClaimDetail[] = [FLU_DEATHS, FLU_OVER_50M, FLU_ORIGIN, FLU_ORIGIN_LIST, SAFETY_CASE, SIR_MODEL, FLU_TIMELINE];
+export const KIND_CLAIMS: ClaimDetail[] = [FLU_DEATHS, FLU_OVER_50M, FLU_ORIGIN, FLU_ORIGIN_LIST, FLU_PANDEMICS_LIST, SAFETY_CASE, SIR_MODEL, FLU_TIMELINE];
 
 // The quantity and the question as the browse list and search serve them,
 // so the offline /claims shows every kind (the cut claim is a plain claim).
@@ -1176,6 +1284,12 @@ export const KIND_INDEX: SearchResultItem[] = [
     state: "active", similarity_score: 0.44, importance: FLU_ORIGIN_LIST.claim.importance,
     assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
     fidelity: "incomplete",
+  },
+  {
+    id: FLU_PANDEMICS_LIST_ID, kind: "artifact", artifact_subtype: "list", text: FLU_PANDEMICS_LIST.claim.text, claim_type: "empirical_derived",
+    state: "active", similarity_score: 0.42, importance: FLU_PANDEMICS_LIST.claim.importance,
+    assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
+    fidelity: "faithful",
   },
   {
     id: CASE_ID, kind: "artifact", artifact_subtype: "safety_case", text: SAFETY_CASE.claim.text, claim_type: "empirical_derived",

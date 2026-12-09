@@ -8320,8 +8320,12 @@ export const artifactSpecs = pgTable("artifact_specs", {
   exclusion: text("exclusion"),
   // The stated basis of the order, never which way an entry points (§II.6).
   ordering: text("ordering"),
-  // Which kinds of node may be entries; empty means any.
-  entryKinds: text("entry_kinds").array().notNull().default([]),
+  // A list: what an entry is, in words: a node of the graph, or an event, a
+  // person, a dataset, a site... Null where the inclusion says it.
+  entryDescription: text("entry_description"),
+  // A list: the named fields each entry carries (years, subtype, deaths...),
+  // which the list shows as columns. Empty when entries carry none.
+  entryFields: text("entry_fields").array().notNull().default([]),
   // A safety case: the system it is about, named specifically enough that a
   // later model is plainly another case.
   system: text("system"),
@@ -8453,6 +8457,43 @@ export const modelRelations = pgTable(
   ]
 );
 
+// A list's entries (#1359). An entry is either a node of the graph (node_id)
+// or a thing the graph holds no node for, named (name), described in a body
+// of markdown that may embed nodes, and given the list's fields. Its note is
+// why it qualifies. Each node an entry is or embeds is also a 'draws_on' edge
+// from the list (artifact-service.ts keeps the two together), so propagation
+// and judgment_inputs reach the list.
+export const listEntries = pgTable(
+  "list_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    nodeId: uuid("node_id").references(() => claims.id, { onDelete: "cascade" }),
+    name: text("name"),
+    body: text("body"),
+    // { field: value } for the list's entry_fields.
+    fields: jsonb("fields").notNull().default({}),
+    note: text("note").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_list_entries_origin", table.origin),
+    check("ck_list_entries_named", sql`${table.name} IS NOT NULL OR ${table.nodeId} IS NOT NULL`),
+    check("ck_list_entries_not_self", sql`${table.nodeId} IS NULL OR ${table.nodeId} <> ${table.listId}`),
+    uniqueIndex("uq_list_entries_node")
+      .on(table.listId, table.nodeId, table.sensitivityLabel, table.origin)
+      .where(sql`${table.nodeId} IS NOT NULL`),
+    index("idx_list_entries_list").on(table.listId),
+    index("idx_list_entries_node").on(table.nodeId),
+  ]
+);
+
 // The structure of a safety case as its Steward writes it (#1211): a tree of
 // claims, argument steps, side claims, evidence and defeaters. Every element
 // but a step points at the graph node it presents, which keeps its own
@@ -8549,11 +8590,11 @@ export const artifactAssessments = pgTable(
     // What the Steward knows is missing: qualifying nodes the graph does not
     // hold yet, or searches it could not make. Null when it knows of none.
     gaps: text("gaps"),
-    // The entries in the order the list shows them. Not foreign keys (a uuid
+    // The entries (list_entries ids) in the order the list shows them. Not foreign keys (a uuid
     // array cannot be); read paths join and drop ids that are no longer
     // entries, and show entries missing from it after the ordered ones.
     entryOrder: uuid("entry_order").array().notNull().default([]),
-    // Nodes considered and left out: [{ node_id, reason }].
+    // What was considered and left out: [{ node_id?, name?, reason }].
     leftOut: jsonb("left_out").notNull().default([]),
     // A safety case's second judgment (#1211): whether the case establishes
     // its conclusion to the standard in its specification (CASE_VERDICTS).

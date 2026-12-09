@@ -397,7 +397,7 @@ export const PLAN_ITEM_SCHEMA = {
       additionalProperties: true,
       description:
         "propose with kind artifact, optional: parts of the artifact's suggested structure, where you have them; its Steward " +
-        "writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering and entry_kinds optional. " +
+        "writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering, entry_description and entry_fields optional. " +
         "A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, standard and standard_of together. " +
         "A model: phenomenon and orientation (descriptive or prescriptive) together, with held_by and not_covered optional. " +
         "Other: not_covered.",

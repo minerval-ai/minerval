@@ -221,10 +221,11 @@ skill bundles it in full, and the section numbers below point into it.
   presupposition, which is worth saying.
 - **A list's judgment is about the list.** A node of kind `artifact` (§II.6)
   is a list, a safety case, a model, or an artifact of another kind
-  (`artifact_subtype` `other`). A list is made from nodes the graph holds under criteria in
-  `list.spec`, and judged for how far it can be relied on under them
-  (`faithful`, `incomplete`, `misleading`, `ill_specified`). Cite an
-  entry's own status, not the list's judgment, for what the entry asserts,
+  (`artifact_subtype` `other`). A list's entries meet criteria in `list.spec`: each a node the
+  graph holds (its judgment in `list.nodes`) or a thing named that it holds no
+  node for. It is judged for how far it can be relied on under them
+  (`faithful`, `incomplete`, `misleading`, `ill_specified`). Cite a
+  node's own status, not the list's judgment, for what the node asserts,
   and say when `list.stale` is true: something it draws on moved after it
   was judged. "Most entries point one way" is your reading unless a node's
   Steward has recorded it there.

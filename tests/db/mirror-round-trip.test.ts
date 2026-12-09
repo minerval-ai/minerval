@@ -199,6 +199,8 @@ const id = {
   model: randomUUID(),
   rivalModel: randomUUID(),
   modelRival: randomUUID(),
+  listEntry: randomUUID(),
+  listNamedEntry: randomUUID(),
   caseTop: randomUUID(),
   caseStep: randomUUID(),
   evaluation: randomUUID(),
@@ -243,8 +245,25 @@ async function seedPublicGraph(): Promise<void> {
     statement: "Every study that measured heart regrowth in adult zebrafish after ventricular resection.",
     purpose: "Which studies have measured regrowth after ventricular resection.",
     inclusion: "A claim reporting regrowth measured after resection in adult zebrafish.",
-    entry_kinds: ["claim"],
+    entry_description: "A claim of the graph, or a study it holds no claim for.",
+    entry_fields: ["year"],
     created_by: "user",
+  });
+  await ins(pub, "list_entries", {
+    id: id.listEntry,
+    list_id: id.list,
+    node_id: id.child,
+    note: "Reports regrowth after resection.",
+    created_by: "artifact_steward",
+  });
+  await ins(pub, "list_entries", {
+    id: id.listNamedEntry,
+    list_id: id.list,
+    name: "Poss et al. 2002",
+    body: `The first resection study. [claim:${id.child}]`,
+    fields: JSON.stringify({ year: 2002 }),
+    note: "Measured regrowth after a 20% apical resection.",
+    created_by: "artifact_steward",
   });
 
   await ins(pub, "quantity_definitions", {

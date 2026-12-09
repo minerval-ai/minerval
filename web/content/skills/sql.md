@@ -133,19 +133,25 @@ unknown.
   successors that carry on what the node stated, if any
 - `artifacts`: what each artifact is meant to be, one row per artifact
   node. node_id, subtype (list, safety_case, model, other), statement,
-  purpose, inclusion, exclusion, ordering, entry_kinds (a list's parts);
+  purpose, inclusion, exclusion, ordering, entry_description, entry_fields
+  (a list's parts);
   system, deployment, conclusion_id, standard, standard_of, framework (a
   safety case's); phenomenon, orientation (descriptive or prescriptive),
-  held_by (a model's); not_covered, updated_at. A list's entries are its
-  `edges` with relation `lists`
+  held_by (a model's); not_covered, updated_at
 - `artifact_assessments`: the Artifact Steward's judgments. id, node_id,
   fidelity (faithful, incomplete, misleading, ill_specified), is_current, assessed_at,
-  trigger, summary, reasoning_head, gaps, entry_order, left_out (a list's);
+  trigger, summary, reasoning_head, gaps, entry_order (list_entries ids),
+  left_out (`[{"node_id"|"name":…,"reason":…}]`) (a list's);
   verdict, verdict_basis, would_change (a safety case's); coherence
   (coherent, strained, incoherent), coherence_basis, regimes (jsonb:
   `[{"regime":…,"adequacy":…,"basis":…}]`, adequacy one of reliable,
   useful_approximation, contested, poor, untested), comparison, headline (a
   model's: an adequacy, or superseded); confidence
+- `list_entries`: a list's entries. id, list_id, node_id (null for a thing
+  the graph holds no node for), name, body (markdown with page embeds),
+  fields (jsonb, by the list's entry_fields), note (why it qualifies),
+  created_at, updated_at. Each node an entry is or embeds is also one of the
+  list's `edges` with relation `draws_on`
 - `case_elements`: a safety case's structure. id, case_id, element_type,
   parent_id, node_id, argument_id, block, statement, standing,
   standing_reason, accepted_by, acceptance, departure, raised_in_published,

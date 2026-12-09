@@ -211,7 +211,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "propose_artifact",
     note:
       "An artifact (constitution §II.6) is a node for knowledge not best held as a single claim, quantity or question: a list " +
-      "made from nodes the graph holds, judged for fidelity to its criteria rather than for truth, or a safety case arguing one " +
+      "of entries that meet stated criteria, judged for fidelity to them rather than for truth, or a safety case arguing one " +
       "conclusion about one system in one deployment to a stated standard, a model of how something works, or one of another " +
       "kind. Propose it by its specification, which may be one " +
       "sentence: say what it is for and what it covers clearly enough that a reader could check a candidate against it, whichever " +

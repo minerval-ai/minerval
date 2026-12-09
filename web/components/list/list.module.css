@@ -43,6 +43,30 @@
   font-family: var(--sans); font-size: 0.74rem; color: var(--muted);
 }
 .kind { font-style: italic; }
+.entryName { font-weight: 600; }
+.entryDoc { margin: 0.2rem 0 0; font-size: 0.95rem; }
+.entryDoc > div { margin: 0.2rem 0 0.4rem; }
+
+/* A list whose entries carry fields: a row for each entry, its fields as
+   columns, and what the Steward wrote of it beneath, across them. */
+.tableWrap { overflow-x: auto; margin: 0.6rem 0 0; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.table thead th {
+  text-align: left; font-family: var(--sans); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em;
+  color: var(--muted); padding: 0 0.6rem 0.35rem 0; border-bottom: 1px solid var(--rule);
+}
+.row { border-top: 1px solid var(--rule-soft); }
+.row:first-of-type { border-top: none; }
+.table td, .table th[scope="row"] { vertical-align: top; padding: 0.7rem 0.6rem 0 0; text-align: left; font-weight: normal; }
+.tn {
+  width: 1.8rem; font-family: var(--serif); font-weight: 600; color: var(--muted);
+  font-variant-numeric: tabular-nums; text-align: right !important;
+}
+.tEntry { min-width: 12rem; }
+.tEntry .entryText { margin-bottom: 0.2rem; }
+.tField { font-family: var(--sans); font-size: 0.85rem; font-variant-numeric: tabular-nums; min-width: 5rem; }
+.short { white-space: nowrap; }
+.table td.tWords { padding-top: 0.1rem; padding-bottom: 0.8rem; }
 .moved { color: var(--ink); font-weight: 600; }
 .note {
   margin: 0.35rem 0 0; font-family: var(--sans); font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft);

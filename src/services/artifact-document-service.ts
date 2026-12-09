@@ -447,7 +447,10 @@ export interface ArtifactAssessmentView {
 }
 
 /** What moved under an artifact's judgment since it was made, node by node (judgment-inputs-service.ts), as a list reads it. */
-export async function movedSinceJudged(claimId: string, judged: boolean): Promise<{ moved: Set<string>; changed: number; recorded: boolean }> {
+export async function movedSinceJudged(
+  claimId: string,
+  judged: boolean
+): Promise<{ moved: Set<string>; removed: number; changed: number; recorded: boolean }> {
   const inputs = await getJudgmentInputs(claimId);
   const moved = new Set<string>();
   let removed = 0;
@@ -459,7 +462,7 @@ export async function movedSinceJudged(claimId: string, judged: boolean): Promis
     }
     for (const p of inputs.premises_added) if (p.relation === DRAWS_ON) moved.add(p.node_id);
   }
-  return { moved, changed: moved.size + removed, recorded: !!inputs?.recorded };
+  return { moved, removed, changed: moved.size + removed, recorded: !!inputs?.recorded };
 }
 
 /** The nodes an artifact draws on, with each one's judgment as the graph holds it. */
