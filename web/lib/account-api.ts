@@ -3,7 +3,7 @@ import { WEB_VERSION, WEB_VERSION_HEADER } from "./version";
 import type { LabelLayers } from "./label-layers";
 import type { OrderProgress } from "./types";
 import type {
-  AttemptSummary, BountyStatus, OpenPrizeClaim, PrizeClaimStatus,
+  AttemptSummary, BountyStatus, OpenPrizeClaim, PrizeClaimStatus, RequestFacets, RequestItem,
 } from "./types";
 import { viewerExternalId } from "./viewer";
 
@@ -783,6 +783,8 @@ export async function submitContribution(
     proposedCanonicalForm?: string;
     /** A published page, when the contribution is made through it. */
     aboutPublishedPageId?: string;
+    /** With propose_request: the published mandate the request is put to. */
+    addressedToMandate?: string;
     displayName?: string;
     /** false: never pay for the pass it asks for. Left out: pay when the balance covers it. */
     assess?: boolean;
@@ -809,6 +811,9 @@ export async function submitContribution(
           : {}),
         ...(input.aboutPublishedPageId
           ? { about_published_page_id: input.aboutPublishedPageId }
+          : {}),
+        ...(input.addressedToMandate
+          ? { addressed_to_mandate: input.addressedToMandate }
           : {}),
         ...(input.displayName
           ? { contributor_display_name: input.displayName }
@@ -1521,6 +1526,32 @@ export async function takeUpRequest(
   });
 }
 
+// Say on a request's record that you sent it to the party it is asked of, who is not on Minerval.
+export async function sayRequestSent(
+  externalId: string,
+  requestId: string,
+  channel: string
+): Promise<{ already: boolean; in_words: string }> {
+  return accountFetch(`/requests/${pathSegment(requestId)}/sent`, {
+    method: "POST",
+    body: { channel },
+    actingUser: externalId,
+  });
+}
+
+// The requests index as the signed-in reader sees it: the same as anyone's,
+// plus what is asked of them (asked=me, facets.asked.mine).
+export async function fetchRequestsPageAs(
+  externalId: string,
+  query: URLSearchParams
+): Promise<{ requests: RequestItem[]; total: number; facets: RequestFacets | null }> {
+  const res = await accountFetch<{ requests: RequestItem[]; total?: number; facets?: RequestFacets }>(
+    `/requests?${query.toString()}`,
+    { actingUser: externalId }
+  );
+  return { requests: res.requests, total: res.total ?? res.requests.length, facets: res.facets ?? null };
+}
+
 // --- prize claims (docs/mathematics.md §8.4, §8.7) ---------------------------
 
 // What the filing returns (201): the new prize claim's id, the contribution
@@ -2107,4 +2138,65 @@ export async function followsOpml(externalId: string): Promise<string> {
   });
   if (!res.ok) throw new AccountApiError(`Minerval API ${res.status} for the follows list`, res.status);
   return res.text();
+}
+
+// --- following correspondents by email (#1281) --------------------------------
+// Signed in, the act is the person's and the API uses their verified address.
+// Signed out, it goes as nobody (the web's own key, no acting user), and the
+// address must be confirmed through the link mailed to it.
+
+export interface EmailFollow {
+  id: string;
+  address: string;
+  correspondent_id: string;
+  title: string;
+  name: string | null;
+  cadence: "each" | "weekly";
+  confirmed: boolean;
+  created_at: string;
+}
+
+export async function followByEmail(
+  externalId: string | null,
+  correspondentId: string,
+  body: { cadence: "each" | "weekly"; address?: string }
+): Promise<{ outcome: "subscribed" | "confirmation_sent"; in_words?: string }> {
+  return accountFetch(`/correspondents/${pathSegment(correspondentId)}/email-subscriptions`, {
+    method: "POST",
+    body,
+    ...(externalId ? { actingUser: externalId } : { noViewer: true as const }),
+  });
+}
+
+export async function listEmailFollows(externalId: string): Promise<EmailFollow[]> {
+  return (await accountFetch<{ subscriptions: EmailFollow[] }>(`/email/subscriptions`, { actingUser: externalId }))
+    .subscriptions;
+}
+
+export async function setEmailFollowCadence(
+  externalId: string,
+  id: string,
+  cadence: "each" | "weekly"
+): Promise<{ cadence: string }> {
+  return accountFetch(`/email/subscriptions/${pathSegment(id)}`, { method: "PATCH", body: { cadence }, actingUser: externalId });
+}
+
+export async function stopEmailFollow(externalId: string, id: string): Promise<{ unsubscribed: boolean }> {
+  return accountFetch(`/email/subscriptions/${pathSegment(id)}`, { method: "DELETE", actingUser: externalId });
+}
+
+/** Follow a confirmation link. Nobody need be signed in: the token is the proof. */
+export async function confirmEmailFollow(
+  token: string
+): Promise<{ confirmed: boolean; correspondent: { id: string; name: string }; cadence: string }> {
+  return accountFetch(`/email/confirm/${pathSegment(token)}`, { method: "POST", noViewer: true });
+}
+
+/** Follow an unsubscribe link. Nobody need be signed in: the token is the proof. */
+export async function unsubscribeEmailFollow(
+  token: string,
+  scope: "one" | "weekly" = "one"
+): Promise<{ unsubscribed: boolean; correspondent: { id: string; name: string } }> {
+  const q = scope === "weekly" ? "?scope=weekly" : "";
+  return accountFetch(`/email/unsubscribe/${pathSegment(token)}${q}`, { method: "POST", noViewer: true });
 }

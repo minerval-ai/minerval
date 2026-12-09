@@ -158,6 +158,7 @@ export const CONFIG_FILE_GROUPS: Readonly<Record<string, string>> = {
   eval_sessions:
     "Eval sessions: Claude Code sessions, commissioned like research, that design and run evals of Minerval " +
     "(docs/eval-sessions.md). Off unless enabled is true. The worker that runs them, its gateway and how it starts containers.",
+  email: "Email: whether correspondents' outputs are mailed to people who follow them by email, and how mail is sent (SES) and bounces come back (SNS).",
   mirror: "The mirror feed: publishing this deployment's public rows, and following another's.",
   queues: "Where the queues are. Empty, work is queued in the database and in the process.",
   build: "What the image was built from. Set when it is built, never by hand.",

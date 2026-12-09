@@ -178,7 +178,13 @@ describe("someone who is not signed in", () => {
       "POST /oauth/register",
       "POST /oauth/token",
     ]);
-    expect(Object.keys(OWN_CREDENTIAL)).toEqual(["POST /billing/webhook"]);
+    expect(Object.keys(OWN_CREDENTIAL)).toEqual([
+      "POST /billing/webhook",
+      // SNS's signed bounce notices, and the links in an email, whose token is the proof.
+      "POST /email/sns",
+      "POST /email/confirm/:token",
+      "POST /email/unsubscribe/:token",
+    ]);
     expect(Object.keys(SERVICE_WITHOUT_A_PERSON)).toEqual(["POST /users/provision"]);
     // The third is how the first person becomes the first administrator, before the deployment has a member.
     expect(Object.keys(SIGNED_IN).sort()).toEqual(["GET /permissions/mine", "GET /users/me", "POST /setup/first-administrator"]);

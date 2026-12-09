@@ -1450,6 +1450,17 @@ describe("every route that writes, driven against a private target", () => {
     return c!.id;
   }
 
+  /** An email follow of a Correspondent at `label`, started by `both` and not yet confirmed. */
+  async function emailFollowAt(label: string): Promise<string> {
+    const correspondentId = await correspondentAt(label);
+    const [s] = await rawQuery<{ id: string }>(
+      `INSERT INTO email_subscriptions (address, account_id, correspondent_id, cadence, unsubscribe_token, sensitivity_label)
+       VALUES ($1, $2, $3, 'each', $4, $5) RETURNING id`,
+      [`rl-${randomUUID().slice(0, 8)}@example.org`, both.id, correspondentId, randomUUID(), label]
+    );
+    return s!.id;
+  }
+
   /** One output of a Correspondent at `label`. */
   async function correspondentUpdateAt(label: string): Promise<string> {
     const correspondentId = await correspondentAt(label);
@@ -1612,6 +1623,21 @@ describe("every route that writes, driven against a private target", () => {
       expect(taken.statusCode, taken.body).toBe(201);
       return () => post(both, `/requests/${request.id}/take-up/decline`, { reason: "moot" });
     },
+    "POST /requests/:request_id/sent": async () => {
+      const { fileRequest } = await import("../../src/services/request-service.js");
+      const request = await runAtLabel(A, "a test", () =>
+        fileRequest({
+          ask: `Ask the first partner's archivist for the count (${randomUUID()}).`,
+          why: "The node turns on it.",
+          satisfiedBy: "The count, with its date.",
+          claimIds: [claimAt[A]!],
+          addressedTo: "The first partner's archivist",
+          addressee: { identifier: "domain:archive.example.org" },
+          filer: { kind: "admin", agent: "claim_steward" },
+        })
+      );
+      return () => post(both, `/requests/${request.id}/sent`, { channel: "email" });
+    },
     "POST /mandates/:id/raise": async () => {
       const { grantId } = await mandateAt(A, onlyA);
       const backed = await post(both, `/mandates/${grantId}/contribute`, { owls: 2 });
@@ -1678,6 +1704,20 @@ describe("every route that writes, driven against a private target", () => {
       const followed = await as(both, { method: "PUT", url: `/correspondents/${id}/follow`, payload: {} });
       expect(followed.statusCode, followed.body).toBe(200);
       return () => as(both, { method: "DELETE", url: `/correspondents/${id}/follow` });
+    },
+    // Only a correspondent at the public label can be followed by email, so
+    // these are refused here; an email follow at rl-a is written by hand.
+    "POST /correspondents/:id/email-subscriptions": async () => {
+      const id = await correspondentAt(A);
+      return () => post(both, `/correspondents/${id}/email-subscriptions`, { address: "rl-a@example.org" });
+    },
+    "PATCH /email/subscriptions/:id": async () => {
+      const id = await emailFollowAt(A);
+      return () => as(both, { method: "PATCH", url: `/email/subscriptions/${id}`, payload: { cadence: "weekly" } });
+    },
+    "DELETE /email/subscriptions/:id": async () => {
+      const id = await emailFollowAt(A);
+      return () => as(both, { method: "DELETE", url: `/email/subscriptions/${id}` });
     },
     // No correspondent on a members-only deployment can take Common Notes as
     // its outlet, so a note here is written by hand: holding it back is the
@@ -1926,6 +1966,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /appeals",
     "POST /requests/:request_id/contribute",
     "POST /requests/:request_id/take-up",
+    "POST /requests/:request_id/sent",
     "POST /mandates/:id/raise",
     "POST /reports",
     "POST /releases/:release_id/pages/:page_id/commission",

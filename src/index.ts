@@ -20,6 +20,7 @@ import { startQueueDepthSampler } from "./workers/queue-depth-sampler.js";
 import { startTraceRetention } from "./workers/trace-retention.js";
 import { startModelPriceRefresh } from "./workers/model-price-refresh.js";
 import { startUsageReports } from "./workers/usage-reports.js";
+import { startEmailSender } from "./workers/email-sender.js";
 import { startDomainChecks } from "./workers/domain-checks.js";
 import { membersOnly } from "./permissions.js";
 import { usageReporting } from "./services/usage-report-service.js";
@@ -200,6 +201,11 @@ function startWork(
   // High-water-marked in platform_flags, so every task may run it.
   pollers.push(startLookoutTriggers({ logger }));
   pollers.push(startCorrespondentTriggers({ logger }));
+  // Email to correspondents' readers (docs/allocation.md, "Email"): each
+  // output to its "each" subscribers and the weekly emails. Idle while
+  // EMAIL_ENABLED is off; sends are claimed in the database, so every task
+  // may run it.
+  pollers.push(startEmailSender({ logger }));
 
   // The mirror feed (docs/mirror.md). Neither worker starts unless this
   // deployment is configured for that side: a publisher cuts signed batches

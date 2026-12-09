@@ -351,6 +351,12 @@ export const SETTINGS: readonly Setting[] = [
   machineSecret("connections.credential_key", "CREDENTIAL_ENCRYPTION_KEY", "The key credentials and keys given in the app are sealed with."),
   machineSecret("connections.previous_credential_keys", "CREDENTIAL_ENCRYPTION_PREVIOUS_KEYS", "The keys that sealed credentials before the current one."),
 
+  // ---- Email to correspondents' readers (docs/allocation.md, "Email") ----
+  live("email.enabled", "EMAIL_ENABLED", "boolean", "emailEnabled", "Whether readers may subscribe to correspondents by email, and mail is sent."),
+  machine("email.from", "EMAIL_FROM", "text", "emailFrom", "The address mail is sent from, an identity verified in SES."),
+  machine("email.ses_region", "EMAIL_SES_REGION", "text", "emailSesRegion", "The AWS region mail is sent through; empty, AWS_REGION."),
+  machine("email.sns_topic_arn", "EMAIL_SNS_TOPIC_ARN", "text", "emailSnsTopicArn", "The SNS topic SES reports bounces and complaints to."),
+
   // ---- Releases (docs/releases.md) ----
   atStart("releases.check", "RELEASES_CHECK", "text", "releasesCheck",
     "Whether this deployment reads the list of releases from the public graph: daily or never."),

@@ -84,7 +84,7 @@ describe("the Events extension on the MCP endpoint", () => {
     const listed = await call("events/list");
     expect(listed.resultType).toBe("complete");
     const events = listed.events as Array<{ name: string; delivery: string[]; inputSchema: unknown; payloadSchema: unknown }>;
-    expect(events.map((e) => e.name)).toEqual(["graph.change", "correspondent.update"]);
+    expect(events.map((e) => e.name)).toEqual(["graph.change", "correspondent.update", "request.filed"]);
     for (const e of events) {
       expect(e.delivery).toEqual(["poll", "webhook"]);
       expect(e.inputSchema).toMatchObject({ type: "object" });

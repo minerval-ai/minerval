@@ -100,8 +100,11 @@ skill bundles it in full, and the section numbers below point into it.
   A system that follows without a model deciding when to look uses the same
   stream as an event: `poll_events` with a cursor it keeps, or
   `subscribe_events` to have each change POSTed, signed, to an https address
-  (`list_event_types` describes both). A webhook needs somewhere to receive
-  it, so in a conversation, poll.
+  (`list_event_types` describes them). A webhook needs somewhere to receive
+  it, so in a conversation, poll. To follow requests for work as they are
+  filed, follow `request.filed`, which carries every one; `kinds:
+  ["request_filed"]` on the change stream gives only those bearing on nodes
+  in your scope.
 - **Outputs someone already makes from the graph**: `list_correspondents`
   (with `claim_id`, the ones covering that claim; with `q`, a search over
   name, audience and brief), `list_correspondent_updates`, and
@@ -112,8 +115,9 @@ skill bundles it in full, and the section numbers below point into it.
   silence as news. Each item it quotes carries the graph's judgment `then`
   (when published) and `now`: report `now` as the graph's, and check what
   matters with `get_claim`. `follow_correspondent` and
-  `list_followed_correspondents` keep a user's follows on their account.
-  Free.
+  `list_followed_correspondents` keep a user's follows on their account;
+  `follow_correspondent_by_email` sends a correspondent's outputs to their
+  inbox, each one or weekly, where the deployment has email on. Free.
 - **A paper itself**: `check_doi` gives a paper's standing on the Crossref
   record, which carries the Retraction Watch database (retractions,
   corrections, expressions of concern), and `recent_retractions` the

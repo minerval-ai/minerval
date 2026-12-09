@@ -76,6 +76,7 @@ import {
   type UpdateWithAuthor,
 } from "../services/correspondent-reading-service.js";
 import type { ItemJudgment } from "../services/correspondent-service.js";
+import { EMAIL_CADENCES, emailFollowOpen, subscribeByEmail, type EmailCadence } from "../services/email-service.js";
 
 const idParam = {
   type: "object",
@@ -260,6 +261,51 @@ export async function correspondentRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
+  app.post<{ Params: { id: string }; Body: { cadence?: EmailCadence; address?: string } }>("/:id/email-subscriptions", {
+    schema: {
+      tags: ["correspondents"],
+      summary:
+        "Follow a correspondent by email: each output as it is published (cadence each) or in one weekly " +
+        "email for all your weekly follows (weekly). Signed in with no address, your sign-in's verified " +
+        "address is used and it is in force at once; any other address gets a confirmation link and nothing " +
+        "else until it is followed. Only where the deployment sends email, and only for a correspondent " +
+        "everyone may read. Free",
+      params: idParam,
+      body: {
+        type: "object",
+        properties: {
+          cadence: { type: "string", enum: [...EMAIL_CADENCES], default: "each" },
+          address: { type: "string", maxLength: 254 },
+        },
+      },
+    },
+    preHandler: optionalAuthHook(async (request: FastifyRequest, reply: FastifyReply) => {
+      if (presentsCredentials(request)) await app.authenticate(request, reply);
+    }),
+    handler: async (request, reply) => {
+      const r = await subscribeByEmail({
+        correspondentId: request.params.id,
+        cadence: request.body?.cadence ?? "each",
+        address: request.body?.address ?? null,
+        // The web app's own key with nobody signed in is a signed-out reader,
+        // not an account: its follows would otherwise gather on the service account.
+        accountId: request.auth && (!request.auth.isService || request.auth.isSession) ? request.auth.userId : null,
+      });
+      if (!r.ok) {
+        const status = { EMAIL_OFF: 409, NOT_FOUND: 404, NOT_PUBLIC: 409, BAD_ADDRESS: 400, NO_ADDRESS: 400, THROTTLED: 429 }[r.code];
+        return reply.code(status).send(errorBody(r.code, r.message));
+      }
+      if (r.outcome === "confirmation_sent") {
+        return reply.send({ outcome: r.outcome, in_words: "If the address can receive mail, a confirmation link is on its way to it." });
+      }
+      const sub = r.subscription;
+      return reply.send({
+        outcome: r.outcome,
+        subscription: { id: sub.id, address: sub.address, correspondent_id: sub.correspondent_id, cadence: sub.cadence },
+      });
+    },
+  });
+
   app.post("/following/feed-key", {
     schema: {
       tags: ["correspondents"],
@@ -329,6 +375,7 @@ export async function correspondentRoutes(app: FastifyInstance): Promise<void> {
         correspondent: {
           ...correspondentPublic(c),
           mandate: await mandateFor(c.grant_id),
+          email_follow: await emailFollowOpen(c.id),
           plan: plan.map((p) => ({
             id: p.id,
             status: p.status,

@@ -3,6 +3,7 @@ import { loadRequestsPage } from "@/lib/data";
 import { apiConfigured, fetchClaimCards } from "@/lib/api";
 import { parseRequestsView } from "@/lib/requests";
 import { RequestIndex } from "@/components/request/Requests";
+import { auth } from "@/auth";
 
 export const metadata: Metadata = {
   title: "Requests · Minerval",
@@ -18,7 +19,8 @@ export default async function RequestsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const view = parseRequestsView(await searchParams);
-  const { requests, total, facets, failed } = await loadRequestsPage(view);
+  const session = await auth().catch(() => null);
+  const { requests, total, facets, failed } = await loadRequestsPage(view, session?.externalId ?? null);
   // Where each request's first node stands now, beside it in the list.
   const cards = apiConfigured()
     ? await fetchClaimCards(requests.flatMap((r) => (r.bears_on[0] ? [r.bears_on[0].id] : [])))

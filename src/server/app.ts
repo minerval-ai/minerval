@@ -54,6 +54,7 @@ import { sqlRoutes } from "../routes/sql.js";
 import { referenceToolRoutes } from "../routes/reference-tools.js";
 import { leanRoutes } from "../routes/lean.js";
 import { correspondentRoutes, correspondentUpdateRoutes } from "../routes/correspondents.js";
+import { emailRoutes } from "../routes/email.js";
 import { commonNotesRoutes } from "../routes/common-notes.js";
 import { consistencyRoutes } from "../routes/consistency.js";
 import { grantRoutes } from "../routes/grants.js";
@@ -169,6 +170,7 @@ export async function buildApp() {
   await app.register(referenceToolRoutes);
   await app.register(correspondentRoutes, { prefix: "/correspondents" });
   await app.register(correspondentUpdateRoutes, { prefix: "/correspondent-updates" });
+  await app.register(emailRoutes, { prefix: "/email" });
   // Notes for Common Notes (docs/common-notes.md). Mounted everywhere, as
   // every public route is; a members-only deployment never has one, since
   // no correspondent there can take Common Notes as its outlet.

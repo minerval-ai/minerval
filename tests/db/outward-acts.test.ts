@@ -643,8 +643,8 @@ describe("taking up a request in public", () => {
     expect(adopted.status, JSON.stringify(adopted.json)).toBe(201);
     id.adoption1 = adopted.json.adoption_id;
     const [local] = await system(() => rawQuery<{ ask: string; label: string; state: string }>(`SELECT ask, sensitivity_label AS label, state FROM requests WHERE id = $1`, [adopted.json.request_id]));
-    // It is addressed to whoever holds the evidence, as the public one is.
-    expect(local).toMatchObject({ label: A, state: "addressed" });
+    // It is asked of whoever holds the evidence, as the public one is, and open: who it is asked of is not a state.
+    expect(local).toMatchObject({ label: A, state: "open" });
     expect(local!.ask).toContain("Assess the plant's output against its meter records");
     const targets = await system(() => rawQuery<{ claim_id: string }>(`SELECT claim_id FROM request_targets WHERE request_id = $1`, [adopted.json.request_id]));
     expect(targets.map((t) => t.claim_id)).toEqual([id.p]);
@@ -1594,11 +1594,76 @@ describe("asking an organization's graph from the public graph", () => {
     expect(await everythingSent()).not.toContain(SECRET);
   });
 
+  it("takes a request put to it with Ask this mandate: a propose_request carrying the mandate, filed addressed to it whatever the Reviewer passes", async () => {
+    const ask = (n: number) => ({
+      contribution_type: "propose_request",
+      addressed_to_mandate: face.id,
+      content: `A request put to the plant's mandate (${tag} ${n}).\n\nWhat it asks: whether the plant's emissions stayed within its permit.`,
+    });
+    // Only a propose_request takes a mandate, and only one that is published here.
+    const onChallenge = await pubApi("POST", "/contributions", { claim_id: id.s, contribution_type: "challenge", content: "x", addressed_to_mandate: face.id }, readerKey);
+    expect(onChallenge.status).toBe(422);
+    expect(onChallenge.json.error.code).toBe("PUBLISHED_MANDATE");
+    const noSuch = await pubApi("POST", "/contributions", { ...ask(0), addressed_to_mandate: randomUUID() }, readerKey);
+    expect(noSuch.status).toBe(422);
+    expect(noSuch.json.error.message).toContain("No mandate published on this graph");
+
+    const sent = await pubApi("POST", "/contributions", ask(1), readerKey);
+    expect(sent.status, JSON.stringify(sent.json)).toBe(201);
+    expect(sent.json.contribution).toMatchObject({ contribution_type: "propose_request", claim_id: null, addressed_to_mandate: face.id });
+    id.askedThroughButton = sent.json.contribution.id;
+    // A second, left unreviewed until the mandate is withdrawn (below).
+    const later = await pubApi("POST", "/contributions", ask(2), readerKey);
+    expect(later.status, JSON.stringify(later.json)).toBe(201);
+    id.askedBeforeWithdrawal = later.json.contribution.id;
+
+    // The Reviewer is shown the mandate and its terms.
+    const details = await fetch(agents, {
+      method: "POST",
+      body: JSON.stringify({ agent: "reviewer", tool: "get_contribution_details", input: { contribution_id: id.askedThroughButton } }),
+    }).then((r) => r.json() as Promise<Record<string, any>>);
+    expect(JSON.stringify(details)).toContain(`Questions from the public about the plant ${tag}`);
+
+    // The Reviewer restates the request; the addressee stays the contributor's.
+    const asked = `Say whether the plant's emissions stayed within its permit, asked with the button (${tag})`;
+    const accepted = await pubReviewer({
+      contribution_id: id.askedThroughButton,
+      decision: "accept",
+      reasoning: "It says what it asks, why, and what would satisfy it.",
+      request: { ask: asked, why: "The public assessment turns on it.", satisfied_by: "An assessment by a graph that reads the evidence.", bears_on: { claim_ids: [id.s] }, addressed_to: "whoever holds the plant's records" },
+    });
+    expect(accepted.success, JSON.stringify(accepted)).toBe(true);
+    const [row] = await pubRows<{ asked_of_face_id: string; addressed_to: string; filer_kind: string }>(
+      `SELECT asked_of_face_id, addressed_to, filer_kind FROM requests WHERE ask = $1`,
+      [asked]
+    );
+    expect(row).toEqual({ asked_of_face_id: face.id, addressed_to: `Halden Works ${tag}: Questions from the public about the plant ${tag}`, filer_kind: "contributor" });
+  });
+
   it("withdraws the face when its offer ends: nothing new can be asked of it, and what was asked keeps its address", async () => {
     const ended = await as("director", { method: "POST", url: `/releases/${face.id}/end`, payload: { reason: "no_longer_needed" } });
     expect(ended.status, JSON.stringify(ended.json)).toBe(200);
     const published = (await pubApi("GET", `/published-mandates?account_id=${id.orgAccount}&include_withdrawn=true`, undefined, null)).json.published_mandates[0];
     expect(published.withdrawn_at).not.toBeNull();
     expect((await publicRecord(id.r3!)).addressed_to_mandate).toMatchObject({ face_id: face.id, withdrawn: true });
+  });
+
+  it("files a request put to it before it was withdrawn open to anyone, and refuses a new one", async () => {
+    const asked = `Say whether the plant's emissions stayed within its permit, asked before withdrawal (${tag})`;
+    const accepted = await pubReviewer({
+      contribution_id: id.askedBeforeWithdrawal,
+      decision: "accept",
+      reasoning: "It says what it asks, why, and what would satisfy it.",
+      request: { ask: asked, why: "The public assessment turns on it.", satisfied_by: "An assessment by a graph that reads the evidence.", bears_on: { claim_ids: [id.s] } },
+    });
+    expect(accepted.success, JSON.stringify(accepted)).toBe(true);
+    expect(JSON.stringify(accepted)).toContain("has been withdrawn since, so it is filed open to anyone");
+    const [row] = await pubRows<{ asked_of_face_id: string | null; addressed_to: string | null; state: string }>(
+      `SELECT asked_of_face_id, addressed_to, state FROM requests WHERE ask = $1`,
+      [asked]
+    );
+    expect(row).toEqual({ asked_of_face_id: null, addressed_to: null, state: "open" });
+    const refused = await pubApi("POST", "/contributions", { contribution_type: "propose_request", addressed_to_mandate: face.id, content: "x" }, readerKey);
+    expect(refused.status).toBe(422);
   });
 });

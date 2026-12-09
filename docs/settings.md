@@ -505,6 +505,15 @@ still fix it. A machine setting always applies at a restart.
 | `connections.credential_key` | `CREDENTIAL_ENCRYPTION_KEY` | the machine | restart |  | The key credentials and keys given in the app are sealed with. |
 | `connections.previous_credential_keys` | `CREDENTIAL_ENCRYPTION_PREVIOUS_KEYS` | the machine | restart |  | The keys that sealed credentials before the current one. |
 
+#### `email`
+
+| Setting | Environment variable | Changed by | Applies | Default | What it decides |
+|---|---|---|---|---|---|
+| `email.enabled` | `EMAIL_ENABLED` | administrators | live | `false` | Whether readers may subscribe to correspondents by email, and mail is sent. |
+| `email.from` | `EMAIL_FROM` | the machine | restart | empty | The address mail is sent from, an identity verified in SES. |
+| `email.ses_region` | `EMAIL_SES_REGION` | the machine | restart | empty | The AWS region mail is sent through; empty, AWS_REGION. |
+| `email.sns_topic_arn` | `EMAIL_SNS_TOPIC_ARN` | the machine | restart | empty | The SNS topic SES reports bounces and complaints to. |
+
 #### `releases`
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
