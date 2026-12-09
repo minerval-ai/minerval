@@ -270,6 +270,20 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "Nothing. It returns one total and the date of the first metered call, which every member is shown. No row's content is read.",
     ],
   ],
+  "src/services/graph-layout-service.ts": [
+    [
+      "The map's positions are made at every label: each node's place is written at its own label, from neighbours its label reads.",
+      "Positions in graph_positions, each at its own node's label. The joint layout is made from the nodes at the labels every label holding nodes reads, and a node at any other label is placed only among neighbours at labels its own label reads, so no place is made from what its readers cannot read.",
+    ],
+    [
+      "The map's positions are made at every label: each node's place is written at its own label, from neighbours its label reads.",
+      "Positions in graph_positions, each at its own node's label. The joint layout is made from the nodes at the labels every label holding nodes reads, and a node at any other label is placed only among neighbours at labels its own label reads, so no place is made from what its readers cannot read.",
+    ],
+    [
+      "The map's positions are made at every label: each node's place is written at its own label, from neighbours its label reads.",
+      "Nothing. It asks whether any position exists.",
+    ],
+  ],
   "src/services/usage-report-service.ts": [
     [
       "The usage report counts the owls every run spent in a day, whatever the run's label, so the sum is over the meter's rows at every label.",
@@ -544,6 +558,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
     ],
   ],
   "src/workers/trace-retention.ts": [["Retention deletes expired runs at every label.", "Nothing: it deletes."]],
+  "scripts/graph-layout.ts": [
+    [
+      "The operator reads the map's layout at every label: counts only.",
+      "Nothing. It prints a layout version and two counts.",
+    ],
+  ],
   "scripts/enforcement-plans.ts": [["Measuring plans reads the seeded rows as the owner.", "Nothing: it explains statements."]],
   "scripts/published-page.ts": [
     [

@@ -51,6 +51,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav>
               <Link href="/ask">ask</Link>
               <Link href="/claims">claims</Link>
+              {/* the whole graph on one map (docs/graph-view.md); a phone gets no map, so it is wide-only */}
+              <Link className="wide-only" href="/graph">graph</Link>
               <Link href="/mandates">mandates</Link>
               <Link href="/docs">docs</Link>
               <Link className="wide-only" href="/findings">findings</Link>
@@ -73,6 +75,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav style={{ display: "flex", gap: "1.1rem", flexWrap: "wrap" }}>
               <Link href="/ask">ask</Link>
               <Link href="/claims">claims</Link>
+              {/* the whole graph, by topic; on a phone, browsing by topic */}
+              <Link href="/graph">graph</Link>
               <Link href="/mandates">mandates</Link>
               <Link href="/docs">docs</Link>
               <Link href="/about">about</Link>

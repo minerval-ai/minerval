@@ -17,6 +17,7 @@ import { startAuditScheduler } from "./workers/audit-scheduler.js";
 import { startMonitorScheduler } from "./workers/monitor-scheduler.js";
 import { startAllocationScheduler } from "./workers/allocation-scheduler.js";
 import { startQueueDepthSampler } from "./workers/queue-depth-sampler.js";
+import { startGraphLayout } from "./workers/graph-layout.js";
 import { startTraceRetention } from "./workers/trace-retention.js";
 import { startModelPriceRefresh } from "./workers/model-price-refresh.js";
 import { startUsageReports } from "./workers/usage-reports.js";
@@ -146,6 +147,11 @@ function startWork(
   // steward lane + action ledger. Period-keyed, so every task can run it and
   // exactly one snapshot lands per period.
   pollers.push(startQueueDepthSampler({ logger }));
+
+  // The map's layout worker (docs/graph-view.md) lays the graph out once and
+  // places each node that arrives after among its nearest placed
+  // neighbours. Serialized in the database, so every task may run it.
+  pollers.push(startGraphLayout({ logger }));
 
   // The trace retention sweep (#334 L0) deletes agent runs older than
   // TRACE_RETENTION_DAYS, steps cascading, so production can trace by default

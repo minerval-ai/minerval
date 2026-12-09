@@ -184,6 +184,9 @@ export default async function ClaimsIndex({
         {curated && <Territories territories={territories} />}
 
         <Topics items={topics.tags} />
+        <p className="sc" style={{ marginTop: "-0.6rem" }}>
+          <Link href="/graph">◎ the whole graph, by topic</Link>
+        </p>
 
         {prizes && <OpenPrizes items={prizes.prizes.slice(0, PRIZE_STRIP)} />}
 
@@ -248,6 +251,11 @@ export default async function ClaimsIndex({
       {tagInfo?.description && (
         <p style={{ marginTop: "-0.9rem", marginBottom: "1.2rem", fontFamily: "var(--sans)", fontSize: ".86rem", color: "var(--muted)", maxWidth: "40rem" }}>
           {tagInfo.description}
+        </p>
+      )}
+      {tagSlug && (
+        <p className="sc" style={{ marginTop: "-0.6rem", marginBottom: "1.2rem" }}>
+          <Link href={`/graph?tag=${encodeURIComponent(tagSlug)}`}>◎ show these on the graph</Link>
         </p>
       )}
 
