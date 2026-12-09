@@ -126,7 +126,7 @@ const kindItemProperties = {
   standing: { type: "string", nullable: true },
   // An artifact's fidelity (constitution §II.6); absent on every other kind.
   fidelity: { type: "string", nullable: true },
-  // Which artifact: list, safety_case, model or other. Absent on every other kind.
+  // Which artifact: list, timeline, safety_case, model or other. Absent on every other kind.
   artifact_subtype: { type: "string", nullable: true },
   // A safety case: whether the case establishes its conclusion to its standard
   // (established, not_established). It is not the conclusion's status.
@@ -819,6 +819,9 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               // fidelity, and whether it is stale (constitution §II.6).
               // Absent on every other kind.
               list: looseObject,
+              // A timeline's: a list's, its entries dated and in the order
+              // of their dates (#1357). Absent on every other kind.
+              timeline: looseObject,
               // A safety case's specification, structure, form, verdict and
               // whether it is stale (constitution §II.6, #1211). Absent on
               // every other kind.
@@ -969,6 +972,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           threshold_of: thresholdOf,
           question,
           ...(artifact?.list ? { list: artifact.list } : {}),
+          ...(artifact?.timeline ? { timeline: artifact.timeline } : {}),
           ...(artifact?.safety_case ? { safety_case: artifact.safety_case } : {}),
           ...(artifact?.model ? { model: artifact.model } : {}),
           ...(artifact?.artifact ? { artifact: artifact.artifact } : {}),
@@ -1997,7 +2001,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             maxLength: 2000,
             description:
               "What the artifact is for and what it covers, in words a reader could check a candidate against. For a list, what " +
-              "qualifies an entry; for a safety case, the conclusion it argues about which system in which deployment, to whose standard; " +
+              "qualifies an entry; for a timeline, what it is the timeline of, over what period, and what counts as an event; for a safety case, the conclusion it argues about which system in which deployment, to whose standard; " +
               "for a model, which model of what; for an artifact of no kind, " +
               "what a reader would use it for and what it covers.",
           },
@@ -2005,7 +2009,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             type: "string",
             enum: [...ARTIFACT_SUBTYPES],
             description:
-              "Which kind of artifact: list, safety_case, model, or other (an artifact of another kind, whose Steward keeps a document).",
+              "Which kind of artifact: list, timeline, safety_case, model, or other (an artifact of another kind, whose Steward keeps a document).",
           },
           parts: {
             type: "object",
@@ -2013,6 +2017,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             description:
               "Optional. Parts of the kind's suggested structure, where you have them; the Steward writes what you leave out. " +
               "A list: purpose and inclusion together, with exclusion, ordering, entry_description and entry_fields optional. " +
+              "A timeline: purpose, span and inclusion together, with exclusion and entry_description optional. " +
               "A safety case: conclusion_claim_id (a claim the graph holds), framework (assurance_2_cae or none), not_covered, and " +
               "system, deployment, standard and standard_of, which come together. " +
               "A model: phenomenon (what it accounts for) and orientation (descriptive or prescriptive) together, with held_by and " +

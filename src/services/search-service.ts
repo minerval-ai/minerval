@@ -47,7 +47,7 @@ export interface SearchResult {
   unit?: unknown | null;
   // An artifact's fidelity (§II.6): never a verdict on what it draws on.
   fidelity?: string | null;
-  // Which artifact: list, safety_case, model or other. Absent on every other kind.
+  // Which artifact: list, timeline, safety_case, model or other. Absent on every other kind.
   artifact_subtype?: string | null;
   // A safety case: whether the case establishes its conclusion to its standard. Not the conclusion's status.
   case_verdict?: string | null;

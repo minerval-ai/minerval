@@ -1,8 +1,9 @@
 # Artifacts: how one enters the graph
 
 An artifact (constitution §II.6) is a node for knowledge not best held as a
-single claim, quantity or question. Three kinds recur and have a suggested
-structure: a list of entries that meet stated criteria; a safety case arguing one
+single claim, quantity or question. Four kinds recur and have a suggested
+structure: a list of entries that meet stated criteria; a timeline, a list
+whose entries are dated; a safety case arguing one
 conclusion about one system in one deployment; and a model, an explicit
 account of how something works. An artifact of another kind (subtype
 `other`) is a document its Steward keeps. Each has its own Steward, and is
@@ -144,6 +145,29 @@ a reason. A list is stale when a node it presents has moved, or an entry
 was added, changed or taken off, since it was judged. Migration 0227 made
 each list's former `draws_on` edges into entries with the edges' ids.
 
+## A timeline
+
+A timeline (subtype `timeline`, #1357) is a list whose entries are dated and
+read in the order of their dates. Its specification's parts are what it is
+the timeline of (`purpose`), the period it covers (`span`), what counts as
+an event (`inclusion`), what is excluded and what an entry is; it has no
+ordering or fields of its own. Its entries are rows of `list_entries` like a
+list's, each with `starts_on`, `ends_on` for a period, and `date_note` for
+what qualifies the date ("about", "disputed"). A date is written to the
+precision known, `1918`, `1918-03` or `1918-03-04`, a year before the common
+era negative; the database checks the form (`ck_list_entries_starts_on`).
+The read serves the entries by date, a date given to the year before the
+months of that year, and entries with the same date in the judgment's
+`entry_order`. A read of the node serves it under `timeline`, shaped as a
+list's. Its Steward is the Artifact Steward in the timeline's role, with
+`restate_timeline_spec`, `write_timeline_entry`, `remove_timeline_entry`
+and `update_timeline_assessment` (`src/llm/tools/list-tools.ts`), the
+list's tools under their own names; its judgment is a list's fidelity.
+
+An artifact of another kind that is a timeline becomes one by the path any
+artifact takes into a kind: its Steward, or the Curator, proposes a timeline
+with `propose_artifact`, and the Curator merges the old artifact into it.
+
 ## An artifact of another kind
 
 An artifact of subtype `other` is its specification's words (with what it
@@ -162,6 +186,7 @@ says it covers. A model keeps its description in the same table
 ## Read with SQL
 
 `query_sql` reads `artifacts` (each artifact's specification),
-`artifact_assessments` (the judgments in force), `list_entries`,
+`artifact_assessments` (the judgments in force), `list_entries` (a list's
+or a timeline's),
 `case_elements`, `model_relations` and
 `artifact_documents` (skills/sql/SKILL.md).

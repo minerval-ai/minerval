@@ -42,7 +42,7 @@ function fieldText(v: ListEntry["fields"][string]): string {
 }
 
 /** What an entry is called, and, for a node, its own judgment as the node's page shows it. */
-function EntryHead({ e, nodes }: { e: ListEntry; nodes: Nodes }) {
+export function EntryHead({ e, nodes, noun = "list" }: { e: ListEntry; nodes: Nodes; noun?: string }) {
   const node = e.node_id ? nodes.get(e.node_id) : undefined;
   return (
     <>
@@ -62,7 +62,7 @@ function EntryHead({ e, nodes }: { e: ListEntry; nodes: Nodes }) {
           {node && e.name && <span className={styles.kind}>{node.text}</span>}
           {e.changed_since && (
             <Term
-              gloss="This entry, or a node it presents, changed after the list was last judged, or it joined the list since. The list's Steward has not yet looked at it as it stands."
+              gloss={`This entry, or a node it presents, changed after the ${noun} was last judged, or it joined the ${noun} since. The ${noun}'s Steward has not yet looked at it as it stands.`}
               href={DEFINED_IN.list}
               className={styles.moved}
             >
@@ -76,12 +76,12 @@ function EntryHead({ e, nodes }: { e: ListEntry; nodes: Nodes }) {
 }
 
 /** What the Steward wrote of an entry: its body, then why it is on the list. */
-function EntryWords({ e, nodes }: { e: ListEntry; nodes: Nodes }) {
+export function EntryWords({ e, nodes, noun = "list" }: { e: ListEntry; nodes: Nodes; noun?: string }) {
   return (
     <>
       {e.body && (
         <div className={styles.entryDoc}>
-          <ArtifactDocumentBody document={{ body: e.body }} nodes={nodes} noun="list" />
+          <ArtifactDocumentBody document={{ body: e.body }} nodes={nodes} noun={noun} />
         </div>
       )}
       <p className={styles.note}>{e.note}</p>
@@ -204,7 +204,7 @@ function Entries({ list, nodes }: { list: ListDetail; nodes: Nodes }) {
   );
 }
 
-function LeftOut({ list }: { list: ListDetail }) {
+export function LeftOut({ list }: { list: Pick<ListDetail, "left_out"> }) {
   if (list.left_out.length === 0) return null;
   return (
     <section id="left-out">
@@ -227,10 +227,66 @@ function LeftOut({ list }: { list: ListDetail }) {
   );
 }
 
+/** How faithful the list is, and why: the Steward's judgment, with what moved under it since. */
+export function ListJudgment({
+  list, texts, noun = "list", of = "list",
+}: {
+  list: Pick<ListDetail, "assessment" | "fidelity" | "stale" | "changed_entries">;
+  texts: Map<string, string>;
+  noun?: string;
+  of?: "list" | "timeline";
+}) {
+  const a = list.assessment;
+  return (
+      <section id="assessment">
+        <h2>Assessment</h2>
+        {list.stale && (
+          <p className={styles.stale} role="status">
+            <span className="sc">Stale</span>{" "}
+            {list.changed_entries === 1
+              ? `One entry has changed since this ${noun} was judged.`
+              : `${list.changed_entries} entries have changed since this ${noun} was judged.`}{" "}
+            The judgment below was made against the graph as it was; the entries show their verdicts as they are now.
+          </p>
+        )}
+        {a ? (
+          <div className="claim-assess">
+            <span className="verdict-pair">
+              <FidelityBadge fidelity={list.fidelity} size="lg" of={of} />
+            </span>
+            <span className="assess-when">
+              last judged {fmtDate(a.assessed_at)}
+              {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
+            </span>
+          </div>
+        ) : (
+          <p className={styles.empty}>Not yet judged.</p>
+        )}
+        {a?.summary && (
+          <div className="assessment-body">
+            <AssessmentText content={a.summary} texts={texts} />
+          </div>
+        )}
+        {a?.gaps && (
+          <p className={styles.gaps}>
+            <span className="sc">Known to be missing</span> {a.gaps}
+          </p>
+        )}
+        {a?.reasoning_trace && a.reasoning_trace !== a.summary && (
+          <details className="reasoning-detail">
+            <summary>Full reasoning</summary>
+            <div className="reasoning">
+              <AssessmentText content={a.reasoning_trace} texts={texts} />
+            </div>
+          </details>
+        )}
+      </section>
+  );
+}
+
 export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fixture?: boolean }) {
   const { claim } = detail;
   const list = detail.list!;
-  const a = list.assessment;
   const texts = buildClaimTextMap(detail.tree);
   const nodes: Nodes = new Map((list.nodes ?? []).map((n) => [n.id, n]));
   for (const n of list.nodes ?? []) texts.set(n.id, n.text);
@@ -261,49 +317,7 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
 
       <Entries list={list} nodes={nodes} />
 
-      <section id="assessment">
-        <h2>Assessment</h2>
-        {list.stale && (
-          <p className={styles.stale} role="status">
-            <span className="sc">Stale</span>{" "}
-            {list.changed_entries === 1
-              ? "One entry has changed since this list was judged."
-              : `${list.changed_entries} entries have changed since this list was judged.`}{" "}
-            The judgment below was made against the graph as it was; the entries show their verdicts as they are now.
-          </p>
-        )}
-        {a ? (
-          <div className="claim-assess">
-            <span className="verdict-pair">
-              <FidelityBadge fidelity={list.fidelity} size="lg" />
-            </span>
-            <span className="assess-when">
-              last judged {fmtDate(a.assessed_at)}
-              {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
-            </span>
-          </div>
-        ) : (
-          <p className={styles.empty}>Not yet judged.</p>
-        )}
-        {a?.summary && (
-          <div className="assessment-body">
-            <AssessmentText content={a.summary} texts={texts} />
-          </div>
-        )}
-        {a?.gaps && (
-          <p className={styles.gaps}>
-            <span className="sc">Known to be missing</span> {a.gaps}
-          </p>
-        )}
-        {a?.reasoning_trace && a.reasoning_trace !== a.summary && (
-          <details className="reasoning-detail">
-            <summary>Full reasoning</summary>
-            <div className="reasoning">
-              <AssessmentText content={a.reasoning_trace} texts={texts} />
-            </div>
-          </details>
-        )}
-      </section>
+      <ListJudgment list={list} texts={texts} />
 
       <LeftOut list={list} />
 

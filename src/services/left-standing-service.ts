@@ -55,7 +55,7 @@ const JUDGMENT_OF: Record<string, { table: JudgmentTable; tool: string; noun: st
   question: { table: "question_assessments", tool: "update_question_assessment", noun: "assessment" },
   artifact: {
     table: "artifact_assessments",
-    tool: "the tool that records your artifact's judgment (update_list_assessment, update_case_assessment, update_model_assessment or update_artifact_assessment)",
+    tool: "the tool that records your artifact's judgment (update_list_assessment, update_timeline_assessment, update_case_assessment, update_model_assessment or update_artifact_assessment)",
     noun: "assessment",
   },
 };

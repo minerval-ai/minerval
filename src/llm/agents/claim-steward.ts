@@ -85,6 +85,7 @@ import { executeSessionTool, getSessionToolDefinitions, takeArrivals } from "../
 import { getQuestionStewardSystemPromptBlocks } from "../prompts/question-steward.js";
 import {
   getArtifactStewardSystemPromptBlocks,
+  getTimelineStewardSystemPromptBlocks,
   getCaseStewardSystemPromptBlocks,
   getModelStewardSystemPromptBlocks,
   getOtherArtifactStewardSystemPromptBlocks,
@@ -99,7 +100,7 @@ import {
 import { executeArtifactProposalTool, getArtifactProposalToolDefinition } from "../tools/artifact-proposal-tools.js";
 import { CASE_ASSESSMENT_TOOL, executeCaseTool, getCaseToolDefinitions } from "../tools/case-tools.js";
 import { artifactSubtypeOf } from "../../services/safety-case-service.js";
-import { executeListTool, getListToolDefinitions, LIST_ASSESSMENT_TOOL } from "../tools/list-tools.js";
+import { executeListTool, getListToolDefinitions, LIST_ASSESSMENT_TOOL, TIMELINE_ASSESSMENT_TOOL } from "../tools/list-tools.js";
 import {
   executeKindTool,
   getQuantityToolDefinitions,
@@ -175,6 +176,7 @@ function nounOf(kind: NodeKind, subtype: ArtifactSubtype | null): string {
 /** The tool that records an artifact's judgment, by its kind. */
 const ARTIFACT_ASSESSMENT_TOOL: Record<ArtifactSubtype, string> = {
   list: LIST_ASSESSMENT_TOOL,
+  timeline: TIMELINE_ASSESSMENT_TOOL,
   safety_case: CASE_ASSESSMENT_TOOL,
   model: MODEL_ASSESSMENT_TOOL,
   other: OTHER_ASSESSMENT_TOOL,
@@ -403,7 +405,7 @@ each regime, how it stands among its rivals, and both texts)`
 (${OTHER_ASSESSMENT_TOOL}, with its fidelity and both texts)`
           : kind === "artifact"
           ? `the assessment
-(${LIST_ASSESSMENT_TOOL}, with its fidelity, both texts, the entries' order and
+(${tool}, with its fidelity, both texts, the entries' order and
 what you left out)`
           : `the assessment
 (update_claim_assessment, with both texts and marginal_yield), an evaluation
@@ -448,15 +450,15 @@ whether anything it draws on moved since it was judged. Start from the
 specification: form your own view of what it calls for before you rely on
 what is already there, or on any material a proposer sent you.`
       : kind === "artifact"
-      ? `You own this list: its specification, its entries and its assessment. Your
+      ? `You own this ${noun}: its specification, its entries and its assessment. Your
 role describes what that involves. How you go about this pass is your judgment.
 
 ${passNote}
 
-Read the list with get_claim: its specification, its entries with their
+Read the ${noun} with get_claim: its specification, its entries with their
 current verdicts, what was left out, and whether anything it draws on moved
 since it was judged. Where the specification has its words and not yet its
-parts, write them out first (restate_list_spec). Start from the specification: form your own view of what
+parts, write them out first (restate_${subtype === "timeline" ? "timeline" : "list"}_spec). Start from the specification: form your own view of what
 it admits before you rely on the entries already there.`
       : `You own this ${noun}: its structure and its assessment. Your role describes
 what that involves. How you go about this pass is your judgment.
@@ -957,7 +959,7 @@ async function runClaimStewardImpl(input: {
           : subtype === "other"
             ? getOtherArtifactToolDefinitions()
             : kind === "artifact"
-              ? getListToolDefinitions()
+              ? getListToolDefinitions(subtype === "timeline" ? "timeline" : "list")
               : getQuantityToolDefinitions()),
     // Every Steward may propose an artifact its work shows the graph needs (#1324).
     getArtifactProposalToolDefinition(),
@@ -1078,6 +1080,8 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
           ? getModelStewardSystemPromptBlocks()
           : subtype === "other"
             ? getOtherArtifactStewardSystemPromptBlocks()
+            : subtype === "timeline"
+              ? getTimelineStewardSystemPromptBlocks()
             : kind === "artifact"
               ? getArtifactStewardSystemPromptBlocks()
           : getClaimStewardSystemPromptBlocks();
@@ -1286,6 +1290,7 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
     } else if (kind === "artifact") {
       const listOutput = await executeListTool(name, toolInput, {
         claimId: input.claimId,
+        subtype: subtype === "timeline" ? "timeline" : "list",
         model,
         trigger: input.trigger,
         context: input.context,

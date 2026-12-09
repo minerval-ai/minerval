@@ -5,8 +5,8 @@ import type {
 import { orderByMention } from "@/lib/claim-links";
 
 /** Which artifact a node's detail is, from the part it carries. */
-export function artifactSubtypeOfDetail(detail: Pick<ClaimDetail, "safety_case" | "list" | "model" | "artifact">): ArtifactSubtype | null {
-  return detail.safety_case ? "safety_case" : detail.list ? "list" : detail.model ? "model" : detail.artifact ? "other" : null;
+export function artifactSubtypeOfDetail(detail: Pick<ClaimDetail, "safety_case" | "list" | "timeline" | "model" | "artifact">): ArtifactSubtype | null {
+  return detail.safety_case ? "safety_case" : detail.list ? "list" : detail.timeline ? "timeline" : detail.model ? "model" : detail.artifact ? "other" : null;
 }
 import { isAssumesRelation } from "@/lib/ontology";
 import { liveBountyMicro } from "@/lib/prizes";
@@ -567,7 +567,7 @@ export function computeLayout(detail: ClaimDetail, opts: LayoutOptions): Layout 
       unit: detail.quantity?.definition.unit ?? null,
       standing: detail.question?.standing ?? null,
       artifactSubtype: artifactSubtypeOfDetail(detail),
-      fidelity: detail.safety_case?.fidelity ?? detail.list?.fidelity ?? detail.model?.fidelity ?? detail.artifact?.fidelity ?? null,
+      fidelity: detail.safety_case?.fidelity ?? detail.list?.fidelity ?? detail.timeline?.fidelity ?? detail.model?.fidelity ?? detail.artifact?.fidelity ?? null,
       caseVerdict: detail.safety_case?.verdict ?? null,
       modelHeadline: detail.model?.headline ?? null,
       text: detail.claim.text,

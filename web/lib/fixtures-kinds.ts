@@ -1,5 +1,5 @@
 import type {
-  ClaimDetail, QuantityDefinition, QuantityEstimate, RequestItem, SearchResultItem, TreeNode,
+  ClaimDetail, QuantityDefinition, QuantityEstimate, RequestItem, SearchResultItem, TimelineEntry, TreeNode,
 } from "./types";
 
 // Fixtures for the kinds of node beyond the proposition (constitution §II.1,
@@ -1211,22 +1211,159 @@ It is the base its refinements build on. The SEIR model adds a latent period bet
   related: [],
 };
 
-// An artifact of another kind (#1324): a timeline proposed from a page a
-// reader saved and accepted, which no Steward has assessed yet: its page holds
-// only the specification it was admitted with, and the nodes it was proposed
-// with.
+// A timeline (constitution §II.6, #1357): dated events in the order of their
+// dates, some nodes with their own verdicts, some named. Its dates are at the
+// precision the Steward gave them; a disputed one links the claim that
+// disputes it.
 export const FLU_TIMELINE_ID = "flu-1918-timeline";
 const TL = {
   spring: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b01",
   autumn: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b02",
   w3: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b03",
+  etaples: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b04",
+  haskell: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b05",
 };
+
+const tlEntry = (e: Partial<TimelineEntry> & Pick<TimelineEntry, "id" | "starts_on" | "note">): TimelineEntry => ({
+  node_id: null, name: null, body: null, fields: {}, ends_on: null, date_note: null, changed_since: false, ...e,
+});
 
 export const FLU_TIMELINE: ClaimDetail = {
   claim: {
     id: FLU_TIMELINE_ID,
     kind: "artifact",
-    text: "A timeline of the three waves of the 1918–1920 influenza pandemic",
+    text: "Timeline of the 1918–1920 influenza pandemic",
+    claim_type: "empirical_derived",
+    state: "active",
+    decomposition_status: "complete",
+    importance: 0.35,
+    contestation: null,
+    steward_state: "done",
+    created_by: "user",
+    created_at: CREATED,
+    updated_at: ASSESSED,
+  },
+  subclaim_count: 0,
+  formalization: null, verification: null, bounty: null, attempts: [], prize_claims: [], research_runs: [],
+  assessment: null,
+  timeline: {
+    spec: {
+      subtype: "timeline",
+      statement:
+        "For a reader who wants to see when the 1918 pandemic spread, where, and when it killed most.",
+      purpose: "The 1918–1920 influenza pandemic: its spread, its waves, and the events that shaped them.",
+      span: "From the earliest outbreaks proposed as its beginning, in 1916, to its last regional waves in 1920.",
+      inclusion:
+        "An outbreak, a wave, or an event that the scholarship of the pandemic counts as changing its course or how it was reported.",
+      exclusion: "Events of the war unrelated to the pandemic's spread; the pandemic's later scientific history, such as the virus's reconstruction in 2005.",
+      entry_description: "A dated event or period, with where it happened.",
+    },
+    fidelity: "faithful",
+    assessment: {
+      fidelity: "faithful",
+      summary:
+        `Faithful. The timeline holds the waves and the turns the scholarship counts, dated as precisely as the sources allow and no more: the earliest outbreaks are given to the year or the season, and the start in 1916 is marked as disputed and linked to [[claim:${TL.etaples}|the claim the graph holds about it]], which it does not settle. The deadliest period presents [[claim:${FLU_DEATHS_EMBED}|the graph's estimate of the death toll]] rather than a figure of its own.`,
+      reasoning_trace:
+        "Checked each event against the inclusion and dated it from the sources the nodes cite. Camp Funston's first recorded cases are dated to the day in the army's records; the Haskell County outbreak only to early 1918, from a physician's report in April. The 1889–1890 pandemic was considered and left out as outside the span. The Liberty Loan parade is included because the scholarship treats it as the clearest case of a gathering that spread the second wave, and its note says so.",
+      gaps: null,
+      confidence: 0.75,
+      model: "claude-opus-5-5",
+      assessed_at: ASSESSED,
+    },
+    entries: [
+      tlEntry({
+        id: "t-1916", node_id: TL.etaples, starts_on: "1916", date_note: "disputed",
+        note: "Proposed as the pandemic's beginning: outbreaks of a severe respiratory illness among troops at Étaples and Aldershot.",
+      }),
+      tlEntry({
+        id: "t-haskell", node_id: TL.haskell, starts_on: "1918-01", ends_on: "1918-02", date_note: "about",
+        note: "The earliest outbreak in the United States that the scholarship connects to the pandemic, reported by a local physician in April.",
+      }),
+      tlEntry({
+        id: "t-funston", name: "First recorded cases at Camp Funston, Kansas", starts_on: "1918-03-04",
+        body: "An army training camp; more than a thousand soldiers were sick within three weeks, and troops leaving it carried the illness to other camps and to France.",
+        note: "The first cases recorded in the army's records, and the date most accounts give for the pandemic's start.",
+      }),
+      tlEntry({
+        id: "t-spring", node_id: TL.spring, starts_on: "1918-03", ends_on: "1918-07",
+        note: "The first wave, spread along troop movements in the United States and Europe.",
+      }),
+      tlEntry({
+        id: "t-spain", name: "The Spanish press reports the epidemic", starts_on: "1918-05",
+        body: "Spain, neutral in the war, did not censor its newspapers, and their reports, including of the king's illness, led readers elsewhere to take Spain for the source, and the pandemic got its name.",
+        note: "Shaped how the pandemic was reported and named.",
+      }),
+      tlEntry({
+        id: "t-second", name: "The second wave begins in three ports at once", starts_on: "1918-08", date_note: "late in the month",
+        body: "Freetown in Sierra Leone, Brest in France and Boston in the United States reported a far deadlier illness within weeks of each other.",
+        note: "The start of the deadliest wave.",
+      }),
+      tlEntry({
+        id: "t-peak", node_id: TL.autumn, starts_on: "1918-09", ends_on: "1918-11",
+        body: `{{node ${FLU_DEATHS_EMBED}}}`,
+        note: "The deadliest period of the pandemic.",
+      }),
+      tlEntry({
+        id: "t-parade", name: "Liberty Loan parade, Philadelphia", starts_on: "1918-09-28",
+        body: "About 200,000 people gathered for a war-bonds parade; within days the city's hospitals were full.",
+        note: "The scholarship's clearest case of a mass gathering spreading the second wave.",
+      }),
+      tlEntry({
+        id: "t-armistice", name: "Armistice", starts_on: "1918-11-11",
+        body: "Celebrations of the war's end brought crowds together in many cities as the second wave waned.",
+        note: "Counted as shaping the wave's tail in several cities.",
+      }),
+      tlEntry({
+        id: "t-third", node_id: TL.w3, starts_on: "1919-01", ends_on: "1919-04",
+        note: "The third wave.",
+      }),
+      tlEntry({
+        id: "t-fourth", name: "A fourth wave in some regions", starts_on: "1920", date_note: "dates vary by region",
+        body: "Outbreaks in parts of Europe, South America and Japan, counted by some as a fourth wave of the same pandemic.",
+        note: "Within the span; not every account counts it as part of the pandemic, and the note says so.",
+      }),
+    ],
+    nodes: [
+      { id: TL.etaples, text: "The 1918 influenza pandemic began among troops in British army camps in France in 1916.", kind: "claim", status: "inconclusive", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: TL.haskell, text: "Severe influenza struck Haskell County, Kansas, in January and February 1918.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: TL.spring, text: "The first wave of the 1918 influenza pandemic, in spring 1918, had a case fatality rate below 1% in most places recorded.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: TL.autumn, text: "Most deaths in the 1918–1920 influenza pandemic occurred between September and December 1918.", kind: "claim", status: "verified", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: TL.w3, text: "A third wave of the 1918 influenza pandemic occurred in early 1919 in Europe, North America and Australia.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      {
+        id: FLU_DEATHS_EMBED, kind: "quantity", status: null, credence: null, standing: null, changed_since: false,
+        text: "Worldwide deaths from the 1918–1920 influenza pandemic",
+        estimate: FLU_ESTIMATE, unit: FLU_DEFINITION.unit,
+      },
+    ],
+    left_out: [
+      {
+        id: null, name: "The 1889–1890 pandemic (\"Russian flu\")", text: null, kind: null,
+        reason: "A pandemic of its own, before the span.",
+      },
+    ],
+    stale: false,
+    changed_entries: 0,
+  },
+  dependents: [],
+  related: [],
+};
+
+// An artifact of another kind (#1324): a reader's guide proposed from a page
+// a reader saved and accepted, which no Steward has assessed yet: its page
+// holds only the specification it was admitted with, and the nodes it was
+// proposed with.
+export const FLU_GUIDE_ID = "flu-1918-guide";
+const GUIDE_NODES = {
+  spring: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b01",
+  autumn: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b02",
+  w3: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b03",
+};
+
+export const FLU_GUIDE: ClaimDetail = {
+  claim: {
+    id: FLU_GUIDE_ID,
+    kind: "artifact",
+    text: "A reader's guide to why the 1918–1920 influenza pandemic killed so many young adults",
     claim_type: "empirical_derived",
     state: "active",
     decomposition_status: "complete",
@@ -1244,14 +1381,14 @@ export const FLU_TIMELINE: ClaimDetail = {
     spec: {
       subtype: "other",
       statement:
-        "A timeline of the 1918–1920 influenza pandemic's three waves, for a reader who wants to see when each began, where, and how deadly it was, with the graph's judgment of each dated claim.",
-      not_covered: "Where the pandemic began, which the graph's list of origin hypotheses covers.",
+        "A guide for a general reader to the explanations offered for the 1918 pandemic's unusual killing of adults aged 20 to 40, and how far the graph holds each, in the order a reader new to it would want them.",
+      not_covered: "When and where the pandemic's waves ran, which the graph's timeline of the pandemic covers.",
     },
     document: null,
     nodes: [
-      { id: TL.spring, text: "The first wave of the 1918 influenza pandemic, in spring 1918, had a case fatality rate below 1% in most places recorded.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
-      { id: TL.autumn, text: "Most deaths in the 1918–1920 influenza pandemic occurred between September and December 1918.", kind: "claim", status: "verified", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
-      { id: TL.w3, text: "A third wave of the 1918 influenza pandemic occurred in early 1919 in Europe, North America and Australia.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: GUIDE_NODES.spring, text: "The first wave of the 1918 influenza pandemic, in spring 1918, had a case fatality rate below 1% in most places recorded.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: GUIDE_NODES.autumn, text: "Most deaths in the 1918–1920 influenza pandemic occurred between September and December 1918.", kind: "claim", status: "verified", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
+      { id: GUIDE_NODES.w3, text: "A third wave of the 1918 influenza pandemic occurred in early 1919 in Europe, North America and Australia.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
     ],
     fidelity: null,
     assessment: null,
@@ -1262,7 +1399,7 @@ export const FLU_TIMELINE: ClaimDetail = {
   related: [],
 };
 
-export const KIND_CLAIMS: ClaimDetail[] = [FLU_DEATHS, FLU_OVER_50M, FLU_ORIGIN, FLU_ORIGIN_LIST, FLU_PANDEMICS_LIST, SAFETY_CASE, SIR_MODEL, FLU_TIMELINE];
+export const KIND_CLAIMS: ClaimDetail[] = [FLU_DEATHS, FLU_OVER_50M, FLU_ORIGIN, FLU_ORIGIN_LIST, FLU_PANDEMICS_LIST, SAFETY_CASE, SIR_MODEL, FLU_TIMELINE, FLU_GUIDE];
 
 // The quantity and the question as the browse list and search serve them,
 // so the offline /claims shows every kind (the cut claim is a plain claim).
@@ -1304,8 +1441,14 @@ export const KIND_INDEX: SearchResultItem[] = [
     fidelity: "faithful", model_headline: "useful_approximation",
   },
   {
-    id: FLU_TIMELINE_ID, kind: "artifact", artifact_subtype: "other", text: FLU_TIMELINE.claim.text, claim_type: "empirical_derived",
+    id: FLU_TIMELINE_ID, kind: "artifact", artifact_subtype: "timeline", text: FLU_TIMELINE.claim.text, claim_type: "empirical_derived",
     state: "active", similarity_score: 0.36, importance: FLU_TIMELINE.claim.importance,
+    assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
+    fidelity: "faithful",
+  },
+  {
+    id: FLU_GUIDE_ID, kind: "artifact", artifact_subtype: "other", text: FLU_GUIDE.claim.text, claim_type: "empirical_derived",
+    state: "active", similarity_score: 0.34, importance: FLU_GUIDE.claim.importance,
     assessment_status: null, assessment_confidence: null, prize_micro_usd: null, checked: null,
     fidelity: null,
   },

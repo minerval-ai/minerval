@@ -569,6 +569,7 @@ async function materializeProposedArtifact(contribution: {
 export function artifactPartLines(proposed: ProposedArtifact, conclusionText: string | null): string[] {
   switch (proposed.subtype) {
     case "list":
+    case "timeline":
       return listSpecLines(proposed.parts);
     case "safety_case":
       return caseSpecLines(proposed.parts, conclusionText);

@@ -8361,6 +8361,8 @@ export const artifactSpecs = pgTable("artifact_specs", {
   // A list: the named fields each entry carries (years, subtype, deaths...),
   // which the list shows as columns. Empty when entries carry none.
   entryFields: text("entry_fields").array().notNull().default([]),
+  // A timeline (#1357): the period it covers, in words.
+  span: text("span"),
   // A safety case: the system it is about, named specifically enough that a
   // later model is plainly another case.
   system: text("system"),
@@ -8397,7 +8399,7 @@ export const artifactSpecs = pgTable("artifact_specs", {
   origin: originColumn(),
 }, (table) => [
   originCheck("ck_artifact_specs_origin", table.origin),
-  check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'safety_case', 'model', 'other')`),
+  check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'timeline', 'safety_case', 'model', 'other')`),
   // A specification may be its words alone (§II.6): the parts of its subtype's
   // suggested structure are written by its Steward, or given by the
   // proposer. What is required is that a structure, once written, is whole:
@@ -8407,6 +8409,12 @@ export const artifactSpecs = pgTable("artifact_specs", {
   check(
     "ck_artifact_specs_list",
     sql`${table.subtype} <> 'list' OR ((${table.purpose} IS NULL) = (${table.inclusion} IS NULL))`
+  ),
+  check(
+    "ck_artifact_specs_timeline",
+    sql`${table.subtype} <> 'timeline' OR (
+          (${table.purpose} IS NULL) = (${table.inclusion} IS NULL)
+          AND (${table.purpose} IS NULL) = (${table.span} IS NULL))`
   ),
   check(
     "ck_artifact_specs_safety_case",
@@ -8511,6 +8519,13 @@ export const listEntries = pgTable(
     // { field: value } for the list's entry_fields.
     fields: jsonb("fields").notNull().default({}),
     note: text("note").notNull(),
+    // A timeline's entry (#1357): when it happened or began, and for a period
+    // when it ended, each to the precision known ("1918", "1918-03",
+    // "1918-03-04"; a year before the common era negative), and what
+    // qualifies the date ("about", "disputed"). Null on a list's entry.
+    startsOn: text("starts_on"),
+    endsOn: text("ends_on"),
+    dateNote: text("date_note"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -8521,6 +8536,8 @@ export const listEntries = pgTable(
     originCheck("ck_list_entries_origin", table.origin),
     check("ck_list_entries_named", sql`${table.name} IS NOT NULL OR ${table.nodeId} IS NOT NULL`),
     check("ck_list_entries_not_self", sql`${table.nodeId} IS NULL OR ${table.nodeId} <> ${table.listId}`),
+    check("ck_list_entries_starts_on", sql`${table.startsOn} IS NULL OR ${table.startsOn} ~ '^-?[0-9]{1,6}(-[0-9]{2}(-[0-9]{2})?)?$'`),
+    check("ck_list_entries_ends_on", sql`${table.endsOn} IS NULL OR (${table.startsOn} IS NOT NULL AND ${table.endsOn} ~ '^-?[0-9]{1,6}(-[0-9]{2}(-[0-9]{2})?)?$')`),
     uniqueIndex("uq_list_entries_node")
       .on(table.listId, table.nodeId, table.sensitivityLabel, table.origin)
       .where(sql`${table.nodeId} IS NOT NULL`),

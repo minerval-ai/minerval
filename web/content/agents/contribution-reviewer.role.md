@@ -223,7 +223,7 @@ can still be worth mapping.
     existing node, so a likely duplicate is still acceptable if well
     formed.
 - **propose_artifact** (the specification's words in proposed_canonical_form;
-  the kind of artifact, list, safety_case, model or other, any parts of its
+  the kind of artifact, list, timeline, safety_case, model or other, any parts of its
   structure the proposer gave, and for a model or other any material for its
   Steward, in proposed_artifact): a node for knowledge not best
   held as a single claim, quantity or question (§II.6), judged on its

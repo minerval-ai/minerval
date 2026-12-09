@@ -154,7 +154,7 @@ const AGENTS: AgentMeta[] = [
     model: "Claude Opus 5.5", fn: getQuestionStewardSystemPrompt },
   { key: "artifact-steward", name: "Artifact Steward", stage: 4, group: "governance",
     tagline: "The owner of an artifact. For a list: it keeps the criteria clear and checkable, finds the nodes that meet them, says why each is on the list and what was left out, and judges the list's fidelity, never the truth of its entries. For a safety case: it builds the case's structure from what the graph holds, records the doubts against it and where each stands, and judges whether the case establishes its conclusion to its standard, which changes nothing in the assessment of any node the case draws on.",
-    invokedWhen: "When a list or a safety case is first proposed, a node it draws on changes, a request it keeps returns, or on periodic refresh.",
+    invokedWhen: "When an artifact (a list, a timeline, a safety case, a model or another kind) is first proposed, a node it draws on changes, a request it keeps returns, or on periodic refresh.",
     model: "Claude Opus 5.5", fn: getArtifactStewardPublishedPrompt },
   { key: "curator", name: "Curator", stage: 5, group: "governance",
     tagline: "The graph-level counterpart to the Steward. It owns the connective tissue between claims, merging duplicates and counterparts, splitting conflations, and suggesting cross-claim edges for Stewards to adopt.",

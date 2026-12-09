@@ -1,5 +1,5 @@
 {
-  "id": "7e546691-46a7-4da8-9a8e-9b575db444c5",
+  "id": "3fc80a4e-8f18-456b-903d-4e212a653a19",
   "prevId": "94633f42-f4c9-41f5-b148-20f1d18e74d3",
   "version": "7",
   "dialect": "postgresql",
@@ -4470,6 +4470,12 @@
           "notNull": true,
           "default": "'{}'"
         },
+        "span": {
+          "name": "span",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "system": {
           "name": "system",
           "type": "text",
@@ -4626,11 +4632,15 @@
         },
         "ck_artifact_specs_subtype": {
           "name": "ck_artifact_specs_subtype",
-          "value": "\"artifact_specs\".\"subtype\" IN ('list', 'safety_case', 'model', 'other')"
+          "value": "\"artifact_specs\".\"subtype\" IN ('list', 'timeline', 'safety_case', 'model', 'other')"
         },
         "ck_artifact_specs_list": {
           "name": "ck_artifact_specs_list",
           "value": "\"artifact_specs\".\"subtype\" <> 'list' OR ((\"artifact_specs\".\"purpose\" IS NULL) = (\"artifact_specs\".\"inclusion\" IS NULL))"
+        },
+        "ck_artifact_specs_timeline": {
+          "name": "ck_artifact_specs_timeline",
+          "value": "\"artifact_specs\".\"subtype\" <> 'timeline' OR (\n          (\"artifact_specs\".\"purpose\" IS NULL) = (\"artifact_specs\".\"inclusion\" IS NULL)\n          AND (\"artifact_specs\".\"purpose\" IS NULL) = (\"artifact_specs\".\"span\" IS NULL))"
         },
         "ck_artifact_specs_safety_case": {
           "name": "ck_artifact_specs_safety_case",
@@ -19577,6 +19587,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_note": {
+          "name": "date_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -19734,6 +19762,14 @@
         "ck_list_entries_not_self": {
           "name": "ck_list_entries_not_self",
           "value": "\"list_entries\".\"node_id\" IS NULL OR \"list_entries\".\"node_id\" <> \"list_entries\".\"list_id\""
+        },
+        "ck_list_entries_starts_on": {
+          "name": "ck_list_entries_starts_on",
+          "value": "\"list_entries\".\"starts_on\" IS NULL OR \"list_entries\".\"starts_on\" ~ '^-?[0-9]{1,6}(-[0-9]{2}(-[0-9]{2})?)?$'"
+        },
+        "ck_list_entries_ends_on": {
+          "name": "ck_list_entries_ends_on",
+          "value": "\"list_entries\".\"ends_on\" IS NULL OR (\"list_entries\".\"starts_on\" IS NOT NULL AND \"list_entries\".\"ends_on\" ~ '^-?[0-9]{1,6}(-[0-9]{2}(-[0-9]{2})?)?$')"
         }
       },
       "isRLSEnabled": false
@@ -35974,124 +36010,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.graph_positions": {
-      "name": "graph_positions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "node_id": {
-          "name": "node_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "layout_version": {
-          "name": "layout_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "x": {
-          "name": "x",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "y": {
-          "name": "y",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "placed_by": {
-          "name": "placed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "placed_at": {
-          "name": "placed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        }
-      },
-      "indexes": {
-        "uq_graph_positions_node": {
-          "name": "uq_graph_positions_node",
-          "columns": [
-            {
-              "expression": "node_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sensitivity_label",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "graph_positions_node_id_claims_id_fk": {
-          "name": "graph_positions_node_id_claims_id_fk",
-          "tableFrom": "graph_positions",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "node_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "graph_positions_sensitivity_label_labels_name_fk": {
-          "name": "graph_positions_sensitivity_label_labels_name_fk",
-          "tableFrom": "graph_positions",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_graph_positions_placed_by": {
-          "name": "ck_graph_positions_placed_by",
-          "value": "\"graph_positions\".\"placed_by\" IN ('layout', 'neighbours')"
-        }
-      },
       "isRLSEnabled": false
     }
   },
