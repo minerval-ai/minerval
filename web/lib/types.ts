@@ -1392,8 +1392,9 @@ export interface ClaimTag extends TagRef {
 
 // A notable finding (#394): what an administrator found that people who hold
 // the question would be better for knowing, in the graph's voice, published
-// as written. `stale` means a cited assessment, question standing or quantity
-// estimate is no longer the node's current one; the page says so beside the note.
+// as written. `stale` means a cited assessment, question standing, quantity
+// estimate or artifact judgment is no longer the node's current one; the page
+// says so beside the note.
 export interface FindingRef {
   kind:
     | "claim"
@@ -1404,7 +1405,8 @@ export interface FindingRef {
     | "contribution"
     | "lean_check"
     | "proof_attempt"
-    | "formalization";
+    | "formalization"
+    | "artifact_assessment";
   id: string;
 }
 export interface Finding {
