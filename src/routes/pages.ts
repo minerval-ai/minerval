@@ -18,8 +18,6 @@ import {
   getPage,
   listPages,
   PAGE_MAX_BODY_CHARS,
-  PAGE_MAX_DECOMPOSITIONS,
-  PAGE_MAX_NODES,
   PAGE_MAX_TITLE_CHARS,
   PAGE_VERSIONS_KEPT,
   getSharedPage,
@@ -44,9 +42,8 @@ const SAVE_DESCRIPTION =
   "- `{{nodes <uuid> <uuid> ...}}` on a line of its own: a table of those nodes that the reader " +
   "can sort by judgment or confidence.\n" +
   "- `{{decomposition <uuid>}}` on a line of its own: the node with the parts it rests on.\n\n" +
-  `Limits, each because a page is read in one request: a body of ${PAGE_MAX_BODY_CHARS} ` +
-  `characters, ${PAGE_MAX_NODES} distinct embedded nodes, ${PAGE_MAX_DECOMPOSITIONS} ` +
-  "decompositions. An id the graph does not hold is reported back as unresolved and shown as such.";
+  `A body holds at most ${PAGE_MAX_BODY_CHARS} characters. An id the graph does not hold is reported back ` +
+  "as unresolved and shown as such.";
 
 const ID_PARAMS = {
   type: "object",
