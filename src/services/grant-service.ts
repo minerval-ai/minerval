@@ -236,7 +236,7 @@ export const PLAN_KIND_RULES =
   "the result names the node either way. An artifact (a list, a safety " +
   "case, a model, or one of another kind: knowledge not best held as " +
   "one claim, quantity or question) is proposed the same way, with kind " +
-  "artifact, artifact_subtype list, safety_case, model or other, and in " +
+  "artifact, artifact_subtype list, timeline, safety_case, model or other, and in " +
   "text its specification: what it is for and what it covers. Give artifact_parts where you have " +
   "them; its Steward writes out the rest. The Matcher lands it on an " +
   "artifact the graph holds with the same specification, or it is minted, " +
@@ -390,7 +390,7 @@ export const PLAN_ITEM_SCHEMA = {
       type: "string",
       enum: [...ARTIFACT_SUBTYPES],
       description:
-        "Required for propose with kind artifact: which kind of artifact, list, safety_case, model, or other (any other kind).",
+        "Required for propose with kind artifact: which kind of artifact, list, timeline, safety_case, model, or other (any other kind).",
     },
     artifact_parts: {
       type: "object",
@@ -398,6 +398,7 @@ export const PLAN_ITEM_SCHEMA = {
       description:
         "propose with kind artifact, optional: parts of the artifact's suggested structure, where you have them; its Steward " +
         "writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering, entry_description and entry_fields optional. " +
+        "A timeline: purpose, span and inclusion together, with exclusion and entry_description optional. " +
         "A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, standard and standard_of together. " +
         "A model: phenomenon and orientation (descriptive or prescriptive) together, with held_by and not_covered optional. " +
         "Other: not_covered.",

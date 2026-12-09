@@ -9,6 +9,7 @@ import { DependentsRail } from "./DependentsRail";
 import { RelatedRail } from "./RelatedRail";
 import { QuestionView, QuestionRail } from "@/components/question/QuestionView";
 import { ListView, ListRail } from "@/components/list/ListView";
+import { TimelineView, TimelineRail } from "@/components/timeline/TimelineView";
 import { CaseView, CaseRail } from "@/components/case/CaseView";
 import { ModelView, ModelRail } from "@/components/model/ModelView";
 import { OtherArtifactView, OtherArtifactRail } from "@/components/artifact/OtherArtifactView";
@@ -92,14 +93,16 @@ export function ClaimMargins({
   // A list is an artifact (constitution §II.6): made from other nodes and
   // judged for fidelity, with a page of its own shape in the same frame.
   const isList = detail.claim.kind === "artifact" && !!detail.list;
+  // A timeline is a list whose entries are dated, read in the order of their dates.
+  const isTimeline = detail.claim.kind === "artifact" && !isList && !!detail.timeline;
   // A safety case is the other artifact (#1211): an argument for one
   // conclusion to a stated standard, with a verdict of its own that is never
   // the conclusion's status.
-  const isCase = detail.claim.kind === "artifact" && !isList && !!detail.safety_case;
+  const isCase = detail.claim.kind === "artifact" && !isList && !isTimeline && !!detail.safety_case;
   // A model (#488) and an artifact of another kind (#1324) keep a
   // document; a model's page adds its gears, its relations and its regimes.
-  const isModel = detail.claim.kind === "artifact" && !isList && !isCase && !!detail.model;
-  const isOther = detail.claim.kind === "artifact" && !isList && !isCase && !isModel && !!detail.artifact;
+  const isModel = detail.claim.kind === "artifact" && !isList && !isTimeline && !isCase && !!detail.model;
+  const isOther = detail.claim.kind === "artifact" && !isList && !isTimeline && !isCase && !isModel && !!detail.artifact;
   const hasSubclaims = (detail.tree?.children?.length ?? 0) > 0;
   return (
     <div className={styles.bleed}>
@@ -109,6 +112,8 @@ export function ClaimMargins({
         <div className={styles.leftRail}>
           {isList ? (
             <ListRail detail={detail} />
+          ) : isTimeline ? (
+            <TimelineRail detail={detail} />
           ) : isCase ? (
             <CaseRail detail={detail} />
           ) : isModel ? (
@@ -154,6 +159,8 @@ export function ClaimMargins({
           {above}
           {isList ? (
             <ListView detail={detail} fixture={source === "fixture"} />
+          ) : isTimeline ? (
+            <TimelineView detail={detail} fixture={source === "fixture"} />
           ) : isCase ? (
             <CaseView detail={detail} fixture={source === "fixture"} />
           ) : isModel ? (

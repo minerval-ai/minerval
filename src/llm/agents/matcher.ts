@@ -21,6 +21,7 @@ import { TEXT_NODE_KINDS, type ArtifactSubtype, type NodeKind } from "../../sche
 /** What a search of one kind of artifact searches, in the tool's words. */
 const ARTIFACT_PLURALS: Record<ArtifactSubtype, string> = {
   list: "lists",
+  timeline: "timelines",
   safety_case: "safety cases",
   model: "models",
   other: "artifacts of other kinds",

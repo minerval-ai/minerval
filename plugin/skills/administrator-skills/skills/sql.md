@@ -6,9 +6,10 @@ description: >-
   readers and agents most often ask.
 metadata:
   minerval:
-    version: 17
+    version: 18
     since_epoch: 2026-11-responsive-funding
     changelog:
+      18: "timelines (#1357): artifacts has subtype timeline and carries span; list_entries carries starts_on, ends_on and date_note, a timeline's entries' dates to the precision known"
       17: "list_entries (#1359): a list's entries, each a node or a thing named, with its body, fields and note; artifacts carries entry_description and entry_fields in place of entry_kinds; entry_order names entry ids"
       16: "artifacts, artifact_assessments, case_elements, model_relations and artifact_documents: what each artifact is meant to be, its Steward's judgments, a safety case's structure, a model's relations to other models, and the document a model or an artifact of another kind keeps"
       15: "ledger carries closed_reason (#1045): why a cancelled row was cancelled, in the platform's words (an ingest whose site refused the fetch, a document too long to read, an extraction given up on), null on any other row; a cancelled row's money is back with its payers"
@@ -162,9 +163,10 @@ unknown.
   its summary reads `<from> -> <to> by <who>: <reason>`, with the
   successors that carry on what the node stated, if any
 - `artifacts`: what each artifact is meant to be, one row per artifact
-  node. node_id, subtype (list, safety_case, model, other), statement,
+  node. node_id, subtype (list, timeline, safety_case, model, other), statement,
   purpose, inclusion, exclusion, ordering, entry_description, entry_fields
-  (a list's parts);
+  (a list's parts); span (a timeline's, with purpose, inclusion, exclusion
+  and entry_description);
   system, deployment, conclusion_id, standard, standard_of, framework (a
   safety case's); phenomenon, orientation (descriptive or prescriptive),
   held_by (a model's); not_covered, updated_at
@@ -177,8 +179,11 @@ unknown.
   `[{"regime":…,"adequacy":…,"basis":…}]`, adequacy one of reliable,
   useful_approximation, contested, poor, untested), comparison, headline (a
   model's: an adequacy, or superseded); confidence
-- `list_entries`: a list's entries. id, list_id, node_id (null for a thing
-  the graph holds no node for), name, body (markdown with page embeds),
+- `list_entries`: a list's or a timeline's entries. id, list_id, node_id (null for a thing
+  the graph holds no node for), name, starts_on, ends_on, date_note (a
+  timeline's: dates as text to the precision known, YYYY, YYYY-MM or
+  YYYY-MM-DD, a year before the common era negative; ordering them as text
+  is wrong across eras), body (markdown with page embeds),
   fields (jsonb, by the list's entry_fields), note (why it qualifies),
   created_at, updated_at. Each node an entry is or embeds is also one of the
   list's `edges` with relation `draws_on`

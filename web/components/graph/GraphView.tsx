@@ -153,14 +153,16 @@ const ARTIFACT_GLOSS = {
     "A safety case: it argues one conclusion about one system in one deployment, to a stated standard. It is judged for how far it can be relied on, and for whether it establishes that conclusion, which is not the conclusion's own status (constitution §II.6).",
   list:
     "A list: entries that meet criteria a reader can check, nodes of the graph or things it holds no node for. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
+  timeline:
+    "A timeline: dated events that meet criteria a reader can check, in the order of their dates, nodes of the graph or things it holds no node for. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
   model:
     "A model: a gears-level account of how something works, held by a field, school or tradition. It is judged for whether its description is faithful to the model as held, and for how well the model does in each regime it is used for; each gear keeps its own status (constitution §II.6).",
   other:
     "An artifact of a kind the graph keeps no structure for: a document its Steward keeps, presenting nodes as the graph holds them. It is judged for how far it can be relied on, not for truth (constitution §II.6).",
 } as const;
 
-const ARTIFACT_WORD: Record<string, string> = { safety_case: "safety case", list: "list", model: "model", other: "artifact" };
-const FIDELITY_OF: Record<string, "list" | "case" | "model" | "artifact"> = { safety_case: "case", list: "list", model: "model", other: "artifact" };
+const ARTIFACT_WORD: Record<string, string> = { safety_case: "safety case", list: "list", timeline: "timeline", model: "model", other: "artifact" };
+const FIDELITY_OF: Record<string, "list" | "timeline" | "case" | "model" | "artifact"> = { safety_case: "case", list: "list", timeline: "timeline", model: "model", other: "artifact" };
 
 /** What a node is, in a word: a claim, a quantity, a question, a list or a safety case. */
 function kindWord(c: Pick<ClaimBits, "kind" | "artifactSubtype">): string {
@@ -565,7 +567,9 @@ export function GraphView({
           ? "The gears of this model are not shown here. Its page sets them out by role."
           : d.artifact
             ? "The nodes this artifact presents are not shown here. Its page shows them in its document."
-            : "The entries of this list are not shown here. Its page sets them out.";
+            : d.timeline
+              ? "The events of this timeline are not shown here. Its page sets them out by date."
+              : "The entries of this list are not shown here. Its page sets them out.";
     }
     // A childless root is only bedrock when the cap didn't drop its children.
     const rootTruncated = !!d.tree?.children_truncated;

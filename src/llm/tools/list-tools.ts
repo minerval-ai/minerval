@@ -1,7 +1,10 @@
 /**
- * The tools of a list's Steward (constitution §II.6, #845): keep the
- * specification clear, put entries on the list and take them off, and judge
- * the list's fidelity. Each acts on the run's own node and takes no node id
+ * The tools of a list's Steward (constitution §II.6, #845), and of a
+ * timeline's (#1357), a list whose entries are dated: keep the
+ * specification clear, put entries on it and take them off, and judge its
+ * fidelity. A timeline's tools are the list's under its own names, with its
+ * span in place of the list's ordering and fields, and each entry's date.
+ * Each acts on the run's own node and takes no node id
  * for the list, so a Steward cannot write to another node's list (Part
  * VIII, "Working Together").
  *
@@ -30,8 +33,12 @@ import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
 type Tool = Anthropic.Tool;
 
 export const LIST_ASSESSMENT_TOOL = "update_list_assessment";
+export const TIMELINE_ASSESSMENT_TOOL = "update_timeline_assessment";
 
-const SPEC_PROPERTIES = {
+/** The kinds of artifact these tools keep: a list, and a timeline, a list whose entries are dated. */
+export type ListLike = "list" | "timeline";
+
+const LIST_SPEC_PROPERTIES = {
   purpose: {
     type: "string",
     description: "What the list is for: the question a reader brings to it, in a sentence.",
@@ -58,35 +65,56 @@ const SPEC_PROPERTIES = {
   },
 } as const;
 
-export function getListToolDefinitions(): Tool[] {
+const TIMELINE_SPEC_PROPERTIES = {
+  purpose: { type: "string", description: "What it is the timeline of, in a sentence." },
+  span: { type: "string", description: "The period it covers, in words: \"from the first recorded outbreak in 1916 to the last regional wave in 1920\"." },
+  inclusion: {
+    type: "string",
+    description:
+      "What counts as an event worth placing, stated so that an event can be checked against it and the same test " +
+      "applies whichever way an event points.",
+  },
+  exclusion: LIST_SPEC_PROPERTIES.exclusion,
+  entry_description: {
+    type: "string",
+    description: "What an entry is: an event, a period, a publication... Omit where the inclusion says it.",
+  },
+} as const;
+
+/** A date to the precision known: "1918", "1918-03" or "1918-03-04"; a year before the common era is negative, "-0490". */
+const DATE_DESCRIPTION =
+  "To the precision the evidence allows: \"1918\", \"1918-03\" or \"1918-03-04\"; a year before the common era is negative, \"-0490\".";
+
+export function getListToolDefinitions(k: ListLike = "list"): Tool[] {
+  const t = k === "timeline";
   return [
     {
-      name: "restate_list_spec",
+      name: `restate_${k}_spec`,
       description:
-        "Write this list's specification out in its parts, or restate it in clearer words, keeping its criteria (§II.6). " +
-        "A list proposed without its parts has its words alone: write the purpose and criteria those words commit to, " +
-        "no more. The specification is the list's identity: if the criteria themselves should change, that is " +
-        "another list; say so with escalate_to_curator rather than change them here.",
+        `Write this ${k}'s specification out in its parts, or restate it in clearer words, keeping its criteria (§II.6). ` +
+        `A ${k} proposed without its parts has its words alone: write the purpose${t ? ", span" : ""} and criteria those words commit to, ` +
+        `no more. The specification is the ${k}'s identity: if the criteria themselves should change, that is ` +
+        `another ${k}; say so with escalate_to_curator rather than change them here.`,
       input_schema: {
         type: "object",
         properties: {
-          ...SPEC_PROPERTIES,
+          ...(t ? TIMELINE_SPEC_PROPERTIES : LIST_SPEC_PROPERTIES),
           statement: {
             type: "string",
             description:
-              "Optional: the specification's words restated, what the list is for and what it covers. Omit to keep them as they are.",
+              `Optional: the specification's words restated, what the ${k} is for and what it covers. Omit to keep them as they are.`,
           },
           reasoning: { type: "string", description: "Why these parts and words state the same criteria, or state them better." },
         },
-        required: ["purpose", "inclusion", "reasoning"],
+        required: t ? ["purpose", "span", "inclusion", "reasoning"] : ["purpose", "inclusion", "reasoning"],
       },
     },
     {
-      name: "write_list_entry",
+      name: `write_${k}_entry`,
       description:
-        "Put an entry on this list, or change one (give entry_id). An entry is a node of the graph (node_id), " +
+        `Put an entry on this ${k}, or change one (give entry_id). An entry is a node of the graph (node_id), ` +
         "or a thing the graph holds no node for, named, with a body where it needs one; on what should be a " +
-        "node instead, see §II.6. Either carries the list's fields. The note says, against the criteria, why " +
+        `node instead, see §II.6. ${t ? "Each has its date (starts_on, and ends_on for a period)" : "Either carries the list's fields"}. The note says, against the criteria, why ` +
         "it qualifies. Returns the entry's id. On a change, what you give replaces what the entry had and the " +
         "rest is kept.",
       input_schema: {
@@ -101,21 +129,29 @@ export function getListToolDefinitions(): Tool[] {
               "Markdown, where the entry needs more than its name and fields. Embeds nodes as a saved page does: " +
               "[claim:<uuid>] inline, {{node <uuid>}} on a line of its own; each is shown with its judgment.",
           },
-          fields: {
-            type: "object",
-            description: "Values for the list's fields, by name: text or numbers. A field the specification does not name is refused.",
-            additionalProperties: { type: ["string", "number", "boolean", "null"] },
-          },
+          ...(t
+            ? {
+                starts_on: { type: "string", description: `When it happened, or began. ${DATE_DESCRIPTION}` },
+                ends_on: { type: "string", description: `Where it is a period, when it ended, to the same rule. Omit for an event.` },
+                date_note: { type: "string", description: "What qualifies the date, shown beneath it: \"about\", \"by the latest\", \"disputed\". Omit when nothing does." },
+              }
+            : {
+                fields: {
+                  type: "object",
+                  description: "Values for the list's fields, by name: text or numbers. A field the specification does not name is refused.",
+                  additionalProperties: { type: ["string", "number", "boolean", "null"] },
+                },
+              }),
           note: { type: "string", description: "Why it meets the criteria, in a sentence a reader can check." },
         },
-        required: ["note"],
+        required: t ? ["note", "starts_on"] : ["note"],
       },
     },
     {
-      name: "remove_list_entry",
+      name: `remove_${k}_entry`,
       description:
-        "Take an entry off this list. Say why in reason; when it was considered and does not qualify, " +
-        "name it in left_out on your next update_list_assessment too, so the reader sees it.",
+        `Take an entry off this ${k}. Say why in reason; when it was considered and does not qualify, ` +
+        `name it in left_out on your next update_${k}_assessment too, so the reader sees it.`,
       input_schema: {
         type: "object",
         properties: {
@@ -126,16 +162,16 @@ export function getListToolDefinitions(): Tool[] {
       },
     },
     {
-      name: LIST_ASSESSMENT_TOOL,
+      name: t ? TIMELINE_ASSESSMENT_TOOL : LIST_ASSESSMENT_TOOL,
       description:
-        "Record this list's judgment: how far it can be relied on under its specification (§II.6). " +
-        "fidelity is one of: faithful (every entry meets the criteria and is presented accurately, " +
+        `Record this ${k}'s judgment: how far it can be relied on under its specification (§II.6). ` +
+        `fidelity is one of: faithful (every entry meets the criteria and is presented accurately${t ? ", dated as precisely as the evidence allows" : ""}, ` +
         "everything known that meets them is on it or accounted for in left_out, and the " +
         "order and notes present the entries fairly); incomplete (qualifying entries are known to be " +
         "missing: say which in gaps); misleading (the selection, order or framing would lead a reader " +
         "to a conclusion the entries do not support, and you cannot yet repair it); ill_specified (the " +
         "criteria cannot be checked against, or quietly assert something contested). Also records the " +
-        "order the entries are shown in and what was considered and left out, each with why.",
+        `${t ? "order of entries whose dates agree" : "order the entries are shown in"} and what was considered and left out, each with why.`,
       input_schema: {
         type: "object",
         properties: {
@@ -143,7 +179,7 @@ export function getListToolDefinitions(): Tool[] {
           assessment: {
             type: "string",
             description:
-              "Reader-facing, shown first on the list's page: how faithful the list is and what a reader " +
+              `Reader-facing, shown with the ${k}'s judgment on its page: how faithful the ${k} is and what a reader ` +
               "should know before relying on it. Link nodes as [[claim:<uuid>|phrase]].",
           },
           reasoning_trace: { type: "string", description: "The audit record: how you searched, what you checked each entry against, what you left out and why." },
@@ -151,7 +187,9 @@ export function getListToolDefinitions(): Tool[] {
           entry_order: {
             type: "array",
             items: { type: "string" },
-            description: "Entry ids in the order the list shows them, by the stated ordering. Entries you leave out of this follow, in the order they joined.",
+            description: t
+              ? "Entry ids, to order entries with the same date: the timeline shows its entries by date (a date given to the year before the months of that year, a month before its days), and those with the same date in this order, then in the order they joined."
+              : "Entry ids in the order the list shows them, by the stated ordering. Entries you leave out of this follow, in the order they joined.",
           },
           left_out: {
             type: "array",
@@ -160,7 +198,7 @@ export function getListToolDefinitions(): Tool[] {
               properties: { node_id: { type: "string" }, name: { type: "string" }, reason: { type: "string" } },
               required: ["reason"],
             },
-            description: "What you considered and did not put on the list, a node (node_id) or a thing named (name), each with why, against the criteria.",
+            description: `What you considered and did not put on the ${k}, a node (node_id) or a thing named (name), each with why, against the criteria.`,
           },
           confidence: { type: "number", description: "How sure you are of the fidelity, 0..1." },
           marginal_yield: { type: "number", description: MARGINAL_YIELD_DESCRIPTION },
@@ -171,11 +209,21 @@ export function getListToolDefinitions(): Tool[] {
   ];
 }
 
-export const LIST_TOOL_NAMES = new Set(getListToolDefinitions().map((t) => t.name));
+export const LIST_TOOL_NAMES = new Set(
+  [...getListToolDefinitions("list"), ...getListToolDefinitions("timeline")].map((t) => t.name)
+);
 
-/** Who is calling: the list's own Steward, on its own node. */
+/** Which kind a tool's name is for, and the act: write_timeline_entry is a timeline's write_entry. */
+function parseToolName(name: string): { k: ListLike; act: string } {
+  const k: ListLike = name.includes("timeline") ? "timeline" : "list";
+  return { k, act: name.replace(`_${k}`, "") };
+}
+
+/** Who is calling: the list's or timeline's own Steward, on its own node. */
 export interface ListToolContext {
   claimId: string;
+  /** Which it keeps; a tool for the other kind is refused. */
+  subtype: ListLike;
   model?: string | null;
   trigger?: string | null;
   context?: string | null;
@@ -210,25 +258,36 @@ export async function executeListTool(
 
 async function executeListToolImpl(name: string, input: Record<string, unknown>, ctx: ListToolContext): Promise<string> {
   const listId = ctx.claimId;
-  switch (name) {
-    case "restate_list_spec": {
+  const { k, act } = parseToolName(name);
+  if (k !== ctx.subtype) return refuse(`This node is a ${ctx.subtype}; use the ${ctx.subtype}'s tools.`);
+  switch (act) {
+    case "restate_spec": {
       if (!str(input.reasoning)) return refuse("Say why the new words state the same criteria.");
       await restateListSpec({
         claimId: listId,
-        spec: {
-          purpose: str(input.purpose),
-          inclusion: str(input.inclusion),
-          exclusion: optStr(input.exclusion) ?? null,
-          ordering: optStr(input.ordering) ?? null,
-          entry_description: optStr(input.entry_description) ?? null,
-          ...(Array.isArray(input.entry_fields) ? { entry_fields: input.entry_fields.map(String) } : {}),
-        },
+        spec:
+          k === "timeline"
+            ? {
+                purpose: str(input.purpose),
+                span: str(input.span),
+                inclusion: str(input.inclusion),
+                exclusion: optStr(input.exclusion) ?? null,
+                entry_description: optStr(input.entry_description) ?? null,
+              }
+            : {
+                purpose: str(input.purpose),
+                inclusion: str(input.inclusion),
+                exclusion: optStr(input.exclusion) ?? null,
+                ordering: optStr(input.ordering) ?? null,
+                entry_description: optStr(input.entry_description) ?? null,
+                ...(Array.isArray(input.entry_fields) ? { entry_fields: input.entry_fields.map(String) } : {}),
+              },
         statement: optStr(input.statement) ?? null,
         createdBy: "artifact_steward",
       });
-      return ok("Restated the list's specification. Log the change with log_stewardship_decision.");
+      return ok(`Restated the ${k}'s specification. Log the change with log_stewardship_decision.`);
     }
-    case "write_list_entry": {
+    case "write_entry": {
       const nodeId = optStr(input.node_id);
       if (nodeId) {
         const [node] = await rawQuery<{ state: string }>(`SELECT state FROM claims WHERE id::text = $1`, [nodeId]);
@@ -249,19 +308,22 @@ async function executeListToolImpl(name: string, input: Record<string, unknown>,
         ...(given("body") ? { body: typeof input.body === "string" ? input.body : null } : {}),
         ...(given("fields") ? { fields: (fields ?? {}) as Record<string, ListFieldValue> } : {}),
         ...(given("note") ? { note: str(input.note) } : {}),
+        ...(given("starts_on") ? { startsOn: optStr(input.starts_on) ?? null } : {}),
+        ...(given("ends_on") ? { endsOn: optStr(input.ends_on) ?? null } : {}),
+        ...(given("date_note") ? { dateNote: optStr(input.date_note) ?? null } : {}),
         createdBy: "artifact_steward",
       });
-      return ok(input.entry_id ? `Changed entry ${id}.` : `Entry ${id} is on the list.`, { entry_id: id });
+      return ok(input.entry_id ? `Changed entry ${id}.` : `Entry ${id} is on the ${k}.`, { entry_id: id });
     }
-    case "remove_list_entry": {
+    case "remove_entry": {
       const entryId = str(input.entry_id);
-      if (!str(input.reason)) return refuse("Say why the entry comes off the list.");
+      if (!str(input.reason)) return refuse(`Say why the entry comes off the ${k}.`);
       const removed = await removeListEntry({ artifactId: listId, entryId, createdBy: "artifact_steward" });
       return removed
-        ? ok(`Took entry ${entryId} off the list. Name it in left_out on your next ${LIST_ASSESSMENT_TOOL} if a reader should see why.`)
-        : refuse(`${entryId} is not an entry of this list.`);
+        ? ok(`Took entry ${entryId} off the ${k}. Name it in left_out on your next update_${k}_assessment if a reader should see why.`)
+        : refuse(`${entryId} is not an entry of this ${k}.`);
     }
-    case LIST_ASSESSMENT_TOOL: {
+    case "update_assessment": {
       const fidelity = str(input.fidelity) as ArtifactFidelity;
       const usage = getUsageContext();
       const { id } = await recordListAssessment({
@@ -279,7 +341,7 @@ async function executeListToolImpl(name: string, input: Record<string, unknown>,
         trigger: ctx.trigger ?? null,
         triggerContext: ctx.context ?? null,
       });
-      return ok(`Recorded the list's assessment: ${fidelity}.`, { assessment_id: id });
+      return ok(`Recorded the ${k}'s assessment: ${fidelity}.`, { assessment_id: id });
     }
     default:
       return refuse(`Unknown list tool ${name}.`);

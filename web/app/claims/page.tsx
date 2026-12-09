@@ -78,8 +78,14 @@ const OTHER_TAG = {
     "An artifact of a kind the graph keeps no structure for: a document its Steward keeps, presenting nodes as the graph holds them, judged for how far it can be relied on (constitution §II.6).",
   href: DEFINED_IN.artifact,
 };
-const ARTIFACT_TAG: Record<string, typeof CASE_TAG> = { safety_case: CASE_TAG, model: MODEL_TAG, other: OTHER_TAG };
-const FIDELITY_OF: Record<string, "list" | "case" | "model" | "artifact"> = { safety_case: "case", list: "list", model: "model", other: "artifact" };
+const TIMELINE_TAG = {
+  label: "Timeline",
+  gloss:
+    "A timeline: dated events that meet criteria a reader can check, in the order of their dates, nodes of the graph or things it holds no node for. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
+  href: DEFINED_IN.artifact,
+};
+const ARTIFACT_TAG: Record<string, typeof CASE_TAG> = { safety_case: CASE_TAG, timeline: TIMELINE_TAG, model: MODEL_TAG, other: OTHER_TAG };
+const FIDELITY_OF: Record<string, "list" | "timeline" | "case" | "model" | "artifact"> = { safety_case: "case", list: "list", timeline: "timeline", model: "model", other: "artifact" };
 
 // What stands where a claim's status would: a question's standing, a
 // quantity's estimate, or a claim's verdict.

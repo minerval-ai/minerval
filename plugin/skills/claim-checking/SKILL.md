@@ -220,7 +220,7 @@ skill bundles it in full, and the section numbers below point into it.
   `open`, `ill_posed`, `unknown`); `ill_posed` means it rests on a false
   presupposition, which is worth saying.
 - **A list's judgment is about the list.** A node of kind `artifact` (§II.6)
-  is a list, a safety case, a model, or an artifact of another kind
+  is a list, a timeline, a safety case, a model, or an artifact of another kind
   (`artifact_subtype` `other`). A list's entries meet criteria in `list.spec`: each a node the
   graph holds (its judgment in `list.nodes`) or a thing named that it holds no
   node for. It is judged for how far it can be relied on under them
@@ -228,7 +228,10 @@ skill bundles it in full, and the section numbers below point into it.
   node's own status, not the list's judgment, for what the node asserts,
   and say when `list.stale` is true: something it draws on moved after it
   was judged. "Most entries point one way" is your reading unless a node's
-  Steward has recorded it there.
+  Steward has recorded it there. A timeline is a list whose entries are
+  dated (`timeline` on `get_claim`, its entries by date, each with
+  `starts_on`, `ends_on` for a period and `date_note`): report a date at the
+  precision given, and its note with it.
 - **A safety case's verdict is about the case.** A safety case
   (`safety_case` on `get_claim`, `export_safety_case` for the whole
   structure) argues one conclusion about one system in one deployment, to
@@ -382,7 +385,7 @@ support matters:
     proposes it without assessing, free. The case for or against it, once
     it is a node, is a `submit_contribution` of its own.
   - **Missing artifact**: `propose_artifact`, with `subtype` `list`,
-    `safety_case`, `model` or `other` and its specification: what it is
+    `timeline`, `safety_case`, `model` or `other` and its specification: what it is
     for and what it covers. Give the parts of its structure
     in `parts` where you have them; its Steward writes out the rest. For a
     model or other you may give your own account of it in `material`, or

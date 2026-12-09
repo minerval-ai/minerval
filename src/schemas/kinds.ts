@@ -32,13 +32,13 @@ export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
 // ---------------------------------------------------------------------------
 
 /**
- * The kinds of artifact (§II.6). Three recur and have a suggested structure:
- * lists (#845), safety cases (#1211) and models (#488). `other` is an
+ * The kinds of artifact (§II.6). Four recur and have a suggested structure:
+ * lists (#845), timelines (#1357), safety cases (#1211) and models (#488). `other` is an
  * artifact of another kind (#1324): its specification is its words
  * alone, and what its Steward keeps is a document, markdown that presents
  * the nodes it draws on live, as a saved page does.
  */
-export const ARTIFACT_SUBTYPES = ["list", "safety_case", "model", "other"] as const;
+export const ARTIFACT_SUBTYPES = ["list", "timeline", "safety_case", "model", "other"] as const;
 export type ArtifactSubtype = (typeof ARTIFACT_SUBTYPES)[number];
 
 /** The kinds of artifact whose Steward keeps a document: a model's neutral description, and the whole of an artifact of no kind. */
@@ -47,6 +47,7 @@ export const DOCUMENT_SUBTYPES = ["model", "other"] as const satisfies readonly 
 /** What each kind of artifact is called to a reader and to its Steward. */
 export const ARTIFACT_NOUNS: Record<ArtifactSubtype, string> = {
   list: "list",
+  timeline: "timeline",
   safety_case: "safety case",
   model: "model",
   other: "artifact",
@@ -80,6 +81,55 @@ export const listSpecSchema = z
   })
   .strict();
 export type ListSpecInput = z.infer<typeof listSpecSchema>;
+
+/** The kinds of artifact whose Steward keeps entries: a list, and a timeline, a list whose entries are dated. */
+export const LIST_SUBTYPES = ["list", "timeline"] as const satisfies readonly ArtifactSubtype[];
+export type ListSubtype = (typeof LIST_SUBTYPES)[number];
+
+/**
+ * A timeline's specification in its parts (#1357): what it is the timeline
+ * of, the period it spans, what counts as an event worth placing, what is
+ * excluded and what an entry is. Its order is its dates'.
+ */
+export const timelineSpecSchema = z
+  .object({
+    purpose: z.string().trim().min(1),
+    span: z.string().trim().min(1),
+    inclusion: z.string().trim().min(1),
+    exclusion: z.string().trim().min(1).nullish(),
+    entry_description: z.string().trim().min(1).nullish(),
+  })
+  .strict();
+export type TimelineSpecInput = z.infer<typeof timelineSpecSchema>;
+
+/**
+ * A timeline's date, to the precision known: a year, a year and month, or a
+ * day ("1918", "1918-03", "1918-03-04"); a year before the common era is
+ * negative ("-0490"). The same pattern is checked in the database
+ * (ck_list_entries_starts_on).
+ */
+export const TIMELINE_DATE_RE = /^(-?\d{1,6})(?:-(\d{2})(?:-(\d{2}))?)?$/;
+
+/** A timeline date as [year, month, day], a part not given 0; null where it is not one. */
+export function timelineDateParts(s: string): [number, number, number] | null {
+  const m = TIMELINE_DATE_RE.exec(s.trim());
+  if (!m) return null;
+  const parts: [number, number, number] = [Number(m[1]), m[2] ? Number(m[2]) : 0, m[3] ? Number(m[3]) : 0];
+  if (parts[1] > 12 || (m[2] && parts[1] < 1)) return null;
+  if (parts[2] > 31 || (m[3] && parts[2] < 1)) return null;
+  return parts;
+}
+
+/**
+ * How two timeline dates compare: by year, then month, then day, a date given
+ * to the year before the months of that year and a month before its days.
+ * Equal dates compare 0, for the Steward's order to settle.
+ */
+export function compareTimelineDates(a: string, b: string): number {
+  const x = timelineDateParts(a) ?? [0, 0, 0];
+  const y = timelineDateParts(b) ?? [0, 0, 0];
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
 
 // ---------------------------------------------------------------------------
 // Safety cases (§II.6, #1211)
@@ -279,6 +329,7 @@ export type ArtifactMaterial = z.infer<typeof artifactMaterialSchema>;
  */
 export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
   z.object({ subtype: z.literal("list"), parts: listSpecSchema.optional() }).strict(),
+  z.object({ subtype: z.literal("timeline"), parts: timelineSpecSchema.optional() }).strict(),
   z.object({ subtype: z.literal("safety_case"), parts: caseSpecPartsSchema.optional() }).strict(),
   z
     .object({
