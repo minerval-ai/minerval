@@ -574,6 +574,13 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
       "graph's, with its publisher and what its record says, and keep it apart from this graph's own assessment of the node.",
   },
   "GET /published-pages/:published_page_id/package": { name: "get_published_page_package" },
+  // A publisher's published graph, read as one layer over this one (published-layer-service.ts).
+  "GET /published-layers": { name: "list_published_layers" },
+  "GET /published-layers/:account_id": {
+    name: "get_published_layer",
+    note: "Free. A layer's judgments are its publisher's, never this graph's: report them as the publisher's, beside this graph's own.",
+  },
+  "GET /published-layers/:account_id/nodes": { name: "list_published_layer_nodes" },
   // A mandate another graph published here, which a request can be addressed to (published-mandate-service.ts).
   "POST /published-mandates": {
     name: "submit_published_mandate",

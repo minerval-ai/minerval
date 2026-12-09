@@ -3,8 +3,10 @@ import {
   apiConfigured, fetchArgumentPage, fetchAttempt, fetchClaimCard, fetchClaimDetail, fetchClaimEvents, fetchClaimTree,
   fetchFeatures, fetchList, fetchOpenPrizes, fetchRequest, fetchRequestsPage, fetchSearch, fetchSourcePage,
   fetchTag, fetchTags, fetchPublishedPage, fetchPublishedPages, fetchPublishedIndex,
+  fetchPublishedLayers, fetchPublishedLayer, fetchPublishedLayerNodes,
 } from "./api";
 import type { PublishedPageSummary, PublishedPageView } from "./published";
+import type { LayerNode, PublishedLayer, PublishedLayerSummary } from "./published-layers";
 import { claimWithoutOffFeatures, listWithoutOffFeatures } from "./features";
 import { membersOnly } from "./members";
 import { accountApiConfigured, fetchRequestsPageAs } from "./account-api";
@@ -424,6 +426,37 @@ export async function loadPublishedIndex(opts: Parameters<typeof fetchPublishedI
   if (!apiConfigured()) return null;
   try {
     return await fetchPublishedIndex(opts);
+  } catch {
+    return null;
+  }
+}
+
+// Publishers' layers (docs/published-pages.md, "A publisher's layer"), or null where they cannot be read.
+export async function loadPublishedLayers(): Promise<PublishedLayerSummary[] | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchPublishedLayers();
+  } catch {
+    return null;
+  }
+}
+
+export async function loadPublishedLayer(accountId: string): Promise<PublishedLayer | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchPublishedLayer(accountId);
+  } catch {
+    return null;
+  }
+}
+
+export async function loadPublishedLayerNodes(
+  accountId: string,
+  opts: Parameters<typeof fetchPublishedLayerNodes>[1] = {}
+): Promise<{ nodes: LayerNode[]; total: number } | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchPublishedLayerNodes(accountId, opts);
   } catch {
     return null;
   }

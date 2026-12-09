@@ -15,6 +15,11 @@
  *     shape of a node's page, with its record and history.
  *   GET  /published-pages/:published_page_id/package: one package exactly
  *     as signed, for anyone to check.
+ *   GET  /published-layers: every publisher's layer, the published graph
+ *     its pages make (services/published-layer-service.ts).
+ *   GET  /published-layers/:account_id: one publisher's layer: its roots,
+ *     its releases, and its judgments against the public graph's.
+ *   GET  /published-layers/:account_id/nodes: the nodes of a layer.
  *
  * A publisher has no standing an account lacks. Its page is its own record
  * here, public as its own and in nobody else's voice. Where the page names
@@ -30,6 +35,7 @@ import { gateContributor } from "../server/contributor-gate.js";
 import { chargeAgenticOp, refundAgenticOp } from "../server/plugins/quota.js";
 import { attachChargeContribution } from "../services/owl-ledger-service.js";
 import { HOSTING_WORDS } from "../published-page/verify.js";
+import { COMPARED, listLayerNodes, listPublishedLayers, readPublishedLayer, type Compared } from "../services/published-layer-service.js";
 import {
   DECLARED_INTEREST_MAX_CHARS,
   PublishedPageError,
@@ -323,6 +329,82 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
     handler: async (request, reply) => {
       const found = await packageAsSigned(request.params.published_page_id, request.query.package);
       if (!found) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "No published page has that id, or it has no such package." } });
+      return reply.send(found);
+    },
+  });
+
+  app.get("/published-layers", {
+    schema: {
+      tags: ["published pages"],
+      summary: "Published layers: one per publisher, the graph its published pages make, laid over this one",
+      description:
+        "What an organization publishes is a graph of its own: its judgments of nodes this graph holds, kept beside this graph's and never " +
+        "replacing them, and nodes this graph does not hold. Each is a layer. `counts` says how many nodes it judges, how many this graph holds, " +
+        "and how many it judges differently from this graph. `recent` is a few of its nodes, the newest. A layer's judgments are its publisher's, " +
+        "never this graph's: report them as the publisher's.",
+    },
+    handler: async (_request, reply) => reply.send({ published_layers: await listPublishedLayers() }),
+  });
+
+  app.get<{ Params: { account_id: string } }>("/published-layers/:account_id", {
+    schema: {
+      tags: ["published pages"],
+      summary: "One publisher's layer: who publishes it, its roots, its releases, and its judgments against the public graph's",
+      description:
+        "`table` crosses the judgment in the layer (`here`: a claim's status, a question's standing, `estimate`, or `held` where no page is shown) " +
+        "with the public graph's (`on_public`: the same words, `not assessed`, or `not on the public graph`), one cell per pair that occurs. " +
+        "`roots` are the layer's nodes no other node of it releases as a subclaim, those with most under them first, each with `under`, how many " +
+        "nodes of the layer sit under it. Subclaims count where the page releases the public id of the node they cite; a subclaim held only in " +
+        "the publisher's graph is not yet an edge here. Where a publisher has released one node under several releases, the newest package is " +
+        "the layer's.",
+      params: { type: "object", required: ["account_id"], properties: { account_id: UUID } },
+    },
+    handler: async (request, reply) => {
+      const layer = await readPublishedLayer(request.params.account_id);
+      if (!layer) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "That account has published no page." } });
+      return reply.send(layer);
+    },
+  });
+
+  app.get<{
+    Params: { account_id: string };
+    Querystring: { compared?: Compared; here?: string; on_public?: string; q?: string; node_id?: string[]; limit?: number; offset?: number };
+  }>("/published-layers/:account_id/nodes", {
+    schema: {
+      tags: ["published pages"],
+      summary: "The nodes of a publisher's layer, newest first, each with its judgment there and the public graph's",
+      description:
+        "Each node has `here`, the layer's judgment in a word, and `on_public`, the public graph's, as in the layer's table; `verdict` is the " +
+        "judgment as the page carries it, and `public` the public graph's. `compared` is agrees, differs, not_assessed_on_the_public_graph, " +
+        "not_on_the_public_graph, held_here (the layer shows no page), or not_compared (estimates of a quantity, which are read side by side). " +
+        "`published_page_id` opens the node's page in the layer. Narrow by `compared`, by `here` and `on_public` (a cell of the table), by " +
+        "words in the wording (`q`), or to given public nodes (`node_id`, repeated).",
+      params: { type: "object", required: ["account_id"], properties: { account_id: UUID } },
+      querystring: {
+        type: "object",
+        properties: {
+          compared: { type: "string", enum: [...COMPARED] },
+          here: { type: "string", maxLength: 64 },
+          on_public: { type: "string", maxLength: 64 },
+          q: { type: "string", maxLength: 200 },
+          node_id: { type: "array", items: UUID, maxItems: 100 },
+          limit: { type: "integer", minimum: 1, maximum: 200 },
+          offset: { type: "integer", minimum: 0 },
+        },
+      },
+    },
+    handler: async (request, reply) => {
+      const q = request.query;
+      const found = await listLayerNodes(request.params.account_id, {
+        compared: q.compared,
+        here: q.here,
+        onPublic: q.on_public,
+        q: q.q,
+        nodeIds: q.node_id,
+        limit: q.limit ?? 50,
+        offset: q.offset,
+      });
+      if (!found) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "That account has published no page." } });
       return reply.send(found);
     },
   });

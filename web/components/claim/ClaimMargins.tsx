@@ -78,7 +78,7 @@ export function ClaimMargins({
         <div className={styles.grid}>
           <div className={styles.leftRail} />
           <div className={styles.center}>
-            <ClaimTabs claimId={detail.claim.id} published={publishedPages} current={published.published_page_id} />
+            <ClaimTabs claimId={detail.claim.id} published={publishedPages} current={published.publisher.account_id} />
             <ClaimView detail={publishedDetail(detail, published)} features={features} published={published} />
           </div>
           <div className={styles.rightRail} />

@@ -87,7 +87,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   beside what the graph assesses (constitution §II.7) */}
               <Link href="/stated-views">stated views</Link>
               {/* pages organisations published from their own graphs, each theirs and not the graph's (docs/published-pages.md) */}
-              <Link href="/published">published pages</Link>
+              <Link href="/published">published graphs</Link>
               {/* /contributors stays reachable by URL but is not linked until
                   the contributor experience is ready (#191) */}
               <Link href="/account">account</Link>

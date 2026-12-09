@@ -30,25 +30,38 @@ export function onThePage(published: PublishedPageSummary[]): PublishedPageSumma
   return published.filter((p) => p.on_the_node.on_the_nodes_page);
 }
 
+/**
+ * Above a public node's page: the layers that judge it (docs/published-pages.md,
+ * "A publisher's layer"). The public graph, and each publisher whose page of
+ * the node is on the node's page, newest first; a publisher with several such
+ * pages is one chip, its newest. `current` is the publisher's account the page
+ * is read at, null for the public graph.
+ */
 export function ClaimTabs({ claimId, published, current }: { claimId: string; published: PublishedPageSummary[]; current: string | null }) {
-  const tabs = onThePage(published);
+  const seen = new Set<string>();
+  const tabs = onThePage(published).filter((p) => !seen.has(p.publisher.account_id) && seen.add(p.publisher.account_id));
   if (tabs.length === 0) return null;
   return (
-    <nav className="claim-tabs" aria-label="Assessments of this claim">
-      <Link href={`/claims/${claimId}`} className={current === null ? "on" : undefined} aria-current={current === null ? "page" : undefined}>
-        Public assessment
-      </Link>
-      {tabs.map((p) => (
-        <Link
-          key={p.published_page_id}
-          href={`/claims/${claimId}?published=${p.published_page_id}`}
-          className={current === p.published_page_id ? "on" : undefined}
-          aria-current={current === p.published_page_id ? "page" : undefined}
-        >
-          {SEALED_TAB}
-          {tabs.length > 1 ? ` · ${p.publisher.name}` : ""}
+    <nav className="label-strip" aria-label="Assessments of this claim">
+      <div className="label-row">
+        <span className="label-row-head">Assessed in</span>
+        <Link href={`/claims/${claimId}`} className={current === null ? "label-chip on" : "label-chip"} aria-current={current === null ? "page" : undefined}>
+          <span className="layer-sq layer-sq-public" aria-hidden />
+          Public graph
         </Link>
-      ))}
+        {tabs.map((p) => (
+          <Link
+            key={p.publisher.account_id}
+            href={`/claims/${claimId}?at=${p.publisher.account_id}`}
+            className={current === p.publisher.account_id ? "label-chip on" : "label-chip"}
+            aria-current={current === p.publisher.account_id ? "page" : undefined}
+            title={SEALED_TAB}
+          >
+            <span className="layer-sq" aria-hidden />
+            {p.publisher.name}
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }
