@@ -198,7 +198,7 @@ describe("the labels table", () => {
         "grants", "inbound_contributions", "ingest_focuses", "jobs", "judgment_inputs",
         "label_faces", "lean_checks", "llm_usage", "lookout_events",
         "lookout_feed_items", "lookout_feeds", "lookout_flags", "lookouts", "mandate_decisions",
-        "mandate_events", "mandate_inbox", "mandate_policy_versions", "mandate_valuations", "model_components", "model_relations", "node_changes",
+        "mandate_events", "mandate_inbox", "mandate_policy_versions", "mandate_valuations", "model_relations", "node_changes",
         "node_message_reads", "node_messages", "outbound_packages", "outbound_proposals", "outbound_sends", "outward_acts",
         "overlays", "passed_public_requests", "petitions", "prize_claims", "proof_attempts", "published_mandates", "published_page_packages",
         "published_pages", "publishers", "quantity_cuts", "quantity_definitions", "quantity_estimates",

@@ -1,7 +1,7 @@
 import type {
   ArgumentVerdict, AssessmentStatus, CheckKind, ClaimType, LeanCheckSummary,
   QuestionStanding, RelationType, RequestOutcome, RequestState, Stance, TreeNode, ValueShown,
-  SetAside, ListFidelity, CaseVerdict, ModelComponentRole, ModelCoherence, ModelHeadline, ModelRelationWord, ModelOrientation,
+  SetAside, ListFidelity, CaseVerdict, ModelCoherence, ModelHeadline, ModelRelationWord, ModelOrientation,
 } from "./types";
 import { orderByMention } from "./claim-links";
 
@@ -878,20 +878,13 @@ export const OTHER_FIDELITY_DEF: Record<ListFidelity, string> = {
   ill_specified: "Its specification does not say what belongs in it, or quietly asserts something contested.",
 };
 
-export const MODEL_ROLE: Record<ModelComponentRole, { label: string; plural: string; def: string }> = {
-  mechanism: { label: "Mechanism", plural: "Mechanisms", def: "A causal or structural part the model posits." },
-  assumption: { label: "Assumption", plural: "Assumptions", def: "What the model takes as given." },
-  prediction: { label: "Prediction", plural: "Predictions", def: "What the model implies that could be checked." },
-  scope_condition: { label: "Scope condition", plural: "Scope conditions", def: "Where the model is meant to apply." },
-};
-
 export const MODEL_COHERENCE: Record<ModelCoherence, { label: string; def: string }> = {
-  coherent: { label: "Coherent", def: "Its gears fit together as the model is held." },
+  coherent: { label: "Coherent", def: "Its parts fit together." },
   strained: {
     label: "Strained",
-    def: "Its gears fit only with an assumption the model does not state, or pull against each other somewhere.",
+    def: "Its parts fit only with an assumption the model does not state, or pull against each other somewhere.",
   },
-  incoherent_as_held: { label: "Incoherent as held", def: "Two of its gears, as the model is held, cannot both hold." },
+  incoherent: { label: "Incoherent", def: "Two of its commitments cannot both hold." },
 };
 
 export const MODEL_ADEQUACY: Record<ModelHeadline, { label: string; def: string }> = {

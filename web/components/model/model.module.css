@@ -1,6 +1,6 @@
 /* A model's page (constitution §II.6, #488). The model's own marks
-   (coherence, adequacy by regime, headline) are ink; its components'
-   statuses keep their own colours, since they are the components' own. */
+   (coherence, adequacy by regime, headline) are ink; the nodes it presents
+   keep their own colours, since their statuses are their own. */
 
 .judgments {
   display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 0.45rem 0.9rem;
@@ -26,7 +26,7 @@
 .a_untested { border-style: dashed; color: var(--muted); }
 .a_superseded { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--ink-soft); }
 .c_strained { border-style: dotted; border-width: 2px; }
-.c_incoherent_as_held { border-style: double; border-width: 3px; }
+.c_incoherent { border-style: double; border-width: 3px; }
 
 .basis { color: var(--ink-soft); margin-left: 0.5rem; }
 
@@ -40,24 +40,12 @@
 .regimes td:nth-child(2) { width: 9.5rem; white-space: nowrap; }
 .regimes td:last-child { color: var(--ink-soft); }
 
-.roleGroup { margin: 0.4rem 0 1rem; }
-.roleGroup h3 {
-  font-family: var(--sans); font-size: 0.78rem; font-weight: 600; color: var(--muted);
-  font-variant: small-caps; letter-spacing: 0.05em; margin: 0.9rem 0 0.2rem;
-}
-.components { list-style: none; margin: 0; padding: 0; }
-.component { padding: 0.6rem 0; border-top: 1px solid var(--rule-soft); }
-.component:first-child { border-top: none; }
-.componentText { margin: 0 0 0.3rem; font-size: 1.02rem; line-height: 1.45; }
-.componentMeta {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem;
-  font-family: var(--sans); font-size: 0.74rem; color: var(--muted);
-}
-.needs { margin: 0.3rem 0 0; font-family: var(--sans); font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft); }
-.needs :global(.sc) { margin-right: 0.3rem; }
-
 .relations { list-style: none; margin: 0.5rem 0 1rem; padding: 0; font-family: var(--sans); font-size: 0.84rem; }
 .relations li { display: grid; gap: 0.15rem; padding: 0.5rem 0; border-top: 1px solid var(--rule-soft); line-height: 1.45; }
 .relations li:first-child { border-top: none; }
 .relWord { color: var(--muted); font-variant: small-caps; letter-spacing: 0.04em; margin-right: 0.4rem; }
 .relNote { color: var(--ink-soft); }
+.h3 {
+  font-family: var(--sans); font-size: 0.8rem; font-weight: 600; color: var(--muted);
+  font-variant: small-caps; letter-spacing: 0.05em; margin: 1.2rem 0 0.2rem;
+}

@@ -123,13 +123,11 @@ export const CLAIM_VIEW_DESCRIPTION =
   "stands, each presenting a graph node with that node's own judgment), `form` (where it fails its framework's form), `counts_against`, its " +
   "fidelity, and `verdict`: whether the case establishes its conclusion to its standard, which is a statement about the case and is not the " +
   "conclusion's assessment; a defeater is the case's name for the part an ordinary claim plays in it; " +
-  "`model` on a model (§II.6): its specification (the phenomenon it accounts for, whether it is descriptive or prescriptive, who " +
-  "holds it, what it does not cover), `document` (its neutral description, markdown whose embeds name nodes), `components` (the nodes " +
-  "its gears are, each with its role, mechanism, assumption, prediction or scope_condition, and that node's own judgment), `relations` " +
-  "to other models (rival, refines, special_case_of, variant_of, or their converse), and its judgment: fidelity (whether the " +
-  "description is faithful to the model as held), `coherence`, `assessment.regimes` (adequacy in each regime it is used for), " +
-  "`assessment.comparison` (its standing among rivals) and `headline` where one is honest; a model's components keep their own " +
-  "assessments, and the model's adequacy is not a status of any of them; " +
+  "`model` on a model (§II.6): its specification (phenomenon, orientation, who uses it, what it does not cover), `document` " +
+  "(its description, markdown with figures whose embeds name nodes, written by its Steward; absent before its first pass), " +
+  "`nodes` (what it presents, each with its own judgment), `relations` to other models, and its judgment: fidelity, " +
+  "`coherence`, `assessment.regimes` (adequacy in each regime it is used for), `assessment.comparison` and `headline` where " +
+  "one is honest; " +
   "`artifact` on an artifact of no recurring kind (§II.6): its specification, `document` (markdown whose embeds name nodes, " +
   "written by its Steward; absent before its first pass), `nodes` (what it presents, with each node's own judgment), its fidelity " +
   "and `stale`; " +

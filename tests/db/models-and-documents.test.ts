@@ -31,7 +31,6 @@ import {
   recordModelAssessment,
   restateModelSpec,
   setModelRelation,
-  writeModelComponent,
 } from "../../src/services/model-service.js";
 import { executeArtifactProposalTool } from "../../src/llm/tools/artifact-proposal-tools.js";
 import { executeDocumentArtifactTool } from "../../src/llm/tools/document-artifact-tools.js";
@@ -88,19 +87,10 @@ describe("a model", () => {
     expect(msg!.body).toContain("New infections follow mass action.");
   });
 
-  it("keeps components, relations and a document, and judges no model faithful before its description is written", async () => {
+  it("keeps its description, relations and judgment, and judges no model faithful before its description is written", async () => {
     const mech = await seedClaim("mechanism");
     const assumption = await seedClaim("assumption");
     const model = await mintModel();
-
-    await writeModelComponent({ modelId: model, nodeId: mech, role: "mechanism", statement: "The force of infection.", createdBy: "artifact_steward" });
-    await writeModelComponent({ modelId: model, nodeId: assumption, role: "assumption", statement: "Homogeneous mixing.", createdBy: "artifact_steward" });
-    expect(await drawsOn(model)).toEqual([mech, assumption].sort());
-
-    // An artifact is not a gear.
-    await expect(
-      writeModelComponent({ modelId: model, nodeId: model, role: "mechanism", statement: "itself", createdBy: "artifact_steward" })
-    ).rejects.toThrow(/not a component of itself/);
 
     await expect(
       recordModelAssessment({
@@ -111,10 +101,11 @@ describe("a model", () => {
 
     const { revision } = await writeArtifactDocument({
       claimId: model,
-      body: `The model rests on [claim:${mech}].`,
+      body: `New infections follow mass action, [claim:${mech}], in a population that mixes evenly:\n\n{{node ${assumption}}}\n\n\`\`\`svg S, I and R\n<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>\n\`\`\``,
       createdBy: "artifact_steward",
     });
     expect(revision).toBe(1);
+    expect(await drawsOn(model)).toEqual([mech, assumption].sort());
 
     // A headline adequacy that no regime carries is refused; superseded needs a comparison.
     await expect(
@@ -152,7 +143,7 @@ describe("a model", () => {
     const detail = await getModelDetail(model);
     expect(detail.spec).toMatchObject({ orientation: "descriptive" });
     expect(detail.document).toMatchObject({ revision: 1 });
-    expect(detail.components.map((c) => c.role)).toEqual(["mechanism", "assumption"]);
+    expect(detail.nodes.map((n) => n.id).sort()).toEqual([mech, assumption].sort());
     expect(detail).toMatchObject({ fidelity: "faithful", coherence: "strained", headline: "reliable" });
     expect(detail.assessment?.regimes).toHaveLength(2);
     expect(detail.relations).toHaveLength(1);
@@ -172,15 +163,6 @@ describe("a model", () => {
 
   it("is kept through its Steward's tools, which answer with refusals it can act on", async () => {
     const model = await mintModel();
-    const gear = await seedClaim("gear");
-    const ok = JSON.parse(
-      (await executeDocumentArtifactTool(
-        "write_model_component",
-        { node_id: gear, role: "prediction", statement: "It peaks at 1/R0." },
-        { claimId: model, subtype: "model" }
-      ))!
-    );
-    expect(ok.success).toBe(true);
     const refused = JSON.parse(
       (await executeDocumentArtifactTool(
         "write_artifact_document",
@@ -224,7 +206,7 @@ describe("propose_artifact for the graph's own agents", () => {
         "propose_artifact",
         {
           subtype: "model",
-          specification: "The SEIR model of epidemic spread, as held in mathematical epidemiology.",
+          specification: "The SEIR model of epidemic spread.",
           parts: { phenomenon: "Epidemics of infections with a latent period.", orientation: "descriptive" },
           material: "Adds an exposed compartment.",
           reasoning: "The SIR model's Steward needs its refinement in the graph.",

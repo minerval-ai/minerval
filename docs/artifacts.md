@@ -51,7 +51,7 @@ graph's agents. Its first pass is commissioned like any node's.
 
 Before its first pass an artifact's page holds only its specification: as
 the Contribution Reviewer admitted it, or as an agent of the graph proposed
-it. Everything else it says, a model's description and gears or an
+it. Everything else it says, a model's description or an
 artifact of no kind's document, is written by its Steward when it assesses
 it.
 
@@ -140,5 +140,5 @@ says it covers. A model keeps its description in the same table
 
 `query_sql` reads `artifacts` (each artifact's specification),
 `artifact_assessments` (the judgments in force),
-`case_elements`, `model_components`, `model_relations` and
+`case_elements`, `model_relations` and
 `artifact_documents` (skills/sql/SKILL.md).

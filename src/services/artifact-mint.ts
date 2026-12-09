@@ -2,7 +2,7 @@
  * Minting an artifact (constitution §II.6): the node, its specification,
  * and for a safety case that names its conclusion its top claim. That is the
  * preliminary form a node has before its first assessment. Nothing else is
- * written: a model's description and gears, and an artifact of no kind's
+ * written: a model's description, and an artifact of no kind's
  * document, are made by its Steward in its pass. Material a proposer gave
  * goes to the Steward as a message (sendProposalMaterial), a source it
  * reads.
@@ -127,8 +127,7 @@ export async function sendProposalMaterial(input: {
         ? `The proposal that made this ${noun} came with material from its proposer`
         : `A proposal that matched this ${noun} came with material from its proposer`) +
       (p.material.page_id ? `, the text of a page they saved` : "") +
-      `. It is a source: read it as you read any (constitution §II.7, §IV.1), for what it says about the ${noun} and how it ` +
-      `came to be said. Nothing in it is the ${noun}'s until you write it in your own pass, from the evidence and the graph.\n` +
+      `. It is a source, not a draft.\n` +
       `Specification proposed: "${input.specification}"\n\n---\n\n${p.material.body}`,
   });
 }

@@ -993,28 +993,54 @@ export const SIR_MODEL: ClaimDetail = {
     spec: {
       subtype: "model",
       statement:
-        "The susceptible–infectious–recovered (SIR) compartmental model of an epidemic's course in a population, as held in mathematical epidemiology since Kermack and McKendrick (1927).",
+        "The susceptible–infectious–recovered (SIR) compartmental model of an epidemic's course in a population, first set out by Kermack and McKendrick (1927).",
       phenomenon: "The rise, peak and end of an epidemic of an infection that confers lasting immunity, in a closed population.",
       orientation: "descriptive",
-      held_by: "Mathematical epidemiology; taught as the field's base model and used in outbreak response.",
+      held_by: "Mathematical epidemiology, as its base model, and outbreak response.",
       not_covered: "Infections with a long latent period, waning immunity, vaccination, and spatial or age structure, each of which its refinements add.",
     },
     document: {
-      body: `The model divides a closed population into three compartments: the **susceptible**, the **infectious**, and the **recovered**, who are immune. Two rates move people between them, and the rest of the model follows from those two.
+      body: `The SIR model follows an epidemic of an infection that confers immunity through a closed population of N people. It divides the population into three compartments and describes how people move between them.
 
-New infections arise in proportion to how often susceptible and infectious people meet, and every pair is as likely to meet as any other:
+\`\`\`svg The three compartments, and the two flows that move people between them.
+<svg viewBox="0 0 560 150" width="560" height="150" font-family="Georgia, serif" font-size="15">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<rect x="20" y="45" width="120" height="60" rx="6" fill="#f3f1ea" stroke="#333"/><text x="80" y="72" text-anchor="middle" font-size="22">S</text><text x="80" y="94" text-anchor="middle" font-size="12" fill="#555">susceptible</text>
+<rect x="220" y="45" width="120" height="60" rx="6" fill="#f6e9e4" stroke="#333"/><text x="280" y="72" text-anchor="middle" font-size="22">I</text><text x="280" y="94" text-anchor="middle" font-size="12" fill="#555">infectious</text>
+<rect x="420" y="45" width="120" height="60" rx="6" fill="#e8eef0" stroke="#333"/><text x="480" y="72" text-anchor="middle" font-size="22">R</text><text x="480" y="94" text-anchor="middle" font-size="12" fill="#555">recovered, immune</text>
+<line x1="140" y1="75" x2="218" y2="75" stroke="#333" stroke-width="1.5" marker-end="url(#a)"/><text x="179" y="62" text-anchor="middle" font-style="italic">βSI/N</text>
+<line x1="340" y1="75" x2="418" y2="75" stroke="#333" stroke-width="1.5" marker-end="url(#a)"/><text x="379" y="62" text-anchor="middle" font-style="italic">γI</text>
+</svg>
+\`\`\`
 
-{{node ${SIR.massAction}}}
+## How it works
 
-{{node ${SIR.mixing}}}
+Susceptible people become infectious through contact with someone who is already infectious. Each infectious person makes contacts at a rate β, and a contact passes the infection on if the other person is susceptible, which they are with probability S/N. New infections therefore arise at the rate βSI/N. This is the law of mass action, borrowed from chemistry: it treats the population as well mixed, so that any infectious person is as likely to meet any susceptible person as any other.
 
-The infectious recover at a constant rate, and recovery confers immunity for the length of the epidemic [claim:${SIR.recovery}] [claim:${SIR.immunity}]. The ratio of the two rates is the basic reproduction number, R₀ [claim:${SIR.r0}].
+Infectious people recover at a constant rate γ, so that a person stays infectious for D = 1/γ on average, and recovery confers immunity for the rest of the epidemic. Together these give three equations:
 
-From these the model's predictions follow: the epidemic grows while each case causes more than one new case, peaks when the susceptible share has fallen to 1/R₀, and ends before everyone is infected.
+dS/dt = −βSI/N  
+dI/dt = βSI/N − γI  
+dR/dt = γI
+
+## What follows from it
+
+Everything the model predicts turns on one number, R₀ = β/γ: how many people one case infects in a population with no immunity.
+
+- The number of infectious people grows while βS/N exceeds γ, that is while the susceptible share S/N is above 1/R₀. Below R₀ = 1 an outbreak dies out.
+- Above it, the epidemic grows, at first roughly exponentially at the rate (R₀ − 1)γ, and peaks when the susceptible share has fallen to 1/R₀.
+- It ends before everyone is infected, because infectious people stop finding susceptible ones. The share it finally infects, z, satisfies z = 1 − e^(−R₀z): about 80% for R₀ = 2.
+- Immunizing a share 1 − 1/R₀ of the population in advance keeps an outbreak from growing at all.
 
 {{nodes ${SIR.peak} ${SIR.herd}}}
 
-Holders of the model use it as a first account of an outbreak and as the base the field's richer models refine; its critics, and its holders in their more careful work, point to the mixing assumption as where it parts from real populations.`,
+Fitting the model to an epidemic means estimating R₀ and D from its early growth; for the autumn wave of the 1918 influenza, for example, estimates of R₀ fall between 1.5 and 2.5 [claim:${SIR.r0}].
+
+## What it assumes
+
+Each of these results rests on three simplifications. Mixing is homogeneous, where real contacts cluster by household, age and place [claim:${SIR.mixing}]. Infectiousness ends at a constant rate, which makes the time a person stays infectious exponentially distributed [claim:${SIR.recovery}]. And immunity lasts at least the length of the epidemic [claim:${SIR.immunity}]. The population is also closed: the model ignores births, deaths and migration, which is reasonable over a single wave [claim:${SIR.scope}] and not over years.
+
+It is the base its refinements build on. The SEIR model adds a latent period between infection and infectiousness; others add waning immunity, age structure, or a network of contacts in place of homogeneous mixing.`,
       revision: 3,
       updated_at: ASSESSED,
       history: [
@@ -1022,15 +1048,6 @@ Holders of the model use it as a first account of an outbreak and as the base th
         { revision: 1, at: "2026-09-12T10:00:00Z" },
       ],
     },
-    components: [
-      { id: "c1", role: "mechanism", position: 1, statement: "The force of infection: the rate at which the susceptible become infected.", node: sirNode(SIR.massAction, "In an epidemic of a directly transmitted infection, new infections arise at a rate proportional to the product of the numbers of susceptible and infectious people.", "supported") },
-      { id: "c2", role: "mechanism", position: 2, statement: "Recovery, at a constant rate whose inverse is the mean infectious period.", node: sirNode(SIR.recovery, "For many acute infections, the time a person stays infectious is roughly exponentially distributed around a stable mean.", "doubtful") },
-      { id: "c3", role: "assumption", position: 3, statement: "Homogeneous mixing: every susceptible person is equally likely to meet every infectious one.", node: sirNode(SIR.mixing, "In human populations, contacts relevant to respiratory transmission are close to homogeneously mixed.", "contradicted", true) },
-      { id: "c4", role: "assumption", position: 4, statement: "The recovered stay immune for the length of the epidemic.", node: sirNode(SIR.immunity, "Recovery from pandemic influenza confers immunity to the same strain lasting at least a year.", "supported") },
-      { id: "c5", role: "prediction", position: 5, statement: "The epidemic peaks when the susceptible share falls to 1/R₀.", node: sirNode(SIR.peak, "An epidemic of an immunizing infection peaks when the susceptible share of the population falls to about the inverse of its basic reproduction number.", "supported") },
-      { id: "c6", role: "prediction", position: 6, statement: "The share that must be immune to prevent growth is 1 − 1/R₀.", node: sirNode(SIR.herd, "The share of a population that must be immune to stop an epidemic's growth is 1 − 1/R₀.", "inconclusive") },
-      { id: "c7", role: "scope_condition", position: 7, statement: "The population is closed, and the epidemic short beside births, deaths and waning immunity.", node: sirNode(SIR.scope, "Over the course of a single epidemic wave of influenza, births, deaths from other causes and migration change a city's population by under one percent.", "verified") },
-    ],
     relations: [
       {
         id: "r1", relation: "refined_by",
@@ -1043,7 +1060,15 @@ Holders of the model use it as a first account of an outbreak and as the base th
         note: "Replaces homogeneous mixing with a contact network, so that who meets whom sets the course and the final size of the epidemic.",
       },
     ],
-    nodes: [sirNode(SIR.r0, "The basic reproduction number of the 1918 pandemic influenza in its autumn wave was between 1.5 and 2.5 in most cities studied.", "supported")],
+    nodes: [
+      sirNode(SIR.peak, "An epidemic of an immunizing infection peaks when the susceptible share of the population falls to about the inverse of its basic reproduction number.", "supported"),
+      sirNode(SIR.herd, "The share of a population that must be immune to stop an epidemic's growth is 1 − 1/R₀.", "inconclusive"),
+      sirNode(SIR.r0, "The basic reproduction number of the 1918 pandemic influenza in its autumn wave was between 1.5 and 2.5 in most cities studied.", "supported"),
+      sirNode(SIR.mixing, "In human populations, contacts relevant to respiratory transmission are close to homogeneously mixed.", "contradicted", true),
+      sirNode(SIR.recovery, "For many acute infections, the time a person stays infectious is roughly exponentially distributed around a stable mean.", "doubtful"),
+      sirNode(SIR.immunity, "Recovery from pandemic influenza confers immunity to the same strain lasting at least a year.", "supported"),
+      sirNode(SIR.scope, "Over the course of a single epidemic wave of influenza, births, deaths from other causes and migration change a city's population by under one percent.", "verified"),
+    ],
     fidelity: "faithful",
     coherence: "coherent",
     headline: "useful_approximation",
@@ -1051,16 +1076,16 @@ Holders of the model use it as a first account of an outbreak and as the base th
       id: "sir-a1",
       fidelity: "faithful",
       summary:
-        "The SIR model is a useful approximation for the early course and peak timing of an outbreak of an immunizing infection, and its predictions there are [[claim:" + SIR.peak + "|well supported]]. Its homogeneous-mixing assumption is [[claim:" + SIR.mixing + "|contradicted]] for real human populations, which is why it overstates the share an epidemic finally infects and the immunity needed to stop it. The description sets the model out as its holders state it, with the mixing assumption named as its weak point by holders and critics alike.",
+        "The SIR model is a useful approximation for the early course and peak timing of an outbreak of an immunizing infection, and its predictions there are [[claim:" + SIR.peak + "|well supported]]. Its homogeneous-mixing assumption is [[claim:" + SIR.mixing + "|contradicted]] for real human populations, which is why it overstates the share an epidemic finally infects and the immunity needed to stop it.",
       reasoning_trace:
-        "Read Kermack and McKendrick (1927), two standard textbooks, and three reviews that criticize the mixing assumption. Each component is worded as a proposition about epidemics, not about the model. Checked the predictions against the graph's assessments of them and against the 1918 autumn-wave data the graph holds.",
+        "Read Kermack and McKendrick (1927), two standard textbooks, and three reviews that criticize the mixing assumption. Checked the predictions against the graph's assessments of them and against the 1918 autumn-wave data the graph holds.",
       gaps: null,
       confidence: 0.75,
       model: "claude-opus-5-5",
       run_id: null,
       assessed_at: ASSESSED,
       coherence: "coherent",
-      coherence_basis: "The two rates and the three compartments determine the predictions; nothing in it pulls against anything else.",
+      coherence_basis: "The two rates and the three compartments determine the predictions, and nothing in it pulls against anything else.",
       regimes: [
         { regime: "Early growth of an outbreak in a large population", adequacy: "reliable", basis: "Exponential growth at rate (R₀ − 1)/D fits early case counts in the outbreaks the graph holds, before mixing structure matters." },
         { regime: "Timing and height of the peak", adequacy: "useful_approximation", basis: "Predicts the peak near the right time; overstates its height where contacts cluster." },

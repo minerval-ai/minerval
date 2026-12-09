@@ -1,18 +1,19 @@
 /**
  * The document an artifact's Steward keeps (constitution §II.6, #488,
- * #1324): a model's neutral description of its gears, or the whole of an
- * artifact of no recurring kind.
+ * #1324): a model's description, or the whole of an artifact of no
+ * recurring kind.
  *
  * A document is markdown with the embeds a saved page uses (page-service.ts):
  * `[claim:<uuid>]` inline, `{{node <uuid>}}`, `{{nodes <uuid> ...}}` and
- * `{{decomposition <uuid>}}` on lines of their own. Whoever reads it sees each
+ * `{{decomposition <uuid>}}` on lines of their own, and figures: a fenced
+ * block whose info string is `svg`, the rest of that line its caption,
+ * which the page shows as an image (an SVG loaded as an image runs no
+ * script and fetches nothing). Whoever reads it sees each
  * embedded node as the graph holds it then (§II.6: "where an artifact presents
  * a node, it presents the node's judgment as the graph holds it"). Every node
  * it embeds is a 'draws_on' edge from the artifact, kept here beside it, so
  * propagation tells the artifact's Steward when one changes and
- * judgment_inputs records what a judgment was made against. A model's edges
- * are its components' and its document's together (model-service.ts calls
- * syncDocumentDrawsOn after either changes).
+ * judgment_inputs records what a judgment was made against.
  *
  * One row for each artifact in each layer. A write replaces the body whole
  * and keeps the one it replaced in `history`. Every body is the Steward's,
@@ -131,19 +132,14 @@ async function documentEmbedsIn(tx: TxQuery, claimId: string): Promise<string[]>
 
 /**
  * Keep a document artifact's 'draws_on' edges beside what it presents: the
- * nodes its document embeds and, for a model, its components. Only this
+ * nodes its document embeds or links. Only this
  * work's own edges are written or removed, as a case's are.
  */
 export async function syncDocumentDrawsOn(tx: TxQuery, claimId: string, createdBy: string): Promise<void> {
   const label = currentLabel();
   const embedded = await documentEmbedsIn(tx, claimId);
-  const components = await tx.query<{ node_id: string; statement: string }>(
-    `SELECT DISTINCT ON (node_id) node_id, statement FROM model_components WHERE model_id = $1 ORDER BY node_id, created_at, id`,
-    [claimId]
-  );
   const why = new Map<string, string>();
   for (const id of embedded) why.set(id, "Presented in the artifact's document.");
-  for (const c of components) why.set(c.node_id.toLowerCase(), c.statement);
   const wanted = [...why.keys()];
   for (const id of wanted) {
     // sameLabelOnly: the key holds the label, so an edge this conflicts with is this label's own.

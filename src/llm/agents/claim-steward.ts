@@ -426,19 +426,15 @@ from the conclusion: form your own view of what
 would have to be true, and what would have to have been looked for, before you
 rely on the structure already there or on what the developer published.`
       : isModel
-      ? `You own this model: its specification, its description, its components, its
-relations to other models and its judgment. Your role describes what that
-involves. How you go about this pass is your judgment.
+      ? `You own this model: its specification, its description, its relations to
+other models and its judgment. Your role describes what that involves. How
+you go about this pass is your judgment.
 
 ${passNote}
 
-Read the model with get_claim: its specification, its description and
-components where you have written them, each component's current verdict,
-its relations, and whether anything it draws on moved since it was judged.
-Where the specification has its words and not yet its parts, write them out
-first (restate_model_spec). Start from the phenomenon: form your own view of
-what would have to be true for it to come out as the model says before you
-rely on what is already there, or on any account a proposer sent you.`
+Read the model with get_claim: its specification, its description where you
+have written one, the nodes it presents with their current verdicts, its
+relations, and whether anything it draws on moved since it was judged.`
       : isOther
       ? `You own this artifact: its specification, its document and its judgment.
 Your role describes what that involves. How you go about this pass is your

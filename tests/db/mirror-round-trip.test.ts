@@ -198,7 +198,6 @@ const id = {
   safetyCase: randomUUID(),
   model: randomUUID(),
   rivalModel: randomUUID(),
-  modelPart: randomUUID(),
   modelRival: randomUUID(),
   caseTop: randomUUID(),
   caseStep: randomUUID(),
@@ -337,7 +336,7 @@ async function seedPublicGraph(): Promise<void> {
     created_by: "artifact_steward",
   });
 
-  // A model (#488): its specification, its description, one component and a rival.
+  // A model (#488): its specification, its description and a rival.
   await claim("model", "Model: cardiomyocyte dedifferentiation drives zebrafish heart regeneration", 10, { kind: "artifact" });
   await claim("rivalModel", "Model: progenitor cells drive zebrafish heart regeneration", 11, { kind: "artifact" });
   for (const [key, phenomenon] of [["model", "Heart regrowth after resection"], ["rivalModel", "Heart regrowth after resection"]] as const) {
@@ -353,14 +352,6 @@ async function seedPublicGraph(): Promise<void> {
   await ins(pub, "artifact_documents", {
     claim_id: id.model,
     body: `Spared muscle cells dedifferentiate and divide. [claim:${id.child}]`,
-  });
-  await ins(pub, "model_components", {
-    id: id.modelPart,
-    model_id: id.model,
-    node_id: id.child,
-    role: "mechanism",
-    statement: "Spared cardiomyocytes re-enter the cell cycle.",
-    created_by: "artifact_steward",
   });
   await ins(pub, "model_relations", {
     id: id.modelRival,

@@ -142,7 +142,7 @@ unknown.
   fidelity (faithful, incomplete, misleading, ill_specified), is_current, assessed_at,
   trigger, summary, reasoning_head, gaps, entry_order, left_out (a list's);
   verdict, verdict_basis, would_change (a safety case's); coherence
-  (coherent, strained, incoherent_as_held), coherence_basis, regimes (jsonb:
+  (coherent, strained, incoherent), coherence_basis, regimes (jsonb:
   `[{"regime":…,"adequacy":…,"basis":…}]`, adequacy one of reliable,
   useful_approximation, contested, poor, untested), comparison, headline (a
   model's: an adequacy, or superseded); confidence
@@ -150,15 +150,12 @@ unknown.
   parent_id, node_id, argument_id, block, statement, standing,
   standing_reason, accepted_by, acceptance, departure, raised_in_published,
   position
-- `model_components`: the gears of each model. id, model_id, node_id (the
-  claim or quantity), role (mechanism, assumption, prediction,
-  scope_condition), statement (what the node does in the model), position
 - `model_relations`: id, model_id, other_model_id, relation (rival,
   refines, special_case_of, variant_of: model_id refines other_model_id;
   a rival pair is one row, read from both sides), note, created_at
-- `artifact_documents`: the document a model or a kindless artifact keeps.
-  node_id, body (markdown with page embeds, written by the artifact's
-  Steward), revision, updated_at
+- `artifact_documents`: a model's description, or the document a kindless artifact keeps.
+  node_id, body (markdown with page embeds and svg figures, written by the
+  artifact's Steward), revision, updated_at
 
 **What is fast.** Ids, node_id and target_node_id on every view, tags (use
 `= ANY` or `&&`), importance, assessed_at and created_at. Filter on these

@@ -1,34 +1,12 @@
 /**
- * Models (constitution §II.6, #488): the third artifact kind with a suggested
- * structure, after lists and safety cases.
- *
- * A model is an explicit account of how something works, or how it is
- * understood to work: it names the moving parts, says how they interact, and
- * explains or predicts something as a result. It is a claims row of kind
- * 'artifact' with:
- *   - its specification in artifact_specs (subtype 'model'): its words, and
- *     the phenomenon it accounts for with whether it describes or prescribes
- *     (which come together), who holds it, and what it does not claim to
- *     account for. Two descriptions are one model when they posit the same
- *     gears; the Matcher decides.
- *   - its neutral description in artifact_documents, the document its
- *     Steward keeps (artifact-document-service.ts).
- *   - its components in model_components: the nodes its gears are, each with
- *     its role (mechanism, assumption, prediction, scope condition) and what
- *     the model needs of it. Each node keeps its own Steward and assessment.
- *   - its relations to other models in model_relations: rival, refines,
- *     special case of, variant of.
- *   - a 'draws_on' edge to each component and each node the description
- *     embeds, kept beside them (syncDocumentDrawsOn).
- *   - its judgment in artifact_assessments: the fidelity every artifact has,
- *     which for a model says whether its description is faithful to the model
- *     as held (neither strawman nor sanewash); its coherence; its adequacy in
- *     each regime it is used for; how it stands among its rivals; and a
- *     headline only where one is honest.
- *
- * Nothing here is computed over the graph. A model's components are claims
- * with statuses; whether the model is adequate in a regime is its Steward's
- * judgment, made with those statuses in view and not summed from them.
+ * Models (constitution §II.6, #488). A claims row of kind 'artifact' with its
+ * specification in artifact_specs (subtype 'model': the phenomenon and the
+ * orientation, which come together, who uses it, what it does not cover);
+ * its description in artifact_documents, written by its Steward
+ * (artifact-document-service.ts), with a 'draws_on' edge to each node it
+ * presents; its relations to other models in model_relations; and its
+ * judgment in artifact_assessments. Nothing here is computed over the graph:
+ * the judgment is the Steward's.
  */
 import { sameLabelOnly, writtenAtOwnLabel } from "../db/clearance.js";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
@@ -36,7 +14,6 @@ import { currentLabel } from "../llm/usage-context.js";
 import {
   ARTIFACT_FIDELITIES,
   MODEL_COHERENCES,
-  MODEL_COMPONENT_ROLES,
   MODEL_HEADLINES,
   MODEL_RELATIONS,
   modelRegimesSchema,
@@ -44,13 +21,11 @@ import {
   type ArtifactFidelity,
   type ModelAdequacy,
   type ModelCoherence,
-  type ModelComponentRole,
   type ModelHeadline,
   type ModelOrientation,
   type ModelRegime,
   type ModelRelation,
   type ModelSpecInput,
-  type NodeKind,
 } from "../schemas/kinds.js";
 import { oneSpecForArtifactSql } from "./artifact-service.js";
 import {
@@ -59,7 +34,6 @@ import {
   oneDocumentSql,
   movedSinceJudged,
   presentedNodes,
-  syncDocumentDrawsOn,
   type ArtifactAssessmentView,
   type DocumentView,
   type PresentedNodeView,
@@ -86,7 +60,7 @@ export function modelSpecLines(spec: Partial<ModelSpecInput> | null | undefined)
   return [
     spec.phenomenon ? `Accounts for: ${spec.phenomenon}` : "",
     spec.orientation ? `Orientation: ${spec.orientation}` : "",
-    spec.held_by ? `Held by: ${spec.held_by}` : "",
+    spec.held_by ? `Used by: ${spec.held_by}` : "",
     spec.not_covered ? `Does not cover: ${spec.not_covered}` : "",
   ].filter(Boolean);
 }
@@ -136,8 +110,8 @@ async function requireModel(tx: TxQuery, modelId: string): Promise<ModelSpecRow>
 
 /**
  * Restate a model's specification under the same identity: its parts
- * written out from its words, or clearer words for the same gears. Another
- * phenomenon, or another set of gears, is another model (§II.6), which the
+ * written out from its words, or clearer words for the same model. Another
+ * phenomenon, or another model, is another artifact (§II.6), which the
  * Steward says and the Curator splits.
  */
 export async function restateModelSpec(input: {
@@ -160,85 +134,8 @@ export async function restateModelSpec(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Components and relations
+// Relations
 // ---------------------------------------------------------------------------
-
-/**
- * Add a node to a model as one of its gears, or change the part it plays.
- * The node keeps its own Steward and assessment; what this records is the
- * model's own: the role, and what the model needs of the node.
- */
-export async function writeModelComponent(input: {
-  modelId: string;
-  nodeId: string;
-  role: ModelComponentRole;
-  statement: string;
-  position?: number | null;
-  createdBy: string;
-}): Promise<{ id: string }> {
-  if (!(MODEL_COMPONENT_ROLES as readonly string[]).includes(input.role)) {
-    throw new KindError(`Unknown role "${input.role}"; one of ${MODEL_COMPONENT_ROLES.join(", ")}.`);
-  }
-  const statement = input.statement.trim();
-  if (!statement) throw new KindError("Say what the model needs of this node: the part it plays here, in a sentence.");
-  if (input.nodeId === input.modelId) throw new KindError("A model is not a component of itself.");
-  return withTransaction(async (tx) => {
-    await requireModel(tx, input.modelId);
-    const [node] = await tx.query<{ kind: NodeKind; state: string }>(`SELECT kind, state FROM claims WHERE id::text = $1`, [input.nodeId]);
-    if (!node || node.state !== "active") throw new KindError(`No active node ${input.nodeId}.`);
-    if (node.kind !== "claim" && node.kind !== "quantity") {
-      throw new KindError(
-        `Node ${input.nodeId} is a ${node.kind}. A model's gears are claims, and quantities where a gear is a value; a question it answers is part of its phenomenon.`
-      );
-    }
-    const label = currentLabel();
-    const [own] = await tx.query<{ id: string }>(
-      `SELECT id FROM model_components WHERE model_id = $1 AND node_id = $2 AND sensitivity_label = $3 AND origin = 'local'`,
-      [input.modelId, input.nodeId, label]
-    );
-    let id: string;
-    if (own) {
-      await tx.query(
-        `UPDATE model_components SET role = $2, statement = $3, position = COALESCE($4, position), updated_at = now() WHERE id = $1`,
-        [own.id, input.role, statement, input.position ?? null]
-      );
-      id = own.id;
-    } else {
-      const [below] = await tx.query(
-        `SELECT 1 FROM model_components WHERE model_id = $1 AND node_id = $2 AND (sensitivity_label <> $3 OR origin <> 'local')`,
-        [input.modelId, input.nodeId, label]
-      );
-      if (below) {
-        throw new KindError(
-          "Another label, or the public graph, already holds this node as a component of the model. Work at one label does not change what another wrote."
-        );
-      }
-      const [created] = await tx.query<{ id: string }>(
-        `INSERT INTO model_components (model_id, node_id, role, statement, position, created_by, sensitivity_label)
-         VALUES ($1, $2, $3, $4, COALESCE($5, (SELECT COALESCE(max(position), 0) + 1 FROM model_components WHERE model_id = $1)), $6, $7)
-         RETURNING id`,
-        [input.modelId, input.nodeId, input.role, statement, input.position ?? null, input.createdBy, label]
-      );
-      id = created!.id;
-    }
-    await syncDocumentDrawsOn(tx, input.modelId, input.createdBy);
-    return { id };
-  });
-}
-
-/** Take a node out of a model's components. Only this label's own rows. */
-export async function removeModelComponent(input: { modelId: string; nodeId: string; createdBy: string }): Promise<boolean> {
-  return withTransaction(async (tx) => {
-    await requireModel(tx, input.modelId);
-    const rows = await tx.query<{ id: string }>(
-      `DELETE FROM model_components WHERE model_id = $1 AND node_id::text = $2 AND sensitivity_label = $3 AND origin = 'local' RETURNING id`,
-      [input.modelId, input.nodeId, currentLabel()]
-    );
-    if (rows.length === 0) throw new KindError(`This model has no component ${input.nodeId} written at this work's label.`);
-    await syncDocumentDrawsOn(tx, input.modelId, input.createdBy);
-    return true;
-  });
-}
 
 /**
  * Record how this model stands to another: rival, refines, special case
@@ -255,7 +152,7 @@ export async function setModelRelation(input: {
   if (!(MODEL_RELATIONS as readonly string[]).includes(input.relation)) {
     throw new KindError(`Unknown relation "${input.relation}"; one of ${MODEL_RELATIONS.join(", ")}.`);
   }
-  if (!input.note.trim()) throw new KindError("Say how the two differ in their gears: what one posits that the other does not.");
+  if (!input.note.trim()) throw new KindError("Say how the two models differ: what one posits that the other does not.");
   if (input.modelId === input.otherModelId) throw new KindError("A model does not stand in a relation to itself.");
   return withTransaction(async (tx) => {
     await requireModel(tx, input.modelId);
@@ -311,8 +208,8 @@ export async function removeModelRelation(input: { modelId: string; otherModelId
 
 /**
  * Record a model's judgment (§II.6). The fidelity says whether the
- * description is faithful to the model as its holders hold it. The rest says
- * how the model fares: whether its gears fit together, how well it does in
+ * description is faithful to the model. The rest says how the model fares:
+ * whether its parts fit together, how well it does in
  * each regime it is used for, and how it stands among its rivals.
  *
  * What is refused is a record that contradicts itself or says nothing: a
@@ -343,7 +240,7 @@ export async function recordModelAssessment(input: {
   if (!(MODEL_COHERENCES as readonly string[]).includes(input.coherence)) {
     throw new KindError(`Unknown coherence "${input.coherence}"; one of ${MODEL_COHERENCES.join(", ")}.`);
   }
-  if (!input.coherenceBasis.trim()) throw new KindError("Say why the model's gears fit together as you judged, or where they do not.");
+  if (!input.coherenceBasis.trim()) throw new KindError("Say why the model's parts fit together as you judged, or where they do not.");
   const regimes = modelRegimesSchema.safeParse(input.regimes ?? []);
   if (!regimes.success) {
     throw new KindError(
@@ -378,7 +275,7 @@ export async function recordModelAssessment(input: {
       );
       if (!doc) {
         throw new KindError(
-          "A model with no description cannot be judged faithful to the model as held. Write the description (write_artifact_document) first."
+          "A model with no description cannot be judged faithful. Write the description (write_artifact_document) first."
         );
       }
     }
@@ -405,15 +302,6 @@ export interface ModelSpecView {
   not_covered: string | null;
 }
 
-export interface ModelComponentView {
-  id: string;
-  role: ModelComponentRole;
-  statement: string;
-  position: number;
-  node: PresentedNodeView | null;
-  label?: string;
-}
-
 export interface ModelRelationView {
   id: string;
   /** Read from this model's side: "rival", "refines", "special_case_of", "variant_of", or the converse of the last three where the other model recorded it. */
@@ -432,11 +320,10 @@ export interface ModelAssessmentView extends ArtifactAssessmentView {
 
 export interface ModelDetailView {
   spec: ModelSpecView | null;
-  /** The neutral description of the model's gears. */
+  /** The description of the model, written by its Steward; null before its first pass. */
   document: DocumentView | null;
-  components: ModelComponentView[];
   relations: ModelRelationView[];
-  /** The nodes the description embeds beyond the components, with the graph's judgment of each. */
+  /** The nodes the description presents, with the graph's judgment of each. */
   nodes: PresentedNodeView[];
   fidelity: ArtifactFidelity | null;
   coherence: ModelCoherence | null;
@@ -464,7 +351,7 @@ export async function getModelSpec(claimId: string): Promise<ModelSpecView | nul
 
 export async function getModelDetail(claimId: string, opts: { pageUrl?: (id: string) => string } = {}): Promise<ModelDetailView> {
   const pageUrl = opts.pageUrl ?? ((id: string) => `/claims/${id}`);
-  const [spec, [cur], document, componentRows, relationRows] = await Promise.all([
+  const [spec, [cur], document, relationRows] = await Promise.all([
     getModelSpec(claimId),
     rawQuery<Omit<ModelAssessmentView, "assessed_at"> & { assessed_at: Date }>(
       `SELECT id, fidelity, summary, reasoning_trace, gaps, confidence, model, run_id, assessed_at,
@@ -473,11 +360,6 @@ export async function getModelDetail(claimId: string, opts: { pageUrl?: (id: str
       [claimId]
     ),
     getDocument(claimId),
-    rawQuery<{ id: string; node_id: string; role: ModelComponentRole; statement: string; position: number; label: string }>(
-      `SELECT id, node_id, role, statement, position, sensitivity_label AS label
-         FROM model_components WHERE model_id = $1 ORDER BY position, created_at, id`,
-      [claimId]
-    ),
     rawQuery<{ id: string; model_id: string; other_model_id: string; relation: ModelRelation; note: string; other_title: string;
       other_headline: ModelHeadline | null; other_fidelity: ArtifactFidelity | null }>(
       `SELECT r.id, r.model_id, r.other_model_id, r.relation, r.note, o.text AS other_title,
@@ -492,16 +374,6 @@ export async function getModelDetail(claimId: string, opts: { pageUrl?: (id: str
   ]);
   const { moved, changed, recorded } = await movedSinceJudged(claimId, !!cur);
   const presented = await presentedNodes(claimId, moved);
-  const byId = new Map(presented.map((n) => [n.id, n]));
-  const components: ModelComponentView[] = componentRows.map((c) => ({
-    id: c.id,
-    role: c.role,
-    statement: c.statement,
-    position: c.position,
-    node: byId.get(c.node_id) ?? null,
-    label: c.label,
-  }));
-  const componentIds = new Set(componentRows.map((c) => c.node_id));
   const relations: ModelRelationView[] = relationRows.map((r) => {
     const mine = r.model_id === claimId;
     const otherId = mine ? r.other_model_id : r.model_id;
@@ -515,9 +387,8 @@ export async function getModelDetail(claimId: string, opts: { pageUrl?: (id: str
   const detail: ModelDetailView = {
     spec,
     document,
-    components,
     relations,
-    nodes: presented.filter((n) => !componentIds.has(n.id)),
+    nodes: presented,
     fidelity: cur?.fidelity ?? null,
     coherence: cur?.coherence ?? null,
     headline: cur?.headline ?? null,

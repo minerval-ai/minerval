@@ -247,13 +247,8 @@ can still be worth mapping.
     form. A "list" with one possible entry, or one whose specification is a
     proposition to be affirmed or denied, is that node instead: reject and
     say which kind to propose it as.
-  - A model is an account of how something works with gears: mechanisms,
-    assumptions, predictions, and where it applies. One whose
-    specification names a single proposition ("the model that X causes
-    Y") is that claim instead. It must be a shared model, held by a field,
-    a school, a tradition or an institution, or one in common use, not the
-    proposer's own theory, which enters as the claims it makes. A model
-    held by a side of a debate is admitted on the same terms as its rival.
+  - A model whose specification names a single proposition ("the model
+    that X causes Y") is that claim instead.
   - An artifact of no recurring kind is admitted where no list, safety
     case or model would hold it, and a reader would use it as a whole: a
     timeline, a reading of a debate, a primer. One that is a list or a

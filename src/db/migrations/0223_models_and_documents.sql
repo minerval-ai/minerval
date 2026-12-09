@@ -4,16 +4,15 @@
 -- artifact_specs admits two more subtypes. 'model' is an explicit account of
 -- how something works: its specification names the phenomenon it accounts
 -- for and whether it describes or prescribes (which come together), who
--- holds it, and what it does not claim to account for. 'other' is an
+-- uses it where that helps place it, and what it does not account for. 'other' is an
 -- artifact of no recurring kind, whose specification is its words alone.
 --
 -- artifact_documents holds the document the Steward of either keeps: for a
--- model its neutral description, for an artifact of no kind the artifact
--- itself, markdown with the embeds a saved page uses. Every body in it is
+-- model its description, for an artifact of no kind the artifact itself, markdown with the embeds a saved page uses. Every body in it is
 -- the Steward's, written in its passes; text a proposer gave reaches the
 -- Steward as a message and is not kept here.
--- model_components holds the nodes a model's gears are, each with its role;
--- model_relations, how one model stands to another of the same phenomenon.
+-- model_relations holds how one model stands to another of the same
+-- phenomenon.
 -- artifact_assessments gains a model's judgment: coherence, adequacy by
 -- regime, standing among its rivals, and a headline where one is honest.
 --
@@ -21,8 +20,8 @@
 -- columns, as 0206 made them.
 --
 -- The read-only SQL views gain what an artifact holds (#1324): its
--- specification, its judgments, a case's elements, a model's components and
--- relations, and the documents. A list's entries were already there, as
+-- specification, its judgments, a case's elements, a model's relations, and
+-- the documents. A list's entries were already there, as
 -- edges whose relation is 'draws_on'.
 CREATE TABLE "artifact_documents" (
 	"claim_id" uuid NOT NULL,
@@ -36,23 +35,6 @@ CREATE TABLE "artifact_documents" (
 	CONSTRAINT "artifact_documents_claim_id_sensitivity_label_origin_pk" PRIMARY KEY("claim_id","sensitivity_label","origin"),
 	CONSTRAINT "ck_artifact_documents_origin" CHECK ("artifact_documents"."origin" IN ('local', 'mirror')),
 	CONSTRAINT "ck_artifact_documents_revision" CHECK ("artifact_documents"."revision" >= 1)
-);
---> statement-breakpoint
-CREATE TABLE "model_components" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"model_id" uuid NOT NULL,
-	"node_id" uuid NOT NULL,
-	"role" text NOT NULL,
-	"statement" text NOT NULL,
-	"position" integer DEFAULT 0 NOT NULL,
-	"created_by" text NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"sensitivity_label" text DEFAULT minerval_default_label() NOT NULL,
-	"origin" text DEFAULT 'local' NOT NULL,
-	CONSTRAINT "ck_model_components_origin" CHECK ("model_components"."origin" IN ('local', 'mirror')),
-	CONSTRAINT "ck_model_components_role" CHECK ("model_components"."role" IN ('mechanism', 'assumption', 'prediction', 'scope_condition')),
-	CONSTRAINT "ck_model_components_not_self" CHECK ("model_components"."model_id" <> "model_components"."node_id")
 );
 --> statement-breakpoint
 CREATE TABLE "model_relations" (
@@ -83,17 +65,12 @@ ALTER TABLE "artifact_specs" ADD COLUMN "orientation" text;--> statement-breakpo
 ALTER TABLE "artifact_specs" ADD COLUMN "held_by" text;--> statement-breakpoint
 ALTER TABLE "artifact_documents" ADD CONSTRAINT "artifact_documents_claim_id_claims_id_fk" FOREIGN KEY ("claim_id") REFERENCES "public"."claims"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "artifact_documents" ADD CONSTRAINT "artifact_documents_sensitivity_label_labels_name_fk" FOREIGN KEY ("sensitivity_label") REFERENCES "public"."labels"("name") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "model_components" ADD CONSTRAINT "model_components_model_id_claims_id_fk" FOREIGN KEY ("model_id") REFERENCES "public"."claims"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "model_components" ADD CONSTRAINT "model_components_node_id_claims_id_fk" FOREIGN KEY ("node_id") REFERENCES "public"."claims"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "model_components" ADD CONSTRAINT "model_components_sensitivity_label_labels_name_fk" FOREIGN KEY ("sensitivity_label") REFERENCES "public"."labels"("name") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "model_relations" ADD CONSTRAINT "model_relations_model_id_claims_id_fk" FOREIGN KEY ("model_id") REFERENCES "public"."claims"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "model_relations" ADD CONSTRAINT "model_relations_other_model_id_claims_id_fk" FOREIGN KEY ("other_model_id") REFERENCES "public"."claims"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "model_relations" ADD CONSTRAINT "model_relations_sensitivity_label_labels_name_fk" FOREIGN KEY ("sensitivity_label") REFERENCES "public"."labels"("name") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "uq_model_components_node" ON "model_components" USING btree ("model_id","node_id","sensitivity_label","origin");--> statement-breakpoint
-CREATE INDEX "idx_model_components_node" ON "model_components" USING btree ("node_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_model_relations_pair" ON "model_relations" USING btree ("model_id","other_model_id","sensitivity_label","origin");--> statement-breakpoint
 CREATE INDEX "idx_model_relations_other" ON "model_relations" USING btree ("other_model_id");--> statement-breakpoint
-ALTER TABLE "artifact_assessments" ADD CONSTRAINT "ck_artifact_assessments_coherence" CHECK ("artifact_assessments"."coherence" IS NULL OR ("artifact_assessments"."coherence" IN ('coherent', 'strained', 'incoherent_as_held') AND "artifact_assessments"."coherence_basis" IS NOT NULL));--> statement-breakpoint
+ALTER TABLE "artifact_assessments" ADD CONSTRAINT "ck_artifact_assessments_coherence" CHECK ("artifact_assessments"."coherence" IS NULL OR ("artifact_assessments"."coherence" IN ('coherent', 'strained', 'incoherent') AND "artifact_assessments"."coherence_basis" IS NOT NULL));--> statement-breakpoint
 ALTER TABLE "artifact_assessments" ADD CONSTRAINT "ck_artifact_assessments_headline" CHECK ("artifact_assessments"."headline" IS NULL OR "artifact_assessments"."headline" IN ('reliable', 'useful_approximation', 'contested', 'poor', 'untested', 'superseded'));--> statement-breakpoint
 ALTER TABLE "artifact_specs" ADD CONSTRAINT "ck_artifact_specs_model" CHECK ("artifact_specs"."subtype" <> 'model' OR (
           ("artifact_specs"."phenomenon" IS NULL) = ("artifact_specs"."orientation" IS NULL)
@@ -108,9 +85,6 @@ CREATE VIEW "public"."artifact_assessments_in_force" WITH (security_invoker = tr
 CREATE TRIGGER "mirror_row_guard_insert" BEFORE INSERT ON "artifact_documents" FOR EACH ROW WHEN (NEW."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();--> statement-breakpoint
 CREATE TRIGGER "mirror_row_guard_update" BEFORE UPDATE ON "artifact_documents" FOR EACH ROW WHEN (OLD."origin" = 'mirror' OR NEW."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();--> statement-breakpoint
 CREATE TRIGGER "mirror_row_guard_delete" BEFORE DELETE ON "artifact_documents" FOR EACH ROW WHEN (OLD."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();--> statement-breakpoint
-CREATE TRIGGER "mirror_row_guard_insert" BEFORE INSERT ON "model_components" FOR EACH ROW WHEN (NEW."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();--> statement-breakpoint
-CREATE TRIGGER "mirror_row_guard_update" BEFORE UPDATE ON "model_components" FOR EACH ROW WHEN (OLD."origin" = 'mirror' OR NEW."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();--> statement-breakpoint
-CREATE TRIGGER "mirror_row_guard_delete" BEFORE DELETE ON "model_components" FOR EACH ROW WHEN (OLD."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();--> statement-breakpoint
 CREATE TRIGGER "mirror_row_guard_insert" BEFORE INSERT ON "model_relations" FOR EACH ROW WHEN (NEW."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();--> statement-breakpoint
 CREATE TRIGGER "mirror_row_guard_update" BEFORE UPDATE ON "model_relations" FOR EACH ROW WHEN (OLD."origin" = 'mirror' OR NEW."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();--> statement-breakpoint
 CREATE TRIGGER "mirror_row_guard_delete" BEFORE DELETE ON "model_relations" FOR EACH ROW WHEN (OLD."origin" = 'mirror') EXECUTE FUNCTION mirror_row_guard();
@@ -137,10 +111,6 @@ SELECT e.id, e.case_id, e.element_type, e.parent_id, e.node_id, e.argument_id, e
        e.standing, e.standing_reason, e.accepted_by, e.acceptance, e.departure, e.raised_in_published, e.position
   FROM case_elements e;
 --> statement-breakpoint
-CREATE OR REPLACE VIEW public_read.model_components AS
-SELECT m.id, m.model_id, m.node_id, m.role, m.statement, m.position
-  FROM model_components m;
---> statement-breakpoint
 CREATE OR REPLACE VIEW public_read.model_relations AS
 SELECT r.id, r.model_id, r.other_model_id, r.relation, r.note, r.created_at
   FROM model_relations r;
@@ -150,7 +120,7 @@ SELECT d.claim_id AS node_id, d.body, d.revision, d.updated_at
   FROM artifact_documents d;
 --> statement-breakpoint
 GRANT SELECT ON public_read.artifacts, public_read.artifact_assessments, public_read.case_elements,
-  public_read.model_components, public_read.model_relations, public_read.artifact_documents TO minerval_sql;
+  public_read.model_relations, public_read.artifact_documents TO minerval_sql;
 --> statement-breakpoint
 -- The new tables and views, and the two remade views, are held as every
 -- other is where a deployment has more than one label.

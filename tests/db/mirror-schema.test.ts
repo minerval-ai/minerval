@@ -53,7 +53,6 @@ const TABLES = [
   "feed_request_targets",
   "feed_requests",
   "judgment_inputs",
-  "model_components",
   "model_relations",
   "quantity_cuts",
   "quantity_definitions",

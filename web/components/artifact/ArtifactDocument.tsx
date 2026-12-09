@@ -11,10 +11,10 @@ import type { ArtifactDocument as Doc, PresentedNode } from "@/lib/types";
 import { Prose } from "@/app/ask/prose";
 import styles from "./artifact.module.css";
 
-// The document a model's or a kindless artifact's Steward keeps
+// The document a model's or a kindless artifact's Steward writes
 // (constitution §II.6): markdown with the embeds a saved page uses, each
-// embedded node shown as the graph holds it now, with its own judgment. The
-// document is the artifact's; the judgments beside it are the nodes' own.
+// embedded node shown as the graph holds it now, with its own judgment, and
+// figures (a fenced block whose info string is svg).
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const BLOCK_RE = new RegExp(
@@ -23,7 +23,13 @@ const BLOCK_RE = new RegExp(
 );
 const INLINE_RE = new RegExp(`\\[claim:(${UUID})\\]`, "gi");
 
-type Segment = { type: "prose"; text: string } | { type: "node" | "nodes" | "decomposition"; ids: string[] };
+type Segment =
+  | { type: "prose"; text: string }
+  | { type: "node" | "nodes" | "decomposition"; ids: string[] }
+  | { type: "figure"; svg: string; caption: string };
+
+const FIGURE_OPEN = /^[ \t]*```svg(?:[ \t]+(.*))?$/i;
+const FENCE_CLOSE = /^[ \t]*```[ \t]*$/;
 
 function segments(body: string): Segment[] {
   const out: Segment[] = [];
@@ -32,7 +38,19 @@ function segments(body: string): Segment[] {
     if (prose.join("\n").trim()) out.push({ type: "prose", text: prose.join("\n") });
     prose = [];
   };
-  for (const line of body.split("\n")) {
+  const lines = body.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const fig = FIGURE_OPEN.exec(line);
+    if (fig) {
+      const end = lines.findIndex((l, j) => j > i && FENCE_CLOSE.test(l));
+      if (end > i) {
+        flush();
+        out.push({ type: "figure", svg: lines.slice(i + 1, end).join("\n"), caption: (fig[1] ?? "").trim() });
+        i = end;
+        continue;
+      }
+    }
     const m = BLOCK_RE.exec(line);
     if (!m) {
       prose.push(line);
@@ -94,6 +112,20 @@ function Card({ node, noun }: { node: PresentedNode; noun: string }) {
   );
 }
 
+// A figure the Steward drew, shown as an image: an SVG loaded as an image
+// runs no script and fetches nothing, so what the document holds cannot act
+// on the page.
+function Figure({ svg, caption }: { svg: string; caption: string }) {
+  const src = /\sxmlns=/.test(svg) ? svg : svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  return (
+    <figure className={styles.figure}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}`} alt={caption || "A figure"} />
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+  );
+}
+
 function Missing({ id }: { id: string }) {
   return (
     <p className={styles.missing}>
@@ -131,6 +163,7 @@ export function ArtifactDocumentBody({
     <div className={styles.document}>
       {parts.map((part, i) => {
         if (part.type === "prose") return <Prose key={i} content={part.text} citations={citations} />;
+        if (part.type === "figure") return <Figure key={i} svg={part.svg} caption={part.caption} />;
         if (part.type === "nodes") {
           return (
             <ul key={i} className={styles.nodes}>

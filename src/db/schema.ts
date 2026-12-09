@@ -8245,8 +8245,8 @@ export const artifactSpecs = pgTable("artifact_specs", {
   // A model: MODEL_ORIENTATIONS, whether it describes how something works or
   // prescribes how it was designed to work.
   orientation: text("orientation"),
-  // A model: who holds it or argues from it, where that says which version
-  // of the model this is (the folk one, an academic school's). Optional.
+  // A model: who uses it, where that helps a reader place it. Optional, and
+  // no part of its identity: the model is the same whoever states it.
   heldBy: text("held_by"),
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -8289,8 +8289,8 @@ export const artifactSpecs = pgTable("artifact_specs", {
 
 // What the Steward of a model or of an artifact of no kind keeps (#488,
 // #1324): a document, markdown with the embeds a saved page uses
-// (page-service.ts). For a model it is the neutral description of its gears;
-// for an artifact of no kind it is the artifact. Every node it embeds is a
+// (page-service.ts) and figures. For a model it is the description of the
+// model; for an artifact of no kind it is the artifact. Every node it embeds is a
 // 'draws_on' edge from the artifact, kept beside it by the service
 // (artifact-document-service.ts), so propagation and judgment_inputs reach
 // it as they reach a list. One row for each artifact in each layer. The
@@ -8321,41 +8321,6 @@ export const artifactDocuments = pgTable(
   ]
 );
 
-// A model's components (#488): the nodes its gears are, each with the part
-// it plays (MODEL_COMPONENT_ROLES) and what the model needs of it. The node
-// keeps its own Steward and its own assessment; the role is the model's own,
-// and nothing outside this table says a claim plays it. Each node here is
-// also a 'draws_on' edge from the model (model-service.ts keeps them
-// together).
-export const modelComponents = pgTable(
-  "model_components",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    modelId: uuid("model_id")
-      .notNull()
-      .references(() => claims.id, { onDelete: "cascade" }),
-    nodeId: uuid("node_id")
-      .notNull()
-      .references(() => claims.id, { onDelete: "cascade" }),
-    role: text("role").notNull(),
-    // What the model needs of the node: the part it plays, in a sentence.
-    statement: text("statement").notNull(),
-    position: integer("position").notNull().default(0),
-    createdBy: text("created_by").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-    sensitivityLabel: sensitivityLabelColumn(),
-    origin: originColumn(),
-  },
-  (table) => [
-    originCheck("ck_model_components_origin", table.origin),
-    check("ck_model_components_role", sql`${table.role} IN ('mechanism', 'assumption', 'prediction', 'scope_condition')`),
-    check("ck_model_components_not_self", sql`${table.modelId} <> ${table.nodeId}`),
-    uniqueIndex("uq_model_components_node").on(table.modelId, table.nodeId, table.sensitivityLabel, table.origin),
-    index("idx_model_components_node").on(table.nodeId),
-  ]
-);
-
 // How one model stands to another (#488, MODEL_RELATIONS): rival, refines,
 // special_case_of, variant_of, read "model relation other". Written by the
 // first model's Steward. A rival is recorded once, from either side, and
@@ -8372,7 +8337,7 @@ export const modelRelations = pgTable(
       .notNull()
       .references(() => claims.id, { onDelete: "cascade" }),
     relation: text("relation").notNull(),
-    // How they differ, in the gears: what one posits that the other does not.
+    // How the two differ.
     note: text("note").notNull(),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -8500,8 +8465,8 @@ export const artifactAssessments = pgTable(
     // What would change the verdict.
     wouldChange: text("would_change"),
     // A model's judgment (#488), beside its fidelity, which for a model says
-    // whether the description is faithful to the model as held. Whether its
-    // gears fit together (MODEL_COHERENCES), and why.
+    // whether the description is faithful to the model. Whether its parts
+    // fit together (MODEL_COHERENCES), and why.
     coherence: text("coherence"),
     coherenceBasis: text("coherence_basis"),
     // A model: how well it does in each regime or on each question it is used
@@ -8533,7 +8498,7 @@ export const artifactAssessments = pgTable(
     ),
     check(
       "ck_artifact_assessments_coherence",
-      sql`${table.coherence} IS NULL OR (${table.coherence} IN ('coherent', 'strained', 'incoherent_as_held') AND ${table.coherenceBasis} IS NOT NULL)`
+      sql`${table.coherence} IS NULL OR (${table.coherence} IN ('coherent', 'strained', 'incoherent') AND ${table.coherenceBasis} IS NOT NULL)`
     ),
     check(
       "ck_artifact_assessments_headline",

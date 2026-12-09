@@ -2533,8 +2533,7 @@ export interface ArtifactAssessment {
 }
 
 export type ModelOrientation = "descriptive" | "prescriptive";
-export type ModelComponentRole = "mechanism" | "assumption" | "prediction" | "scope_condition";
-export type ModelCoherence = "coherent" | "strained" | "incoherent_as_held";
+export type ModelCoherence = "coherent" | "strained" | "incoherent";
 export type ModelAdequacy = "reliable" | "useful_approximation" | "contested" | "poor" | "untested";
 export type ModelHeadline = ModelAdequacy | "superseded";
 export type ModelRelationWord = "rival" | "refines" | "special_case_of" | "variant_of" | "refined_by" | "has_special_case" | "has_variant";
@@ -2546,16 +2545,6 @@ export interface ModelSpec {
   orientation: ModelOrientation | null;
   held_by: string | null;
   not_covered: string | null;
-}
-
-export interface ModelComponent {
-  id: string;
-  role: ModelComponentRole;
-  /** What the model needs of the node. */
-  statement: string;
-  position: number;
-  node: PresentedNode | null;
-  label?: string;
 }
 
 export interface ModelRelation {
@@ -2583,9 +2572,8 @@ export interface ModelAssessment extends ArtifactAssessment {
 export interface ModelDetail {
   spec: ModelSpec | null;
   document: ArtifactDocument | null;
-  components: ModelComponent[];
   relations: ModelRelation[];
-  /** Nodes the description embeds beyond the components. */
+  /** The nodes the description presents. */
   nodes: PresentedNode[];
   fidelity: ListFidelity | null;
   coherence: ModelCoherence | null;

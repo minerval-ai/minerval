@@ -823,7 +823,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               // whether it is stale (constitution §II.6, #1211). Absent on
               // every other kind.
               safety_case: looseObject,
-              // A model's specification, description, components, relations
+              // A model's specification, description, the nodes it presents, relations
               // to other models and judgment (#488). Absent on every other kind.
               model: looseObject,
               // An artifact of no recurring kind: its specification, its
@@ -1976,7 +1976,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
       tags: ["claims"],
       summary:
         "Propose an artifact: a node for knowledge not best held as a single claim, quantity or question. It is a list, a safety " +
-        "case, a model (an explicit account of how something works, with gears: moving parts and how they interact), or an " +
+        "case, a model (a gears-level account of how something works), or an " +
         "artifact of no recurring kind (other). " +
         "It is proposed by its specification, what it is for and what it covers; give the parts of its " +
         "structure too where you have them, and its Steward writes out the rest. A model or an artifact of no kind may come with " +
@@ -1998,7 +1998,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             description:
               "What the artifact is for and what it covers, in words a reader could check a candidate against. For a list, what " +
               "qualifies an entry; for a safety case, the conclusion it argues about which system in which deployment, to whose standard; " +
-              "for a model, which account of which phenomenon, named so that its gears are recognizable; for an artifact of no kind, " +
+              "for a model, which model of what; for an artifact of no kind, " +
               "what a reader would use it for and what it covers.",
           },
           subtype: {
@@ -2023,9 +2023,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             minLength: 1,
             maxLength: ARTIFACT_MATERIAL_MAX_CHARS,
             description:
-              "Optional, for a model or other: your account of it for its Steward to read, such as how its holders state a model " +
-              "or where it is set out, in markdown that may name nodes as [claim:<uuid>]. Reviewed with the proposal and part of its " +
-              "record; the Steward weighs it as a source and writes the artifact itself. Not with page_id.",
+              "Optional, for a model or other: what its Steward should read, in markdown that may name nodes as [claim:<uuid>]. " +
+              "Reviewed with the proposal and part of its record; it goes to the Steward as a source. Not with page_id.",
           },
           page_id: {
             type: "string",

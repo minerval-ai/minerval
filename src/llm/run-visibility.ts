@@ -145,8 +145,6 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   restate_list_spec: { reads: "public", why: "confirms the run's own write to public graph records" },
   update_list_assessment: { reads: "public", why: "confirms the run's own write to public graph records" },
   restate_model_spec: { reads: "public", why: "confirms the run's own write to public graph records" },
-  write_model_component: { reads: "public", why: "confirms the run's own write to public graph records" },
-  remove_model_component: { reads: "public", why: "confirms the run's own write to public graph records" },
   set_model_relation: { reads: "public", why: "confirms the run's own write to public graph records" },
   remove_model_relation: { reads: "public", why: "confirms the run's own write to public graph records" },
   update_model_assessment: { reads: "public", why: "confirms the run's own write to public graph records" },

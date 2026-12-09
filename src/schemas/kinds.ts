@@ -173,33 +173,22 @@ export const MODEL_ORIENTATIONS = ["descriptive", "prescriptive"] as const;
 export type ModelOrientation = (typeof MODEL_ORIENTATIONS)[number];
 
 /**
- * The part a node plays in a model: one of its moving parts and how they
- * interact (mechanism), something it takes as given (assumption), something
- * it says will be observed (prediction), or a condition outside which it does
- * not claim to hold (scope_condition). Each is an ordinary node with its own
- * Steward and assessment; the role is the model's own.
- */
-export const MODEL_COMPONENT_ROLES = ["mechanism", "assumption", "prediction", "scope_condition"] as const;
-export type ModelComponentRole = (typeof MODEL_COMPONENT_ROLES)[number];
-
-/**
  * How one model stands to another of the same phenomenon: rivals give
  * different accounts of it; one refines another (the same gears, made more
  * precise or extended); one is a special case of another (it holds where the
  * other's conditions narrow to it); one is a variant of another (the folk
- * and the academic versions, which differ in some gears).
+ * of a model that differ in some of its parts).
  */
 export const MODEL_RELATIONS = ["rival", "refines", "special_case_of", "variant_of"] as const;
 export type ModelRelation = (typeof MODEL_RELATIONS)[number];
 
 /**
- * Whether a model's gears fit together as it is held: they do (coherent);
- * they fit only with strain, a tension or a premise the model needs and does
- * not state (strained); or, described faithfully, its commitments contradict
- * one another (incoherent_as_held). A finding of incoherence is a finding,
- * not a failure of charity.
+ * Whether a model's parts fit together: they do (coherent); they fit only
+ * with strain, a tension or a premise the model needs and does not state
+ * (strained); or, described faithfully, its commitments contradict one
+ * another (incoherent).
  */
-export const MODEL_COHERENCES = ["coherent", "strained", "incoherent_as_held"] as const;
+export const MODEL_COHERENCES = ["coherent", "strained", "incoherent"] as const;
 export type ModelCoherence = (typeof MODEL_COHERENCES)[number];
 
 /**
@@ -233,9 +222,9 @@ export const modelRegimesSchema = z.array(modelRegimeSchema).max(50);
 
 /**
  * A model's specification written out in its parts: the phenomenon it
- * accounts for, whether it describes or prescribes, who holds it, and what
- * it does not claim to account for. The phenomenon and the orientation come
- * together; who holds it and what it leaves out are optional.
+ * accounts for, whether it describes or prescribes, who uses it, and what it
+ * does not account for. The phenomenon and the orientation come together;
+ * the rest is optional.
  */
 export const modelSpecSchema = z
   .object({

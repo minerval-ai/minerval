@@ -25,3 +25,7 @@
 .caption { font-family: var(--sans); font-size: 0.76rem; color: var(--muted); margin: 0.2rem 0 0.8rem; }
 
 .revision { font-family: var(--sans); font-size: 0.74rem; color: var(--faint); margin: 0 0 1rem; }
+
+.figure { margin: 1.2rem 0 1.4rem; text-align: center; }
+.figure img { max-width: 100%; height: auto; background: #fff; border-radius: 4px; padding: 0.5rem; }
+.figure figcaption { font-family: var(--sans); font-size: 0.78rem; color: var(--muted); margin-top: 0.4rem; line-height: 1.45; }

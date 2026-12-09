@@ -15,8 +15,8 @@ import { ArtifactDocumentBody } from "./ArtifactDocument";
 import styles from "./artifact.module.css";
 
 // The page of an artifact of no recurring kind (constitution §II.6, #1324):
-// its specification in words, how far it can be relied on, and the document
-// its Steward keeps, with each node it presents shown as the graph holds it.
+// the artifact first, then how far it can be relied on. Its specification is
+// in the rail.
 
 function fmtDate(iso: string) {
   const d = new Date(iso);
@@ -56,73 +56,7 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
         title={claim.text}
       />
 
-      {(words || art.spec?.not_covered) && (
-        <section id="specification" className={listStyles.spec} aria-label="What the artifact is">
-          <dl>
-            {words && (
-              <>
-                <dt>Specification</dt>
-                <dd>{words}</dd>
-              </>
-            )}
-            {art.spec?.not_covered && (
-              <>
-                <dt>Not covered</dt>
-                <dd>{art.spec.not_covered}</dd>
-              </>
-            )}
-          </dl>
-        </section>
-      )}
-
-      <div className="claim-assess">
-        <span className="verdict-pair">
-          <FidelityBadge fidelity={art.fidelity} size="lg" of="artifact" />
-        </span>
-        {a && (
-          <span className="assess-when">
-            last judged {fmtDate(a.assessed_at)}
-            {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
-          </span>
-        )}
-      </div>
-
-      {art.stale && (
-        <p className={listStyles.stale} role="status">
-          <span className="sc">Stale</span>{" "}
-          {art.changed_nodes === 1
-            ? "One node the artifact draws on has changed since it was judged."
-            : `${art.changed_nodes} nodes the artifact draws on have changed since it was judged.`}{" "}
-          The judgment below was made against the graph as it was; the document shows each node as it is now.
-        </p>
-      )}
-
-      {a?.summary ? (
-        <section>
-          <h2>Assessment</h2>
-          <div className="assessment-body">
-            <AssessmentText content={a.summary} texts={texts} />
-          </div>
-          {a.gaps && (
-            <p className={listStyles.gaps}>
-              <span className="sc">Known to be missing</span> {a.gaps}
-            </p>
-          )}
-          {a.reasoning_trace && a.reasoning_trace !== a.summary && (
-            <details className="reasoning-detail">
-              <summary>Full reasoning</summary>
-              <div className="reasoning">
-                <AssessmentText content={a.reasoning_trace} texts={texts} />
-              </div>
-            </details>
-          )}
-        </section>
-      ) : (
-        !a && <p className={listStyles.empty}>Not yet judged.</p>
-      )}
-
-      <section id="document">
-        <h2>The artifact</h2>
+      <section id="document" aria-label="The artifact">
         {art.document ? (
           <>
             <ArtifactDocumentBody document={art.document} nodes={nodes} noun="artifact" />
@@ -131,7 +65,54 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
             </p>
           </>
         ) : (
-          <p className={listStyles.empty}>Its Steward has not yet written it; until its first assessment the artifact is its specification.</p>
+          <>
+            {words && <p className="lede">{words}</p>}
+            <p className={listStyles.empty}>Its Steward has not yet written it.</p>
+          </>
+        )}
+      </section>
+
+      <section id="assessment">
+        <h2>Assessment</h2>
+        {art.stale && (
+          <p className={listStyles.stale} role="status">
+            <span className="sc">Stale</span>{" "}
+            {art.changed_nodes === 1
+              ? "One node the artifact draws on has changed since it was judged."
+              : `${art.changed_nodes} nodes the artifact draws on have changed since it was judged.`}{" "}
+            The judgment below was made against the graph as it was.
+          </p>
+        )}
+        {a ? (
+          <div className="claim-assess">
+            <span className="verdict-pair">
+              <FidelityBadge fidelity={art.fidelity} size="lg" of="artifact" />
+            </span>
+            <span className="assess-when">
+              last judged {fmtDate(a.assessed_at)}
+              {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
+            </span>
+          </div>
+        ) : (
+          <p className={listStyles.empty}>Not yet judged.</p>
+        )}
+        {a?.summary && (
+          <div className="assessment-body">
+            <AssessmentText content={a.summary} texts={texts} />
+          </div>
+        )}
+        {a?.gaps && (
+          <p className={listStyles.gaps}>
+            <span className="sc">Known to be missing</span> {a.gaps}
+          </p>
+        )}
+        {a?.reasoning_trace && a.reasoning_trace !== a.summary && (
+          <details className="reasoning-detail">
+            <summary>Full reasoning</summary>
+            <div className="reasoning">
+              <AssessmentText content={a.reasoning_trace} texts={texts} />
+            </div>
+          </details>
         )}
       </section>
 
@@ -144,7 +125,7 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
       <p className={listStyles.foot}>
         Created by {claim.created_by} · {fmtDate(claim.created_at)}.{" "}
         <Term
-          gloss="An artifact of no recurring kind is a document its Steward keeps under a specification in words, presenting each node it draws on as the graph holds it. It is judged for how far it can be relied on, not for truth (constitution §II.6)."
+          gloss="An artifact holds knowledge not best held as a single claim, quantity or question. Its Steward writes it under its specification and judges how far it can be relied on (constitution §II.6)."
           href={DEFINED_IN.artifact}
         >
           What an artifact is
@@ -158,6 +139,7 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
 export function OtherArtifactRail({ detail }: { detail: ClaimDetail }) {
   const art = detail.artifact!;
   const f = isFidelity(art.fidelity) ? LIST_FIDELITY[art.fidelity] : null;
+  const words = art.spec?.statement && art.spec.statement.trim() !== detail.claim.text.trim() ? art.spec.statement : null;
   return (
     <aside className={listStyles.rail} aria-label="Artifact">
       <span className="sc">Artifact</span>
@@ -167,13 +149,15 @@ export function OtherArtifactRail({ detail }: { detail: ClaimDetail }) {
       </p>
       <ul className={listStyles.railList}>
         <li><a href="#document">the artifact</a></li>
-        {art.nodes.length > 0 && (
-          <li>
-            <span className={listStyles.railN}>{art.nodes.length}</span> {art.nodes.length === 1 ? "node" : "nodes"} presented
-          </li>
-        )}
+        <li><a href="#assessment">assessment</a></li>
       </ul>
       <SeveralCounted n={severalAmong(art.nodes)} of="nodes presented" />
+      {(words || art.spec?.not_covered) && (
+        <dl id="specification" className={listStyles.railSpec} aria-label="What the artifact is">
+          {words && (<><dt>Specification</dt><dd>{words}</dd></>)}
+          {art.spec?.not_covered && (<><dt>Not covered</dt><dd>{art.spec.not_covered}</dd></>)}
+        </dl>
+      )}
     </aside>
   );
 }

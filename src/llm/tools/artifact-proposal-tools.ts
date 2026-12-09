@@ -70,8 +70,7 @@ export function getArtifactProposalToolDefinition(): Tool {
           description:
             "What the artifact is for and what it covers, in words a reader could check a candidate against: for a list, what " +
             "qualifies an entry; for a safety case, the conclusion about which system in which deployment, to whose standard; for " +
-            "a model, which account of which phenomenon, named so its gears are recognizable; for other, what a reader would use it " +
-            "for and what it covers.",
+            "a model, which model of what; for other, what a reader would use it for and what it covers.",
         },
         parts: {
           type: "object",
@@ -85,10 +84,8 @@ export function getArtifactProposalToolDefinition(): Tool {
         material: {
           type: "string",
           description:
-            `Optional, for a model or other: what you know of it that its Steward should read, such as how its holders state ` +
-            `it or where it is set out, in markdown that may name nodes as [claim:<uuid>]; at most ${ARTIFACT_MATERIAL_MAX_CHARS} ` +
-            `characters. It goes to the new Steward as a message, a source it weighs. It is not the artifact's content: ` +
-            `the Steward writes all of that in its own pass.`,
+            `Optional, for a model or other: what its Steward should read, in markdown that may name nodes as ` +
+            `[claim:<uuid>]; at most ${ARTIFACT_MATERIAL_MAX_CHARS} characters. It goes to the new Steward as a message.`,
         },
         reasoning: { type: "string", description: "Why the graph needs this artifact: what a reader would use it for." },
       },

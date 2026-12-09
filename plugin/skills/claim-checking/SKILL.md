@@ -246,18 +246,18 @@ skill bundles it in full, and the section numbers below point into it.
   where the case does not have its framework's form; that is a check of
   form and not a judgment of whether any step is sound.
 - **A model's judgment is about the model.** A model (`model` on
-  `get_claim`) is a gears-level account of how something works, held by a
-  field, school or tradition (`model.spec.held_by`). Its components are
-  ordinary claims and quantities, each with its own status: cite those for
-  what a gear asserts. The model's own judgment says whether its
-  description is faithful to the model as held, whether its gears fit
-  together (`coherence`), how well it does in each regime it is used for
-  (`regimes`, each `reliable`, `useful_approximation`, `contested`, `poor`
-  or `untested`), and how it stands among its rivals. Report the regime
-  that matches your user's use, not the `headline` alone, and never as a
-  verdict on its components: a model can be a useful approximation while
-  an assumption of it is false. A model its Steward has not yet assessed
-  has its specification and no description.
+  `get_claim`) is a gears-level account of how something works. Its page
+  holds its Steward's description of it, and the nodes the description
+  presents keep their own statuses: cite those for what they assert. The
+  model's own judgment says whether the description is faithful to the
+  model, whether the model is coherent (`coherence`), how well it does in
+  each regime it is used for (`regimes`, each `reliable`,
+  `useful_approximation`, `contested`, `poor` or `untested`), and how it
+  stands to other models. Report the regime that matches your user's use,
+  not the `headline` alone, and not as a verdict on the nodes it draws on:
+  a model can be a useful approximation while an assumption of it is
+  false. A model its Steward has not yet assessed has its specification
+  and no description.
 - **An artifact of no recurring kind** (`artifact` on `get_claim`) is a
   document its Steward keeps, judged for fidelity as a list is. Cite the
   nodes it presents for what they assert, each with its own verdict.

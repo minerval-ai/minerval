@@ -127,8 +127,8 @@ leaves wrong.
   the choice is itself disputed, turn the dispute into claims about it.
 - A mistyped node or wrong domain tags: reclassify_claim.
 - An artifact (§II.6) the graph needs and does not hold, which looking across
-  claims shows (the rival models of one phenomenon, each held by its own
-  school; a list that would gather nodes scattered across the graph):
+  claims shows (rival models of one phenomenon; a list that would gather
+  nodes scattered across the graph):
   propose_artifact. It is given a Steward of its own. Where an artifact's
   Steward tells you its specification names two artifacts, split it the way
   you split a node, proposing the second with propose_artifact.

@@ -117,9 +117,8 @@ same thing over the same ground. Wording, detail, and how much of the
 structure each has written out do not make two artifacts. A narrower or wider scope, another
 period, another population of entries, a later model, another deployment,
 or another standard make another. Two models of one phenomenon are two when
-they posit different gears (rival schools' accounts of inflation, a
-refinement of a model, a variant that changes one mechanism), and when one
-describes how a thing was designed to work and the other how it does work.
+they posit different gears, and when one describes how a thing was designed
+to work and the other how it does work (§II.6).
 When one specification leaves open what
 the other settles, decide on what the words commit to, as you would for a
 vague claim, and say what a Curator should check.
