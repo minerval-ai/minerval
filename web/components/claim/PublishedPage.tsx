@@ -312,7 +312,9 @@ function Cited({ id, view }: { id: string; view: PublishedPageView }) {
 
 /** A node of the publisher's own graph, cited by the publisher's ref for it (#1334). */
 function CitedOwn({ nodeRef, view }: { nodeRef: string; view: PublishedPageView }) {
-  const page = view.cited_refs?.[nodeRef];
+  // Inside a deployment, and from an older API, there is nothing to resolve the ref against.
+  if (!view.cited_refs) return <em>a node of the publisher&rsquo;s graph, cited by its ref</em>;
+  const page = view.cited_refs[nodeRef];
   if (!page) return <em>a node of this publisher&rsquo;s graph whose page is not published</em>;
   return (
     <>
