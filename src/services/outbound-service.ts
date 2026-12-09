@@ -16,7 +16,7 @@
  *
  *  - It names the node on the public graph where the public graph holds it.
  *    A mirrored node is that node. A node that exists only here is named by
- *    the publisher's reference alone (nodeRef), and its page is published
+ *    the publisher's reference alone (outside-ref.ts), and its page is published
  *    as the organization's own, on its publisher's record there and
  *    submitted to no node. It may also be proposed to the public graph, as
  *    any contributor would propose it, in words a person who holds `direct`
@@ -47,10 +47,11 @@ import { withSystemClearance } from "../db/clearance.js";
 import { rawQuery } from "../db/client.js";
 import { publishedLabel } from "../labels.js";
 import { runAtLabel } from "../llm/usage-context.js";
-import { PUBLISHED_PAGE_FORMAT, packageHash, registrationStatement, type PublishedPagePackage } from "../published-page/verify.js";
+import { PUBLISHED_PAGE_FORMAT, keyContinuationStatement, packageHash, registrationStatement, type PublishedPagePackage } from "../published-page/verify.js";
 import { oneLabelOnly } from "./judgment-version-service.js";
 import { keyIdOf, parseSigningKey, publicKeyString } from "./mirror-batch.js";
-import { storedSigningKey } from "./publish-signing-key.js";
+import { previousSigningKeys, storedSigningKey } from "./publish-signing-key.js";
+import { nodeRef } from "./outside-ref.js";
 import { canonicalContent } from "./run-log.js";
 import { outsideRecord, type GateActor } from "./release-gate-service.js";
 import { ownOrganizationParty } from "./release-service.js";
@@ -187,23 +188,53 @@ export async function signingKeyId(): Promise<string | null> {
   }
 }
 
+/** The keys the deployment signed with before this one and still holds, parsed; one that does not parse is passed over. */
+async function previousSigners(current: Signer): Promise<Signer[]> {
+  const out: Signer[] = [];
+  for (const pem of await previousSigningKeys()) {
+    try {
+      const key = parseSigningKey(pem, "PUBLISH_SIGNING_KEY_PREVIOUS");
+      const publicKey = publicKeyString(createPublicKey(key));
+      if (publicKey !== current.publicKey) out.push({ key, publicKey, keyId: keyIdOf(publicKey) });
+    } catch {
+      // A key that does not parse signs nothing; the preflight says so.
+    }
+  }
+  return out;
+}
+
 /**
  * The registration the organization's account presents on the public graph,
  * signed with the deployment's key. Sent over the deployment's connection, it
  * names the deployment too (`deploymentId`), as the public graph then checks.
+ * Where the deployment still holds a key it signed with before, each such key
+ * signs that this one continues its record (`continues`), and the public
+ * graph takes the first it has registered to the account
+ * (docs/published-pages.md, "A new key").
  */
 export async function signedRegistration(
   account: string,
   deploymentId: string | null = null
-): Promise<{ public_key: string; hosting: string; account: string; signature: string }> {
+): Promise<{ public_key: string; hosting: string; account: string; signature: string; continues?: Array<{ public_key: string; signature: string }> }> {
   const s = await signer();
   const where = await hosting();
   const statement = registrationStatement({ account, publicKey: s.publicKey, hosting: where, deploymentId });
+  const before = await previousSigners(s);
   return {
     public_key: s.publicKey,
     hosting: where,
     account,
     signature: cryptoSign(null, Buffer.from(statement, "utf8"), s.key).toString("base64"),
+    ...(before.length > 0
+      ? {
+          continues: before.map((old) => ({
+            public_key: old.publicKey,
+            signature: cryptoSign(null, Buffer.from(keyContinuationStatement({ account, oldPublicKey: old.publicKey, newPublicKey: s.publicKey }), "utf8"), old.key).toString(
+              "base64"
+            ),
+          })),
+        }
+      : {}),
   };
 }
 
@@ -247,15 +278,6 @@ async function publicNodeOf(releaseId: string, nodeId: string): Promise<string |
   if (mirrored) return mirrored.id;
   const proposal = await latestProposal(releaseId, nodeId);
   return proposal?.state === "on_the_public_graph" ? proposal.public_node_id : null;
-}
-
-/**
- * The publisher's own reference for a node, which every package of it
- * carries (`node.ref`): the same for the node under every release, and
- * nothing from which this deployment's own id for the node can be read.
- */
-export function nodeRef(keyId: string, nodeId: string): string {
-  return sha256(`minerval-outside-node/1\n${keyId}\n${nodeId}`);
 }
 
 /** What a member is told about a node the public graph does not hold, and its proposal there if one was written. */
@@ -421,13 +443,16 @@ export async function buildOutboundPackages(opts: { releaseId?: string } = {}): 
         publisher: { key_id: s.keyId, public_key: s.publicKey },
         deployment: { hosting: where, attested_by: "nothing" as const, keeps_public_versions_current: keepsCurrent },
         release: record.release,
-        node: { public_id: publicNodeId, ref: nodeRef(s.keyId, n.node_id), ...record.node },
+        node: { public_id: publicNodeId, ref: await nodeRef(n.node_id), ...record.node },
         state: record.state,
         page: record.page,
         policy: record.policy,
         record: { made: record.made, acts: record.acts, versions: record.versions, ...(saidBack.length > 0 ? { said_back: saidBack } : {}) },
       };
       const contentHash = sha256(canonicalContent(JSON.parse(JSON.stringify(content))));
+      // A node's packages are one chain whatever key signs them. Under a new key the public graph decides whether the
+      // chain continues the old key's record, by the statement the new key's registration carries (docs/published-pages.md,
+      // "A new key").
       const [last] = await rawQuery<{ sequence: number; hash: string; content_hash: string }>(
         `SELECT sequence, hash, content_hash FROM outbound_packages WHERE release_id = $1 AND node_id = $2 ORDER BY sequence DESC LIMIT 1`,
         [n.release_id, n.node_id]

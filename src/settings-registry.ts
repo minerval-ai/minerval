@@ -323,6 +323,7 @@ export const SETTINGS: readonly Setting[] = [
   // secret, and the deployment's own: it is what a reader outside trusts.
   live("publishing.hosting", "DEPLOYMENT_HOSTING", "text", "deploymentHosting", "Where this deployment runs, stated on every page it releases outside."),
   machineSecret("publishing.signing_key", "PUBLISH_SIGNING_KEY", "The key pages released outside are signed with. Unset, the deployment makes its own when an administrator registers it as a publisher."),
+  machineSecret("publishing.previous_signing_key", "PUBLISH_SIGNING_KEY_PREVIOUS", "The key the machine set before PUBLISH_SIGNING_KEY, kept so the new key's registration can say it continues the old one's record."),
 
   // The public graph, as this deployment reaches it and pays toward it
   // (docs/outward-acts.md, docs/usage-report.md).

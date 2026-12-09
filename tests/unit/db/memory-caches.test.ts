@@ -102,6 +102,7 @@ const MODULE_STATE: Record<string, string> = {
   "src/llm/pricing.ts:liveCatalog": "The vendors' list prices for their models, read from the public price lists into a row of platform_flags, which carries no label and is the same for every reader.",
   "src/services/report-sending-service.ts:toolNames": "The names of Minerval's own tools, gathered once from the tool definitions in the code. No rows.",
   "src/services/outbound-service.ts:cachedSigner": "The deployment's signing key for pages shown outside, parsed once from the configuration or the key made here. No rows.",
+  "src/services/outside-ref.ts:salt": "The secret a node's ref outside is made from, once read: one row, the owner's, which never changes once written, and no row that carries a label.",
   "src/services/publish-signing-key.ts:made": "The key this deployment made to sign what it releases outside, once read: one row, the owner's, which never changes once written, and no row that carries a label.",
   "src/services/outbound-service.ts:followingRelease": "The sends of packages in flight, by release id, so that two sends for one release wait for each other. No rows.",
   "src/services/queue-service.ts:_sqsClient": "The message queue's client.",

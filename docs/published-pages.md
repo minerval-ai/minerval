@@ -39,14 +39,14 @@ outside is to read it, at the moment it was built
 
 | Field | |
 | --- | --- |
-| `format` | `minerval-published-page/3` (a package signed in `/2` has no `node.ref` and names a public node in `node.public_id`, which it must; a package signed in `/1` names the release `showing`, `node.release_began` `node.showing_began`, `page.always_released` `always_shown` and `released_at` `shown_at`, and has no `page.fingerprint_format`; it is checked and read as it was signed, its page under the old construction of the fingerprint) |
+| `format` | `minerval-published-page/4` (a package signed in `/3` has a `node.ref` made from its key, below, "The node's ref", and its parts cite public ids alone; a package signed in `/2` has no `node.ref` and names a public node in `node.public_id`, which it must; a package signed in `/1` names the release `showing`, `node.release_began` `node.showing_began`, `page.always_released` `always_shown` and `released_at` `shown_at`, and has no `page.fingerprint_format`; it is checked and read as it was signed, its page under the old construction of the fingerprint) |
 | `publisher` | The signing key: its id and its 32 bytes |
 | `deployment` | Where the deployment runs, as one of three fixed words (the organization's own machines; Minerval's; a third party's), and what outside the publisher's control attests to the run. Today nothing can, and the field says so |
 | `release` | The release: its id, form (once or standing), scope (the node alone, the node with what sits under it, one mandate's work, or every node assessed at the label), when it was asked for, how its packages are sent, and its ending with date and reason |
-| `node` | `public_id`, the node's id on the public graph, or null where the public graph does not hold it; `ref`, the publisher's own reference for the node, the same in every package of it under the key and nothing from which the deployment's own id can be read (`nodeRef` in `outbound-service.ts`); when the release came to cover it, when it was first assessed at the page's label, which came first, and its leaving |
+| `node` | `public_id`, the node's id on the public graph, or null where the public graph does not hold it; `ref`, the publisher's own reference for the node, the same in every package of it under every key and nothing from which the deployment's own id can be read (below, "The node's ref"); when the release came to cover it, when it was first assessed at the page's label, which came first, and its leaving |
 | `sequence`, `previous_hash` | 1, 2, 3, ... for this node under this release, each naming the one before |
 | `state` | The node's state now: not yet assessed, released whole, released in part, or held |
-| `page` | The latest version that is released: what is always released with it (`always_released`), as hashed, with its salt; each released part with its text, marks and salt, and, under `minerval-released-page/3`, the public ids of the nodes it cites (`refs`), which its hash covers; each held part with its hash, its kind, who holds it, any reason given and since when; the fingerprint, and the construction it is made under (`fingerprint_format`: `minerval-released-page/3`; `minerval-released-page/2` for a page recorded before parts carried refs; or `minerval-shown-page/1` for one recorded before that name). Where no version has been shown, the latest version as held, by kind and hash alone |
+| `page` | The latest version that is released: what is always released with it (`always_released`), as hashed, with its salt; each released part with its text, marks and salt, and the nodes it cites (`refs`), which its hash covers: under `minerval-released-page/4` the public ids of those the public graph held when the page was recorded, then the publisher's refs for the others; under `/3` the public ids alone; each held part with its hash, its kind, who holds it, any reason given and since when; the fingerprint, and the construction it is made under (`fingerprint_format`: `minerval-released-page/4`; `minerval-released-page/3` for a page recorded while parts cited public ids alone; `minerval-released-page/2` for a page recorded before parts carried refs; or `minerval-shown-page/1` for one recorded before that name). Where no version has been shown, the latest version as held, by kind and hash alone |
 | `policy` | The version the page was redacted under, in full |
 | `record.made` | The prompt-set hash, the model that assessed and the model that redacted, any addition to a role's prompt, the seal of the assessing run's log with whether its chain checked out, and how the assessment was paid for |
 | `record.acts` | Everything a person, a rule or the process did on the release, each with the permissions the person held. People are numbered; no name crosses |
@@ -103,8 +103,9 @@ places (`storedSigningKey` in `src/services/publish-signing-key.ts`):
   the key of its connection to minerval.ai is
   ([organizations.md](organizations.md), "The deployment's own key"). No
   route, view or tool returns it, and nothing in the app replaces or
-  removes it: a new key starts every published page's record again. It is
-  in the database's backups.
+  removes it. It is in the database's backups. Where the machine later sets
+  `PUBLISH_SIGNING_KEY`, this key is kept, and signs that the new one
+  continues it (below, "A new key").
 
 Until there is a key, the Public graph page says there is none and its
 button makes one and registers it, and the preflight's `publishing` check
@@ -151,6 +152,67 @@ It also says, every time, what a check of this kind cannot show:
 
 Mounted where `READS=members`, beside the release routes
 (`src/routes/outbound.ts`).
+
+### The node's ref
+
+Every package of a node's page carries the publisher's own reference for the
+node, `node.ref`, and a page that cites a node the public graph does not hold
+cites it by the same ref. It is made from the node's id and a secret the
+deployment makes once and keeps (`src/services/outside-ref.ts`):
+
+    ref = hex SHA-256 of "minerval-outside-node/2\n" + salt + "\n" + node id
+
+The salt is 32 random bytes, made the first time a page is recorded for a
+release or a node is named outside, and kept in `outside_ref_salt`, a table
+of one row that is the owner's alone, as the signing key's is. No route,
+view or tool returns it, and nothing replaces it: a new salt would give every
+node a new ref. It is not the signing key and does not change with it, so a
+node keeps its ref under a new key; it exists before any key does, because a
+page's parts are fingerprinted with the refs they cite when the page is
+recorded. Without it, anyone who guessed a node's id here could test it
+against a ref.
+
+A part cites a node by its ref where the public graph did not hold the node
+when the page was recorded: a subclaim's child, an argument's premise, a
+safety case's element. It cites it so whether or not the node's own page is
+released, since the ref says nothing of the node; on the public graph it is a
+node of the publisher's graph whose page is not published, until one is.
+Its public ids come first in the part's `refs`, then its refs, each in the
+order the page gives them, and the part's hash covers both.
+
+A package signed in format `/3` carried a ref made from the key
+(`"minerval-outside-node/1\n" + key id + "\n" + node id`), which changed with
+the key. Once a deployment runs the release that brought `/4`, each of its
+pages is built again with its new ref, and the public graph carries the
+publication on (below, "Admission").
+
+### A new key
+
+A deployment's key changes when the machine sets `PUBLISH_SIGNING_KEY` where
+the deployment had made its own, or sets a new one in place of the one it
+set before. The new key is registered as the first was, and where the
+deployment still holds the old key, the old key signs that the new one
+continues it:
+
+    "minerval-publisher-key-continues/1\n" + account + "\n" + old public key + "\n" + new public key
+
+The registration carries that signature (`continues` on `POST /publishers`,
+which `signedRegistration` in `src/services/outbound-service.ts` fills). The
+keys the deployment still holds are the one it made, where the machine now
+sets another, and the machine's `PUBLISH_SIGNING_KEY_PREVIOUS`
+([settings.md](settings.md)). The public graph checks the signature and that
+the old key was registered to the same account, and records the old key as
+the one the new continues (`publishers.continues_key_id`). A key registered
+again without a statement keeps the one it was registered as continuing.
+
+A node's packages are one chain whatever key signs them. Under a key that
+continues the old one, a package that names the old key's last package as
+the one before it carries the same publication on, and the publication takes
+the new key. Under a key that does not, the same package starts a
+publication of its own, after the old one's last package: the new key's pages
+are the publisher's, on its record and its published graph, and are not
+joined to the earlier key's. Where the old key is lost, there is no
+statement, and that is what happens.
 
 ### Which node on the public graph
 
@@ -267,7 +329,11 @@ its key.
    (`published_pages`): one for a node under a release, found by the
    publisher's reference (`node_ref`), or, for one whose packages were all
    signed before format /3, by the public node, which its first /3 package
-   takes on. Every package received is kept; a later one is a later row.
+   takes on. Where neither finds one, the package that this one names as the
+   one before it does, among the same account's under the same release: its
+   publication, where this package's key is that package's or continues it
+   (above, "A new key"), which then takes this package's ref and key; else a
+   new publication that begins after it. Every package received is kept; a later one is a later row.
    The page is now public on the publisher's record (below, "Reading").
 3. Where it carries a released page, the page becomes a source of the kind
    `published_page`, whose text is the page with its record and what the
@@ -315,9 +381,14 @@ its key.
   and any reason given. A subclaim that is a node this graph holds carries
   its `node_id`, and an argument its `premises`, from the public ids the
   released part cites (#1157); `cited` gives each such node's wording and
-  status here, and the claim page links them. The source the Steward reads
-  lists them too ("Cites, on this graph: claim <id>"). With it: the record,
-  the history of versions, and the check.
+  status here, and the claim page links them. A subclaim the publisher's
+  graph held alone carries its `ref`, and an argument its `premise_refs`
+  (#1334); `cited_refs` gives for each the page its publisher published of
+  that node under a key of the same record, with the public node where that
+  page names one, or null where none is published, and the page links them.
+  The source the Steward reads lists both ("Cites, on this graph: claim
+  <id>", "Cites, in its publisher's graph: node ref <ref>"). With it: the
+  record, the history of versions, and the check.
 - `GET /published-pages/:id/package`: the package exactly as signed.
 - `GET /published-layers`, `GET /published-layers/:account_id` and
   `GET /published-layers/:account_id/nodes`: each publisher's layer, below.
@@ -336,9 +407,18 @@ calls a publisher's layer its **published graph**
   where a page names one, else the publisher's ref for it. Where the
   publisher released one node under several releases, the newest package
   received is the layer's.
-- **Its edges** are the subclaims a page releases with the public id of the
-  node they cite (#1157). A subclaim held only in the publisher's graph has
-  no id that crosses, so it is not an edge yet.
+- **Its edges** are the subclaims a page releases: to the public node where
+  the part cites a public id (#1157), and where it cites the publisher's ref,
+  to the layer's node of that ref, whose own page is published (#1334). A
+  node the publisher proposed and the public graph admitted is the public
+  node once a page of it names that node, and the edges that cite its ref
+  follow. A subclaim whose node has no page published here is counted on the
+  node that cites it (`unpublished_subclaims`).
+- **Its records.** A ref is read within one record: the keys that continue
+  one another (above, "A new key"). A key that does not continue the one
+  before starts another record, and a node read under both is two nodes of
+  the layer, the older record's keyed with its first key before the ref.
+  `records` lists them, the newest first.
 - **Against the public graph.** Each node has `here`, the layer's judgment
   in a word (a claim's status, a question's standing, `estimate`, or `held`
   where no page is shown), and `on_public`, the public graph's (the same
@@ -484,21 +564,18 @@ MCP). The members-only build does not show the button.
   graph looks among published pages for one whose wording matches a node
   the public graph came to hold some other way.
 
-- **A layer's own nodes joined to each other.** A subclaim of a node held
-  only in the publisher's graph has no id that crosses, so a layer's edges
-  run only to public nodes; the claim map is not yet read at a layer, nor a
-  public claim's decomposition through one (#1334, phases 2 and 3).
+- **A layer read as a map.** The claim map is not yet read at a layer, nor
+  a public claim's decomposition through one (#1334, phase 3).
 - **What else passes between the two graphs** is in
   [outward-acts.md](outward-acts.md): what the public says back about a
   published page, requests taken up in public, public mandates and funding
   from inside, keeping the public version current, and a publisher's
   record.
-- **A subclaim held only inside, that the public graph has since admitted.**
-  A subclaim or a premise that is a public node is named by its public id
-  (below, "Reading"). A node held only inside gets its public id after the
-  page that cites it was fingerprinted, so the page names it by its wording
-  where it was released and not by its id. Naming it would take a statement
-  the publisher signs when it builds the package, outside the fingerprint.
+- **A subclaim the public graph has since admitted, with no page of its
+  own.** A part cites such a node by the publisher's ref, fixed when the page
+  was recorded. The ref is joined to the public node only through a page of
+  that node that names it; where the publisher publishes none, the subclaim
+  stays a node of its graph whose page is not published.
 - **A proposal that the public graph places on the denial of a node.** The
   Matcher may find that a proposed node is the negation of one it holds.
   The page then appears on that node, with its own wording as its first

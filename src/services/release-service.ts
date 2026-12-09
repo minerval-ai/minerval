@@ -39,6 +39,7 @@ import { oneLabelOnly } from "./judgment-version-service.js";
 import {
   FINGERPRINT_FORMAT,
   VERDICT_DESCRIPTOR,
+  citedRefs,
   newSalt,
   pageRoot,
   partCommitment,
@@ -57,6 +58,7 @@ import {
   type PartKind,
 } from "./page-parts.js";
 import { getPromptSet } from "./prompt-set.js";
+import { nodeRef, nodeRefs } from "./outside-ref.js";
 import type { GateKind } from "./gate-kinds.js";
 import { gateOf, modesFor, type ItemScope } from "./gate-settings-service.js";
 import {
@@ -577,6 +579,8 @@ interface RecordedPart {
   refId: string | null;
   /** The nodes the part cites that the public graph holds, by their public ids (#1157). */
   publicRefs: string[];
+  /** The nodes it cites that the public graph does not hold, by this deployment's refs for them outside (outside-ref.ts, #1334). */
+  ownRefs: string[];
   original: string;
   /** The sources the part rests on, for working out whose release it takes. */
   sources: string[];
@@ -749,8 +753,9 @@ async function readPage(
     refId: string | null = null,
     sources = versionSources,
     stance?: string | null,
-    publicRefs: string[] = []
-  ) => parts.push({ kind, descriptor: descriptorOf(kind, stance), refId, publicRefs, original, sources });
+    publicRefs: string[] = [],
+    ownRefs: string[] = []
+  ) => parts.push({ kind, descriptor: descriptorOf(kind, stance), refId, publicRefs, ownRefs, original, sources });
 
   if (node.label === label) whole("wording", node.text);
   for (const p of paragraphsOf(version.summary as string | null)) whole("summary", p);
@@ -801,16 +806,18 @@ async function readPage(
       [a.id]
     );
     // The premises the public graph holds, by the ids it knows them by: a mirrored node keeps its public id
-    // (outbound-service.ts, publicNodeOf). A premise at a private label is not named (#1157).
+    // (outbound-service.ts, publicNodeOf) (#1157). Any other premise by this deployment's ref for it outside,
+    // which names nothing and lets a page of it, if one crosses, be joined to this one (#1334).
     const publicRefs = [...new Set(premises.filter((p) => p.mirrored).map((p) => p.child))];
+    const ownRefs = await nodeRefs([...new Set(premises.filter((p) => !p.mirrored).map((p) => p.child))]);
     const sources = [...new Set([...passages.map((p) => p.source_id), ...(await sourcesUnder(premises.map((p) => p.child), memo))])];
     const evaluation = a.evaluation !== null ? `Evaluation: ${ratingWords(a.verdict!, a.decisive === true)}\n\n${a.evaluation}` : null;
     if (a.label === label) {
       const head = `Argument (${a.stance})${a.name ? `: ${a.name}` : ""}`;
-      whole("argument", [head, a.content, ...(evaluation ? [evaluation] : [])].join("\n\n"), null, sources, a.stance, publicRefs);
+      whole("argument", [head, a.content, ...(evaluation ? [evaluation] : [])].join("\n\n"), null, sources, a.stance, publicRefs, ownRefs);
     } else if (evaluation) {
       // The argument is another label's row. Only this label's evaluation of it is part of this page.
-      whole("argument", `Evaluation of an argument recorded at another label\n\n${evaluation}`, a.id, sources, a.stance, publicRefs);
+      whole("argument", `Evaluation of an argument recorded at another label\n\n${evaluation}`, a.id, sources, a.stance, publicRefs, ownRefs);
     }
   }
 
@@ -915,7 +922,15 @@ async function readPage(
       ...(e.accepted_by ? [`Accepted as a residual doubt by: ${e.accepted_by}. ${e.acceptance ?? ""}`.trim()] : []),
       ...(e.departure ? [`Departs from the framework: ${e.departure}`] : []),
     ];
-    whole("case_element", text.join("\n\n"), null, e.node_id ? await sourcesUnder([e.node_id], memo) : [], null, e.node_id && e.mirrored ? [e.node_id] : []);
+    whole(
+      "case_element",
+      text.join("\n\n"),
+      null,
+      e.node_id ? await sourcesUnder([e.node_id], memo) : [],
+      null,
+      e.node_id && e.mirrored ? [e.node_id] : [],
+      e.node_id && !e.mirrored ? [await nodeRef(e.node_id)] : []
+    );
   }
   // The nodes a case draws on are in its elements, above; the edges that carry propagation to it would say them twice.
   const drawnOnByElements = new Set(elements.map((e) => e.node_id).filter(Boolean));
@@ -923,8 +938,17 @@ async function readPage(
     if (e.relation_type === "draws_on" && drawnOnByElements.has(e.child)) continue;
     const own = e.child_label === label;
     const head = `${e.relation_type === "draws_on" ? "Entry" : `Subclaim (${e.relation_type.replace(/_/g, " ")})`}${own ? `: ${e.child_text}` : ""}`;
-    // A child the public graph holds is named by its public id, so a reader on the other side can open it there.
-    whole("subclaim", `${head}\n\n${e.reasoning}`, own ? null : e.child, await sourcesUnder([e.child], memo), null, e.mirrored ? [e.child] : []);
+    // A child the public graph holds is named by its public id, so a reader on the other side can open it there;
+    // any other by this deployment's ref for it outside, the ref a page of it carries if one crosses (#1334).
+    whole(
+      "subclaim",
+      `${head}\n\n${e.reasoning}`,
+      own ? null : e.child,
+      await sourcesUnder([e.child], memo),
+      null,
+      e.mirrored ? [e.child] : [],
+      e.mirrored ? [] : [await nodeRef(e.child)]
+    );
   }
 
   // What is always shown when the page is shown.
@@ -1101,7 +1125,7 @@ async function openPage(
     needs: page.needs,
     sourceIds: page.recorded.restsOn,
     parts: page.recorded.parts.map((p, i) => ({
-      kind: p.kind, descriptor: p.descriptor, refId: p.refId, publicRefs: p.publicRefs, original: p.original, needs: page.partNeeds[i]!,
+      kind: p.kind, descriptor: p.descriptor, refId: p.refId, publicRefs: p.publicRefs, ownRefs: p.ownRefs, original: p.original, needs: page.partNeeds[i]!,
     })),
   });
 }
@@ -1118,8 +1142,11 @@ export interface RecordedVersion {
   /** The parties the item itself rests on. */
   needs: string[];
   sourceIds: string[];
-  /** A part's `publicRefs` are the public ids it cites (#1157); an item that is not a node's page cites none. */
-  parts: Array<{ kind: string; descriptor: string; refId: string | null; publicRefs?: string[]; original: string; needs: string[] }>;
+  /**
+   * A part's `publicRefs` are the public ids it cites (#1157), its `ownRefs` this deployment's refs outside for the
+   * nodes it cites that the public graph does not hold (#1334); an item that is not a node's page cites none.
+   */
+  parts: Array<{ kind: string; descriptor: string; refId: string | null; publicRefs?: string[]; ownRefs?: string[]; original: string; needs: string[] }>;
 }
 
 /**
@@ -1150,9 +1177,9 @@ export async function recordVersion(release: ReleaseRow, destination: string, v:
     let position = 1;
     for (const part of v.parts) {
       await tx.query(
-        `INSERT INTO release_parts (page_id, position, kind, descriptor, ref_id, public_refs, original, salt, rests_on, sensitivity_label)
-         VALUES ($1, $2, $3, $4, $5, $6::uuid[], $7, $8, $9::uuid[], $10)`,
-        [row!.id, position++, part.kind, part.descriptor, part.refId, part.publicRefs ?? [], part.original, newSalt(), part.needs, release.page_label]
+        `INSERT INTO release_parts (page_id, position, kind, descriptor, ref_id, public_refs, own_refs, original, salt, rests_on, sensitivity_label)
+         VALUES ($1, $2, $3, $4, $5, $6::uuid[], $7::text[], $8, $9, $10::uuid[], $11)`,
+        [row!.id, position++, part.kind, part.descriptor, part.refId, part.publicRefs ?? [], part.ownRefs ?? [], part.original, newSalt(), part.needs, release.page_label]
       );
     }
     await tx.query(
@@ -1358,6 +1385,7 @@ interface PartRow {
   descriptor: string;
   ref_id: string | null;
   public_refs: string[];
+  own_refs: string[];
   original: string;
   salt: string;
   rests_on: string[];
@@ -1384,7 +1412,7 @@ async function pageAtOwnLabel(pageId: string): Promise<PageRow> {
 
 const partsOf = (pageId: string) =>
   rawQuery<PartRow>(
-    `SELECT id, position, kind, descriptor, ref_id, public_refs, original, salt, rests_on, redacted, marks, commitment
+    `SELECT id, position, kind, descriptor, ref_id, public_refs, own_refs, original, salt, rests_on, redacted, marks, commitment
        FROM release_parts WHERE page_id = $1 ORDER BY position`,
     [pageId]
   );
@@ -1743,7 +1771,7 @@ export async function finishRedaction(input: {
       part.original,
       removals.filter((r) => r.part_id === part.id).map((r) => ({ start: r.start_offset, end: r.end_offset, category: r.category }))
     );
-    const commitment = partCommitment(part.salt, text, marks, part.public_refs, format);
+    const commitment = partCommitment(part.salt, text, marks, citedRefs(part), format);
     finished.push({ ...part, text, marksNow: marks, commitmentNow: commitment });
     leaves.push({ position: part.position, descriptor: part.descriptor, commitment });
   }

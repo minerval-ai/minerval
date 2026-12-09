@@ -3512,6 +3512,25 @@ export const publishSigningKey = pgTable(
   (table) => [check("ck_publish_signing_key_one", sql`${table.id} = 'this'`)]
 );
 
+// ---------------------------------------------------------------------------
+// outside_ref_salt: the secret a node's ref outside is made from
+// (services/outside-ref.ts, docs/published-pages.md, "The node's ref"). One
+// row, made the first time a page is recorded for a release or a node is
+// named outside, before any signing key need exist, and never replaced: a
+// new salt would give every node a new ref and cut every page outside from
+// the pages before it. It is not the signing key and outlives it. The
+// owner's alone, as publish_signing_key is.
+// ---------------------------------------------------------------------------
+export const outsideRefSalt = pgTable(
+  "outside_ref_salt",
+  {
+    id: text("id").primaryKey().default("this"),
+    salt: text("salt").notNull(),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("ck_outside_ref_salt_one", sql`${table.id} = 'this'`)]
+);
+
 export type OrganizationMember = typeof organizationMembers.$inferSelect;
 export type OrganizationInvitation = typeof organizationInvitations.$inferSelect;
 export type AccountConversion = typeof accountConversions.$inferSelect;
@@ -10115,7 +10134,7 @@ export const releasePages = pgTable(
     root: text("root"),
     // The construction the root is made under (services/page-fingerprint.ts).
     // A page recorded before the construction was renamed keeps the old one.
-    fingerprintFormat: text("fingerprint_format").notNull().default("minerval-released-page/3"),
+    fingerprintFormat: text("fingerprint_format").notNull().default("minerval-released-page/4"),
     // The parties whose consent the verdict takes: every party whose
     // material the version read. Empty means the organization's own.
     restsOn: uuid("rests_on").array().notNull().default([]),
@@ -10179,6 +10198,13 @@ export const releaseParts = pgTable(
     // page is recorded, covered by the part's commitment, and the only ids
     // of this part that may cross: a node at a private label is never named.
     publicRefs: uuid("public_refs").array().notNull().default([]),
+    // The nodes the part cites that the public graph does not hold, by the
+    // publisher's ref for each (services/outside-ref.ts), the same ref the
+    // node's own page carries outside (#1334). Fixed when the page is
+    // recorded and covered by the part's commitment after `public_refs`:
+    // the ref says nothing of the node, and lets the public graph join the
+    // node's page to the pages that cite it.
+    ownRefs: text("own_refs").array().notNull().default([]),
     // The part as written. Never changed.
     original: text("original").notNull(),
     salt: text("salt").notNull(),
@@ -10300,7 +10326,7 @@ export const receivedPages = pgTable(
     root: text("root"),
     roots: jsonb("roots").notNull().default([]),
     // The construction its roots are made under, the same as on the page's side.
-    fingerprintFormat: text("fingerprint_format").notNull().default("minerval-released-page/3"),
+    fingerprintFormat: text("fingerprint_format").notNull().default("minerval-released-page/4"),
     headerCommitment: text("header_commitment"),
     header: text("header"),
     headerSalt: text("header_salt"),
@@ -10346,6 +10372,9 @@ export const receivedParts = pgTable(
     // The public ids the part cites (release_parts.public_refs), released
     // with its text. Null while the part is held.
     publicRefs: uuid("public_refs").array(),
+    // The publisher's refs it cites (release_parts.own_refs), released with
+    // its text. Null while the part is held.
+    ownRefs: text("own_refs").array(),
     releasedAt: timestamp("released_at", { withTimezone: true }),
     sensitivityLabel: sensitivityLabelColumn(),
   },
@@ -10683,6 +10712,11 @@ export const publishers = pgTable(
     // (docs/organizations.md, "Publishing"), so a page names the deployment as
     // well as the organization; null for a key registered by an account key.
     deploymentId: uuid("deployment_id"),
+    // The key this one continues, where the registration carried a statement
+    // signed by that key naming this one, and that key was registered to the
+    // same account (docs/published-pages.md, "A new key"). Null where the key
+    // starts a record of its own.
+    continuesKeyId: text("continues_key_id"),
     registeredAt: timestamp("registered_at", { withTimezone: true }).notNull().defaultNow(),
     retiredAt: timestamp("retired_at", { withTimezone: true }),
     sensitivityLabel: sensitivityLabelColumn(),

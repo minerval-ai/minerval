@@ -5,25 +5,31 @@
 // lowercase hex SHA-256 of a UTF-8 string.
 //
 //   commitment of a part = H("part\n" + salt + "\n" + marks + "\n" + refs + "\n" + text)
-//                          refs is the JSON array of the public ids the part
-//                          cites, "[]" where none; there is no refs line
-//                          under the constructions before /3
+//                          refs is the JSON array of the nodes the part
+//                          cites, "[]" where none: the public ids, then under
+//                          /4 the publisher's refs (64 hex digits) for nodes
+//                          the public graph does not hold; there is no refs
+//                          line under the constructions before /3
 //   leaf of a part       = H("leaf\n" + position + "\n" + descriptor + "\n" + commitment)
 //   inner node           = H("node\n" + left + "\n" + right), splitting n
 //                          leaves at the largest power of two smaller than n
 //   root                 = H("root\n" + FORMAT + "\n" + count + "\n" + top)
 //
 // FORMAT is the construction the page's record names (`fingerprint_format`):
-// "minerval-released-page/3"; "minerval-released-page/2" for a page recorded
-// before parts carried refs; or "minerval-shown-page/1" for a page recorded
+// "minerval-released-page/4"; "minerval-released-page/3" for a page recorded
+// while parts cited public ids alone; "minerval-released-page/2" for a page
+// recorded before parts carried refs; or "minerval-shown-page/1" for a page recorded
 // before the construction was renamed. The root is rebuilt under that one.
 //
 // A released part is checked against its own text; a held part is taken by
 // the hash recorded for it, so its place and kind are checked and its
 // content is not.
 
-const REFS_FORMAT = "minerval-released-page/3";
-const FORMATS: readonly string[] = [REFS_FORMAT, "minerval-released-page/2", "minerval-shown-page/1"];
+const CURRENT = "minerval-released-page/4";
+const PUBLIC_REFS_ONLY = "minerval-released-page/3";
+const FORMATS: readonly string[] = [CURRENT, PUBLIC_REFS_ONLY, "minerval-released-page/2", "minerval-shown-page/1"];
+const PUBLIC_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PUBLISHER_REF = /^[0-9a-f]{64}$/;
 
 export interface PartToCheck {
   part: number;
@@ -32,7 +38,7 @@ export interface PartToCheck {
   text?: string;
   removals_marked?: Array<{ at: number; category: string }>;
   salt?: string;
-  /** The public ids the part cites, under "minerval-released-page/3". */
+  /** The nodes the part cites, under "minerval-released-page/4" and "/3". */
   refs?: string[];
 }
 
@@ -76,7 +82,8 @@ export async function checkReleasedPage(page: PageToCheck): Promise<ReleasedPage
   if (!FORMATS.includes(format)) {
     return { ok: false, released, held, problems: [`The fingerprint is recorded under "${format}", a construction this check does not know.`] };
   }
-  const refsLine = (refs: readonly string[]) => (format === REFS_FORMAT ? `${JSON.stringify([...refs])}\n` : "");
+  const hasRefs = format === CURRENT || format === PUBLIC_REFS_ONLY;
+  const refsLine = (refs: readonly string[]) => (hasRefs ? `${JSON.stringify([...refs])}\n` : "");
   if ((await sha256(`part\n${header.salt}\n[]\n${refsLine([])}${header.text}`)) !== header.hash) {
     problems.push("What is always shown with the page (the verdict, coverage and the rest) does not match its hash.");
   }
@@ -93,8 +100,10 @@ export async function checkReleasedPage(page: PageToCheck): Promise<ReleasedPage
         }
       }
       const refs = p.refs ?? [];
-      if (format !== REFS_FORMAT && refs.length > 0) {
+      if (!hasRefs && refs.length > 0) {
         problems.push(`Part ${p.part} cites nodes, which a page fingerprinted under "${format}" cannot.`);
+      } else if (refs.some((r) => !(PUBLIC_ID.test(r) || (format === CURRENT && PUBLISHER_REF.test(r))))) {
+        problems.push(`Part ${p.part} cites something that is neither a node's public id nor, under "${CURRENT}", its publisher's ref for one.`);
       } else {
         const commitment = await sha256(`part\n${p.salt ?? ""}\n${JSON.stringify(marks.map((m) => [m.at, m.category]))}\n${refsLine(refs)}${p.text}`);
         if (commitment !== p.hash) problems.push(`Part ${p.part} does not match its hash: its text, its marks, the nodes it cites or its salt is not what was recorded.`);

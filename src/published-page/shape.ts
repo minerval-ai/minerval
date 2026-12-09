@@ -16,7 +16,7 @@
  * It imports nothing but types, so the web app carries a copy
  * (web/lib/published-page/, written by the sync script).
  */
-import type { PackageMark, PackagePart, PublishedPagePackage } from "./verify.js";
+import { isPublicRef, isPublisherRef, type PackageMark, type PackagePart, type PublishedPagePackage } from "./verify.js";
 
 /** A part that is held, in the words that stand in its place. */
 export interface HeldBlock {
@@ -49,6 +49,12 @@ export interface ShapedArgument {
   evaluation: string | null;
   /** Its premises the public graph holds, by their ids there (#1157). Empty for a page recorded before parts carried them. */
   premises: string[];
+  /**
+   * Its premises the public graph did not hold when the page was recorded, by
+   * the publisher's ref for each (#1334): the ref the premise's own page
+   * carries, where one is published. Empty before format /4.
+   */
+  premise_refs: string[];
 }
 
 export interface ShapedReading {
@@ -76,6 +82,12 @@ export interface ShapedSubclaim {
    * carried it.
    */
   node_id: string | null;
+  /**
+   * The publisher's ref for the subclaim, where the public graph did not
+   * hold it when the page was recorded (#1334): its own page, where one is
+   * published, carries the same ref. Null otherwise, and before format /4.
+   */
+  ref: string | null;
 }
 
 export interface ShapedSource {
@@ -189,7 +201,8 @@ function paragraphs(text: string): string[] {
 function shapeArgument(part: PackagePart): ShapedArgument {
   const stanceOf = part.descriptor.split(":")[1] ?? null;
   const base: ShapedArgument = {
-    part: part.part, stance: stanceOf, name: null, content: null, rating: null, decisive: false, evaluation: null, premises: isReleased(part) ? [...(part.refs ?? [])] : [],
+    part: part.part, stance: stanceOf, name: null, content: null, rating: null, decisive: false, evaluation: null, premises: isReleased(part) ? (part.refs ?? []).filter(isPublicRef) : [],
+    premise_refs: isReleased(part) ? (part.refs ?? []).filter(isPublisherRef) : [],
   };
   if (!isReleased(part)) return { ...base, held: heldOf(part) };
   const paras = paragraphs(part.text);
@@ -232,7 +245,15 @@ function shapeReading(part: PackagePart): ShapedReading {
 }
 
 function shapeSubclaim(part: PackagePart): ShapedSubclaim {
-  const base: ShapedSubclaim = { part: part.part, relation: null, wording: null, reasoning: null, node_id: isReleased(part) ? (part.refs?.[0] ?? null) : null };
+  const cites = isReleased(part) ? (part.refs?.[0] ?? null) : null;
+  const base: ShapedSubclaim = {
+    part: part.part,
+    relation: null,
+    wording: null,
+    reasoning: null,
+    node_id: cites && isPublicRef(cites) ? cites : null,
+    ref: cites && isPublisherRef(cites) ? cites : null,
+  };
   if (!isReleased(part)) return { ...base, held: heldOf(part) };
   const paras = paragraphs(part.text);
   const head = /^Subclaim \(([^)]*)\)(?:: ([\s\S]*))?$/.exec(paras[0] ?? "");
@@ -303,8 +324,12 @@ export function publishedPageAsText(pkg: PublishedPagePackage): string {
   for (const part of page.parts) {
     if (isReleased(part)) {
       lines.push(part.text, "");
-      // The nodes it cites that this graph holds, by their ids here, so a reader can open each (#1157).
-      if (part.refs && part.refs.length > 0) lines.push(`Cites, on this graph: ${part.refs.map((id) => `claim ${id}`).join(", ")}`, "");
+      // The nodes it cites that this graph holds, by their ids here, so a reader can open each (#1157); the others by
+      // the publisher's ref for each, which the node's own page carries where one is published (#1334).
+      const onGraph = (part.refs ?? []).filter(isPublicRef);
+      const own = (part.refs ?? []).filter(isPublisherRef);
+      if (onGraph.length > 0) lines.push(`Cites, on this graph: ${onGraph.map((id) => `claim ${id}`).join(", ")}`, "");
+      if (own.length > 0) lines.push(`Cites, in its publisher's graph: ${own.map((r) => `node ref ${r}`).join(", ")}`, "");
     } else {
       const h = heldOf(part);
       lines.push(`[${h.what}, held${h.by.length > 0 ? ` by ${h.by.join(" and ")}` : ""}${h.reasons.length > 0 ? `. Reason given: ${h.reasons.join("; ")}` : ""}]`, "");

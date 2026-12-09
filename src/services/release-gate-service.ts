@@ -45,10 +45,10 @@ import {
   type ReferRecommendation,
 } from "./gate-kinds.js";
 import { dueUnder, faceOfGate, gateOf, modesFor, type ModeFound } from "./gate-settings-service.js";
-import { FINGERPRINT_FORMAT, VERDICT_DESCRIPTOR, pageRoot, partCommitment, type LeafRecord } from "./page-fingerprint.js";
+import { VERDICT_DESCRIPTOR, citedRefs, hasRefsLine, pageRoot, partCommitment, type LeafRecord } from "./page-fingerprint.js";
 
 /** Whether a page is recorded under the construction whose parts carry the public ids they cite (#1157). */
-const isRefsFormat = (format: string) => format === FINGERPRINT_FORMAT;
+const isRefsFormat = hasRefsLine;
 import {
   END_REASONS,
   FIDELITY_ANSWERS,
@@ -232,11 +232,13 @@ interface GatePart {
   rests_on: string[];
   /** The public ids the part cites (#1157). */
   public_refs: string[];
+  /** The publisher's refs it cites, for nodes the public graph does not hold (#1334). */
+  own_refs: string[];
 }
 
 const gatePartsOf = (pageId: string) =>
   rawQuery<GatePart>(
-    `SELECT id, position, kind, descriptor, original, redacted, marks, salt, rests_on, public_refs FROM release_parts WHERE page_id = $1 ORDER BY position`,
+    `SELECT id, position, kind, descriptor, original, redacted, marks, salt, rests_on, public_refs, own_refs FROM release_parts WHERE page_id = $1 ORDER BY position`,
     [pageId]
   );
 
@@ -338,9 +340,9 @@ async function settleLocked(pageId: string): Promise<{ released: boolean; newlyR
     if (released.has(part.id)) continue;
     if (!free(part.id) || !part.rests_on.every((party) => standingOf(acts, part.id, party) === "consented")) continue;
     const now = await rawQuery(
-      `UPDATE received_parts SET text = $2, marks = $3::jsonb, salt = $4, public_refs = $5::uuid[], released_at = now()
+      `UPDATE received_parts SET text = $2, marks = $3::jsonb, salt = $4, public_refs = $5::uuid[], own_refs = $6::text[], released_at = now()
         WHERE id = $1 AND released_at IS NULL RETURNING id`,
-      [part.id, part.redacted ?? part.original, JSON.stringify(part.marks ?? []), part.salt, part.public_refs]
+      [part.id, part.redacted ?? part.original, JSON.stringify(part.marks ?? []), part.salt, part.public_refs, part.own_refs]
     );
     changed += now.length;
   }
@@ -470,12 +472,14 @@ interface ReceivedPartRow {
   salt: string | null;
   /** The public ids the part cites, once released (#1157). */
   public_refs: string[] | null;
+  /** The publisher's refs it cites, once released (#1334). */
+  own_refs: string[] | null;
   released_at: Date | null;
 }
 
 const receivedPartsOf = (pageId: string) =>
   rawQuery<ReceivedPartRow>(
-    `SELECT id, position, kind, descriptor, commitment, needs, text, marks, salt, public_refs, released_at FROM received_parts WHERE page_id = $1 ORDER BY position`,
+    `SELECT id, position, kind, descriptor, commitment, needs, text, marks, salt, public_refs, own_refs, released_at FROM received_parts WHERE page_id = $1 ORDER BY position`,
     [pageId]
   );
 
@@ -1354,7 +1358,7 @@ async function recordPartAgain(input: {
   const { page, part, full } = input;
   const now = applyRemovals(part.original, input.removals);
   const format = full.fingerprint_format;
-  const commitment = partCommitment(part.salt, now.text, now.marks, part.public_refs, format);
+  const commitment = partCommitment(part.salt, now.text, now.marks, citedRefs(part), format);
   const others = await rawQuery<{ id: string; position: number; descriptor: string; commitment: string; category_list: string[] }>(
     `SELECT p.id, p.position, p.descriptor, p.commitment,
             ARRAY(SELECT r.category FROM release_removals r WHERE r.part_id = p.id AND r.taken_back_at IS NULL) AS category_list
@@ -2010,7 +2014,7 @@ export async function receivedPage(pageId: string): Promise<(Record<string, unkn
     root: page.root!,
     format: page.fingerprint_format,
     verdict: { position: 0, descriptor: "verdict", commitment: page.header_commitment!, text: page.header, salt: page.header_salt, marks: [] },
-    parts: parts.map((p) => ({ position: p.position, descriptor: p.descriptor, commitment: p.commitment, text: p.text, marks: p.marks, salt: p.salt, refs: p.public_refs })),
+    parts: parts.map((p) => ({ position: p.position, descriptor: p.descriptor, commitment: p.commitment, text: p.text, marks: p.marks, salt: p.salt, refs: citedRefs(p) })),
   });
   return {
     ...described,
@@ -2021,7 +2025,7 @@ export async function receivedPage(pageId: string): Promise<(Record<string, unkn
       p.released_at !== null
         ? {
             part: p.position, kind: p.kind, descriptor: p.descriptor, text: p.text, removals_marked: p.marks ?? [], salt: p.salt,
-            ...(p.public_refs && p.public_refs.length > 0 ? { refs: p.public_refs } : {}),
+            ...(citedRefs(p).length > 0 ? { refs: citedRefs(p) } : {}),
             hash: p.commitment,
           }
         : {
@@ -2227,8 +2231,9 @@ export async function outsideRecord(releaseId: string, nodeId: string): Promise<
         page.released_at && p.released_at !== null
           ? {
               part: p.position, kind: p.kind, descriptor: p.descriptor, hash: p.commitment, text: p.text, marks: p.marks ?? [], salt: p.salt,
-              // The nodes it cites that the public graph holds, by their public ids, under the construction that covers them (#1157).
-              ...(isRefsFormat(page.fingerprint_format) ? { refs: p.public_refs ?? [] } : {}),
+              // The nodes it cites, under the construction that covers them: those the public graph holds by their public
+              // ids (#1157), then the others by the publisher's refs (#1334).
+              ...(isRefsFormat(page.fingerprint_format) ? { refs: citedRefs(p) } : {}),
             }
           : { part: p.position, kind: p.kind, descriptor: p.descriptor, hash: p.commitment, held: heldOf(p) }
       ),
