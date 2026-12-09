@@ -200,7 +200,6 @@ export function ModelView({ detail, fixture = false }: { detail: ClaimDetail; fi
           </>
         ) : (
           <>
-            {m.spec?.statement && m.spec.statement.trim() !== claim.text.trim() && <p className="lede">{m.spec.statement}</p>}
             <p className={listStyles.empty}>Its Steward has not yet described the model.</p>
           </>
         )}

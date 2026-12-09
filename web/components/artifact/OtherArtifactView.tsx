@@ -66,7 +66,6 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
           </>
         ) : (
           <>
-            {words && <p className="lede">{words}</p>}
             <p className={listStyles.empty}>Its Steward has not yet written it.</p>
           </>
         )}
