@@ -83,7 +83,20 @@ import {
 import { originalPayer } from "../../services/commission-service.js";
 import { executeSessionTool, getSessionToolDefinitions, takeArrivals } from "../tools/session-tools.js";
 import { getQuestionStewardSystemPromptBlocks } from "../prompts/question-steward.js";
-import { getArtifactStewardSystemPromptBlocks, getCaseStewardSystemPromptBlocks } from "../prompts/artifact-steward.js";
+import {
+  getArtifactStewardSystemPromptBlocks,
+  getCaseStewardSystemPromptBlocks,
+  getModelStewardSystemPromptBlocks,
+  getOtherArtifactStewardSystemPromptBlocks,
+} from "../prompts/artifact-steward.js";
+import {
+  executeDocumentArtifactTool,
+  getModelToolDefinitions,
+  getOtherArtifactToolDefinitions,
+  MODEL_ASSESSMENT_TOOL,
+  OTHER_ASSESSMENT_TOOL,
+} from "../tools/document-artifact-tools.js";
+import { executeArtifactProposalTool, getArtifactProposalToolDefinition } from "../tools/artifact-proposal-tools.js";
 import { CASE_ASSESSMENT_TOOL, executeCaseTool, getCaseToolDefinitions } from "../tools/case-tools.js";
 import { artifactSubtypeOf } from "../../services/safety-case-service.js";
 import { executeListTool, getListToolDefinitions, LIST_ASSESSMENT_TOOL } from "../tools/list-tools.js";
@@ -93,7 +106,7 @@ import {
   getQuestionToolDefinitions,
   getRequestToolDefinitions,
 } from "../tools/kind-tools.js";
-import type { ArtifactSubtype, NodeKind } from "../../schemas/kinds.js";
+import { ARTIFACT_NOUNS, type ArtifactSubtype, type NodeKind } from "../../schemas/kinds.js";
 import { loadChangesSinceJudgedNote } from "./steward-changes-note.js";
 import {
   classifyPass,
@@ -156,8 +169,16 @@ const ARTIFACT_WITHHELD_TOOLS = new Set([
 
 /** What a node is called to its Steward. */
 function nounOf(kind: NodeKind, subtype: ArtifactSubtype | null): string {
-  return kind !== "artifact" ? kind : subtype === "safety_case" ? "safety case" : "list";
+  return kind !== "artifact" ? kind : ARTIFACT_NOUNS[subtype ?? "list"];
 }
+
+/** The tool that records an artifact's judgment, by its kind. */
+const ARTIFACT_ASSESSMENT_TOOL: Record<ArtifactSubtype, string> = {
+  list: LIST_ASSESSMENT_TOOL,
+  safety_case: CASE_ASSESSMENT_TOOL,
+  model: MODEL_ASSESSMENT_TOOL,
+  other: OTHER_ASSESSMENT_TOOL,
+};
 
 function withheldFor(kind: NodeKind): Set<string> {
   if (kind === "artifact") return ARTIFACT_WITHHELD_TOOLS;
@@ -358,7 +379,9 @@ export function defaultTask(
 ): PassTask {
   const isCase = kind === "artifact" && subtype === "safety_case";
   const noun = nounOf(kind, subtype);
-  const tool = isCase ? CASE_ASSESSMENT_TOOL : ASSESSMENT_TOOL[kind];
+  const tool = kind === "artifact" ? ARTIFACT_ASSESSMENT_TOOL[subtype ?? "list"] : ASSESSMENT_TOOL[kind];
+  const isModel = kind === "artifact" && subtype === "model";
+  const isOther = kind === "artifact" && subtype === "other";
   const record =
     kind === "quantity"
       ? `the estimate
@@ -371,6 +394,13 @@ of each named argument`
           ? `the assessment
 (${CASE_ASSESSMENT_TOOL}, with its fidelity, its verdict and what the verdict
 rests on, and both texts)`
+          : isModel
+          ? `the assessment
+(${MODEL_ASSESSMENT_TOOL}, with its fidelity, its coherence, how it does in
+each regime, how it stands among its rivals, and both texts)`
+          : isOther
+          ? `the assessment
+(${OTHER_ASSESSMENT_TOOL}, with its fidelity and both texts)`
           : kind === "artifact"
           ? `the assessment
 (${LIST_ASSESSMENT_TOOL}, with its fidelity, both texts, the entries' order and
@@ -395,6 +425,28 @@ parts, write them out first (restate_case_spec), naming the conclusion. Start
 from the conclusion: form your own view of what
 would have to be true, and what would have to have been looked for, before you
 rely on the structure already there or on what the developer published.`
+      : isModel
+      ? `You own this model: its specification, its description, its relations to
+other models and its judgment. Your role describes what that involves. How
+you go about this pass is your judgment.
+
+${passNote}
+
+Read the model with get_claim: its specification, its description where you
+have written one, the nodes it presents with their current verdicts, its
+relations, and whether anything it draws on moved since it was judged.`
+      : isOther
+      ? `You own this artifact: its specification, its document and its judgment.
+Your role describes what that involves. How you go about this pass is your
+judgment.
+
+${passNote}
+
+Read the artifact with get_claim: its specification, its document where you
+have written one, the nodes it presents with their current verdicts, and
+whether anything it draws on moved since it was judged. Start from the
+specification: form your own view of what it calls for before you rely on
+what is already there, or on any material a proposer sent you.`
       : kind === "artifact"
       ? `You own this list: its specification, its entries and its assessment. Your
 role describes what that involves. How you go about this pass is your judgment.
@@ -810,9 +862,11 @@ async function runClaimStewardImpl(input: {
   const kind = (claimRow?.kind ?? "claim") as NodeKind;
   const kindRole =
     kind === "question" ? "question_steward" : kind === "artifact" ? "artifact_steward" : "claim_steward";
-  // Which artifact (§II.6): a list and a safety case have one role, and each its own tools and prompt.
+  // Which artifact (§II.6): a list, a safety case, a model and an artifact of
+  // another kind have one role, and each its own tools and prompt.
   const subtype = kind === "artifact" ? await artifactSubtypeOf(input.claimId) : null;
   const isCase = subtype === "safety_case";
+  const documentSubtype = subtype === "model" || subtype === "other" ? subtype : null;
   const elicitTools = await getElicitToolDefinitions(config);
   // Pangram (AI-writing detection, original-source search), priced per
   // word against the run's budget inside the bundle.
@@ -898,9 +952,15 @@ async function runClaimStewardImpl(input: {
       ? getQuestionToolDefinitions()
       : isCase
         ? getCaseToolDefinitions()
-        : kind === "artifact"
-          ? getListToolDefinitions()
-          : getQuantityToolDefinitions()),
+        : subtype === "model"
+          ? getModelToolDefinitions()
+          : subtype === "other"
+            ? getOtherArtifactToolDefinitions()
+            : kind === "artifact"
+              ? getListToolDefinitions()
+              : getQuantityToolDefinitions()),
+    // Every Steward may propose an artifact its work shows the graph needs (#1324).
+    getArtifactProposalToolDefinition(),
     ...getRequestToolDefinitions(kindRole),
     getMatcherToolDefinition(),
     ...elicitTools,
@@ -1002,7 +1062,7 @@ a cent.`
 
 Today's date: ${today}
 Trigger: ${input.trigger}
-${kind === "claim" ? "Claim" : kind === "quantity" ? "Quantity" : isCase ? "Safety case" : kind === "artifact" ? "List" : "Question"} ID: ${input.claimId}
+${kind === "artifact" ? noun.charAt(0).toUpperCase() + noun.slice(1) : kind === "claim" ? "Claim" : kind === "quantity" ? "Quantity" : "Question"} ID: ${input.claimId}
 ${input.context.trim() ? `Context: ${input.context}\n\n` : ""}${inbox.brief ? `${inbox.brief}\n\n` : ""}${turnBudgetLine(iterationBudget, { canSpend: true })}
 
 ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookoutNote ? `\n\n${lookoutNote}` : ""}${elicitNote}${pangramNote}${sandboxNote}${connectionTools.note ? `\n\n${connectionTools.note}` : ""}${fileSetTools.note ? `\n\n${fileSetTools.note}` : ""}${skillsNote}`;
@@ -1014,8 +1074,12 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
       ? getQuestionStewardSystemPromptBlocks()
       : isCase
         ? getCaseStewardSystemPromptBlocks()
-        : kind === "artifact"
-          ? getArtifactStewardSystemPromptBlocks()
+        : subtype === "model"
+          ? getModelStewardSystemPromptBlocks()
+          : subtype === "other"
+            ? getOtherArtifactStewardSystemPromptBlocks()
+            : kind === "artifact"
+              ? getArtifactStewardSystemPromptBlocks()
           : getClaimStewardSystemPromptBlocks();
 
   // A run that ends its turn with nothing recorded (GLM 5.3 Flash has
@@ -1210,6 +1274,15 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
         context: input.context,
       });
       if (caseOutput !== null) return caseOutput;
+    } else if (documentSubtype) {
+      const documentOutput = await executeDocumentArtifactTool(name, toolInput, {
+        claimId: input.claimId,
+        subtype: documentSubtype,
+        model,
+        trigger: input.trigger,
+        context: input.context,
+      });
+      if (documentOutput !== null) return documentOutput;
     } else if (kind === "artifact") {
       const listOutput = await executeListTool(name, toolInput, {
         claimId: input.claimId,
@@ -1219,6 +1292,8 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
       });
       if (listOutput !== null) return listOutput;
     }
+    const proposalOutput = await executeArtifactProposalTool(name, toolInput, { role: kindRole, claimId: input.claimId });
+    if (proposalOutput !== null) return proposalOutput;
     const kindOutput = await executeKindTool(name, toolInput, {
       role: kindRole,
       claimId: input.claimId,

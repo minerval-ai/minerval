@@ -849,6 +849,31 @@ export async function proposeClaimIntake(
   return r.contribution;
 }
 
+/**
+ * Propose an artifact (constitution §II.6): here, a model or an artifact of
+ * another kind, sending the text of one of the user's saved pages with
+ * it as material for its Steward (#1324). Reviewed before anything is minted,
+ * like any proposal.
+ */
+export async function proposeArtifactIntake(
+  externalId: string,
+  input: { subtype: "model" | "other"; specification: string; pageId: string; label?: string; assess?: boolean },
+  as: ActAs = "switch"
+): Promise<{ id: string; review_status: string }> {
+  const r = await accountFetch<{ contribution: { id: string; review_status: string } }>("/claims/propose-artifact", {
+    method: "POST",
+    actingUser: externalId, ...(await actingAs(as)),
+    body: {
+      subtype: input.subtype,
+      specification: input.specification,
+      page_id: input.pageId,
+      ...(input.label ? { label: input.label } : {}),
+      ...(input.assess === false ? { assess: false } : {}),
+    },
+  });
+  return r.contribution;
+}
+
 // --- OAuth consent (remote MCP connectors) -----------------------------------
 
 export interface OAuthRequestView {

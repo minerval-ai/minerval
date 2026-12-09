@@ -1,21 +1,30 @@
 /**
- * Minting an artifact (constitution §II.6): the node, its specification, and,
- * for a safety case that names its conclusion, its top claim.
+ * Minting an artifact (constitution §II.6): the node, its specification,
+ * and for a safety case that names its conclusion its top claim. That is the
+ * preliminary form a node has before its first assessment. Nothing else is
+ * written: a model's description, and an artifact of no kind's
+ * document, are made by its Steward in its pass. Material a proposer gave
+ * goes to the Steward as a message (sendProposalMaterial), a source it
+ * reads.
  *
- * Nothing calls this but materialization (intake-service.ts), once the
- * Contribution Reviewer has admitted a propose_artifact proposal and the
- * Matcher has found that the graph does not already hold the artifact. An
- * artifact enters the graph the way every node from outside does: reviewed
- * as a contribution, matched by the Matcher, then made (Part VII). The
- * parts of its subtype's suggested structure that the proposer did not give
- * are written by its Steward on its first pass.
+ * Two paths call this, each after the Matcher has found that the graph does
+ * not already hold the artifact. Materialization (intake-service.ts), once
+ * the Contribution Reviewer has admitted a propose_artifact proposal from
+ * outside; and an agent of the graph, a Steward or the Curator, proposing one
+ * itself (artifact-proposal-tools.ts), as it mints a claim after asking the
+ * Matcher (Part VII, "Working Together"). The parts of its subtype's
+ * suggested structure that the proposer did not give are written by its
+ * Steward on its first pass.
  */
 import { withTransaction } from "../db/client.js";
 import { claims } from "../db/schema.js";
 import { currentLabel } from "../llm/usage-context.js";
-import { proposedArtifactSchema, type ProposedArtifact } from "../schemas/kinds.js";
+import { ARTIFACT_NOUNS, proposedArtifactSchema, type ProposedArtifact } from "../schemas/kinds.js";
 import { writeListSpec } from "./artifact-service.js";
 import { conclusionOf, writeCaseSpec } from "./safety-case-service.js";
+import { writeOtherSpec } from "./artifact-document-service.js";
+import { postMessage, type MessageSender } from "./inbox-service.js";
+import { writeModelSpec } from "./model-service.js";
 import { KindError } from "./node-kind.js";
 
 export interface MintArtifactInput {
@@ -64,7 +73,7 @@ export async function mintArtifact(input: MintArtifactInput): Promise<{ id: stri
     const id = created!.id;
     if (p.subtype === "list") {
       await writeListSpec(tx, id, statement, p.parts ?? null, input.createdBy);
-    } else {
+    } else if (p.subtype === "safety_case") {
       const parts = p.parts ?? {};
       await writeCaseSpec(
         tx,
@@ -81,7 +90,44 @@ export async function mintArtifact(input: MintArtifactInput): Promise<{ id: stri
         },
         input.createdBy
       );
+    } else if (p.subtype === "model") {
+      await writeModelSpec(tx, id, statement, p.parts ?? null, input.createdBy);
+    } else {
+      await writeOtherSpec(tx, id, statement, p.parts?.not_covered ?? null, input.createdBy);
     }
     return { id };
+  });
+}
+
+/**
+ * Give the Steward of a newly minted or matched artifact the material its
+ * proposer gave: their own account, or the text of a page they saved. It is
+ * a message in the node's inbox, read on the artifact's next pass like any
+ * other (§IV.6), and it opens no pass of its own. It is a source the
+ * Steward weighs (§II.7, §IV.1), never the artifact's content.
+ */
+export async function sendProposalMaterial(input: {
+  artifactId: string;
+  proposed: ProposedArtifact;
+  specification: string;
+  trigger: string;
+  sender: MessageSender;
+  /** Whether the artifact was made by this proposal, or matched one the graph held. */
+  minted: boolean;
+}): Promise<void> {
+  const p = input.proposed;
+  if ((p.subtype !== "model" && p.subtype !== "other") || !p.material) return;
+  const noun = ARTIFACT_NOUNS[p.subtype];
+  await postMessage({
+    nodeId: input.artifactId,
+    trigger: input.trigger,
+    sender: input.sender,
+    body:
+      (input.minted
+        ? `The proposal that made this ${noun} came with material from its proposer`
+        : `A proposal that matched this ${noun} came with material from its proposer`) +
+      (p.material.page_id ? `, the text of a page they saved` : "") +
+      `. It is a source, not a draft.\n` +
+      `Specification proposed: "${input.specification}"\n\n---\n\n${p.material.body}`,
   });
 }

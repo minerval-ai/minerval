@@ -196,6 +196,9 @@ const id = {
   standing: randomUUID(),
   listJudgment: randomUUID(),
   safetyCase: randomUUID(),
+  model: randomUUID(),
+  rivalModel: randomUUID(),
+  modelRival: randomUUID(),
   caseTop: randomUUID(),
   caseStep: randomUUID(),
   evaluation: randomUUID(),
@@ -330,6 +333,32 @@ async function seedPublicGraph(): Promise<void> {
     block: "concretion",
     statement: "Regrowth is the replacement of lost muscle.",
     position: 1,
+    created_by: "artifact_steward",
+  });
+
+  // A model (#488): its specification, its description and a rival.
+  await claim("model", "Model: cardiomyocyte dedifferentiation drives zebrafish heart regeneration", 10, { kind: "artifact" });
+  await claim("rivalModel", "Model: progenitor cells drive zebrafish heart regeneration", 11, { kind: "artifact" });
+  for (const [key, phenomenon] of [["model", "Heart regrowth after resection"], ["rivalModel", "Heart regrowth after resection"]] as const) {
+    await ins(pub, "artifact_specs", {
+      claim_id: id[key],
+      subtype: "model",
+      statement: "How the zebrafish ventricle regrows after resection.",
+      phenomenon,
+      orientation: "descriptive",
+      created_by: "user",
+    });
+  }
+  await ins(pub, "artifact_documents", {
+    claim_id: id.model,
+    body: `Spared muscle cells dedifferentiate and divide. [claim:${id.child}]`,
+  });
+  await ins(pub, "model_relations", {
+    id: id.modelRival,
+    model_id: id.model,
+    other_model_id: id.rivalModel,
+    relation: "rival",
+    note: "They name different sources of new muscle.",
     created_by: "artifact_steward",
   });
 
@@ -633,7 +662,7 @@ describe("applying: a mirror from nothing", () => {
       feed_id: last.feed_id,
       key_id: keyIdOf(publicKeyString(signing.publicKey)),
       public_web_base_url: "https://public.example",
-      searchable_claims: 10,
+      searchable_claims: 12,
       last_refusal: null,
     });
     expect(Date.parse(status.applied_at!)).toBeGreaterThanOrEqual(Date.parse(last.cut_at));

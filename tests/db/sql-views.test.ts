@@ -46,6 +46,11 @@ const REVIEWED_COLUMNS: Record<string, string[]> = {
   contributions: ["contribution_id", "node_id", "type", "review_status", "submitted_at"],
   requests: ["request_id", "ask", "why", "state", "keeper_kind", "keeper_node_id", "budget_owls", "created_at", "closed_at"],
   changes: ["kind", "node_id", "at", "summary"],
+  artifacts: ["node_id", "subtype", "statement", "purpose", "inclusion", "exclusion", "ordering", "entry_kinds", "system", "deployment", "conclusion_id", "standard", "standard_of", "framework", "not_covered", "phenomenon", "orientation", "held_by", "updated_at"],
+  artifact_assessments: ["id", "node_id", "fidelity", "is_current", "assessed_at", "trigger", "summary", "reasoning_head", "gaps", "entry_order", "left_out", "verdict", "verdict_basis", "would_change", "coherence", "coherence_basis", "regimes", "comparison", "headline", "confidence"],
+  case_elements: ["id", "case_id", "element_type", "parent_id", "node_id", "argument_id", "block", "statement", "standing", "standing_reason", "accepted_by", "acceptance", "departure", "raised_in_published", "position"],
+  model_relations: ["id", "model_id", "other_model_id", "relation", "note", "created_at"],
+  artifact_documents: ["node_id", "body", "revision", "updated_at"],
 };
 
 async function refusal(p: Promise<unknown>): Promise<SqlRefusal> {

@@ -53,8 +53,7 @@ function Spec({ list, title }: { list: ListDetail; title: string }) {
   // made before it had words of its own takes its title as them).
   const words = spec.statement && spec.statement.trim() !== title.trim() ? spec.statement : null;
   return (
-    <section id="criteria" className={styles.spec} aria-label="What the list is">
-      <dl>
+    <dl id="criteria" className={styles.railSpec} aria-label="What the list is">
         {words && (
           <>
             <dt>Specification</dt>
@@ -71,7 +70,7 @@ function Spec({ list, title }: { list: ListDetail; title: string }) {
         ) : (
           <>
             <dt>Criteria</dt>
-            <dd className={styles.unwritten}>Not yet written out from the specification.</dd>
+            <dd className={styles.unwritten}>not yet written out</dd>
           </>
         )}
         {spec.exclusion && (
@@ -92,8 +91,7 @@ function Spec({ list, title }: { list: ListDetail; title: string }) {
             <dd>{spec.entry_kinds.map((k) => `${KIND_WORD[k] ?? k}s`).join(" and ")}</dd>
           </>
         )}
-      </dl>
-    </section>
+    </dl>
   );
 }
 
@@ -185,55 +183,52 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
         title={claim.text}
       />
 
-      <Spec list={list} title={claim.text} />
+      <Entries list={list} />
 
-      <div className="claim-assess">
-        <span className="verdict-pair">
-          <FidelityBadge fidelity={list.fidelity} size="lg" />
-        </span>
-        {a && (
-          <span className="assess-when">
-            last judged {fmtDate(a.assessed_at)}
-            {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
-          </span>
+      <section id="assessment">
+        <h2>Assessment</h2>
+        {list.stale && (
+          <p className={styles.stale} role="status">
+            <span className="sc">Stale</span>{" "}
+            {list.changed_entries === 1
+              ? "One entry has changed since this list was judged."
+              : `${list.changed_entries} entries have changed since this list was judged.`}{" "}
+            The judgment below was made against the graph as it was; the entries show their verdicts as they are now.
+          </p>
         )}
-      </div>
-
-      {list.stale && (
-        <p className={styles.stale} role="status">
-          <span className="sc">Stale</span>{" "}
-          {list.changed_entries === 1
-            ? "One entry has changed since this list was judged."
-            : `${list.changed_entries} entries have changed since this list was judged.`}{" "}
-          The judgment below was made against the graph as it was; the entries show their verdicts as they are now.
-        </p>
-      )}
-
-      {a?.summary ? (
-        <section>
-          <h2>Assessment</h2>
+        {a ? (
+          <div className="claim-assess">
+            <span className="verdict-pair">
+              <FidelityBadge fidelity={list.fidelity} size="lg" />
+            </span>
+            <span className="assess-when">
+              last judged {fmtDate(a.assessed_at)}
+              {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
+            </span>
+          </div>
+        ) : (
+          <p className={styles.empty}>Not yet judged.</p>
+        )}
+        {a?.summary && (
           <div className="assessment-body">
             <AssessmentText content={a.summary} texts={texts} />
           </div>
-          {a.gaps && (
-            <p className={styles.gaps}>
-              <span className="sc">Known to be missing</span> {a.gaps}
-            </p>
-          )}
-          {a.reasoning_trace && a.reasoning_trace !== a.summary && (
-            <details className="reasoning-detail">
-              <summary>Full reasoning</summary>
-              <div className="reasoning">
-                <AssessmentText content={a.reasoning_trace} texts={texts} />
-              </div>
-            </details>
-          )}
-        </section>
-      ) : (
-        <p className={styles.empty}>Not yet judged.</p>
-      )}
+        )}
+        {a?.gaps && (
+          <p className={styles.gaps}>
+            <span className="sc">Known to be missing</span> {a.gaps}
+          </p>
+        )}
+        {a?.reasoning_trace && a.reasoning_trace !== a.summary && (
+          <details className="reasoning-detail">
+            <summary>Full reasoning</summary>
+            <div className="reasoning">
+              <AssessmentText content={a.reasoning_trace} texts={texts} />
+            </div>
+          </details>
+        )}
+      </section>
 
-      <Entries list={list} />
       <LeftOut list={list} />
 
       <div className="page-exits">
@@ -272,7 +267,6 @@ export function ListRail({ detail }: { detail: ClaimDetail }) {
         {list.stale && <span className={styles.railStale}> · stale</span>}
       </p>
       <ul className={styles.railList}>
-        <li><a href="#criteria">criteria</a></li>
         {items.filter(([, , n]) => n > 0).map(([id, label, n]) => (
           <li key={id}>
             <a href={`#${id}`}>
@@ -282,6 +276,7 @@ export function ListRail({ detail }: { detail: ClaimDetail }) {
         ))}
       </ul>
       <SeveralCounted n={severalAmong(list.entries)} of="entries" />
+      <Spec list={list} title={detail.claim.text} />
     </aside>
   );
 }

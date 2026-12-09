@@ -10,6 +10,8 @@ import { RelatedRail } from "./RelatedRail";
 import { QuestionView, QuestionRail } from "@/components/question/QuestionView";
 import { ListView, ListRail } from "@/components/list/ListView";
 import { CaseView, CaseRail } from "@/components/case/CaseView";
+import { ModelView, ModelRail } from "@/components/model/ModelView";
+import { OtherArtifactView, OtherArtifactRail } from "@/components/artifact/OtherArtifactView";
 import { RequestsRail } from "@/components/request/Requests";
 import { WaitingMessagesRail } from "./WaitingMessages";
 import type { PublishedPageSummary, PublishedPageView } from "@/lib/published";
@@ -92,8 +94,12 @@ export function ClaimMargins({
   const isList = detail.claim.kind === "artifact" && !!detail.list;
   // A safety case is the other artifact (#1211): an argument for one
   // conclusion to a stated standard, with a verdict of its own that is never
-  // the conclusion's status. An artifact is one or the other.
+  // the conclusion's status.
   const isCase = detail.claim.kind === "artifact" && !isList && !!detail.safety_case;
+  // A model (#488) and an artifact of another kind (#1324) keep a
+  // document; a model's page adds its gears, its relations and its regimes.
+  const isModel = detail.claim.kind === "artifact" && !isList && !isCase && !!detail.model;
+  const isOther = detail.claim.kind === "artifact" && !isList && !isCase && !isModel && !!detail.artifact;
   const hasSubclaims = (detail.tree?.children?.length ?? 0) > 0;
   return (
     <div className={styles.bleed}>
@@ -105,6 +111,10 @@ export function ClaimMargins({
             <ListRail detail={detail} />
           ) : isCase ? (
             <CaseRail detail={detail} />
+          ) : isModel ? (
+            <ModelRail detail={detail} />
+          ) : isOther ? (
+            <OtherArtifactRail detail={detail} />
           ) : isQuestion ? (
             <QuestionRail detail={detail} />
           ) : hasSubclaims ? (
@@ -146,6 +156,10 @@ export function ClaimMargins({
             <ListView detail={detail} fixture={source === "fixture"} />
           ) : isCase ? (
             <CaseView detail={detail} fixture={source === "fixture"} />
+          ) : isModel ? (
+            <ModelView detail={detail} fixture={source === "fixture"} />
+          ) : isOther ? (
+            <OtherArtifactView detail={detail} fixture={source === "fixture"} />
           ) : isQuestion ? (
             <>
               {/* A question's page reads its answer from the question's own
