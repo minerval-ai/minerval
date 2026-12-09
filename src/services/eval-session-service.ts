@@ -140,7 +140,7 @@ export async function commissionEvalSession(input: {
   if (provider !== "anthropic") {
     return {
       ok: false,
-      message: `A session runs on a Claude model through the gateway, which relays Anthropic models only; "${model}" is served by ${provider}.`,
+      message: `A session is a Claude Code session, so it runs on a Claude model; "${model}" is served by ${provider}. The copy of Minerval it runs can use the deployment's other providers.`,
     };
   }
   const commitRef = (input.commitRef ?? "").trim() || "HEAD";

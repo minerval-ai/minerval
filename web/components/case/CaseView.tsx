@@ -90,10 +90,9 @@ function Spec({ c, title }: { c: SafetyCaseDetail; title: string }) {
   // The specification's words, unless they are the title above (a case made
   // before it had words of its own takes its title as them).
   const words = spec.statement && spec.statement.trim() !== title.trim() ? spec.statement : null;
-  const notYet = <span className={styles.specOf}>Not yet written out from the specification.</span>;
+  const notYet = <span className={styles.specOf}>not yet written out</span>;
   return (
-    <section id="specification" className={styles.spec} aria-label="What the case is about">
-      <dl>
+    <dl id="specification" className={listStyles.railSpec} aria-label="What the case is about">
         {words && (
           <>
             <dt>Specification</dt>
@@ -121,8 +120,7 @@ function Spec({ c, title }: { c: SafetyCaseDetail; title: string }) {
         <dd>{spec.framework ? frameworkWords(spec.framework) : notYet}</dd>
         <dt>Does not cover</dt>
         <dd>{spec.not_covered ?? <span className={styles.specOf}>Nothing stated.</span>}</dd>
-      </dl>
-    </section>
+    </dl>
   );
 }
 
@@ -596,7 +594,8 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
         title={claim.text}
       />
 
-      <Spec c={c} title={claim.text} />
+      <Structure c={c} />
+
       <Judgments c={c} />
 
       {c.stale && (
@@ -636,7 +635,6 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
         !a && <p className={listStyles.empty}>Not yet judged.</p>
       )}
 
-      <Structure c={c} />
       <CountsAgainst c={c} byId={byId} />
       <ResidualDoubts c={c} byId={byId} />
       <Form c={c} byId={byId} />
@@ -669,9 +667,8 @@ export function CaseRail({ detail }: { detail: ClaimDetail }) {
   const f = isFidelity(c.fidelity) ? LIST_FIDELITY[c.fidelity] : null;
   const defeaters = c.elements.filter((e) => e.type === "defeater").length;
   const items: [string, string, number | null][] = [
-    ["specification", "specification", null],
-    ["judgments", "conclusion and verdict", null],
     ["structure", c.elements.length === 1 ? "element" : "elements", c.elements.length],
+    ["judgments", "conclusion and verdict", null],
     ["counts-against", "against the case", c.counts_against.length],
     ["residual-doubts", c.residual_doubts.length === 1 ? "residual doubt" : "residual doubts", c.residual_doubts.length],
     ["form", c.form.failures.length === 1 ? "failure of form" : "failures of form", c.form.failures.length],
@@ -704,6 +701,7 @@ export function CaseRail({ detail }: { detail: ClaimDetail }) {
         )}
       </ul>
       <SeveralCounted n={c.elements.filter((e) => (e.node?.judgments_in_force ?? 0) > 1).length} of="elements" />
+      <Spec c={c} title={detail.claim.text} />
     </aside>
   );
 }

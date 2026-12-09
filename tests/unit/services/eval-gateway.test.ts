@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import {
+  openAiDialectRoute,
   proxyToken,
   RequestDeltas,
   startGateway,
@@ -35,6 +37,11 @@ function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_
       }
       return { body: { id: "msg_1", content: [{ type: "text", text: "ok" }] }, usage: null, servedModel: "claude-opus-5-5" };
     },
+    relayOpenAiDialect: async (input) => ({
+      body: { id: "resp_1", object: input.path === "responses" ? "response" : "chat.completion", provider: input.provider, model: input.body.model },
+      usage: { inputTokens: 1, outputTokens: 1 },
+      servedModel: String(input.body.model),
+    }),
     checkout: async () => new Response("tarball"),
     result: async () => {},
     egress: { mode: "open", hosts: () => [], probed: () => {}, note: () => {} },
@@ -168,6 +175,66 @@ describe("the gateway", () => {
     expect(calls).toEqual(['get_claim:{"claim_id":"c1"}']);
   });
 
+  it("relays the copy's OpenAI, OpenRouter and endpoint calls, each on the API its adapter speaks", async () => {
+    const seen: Array<{ provider: unknown; path: string; model: unknown }> = [];
+    const base = await up(
+      session({
+        relayOpenAiDialect: async (input) => {
+          seen.push({ provider: input.provider, path: input.path, model: input.body.model });
+          return { body: { id: "x", model: input.body.model, choices: [], output: [] }, usage: null, servedModel: null };
+        },
+      })
+    );
+    const openai = new OpenAI({ apiKey: "evs_tok", baseURL: `${base}/openai/v1`, maxRetries: 0 });
+    await openai.responses.create({ model: "gpt-6-luna", input: "hi" });
+    const openrouter = new OpenAI({ apiKey: "evs_tok", baseURL: `${base}/openrouter/v1`, maxRetries: 0 });
+    await openrouter.chat.completions.create({ model: "qwen/qwen3-235b-a22b", messages: [{ role: "user", content: "hi" }] });
+    const local = new OpenAI({ apiKey: "evs_tok", baseURL: `${base}/endpoints/local/v1`, maxRetries: 0 });
+    await local.chat.completions.create({ model: "meta-llama/Llama-3.3-70B-Instruct", messages: [{ role: "user", content: "hi" }] });
+    expect(seen).toEqual([
+      { provider: { kind: "openai" }, path: "responses", model: "gpt-6-luna" },
+      { provider: { kind: "openrouter" }, path: "chat/completions", model: "qwen/qwen3-235b-a22b" },
+      { provider: { kind: "endpoint", name: "local" }, path: "chat/completions", model: "meta-llama/Llama-3.3-70B-Instruct" },
+    ]);
+  });
+
+  it("names the routes it relays, and says why embeddings are not among them", async () => {
+    expect(openAiDialectRoute("/openai/v1/chat/completions")).toBeNull();
+    expect(openAiDialectRoute("/endpoints/Bad Name/v1/chat/completions")).toBeNull();
+    const base = await up(session());
+    const openai = new OpenAI({ apiKey: "evs_tok", baseURL: `${base}/openai/v1`, maxRetries: 0 });
+    const err = await openai.embeddings.create({ model: "text-embedding-3-small", input: "x" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OpenAI.APIError);
+    expect((err as InstanceType<typeof OpenAI.APIError>).status).toBe(404);
+    expect((err as Error).message).toMatch(/no embeddings, since Minerval does not meter them/);
+    expect((err as Error).message).toMatch(/POST \/openai\/v1\/responses/);
+  });
+
+  it("passes on an OpenAI-dialect provider's error with its status, in OpenAI's shape", async () => {
+    const base = await up(
+      session({
+        relayOpenAiDialect: async () => {
+          throw new OpenAI.APIError(429, { message: "slow down", type: "rate_limit_exceeded" }, "slow down", new Headers());
+        },
+      })
+    );
+    const openrouter = new OpenAI({ apiKey: "evs_tok", baseURL: `${base}/openrouter/v1`, maxRetries: 0 });
+    const err = await openrouter.chat.completions.create({ model: "qwen/qwen3-235b-a22b", messages: [] }).catch((e: unknown) => e);
+    expect((err as InstanceType<typeof OpenAI.APIError>).status).toBe(429);
+    expect((err as Error).message).toMatch(/slow down/);
+  });
+
+  it("relays no OpenAI-dialect call once the budget is spent", async () => {
+    const base = await up(session({}, 1_000_000, 1_000_000));
+    const res = await fetch(`${base}/openai/v1/responses`, {
+      method: "POST",
+      headers: { authorization: "Bearer evs_tok" },
+      body: JSON.stringify({ model: "gpt-6-luna", input: "hi" }),
+    });
+    expect(res.status).toBe(400);
+    expect(await res.text()).toMatch(/budget is spent/);
+  });
+
   it("refuses a session once it is unregistered", async () => {
     const base = await up(session());
     gateway!.unregister("evs_tok");
@@ -221,6 +288,9 @@ describe("a session held to the list of hosts", () => {
     }
     expect((await fetch(`${base}/v1/messages`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
     expect((await fetch(`${base}/mcp`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
+    for (const path of ["/openai/v1/responses", "/openrouter/v1/chat/completions", "/endpoints/local/v1/chat/completions"]) {
+      expect((await fetch(`${base}${path}`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
+    }
     // Its spend is not private, and it can always hand back a result.
     expect((await fetch(`${base}/session/spend`, { headers: auth })).status).toBe(200);
 

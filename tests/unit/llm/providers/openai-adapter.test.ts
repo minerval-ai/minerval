@@ -601,3 +601,27 @@ describe("openai adapter — system blocks", () => {
     expect(sentBody()).not.toHaveProperty("output_config");
   });
 });
+
+describe("openaiAdapter.relayOpenAiDialect (the eval session gateway's path)", () => {
+  it("sends the copy's Responses request as written, but never stored, and meters it", async () => {
+    respondWith(response());
+    const out = await openaiAdapter.relayOpenAiDialect!({
+      path: "responses",
+      body: { model: "gpt-5-nano", input: "hi", store: true, prompt_cache_key: "minerval:matcher" },
+    });
+    expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/responses$/);
+    expect(sentBody()).toMatchObject({ model: "gpt-5-nano", input: "hi", store: false, prompt_cache_key: "minerval:matcher" });
+    expect(out.usage).toMatchObject({ inputTokens: expect.any(Number), outputTokens: expect.any(Number) });
+    expect(meterLlmUsage).toHaveBeenCalledWith(expect.objectContaining({ provider: "openai" }));
+  });
+
+  it("relays no other API and no streamed request", async () => {
+    await expect(openaiAdapter.relayOpenAiDialect!({ path: "chat/completions", body: { model: "gpt-5-nano" } })).rejects.toThrow(
+      /relayed on \/v1\/responses/
+    );
+    await expect(openaiAdapter.relayOpenAiDialect!({ path: "responses", body: { model: "gpt-5-nano", stream: true } })).rejects.toThrow(
+      /without stream/
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

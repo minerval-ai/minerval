@@ -28,7 +28,9 @@ Facts specific to Minerval that bear on making a document from it.
   under its stated criteria, which is not a verdict on its entries. A safety
   case is an artifact too, with a second judgment: whether the case
   establishes its conclusion to its stated standard, which is a statement
-  about the case and is not the conclusion's own status. Normative claims are assessed like any
+  about the case and is not the conclusion's own status. A model is an
+  artifact as well, judged regime by regime, and its components keep their
+  own statuses. Normative claims are assessed like any
   other (§II.1, §I.3). A list is a ready-made table for a document: its
   entries come in its Steward's order with why each qualifies and what was
   left out, and `{{nodes ...}}` of its entries shows their verdicts live.

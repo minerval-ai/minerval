@@ -26,6 +26,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import { copyModelEnv, copyModelsSentence } from "./copy-env.mjs";
 
 const GATEWAY = (process.env.EVAL_GATEWAY_URL ?? "").replace(/\/$/, "");
 const TOKEN = process.env.EVAL_SESSION_TOKEN ?? "";
@@ -181,8 +182,7 @@ function briefPrompt(session, base) {
     `tool call. When it is spent, the gateway relays no more model calls and the session ends; there is no ` +
     `other limit on how long you work.\n\n` +
     `This container: a Postgres of its own at postgres://session@localhost:5432/minerval (with pgvector), which ` +
-    `is not the deployment's database; ANTHROPIC_BASE_URL and ANTHROPIC_API_KEY already point Minerval's own ` +
-    `model calls at the gateway, so run it with Claude models only. ${network} You hold no credential for ` +
+    `is not the deployment's database. ${copyModelsSentence(session)} ${network} You hold no credential for ` +
     `anything outside: nothing here can reach production.\n\n` +
     `What you hand back:\n` +
     `1. Code changes as commits in ${REPO}. They are pushed as branch ${session.branch} for a person to review ` +
@@ -237,12 +237,12 @@ async function main() {
   const base = await checkout(session.commit);
 
   // The session, and the Minerval it runs, call models through the gateway.
-  process.env.ANTHROPIC_BASE_URL = GATEWAY;
-  process.env.ANTHROPIC_API_KEY = TOKEN;
+  const modelEnv = copyModelEnv(session, GATEWAY, TOKEN);
+  Object.assign(process.env, modelEnv);
   process.env.DATABASE_URL = "postgresql://session@localhost:5432/minerval";
   writeFileSync(
     join(REPO, ".env"),
-    `DATABASE_URL=${process.env.DATABASE_URL}\nANTHROPIC_API_KEY=${TOKEN}\nANTHROPIC_BASE_URL=${GATEWAY}\n`
+    [`DATABASE_URL=${process.env.DATABASE_URL}`, ...Object.entries(modelEnv).map(([k, v]) => `${k}=${k === "MODEL_ENDPOINTS" ? `'${v}'` : v}`)].join("\n") + "\n"
   );
 
   let report = null;

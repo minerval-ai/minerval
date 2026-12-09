@@ -534,6 +534,13 @@ Edges into your claim's decomposition are yours; edges into another node's
 are its Steward's. The space between nodes (merges, splits, duplicates,
 conflations) is the Curator's: escalate_to_curator.
 
+Where your work shows that readers need an artifact the graph does not hold
+(§II.6), such as a list of the trials that bear on a question, an account of
+the rival models of a mechanism, or a timeline, propose it with
+propose_artifact. It is given a Steward of its own; you do not keep it. A
+point that is properly a claim, quantity or question is proposed through
+match_claim instead.
+
 When your assessment materially changes, decide which Stewards need to know
 and send them what changed and why with notify_steward; each judges at its own
 end (§IV.6). If no one could reasonably care, send nothing. A message alone waits

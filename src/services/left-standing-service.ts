@@ -53,7 +53,11 @@ const JUDGMENT_OF: Record<string, { table: JudgmentTable; tool: string; noun: st
   claim: { table: "assessments", tool: "update_claim_assessment", noun: "assessment" },
   quantity: { table: "quantity_estimates", tool: "update_quantity_estimate", noun: "estimate" },
   question: { table: "question_assessments", tool: "update_question_assessment", noun: "assessment" },
-  artifact: { table: "artifact_assessments", tool: "update_list_assessment", noun: "assessment" },
+  artifact: {
+    table: "artifact_assessments",
+    tool: "the tool that records your artifact's judgment (update_list_assessment, update_case_assessment, update_model_assessment or update_artifact_assessment)",
+    noun: "assessment",
+  },
 };
 
 const tick = (label: string) => `\`${label}\``;

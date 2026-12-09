@@ -3,13 +3,6 @@
    it); status colour only on the nodes it presents, whose assessments are
    the graph's and stay their own. */
 
-.spec {
-  font-family: var(--sans); font-size: 0.84rem; color: var(--ink-soft);
-  border-left: 2px solid var(--rule-strong); padding: 0.3rem 0 0.3rem 0.9rem; margin: 0.6rem 0 1.1rem;
-}
-.spec dl { display: grid; grid-template-columns: 8.2rem minmax(0, 1fr); gap: 0.35rem 0.8rem; margin: 0; }
-.spec dt { color: var(--muted); font-variant: small-caps; letter-spacing: 0.04em; }
-.spec dd { margin: 0; line-height: 1.5; color: var(--ink); }
 .specOf { color: var(--muted); }
 
 /* The two judgments, side by side and never merged: the graph's assessment
@@ -37,9 +30,7 @@
 .about { margin: 0.6rem 0 0; font-family: var(--sans); font-size: 0.74rem; line-height: 1.45; color: var(--muted); }
 
 @media (max-width: 640px) {
-  .spec dl { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
-  .spec dd { margin-bottom: 0.4rem; }
-  .pair { grid-template-columns: minmax(0, 1fr); }
+      .pair { grid-template-columns: minmax(0, 1fr); }
   .judgment, .judgment + .judgment { padding: 0.9rem 0; }
   .judgment + .judgment { border-left: none; border-top: 1px solid var(--rule); }
 }

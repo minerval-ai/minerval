@@ -27,8 +27,8 @@ export function getGrantContributionToolDefinition(): Tool {
       "node, an instance or an estimate from a source, an argument, an " +
       "answer to a question, a request, a structural proposal (two nodes " +
       "that are one, one node that is two, a better canonical wording), or " +
-      "a node the graph does not hold yet: a claim, question or quantity, or an artifact (a list or a safety " +
-      "case, proposed by its specification). It is reviewed like anyone's and shown as from " +
+      "a node the graph does not hold yet: a claim, question or quantity, or an artifact (a list, a safety " +
+      "case, a model or one of another kind, proposed by its specification). It is reviewed like anyone's and shown as from " +
       "\"a funded mandate\"; the review is paid from the escrow (cost_sheet " +
       "lists what one costs), and the node's Steward decides what an " +
       "accepted contribution changes. A proposed node enters through the " +
@@ -62,7 +62,8 @@ export function getGrantContributionToolDefinition(): Tool {
         artifact_subtype: {
           type: "string",
           enum: [...ARTIFACT_SUBTYPES],
-          description: "propose_artifact only, required: which kind of artifact, a list or a safety case.",
+          description:
+            "propose_artifact only, required: which kind of artifact, list, safety_case, model, or other (any other kind).",
         },
         artifact_parts: {
           type: "object",
@@ -71,7 +72,8 @@ export function getGrantContributionToolDefinition(): Tool {
             "propose_artifact only, optional: parts of the artifact's suggested structure, where you have them; its " +
             "Steward writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering and " +
             "entry_kinds optional. A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, " +
-            "standard and standard_of together.",
+            "standard and standard_of together. A model: phenomenon and orientation (descriptive or prescriptive) together, " +
+            "with held_by and not_covered optional. Other: not_covered.",
         },
         merge_target_claim_id: {
           type: "string",

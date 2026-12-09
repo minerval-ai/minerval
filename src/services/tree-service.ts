@@ -46,13 +46,14 @@ interface KindRowFields {
   standing: string | null;
   fidelity: string | null;
   case_verdict: string | null;
+  model_headline: string | null;
   artifact_subtype: string | null;
 }
 
 // An artifact's fidelity and a safety case's verdict (constitution §II.6), and
 // which artifact it is: its subtype is the same at every layer that holds its
 // specification, so any row of it answers.
-const ARTIFACT_SELECT_SQL = `aa.fidelity, aa.verdict AS case_verdict,
+const ARTIFACT_SELECT_SQL = `aa.fidelity, aa.verdict AS case_verdict, aa.headline AS model_headline,
             CASE WHEN c.kind = 'artifact' THEN (SELECT s.subtype FROM artifact_specs s WHERE s.claim_id = c.id LIMIT 1) END AS artifact_subtype`;
 const NODE_KIND_SELECT_SQL = `c.kind AS node_kind, qe.estimate, qd.unit, qa.standing, ${ARTIFACT_SELECT_SQL}`;
 
@@ -170,13 +171,14 @@ function mathFields(row: MathRowFields): Omit<TreeNodeMathFields, "argument_lean
   };
 }
 
-/** An artifact's kind fields: which artifact, its fidelity, and a safety case's verdict. */
-function artifactFields(row: Pick<KindRowFields, "fidelity" | "case_verdict" | "artifact_subtype">) {
+/** An artifact's kind fields: which artifact, its fidelity, a safety case's verdict and a model's headline. */
+function artifactFields(row: Pick<KindRowFields, "fidelity" | "case_verdict" | "model_headline" | "artifact_subtype">) {
   return {
     node_kind: "artifact" as const,
     artifact_subtype: row.artifact_subtype,
     fidelity: row.fidelity,
     ...(row.artifact_subtype === "safety_case" ? { case_verdict: row.case_verdict } : {}),
+    ...(row.artifact_subtype === "model" ? { model_headline: row.model_headline } : {}),
   };
 }
 
@@ -358,6 +360,8 @@ export interface DependentClaim {
   artifact_subtype?: string | null;
   fidelity?: string | null;
   case_verdict?: string | null;
+  /** A model: its headline, where one is honest. */
+  model_headline?: string | null;
   relation_type: string;
   // Why the dependent leans on this claim, per the edge (issue #199).
   reasoning: string;
@@ -406,11 +410,16 @@ export async function getClaimDependents(claimId: string): Promise<DependentClai
   );
   // An artifact's fields only on an artifact: agents pay for every field.
   // Where more than one judgment of a dependent is in force for the asker, the row says so.
-  const out = rows.map(({ fidelity, case_verdict, artifact_subtype, ...r }) =>
+  const out = rows.map(({ fidelity, case_verdict, model_headline, artifact_subtype, ...r }) =>
     dependentRow({
       ...r,
       ...(r.node_kind === "artifact"
-        ? artifactFields({ fidelity: fidelity ?? null, case_verdict: case_verdict ?? null, artifact_subtype: artifact_subtype ?? null })
+        ? artifactFields({
+            fidelity: fidelity ?? null,
+            case_verdict: case_verdict ?? null,
+            model_headline: model_headline ?? null,
+            artifact_subtype: artifact_subtype ?? null,
+          })
         : {}),
     })
   );

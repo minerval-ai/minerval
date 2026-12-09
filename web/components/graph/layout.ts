@@ -1,8 +1,13 @@
 import type {
-  AssessmentStatus, CheckKind, ClaimDetail, ClaimType, DependentClaim, NodeKind,
+  ArtifactSubtype, AssessmentStatus, CheckKind, ClaimDetail, ClaimType, DependentClaim, NodeKind,
   QuantityEstimate, QuantityUnit, QuestionStanding, RelationType, Stance, TreeNode, ValueShown,
 } from "@/lib/types";
 import { orderByMention } from "@/lib/claim-links";
+
+/** Which artifact a node's detail is, from the part it carries. */
+export function artifactSubtypeOfDetail(detail: Pick<ClaimDetail, "safety_case" | "list" | "model" | "artifact">): ArtifactSubtype | null {
+  return detail.safety_case ? "safety_case" : detail.list ? "list" : detail.model ? "model" : detail.artifact ? "other" : null;
+}
 import { isAssumesRelation } from "@/lib/ontology";
 import { liveBountyMicro } from "@/lib/prizes";
 
@@ -77,9 +82,11 @@ export interface ClaimBits {
   standing?: QuestionStanding | null;
   // An artifact (constitution §II.6): which one, its fidelity, and a safety
   // case's verdict. Neither is a status, so an artifact never shows one.
-  artifactSubtype?: "list" | "safety_case" | null;
+  artifactSubtype?: ArtifactSubtype | null;
   fidelity?: string | null;
   caseVerdict?: "established" | "not_established" | null;
+  // A model's headline (#488), where its Steward gave one.
+  modelHeadline?: string | null;
   text: string;
   claimType: ClaimType | null;
   status: AssessmentStatus | null;
@@ -216,6 +223,7 @@ export function computeLayout(detail: ClaimDetail, opts: LayoutOptions): Layout 
     artifactSubtype: n.artifact_subtype ?? null,
     fidelity: n.fidelity ?? null,
     caseVerdict: n.case_verdict ?? null,
+    modelHeadline: n.model_headline ?? null,
     estimate: n.estimate ?? null,
     unit: n.unit ?? null,
     standing: n.standing ?? null,
@@ -297,6 +305,7 @@ export function computeLayout(detail: ClaimDetail, opts: LayoutOptions): Layout 
           artifactSubtype: r.dep.artifact_subtype ?? null,
           fidelity: r.dep.fidelity ?? null,
           caseVerdict: r.dep.case_verdict ?? null,
+          modelHeadline: r.dep.model_headline ?? null,
           text: r.dep.text,
           claimType: r.dep.claim_type,
           status: r.dep.assessment_status,
@@ -557,9 +566,10 @@ export function computeLayout(detail: ClaimDetail, opts: LayoutOptions): Layout 
       estimate: detail.quantity?.estimate ?? null,
       unit: detail.quantity?.definition.unit ?? null,
       standing: detail.question?.standing ?? null,
-      artifactSubtype: detail.safety_case ? "safety_case" : detail.list ? "list" : null,
-      fidelity: detail.safety_case?.fidelity ?? detail.list?.fidelity ?? null,
+      artifactSubtype: artifactSubtypeOfDetail(detail),
+      fidelity: detail.safety_case?.fidelity ?? detail.list?.fidelity ?? detail.model?.fidelity ?? detail.artifact?.fidelity ?? null,
       caseVerdict: detail.safety_case?.verdict ?? null,
+      modelHeadline: detail.model?.headline ?? null,
       text: detail.claim.text,
       claimType: detail.claim.claim_type,
       // A quantity's or a question's status column is not its judgment.

@@ -42,7 +42,10 @@ import type { Duplex } from "node:stream";
 import { hostOnList } from "./egress-hosts.js";
 import { isPrivateIp } from "./url-guard.js";
 import Anthropic from "@anthropic-ai/sdk";
-import type { RelayResult } from "../llm/providers/types.js";
+import OpenAI from "openai";
+import type { OpenAiDialectRelayRequest, RelayResult } from "../llm/providers/types.js";
+import type { OpenAiDialectProvider } from "../llm/client.js";
+import { EndpointUnmeteredError } from "../llm/providers/endpoint.js";
 import { RelayUnavailableError } from "../llm/errors.js";
 import { ProviderNotAllowedError, ProviderNotClearedError } from "../provider-labels.js";
 import { ModelNotPricedError } from "../llm/pricing.js";
@@ -62,6 +65,12 @@ export interface GatewaySession {
     body: Record<string, unknown>;
     betas: string[];
     onEvent?: (event: { type: string; data: unknown }) => void;
+  }): Promise<RelayResult>;
+  /** An OpenAI-dialect call from the copy of Minerval the session runs (client.ts relayOpenAiDialect). */
+  relayOpenAiDialect(input: {
+    provider: OpenAiDialectProvider;
+    path: OpenAiDialectRelayRequest["path"];
+    body: Record<string, unknown>;
   }): Promise<RelayResult>;
   /** The tarball of the commit the session works on. */
   checkout(): Promise<Response>;
@@ -124,6 +133,12 @@ function failureOf(err: unknown): { status: number; body: Record<string, unknown
     const body = err.error && typeof err.error === "object" ? (err.error as Record<string, unknown>) : null;
     return { status, body, message: `The provider answered ${status}.`, known: true };
   }
+  if (err instanceof OpenAI.APIError) {
+    const status = typeof err.status === "number" ? err.status : 502;
+    const body = err.error && typeof err.error === "object" ? { error: err.error as Record<string, unknown> } : null;
+    return { status, body, message: `The provider answered ${status}.`, known: true };
+  }
+  if (err instanceof EndpointUnmeteredError) return { status: 502, body: null, message: err.message, known: true };
   if (
     err instanceof RelayUnavailableError ||
     err instanceof ProviderNotAllowedError ||
@@ -201,8 +216,26 @@ export function proxyToken(req: IncomingMessage): string | null {
   return (colon === -1 ? decoded : decoded.slice(colon + 1)) || null;
 }
 
+/**
+ * Where the copy of Minerval a session runs sends its other providers'
+ * calls, each on the API its adapter speaks: OpenAI's Responses API,
+ * OpenRouter's Chat Completions, and Chat Completions for each endpoint the
+ * deployment declares. The runner points the copy's adapters here
+ * (OPENAI_BASE_URL, OPENROUTER_BASE_URL, MODEL_ENDPOINTS).
+ */
+export function openAiDialectRoute(
+  pathname: string
+): { provider: OpenAiDialectProvider; path: OpenAiDialectRelayRequest["path"] } | null {
+  if (pathname === "/openai/v1/responses") return { provider: { kind: "openai" }, path: "responses" };
+  if (pathname === "/openrouter/v1/chat/completions") return { provider: { kind: "openrouter" }, path: "chat/completions" };
+  const endpoint = /^\/endpoints\/([a-z0-9][a-z0-9_-]*)\/v1\/chat\/completions$/.exec(pathname);
+  if (endpoint) return { provider: { kind: "endpoint", name: endpoint[1]! }, path: "chat/completions" };
+  return null;
+}
+
 /** The routes that serve a session something it must not have before it is shown to be confined. */
 const HELD_UNTIL_CONFINED = new Set(["/session", "/session/checkout", "/mcp", "/v1/messages", "/v1/messages/count_tokens"]);
+const heldUntilConfined = (pathname: string): boolean => HELD_UNTIL_CONFINED.has(pathname) || openAiDialectRoute(pathname) !== null;
 
 /** Why a tunnel is refused, or null where it may be opened, with the address to open it to. */
 export async function tunnelTarget(
@@ -311,7 +344,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       session.egress.probed({ confined: ok, reached });
       return sendJson(res, 200, { ok: true, confined: ok });
     }
-    if (session.egress.mode === "allowlist" && HELD_UNTIL_CONFINED.has(url.pathname) && confined.get(token!) !== true) {
+    if (session.egress.mode === "allowlist" && heldUntilConfined(url.pathname) && confined.get(token!) !== true) {
       return apiError(
         res,
         403,
@@ -383,6 +416,40 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
           res.end();
           return;
         }
+        if (failure.body) return sendJson(res, failure.status, failure.body);
+        return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
+      }
+    }
+
+    const dialect = req.method === "POST" ? openAiDialectRoute(url.pathname) : null;
+    if (!dialect && /^\/(openai|openrouter|endpoints)\//.test(url.pathname)) {
+      return apiError(
+        res,
+        404,
+        "not_found_error",
+        `The gateway relays ${url.pathname.endsWith("/embeddings") ? "no embeddings, since Minerval does not meter them and a " +
+          "session's budget could not bound them; the copy of Minerval falls back to keyword search without them. It relays " : ""}` +
+          "these calls only, each on the API Minerval's own adapter speaks: POST /openai/v1/responses, " +
+          "POST /openrouter/v1/chat/completions and POST /endpoints/<name>/v1/chat/completions."
+      );
+    }
+    if (dialect) {
+      let body: Record<string, unknown>;
+      try {
+        body = JSON.parse((await readBody(req)).toString("utf8")) as Record<string, unknown>;
+      } catch {
+        return apiError(res, 400, "invalid_request_error", "The request body is not JSON.");
+      }
+      const { spentMicroUsd, ceilingMicroUsd } = session.spend();
+      if (spentMicroUsd >= ceilingMicroUsd) {
+        return apiError(res, 400, "invalid_request_error", "This eval session's budget is spent, so the gateway relays no more model calls.");
+      }
+      try {
+        const result = await session.relayOpenAiDialect({ ...dialect, body });
+        return sendJson(res, 200, result.body);
+      } catch (err) {
+        const failure = failureOf(err);
+        if (!failure.known) log("[gateway] relay failed:", err instanceof Error ? err.message : err);
         if (failure.body) return sendJson(res, failure.status, failure.body);
         return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
       }

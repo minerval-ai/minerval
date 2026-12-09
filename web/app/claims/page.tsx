@@ -19,6 +19,7 @@ import { fetchMyLabels, type MyLabels } from "@/lib/admin-api";
 import { loadStanding } from "@/lib/standing";
 import { membersOnly } from "@/lib/members";
 import { FidelityBadge } from "@/components/list/ListView";
+import { AdequacyMark } from "@/components/model/ModelView";
 import { Lbl } from "@/components/work/ui";
 import { LayerClaims } from "@/components/published/LayerClaims";
 
@@ -64,11 +65,34 @@ const CASE_TAG = {
   href: DEFINED_IN.list,
 };
 
+// A model (#488) and an artifact of another kind (#1324) say which they are too.
+const MODEL_TAG = {
+  label: "Model",
+  gloss:
+    "A model: a gears-level account of how something works, held by a field, school or tradition. It is judged for whether its description is faithful to the model as held, and for how well it does in each regime it is used for (constitution §II.6).",
+  href: DEFINED_IN.artifact,
+};
+const OTHER_TAG = {
+  label: "Artifact",
+  gloss:
+    "An artifact of a kind the graph keeps no structure for: a document its Steward keeps, presenting nodes as the graph holds them, judged for how far it can be relied on (constitution §II.6).",
+  href: DEFINED_IN.artifact,
+};
+const ARTIFACT_TAG: Record<string, typeof CASE_TAG> = { safety_case: CASE_TAG, model: MODEL_TAG, other: OTHER_TAG };
+const FIDELITY_OF: Record<string, "list" | "case" | "model" | "artifact"> = { safety_case: "case", list: "list", model: "model", other: "artifact" };
+
 // What stands where a claim's status would: a question's standing, a
 // quantity's estimate, or a claim's verdict.
 function Verdict({ c, href }: { c: SearchResultItem; href: string }) {
   if (c.kind === "question") return <StandingBadge standing={c.standing ?? null} linkTo={href} />;
-  if (c.kind === "artifact") return <FidelityBadge fidelity={c.fidelity ?? null} of={c.artifact_subtype === "safety_case" ? "case" : "list"} />;
+  if (c.kind === "artifact") {
+    return (
+      <>
+        {c.artifact_subtype === "model" && c.model_headline && <AdequacyMark value={c.model_headline} />}{" "}
+        <FidelityBadge fidelity={c.fidelity ?? null} of={FIDELITY_OF[c.artifact_subtype ?? ""] ?? "list"} />
+      </>
+    );
+  }
   if (c.kind === "quantity") {
     return c.estimate && c.unit ? (
       <span className="qty-chip" title="This is a quantity; its estimate stands where a status would.">
@@ -283,7 +307,7 @@ export default async function ClaimsIndex({
           {claims.map((c) => {
             const typeMeta = claimTypeMeta(c.claim_type);
             const kindTag =
-              c.kind && c.kind !== "claim" ? (c.kind === "artifact" && c.artifact_subtype === "safety_case" ? CASE_TAG : KIND_TAG[c.kind]) : null;
+              c.kind && c.kind !== "claim" ? (c.kind === "artifact" ? (ARTIFACT_TAG[c.artifact_subtype ?? ""] ?? KIND_TAG.artifact) : KIND_TAG[c.kind]) : null;
             const claimHref = `/claims/${c.id}`;
             return (
               // A div with a stretched link, not a Link: the footer's ontology

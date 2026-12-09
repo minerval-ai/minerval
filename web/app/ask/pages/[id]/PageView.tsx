@@ -92,6 +92,101 @@ function Missing({ id }: { id: string }) {
 }
 
 
+/**
+ * An artifact proposed from a saved page (constitution §II.6, #1324): a model,
+ * or an artifact of another kind. The proposer says what it is for and
+ * what it covers; the page's text goes with it as material the artifact's own
+ * Steward reads as a source. Everything the artifact says is the Steward's.
+ * Reviewed like any proposal before anything is made.
+ */
+function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () => void }) {
+  const [subtype, setSubtype] = useState<"model" | "other">("other");
+  const [specification, setSpecification] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/assistant/pages/${pageId}/propose-artifact`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ subtype, specification }),
+      });
+      const data = await res.json();
+      if (!res.ok) setError(data.error ?? "The proposal was not sent.");
+      else setSent(data.contribution?.id ?? "");
+    } catch {
+      setError("The proposal was not sent.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sent !== null) {
+    return (
+      <div className="kept-propose" role="status">
+        <p>
+          Proposed. The Contribution Reviewer reads the proposal and this page with it; once it is accepted, the graph
+          either finds an artifact it already holds with the same specification or makes a new one. Its Steward receives
+          this page as material and writes the artifact when it assesses it.{" "}
+          {sent && <Link href={`/contributions/${sent}`}>Follow the proposal</Link>}
+        </p>
+        <button className="linklike" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="kept-propose">
+      <p className="order-caption">
+        Propose an artifact from this page: knowledge not best held as one claim, quantity or question. The page goes to
+        the artifact&rsquo;s Steward as material, read as a source; the Steward writes everything the artifact says when it
+        assesses it, and until then the artifact is the specification you write here. The page itself stays yours and
+        private.
+      </p>
+      <fieldset className="kept-propose-kind">
+        <legend>What it is</legend>
+        <label>
+          <input type="radio" name="subtype" checked={subtype === "model"} onChange={() => setSubtype("model")} /> A model:
+          an account of how something works, with its mechanisms, assumptions and predictions, as a field or school holds it
+        </label>
+        <label>
+          <input type="radio" name="subtype" checked={subtype === "other"} onChange={() => setSubtype("other")} /> Another
+          artifact: a timeline, a reading of a debate, a primer, a comparison
+        </label>
+      </fieldset>
+      <label className="kept-propose-spec">
+        <span>{subtype === "model" ? "Which model, of what" : "What it is for and what it covers"}</span>
+        <textarea
+          value={specification}
+          onChange={(e) => setSpecification(e.target.value)}
+          rows={3}
+          maxLength={2000}
+          placeholder={
+            subtype === "model"
+              ? "The New Keynesian account of inflation dynamics, as held in central-bank research"
+              : "A timeline of the evidence on X from 1990 to now, for a reader who wants to see how the consensus moved"
+          }
+        />
+      </label>
+      <p className="ask-manage">
+        <button className="order-button" onClick={() => void send()} disabled={busy || !specification.trim()}>
+          {busy ? "sending…" : "Propose"}
+        </button>
+        <button className="linklike" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+      </p>
+      {error && <p className="form-error">{error}</p>}
+    </div>
+  );
+}
+
 function NodeCard({ node }: { node: PageNodeView }) {
   return (
     <div className="card kept-card">
@@ -273,6 +368,7 @@ export function PageView({
   const [error, setError] = useState<string | null>(null);
   const [sharedUrl, setSharedUrl] = useState(page.shared_url);
   const [copied, setCopied] = useState(false);
+  const [proposing, setProposing] = useState(false);
   const owner = mode === "owner";
 
   const share = async (on: boolean) => {
@@ -429,12 +525,18 @@ export function PageView({
             Share by link
           </button>
         )}
+        {owner && !embedded && !proposing && (
+          <button className="linklike" onClick={() => setProposing(true)}>
+            Propose as an artifact
+          </button>
+        )}
         {owner && !embedded && (
           <button className="linklike danger" onClick={() => void remove()}>
             Delete this page
           </button>
         )}
       </p>
+      {owner && proposing && !embedded && <ProposeAsArtifact pageId={page.id} onClose={() => setProposing(false)} />}
       {owner && sharedUrl && !embedded && (
         <div className="kept-share">
           <p>

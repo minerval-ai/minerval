@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("../../../src/db/client.js", () => ({ rawQuery: vi.fn(async () => []), withTransaction: vi.fn() }));
 
-import { COMMISSION_FOR_MANDATE, sittingBudgetSentence } from "../../../src/llm/agents/program-officer.js";
+import { commissionForMandate, sittingBudgetSentence } from "../../../src/llm/agents/program-officer.js";
 import { owlsToMicroUsd } from "../../../src/services/owl.js";
 
 describe("the officer brief's budget sentence", () => {
@@ -24,6 +24,13 @@ describe("the officer brief's budget sentence", () => {
   });
 
   it("tells the commission tool its runs are paid from the escrow, not the run's budget", () => {
-    expect(COMMISSION_FOR_MANDATE.description).toMatch(/mandate's escrow, not this run's own budget/);
+    expect(commissionForMandate().description).toMatch(/mandate's escrow, not this run's own budget/);
+  });
+
+  it("offers no eval_session kind where the deployment does not run eval sessions", () => {
+    const tool = commissionForMandate();
+    const entries = (tool.input_schema.properties as Record<string, { items: { properties: { kind: { enum: string[] } } } }>).entries!;
+    expect(entries.items.properties.kind.enum).toEqual(["pass", "research"]);
+    expect(tool.description).not.toMatch(/eval_session/);
   });
 });

@@ -16,7 +16,7 @@ import { Construct } from "constructs";
  *   with RunTask, and serves the model gateway the sessions call. It has a
  *   private name (eval-gateway.<namespace>) so a session's task reaches the
  *   gateway, and the same secrets as the API: it relays model calls with the
- *   deployment's Anthropic key and pushes a session's branch with its GitHub
+ *   deployment's provider keys and pushes a session's branch with its GitHub
  *   credential.
  * - The session's task definition: the image built from eval-session/, with
  *   room for a checkout, a Postgres and a build. Its task role holds no
@@ -39,6 +39,10 @@ export interface EvalSessionStackProps extends cdk.StackProps {
   dbInstance: rds.DatabaseInstance;
   dbSecret: rds.DatabaseSecret;
   anthropicApiKeySecret: secretsmanager.ISecret;
+  // The copy of Minerval a session runs calls the deployment's other
+  // providers through the gateway, which relays them with these keys.
+  openaiApiKeySecret: secretsmanager.ISecret;
+  openrouterApiKeySecret: secretsmanager.ISecret;
   apiKeysSecret: secretsmanager.ISecret;
   githubTokenSecret: secretsmanager.ISecret;
   githubAppPrivateKeySecret: secretsmanager.ISecret;
@@ -124,6 +128,8 @@ export class EvalSessionStack extends cdk.Stack {
     const workerTask = new ecs.FargateTaskDefinition(this, "WorkerTaskDef", { cpu: 1024, memoryLimitMiB: 2048 });
     props.dbSecret.grantRead(workerTask.taskRole);
     props.anthropicApiKeySecret.grantRead(workerTask.taskRole);
+    props.openaiApiKeySecret.grantRead(workerTask.taskRole);
+    props.openrouterApiKeySecret.grantRead(workerTask.taskRole);
     props.apiKeysSecret.grantRead(workerTask.taskRole);
     props.githubTokenSecret.grantRead(workerTask.taskRole);
     props.githubAppPrivateKeySecret.grantRead(workerTask.taskRole);
@@ -185,6 +191,8 @@ export class EvalSessionStack extends cdk.Stack {
         DB_USERNAME: ecs.Secret.fromSecretsManager(props.dbSecret, "username"),
         DB_PASSWORD: ecs.Secret.fromSecretsManager(props.dbSecret, "password"),
         ANTHROPIC_API_KEY: ecs.Secret.fromSecretsManager(props.anthropicApiKeySecret),
+        OPENAI_API_KEY: ecs.Secret.fromSecretsManager(props.openaiApiKeySecret),
+        OPENROUTER_API_KEY: ecs.Secret.fromSecretsManager(props.openrouterApiKeySecret),
         API_KEYS: ecs.Secret.fromSecretsManager(props.apiKeysSecret),
         GITHUB_TOKEN: ecs.Secret.fromSecretsManager(props.githubTokenSecret),
         GITHUB_APP_PRIVATE_KEY: ecs.Secret.fromSecretsManager(props.githubAppPrivateKeySecret),

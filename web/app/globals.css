@@ -2840,6 +2840,23 @@ a.label-chip:hover { border-color: var(--rule-strong); color: var(--ink); }
   border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink);
 }
 
+/* an artifact proposed from a saved page (#1324) */
+.kept-propose {
+  font-family: var(--sans); font-size: 0.82rem; color: var(--ink-soft);
+  border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; background: var(--paper-card);
+  margin: 0.6rem 0;
+}
+.kept-propose p { margin: 0 0 0.5rem; line-height: 1.5; }
+.kept-propose-kind { border: none; margin: 0.4rem 0 0.7rem; padding: 0; display: grid; gap: 0.35rem; }
+.kept-propose-kind legend { font-variant: small-caps; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 0.25rem; }
+.kept-propose-kind label { display: block; line-height: 1.45; color: var(--ink); }
+.kept-propose-spec { display: grid; gap: 0.3rem; margin-bottom: 0.4rem; }
+.kept-propose-spec span { font-variant: small-caps; letter-spacing: 0.04em; color: var(--muted); }
+.kept-propose-spec textarea {
+  font-family: var(--serif); font-size: 0.95rem; padding: 0.45rem 0.55rem; line-height: 1.45;
+  border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink);
+}
+
 /* ---------------------------------------------------------------- a mandate
    The mandate's page: its title and figures first, then the account page's
    sections. A sheet is always text someone wrote; the mandate's own text is

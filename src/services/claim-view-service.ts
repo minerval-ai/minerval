@@ -123,6 +123,14 @@ export const CLAIM_VIEW_DESCRIPTION =
   "stands, each presenting a graph node with that node's own judgment), `form` (where it fails its framework's form), `counts_against`, its " +
   "fidelity, and `verdict`: whether the case establishes its conclusion to its standard, which is a statement about the case and is not the " +
   "conclusion's assessment; a defeater is the case's name for the part an ordinary claim plays in it; " +
+  "`model` on a model (§II.6): its specification (phenomenon, orientation, who uses it, what it does not cover), `document` " +
+  "(its description, markdown with figures whose embeds name nodes, written by its Steward; absent before its first pass), " +
+  "`nodes` (what it presents, each with its own judgment), `relations` to other models, and its judgment: fidelity, " +
+  "`coherence`, `assessment.regimes` (adequacy in each regime it is used for), `assessment.comparison` and `headline` where " +
+  "one is honest; " +
+  "`artifact` on an artifact of another kind (§II.6): its specification, `document` (markdown whose embeds name nodes, " +
+  "written by its Steward; absent before its first pass), `nodes` (what it presents, with each node's own judgment), its fidelity " +
+  "and `stale`; " +
   "`threshold_of` on a claim that cuts a quantity); `coverage`, " +
   COVERAGE_DESCRIPTION +
   "; `since_assessed` (once " +
@@ -443,6 +451,8 @@ export async function getClaimView(
     question: question ? { ...question, ...kindJudgment } : question,
     ...(artifact?.list ? { list: { ...artifact.list, ...kindJudgment } } : {}),
     ...(artifact?.safety_case ? { safety_case: { ...artifact.safety_case, ...kindJudgment } } : {}),
+    ...(artifact?.model ? { model: { ...artifact.model, ...kindJudgment } } : {}),
+    ...(artifact?.artifact ? { artifact: { ...artifact.artifact, ...kindJudgment } } : {}),
     ...formalizationRecord,
     waiting_messages: waiting,
     requests: requests.items.map((r) => ({

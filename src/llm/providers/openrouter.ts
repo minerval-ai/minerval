@@ -39,6 +39,8 @@ import { assertProviderCleared } from "../provider-clearance.js";
 import { logCacheUsage, recordCallUsage } from "./metering.js";
 import {
   assertAnthropicOnlyCapabilitiesUnused,
+  assertRelayable,
+  relayUsage,
   fromChatMessage,
   mapFinishReason,
   parseToolArguments,
@@ -49,13 +51,14 @@ import {
 import type {
   CompleteRequest,
   CompletionResult,
+  OpenAiDialectRelayRequest,
   ProviderAdapter,
+  RelayResult,
   StructuredRequest,
   ToolCompleteRequest,
   ToolCompletionResult,
 } from "./types.js";
 
-const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 
 let _client: OpenAI | null = null;
 
@@ -71,7 +74,7 @@ function getClient(): OpenAI {
   }
   _client = new OpenAI({
     apiKey: config.openrouterApiKey,
-    baseURL: OPENROUTER_BASE_URL,
+    baseURL: config.openrouterBaseUrl,
     timeout: loadConfig().llmRequestTimeoutMs,
     maxRetries: loadConfig().llmMaxRetries,
     // Attribution headers OpenRouter recommends; they surface the app on their
@@ -278,6 +281,27 @@ export async function openrouterWebSearch(
 
 export const openrouterAdapter: ProviderAdapter = {
   name: "openrouter",
+
+  /**
+   * A Chat Completions request as the copy of Minerval in an eval session
+   * wrote it. Sent as written but for what the deployment holds every
+   * OpenRouter call to (baseParams): usage reported, and only hosts whose
+   * terms forbid training on prompts. The copy's adapter retries an upstream
+   * failure itself, so the response is passed back as it came.
+   */
+  async relayOpenAiDialect(req: OpenAiDialectRelayRequest): Promise<RelayResult> {
+    assertRelayable(req, "OpenRouter", "chat/completions");
+    const model = String(req.body.model ?? "");
+    const asked = req.body.provider && typeof req.body.provider === "object" ? (req.body.provider as Record<string, unknown>) : {};
+    const completion = await getClient().chat.completions.create({
+      ...req.body,
+      stream: false,
+      usage: { include: true },
+      provider: { ...asked, data_collection: "deny" },
+    } as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
+    const usage = meter(completion, model);
+    return { body: completion as unknown as Record<string, unknown>, usage: relayUsage(usage), servedModel: completion.model ?? null };
+  },
 
   async complete(req: CompleteRequest): Promise<CompletionResult> {
     assertAnthropicOnlyCapabilitiesUnused("OpenRouter", req.model, req);

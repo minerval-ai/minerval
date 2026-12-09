@@ -291,7 +291,7 @@ export function alwaysAsks(tool: string, input: Record<string, unknown>): boolea
 /** What each held tool does, as its card says it to the user. */
 export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   propose_claim: "Propose a node to the graph",
-  propose_artifact: "Propose an artifact to the graph, a list or a safety case, by what it is for and what it covers",
+  propose_artifact: "Propose an artifact to the graph (a list, a safety case, a model, or one of another kind) by what it is for and what it covers, optionally with material for its Steward, its own account or a saved page",
   submit_source: "Submit a source for the graph to read",
   submit_contribution: "Submit a contribution",
   submit_published_page: "Submit a page your deployment publishes, as a source on its node",
