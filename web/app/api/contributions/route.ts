@@ -21,6 +21,8 @@ const CONTRIBUTION_TYPES = new Set([
   "propose_argument",
   "propose_merge",
   "propose_split",
+  // Only put to a mandate another graph published here ("Ask this mandate", on its publisher's page).
+  "propose_request",
 ]);
 
 const UUID_RE =
@@ -47,6 +49,8 @@ function friendlyError(err: AccountApiError): { status: number; error: string } 
       };
     case "NOT_FOUND":
       return { status: 404, error: "This claim no longer exists." };
+    case "PUBLISHED_MANDATE":
+      return { status: 422, error: "This mandate is no longer published here, so it takes no new requests." };
     default:
       return {
         status: err.status >= 500 ? 502 : err.status,
@@ -78,6 +82,7 @@ export async function POST(request: NextRequest) {
     evidence_urls?: unknown;
     merge_target_claim_id?: string;
     about_published_page_id?: string;
+    addressed_to_mandate?: string;
     proposed_canonical_form?: string;
     assess?: boolean;
   };
@@ -94,7 +99,13 @@ export async function POST(request: NextRequest) {
   // A challenge through a published page of a node the public graph does not hold is made on the page alone, with
   // no claim (docs/outward-acts.md); the API checks that the page is such a page.
   const onThePageAlone = !claimId && type === "challenge" && throughPage !== null;
-  if (!onThePageAlone && !UUID_RE.test(claimId) && !claimId.match(/^[a-z0-9-]{1,60}$/)) {
+  // A request put to a published mandate names no node: what it bears on is settled at review (docs/published-pages.md).
+  const toMandate = UUID_RE.test(body.addressed_to_mandate ?? "") ? body.addressed_to_mandate! : null;
+  if (type === "propose_request" && !toMandate) {
+    return NextResponse.json({ error: "A request made here is put to a published mandate." }, { status: 400 });
+  }
+  const toMandateAlone = !claimId && type === "propose_request";
+  if (!onThePageAlone && !toMandateAlone && !UUID_RE.test(claimId) && !claimId.match(/^[a-z0-9-]{1,60}$/)) {
     return NextResponse.json({ error: "Invalid claim id." }, { status: 400 });
   }
   if (!CONTRIBUTION_TYPES.has(type)) {
@@ -147,6 +158,7 @@ export async function POST(request: NextRequest) {
         : {}),
       // Made through a published page (the second tab's "challenge this page", or the page's own).
       ...(throughPage ? { aboutPublishedPageId: throughPage } : {}),
+      ...(type === "propose_request" && toMandate ? { addressedToMandate: toMandate } : {}),
       displayName: session.user?.name ?? undefined,
       // Reassessed at once if accepted unless the contributor unticked it.
       ...(body.assess === false ? { assess: false } : {}),

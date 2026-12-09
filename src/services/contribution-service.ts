@@ -501,6 +501,8 @@ export async function createContribution(input: {
   proposedCanonicalForm?: string;
   /** A published page on the node the contribution is made through, checked by checkAboutPublishedPage. */
   aboutPublishedPageId?: string | null;
+  /** A propose_request addressed to a mandate another graph published here, checked by checkAddressedMandate. */
+  addressedToFaceId?: string | null;
   /** Submitted by research a mandate funds (Part VII): the mandate, and the job its review is metered to. */
   grantId?: string | null;
   fundedByJobId?: string | null;
@@ -523,6 +525,7 @@ export async function createContribution(input: {
     mergeTargetArgumentId: input.mergeTargetArgumentId ?? null,
     proposedCanonicalForm: input.proposedCanonicalForm ?? null,
     aboutPublishedPageId: input.aboutPublishedPageId ?? null,
+    addressedToFaceId: input.addressedToFaceId ?? null,
     grantId: input.grantId ?? null,
     fundedByJobId: input.fundedByJobId ?? null,
     // The review this starts runs at the submitter's label (src/labels.ts).
@@ -734,6 +737,7 @@ export function formatContribution(c: {
   argumentId?: string | null;
   mergeTargetArgumentId?: string | null;
   aboutPublishedPageId?: string | null;
+  addressedToFaceId?: string | null;
   proposedCanonicalForm: string | null;
   proposedArtifact?: unknown;
   grantId?: string | null;
@@ -757,6 +761,8 @@ export function formatContribution(c: {
     merge_target_argument_id: c.mergeTargetArgumentId ?? null,
     // The published page on the node it was made through, where it was (docs/outward-acts.md).
     about_published_page_id: c.aboutPublishedPageId ?? null,
+    // The published mandate a propose_request is addressed to, where it is (docs/published-pages.md).
+    addressed_to_mandate: c.addressedToFaceId ?? null,
     proposed_canonical_form: c.proposedCanonicalForm,
     // A propose_artifact's kind of artifact and the parts it gave (§II.6).
     ...(c.proposedArtifact ? { proposed_artifact: c.proposedArtifact } : {}),
@@ -828,6 +834,28 @@ export async function withAnsweredRequest(input: {
     };
   }
   return { ok: true, content: `Answers request ${requestId}.\n\n${input.content}` };
+}
+
+/**
+ * A propose_request may be addressed to a mandate another graph published
+ * here (docs/published-pages.md, "A published mandate"), by the mandate's
+ * id. Only a propose_request takes one, and only a mandate that is
+ * published and not withdrawn. The request the Reviewer files on acceptance
+ * is addressed to it.
+ */
+export async function checkAddressedMandate(
+  contributionType: string,
+  faceId: string | null | undefined
+): Promise<{ ok: true; faceId: string | null } | { ok: false; message: string }> {
+  const id = faceId?.trim() || null;
+  if (!id) return { ok: true, faceId: null };
+  if (contributionType !== "propose_request") {
+    return { ok: false, message: "addressed_to_mandate goes only with propose_request: it is the mandate the request is put to." };
+  }
+  const { publishedFace, NO_SUCH_PUBLISHED_MANDATE } = await import("./published-mandate-service.js");
+  const face = await publishedFace(id);
+  if (!face) return { ok: false, message: NO_SUCH_PUBLISHED_MANDATE };
+  return { ok: true, faceId: face.id };
 }
 
 /**
