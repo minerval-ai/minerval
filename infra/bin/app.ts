@@ -110,6 +110,8 @@ if (app.node.tryGetContext("evalSessions") === "true") {
     dbInstance: database.dbInstance,
     dbSecret: database.dbSecret,
     anthropicApiKeySecret: secrets.anthropicApiKeySecret,
+    openaiApiKeySecret: secrets.openaiApiKeySecret,
+    openrouterApiKeySecret: secrets.openrouterApiKeySecret,
     apiKeysSecret: secrets.apiKeysSecret,
     githubTokenSecret: secrets.githubTokenSecret,
     githubAppPrivateKeySecret: secrets.githubAppPrivateKeySecret,
