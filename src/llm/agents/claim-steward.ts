@@ -432,13 +432,13 @@ involves. How you go about this pass is your judgment.
 
 ${passNote}
 
-Read the model with get_claim: its specification, its description and whether
-it is still its proposer's draft, its components with each one's current
-verdict, its relations, and whether anything it draws on moved since it was
-judged. Where the specification has its words and not yet its parts, write
-them out first (restate_model_spec). Start from the phenomenon: form your own
-view of what would have to be true for it to come out as the model says
-before you rely on the description already there.`
+Read the model with get_claim: its specification, its description and
+components where you have written them, each component's current verdict,
+its relations, and whether anything it draws on moved since it was judged.
+Where the specification has its words and not yet its parts, write them out
+first (restate_model_spec). Start from the phenomenon: form your own view of
+what would have to be true for it to come out as the model says before you
+rely on what is already there, or on any account a proposer sent you.`
       : isOther
       ? `You own this artifact: its specification, its document and its judgment.
 Your role describes what that involves. How you go about this pass is your
@@ -446,11 +446,11 @@ judgment.
 
 ${passNote}
 
-Read the artifact with get_claim: its specification, its document and whether
-it is still its proposer's draft, the nodes it presents with their current
-verdicts, and whether anything it draws on moved since it was judged. Start
-from the specification: form your own view of what it calls for before you
-rely on the document already there.`
+Read the artifact with get_claim: its specification, its document where you
+have written one, the nodes it presents with their current verdicts, and
+whether anything it draws on moved since it was judged. Start from the
+specification: form your own view of what it calls for before you rely on
+what is already there, or on any material a proposer sent you.`
       : kind === "artifact"
       ? `You own this list: its specification, its entries and its assessment. Your
 role describes what that involves. How you go about this pass is your judgment.

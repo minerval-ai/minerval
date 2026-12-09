@@ -372,18 +372,13 @@ export async function recordModelAssessment(input: {
   return withTransaction(async (tx) => {
     await requireModel(tx, input.claimId);
     if (input.fidelity === "faithful") {
-      const [doc] = await tx.query<{ written_by: string }>(
-        `SELECT written_by FROM artifact_documents d WHERE claim_id = $1${oneDocumentSql("d")}`,
+      const [doc] = await tx.query<{ revision: number }>(
+        `SELECT revision FROM artifact_documents d WHERE claim_id = $1${oneDocumentSql("d")}`,
         [input.claimId]
       );
       if (!doc) {
         throw new KindError(
           "A model with no description cannot be judged faithful to the model as held. Write the description (write_artifact_document) first."
-        );
-      }
-      if (doc.written_by === "proposer") {
-        throw new KindError(
-          "The description is still the proposer's draft. Read it against the model as held and revise it (write_artifact_document), even where that changes little, before judging it faithful."
         );
       }
     }

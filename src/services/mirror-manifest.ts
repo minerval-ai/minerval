@@ -211,16 +211,7 @@ const ENTRIES: readonly TableEntry[] = [
   // each belongs to the specification it follows.
   { table: modelComponents },
   { table: modelRelations },
-  {
-    table: artifactDocuments,
-    leftOut: {
-      from_page_id: {
-        kind: "withheld",
-        reason:
-          "Points to a saved page, which is its user's own and is not mirrored: what the public graph holds is the text, not where it came from.",
-      },
-    },
-  },
+  { table: artifactDocuments },
   {
     table: claimInstances,
     keepWhenReferenced: `detached_at = COALESCE(detached_at, now()), detached_reason = COALESCE(detached_reason, 'Withdrawn by the public graph.')`,

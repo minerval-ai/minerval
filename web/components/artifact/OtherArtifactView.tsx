@@ -11,7 +11,7 @@ import { CiteClaim } from "@/components/claim/CiteClaim";
 import { PageHead } from "@/components/PageHead";
 import { FidelityBadge } from "@/components/list/FidelityBadge";
 import listStyles from "@/components/list/list.module.css";
-import { ArtifactDocumentBody, DraftNotice } from "./ArtifactDocument";
+import { ArtifactDocumentBody } from "./ArtifactDocument";
 import styles from "./artifact.module.css";
 
 // The page of an artifact of no recurring kind (constitution §II.6, #1324):
@@ -125,14 +125,13 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
         <h2>The artifact</h2>
         {art.document ? (
           <>
-            <DraftNotice document={art.document} noun="artifact" />
             <ArtifactDocumentBody document={art.document} nodes={nodes} noun="artifact" />
             <p className={styles.revision}>
-              {art.document.draft ? "Draft" : `Revision ${art.document.revision}`} · {fmtDate(art.document.updated_at)}
+              Revision {art.document.revision} · {fmtDate(art.document.updated_at)}
             </p>
           </>
         ) : (
-          <p className={listStyles.empty}>Nothing is written yet.</p>
+          <p className={listStyles.empty}>Its Steward has not yet written it; until its first assessment the artifact is its specification.</p>
         )}
       </section>
 

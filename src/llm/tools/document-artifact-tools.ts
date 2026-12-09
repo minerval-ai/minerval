@@ -38,6 +38,7 @@ import {
   writeModelComponent,
 } from "../../services/model-service.js";
 import { KindError } from "../../services/node-kind.js";
+import { postMessage } from "../../services/inbox-service.js";
 import { PAGE_MAX_BODY_CHARS, PAGE_MAX_DECOMPOSITIONS, PAGE_MAX_NODES } from "../../services/page-service.js";
 import {
   ARTIFACT_FIDELITIES,
@@ -59,6 +60,14 @@ import { getUsageContext } from "../usage-context.js";
 import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
 
 type Tool = Anthropic.Tool;
+
+/** How a relation reads, from the model that records it. */
+const RELATION_PHRASE: Record<ModelRelation, string> = {
+  rival: "is a rival of",
+  refines: "refines",
+  special_case_of: "is a special case of",
+  variant_of: "is a variant of",
+};
 
 export const WRITE_DOCUMENT_TOOL = "write_artifact_document";
 export const MODEL_ASSESSMENT_TOOL = "update_model_assessment";
@@ -86,8 +95,8 @@ function writeDocumentDefinition(noun: "model" | "artifact"): Tool {
       `document embeds becomes one the ${noun} draws on, and its change reaches you. At most ${PAGE_MAX_NODES} distinct ` +
       `nodes and ${PAGE_MAX_DECOMPOSITIONS} decompositions, ${PAGE_MAX_BODY_CHARS} characters, as a page; no artifact ` +
       "embeds itself or another artifact. Give the whole body, or edits to the body as it stands (each old_text " +
-      "found exactly once); nothing is written if an edit cannot be applied. A draft its proposer gave is shown as " +
-      "theirs until you write here.",
+      "found exactly once); nothing is written if an edit cannot be applied. Everything here is yours: material a " +
+      "proposer gave reached you as a message, a source to read, and none of it is in the document unless you write it.",
     input_schema: {
       type: "object",
       properties: {
@@ -271,8 +280,8 @@ export function getModelToolDefinitions(): Tool[] {
       name: MODEL_ASSESSMENT_TOOL,
       description:
         "Record this model's judgment (§II.6). fidelity says whether the description is faithful to the model as " +
-        `those who hold it hold it, neither weaker nor stronger: ${FIDELITY_WORDS}; a model whose description is still ` +
-        "its proposer's draft cannot be judged faithful. coherence says whether its gears fit together as held: " +
+        `those who hold it hold it, neither weaker nor stronger: ${FIDELITY_WORDS}; a model with no description yet ` +
+        "cannot be judged faithful. coherence says whether its gears fit together as held: " +
         "coherent; strained (they fit only with an assumption the model does not state, or pull against each other " +
         "somewhere); incoherent_as_held (two of them cannot both hold). regimes says how well the model does in each " +
         "regime or on each question it is used for: reliable, useful_approximation (wrong in its details and good " +
@@ -447,13 +456,32 @@ async function executeImpl(name: string, input: Record<string, unknown>, ctx: Do
       const otherId = str(input.other_model_id);
       const relation = str(input.relation) as ModelRelation;
       await setModelRelation({ modelId: id, otherModelId: otherId, relation, note: str(input.note), createdBy: "artifact_steward" });
-      return ok(`Recorded: this model ${relation === "rival" ? "is a rival of" : relation.replace(/_/g, " ")} ${otherId}.`);
+      // The relation shows on both models' pages, and the other is not this
+      // Steward's to write (§VII.4): its Steward is told, and says so if it
+      // reads the two models differently.
+      await postMessage({
+        nodeId: otherId,
+        trigger: "steward_note",
+        sender: { kind: "steward", nodeId: id },
+        body:
+          `The Steward of model ${id} recorded that it ${RELATION_PHRASE[relation]} this model, which both models' pages show: ` +
+          `"${str(input.note)}". If you read how the two stand differently, answer with your reasons.`,
+      });
+      return ok(
+        `Recorded: this model ${RELATION_PHRASE[relation]} ${otherId}. Its Steward has been told, since both pages show it.`
+      );
     }
     case "remove_model_relation": {
       const otherId = str(input.other_model_id);
       if (!str(input.reason)) return refuse("Say why the relation no longer holds.");
       await removeModelRelation({ modelId: id, otherModelId: otherId });
-      return ok(`Took back the relation to ${otherId}.`);
+      await postMessage({
+        nodeId: otherId,
+        trigger: "steward_note",
+        sender: { kind: "steward", nodeId: id },
+        body: `The Steward of model ${id} took back the relation it had recorded to this model: "${str(input.reason)}".`,
+      });
+      return ok(`Took back the relation to ${otherId}. Its Steward has been told.`);
     }
     case MODEL_ASSESSMENT_TOOL: {
       const fidelity = str(input.fidelity) as ArtifactFidelity;

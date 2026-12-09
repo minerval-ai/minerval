@@ -50,7 +50,7 @@ import {
   type TextNodeKind,
 } from "../schemas/kinds.js";
 import { artifactIdentityText, listSpecLines } from "./artifact-service.js";
-import { mintArtifact } from "./artifact-mint.js";
+import { mintArtifact, sendProposalMaterial } from "./artifact-mint.js";
 import { modelSpecLines } from "./model-service.js";
 import { caseSpecLines, conclusionOf } from "./safety-case-service.js";
 import { namedPerson } from "./named-person.js";
@@ -156,8 +156,8 @@ export async function createClaimProposal(input: {
  * a node like any other, and enters only once the Contribution Reviewer has
  * admitted it and the Matcher has found the graph does not already hold it.
  * The specification's words ride in proposed_canonical_form; its subtype,
- * any parts of its structure the proposer gave, and any draft of its
- * document (a model's or an artifact of no kind's), in proposed_artifact.
+ * any parts of its structure the proposer gave, and for a model or an
+ * artifact of no kind any material for its Steward, in proposed_artifact.
  */
 export async function createArtifactProposal(input: {
   specification: string;
@@ -501,13 +501,15 @@ async function materializeProposedArtifact(contribution: {
       context:
         `An accepted propose_artifact contribution matched this ${ARTIFACT_NOUNS[proposed.subtype]}. ` +
         `Proposed specification: "${statement}"` +
-        (parts.length > 0 ? `\n${parts.join("\n")}` : "") +
-        ("draft" in proposed && proposed.draft
-          ? `\nIt came with a draft (${proposed.draft.body.length} characters), which was not written to this artifact: ` +
-            `the artifact keeps its own document. Read the draft below for anything your document should absorb.\n\n` +
-            proposed.draft.body.slice(0, 8000) +
-            (proposed.draft.body.length > 8000 ? "\n[... the rest of the draft is held on the contribution]" : "")
-          : ""),
+        (parts.length > 0 ? `\n${parts.join("\n")}` : ""),
+    });
+    await sendProposalMaterial({
+      artifactId: match.matched_claim_id,
+      proposed,
+      specification: statement,
+      trigger: "contribution_accepted",
+      sender: { kind: "contribution_reviewer", ref: contribution.id },
+      minted: false,
     });
     if (assessesOnAccept(contribution)) await createProposalFundedOrder(contribution, match.matched_claim_id);
     return { action: "matched_existing_artifact", claimId: match.matched_claim_id };
@@ -531,6 +533,16 @@ async function materializeProposedArtifact(contribution: {
     pipelineEpoch,
   });
   await db.update(contributions).set({ claimId: id }).where(eq(contributions.id, contribution.id));
+  // What the proposer gave beside the specification waits in the new
+  // artifact's inbox for its first pass, as a source (artifact-mint.ts).
+  await sendProposalMaterial({
+    artifactId: id,
+    proposed,
+    specification: statement,
+    trigger: "contribution_accepted",
+    sender: { kind: "contribution_reviewer", ref: contribution.id },
+    minted: true,
+  });
 
   // A near-miss the Matcher could not rule out goes to the Curator (#738).
   // Lazy: the worker module reaches the queue, which reaches this one.
@@ -551,9 +563,8 @@ async function materializeProposedArtifact(contribution: {
 
 /**
  * The parts of a proposed artifact's structure, as lines the Matcher reads
- * beside its words and its embedding is made from. A draft is not a part:
- * identity is the specification (§II.6), and how far a draft has got says
- * nothing about which artifact it is.
+ * beside its words and its embedding is made from. A proposer's material is
+ * not a part: identity is the specification (§II.6).
  */
 export function artifactPartLines(proposed: ProposedArtifact, conclusionText: string | null): string[] {
   switch (proposed.subtype) {

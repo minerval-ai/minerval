@@ -1,7 +1,8 @@
 /**
  * Models (#488) and artifacts of no recurring kind (#1324) against a real
- * database: minted with a proposer's draft, kept by their Steward's tools,
- * and judged. The Matcher is the only thing faked.
+ * database: minted with only their specification, written and kept by their
+ * Steward's tools, and judged; a proposer's material reaches the Steward as a
+ * message. The Matcher is the only thing faked.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -23,7 +24,7 @@ vi.mock("../../src/services/embedding-service.js", () => ({
 vi.mock("../../src/workers/url-extraction.js", () => ({ requestNearMissCuration: vi.fn(async () => 0) }));
 
 import { rawQuery } from "../../src/db/client.js";
-import { mintArtifact } from "../../src/services/artifact-mint.js";
+import { mintArtifact, sendProposalMaterial } from "../../src/services/artifact-mint.js";
 import { getDocument, getOtherDetail, recordOtherAssessment, writeArtifactDocument } from "../../src/services/artifact-document-service.js";
 import {
   getModelDetail,
@@ -41,19 +42,22 @@ beforeEach(() => {
   fake.calls = [];
 });
 
-async function mintModel(draft?: string): Promise<string> {
+async function mintModel(): Promise<string> {
   const { id } = await mintArtifact({
     title: "The SIR model of epidemic spread",
     statement: "The susceptible–infectious–recovered model of an epidemic's course in a closed population.",
     proposed: {
       subtype: "model",
       parts: { phenomenon: "The rise, peak and end of an epidemic of an immunizing infection.", orientation: "descriptive" },
-      ...(draft ? { draft: { body: draft } } : {}),
     },
     createdBy: "test",
     pipelineEpoch: "test",
   });
   return id;
+}
+
+async function inbox(id: string): Promise<Array<{ trigger: string; sender_kind: string; body: string }>> {
+  return rawQuery(`SELECT trigger, sender_kind, body FROM node_messages WHERE node_id = $1 ORDER BY created_at`, [id]);
 }
 
 async function drawsOn(id: string): Promise<string[]> {
@@ -65,18 +69,29 @@ async function drawsOn(id: string): Promise<string[]> {
 }
 
 describe("a model", () => {
-  it("is minted with its proposer's draft, shown as a draft, and the draft's embeds become what it draws on", async () => {
+  it("is minted with its specification and no description; material sent with it is a message to its Steward", async () => {
     const gear = await seedClaim("mass action");
-    const model = await mintModel(`New infections follow mass action.\n\n{{node ${gear}}}`);
-    const doc = await getDocument(model);
-    expect(doc).toMatchObject({ revision: 0, written_by: "proposer", draft: true });
-    expect(await drawsOn(model)).toEqual([gear]);
+    const model = await mintModel();
+    expect(await getDocument(model)).toBeNull();
+    await sendProposalMaterial({
+      artifactId: model,
+      proposed: { subtype: "model", material: { body: `New infections follow mass action.\n\n{{node ${gear}}}` } },
+      specification: "The SIR model",
+      trigger: "contribution_accepted",
+      sender: { kind: "contribution_reviewer", ref: "c-1" },
+      minted: true,
+    });
+    expect(await getDocument(model)).toBeNull();
+    expect(await drawsOn(model)).toEqual([]);
+    const [msg] = await inbox(model);
+    expect(msg).toMatchObject({ trigger: "contribution_accepted", sender_kind: "contribution_reviewer" });
+    expect(msg!.body).toContain("New infections follow mass action.");
   });
 
-  it("keeps components, relations and a document, and refuses to judge a draft faithful", async () => {
+  it("keeps components, relations and a document, and judges no model faithful before its description is written", async () => {
     const mech = await seedClaim("mechanism");
     const assumption = await seedClaim("assumption");
-    const model = await mintModel(`A draft naming [claim:${mech}].`);
+    const model = await mintModel();
 
     await writeModelComponent({ modelId: model, nodeId: mech, role: "mechanism", statement: "The force of infection.", createdBy: "artifact_steward" });
     await writeModelComponent({ modelId: model, nodeId: assumption, role: "assumption", statement: "Homogeneous mixing.", createdBy: "artifact_steward" });
@@ -92,11 +107,11 @@ describe("a model", () => {
         claimId: model, fidelity: "faithful", coherence: "coherent", coherenceBasis: "fits",
         regimes: [{ regime: "early growth", adequacy: "reliable", basis: "fits case counts" }], reasoningTrace: "read it",
       })
-    ).rejects.toThrow(/proposer's draft/);
+    ).rejects.toThrow(/no description/);
 
     const { revision } = await writeArtifactDocument({
       claimId: model,
-      edits: [{ old_text: "A draft naming", new_text: "The model rests on" }],
+      body: `The model rests on [claim:${mech}].`,
       createdBy: "artifact_steward",
     });
     expect(revision).toBe(1);
@@ -136,7 +151,7 @@ describe("a model", () => {
 
     const detail = await getModelDetail(model);
     expect(detail.spec).toMatchObject({ orientation: "descriptive" });
-    expect(detail.document).toMatchObject({ draft: false, revision: 1 });
+    expect(detail.document).toMatchObject({ revision: 1 });
     expect(detail.components.map((c) => c.role)).toEqual(["mechanism", "assumption"]);
     expect(detail).toMatchObject({ fidelity: "faithful", coherence: "strained", headline: "reliable" });
     expect(detail.assessment?.regimes).toHaveLength(2);
@@ -197,7 +212,7 @@ describe("an artifact of no recurring kind", () => {
     await writeArtifactDocument({ claimId: id, body: `## Autumn 1918\n\n{{node ${node}}}`, createdBy: "artifact_steward" });
     await recordOtherAssessment({ claimId: id, fidelity: "incomplete", gaps: "the third wave", reasoningTrace: "read it" });
     const detail = await getOtherDetail(id);
-    expect(detail).toMatchObject({ fidelity: "incomplete", spec: { subtype: "other" }, document: { revision: 1, draft: false } });
+    expect(detail).toMatchObject({ fidelity: "incomplete", spec: { subtype: "other" }, document: { revision: 1 } });
     expect(detail.nodes.map((n) => n.id)).toEqual([node]);
   });
 });
@@ -211,7 +226,7 @@ describe("propose_artifact for the graph's own agents", () => {
           subtype: "model",
           specification: "The SEIR model of epidemic spread, as held in mathematical epidemiology.",
           parts: { phenomenon: "Epidemics of infections with a latent period.", orientation: "descriptive" },
-          draft: "Adds an exposed compartment.",
+          material: "Adds an exposed compartment.",
           reasoning: "The SIR model's Steward needs its refinement in the graph.",
         },
         { role: "artifact_steward" }
@@ -224,7 +239,10 @@ describe("propose_artifact for the graph's own agents", () => {
       [out.artifact_id]
     );
     expect(row).toMatchObject({ created_by: "artifact_steward", subtype: "model" });
-    expect(await getDocument(out.artifact_id)).toMatchObject({ draft: true });
+    expect(await getDocument(out.artifact_id)).toBeNull();
+    const [msg] = await inbox(out.artifact_id);
+    expect(msg).toMatchObject({ trigger: "steward_note", sender_kind: "steward" });
+    expect(msg!.body).toContain("Adds an exposed compartment.");
 
     fake.matchTo = out.artifact_id;
     const again = JSON.parse(
@@ -237,11 +255,11 @@ describe("propose_artifact for the graph's own agents", () => {
     expect(again).toMatchObject({ success: true, outcome: "match", artifact_id: out.artifact_id });
   });
 
-  it("refuses a draft for a kind that keeps no document", async () => {
+  it("refuses material for a kind that keeps no document", async () => {
     const out = JSON.parse(
       (await executeArtifactProposalTool(
         "propose_artifact",
-        { subtype: "list", specification: "Every trial of X", draft: "body", reasoning: "r" },
+        { subtype: "list", specification: "Every trial of X", material: "body", reasoning: "r" },
         { role: "claim_steward" }
       ))!
     );

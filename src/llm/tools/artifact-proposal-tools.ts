@@ -28,14 +28,14 @@ import { loadConfig } from "../../config.js";
 import { rawQuery } from "../../db/client.js";
 import { generateEmbedding } from "../../services/embedding-service.js";
 import {
-  ARTIFACT_DRAFT_MAX_CHARS,
+  ARTIFACT_MATERIAL_MAX_CHARS,
   ARTIFACT_NOUNS,
   ARTIFACT_SUBTYPES,
   proposedArtifactSchema,
   type ArtifactSubtype,
 } from "../../schemas/kinds.js";
 import { artifactIdentityText } from "../../services/artifact-service.js";
-import { mintArtifact } from "../../services/artifact-mint.js";
+import { mintArtifact, sendProposalMaterial } from "../../services/artifact-mint.js";
 import { platformFaultOf } from "../../services/deployment-fault.js";
 import { artifactPartLines } from "../../services/intake-service.js";
 import { KindError } from "../../services/node-kind.js";
@@ -82,12 +82,13 @@ export function getArtifactProposalToolDefinition(): Tool {
             "none), not_covered, and system, deployment, standard and standard_of together. A model: phenomenon and orientation " +
             "(descriptive or prescriptive) together, with held_by and not_covered optional. Other: not_covered.",
         },
-        draft: {
+        material: {
           type: "string",
           description:
-            `Optional, for a model or other: a first draft of its document, markdown with the embeds a page uses ([claim:<uuid>] ` +
-            `inline, {{node <uuid>}} on its own line), at most ${ARTIFACT_DRAFT_MAX_CHARS} characters. It is shown as a draft until ` +
-            `the artifact's own Steward revises it.`,
+            `Optional, for a model or other: what you know of it that its Steward should read, such as how its holders state ` +
+            `it or where it is set out, in markdown that may name nodes as [claim:<uuid>]; at most ${ARTIFACT_MATERIAL_MAX_CHARS} ` +
+            `characters. It goes to the new Steward as a message, a source it weighs. It is not the artifact's content: ` +
+            `the Steward writes all of that in its own pass.`,
         },
         reasoning: { type: "string", description: "Why the graph needs this artifact: what a reader would use it for." },
       },
@@ -118,18 +119,18 @@ export async function executeArtifactProposalTool(
   const statement = typeof input.specification === "string" ? input.specification.trim() : "";
   if (!statement) return fail("Give the specification: what the artifact is for and what it covers.");
   if (typeof input.reasoning !== "string" || !input.reasoning.trim()) return fail("Say why the graph needs this artifact.");
-  const draftBody = typeof input.draft === "string" && input.draft.trim() ? input.draft : null;
-  if (draftBody && subtype !== "model" && subtype !== "other") {
-    return fail("A draft is for a model or an artifact of no kind, whose Steward keeps a document.");
+  const materialBody = typeof input.material === "string" && input.material.trim() ? input.material : null;
+  if (materialBody && subtype !== "model" && subtype !== "other") {
+    return fail("Material is for a model or an artifact of no kind. Propose a list or a safety case by its specification and parts.");
   }
   const parsed = proposedArtifactSchema.safeParse({
     subtype,
     ...(input.parts != null ? { parts: input.parts } : {}),
-    ...(draftBody ? { draft: { body: draftBody } } : {}),
+    ...(materialBody ? { material: { body: materialBody } } : {}),
   });
   if (!parsed.success) {
     return fail(
-      `Nothing was proposed: the parts are not in a ${ARTIFACT_NOUNS[subtype]}'s shape: ` +
+      `Nothing was proposed: it is not in a ${ARTIFACT_NOUNS[subtype]} proposal's shape: ` +
         parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ")
     );
   }
@@ -185,6 +186,14 @@ export async function executeArtifactProposalTool(
       embedding,
       importance: proposedClaimImportancePrior,
       pipelineEpoch,
+    });
+    await sendProposalMaterial({
+      artifactId: id,
+      proposed,
+      specification: statement,
+      trigger: "steward_note",
+      sender: ctx.role === "curator" ? { kind: "curator" } : { kind: "steward", nodeId: ctx.claimId ?? null },
+      minted: true,
     });
     // A near-miss the Matcher could not rule out goes to the Curator (#738),
     // as for an artifact proposed from outside. Lazy, as intake's is.

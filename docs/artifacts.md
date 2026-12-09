@@ -39,22 +39,33 @@ its specification, never a similarity threshold.
 Every Steward and the Curator can propose an artifact with
 `propose_artifact` (`src/llm/tools/artifact-proposal-tools.ts`) when the
 graph needs one that no node it holds can be: a list a question's answer
-rests on, a model several claims are parts of. The proposal is a
-contribution like any other, filed under the agent's role: reviewed by the
-Contribution Reviewer, then matched by the Matcher. An agent does not mint
-an artifact directly.
+rests on, a model several claims are parts of. It proposes one as it
+mints any node, by asking the Matcher first (constitution, "Working
+Together"): a match names the artifact the graph holds and nothing is
+made; otherwise the artifact is minted with the specification and any
+parts given, and handed to a Steward of its own. It does not pass the
+Contribution Reviewer, which is the gate for what comes from outside the
+graph's agents. Its first pass is commissioned like any node's.
 
-### A page proposed as an artifact
+### Material for the Steward, and a page proposed as an artifact
 
-A person's saved page (`save_page`) can be proposed as a model or an
-artifact of no kind: on the page (`/ask/pages/:id`, "Propose as an
-artifact"), or with `propose_artifact` and its `page_id`. What is proposed
-is the specification the proposer writes, with a copy of the page's text as
-it is then as the draft. The page stays the person's and private; the copy
-becomes public if the proposal is accepted. A draft can also be given
-directly (`draft`, at most 60,000 characters). Either way the Contribution
-Reviewer reads it with the proposal, and the artifact's page shows it as
-the proposer's draft until its Steward revises it.
+Before its first pass an artifact's page holds only its specification: as
+the Contribution Reviewer admitted it, or as an agent of the graph proposed
+it. Everything else it says, a model's description and gears or an
+artifact of no kind's document, is written by its Steward when it assesses
+it.
+
+A proposal of a model or an artifact of no kind may carry material for the
+Steward: the proposer's own account (`material`, at most 60,000
+characters), or the text of a page they saved (`page_id`; on the page,
+`/ask/pages/:id`, "Propose as an artifact"). The Contribution Reviewer
+reads it with the proposal, and it is part of the proposal's record. Once
+the artifact exists the material waits in its inbox as a message
+(`sendProposalMaterial` in `src/services/artifact-mint.ts`), read on its
+next pass as a source; it is never written to the artifact's document or
+shown on its page. A saved page stays the person's and private; what goes
+with the proposal is a copy of its text as it was then. An agent of the
+graph proposing an artifact may send material the same way.
 
 ## The specification and its parts
 

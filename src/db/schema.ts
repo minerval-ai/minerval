@@ -8303,16 +8303,12 @@ export const artifactDocuments = pgTable(
       .notNull()
       .references(() => claims.id, { onDelete: "cascade" }),
     body: text("body").notNull(),
-    // How many times it has been written. 0 is a proposer's draft, which its
-    // Steward has not yet revised.
+    // How many times its Steward has written it. Every body is the Steward's,
+    // written in its passes: a proposer's text reaches the Steward as a
+    // message and is never stored here (constitution §II.6).
     revision: integer("revision").notNull().default(1),
-    // Who wrote the current body: the artifact's Steward, or the proposer's draft.
-    writtenBy: text("written_by").notNull(),
-    // The bodies it replaced, newest first: [{ revision, body, written_by, at }].
+    // The bodies it replaced, newest first: [{ revision, body, at }].
     history: jsonb("history").notNull().default([]),
-    // The saved page a proposer's draft came from, where it came from one.
-    // Not a foreign key: the page is its user's, and may be deleted.
-    fromPageId: uuid("from_page_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     sensitivityLabel: sensitivityLabelColumn(),
@@ -8320,7 +8316,7 @@ export const artifactDocuments = pgTable(
   },
   (table) => [
     originCheck("ck_artifact_documents_origin", table.origin),
-    check("ck_artifact_documents_revision", sql`${table.revision} >= 0`),
+    check("ck_artifact_documents_revision", sql`${table.revision} >= 1`),
     primaryKey({ columns: [table.claimId, table.sensitivityLabel, table.origin] }),
   ]
 );

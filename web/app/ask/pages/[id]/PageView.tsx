@@ -93,11 +93,11 @@ function Missing({ id }: { id: string }) {
 
 
 /**
- * A saved page offered to the graph as the draft of an artifact (constitution
- * §II.6, #1324): a model, or an artifact of no recurring kind. The proposer
- * says what it is for and what it covers; the page goes with it as a draft,
- * which the artifact's own Steward reads as a source and rewrites. Reviewed
- * like any proposal before anything is made.
+ * An artifact proposed from a saved page (constitution §II.6, #1324): a model,
+ * or an artifact of no recurring kind. The proposer says what it is for and
+ * what it covers; the page's text goes with it as material the artifact's own
+ * Steward reads as a source. Everything the artifact says is the Steward's.
+ * Reviewed like any proposal before anything is made.
  */
 function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () => void }) {
   const [subtype, setSubtype] = useState<"model" | "other">("other");
@@ -130,8 +130,8 @@ function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () =>
       <div className="kept-propose" role="status">
         <p>
           Proposed. The Contribution Reviewer reads the proposal and this page with it; once it is accepted, the graph
-          either finds an artifact it already holds with the same specification or makes a new one, whose Steward rewrites
-          the page as its own.{" "}
+          either finds an artifact it already holds with the same specification or makes a new one. Its Steward receives
+          this page as material and writes the artifact when it assesses it.{" "}
           {sent && <Link href={`/contributions/${sent}`}>Follow the proposal</Link>}
         </p>
         <button className="linklike" onClick={onClose}>
@@ -144,9 +144,10 @@ function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () =>
   return (
     <div className="kept-propose">
       <p className="order-caption">
-        Offer this page to the graph as the first draft of an artifact: knowledge not best held as one claim, quantity or
-        question. Its Steward reads the page as a source, states as nodes what in it should be, and rewrites it; until then
-        the artifact&rsquo;s page shows it as your draft. The page itself stays yours and private.
+        Propose an artifact from this page: knowledge not best held as one claim, quantity or question. The page goes to
+        the artifact&rsquo;s Steward as material, read as a source; the Steward writes everything the artifact says when it
+        assesses it, and until then the artifact is the specification you write here. The page itself stays yours and
+        private.
       </p>
       <fieldset className="kept-propose-kind">
         <legend>What it is</legend>

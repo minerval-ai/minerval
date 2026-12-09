@@ -51,7 +51,7 @@ const REVIEWED_COLUMNS: Record<string, string[]> = {
   case_elements: ["id", "case_id", "element_type", "parent_id", "node_id", "argument_id", "block", "statement", "standing", "standing_reason", "accepted_by", "acceptance", "departure", "raised_in_published", "position"],
   model_components: ["id", "model_id", "node_id", "role", "statement", "position"],
   model_relations: ["id", "model_id", "other_model_id", "relation", "note", "created_at"],
-  artifact_documents: ["node_id", "body", "revision", "written_by", "updated_at"],
+  artifact_documents: ["node_id", "body", "revision", "updated_at"],
 };
 
 async function refusal(p: Promise<unknown>): Promise<SqlRefusal> {

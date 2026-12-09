@@ -169,15 +169,3 @@ export function ArtifactDocumentBody({
     </div>
   );
 }
-
-/** Says when the document is its proposer's draft, which the Steward has not revised. */
-export function DraftNotice({ document, noun }: { document: Doc; noun: string }) {
-  if (!document.draft) return null;
-  return (
-    <p className={styles.draft} role="note">
-      <span className="sc">Proposer&rsquo;s draft</span> This {noun === "model" ? "description" : "document"} came with the
-      proposal and has not yet been revised by the {noun}&rsquo;s Steward, who reads it as a source and rewrites it. The
-      nodes it shows carry the graph&rsquo;s own judgments.
-    </p>
-  );
-}

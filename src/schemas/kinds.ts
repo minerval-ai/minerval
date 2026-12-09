@@ -258,32 +258,33 @@ export const modelSpecPartsSchema = modelSpecSchema;
 export const otherSpecPartsSchema = z.object({ not_covered: z.string().trim().min(1) }).strict();
 
 /**
- * The most a proposed draft may hold: the Contribution Reviewer reads it
- * whole, and a draft longer than this is a document to be built by the
- * artifact's Steward from the graph, not reviewed in one reading.
+ * The most a proposal's material may hold: the Contribution Reviewer reads
+ * it whole with the proposal.
  */
-export const ARTIFACT_DRAFT_MAX_CHARS = 60_000;
+export const ARTIFACT_MATERIAL_MAX_CHARS = 60_000;
 
 /**
- * A draft a proposer gives for an artifact whose Steward keeps a document:
- * markdown with the embeds a page uses. On a page made into a proposal it is
- * the page's text. It is reviewed with the proposal, starts the artifact's
- * document, and is shown as the proposer's draft until the Steward has
- * revised it.
+ * Material a proposer gives with a proposal for a model or an artifact of no
+ * kind: their own account of it, in markdown with the embeds a page uses, or
+ * the text of a page they saved. It is part of the proposal and its record,
+ * and reaches the artifact's Steward as a message, a source it reads
+ * (§II.7). It is never the artifact's content: everything the artifact says
+ * is written by its Steward in its pass (§II.6).
  */
-export const artifactDraftSchema = z
+export const artifactMaterialSchema = z
   .object({
-    body: z.string().trim().min(1).max(ARTIFACT_DRAFT_MAX_CHARS),
-    /** The saved page it came from, where it came from one. */
+    body: z.string().trim().min(1).max(ARTIFACT_MATERIAL_MAX_CHARS),
+    /** The saved page it was copied from, where it was copied from one. */
     page_id: z.string().uuid().optional(),
   })
   .strict();
-export type ArtifactDraft = z.infer<typeof artifactDraftSchema>;
+export type ArtifactMaterial = z.infer<typeof artifactMaterialSchema>;
 
 /**
  * What a propose_artifact proposal carries beside the specification's words
- * (which ride in proposed_canonical_form): which kind of artifact it is, and
- * any parts of that kind's suggested structure the proposer chose to give.
+ * (which ride in proposed_canonical_form): which kind of artifact it is,
+ * any parts of that kind's suggested structure the proposer chose to give,
+ * and for a model or an artifact of no kind any material for its Steward.
  * Stored on the contribution while it waits for review.
  */
 export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
@@ -293,14 +294,14 @@ export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
     .object({
       subtype: z.literal("model"),
       parts: modelSpecPartsSchema.optional(),
-      draft: artifactDraftSchema.optional(),
+      material: artifactMaterialSchema.optional(),
     })
     .strict(),
   z
     .object({
       subtype: z.literal("other"),
       parts: otherSpecPartsSchema.optional(),
-      draft: artifactDraftSchema.optional(),
+      material: artifactMaterialSchema.optional(),
     })
     .strict(),
 ]);

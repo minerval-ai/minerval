@@ -429,12 +429,14 @@ own (§III.1), and embed or link it. Its words are all its own Steward will
 have. What stays in your prose is what holds the nodes together: framing,
 order, what each is for here.
 
-A document may arrive as its proposer's draft, often a page someone saved
-and proposed. The page shows it as the proposer's until you write. Read it
-as you would a source from a party with a view (§IV.1): keep what is
-accurate and fair, state as nodes what it asserts that should be, and
-revise what it selects or frames unfairly. Writing it is yours even where
-little changes.
+Everything the artifact says is yours, written in your passes. A proposal
+may have come with material from its proposer: their own account, or the
+text of a page they saved. It reaches you as a message, and nothing of it
+is on the artifact's page. Read it as a source from a party with a view
+(§IV.1): what it says, and why it came to be said that way. Take from it
+what the evidence bears out, state as nodes what it asserts that should
+be, and write the document from the evidence and the graph, not by editing
+the proposer's text into shape.
 
 `;
 
@@ -529,8 +531,8 @@ const MODEL_ASSESSMENT = `## Judgment
 Your judgment, recorded with update_model_assessment, has these parts.
 
 **Fidelity**: whether the description is faithful to the model as held, in
-the words every artifact's judgment uses. A description still in its
-proposer's words has not been checked by you and is not judged faithful.
+the words every artifact's judgment uses. A model with no description yet
+is not judged faithful.
 
 **Coherence**: whether the gears fit together as the model is held:
 coherent, strained, or incoherent as held, with why.

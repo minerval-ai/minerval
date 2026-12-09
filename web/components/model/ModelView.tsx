@@ -21,7 +21,7 @@ import { Contribute } from "@/components/claim/Contribute";
 import { CiteClaim } from "@/components/claim/CiteClaim";
 import { PageHead } from "@/components/PageHead";
 import { FidelityBadge } from "@/components/list/FidelityBadge";
-import { ArtifactDocumentBody, ChangedSince, DraftNotice, NodeJudgment } from "@/components/artifact/ArtifactDocument";
+import { ArtifactDocumentBody, ChangedSince, NodeJudgment } from "@/components/artifact/ArtifactDocument";
 import listStyles from "@/components/list/list.module.css";
 import docStyles from "@/components/artifact/artifact.module.css";
 import styles from "./model.module.css";
@@ -351,14 +351,13 @@ export function ModelView({ detail, fixture = false }: { detail: ClaimDetail; fi
         <h2>The model</h2>
         {m.document ? (
           <>
-            <DraftNotice document={m.document} noun="model" />
             <ArtifactDocumentBody document={m.document} nodes={nodes} noun="model" />
             <p className={docStyles.revision}>
-              {m.document.draft ? "Draft" : `Revision ${m.document.revision}`} · {fmtDate(m.document.updated_at)}
+              Revision {m.document.revision} · {fmtDate(m.document.updated_at)}
             </p>
           </>
         ) : (
-          <p className={listStyles.empty}>No description is written yet.</p>
+          <p className={listStyles.empty}>Its Steward has not yet written the model; until its first assessment it is its specification.</p>
         )}
       </section>
 

@@ -186,9 +186,8 @@ unknown.
   refines, special_case_of, variant_of: model_id refines other_model_id;
   a rival pair is one row, read from both sides), note, created_at
 - `artifact_documents`: the document a model or a kindless artifact keeps.
-  node_id, body (markdown with page embeds), revision (0 while it is the
-  proposer's draft, unrevised by the Steward), written_by
-  (artifact_steward, proposer), updated_at
+  node_id, body (markdown with page embeds, written by the artifact's
+  Steward), revision, updated_at
 
 **What is fast.** Ids, node_id and target_node_id on every view, tags (use
 `= ANY` or `&&`), importance, assessed_at and created_at. Filter on these

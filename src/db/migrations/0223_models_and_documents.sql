@@ -9,9 +9,9 @@
 --
 -- artifact_documents holds the document the Steward of either keeps: for a
 -- model its neutral description, for an artifact of no kind the artifact
--- itself, markdown with the embeds a saved page uses. A proposal may carry a
--- draft (a saved page made into a proposal carries the page's text), which
--- starts the document at revision 0 until the Steward revises it.
+-- itself, markdown with the embeds a saved page uses. Every body in it is
+-- the Steward's, written in its passes; text a proposer gave reaches the
+-- Steward as a message and is not kept here.
 -- model_components holds the nodes a model's gears are, each with its role;
 -- model_relations, how one model stands to another of the same phenomenon.
 -- artifact_assessments gains a model's judgment: coherence, adequacy by
@@ -28,16 +28,14 @@ CREATE TABLE "artifact_documents" (
 	"claim_id" uuid NOT NULL,
 	"body" text NOT NULL,
 	"revision" integer DEFAULT 1 NOT NULL,
-	"written_by" text NOT NULL,
 	"history" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"from_page_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"sensitivity_label" text DEFAULT minerval_default_label() NOT NULL,
 	"origin" text DEFAULT 'local' NOT NULL,
 	CONSTRAINT "artifact_documents_claim_id_sensitivity_label_origin_pk" PRIMARY KEY("claim_id","sensitivity_label","origin"),
 	CONSTRAINT "ck_artifact_documents_origin" CHECK ("artifact_documents"."origin" IN ('local', 'mirror')),
-	CONSTRAINT "ck_artifact_documents_revision" CHECK ("artifact_documents"."revision" >= 0)
+	CONSTRAINT "ck_artifact_documents_revision" CHECK ("artifact_documents"."revision" >= 1)
 );
 --> statement-breakpoint
 CREATE TABLE "model_components" (
@@ -119,8 +117,7 @@ CREATE TRIGGER "mirror_row_guard_delete" BEFORE DELETE ON "model_relations" FOR 
 --> statement-breakpoint
 -- Read-only SQL over what an artifact holds (sql-service.ts SQL_VIEWS).
 -- Each column is one the API already serves on the artifact's page
--- (tests/db/sql-views.test.ts holds them to a reviewed list). A document's
--- from_page_id is left out: the page is its user's own.
+-- (tests/db/sql-views.test.ts holds them to a reviewed list).
 CREATE OR REPLACE VIEW public_read.artifacts AS
 SELECT s.claim_id AS node_id, s.subtype, s.statement, s.purpose, s.inclusion, s.exclusion, s.ordering, s.entry_kinds,
        s.system, s.deployment, s.conclusion_claim_id AS conclusion_id, s.standard, s.standard_of, s.framework,
@@ -149,7 +146,7 @@ SELECT r.id, r.model_id, r.other_model_id, r.relation, r.note, r.created_at
   FROM model_relations r;
 --> statement-breakpoint
 CREATE OR REPLACE VIEW public_read.artifact_documents AS
-SELECT d.claim_id AS node_id, d.body, d.revision, d.written_by, d.updated_at
+SELECT d.claim_id AS node_id, d.body, d.revision, d.updated_at
   FROM artifact_documents d;
 --> statement-breakpoint
 GRANT SELECT ON public_read.artifacts, public_read.artifact_assessments, public_read.case_elements,

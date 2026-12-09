@@ -1016,12 +1016,10 @@ From these the model's predictions follow: the epidemic grows while each case ca
 
 Holders of the model use it as a first account of an outbreak and as the base the field's richer models refine; its critics, and its holders in their more careful work, point to the mixing assumption as where it parts from real populations.`,
       revision: 3,
-      written_by: "artifact_steward",
-      draft: false,
       updated_at: ASSESSED,
       history: [
-        { revision: 2, written_by: "artifact_steward", at: "2026-10-01T10:00:00Z" },
-        { revision: 1, written_by: "artifact_steward", at: "2026-09-12T10:00:00Z" },
+        { revision: 2, at: "2026-10-01T10:00:00Z" },
+        { revision: 1, at: "2026-09-12T10:00:00Z" },
       ],
     },
     components: [
@@ -1081,8 +1079,9 @@ Holders of the model use it as a first account of an outbreak and as the base th
 };
 
 // An artifact of no recurring kind (#1324): a timeline proposed from a page a
-// reader saved. Its document is still the proposer's draft, and no Steward
-// has judged it yet.
+// reader saved and accepted, which no Steward has assessed yet: its page holds
+// only the specification it was admitted with, and the nodes it was proposed
+// with.
 export const FLU_TIMELINE_ID = "flu-1918-timeline";
 const TL = {
   spring: "6c1e5b0f-3a7d-4e0f-8a51-1d2f4e8d9b01",
@@ -1115,28 +1114,7 @@ export const FLU_TIMELINE: ClaimDetail = {
         "A timeline of the 1918–1920 influenza pandemic's three waves, for a reader who wants to see when each began, where, and how deadly it was, with the graph's judgment of each dated claim.",
       not_covered: "Where the pandemic began, which the graph's list of origin hypotheses covers.",
     },
-    document: {
-      body: `## Spring 1918
-
-The first wave was mild and is recorded mostly in military camps and in cities in the United States and Western Europe.
-
-{{node ${TL.spring}}}
-
-## Autumn 1918
-
-The second wave was the deadliest. Most of the pandemic's deaths fell between September and December 1918 [claim:${TL.autumn}].
-
-## Winter 1919 and after
-
-A third wave followed in early 1919, and smaller outbreaks continued into 1920 in some places.
-
-{{node ${TL.w3}}}`,
-      revision: 0,
-      written_by: "proposer",
-      draft: true,
-      updated_at: ASSESSED,
-      history: [],
-    },
+    document: null,
     nodes: [
       { id: TL.spring, text: "The first wave of the 1918 influenza pandemic, in spring 1918, had a case fatality rate below 1% in most places recorded.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },
       { id: TL.autumn, text: "Most deaths in the 1918–1920 influenza pandemic occurred between September and December 1918.", kind: "claim", status: "verified", credence: null, standing: null, estimate: null, unit: null, changed_since: false },

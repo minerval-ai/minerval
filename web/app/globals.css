@@ -2804,7 +2804,7 @@ a.label-chip:hover { border-color: var(--rule-strong); color: var(--ink); }
   border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink);
 }
 
-/* a page proposed as the draft of an artifact (#1324) */
+/* an artifact proposed from a saved page (#1324) */
 .kept-propose {
   font-family: var(--sans); font-size: 0.82rem; color: var(--ink-soft);
   border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; background: var(--paper-card);

@@ -130,8 +130,8 @@ export const CLAIM_VIEW_DESCRIPTION =
   "description is faithful to the model as held), `coherence`, `assessment.regimes` (adequacy in each regime it is used for), " +
   "`assessment.comparison` (its standing among rivals) and `headline` where one is honest; a model's components keep their own " +
   "assessments, and the model's adequacy is not a status of any of them; " +
-  "`artifact` on an artifact of no recurring kind (§II.6): its specification, `document` (markdown whose embeds name nodes, with " +
-  "`draft` true while it is still the proposer's draft), `nodes` (what it presents, with each node's own judgment), its fidelity " +
+  "`artifact` on an artifact of no recurring kind (§II.6): its specification, `document` (markdown whose embeds name nodes, " +
+  "written by its Steward; absent before its first pass), `nodes` (what it presents, with each node's own judgment), its fidelity " +
   "and `stale`; " +
   "`threshold_of` on a claim that cuts a quantity); `coverage`, " +
   COVERAGE_DESCRIPTION +

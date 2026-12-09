@@ -13,7 +13,7 @@ import {
 } from "../services/judgment-inputs-service.js";
 import { getClaimEvents } from "../services/claim-events-service.js";
 import { hybridSearch } from "../services/search-service.js";
-import { ARTIFACT_DRAFT_MAX_CHARS, ARTIFACT_SUBTYPES, NODE_KINDS, proposedArtifactSchema, type NodeKind } from "../schemas/kinds.js";
+import { ARTIFACT_MATERIAL_MAX_CHARS, ARTIFACT_SUBTYPES, NODE_KINDS, proposedArtifactSchema, type NodeKind } from "../schemas/kinds.js";
 import { getPage } from "../services/page-service.js";
 import { membersOnly } from "../permissions.js";
 import { COVERAGE_DESCRIPTION, COVERAGE_EVIDENCE, READER_COVERAGE_EVIDENCE, coverage, summarizeCoverage } from "../services/coverage-service.js";
@@ -1963,8 +1963,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
 
   // POST /claims/propose-artifact — propose an artifact (constitution §II.6):
   // a list, a safety case, a model or one of no recurring kind, by its
-  // specification, a model or kindless one with an optional draft (#1324,
-  // #488). An artifact is a node,
+  // specification, a model or kindless one with optional material for its
+  // Steward (#1324, #488). An artifact is a node,
   // and enters the graph as every node from outside does (Part VII): the
   // proposal is stored as a pending contribution, the Contribution Reviewer
   // decides whether to admit it, and on acceptance the Matcher decides
@@ -1979,9 +1979,10 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         "case, a model (an explicit account of how something works, with gears: moving parts and how they interact), or an " +
         "artifact of no recurring kind (other). " +
         "It is proposed by its specification, what it is for and what it covers; give the parts of its " +
-        "structure too where you have them, and its Steward writes out the rest. A model or an artifact of no kind may come with a " +
-        "draft of its document (draft), or with one of your user's saved pages as that draft (page_id): the draft is reviewed with " +
-        "the proposal and shown as the proposer's draft until the artifact's Steward revises it. The proposal is reviewed like any node's, and on " +
+        "structure too where you have them, and its Steward writes out the rest. A model or an artifact of no kind may come with " +
+        "material for its Steward: your own account of it (material), or the text of one of your user's saved pages (page_id). " +
+        "It is reviewed with the proposal and goes to the artifact's Steward as a source it reads; it is never shown as the " +
+        "artifact's content, all of which its Steward writes when it assesses it. The proposal is reviewed like any node's, and on " +
         "acceptance the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted. By " +
         "default its first pass runs as soon as review accepts it, paid by this proposal's charge (up to the claim_proposal cap; the " +
         "unused part settles back); assess: false proposes it without assessing and charges nothing.",
@@ -2017,22 +2018,22 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               "A model: phenomenon (what it accounts for) and orientation (descriptive or prescriptive) together, with held_by and " +
               "not_covered optional. Other: not_covered.",
           },
-          draft: {
+          material: {
             type: "string",
             minLength: 1,
-            maxLength: ARTIFACT_DRAFT_MAX_CHARS,
+            maxLength: ARTIFACT_MATERIAL_MAX_CHARS,
             description:
-              "Optional, for a model or other: a draft of its document, markdown with the embeds a page uses ([claim:<uuid>] inline, " +
-              "{{node <uuid>}}, {{nodes <uuid> ...}}, {{decomposition <uuid>}}). For a model it is the neutral description of its gears. " +
-              "Reviewed with the proposal. Not with page_id.",
+              "Optional, for a model or other: your account of it for its Steward to read, such as how its holders state a model " +
+              "or where it is set out, in markdown that may name nodes as [claim:<uuid>]. Reviewed with the proposal and part of its " +
+              "record; the Steward weighs it as a source and writes the artifact itself. Not with page_id.",
           },
           page_id: {
             type: "string",
             format: "uuid",
             description:
-              "Optional, for a model or other: one of your user's saved pages (save_page), whose text becomes the draft. The page " +
-              "stays theirs and private; what is proposed is a copy of its text as it is now, which becomes public on acceptance. " +
-              "Not with draft.",
+              "Optional, for a model or other: one of your user's saved pages (save_page), whose text goes as the material. The " +
+              "page stays theirs and private; a copy of its text as it is now goes with the proposal and is part of its record. " +
+              "Not with material.",
           },
           assess: {
             type: "boolean",
@@ -2083,7 +2084,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         specification: string;
         subtype: string;
         parts?: unknown;
-        draft?: string;
+        material?: string;
         page_id?: string;
         assess?: boolean;
       };
@@ -2092,21 +2093,21 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
       if (!specification) {
         return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: "Give the artifact's specification: what it is for and what it covers." } });
       }
-      // A draft, given or taken from a saved page, is for an artifact whose
-      // Steward keeps a document.
-      let draft: { body: string; page_id?: string } | undefined;
-      if (body.draft != null || body.page_id != null) {
+      // Material, given or copied from a saved page, is for an artifact whose
+      // Steward keeps a document; it reaches the Steward as a source.
+      let material: { body: string; page_id?: string } | undefined;
+      if (body.material != null || body.page_id != null) {
         if (body.subtype !== "model" && body.subtype !== "other") {
           return reply.code(400).send({
             error: {
               code: "INVALID_ARTIFACT",
               message:
-                "A draft is for a model or an artifact of no kind, whose Steward keeps a document. Propose a list or a safety case by its specification and parts.",
+                "Material is for a model or an artifact of no kind. Propose a list or a safety case by its specification and parts.",
             },
           });
         }
-        if (body.draft != null && body.page_id != null) {
-          return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: "Give a draft or a page_id, not both." } });
+        if (body.material != null && body.page_id != null) {
+          return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: "Give material or a page_id, not both." } });
         }
         if (body.page_id != null) {
           const userId = request.auth?.userId;
@@ -2114,25 +2115,25 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           if (!page) {
             return reply.code(404).send({ error: { code: "NOT_FOUND", message: "No saved page of yours has that id." } });
           }
-          if (page.body.length > ARTIFACT_DRAFT_MAX_CHARS) {
+          if (page.body.length > ARTIFACT_MATERIAL_MAX_CHARS) {
             return reply.code(400).send({
               error: {
                 code: "INVALID_ARTIFACT",
                 message:
-                  `A draft holds at most ${ARTIFACT_DRAFT_MAX_CHARS} characters, because the review reads it whole; this page has ` +
-                  `${page.body.length}. Propose the artifact by its specification and let its Steward build it, or shorten the page.`,
+                  `Material holds at most ${ARTIFACT_MATERIAL_MAX_CHARS} characters, because the review reads it whole; this page has ` +
+                  `${page.body.length}. Propose the artifact by its specification alone, or shorten the page.`,
               },
             });
           }
-          draft = { body: page.body, page_id: page.id };
+          material = { body: page.body, page_id: page.id };
         } else {
-          draft = { body: String(body.draft) };
+          material = { body: String(body.material) };
         }
       }
       const parsed = proposedArtifactSchema.safeParse({
         subtype: body.subtype,
         ...(body.parts != null ? { parts: body.parts } : {}),
-        ...(draft ? { draft } : {}),
+        ...(material ? { material } : {}),
       });
       if (!parsed.success) {
         return reply.code(400).send({

@@ -15,9 +15,11 @@
  * syncDocumentDrawsOn after either changes).
  *
  * One row for each artifact in each layer. A write replaces the body whole
- * and keeps the one it replaced in `history`. A draft given with a proposal
- * is written at revision 0 by the proposer and shown as the proposer's draft
- * until the Steward revises it.
+ * and keeps the one it replaced in `history`. Every body is the Steward's,
+ * written in its passes. What a proposer gave with a proposal (text of its
+ * own, or a page someone saved) reached the Steward as a message, a source
+ * it reads, and is never written here or shown as the artifact's (§II.6,
+ * and §V.2: the page is unmarked by the exchanges behind it).
  *
  * An artifact of no kind's specification is its words alone (with what it
  * does not cover, where it says), written here too. Its judgment is the
@@ -27,7 +29,6 @@ import { sameLabelOnly, writtenAtOwnLabel } from "../db/clearance.js";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { currentLabel, getUsageContext } from "../llm/usage-context.js";
 import {
-  ARTIFACT_DRAFT_MAX_CHARS,
   ARTIFACT_FIDELITIES,
   ARTIFACT_NOUNS,
   DOCUMENT_SUBTYPES,
@@ -47,13 +48,9 @@ import { PAGE_MAX_BODY_CHARS, PAGE_MAX_DECOMPOSITIONS, PAGE_MAX_NODES, pageEmbed
 /** Bodies a document keeps of what it said before, newest first: as many as a saved page keeps. */
 export const DOCUMENT_HISTORY_KEPT = 20;
 
-/** Who wrote a document's current body. */
-export type DocumentAuthor = "artifact_steward" | "proposer";
-
 export interface DocumentHistoryEntry {
   revision: number;
   body: string;
-  written_by: string;
   at: string;
 }
 
@@ -170,17 +167,17 @@ export async function syncDocumentDrawsOn(tx: TxQuery, claimId: string, createdB
 }
 
 /**
- * Write a document artifact's body: a draft from a proposal (revision 0,
- * written once, when the artifact is minted) or its Steward's text. The
+ * Write a document artifact's body. Only its Steward writes one, in its
+ * pass: what a proposer gave reached the Steward as a message (§II.6). The
  * body it replaces is kept in its history.
  */
-export async function writeDocumentIn(
+async function writeDocumentIn(
   tx: TxQuery,
-  input: { claimId: string; body: string; writtenBy: DocumentAuthor; fromPageId?: string | null; createdBy: string }
+  input: { claimId: string; body: string; createdBy: string }
 ): Promise<{ revision: number }> {
   const body = input.body.trim();
   if (!body) throw new KindError("A document has a body.");
-  const max = input.writtenBy === "proposer" ? ARTIFACT_DRAFT_MAX_CHARS : PAGE_MAX_BODY_CHARS;
+  const max = PAGE_MAX_BODY_CHARS;
   if (body.length > max) throw new KindError(`A document holds at most ${max} characters; this one is ${body.length}.`);
   await checkDocumentEmbeds(tx, input.claimId, body);
   await refuseWhereHeldBelow(
@@ -191,28 +188,28 @@ export async function writeDocumentIn(
     (message) => new KindError(message)
   );
   const label = currentLabel();
-  const [prior] = await tx.query<{ body: string; revision: number; written_by: string; updated_at: Date; history: DocumentHistoryEntry[] }>(
-    `SELECT body, revision, written_by, updated_at, history FROM artifact_documents
+  const [prior] = await tx.query<{ body: string; revision: number; updated_at: Date; history: DocumentHistoryEntry[] }>(
+    `SELECT body, revision, updated_at, history FROM artifact_documents
       WHERE claim_id = $1 AND sensitivity_label = $2 AND origin = 'local'`,
     [input.claimId, label]
   );
-  const revision = input.writtenBy === "proposer" ? 0 : (prior?.revision ?? 0) + 1;
+  const revision = (prior?.revision ?? 0) + 1;
   const history: DocumentHistoryEntry[] = prior
     ? [
-        { revision: prior.revision, body: prior.body, written_by: prior.written_by, at: new Date(prior.updated_at).toISOString() },
+        { revision: prior.revision, body: prior.body, at: new Date(prior.updated_at).toISOString() },
         ...(prior.history ?? []),
       ].slice(0, DOCUMENT_HISTORY_KEPT)
     : [];
   writtenAtOwnLabel(
     await tx.query<{ claim_id: string }>(
-      `INSERT INTO artifact_documents (claim_id, body, revision, written_by, history, from_page_id, sensitivity_label)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
+      `INSERT INTO artifact_documents (claim_id, body, revision, history, sensitivity_label)
+       VALUES ($1, $2, $3, $4::jsonb, $5)
        ON CONFLICT (claim_id, sensitivity_label, origin) DO UPDATE
-         SET body = EXCLUDED.body, revision = EXCLUDED.revision, written_by = EXCLUDED.written_by,
+         SET body = EXCLUDED.body, revision = EXCLUDED.revision,
              history = EXCLUDED.history, updated_at = now()
        ${sameLabelOnly("artifact_documents")}
        RETURNING claim_id`,
-      [input.claimId, body, revision, input.writtenBy, JSON.stringify(history), input.fromPageId ?? null, label]
+      [input.claimId, body, revision, JSON.stringify(history), label]
     ),
     "this artifact's document"
   );
@@ -268,7 +265,6 @@ export async function writeArtifactDocument(input: {
     const { revision } = await writeDocumentIn(tx, {
       claimId: input.claimId,
       body,
-      writtenBy: "artifact_steward",
       createdBy: input.createdBy,
     });
     return { revision, embeds: pageEmbeds(body).ids.length };
@@ -429,28 +425,22 @@ export async function insertArtifactAssessment(
 export interface DocumentView {
   body: string;
   revision: number;
-  /** "proposer" while the body is the draft that came with the proposal. */
-  written_by: string;
-  /** Whether the body is still the proposer's draft, which its Steward has not revised. */
-  draft: boolean;
   updated_at: string;
   /** Earlier revisions, newest first: who wrote each and when, without their bodies. */
   history: Array<Omit<DocumentHistoryEntry, "body">>;
 }
 
 export async function getDocument(claimId: string): Promise<DocumentView | null> {
-  const [row] = await rawQuery<{ body: string; revision: number; written_by: string; updated_at: Date; history: DocumentHistoryEntry[] }>(
-    `SELECT body, revision, written_by, updated_at, history FROM artifact_documents d WHERE claim_id = $1${oneDocumentSql("d")}`,
+  const [row] = await rawQuery<{ body: string; revision: number; updated_at: Date; history: DocumentHistoryEntry[] }>(
+    `SELECT body, revision, updated_at, history FROM artifact_documents d WHERE claim_id = $1${oneDocumentSql("d")}`,
     [claimId]
   );
   if (!row) return null;
   return {
     body: row.body,
     revision: row.revision,
-    written_by: row.written_by,
-    draft: row.written_by === "proposer",
     updated_at: new Date(row.updated_at).toISOString(),
-    history: (row.history ?? []).map(({ revision, written_by, at }) => ({ revision, written_by, at })),
+    history: (row.history ?? []).map(({ revision, at }) => ({ revision, at })),
   };
 }
 

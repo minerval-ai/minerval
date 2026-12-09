@@ -3,11 +3,12 @@ import { auth } from "../../../../../../auth";
 import { accountApiConfigured, proposeArtifactIntake, AccountApiError } from "../../../../../../lib/account-api";
 import { gettingOwlsFor } from "../../../../../../lib/load-owl-source";
 
-// A saved page proposed as an artifact (constitution §II.6, #1324): the page
-// becomes the draft of a model or an artifact of no recurring kind, under a
-// specification the proposer writes. Nothing is minted here: the proposal goes
-// to the Contribution Reviewer and, accepted, through the Matcher; the
-// artifact's own Steward reads the draft as a source and rewrites it.
+// A model or an artifact of no recurring kind proposed from a saved page
+// (constitution §II.6, #1324), under a specification the proposer writes.
+// Nothing is minted here: the proposal goes to the Contribution Reviewer and,
+// accepted, through the Matcher. The page's text goes with it as material
+// the artifact's Steward reads as a source; everything the artifact says is
+// the Steward's, written when it assesses it.
 
 export const runtime = "nodejs";
 

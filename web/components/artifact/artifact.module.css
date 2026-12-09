@@ -24,11 +24,4 @@
 .missing { font-family: var(--sans); font-size: 0.8rem; color: var(--muted); font-style: italic; }
 .caption { font-family: var(--sans); font-size: 0.76rem; color: var(--muted); margin: 0.2rem 0 0.8rem; }
 
-.draft {
-  font-family: var(--sans); font-size: 0.8rem; color: var(--ink-soft);
-  border: 1px dashed var(--rule-strong); border-radius: 4px;
-  padding: 0.55rem 0.75rem; margin: 0.8rem 0 0.4rem; line-height: 1.5;
-}
-.draft :global(.sc) { margin-right: 0.35rem; color: var(--ink); }
-
 .revision { font-family: var(--sans); font-size: 0.74rem; color: var(--faint); margin: 0 0 1rem; }

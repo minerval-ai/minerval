@@ -256,8 +256,8 @@ skill bundles it in full, and the section numbers below point into it.
   or `untested`), and how it stands among its rivals. Report the regime
   that matches your user's use, not the `headline` alone, and never as a
   verdict on its components: a model can be a useful approximation while
-  an assumption of it is false. A description still marked as its
-  proposer's draft has not been checked by its Steward.
+  an assumption of it is false. A model its Steward has not yet assessed
+  has its specification and no description.
 - **An artifact of no recurring kind** (`artifact` on `get_claim`) is a
   document its Steward keeps, judged for fidelity as a list is. Cite the
   nodes it presents for what they assert, each with its own verdict.
@@ -383,10 +383,10 @@ support matters:
     `safety_case`, `model` or `other` and its specification: what it is
     for and what it covers. Give the parts of its structure
     in `parts` where you have them; its Steward writes out the rest. For a
-    model or other you may give a first draft of its document in `draft`,
-    or `page_id` to propose a page you saved with `save_page` as the
-    draft; its Steward reads the draft as a source and rewrites it, and
-    the page shows it as yours until then. It is
+    model or other you may give your own account of it in `material`, or
+    `page_id` to send the text of a page you saved with `save_page`; it
+    goes to its Steward as a source, and is never shown as the artifact's
+    content, all of which its Steward writes. It is
     reviewed and matched like any proposal, spends owls the same way, and
     lands on an artifact the graph already holds with the same
     specification where there is one.

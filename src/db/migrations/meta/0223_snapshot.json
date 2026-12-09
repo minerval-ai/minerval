@@ -35036,24 +35036,12 @@
           "notNull": true,
           "default": 1
         },
-        "written_by": {
-          "name": "written_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "history": {
           "name": "history",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "from_page_id": {
-          "name": "from_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -35132,7 +35120,7 @@
         },
         "ck_artifact_documents_revision": {
           "name": "ck_artifact_documents_revision",
-          "value": "\"artifact_documents\".\"revision\" >= 0"
+          "value": "\"artifact_documents\".\"revision\" >= 1"
         }
       },
       "isRLSEnabled": false

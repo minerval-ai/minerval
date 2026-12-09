@@ -2498,15 +2498,12 @@ export interface AssessmentUnderWay {
 // src/services/artifact-document-service.ts.
 // ---------------------------------------------------------------------------
 
-/** The document a model's or a kindless artifact's Steward keeps: markdown with the embeds a saved page uses. */
+/** The document a model's or a kindless artifact's Steward writes in its passes: markdown with the embeds a saved page uses. */
 export interface ArtifactDocument {
   body: string;
   revision: number;
-  written_by: string;
-  /** Still the proposer's draft, which the artifact's Steward has not revised. */
-  draft: boolean;
   updated_at: string;
-  history: Array<{ revision: number; written_by: string; at: string }>;
+  history: Array<{ revision: number; at: string }>;
 }
 
 /** A node an artifact presents, with the graph's own judgment of it. */

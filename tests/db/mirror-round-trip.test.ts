@@ -353,7 +353,6 @@ async function seedPublicGraph(): Promise<void> {
   await ins(pub, "artifact_documents", {
     claim_id: id.model,
     body: `Spared muscle cells dedifferentiate and divide. [claim:${id.child}]`,
-    written_by: "artifact_steward",
   });
   await ins(pub, "model_components", {
     id: id.modelPart,

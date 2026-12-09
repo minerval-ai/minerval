@@ -134,7 +134,7 @@ An **artifact** is a node for knowledge that is not best held as a single claim,
 
 Each artifact has a specification: what it is for and what it covers. Its identity is the specification, not its rendering. Two artifacts with the same specification are one, and are merged as claims are (§II.9). Some kinds of artifact recur, and the graph keeps a suggested structure for them, which a Steward writes out from the specification and may depart from where the subject needs. An artifact of no recurring kind has its specification in words and a document its Steward keeps, which presents the nodes it draws on as the graph holds them.
 
-An artifact enters the graph as any node does. One proposed from outside passes the Contribution Reviewer, and the Matcher decides whether the graph already holds an artifact with the same specification (Part VII). A Steward or the Curator whose work shows that readers need an artifact the graph does not hold may propose one, through the Matcher, and it is given a Steward of its own. A proposal may carry a draft of the artifact's content, which its Steward reads as a source and revises; the page shows it as the proposer's until then.
+An artifact enters the graph as any node does. One proposed from outside passes the Contribution Reviewer, and the Matcher decides whether the graph already holds an artifact with the same specification (Part VII). A Steward or the Curator whose work shows that readers need an artifact the graph does not hold may propose one, through the Matcher, and it is given a Steward of its own. A proposer may send its Steward material, such as their own account of the artifact, which the Steward reads as a source. Everything an artifact says is written by its Steward when it assesses it; until then its page holds only the specification it was admitted or proposed with.
 
 An artifact is held to the same standards as everything else in the graph (§IV.1 to §IV.4): its sources are read and weighed, its uncertainty is stated, and its reasoning is open to challenge. A point in it that is contested or relied on elsewhere, and that is properly a claim, quantity, or question (§II.1), is stated as one and linked, so the dispute is assessed where evidence can reach it. Where an artifact presents a node, it presents the node's judgment as the graph holds it.
 
@@ -1381,12 +1381,14 @@ own (§III.1), and embed or link it. Its words are all its own Steward will
 have. What stays in your prose is what holds the nodes together: framing,
 order, what each is for here.
 
-A document may arrive as its proposer's draft, often a page someone saved
-and proposed. The page shows it as the proposer's until you write. Read it
-as you would a source from a party with a view (§IV.1): keep what is
-accurate and fair, state as nodes what it asserts that should be, and
-revise what it selects or frames unfairly. Writing it is yours even where
-little changes.
+Everything the artifact says is yours, written in your passes. A proposal
+may have come with material from its proposer: their own account, or the
+text of a page they saved. It reaches you as a message, and nothing of it
+is on the artifact's page. Read it as a source from a party with a view
+(§IV.1): what it says, and why it came to be said that way. Take from it
+what the evidence bears out, state as nodes what it asserts that should
+be, and write the document from the evidence and the graph, not by editing
+the proposer's text into shape.
 
 ## Importance
 
@@ -1408,8 +1410,8 @@ your estimate replaces it in either direction.
 Your judgment, recorded with update_model_assessment, has these parts.
 
 **Fidelity**: whether the description is faithful to the model as held, in
-the words every artifact's judgment uses. A description still in its
-proposer's words has not been checked by you and is not judged faithful.
+the words every artifact's judgment uses. A model with no description yet
+is not judged faithful.
 
 **Coherence**: whether the gears fit together as the model is held:
 coherent, strained, or incoherent as held, with why.
@@ -1642,12 +1644,14 @@ own (§III.1), and embed or link it. Its words are all its own Steward will
 have. What stays in your prose is what holds the nodes together: framing,
 order, what each is for here.
 
-A document may arrive as its proposer's draft, often a page someone saved
-and proposed. The page shows it as the proposer's until you write. Read it
-as you would a source from a party with a view (§IV.1): keep what is
-accurate and fair, state as nodes what it asserts that should be, and
-revise what it selects or frames unfairly. Writing it is yours even where
-little changes.
+Everything the artifact says is yours, written in your passes. A proposal
+may have come with material from its proposer: their own account, or the
+text of a page they saved. It reaches you as a message, and nothing of it
+is on the artifact's page. Read it as a source from a party with a view
+(§IV.1): what it says, and why it came to be said that way. Take from it
+what the evidence bears out, state as nodes what it asserts that should
+be, and write the document from the evidence and the graph, not by editing
+the proposer's text into shape.
 
 ## Importance
 
