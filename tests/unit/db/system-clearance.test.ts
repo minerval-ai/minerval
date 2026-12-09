@@ -100,6 +100,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "A connect request, the deployment an admin approved with its grants and the organization's log entry for it, the nonces of signed writes, and the record of those writes: all for a key whose signature was checked or an admin of the organization. Nothing that carries a label.",
     ],
   ],
+  "src/services/email-service.ts": [
+    [
+      "An account's verified email address is read to send it the correspondents it follows by email.",
+      "Nothing: it reads sign_in_identities, which carries no label, for one account's own verified addresses. The subscription it starts is written afterwards, at the correspondent's label, outside this clearance.",
+    ],
+  ],
   "src/services/event-webhook-service.ts": [
     [
       "A webhook subscription is the account's own record, kept on the owner's connection as an API key is; making one reads the account's standing and its other subscriptions, none of which carries a label.",

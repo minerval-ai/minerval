@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { nameOf, type Follow } from "@/lib/correspondents";
+import type { EmailFollow } from "@/lib/account-api";
 import styles from "./correspondents.module.css";
 
 // The signed-in reader's follows (#1281): pause or unfollow each, and one
-// private feed of all of them for a feed reader.
-export function FollowsPanel({ follows: initial }: { follows: Follow[] }) {
+// private feed of all of them for a feed reader; and what comes by email,
+// each output or weekly, to change or stop.
+export function FollowsPanel({ follows: initial, emailFollows: initialEmail }: { follows: Follow[]; emailFollows: EmailFollow[] }) {
   const [follows, setFollows] = useState(initial);
+  const [emailFollows, setEmailFollows] = useState(initialEmail);
   const [feed, setFeed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,6 +30,22 @@ export function FollowsPanel({ follows: initial }: { follows: Follow[] }) {
       what === "unfollow"
         ? all.filter((x) => x.correspondent_id !== f.correspondent_id)
         : all.map((x) => (x.correspondent_id === f.correspondent_id ? { ...x, paused: what === "pause" } : x))
+    );
+  };
+
+  const actOnEmail = async (e: EmailFollow, what: "each" | "weekly" | "stop") => {
+    setError(null);
+    const res = await fetch(`/api/email/subscriptions/${e.id}`, {
+      method: what === "stop" ? "DELETE" : "PATCH",
+      headers: { "content-type": "application/json" },
+      body: what === "stop" ? undefined : JSON.stringify({ cadence: what }),
+    });
+    if (!res.ok) {
+      setError("That did not go through; please try again.");
+      return;
+    }
+    setEmailFollows((all) =>
+      what === "stop" ? all.filter((x) => x.id !== e.id) : all.map((x) => (x.id === e.id ? { ...x, cadence: what } : x))
     );
   };
 
@@ -61,6 +80,31 @@ export function FollowsPanel({ follows: initial }: { follows: Follow[] }) {
             </li>
           ))}
         </ul>
+      )}
+      {emailFollows.length > 0 && (
+        <>
+          <h2 className="sc">By email</h2>
+          <ul className={styles.follows}>
+            {emailFollows.map((e) => (
+              <li key={e.id}>
+                <Link href={`/correspondents/${e.correspondent_id}`}>{nameOf(e)}</Link>
+                <span className={styles.note}>
+                  {" "}
+                  {e.cadence === "weekly" ? "weekly" : "each output"}
+                  {!e.confirmed && " · waiting on the link mailed to " + e.address}
+                </span>
+                <span className={styles.followActions}>
+                  <button type="button" onClick={() => actOnEmail(e, e.cadence === "weekly" ? "each" : "weekly")}>
+                    {e.cadence === "weekly" ? "Each output" : "Weekly"}
+                  </button>
+                  <button type="button" onClick={() => actOnEmail(e, "stop")}>
+                    Stop
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <h2 className="sc">Feed reader</h2>
       {feed ? (

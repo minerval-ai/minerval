@@ -385,6 +385,10 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
   unfollow_correspondent: "As follow_correspondent: private, free, and following again undoes it.",
   save_correspondent_update: "Private to the user and free: a bookmark on an output, undone by unsave_correspondent_update.",
   unsave_correspondent_update: "As save_correspondent_update: private, free, and saving again undoes it.",
+  follow_correspondent_by_email:
+    "Free and reversible: with no address it uses the user's own verified address and they can stop it from any email or with stop_email_follow; any other address only gets a confirmation link, and nothing more unless its owner follows it.",
+  set_email_follow_cadence: "The user's own email follow, changed between each output and the weekly email; free, and changing it back undoes it.",
+  stop_email_follow: "Ends one of the user's own email follows; free, and following again restores it.",
   reset_following_feed_address:
     "Private to the user and free: a new address for their own feed of what they follow. It sends nothing anywhere; the old address stops working and the new one is shown to the user.",
   match_claim: "A private analysis, metered and charged as its description states; it writes nothing to the graph.",

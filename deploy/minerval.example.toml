@@ -278,6 +278,15 @@ cap_text_analysis_owls = 0.1
 # url = "http://sandbox:8080"
 # hour_cost_micro_usd = 50000
 
+# Email to correspondents' readers (docs/allocation.md, "Email"). Off until
+# enabled is true; from must be an identity verified in SES, and SES reports
+# bounces and complaints to the SNS topic, which posts to /email/sns.
+# [email]
+# enabled = false
+# from = "Minerval <correspondents@example.org>"
+# ses_region = "us-east-1"
+# sns_topic_arn = "arn:aws:sns:us-east-1:123456789012:minerval-email"
+
 # Whether this deployment learns of new releases from the public graph
 # ("daily", or "never" where it must reach nothing outside), and where it
 # reads the list. It reads it unsigned and says nothing of itself.

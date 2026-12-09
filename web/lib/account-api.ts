@@ -2139,3 +2139,64 @@ export async function followsOpml(externalId: string): Promise<string> {
   if (!res.ok) throw new AccountApiError(`Minerval API ${res.status} for the follows list`, res.status);
   return res.text();
 }
+
+// --- following correspondents by email (#1281) --------------------------------
+// Signed in, the act is the person's and the API uses their verified address.
+// Signed out, it goes as nobody (the web's own key, no acting user), and the
+// address must be confirmed through the link mailed to it.
+
+export interface EmailFollow {
+  id: string;
+  address: string;
+  correspondent_id: string;
+  title: string;
+  name: string | null;
+  cadence: "each" | "weekly";
+  confirmed: boolean;
+  created_at: string;
+}
+
+export async function followByEmail(
+  externalId: string | null,
+  correspondentId: string,
+  body: { cadence: "each" | "weekly"; address?: string }
+): Promise<{ outcome: "subscribed" | "confirmation_sent"; in_words?: string }> {
+  return accountFetch(`/correspondents/${pathSegment(correspondentId)}/email-subscriptions`, {
+    method: "POST",
+    body,
+    ...(externalId ? { actingUser: externalId } : { noViewer: true as const }),
+  });
+}
+
+export async function listEmailFollows(externalId: string): Promise<EmailFollow[]> {
+  return (await accountFetch<{ subscriptions: EmailFollow[] }>(`/email/subscriptions`, { actingUser: externalId }))
+    .subscriptions;
+}
+
+export async function setEmailFollowCadence(
+  externalId: string,
+  id: string,
+  cadence: "each" | "weekly"
+): Promise<{ cadence: string }> {
+  return accountFetch(`/email/subscriptions/${pathSegment(id)}`, { method: "PATCH", body: { cadence }, actingUser: externalId });
+}
+
+export async function stopEmailFollow(externalId: string, id: string): Promise<{ unsubscribed: boolean }> {
+  return accountFetch(`/email/subscriptions/${pathSegment(id)}`, { method: "DELETE", actingUser: externalId });
+}
+
+/** Follow a confirmation link. Nobody need be signed in: the token is the proof. */
+export async function confirmEmailFollow(
+  token: string
+): Promise<{ confirmed: boolean; correspondent: { id: string; name: string }; cadence: string }> {
+  return accountFetch(`/email/confirm/${pathSegment(token)}`, { method: "POST", noViewer: true });
+}
+
+/** Follow an unsubscribe link. Nobody need be signed in: the token is the proof. */
+export async function unsubscribeEmailFollow(
+  token: string,
+  scope: "one" | "weekly" = "one"
+): Promise<{ unsubscribed: boolean; correspondent: { id: string; name: string } }> {
+  const q = scope === "weekly" ? "?scope=weekly" : "";
+  return accountFetch(`/email/unsubscribe/${pathSegment(token)}${q}`, { method: "POST", noViewer: true });
+}

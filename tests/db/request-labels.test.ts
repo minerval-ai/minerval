@@ -1450,6 +1450,17 @@ describe("every route that writes, driven against a private target", () => {
     return c!.id;
   }
 
+  /** An email follow of a Correspondent at `label`, started by `both` and not yet confirmed. */
+  async function emailFollowAt(label: string): Promise<string> {
+    const correspondentId = await correspondentAt(label);
+    const [s] = await rawQuery<{ id: string }>(
+      `INSERT INTO email_subscriptions (address, account_id, correspondent_id, cadence, unsubscribe_token, sensitivity_label)
+       VALUES ($1, $2, $3, 'each', $4, $5) RETURNING id`,
+      [`rl-${randomUUID().slice(0, 8)}@example.org`, both.id, correspondentId, randomUUID(), label]
+    );
+    return s!.id;
+  }
+
   /** One output of a Correspondent at `label`. */
   async function correspondentUpdateAt(label: string): Promise<string> {
     const correspondentId = await correspondentAt(label);
@@ -1693,6 +1704,20 @@ describe("every route that writes, driven against a private target", () => {
       const followed = await as(both, { method: "PUT", url: `/correspondents/${id}/follow`, payload: {} });
       expect(followed.statusCode, followed.body).toBe(200);
       return () => as(both, { method: "DELETE", url: `/correspondents/${id}/follow` });
+    },
+    // Only a correspondent at the public label can be followed by email, so
+    // these are refused here; an email follow at rl-a is written by hand.
+    "POST /correspondents/:id/email-subscriptions": async () => {
+      const id = await correspondentAt(A);
+      return () => post(both, `/correspondents/${id}/email-subscriptions`, { address: "rl-a@example.org" });
+    },
+    "PATCH /email/subscriptions/:id": async () => {
+      const id = await emailFollowAt(A);
+      return () => as(both, { method: "PATCH", url: `/email/subscriptions/${id}`, payload: { cadence: "weekly" } });
+    },
+    "DELETE /email/subscriptions/:id": async () => {
+      const id = await emailFollowAt(A);
+      return () => as(both, { method: "DELETE", url: `/email/subscriptions/${id}` });
     },
     // No correspondent on a members-only deployment can take Common Notes as
     // its outlet, so a note here is written by hand: holding it back is the

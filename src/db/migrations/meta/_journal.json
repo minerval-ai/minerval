@@ -1569,6 +1569,13 @@
       "when": 1796770620774,
       "tag": "0223_contribution_addressed_mandate",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1796828196168,
+      "tag": "0224_correspondent_email",
+      "breakpoints": true
     }
   ]
 }

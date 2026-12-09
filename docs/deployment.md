@@ -407,6 +407,17 @@ The signing key is a secret (above).
 | `url` | The address of the sandbox service agents run commands over file sets in. Left out, sets can be added and not explored. | `SANDBOX_URL` |
 | `hour_cost_micro_usd` | What an hour of sandbox time is charged to a run, in millionths of a dollar. `0` charges nothing, and each run is told so. | `SANDBOX_HOUR_COST_MICRO_USD` |
 
+#### `[email]`
+
+Email to correspondents' readers ([allocation.md](allocation.md), "Email"). Nothing is sent until `enabled` is true and `from` is set.
+
+| Name | What it sets | Environment variable |
+|---|---|---|
+| `enabled` | Whether readers may follow a correspondent by email, and mail is sent. `false`, the starting value. The administrators may change it in the app. | `EMAIL_ENABLED` |
+| `from` | The address mail is sent from. It must be an identity verified in SES, with SPF, DKIM and DMARC set for its domain. | `EMAIL_FROM` |
+| `ses_region` | The AWS region mail is sent through. Left out, `AWS_REGION`. | `EMAIL_SES_REGION` |
+| `sns_topic_arn` | The SNS topic SES reports bounces and complaints to. Subscribe `https://<api>/email/sns` to it; a message from any other topic, or one whose signature does not check out, is refused. | `EMAIL_SNS_TOPIC_ARN` |
+
 #### `[releases]`
 
 | Setting | What it is | Environment variable |

@@ -13,6 +13,7 @@ import {
 import { cadenceOf, nameOf } from "@/lib/correspondents";
 import { Avatar, OutputList, dateOf } from "@/components/correspondents/OutputCard";
 import { FollowButton } from "@/components/correspondents/FollowButton";
+import { EmailFollow } from "@/components/correspondents/EmailFollow";
 import { Judgment } from "@/components/correspondents/Judgment";
 import styles from "@/components/correspondents/correspondents.module.css";
 
@@ -77,6 +78,7 @@ export default async function CorrespondentHome({
       />
       <div className={styles.homeActions}>
         <FollowButton correspondentId={c.id} name={name} />
+        {c.email_follow && <EmailFollow correspondentId={c.id} name={name} />}
         <a href={`/correspondents/${c.id}/feed`} className={styles.feedLink}>
           Feed
         </a>
