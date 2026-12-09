@@ -465,6 +465,17 @@ async function getContributionDetails(
       ).catch(() => [])
     : [];
 
+  // A propose_request addressed to a mandate another graph published here (docs/published-pages.md, "A published
+  // mandate"): the mandate, with the terms it takes requests under. The contributor chose it; the request is filed
+  // addressed to it.
+  const [toMandate] = contribution.addressedToFaceId
+    ? await rawQuery<{ id: string; name: string; terms: string; publisher: string; withdrawn_at: Date | null }>(
+        `SELECT f.id, f.name, f.can_be_asked AS terms, c.display_name AS publisher, f.withdrawn_at
+           FROM label_faces f JOIN contributors c ON c.id = f.publisher_account_id WHERE f.id = $1`,
+        [contribution.addressedToFaceId]
+      ).catch(() => [])
+    : [];
+
   return {
     contribution: {
       id: contribution.id,
@@ -497,6 +508,23 @@ async function getContributionDetails(
         ? { challenged_prize_claim_id: contribution.challengedPrizeClaimId }
         : {}),
     },
+    ...(toMandate
+      ? {
+          addressed_to_mandate: {
+            face_id: toMandate.id,
+            name: toMandate.name,
+            publisher: toMandate.publisher,
+            terms: toMandate.terms,
+            note:
+              (toMandate.withdrawn_at
+                ? "Its publisher has since withdrawn this mandate, so an accepted request is filed open to anyone, addressed to no one. "
+                : "The contributor put this request to a mandate another graph published here. An accepted request is filed addressed to it, " +
+                  "whatever you pass as addressed_to. ") +
+              "Review the request as you review any: what it asks, why, and what would satisfy it. Whether the mandate takes it up is its " +
+              "publisher's decision, under these terms, not yours.",
+          },
+        }
+      : {}),
     ...(throughPage
       ? {
           through_published_page: {

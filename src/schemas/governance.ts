@@ -33,6 +33,8 @@ export const createContributionBody = z
     request_id: uuidSchema.optional(),
     // A published page on the node, when the contribution is made through it (docs/outward-acts.md).
     about_published_page_id: uuidSchema.optional(),
+    // propose_request only: a mandate another graph published here, which the request is put to (docs/published-pages.md).
+    addressed_to_mandate: uuidSchema.optional(),
     // Whether the pass an accepted contribution asks for is paid for now
     // (server/contribution-pass-charge.ts): false never charges, true
     // charges or refuses, absent charges when the balance covers it.

@@ -1,5 +1,5 @@
 {
-  "id": "842d72b8-d36b-46c7-b414-7642df2653c2",
+  "id": "e839aba8-737f-4402-83c3-d168b017fa1e",
   "prevId": "ffe3ecf1-32bf-4255-99c5-0cc85313d397",
   "version": "7",
   "dialect": "postgresql",
@@ -11582,6 +11582,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "minerval_default_label()"
+        },
+        "addressed_to_face_id": {
+          "name": "addressed_to_face_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -11800,6 +11806,19 @@
           "tableTo": "published_pages",
           "columnsFrom": [
             "about_published_page_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "contributions_addressed_to_face_id_label_faces_id_fk": {
+          "name": "contributions_addressed_to_face_id_label_faces_id_fk",
+          "tableFrom": "contributions",
+          "tableTo": "label_faces",
+          "columnsFrom": [
+            "addressed_to_face_id"
           ],
           "columnsTo": [
             "id"
@@ -34938,393 +34957,6 @@
         },
         "last_started_at": {
           "name": "last_started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.email_sends": {
-      "name": "email_sends",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subscription_id": {
-          "name": "subscription_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "update_id": {
-          "name": "update_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "provider_message_id": {
-          "name": "provider_message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_email_sends_address": {
-          "name": "idx_email_sends_address",
-          "columns": [
-            {
-              "expression": "address",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "uq_email_sends_output": {
-          "name": "uq_email_sends_output",
-          "columns": [
-            {
-              "expression": "subscription_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "update_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "kind = 'output'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "email_sends_subscription_id_email_subscriptions_id_fk": {
-          "name": "email_sends_subscription_id_email_subscriptions_id_fk",
-          "tableFrom": "email_sends",
-          "tableTo": "email_subscriptions",
-          "columnsFrom": [
-            "subscription_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "email_sends_update_id_correspondent_updates_id_fk": {
-          "name": "email_sends_update_id_correspondent_updates_id_fk",
-          "tableFrom": "email_sends",
-          "tableTo": "correspondent_updates",
-          "columnsFrom": [
-            "update_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_email_sends_kind": {
-          "name": "ck_email_sends_kind",
-          "value": "\"email_sends\".\"kind\" IN ('confirm', 'output', 'weekly')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.email_subscriptions": {
-      "name": "email_subscriptions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "correspondent_id": {
-          "name": "correspondent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cadence": {
-          "name": "cadence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pending_cadence": {
-          "name": "pending_cadence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confirm_token_hash": {
-          "name": "confirm_token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confirm_expires_at": {
-          "name": "confirm_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confirmed_at": {
-          "name": "confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unsubscribe_token": {
-          "name": "unsubscribe_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unsubscribed_at": {
-          "name": "unsubscribed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        }
-      },
-      "indexes": {
-        "uq_email_subscriptions_address_correspondent": {
-          "name": "uq_email_subscriptions_address_correspondent",
-          "columns": [
-            {
-              "expression": "address",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "correspondent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_email_subscriptions_correspondent": {
-          "name": "idx_email_subscriptions_correspondent",
-          "columns": [
-            {
-              "expression": "correspondent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_email_subscriptions_account": {
-          "name": "idx_email_subscriptions_account",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "email_subscriptions_account_id_contributors_id_fk": {
-          "name": "email_subscriptions_account_id_contributors_id_fk",
-          "tableFrom": "email_subscriptions",
-          "tableTo": "contributors",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "email_subscriptions_correspondent_id_correspondents_id_fk": {
-          "name": "email_subscriptions_correspondent_id_correspondents_id_fk",
-          "tableFrom": "email_subscriptions",
-          "tableTo": "correspondents",
-          "columnsFrom": [
-            "correspondent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "email_subscriptions_sensitivity_label_labels_name_fk": {
-          "name": "email_subscriptions_sensitivity_label_labels_name_fk",
-          "tableFrom": "email_subscriptions",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "email_subscriptions_confirm_token_hash_unique": {
-          "name": "email_subscriptions_confirm_token_hash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "confirm_token_hash"
-          ]
-        },
-        "email_subscriptions_unsubscribe_token_unique": {
-          "name": "email_subscriptions_unsubscribe_token_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "unsubscribe_token"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_email_subscriptions_cadence": {
-          "name": "ck_email_subscriptions_cadence",
-          "value": "\"email_subscriptions\".\"cadence\" IN ('each', 'weekly')"
-        },
-        "ck_email_subscriptions_address": {
-          "name": "ck_email_subscriptions_address",
-          "value": "\"email_subscriptions\".\"address\" = lower(\"email_subscriptions\".\"address\")"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.email_suppressions": {
-      "name": "email_suppressions",
-      "schema": "",
-      "columns": {
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
