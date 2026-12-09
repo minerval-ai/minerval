@@ -93,15 +93,22 @@ export function isTagSubjectKind(kind: string): kind is TagSubjectKind {
  * diacritics folded, at most 80 characters. Empty when nothing survives.
  */
 export function slugifyTag(name: string): string {
-  return name
+  const folded = name
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80)
-    .replace(/-+$/g, "");
+    .replace(/[^a-z0-9]+/g, "-");
+  return trimHyphens(trimHyphens(folded).slice(0, 80));
+}
+
+/** Hyphens off both ends, by index: a regex anchored at the end is slow on a long run of them. */
+function trimHyphens(s: string): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && s[start] === "-") start++;
+  while (end > start && s[end - 1] === "-") end--;
+  return s.slice(start, end);
 }
 
 /** Normalize a proposed name: collapse whitespace, trim, cap the length. */
