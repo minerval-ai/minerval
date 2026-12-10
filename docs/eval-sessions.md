@@ -89,7 +89,8 @@ The session is a row on the ledger, kind `eval_session`, group
    first checks that it can reach nothing without the gateway. Then it asks the gateway for
    the session (brief, commit, budget, the claims, where its graph tools are),
    fetches the checkout through the gateway (which uses the worker's GitHub
-   credential), starts its own Postgres, and runs Claude Code on the brief
+   credential), starts its own Postgres, sets up the copy of Minerval as the
+   deployment runs (below, "The copy runs as the deployment does"), and runs Claude Code on the brief
    through the Agent SDK with permissions bypassed: no person is watching,
    and the container is the boundary.
 3. Every model call the session makes, and every call the copy of Minerval
@@ -145,17 +146,37 @@ that never reports closes `budget` or `failed`, with its spend settled.
 
 ## Its network
 
-Held to the list (`EVAL_SESSION_EGRESS=allowlist`, the default), a
-session's container reaches nothing outside but the gateway. Its HTTPS
-goes through the gateway as a proxy (`HTTPS_PROXY`, set for npm, pip, git,
-curl, Claude Code and Node). The gateway answers `CONNECT` with the
-session's token, and opens a tunnel only to port 443 of a host on
-`EVAL_SESSION_ALLOWED_HOSTS` (the npm and Python registries unless more
-are listed) that resolves to public addresses. Anything else is refused
-with the reason. The session is told the list and why in its brief, and
-the tunnels it asked for, opened and refused, are on its run's last step.
-The list is read again at each tunnel, so a host an administrator adds is
-open at once.
+Held to the gateway (`EVAL_SESSION_EGRESS=allowlist`, the default), a
+session's container reaches nothing outside but the gateway. Its HTTP and
+HTTPS go through the gateway as a proxy (`HTTPS_PROXY` and `HTTP_PROXY`,
+set for npm, pip, git, curl, Claude Code and Node). The gateway answers
+`CONNECT` with the session's token by opening a tunnel to port 443, and a
+plain HTTP request by forwarding it to port 80, of a host the session may
+reach that resolves to public addresses. Anything else is refused with the
+reason.
+
+A session may reach what the deployment's own agents may fetch from, so
+that the copy of Minerval it runs reads sources as the deployment does,
+and the package registries (`sessionHosts` in
+`src/workers/eval-session-executor.ts`):
+
+- where the deployment holds its agents' fetches to a list
+  (`fetches.allowlist`, in force by default where it holds material at a
+  label other than `public`; [egress.md](egress.md)), the hosts on that list
+  and on `EVAL_SESSION_ALLOWED_HOSTS` (the npm and Python registries unless
+  more are listed);
+- where it does not, as on the public graph, any public host.
+
+The container's network resolves no outside name, so the gateway resolves
+each one, and the copy's fetches leave the name to it: the copy is given
+`FETCH_PROXY_CHECKS_ADDRESSES=true` (`url-guard.ts`,
+`sentThroughCheckingProxy`), and the gateway refuses a host that resolves
+to an address that is not public, as the copy's own check would. The copy
+still holds its fetches to the deployment's list where the list is in force,
+since its settings are the deployment's. The session is told where it may
+reach and why in its brief, and the hosts it asked for, opened and refused,
+are on its run's last step. What it may reach is asked again at each
+request, so a change an administrator makes is in force at once.
 
 What holds the container to the gateway is its network, and two checks
 make sure it is so before the session is given anything:
@@ -225,18 +246,68 @@ copy wrote it, but for the deployment's own terms with each provider:
 that do not train on prompts (`data_collection: deny`). An endpoint's call is
 priced from its declared rates, and refused when it reports no token counts,
 as every call to one is. These calls are not streamed, since Minerval's own
-adapters never stream them. Embeddings are not relayed: Minerval does not
-meter them, so a session's budget could not bound them, and the copy
-searches and matches by keywords without them.
+adapters never stream them. Embeddings go through the gateway too, at
+`POST /openai/v1/embeddings`, for the deployment's one embedding model
+(`text-embedding-3-small` at 1536 dimensions; any other is refused, since
+every vector in a graph must come from one model), cleared for the
+session's label. They are not charged to the budget, as they are charged
+nowhere in Minerval: they cost too little to count. Without them the copy
+would search and match by keywords alone, and an eval of the Matcher would
+measure a weaker system than a deployment runs.
 
 The session's start tells the runner which of these the deployment has: a
 provider it holds a key for, and its endpoints with their rates. The runner
 points the copy's adapters at the gateway for each, with the session's token
 as the key (`eval-session/copy-env.mjs`: `OPENAI_BASE_URL`,
 `OPENROUTER_BASE_URL`, and `MODEL_ENDPOINTS` naming each endpoint at its
-route), and the brief names them, with the deployment's own model settings
-(`STEWARD_MODEL`, `MATCHER_MODEL` and the rest), which the copy does not use
-until the session sets them.
+route), and the brief names them.
+
+## The copy runs as the deployment does
+
+An eval measures the deployment only as far as the copy behaves like it, so
+the copy starts as the deployment runs and the session changes only what
+its eval is about.
+
+- **Its settings.** The session's start carries every setting the
+  deployment has set, as its environment variable holds it: from the
+  machine's environment or config file, or set by the administrators in the
+  app (`relayedProviders` in `src/workers/eval-session-executor.ts`), and
+  the model each role runs on. No secret is among them, and of the
+  machine's settings only those that decide what the deployment does
+  (`ENVIRONMENT`, `PROVIDER_LABELS`, `READS`, the members' and published
+  labels, the support limits, the sign-in time, the webhook hosts), not
+  facts about its machine. The runner writes them into the copy's `.env`
+  (`copyEnv` in `eval-session/copy-env.mjs`), then what is the copy's own (its
+  database, unencrypted in the container; the key its API takes; read-only
+  SQL's two login roles and the cleared role's password, each made fresh),
+  then the gateway for every provider. A setting the deployment left unset
+  takes the checkout's default, as it would on the deployment running that
+  commit. The copy runs as production unless the deployment says otherwise.
+- **Its database.** Before the session begins, the runner installs the
+  copy's dependencies and runs `scripts/prepare-database.ts`, the steps the
+  API's own start takes (`src/db/prepare-database.ts`): migrations and
+  read-only SQL's roles in production, a members-only deployment's label
+  split, and the enforcement step. If a step fails, the brief says which
+  and what it printed, and the session finishes it.
+- **Its outside services.** Where the deployment has Elicit, Pangram or the
+  Lean checker (with mathematics on), the gateway relays the copy's calls
+  to them at `/services/<name>` (`src/services/eval-services.ts`): the copy's
+  address for each is the gateway's route and its key the session's token,
+  and the gateway sends the call on to the deployment's own address with the
+  deployment's own credential. Each call is made in the session's run, so
+  Elicit and Pangram are held to the session's label, and charged to the
+  session's budget as the deployment charges its runs: Elicit per tool
+  call, Pangram per word sent, the Lean checker from its own record of the
+  time a check took, once per check. A service the deployment does not
+  have is not offered, and the copy goes without it as the deployment does.
+- **Its prices.** The session's start carries the price catalog the
+  deployment meters at (`platform_flags.model_prices`,
+  `src/services/model-price-service.ts`), and the runner stores it in the
+  copy's database, so the copy's spend lines and cost rows are priced as
+  the deployment's are, not at the snapshot the checkout shipped with.
+- **The brief** says that the copy is set this way, lists the models, and
+  asks the session to change a setting only where its eval is about it and
+  to say in its report what it changed.
 
 What the run log keeps of a call is what is new since the session's last
 call in the same conversation (a conversation is known by its system prompt

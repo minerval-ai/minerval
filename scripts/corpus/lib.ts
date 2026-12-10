@@ -25,8 +25,11 @@ export const CORPUS_DATABASE_URL =
 
 // Force all downstream src/* code onto the corpus DB.
 process.env.DATABASE_URL = CORPUS_DATABASE_URL;
-// Never treat a corpus run as production (avoids the RDS SSL bundle requirement).
-if (process.env.ENVIRONMENT === "production") {
+// A corpus run is not production where production would reach for the RDS
+// certificate bundle. A database that says it is not encrypted
+// (DATABASE_TLS=off), as an eval session's copy does, runs as the
+// deployment it stands for.
+if (process.env.ENVIRONMENT === "production" && process.env.DATABASE_TLS !== "off") {
   process.env.ENVIRONMENT = "development";
 }
 // Keep the real app's request/worker logging quiet by default so the harness's

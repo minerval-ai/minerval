@@ -1759,6 +1759,16 @@ const configSchema = z.object({
   // whatever the deployment holds. Independent of PRIVATE_RUN_FETCHES: that
   // rule says which addresses a run may use, this one where they may lead.
   fetchAllowlist: z.enum(["auto", "on", "off"]).default("auto"),
+  // Where every fetch goes through a proxy that resolves the host itself
+  // and refuses a non-public address (an eval session's gateway, which is
+  // the container's only way out and whose network resolves no outside
+  // name), a fetch leaves the name to the proxy instead of resolving it
+  // here (url-guard.ts). Off, the starting value: a proxy is not trusted to
+  // check unless the machine says so.
+  fetchProxyChecksAddresses: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
   // The list: a host names itself and every host under it. Unset, the
   // starter list (src/egress-lists.ts); set to nothing, no host at all.
   fetchAllowedHosts: z
@@ -2277,6 +2287,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     publicActsBy: env.PUBLIC_ACTS_BY || undefined,
     privateRunFetches: env.PRIVATE_RUN_FETCHES || undefined,
     fetchAllowlist: env.FETCH_ALLOWLIST || undefined,
+    fetchProxyChecksAddresses: env.FETCH_PROXY_CHECKS_ADDRESSES,
     fetchAllowedHosts: env.FETCH_ALLOWED_HOSTS,
     retiredKeysSet: ["PUBLIC_GRAPH_API_KEY", "MIRROR_FEED_API_KEY", "USAGE_REPORT_API_KEY"].filter((k) => (env[k] ?? "").trim() !== "").join(","),
     minervalHostingToken: env.MINERVAL_HOSTING_TOKEN,

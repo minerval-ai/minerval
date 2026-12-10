@@ -5,7 +5,7 @@
  * is new in each request.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { request } from "node:http";
+import { createServer, request, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
@@ -42,9 +42,11 @@ function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_
       usage: { inputTokens: 1, outputTokens: 1 },
       servedModel: String(input.body.model),
     }),
+    embed: async (texts) => ({ vectors: texts.map((_, i) => [i, 0.5]), tokens: texts.length * 3 }),
+    services: {},
     checkout: async () => new Response("tarball"),
     result: async () => {},
-    egress: { mode: "open", hosts: () => [], probed: () => {}, note: () => {} },
+    egress: { mode: "open", hosts: async () => [], probed: () => {}, note: () => {} },
     graph: {
       definitions: [{ name: "get_claim", description: "Read a claim.", input_schema: { type: "object", properties: { claim_id: { type: "string" } } } }],
       call: async (name, input) => JSON.stringify({ success: true, name, input }),
@@ -198,16 +200,47 @@ describe("the gateway", () => {
     ]);
   });
 
-  it("names the routes it relays, and says why embeddings are not among them", async () => {
+  it("names the routes it relays", async () => {
     expect(openAiDialectRoute("/openai/v1/chat/completions")).toBeNull();
     expect(openAiDialectRoute("/endpoints/Bad Name/v1/chat/completions")).toBeNull();
     const base = await up(session());
+    const res = await fetch(`${base}/openai/v1/chat/completions`, {
+      method: "POST",
+      headers: { authorization: "Bearer evs_tok", "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(res.status).toBe(404);
+    const text = await res.text();
+    expect(text).toMatch(/POST \/openai\/v1\/responses/);
+    expect(text).toMatch(/POST \/openai\/v1\/embeddings/);
+  });
+
+  it("embeds for the copy with the deployment's embedding model, in OpenAI's shape, and refuses any other", async () => {
+    const seen: string[][] = [];
+    const base = await up(
+      session({
+        embed: async (texts) => {
+          seen.push(texts);
+          return { vectors: texts.map((_, i) => [i, 0.5]), tokens: 7 };
+        },
+      })
+    );
     const openai = new OpenAI({ apiKey: "evs_tok", baseURL: `${base}/openai/v1`, maxRetries: 0 });
-    const err = await openai.embeddings.create({ model: "text-embedding-3-small", input: "x" }).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(OpenAI.APIError);
-    expect((err as InstanceType<typeof OpenAI.APIError>).status).toBe(404);
-    expect((err as Error).message).toMatch(/no embeddings, since Minerval does not meter them/);
-    expect((err as Error).message).toMatch(/POST \/openai\/v1\/responses/);
+    // As embedding-service.ts asks: no encoding named, so the SDK asks for base64 and decodes it.
+    const out = await openai.embeddings.create({ model: "text-embedding-3-small", input: ["a", "b"], dimensions: 1536 });
+    expect(seen).toEqual([["a", "b"]]);
+    expect(out.data.map((d) => Array.from(d.embedding))).toEqual([
+      [0, 0.5],
+      [1, 0.5],
+    ]);
+    const floats = await openai.embeddings.create({ model: "text-embedding-3-small", input: "a", encoding_format: "float" });
+    expect(floats.data[0]!.embedding).toEqual([0, 0.5]);
+    expect(out.usage.prompt_tokens).toBe(7);
+
+    const other = await openai.embeddings.create({ model: "text-embedding-3-large", input: "x", encoding_format: "float" }).catch((e: unknown) => e);
+    expect((other as InstanceType<typeof OpenAI.APIError>).status).toBe(400);
+    expect((other as Error).message).toMatch(/text-embedding-3-small at 1536 dimensions only/);
+    expect(seen).toEqual([["a", "b"], ["a"]]);
   });
 
   it("passes on an OpenAI-dialect provider's error with its status, in OpenAI's shape", async () => {
@@ -244,12 +277,12 @@ describe("the gateway", () => {
 });
 
 /** A session held to the list, with what it was told of its probe and its tunnels. */
-function held(hosts: string[] = ["registry.npmjs.org"]) {
+function held(hosts: string[] | "any" = ["registry.npmjs.org"]) {
   const seen = { probes: [] as Array<{ confined: boolean; reached: string[] }>, tunnels: [] as Array<[string, boolean]> };
   const s = session({
     egress: {
       mode: "allowlist",
-      hosts: () => hosts,
+      hosts: async () => hosts,
       probed: (r) => void seen.probes.push(r),
       note: (host, opened) => void seen.tunnels.push([host, opened]),
     },
@@ -277,6 +310,82 @@ function connectThrough(base: string, target: string, token: string | null): Pro
   });
 }
 
+describe("the deployment's outside services", () => {
+  it("sends the copy's call on with the deployment's credential, in place of the session's token, and charges it", async () => {
+    const seen: Array<{ method?: string; url?: string; headers: IncomingHttpHeaders; body: string }> = [];
+    const upstream = createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        seen.push({ method: req.method, url: req.url, headers: req.headers, body });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ check_id: "c1", status: "done", resource: { wall_ms: 1200 }, pin_id: "p1" }));
+      });
+    });
+    await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
+    const at = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}/base`;
+    const charged: Array<[string, unknown]> = [];
+    const answered: unknown[] = [];
+    try {
+      const base = await up(
+        session({
+          services: {
+            lean: {
+              baseUrl: at,
+              headers: { authorization: "Bearer deployment-secret" },
+              clear: async () => {},
+              meterRequest: async (path, body) => void charged.push([path, body]),
+              meterResponse: async (_path, body) => void answered.push(body),
+            },
+          },
+        })
+      );
+      const res = await fetch(`${base}/services/lean/v1/check?x=1`, {
+        method: "POST",
+        headers: { authorization: "Bearer evs_tok", "content-type": "application/json" },
+        body: JSON.stringify({ kind: "theorem" }),
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ check_id: "c1" });
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ method: "POST", url: "/base/v1/check?x=1", body: '{"kind":"theorem"}' });
+      expect(seen[0]!.headers.authorization).toBe("Bearer deployment-secret");
+      expect(JSON.stringify(seen[0]!.headers)).not.toContain("evs_tok");
+      expect(charged).toEqual([["/v1/check", { kind: "theorem" }]]);
+      expect(answered).toEqual([{ check_id: "c1", status: "done", resource: { wall_ms: 1200 }, pin_id: "p1" }]);
+
+      // A service the deployment does not have; one the session's label is not cleared for.
+      const none = await fetch(`${base}/services/elicit`, { method: "POST", headers: { authorization: "Bearer evs_tok" }, body: "{}" });
+      expect(none.status).toBe(404);
+      expect(await none.text()).toMatch(/has no elicit service/);
+    } finally {
+      await new Promise((r) => upstream.close(r));
+    }
+  });
+
+  it("sends nothing for a label the service is not cleared for, or once the budget is spent", async () => {
+    const { ProviderNotClearedError } = await import("../../../src/provider-labels.js");
+    let sent = 0;
+    const service = {
+      baseUrl: "http://127.0.0.1:1",
+      headers: {},
+      clear: async () => {
+        throw Object.assign(Object.create(ProviderNotClearedError.prototype), { message: "pangram is not cleared for members" });
+      },
+      meterRequest: async () => void (sent += 1),
+      meterResponse: async () => {},
+    };
+    const base = await up(session({ services: { pangram: service } }));
+    const refused = await fetch(`${base}/services/pangram/task`, { method: "POST", headers: { "x-api-key": "evs_tok" }, body: '{"text":"a b"}' });
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toMatch(/not cleared/);
+    await gateway!.close();
+    const spentBase = await up(session({ services: { pangram: { ...service, clear: async () => {} } } }, 1_000_000, 1_000_000));
+    expect((await fetch(`${spentBase}/services/pangram/task`, { method: "POST", headers: { "x-api-key": "evs_tok" }, body: "{}" })).status).toBe(400);
+    expect(sent).toBe(0);
+  });
+});
+
 describe("a session held to the list of hosts", () => {
   const auth = { authorization: "Bearer evs_tok" };
 
@@ -288,7 +397,7 @@ describe("a session held to the list of hosts", () => {
     }
     expect((await fetch(`${base}/v1/messages`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
     expect((await fetch(`${base}/mcp`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
-    for (const path of ["/openai/v1/responses", "/openrouter/v1/chat/completions", "/endpoints/local/v1/chat/completions"]) {
+    for (const path of ["/openai/v1/responses", "/openrouter/v1/chat/completions", "/endpoints/local/v1/chat/completions", "/services/lean/v1/check"]) {
       expect((await fetch(`${base}${path}`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
     }
     // Its spend is not private, and it can always hand back a result.
@@ -337,6 +446,53 @@ describe("a session held to the list of hosts", () => {
   });
 });
 
+/** Send a plain HTTP request through the gateway, as a client behind HTTP_PROXY does; its status and body. */
+function getThrough(base: string, address: string, token: string | null): Promise<{ status: number; body: string }> {
+  const { hostname, port } = new URL(base);
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: hostname,
+        port,
+        method: "GET",
+        path: address,
+        headers: token ? { "proxy-authorization": `Basic ${Buffer.from(`session:${token}`).toString("base64")}` } : {},
+      },
+      (res) => {
+        let body = "";
+        res.on("data", (c) => (body += c));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+      }
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+describe("plain HTTP through the gateway", () => {
+  it("is refused without the session's token, to an open session, off the list, and to an address inside", async () => {
+    const { s, seen } = held(["example.org"]);
+    const base = await up(s);
+    expect((await getThrough(base, "http://example.org/", null)).status).toBe(407);
+    const off = await getThrough(base, "http://collector.example/leak", "evs_tok");
+    expect(off.status).toBe(403);
+    expect(off.body).toMatch(/not on this deployment's list/);
+    expect(seen.tunnels).toEqual([["collector.example", false]]);
+    await gateway!.close();
+
+    const any = held("any");
+    const anyBase = await up(any.s);
+    const inside = await getThrough(anyBase, "http://127.0.0.1/", "evs_tok");
+    expect(inside.status).toBe(403);
+    expect(inside.body).toMatch(/not a public address/);
+    expect((await getThrough(anyBase, "http://example.org:8080/", "evs_tok")).body).toMatch(/port 8080/);
+    await gateway!.close();
+
+    const open = await up(session());
+    expect((await getThrough(open, "http://example.org/", "evs_tok")).status).toBe(403);
+  });
+});
+
 describe("where a tunnel may go", () => {
   const publicAt = async () => [{ address: "104.16.0.1" }];
 
@@ -364,6 +520,20 @@ describe("where a tunnel may go", () => {
         throw new Error("ENOTFOUND");
       })
     ).toMatchObject({ refused: expect.stringMatching(/does not resolve/) });
+  });
+
+  it("opens to any host that resolves to public addresses where the list is any, and to a public address", async () => {
+    expect(await tunnelTarget("www.nature.com:443", "any", publicAt)).toMatchObject({ host: "www.nature.com", port: 443 });
+    expect(await tunnelTarget("104.16.0.1:443", "any", publicAt)).toMatchObject({ address: "104.16.0.1" });
+    expect(await tunnelTarget("10.0.0.5:443", "any", publicAt)).toMatchObject({ refused: expect.stringMatching(/not a public address/) });
+    expect(await tunnelTarget("inside.example:443", "any", async () => [{ address: "169.254.169.254" }])).toMatchObject({
+      refused: expect.stringMatching(/169\.254/),
+    });
+  });
+
+  it("forwards plain HTTP to port 80 alone", async () => {
+    expect(await tunnelTarget("example.org", ["example.org"], publicAt, 80)).toMatchObject({ port: 80 });
+    expect(await tunnelTarget("example.org:443", ["example.org"], publicAt, 80)).toMatchObject({ refused: expect.stringMatching(/port 80/) });
   });
 });
 

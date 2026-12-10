@@ -40,11 +40,7 @@ import { describe, expect, it } from "vitest";
 type SystemCall = [reason: string, writes: string];
 
 const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
-  "src/index.ts": [
-    [
-      "The page-hash fill writes a hash into every source's own row, whatever its label.",
-      "A hash of the source's own URL into the source's own row. Nothing moves between rows.",
-    ],
+  "src/db/prepare-database.ts": [
     [
       "Migrations change tables, which only their owner may do, and a migration that updates rows must see every one.",
       "What each migration says. A migration that inserts into a labelled table names the label (tests/unit/db/migration-label-stamps.test.ts).",
@@ -56,6 +52,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
     [
       "Deciding whether a failed enforcement check may be passed over reads the label table as the owner.",
       "Nothing.",
+    ],
+  ],
+  "src/index.ts": [
+    [
+      "The page-hash fill writes a hash into every source's own row, whatever its label.",
+      "A hash of the source's own URL into the source's own row. Nothing moves between rows.",
     ],
     [
       "Shutdown hands back every claim this process holds a lease on, whatever its label.",

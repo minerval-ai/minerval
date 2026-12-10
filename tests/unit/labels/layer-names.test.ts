@@ -40,7 +40,7 @@ const MAY_NAME_PUBLIC: Record<string, string> = {
     "The connection that checks what a cleared login sees is held to the public graph's label, the least a connection can read.",
   "src/db/enforcement.ts":
     "Asks whether a label besides the public graph's exists and whether a connection held to it alone sees a row beyond it; the quoted word is the schema named public.",
-  "src/index.ts": "Asks whether any label besides the public graph's exists, to decide whether a failed enforcement step may be passed over.",
+  "src/db/prepare-database.ts": "Asks whether any label besides the public graph's exists, to decide whether a failed enforcement step may be passed over.",
   "src/preflight.ts": "The provider setting's lines for the public graph's label, which every provider is cleared for, are not counted as a label to check.",
   "src/provider-labels.ts":
     "Every provider is cleared for the public graph's label, and the stored choice cannot narrow it: only the public graph's own text is there. The quoted word is in examples of the setting.",

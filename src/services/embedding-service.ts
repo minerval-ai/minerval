@@ -7,6 +7,9 @@
  * and nothing is sent. Most callers already treat a failed embedding as
  * "no vector": a row is written without one and a search falls back to
  * keywords, each as it did when the API was down.
+ *
+ * Embeddings are not metered: at a few cents per million tokens they are
+ * too cheap to be worth a usage row per search.
  */
 import OpenAI from "openai";
 import { loadConfig } from "../config.js";
@@ -34,20 +37,16 @@ function getClient(): OpenAI {
 }
 
 export async function generateEmbedding(text: string): Promise<number[]> {
-  await assertProviderCleared("embeddings");
-  const client = getClient();
-  const response = await client.embeddings.create({
-    model: EMBEDDING_MODEL,
-    input: text,
-    dimensions: EMBEDDING_DIMENSIONS,
-  });
-  return response.data[0]!.embedding;
+  return (await embedTexts([text])).vectors[0]!;
 }
 
-export async function generateEmbeddings(
-  texts: string[]
-): Promise<number[][]> {
+export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return [];
+  return (await embedTexts(texts)).vectors;
+}
+
+/** The vectors for texts, in order, and the tokens the provider counted. */
+export async function embedTexts(texts: string[]): Promise<{ vectors: number[][]; tokens: number }> {
   await assertProviderCleared("embeddings");
   const client = getClient();
   const response = await client.embeddings.create({
@@ -55,9 +54,8 @@ export async function generateEmbeddings(
     input: texts,
     dimensions: EMBEDDING_DIMENSIONS,
   });
-  return response.data
-    .sort((a, b) => a.index - b.index)
-    .map((d) => d.embedding);
+  const tokens = response.usage?.prompt_tokens ?? 0;
+  return { vectors: response.data.sort((a, b) => a.index - b.index).map((d) => d.embedding), tokens };
 }
 
 // A key or a timeout changed in the app is in force at the next call: the client made with the old one is dropped.

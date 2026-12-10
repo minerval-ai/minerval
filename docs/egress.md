@@ -73,15 +73,26 @@ alone would not be enough: the container's network is what is held
 
 | Setting | | Environment variable |
 |---|---|---|
-| `eval_sessions.egress` | `"allowlist"`, the starting value: the container reaches nothing outside but the gateway, which tunnels HTTPS only to the listed hosts. `"open"`: whatever its network reaches. | `EVAL_SESSION_EGRESS` |
-| `eval_sessions.allowed_hosts` | The hosts the gateway tunnels to. Starts at the npm and Python package registries: the checkout, the model calls and the graph come through the gateway itself. | `EVAL_SESSION_ALLOWED_HOSTS` |
+| `eval_sessions.egress` | `"allowlist"`, the starting value: the container reaches nothing outside but the gateway, which opens HTTP and HTTPS only to the hosts the session may reach (below). `"open"`: whatever its network reaches. | `EVAL_SESSION_EGRESS` |
+| `eval_sessions.allowed_hosts` | Hosts a session may reach besides those the deployment's agents may fetch from. Starts at the npm and Python package registries: the checkout, the model calls and the graph come through the gateway itself. | `EVAL_SESSION_ALLOWED_HOSTS` |
+| `fetches.proxy_checks_addresses` | Set on the machine where every fetch goes through a proxy that resolves each host and refuses a non-public address, so a fetch leaves the name to it. The runner sets it in a session's copy of Minerval, whose network resolves no outside name. Off, the starting value. | `FETCH_PROXY_CHECKS_ADDRESSES` |
+
+A session may reach what the deployment's own agents may fetch from, so the
+copy of Minerval it runs reads sources as the deployment does: where the
+fetch list is in force, the hosts on it and on `eval_sessions.allowed_hosts`;
+where it is not, as on the public graph, any public host.
 
 Held to the list, a session that cannot be confined does not run: the
 launcher refuses to start a container it can see would reach more than the
 gateway, and the container's own probe catches what the launcher cannot
 see. Either way it is given nothing first.
 
-**What it does not close.** A listed registry accepts uploads from anyone
+**What it does not close.** Where the deployment's agents may fetch from any
+public host, so may the session's container, and code the session writes
+can send what the container holds (its checkout, and what it read from the
+graph at its label) to any public host. That is the deployment's own
+choice for its agents, where it holds nothing but public material, and the
+session is held to it. A listed registry accepts uploads from anyone
 with an account, so a session that holds a registry's credentials could
 publish to it; the container is given none. DNS queries to the network's
 resolver are not proxied, and a name can carry a little text.

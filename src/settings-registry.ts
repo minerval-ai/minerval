@@ -318,6 +318,9 @@ export const SETTINGS: readonly Setting[] = [
     "Whether an agent's fetches are held to the list of hosts: auto (where the deployment holds private material), on or off."),
   live("fetches.allowed_hosts", "FETCH_ALLOWED_HOSTS", "list", "fetchAllowedHosts",
     "The hosts an agent's fetches may go to, each with every host under it, where the list is in force."),
+  // A fact about the machine's network: whether its proxy checks addresses.
+  machine("fetches.proxy_checks_addresses", "FETCH_PROXY_CHECKS_ADDRESSES", "boolean", "fetchProxyChecksAddresses",
+    "Whether the proxy in HTTPS_PROXY and HTTP_PROXY resolves each host itself and refuses a non-public address, so a fetch through it leaves the name to the proxy.", T),
 
   // Releasing pages outside (docs/published-pages.md). The signing key is a
   // secret, and the deployment's own: it is what a reader outside trusts.

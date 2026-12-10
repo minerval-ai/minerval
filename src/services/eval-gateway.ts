@@ -36,7 +36,7 @@
  */
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect as tcpConnect, isIP, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { hostOnList } from "./egress-hosts.js";
@@ -52,6 +52,8 @@ import { ModelNotPricedError } from "../llm/pricing.js";
 import { Server as McpServer } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "./embedding-model.js";
+import type { EvalService } from "./eval-services.js";
 
 /** What the gateway knows of one live session. Every function runs inside the session's run. */
 export interface GatewaySession {
@@ -72,6 +74,17 @@ export interface GatewaySession {
     path: OpenAiDialectRelayRequest["path"];
     body: Record<string, unknown>;
   }): Promise<RelayResult>;
+  /**
+   * Embeddings for the copy of Minerval the session runs: the deployment's
+   * one embedding model (embedding-model.ts), cleared for the session's
+   * label. Not metered, as nowhere in Minerval: they are too cheap to count.
+   */
+  embed(texts: string[]): Promise<{ vectors: number[][]; tokens: number }>;
+  /**
+   * The deployment's outside services the copy may call through the gateway
+   * (eval-services.ts), by name; each function runs inside the session's run.
+   */
+  services: Partial<Record<string, EvalService>>;
   /** The tarball of the commit the session works on. */
   checkout(): Promise<Response>;
   /** What the runner hands back when the session ends. */
@@ -84,7 +97,11 @@ export interface GatewaySession {
    */
   egress: {
     mode: "allowlist" | "open";
-    hosts(): readonly string[];
+    /**
+     * The hosts a tunnel may be opened to: a list, each entry with every
+     * host under it, or "any" public host. Asked at each request.
+     */
+    hosts(): Promise<readonly string[] | "any">;
     /** The container's report of whether it reached the internet without the gateway. */
     probed(result: { confined: boolean; reached: string[] }): void;
     /** A tunnel asked for: the host, and whether it was opened. */
@@ -234,22 +251,58 @@ export function openAiDialectRoute(
 }
 
 /** The routes that serve a session something it must not have before it is shown to be confined. */
-const HELD_UNTIL_CONFINED = new Set(["/session", "/session/checkout", "/mcp", "/v1/messages", "/v1/messages/count_tokens"]);
-const heldUntilConfined = (pathname: string): boolean => HELD_UNTIL_CONFINED.has(pathname) || openAiDialectRoute(pathname) !== null;
+const HELD_UNTIL_CONFINED = new Set([
+  "/session",
+  "/session/checkout",
+  "/mcp",
+  "/v1/messages",
+  "/v1/messages/count_tokens",
+  "/openai/v1/embeddings",
+]);
+const heldUntilConfined = (pathname: string): boolean =>
+  HELD_UNTIL_CONFINED.has(pathname) || openAiDialectRoute(pathname) !== null || pathname.startsWith("/services/");
 
-/** Why a tunnel is refused, or null where it may be opened, with the address to open it to. */
+/** The headers a relayed request or answer does not carry on: the hop's own, and the copy's key. */
+const HOP_HEADERS = new Set([
+  "host",
+  "connection",
+  "keep-alive",
+  "transfer-encoding",
+  "content-length",
+  "content-encoding",
+  "authorization",
+  "x-api-key",
+  "proxy-authorization",
+]);
+
+/**
+ * Why a connection is refused, or where to open it: a tunnel to port 443
+ * (CONNECT), or a plain HTTP request to port 80 (`port` 80 given), to a
+ * host on the list, or any host where the list is "any", that resolves to
+ * public addresses only. The gateway resolves the name itself: the
+ * container's network resolves no outside name, and its copy of Minerval
+ * leaves the name to the gateway (url-guard.ts, sentThroughCheckingProxy).
+ */
 export async function tunnelTarget(
   target: string,
-  hosts: readonly string[],
-  resolve: (host: string) => Promise<Array<{ address: string }>> = (h) => lookup(h, { all: true, verbatim: true })
+  hosts: readonly string[] | "any",
+  resolve: (host: string) => Promise<Array<{ address: string }>> = (h) => lookup(h, { all: true, verbatim: true }),
+  defaultPort = 443
 ): Promise<{ refused: string } | { host: string; address: string; port: number }> {
-  const at = target.lastIndexOf(":");
-  const host = (at === -1 ? target : target.slice(0, at)).replace(/^\[|\]$/g, "").toLowerCase();
-  const port = at === -1 ? 443 : Number(target.slice(at + 1));
+  const parts = /^(\[[^\]]*\]|[^:]*)(?::(\d+))?$/.exec(target);
+  if (!parts) return { refused: `${target} is not a host and port` };
+  const host = parts[1]!.replace(/^\[|\]$/g, "").toLowerCase();
+  const port = parts[2] ? Number(parts[2]) : defaultPort;
   if (!host) return { refused: "names no host" };
-  if (port !== 443) return { refused: `port ${port}: only HTTPS (443) is tunnelled` };
-  if (isIP(host)) return { refused: `${host} is an address, not a host on the list` };
-  if (!hostOnList(host, hosts)) return { refused: `${host} is not on this deployment's list of hosts a session may reach` };
+  if (port !== defaultPort) {
+    return { refused: `port ${port}: only ${defaultPort === 443 ? "HTTPS (443) is tunnelled" : "HTTP on port 80 is forwarded"}` };
+  }
+  if (isIP(host)) {
+    if (hosts !== "any") return { refused: `${host} is an address, not a host on the list` };
+    if (isPrivateIp(host)) return { refused: `${host} is not a public address` };
+    return { host, address: host, port };
+  }
+  if (hosts !== "any" && !hostOnList(host, hosts)) return { refused: `${host} is not on this deployment's list of hosts a session may reach` };
   let addresses: Array<{ address: string }>;
   try {
     addresses = await resolve(host);
@@ -324,7 +377,48 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     });
   });
 
+  // A plain HTTP request sent through the gateway as the container's proxy
+  // (HTTP_PROXY): the request names the whole address, and is forwarded to
+  // port 80 of a host the session may reach, as a tunnel is opened for HTTPS.
+  async function forwardHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const deny = (status: number, reason: string) => {
+      if (res.headersSent) return void res.end();
+      res.writeHead(status, { "content-type": "text/plain", connection: "close" });
+      res.end(`${reason}\n`);
+    };
+    const token = proxyToken(req);
+    const session = token ? sessions.get(token) : undefined;
+    if (!session) return deny(407, "This proxy serves live eval sessions only, with the session's token.");
+    if (session.egress.mode !== "allowlist") return deny(403, "This session is not held to a list of hosts; the gateway proxies nothing for it.");
+    let target: URL;
+    try {
+      target = new URL(req.url ?? "");
+    } catch {
+      return deny(400, "The request names no address.");
+    }
+    const t = await tunnelTarget(target.host, await session.egress.hosts(), undefined, 80);
+    if ("refused" in t) {
+      session.egress.note(target.hostname, false);
+      return deny(403, `Refused: ${t.refused}.`);
+    }
+    const headers: Record<string, string | string[] | undefined> = { ...req.headers, host: target.host };
+    delete headers["proxy-authorization"];
+    delete headers["proxy-connection"];
+    const upstream = httpRequest(
+      { host: t.address, port: t.port, method: req.method, path: `${target.pathname}${target.search}`, headers },
+      (answer) => {
+        session.egress.note(t.host, true);
+        res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(res);
+      }
+    );
+    upstream.setTimeout(10 * 60_000, () => upstream.destroy());
+    upstream.on("error", () => deny(502, `Refused: ${t.host} could not be reached.`));
+    req.pipe(upstream);
+  }
+
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (req.url?.startsWith("http://")) return forwardHttp(req, res);
     const url = new URL(req.url ?? "/", "http://gateway");
     if (req.method === "GET" && url.pathname === "/health") return sendJson(res, 200, { ok: true, sessions: sessions.size });
     const token = presentedToken(req);
@@ -421,16 +515,135 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       }
     }
 
+    // Embeddings, on OpenAI's API, for the deployment's one embedding model:
+    // every vector in a graph must come from the same model, so the copy is
+    // given no other (embedding-model.ts).
+    if (req.method === "POST" && url.pathname === "/openai/v1/embeddings") {
+      let body: Record<string, unknown>;
+      try {
+        body = JSON.parse((await readBody(req)).toString("utf8")) as Record<string, unknown>;
+      } catch {
+        return apiError(res, 400, "invalid_request_error", "The request body is not JSON.");
+      }
+      const input = typeof body.input === "string" ? [body.input] : body.input;
+      if (!Array.isArray(input) || input.length === 0 || !input.every((t) => typeof t === "string")) {
+        return apiError(res, 400, "invalid_request_error", "input must be a string or a list of strings.");
+      }
+      if (body.model !== EMBEDDING_MODEL || (body.dimensions !== undefined && body.dimensions !== EMBEDDING_DIMENSIONS)) {
+        return apiError(
+          res,
+          400,
+          "invalid_request_error",
+          `The gateway embeds with ${EMBEDDING_MODEL} at ${EMBEDDING_DIMENSIONS} dimensions only, the model every vector in a graph comes from.`
+        );
+      }
+      const { spentMicroUsd, ceilingMicroUsd } = session.spend();
+      if (spentMicroUsd >= ceilingMicroUsd) {
+        return apiError(res, 400, "invalid_request_error", "This eval session's budget is spent, so the gateway relays no more model calls.");
+      }
+      try {
+        const { vectors, tokens } = await session.embed(input as string[]);
+        return sendJson(res, 200, {
+          object: "list",
+          // In the encoding asked for: OpenAI's SDK asks for base64 unless told otherwise.
+          data: vectors.map((embedding, index) => ({
+            object: "embedding",
+            index,
+            embedding: body.encoding_format === "base64" ? Buffer.from(new Float32Array(embedding).buffer).toString("base64") : embedding,
+          })),
+          model: EMBEDDING_MODEL,
+          usage: { prompt_tokens: tokens, total_tokens: tokens },
+        });
+      } catch (err) {
+        const failure = failureOf(err);
+        if (!failure.known) log("[gateway] embedding failed:", err instanceof Error ? err.message : err);
+        if (failure.body) return sendJson(res, failure.status, failure.body);
+        return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
+      }
+    }
+
+    // The deployment's outside services (eval-services.ts): sent on to the
+    // deployment's own address with its credential, in the session's run,
+    // and charged to the session's budget as the deployment charges for them.
+    const serviceRoute = /^\/services\/([a-z_]+)(\/.*)?$/.exec(url.pathname);
+    if (serviceRoute) {
+      const name = serviceRoute[1]!;
+      const service = session.services[name];
+      if (!service) {
+        return apiError(res, 404, "not_found_error", `The deployment has no ${name} service, so the copy goes without it, as the deployment does.`);
+      }
+      const { spentMicroUsd, ceilingMicroUsd } = session.spend();
+      if (spentMicroUsd >= ceilingMicroUsd) {
+        return apiError(res, 400, "invalid_request_error", "This eval session's budget is spent, so the gateway relays no more calls.");
+      }
+      const raw = req.method === "GET" || req.method === "HEAD" ? null : await readBody(req);
+      let body: unknown = null;
+      try {
+        body = raw && raw.length > 0 ? JSON.parse(raw.toString("utf8")) : null;
+      } catch {
+        body = null;
+      }
+      try {
+        await service.clear();
+      } catch (err) {
+        const failure = failureOf(err);
+        return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
+      }
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (!HOP_HEADERS.has(k) && typeof v === "string") headers[k] = v;
+      }
+      Object.assign(headers, service.headers);
+      const started = Date.now();
+      let answer: Response;
+      try {
+        answer = await fetch(`${service.baseUrl.replace(/\/+$/, "")}${serviceRoute[2] ?? ""}${url.search}`, {
+          method: req.method,
+          headers,
+          body: raw ?? undefined,
+        });
+      } catch (err) {
+        log(`[gateway] ${name} unreachable:`, err instanceof Error ? err.message : err);
+        return apiError(res, 502, "api_error", `The deployment's ${name} service could not be reached.`);
+      }
+      // The call went through: it is charged, whatever it answered, as the deployment charges it.
+      if (answer.status < 400) await service.meterRequest(serviceRoute[2] ?? "/", body);
+      const out: Record<string, string> = {};
+      answer.headers.forEach((v, k) => {
+        if (!HOP_HEADERS.has(k)) out[k] = v;
+      });
+      if ((answer.headers.get("content-type") ?? "").includes("application/json")) {
+        const text = await answer.text();
+        try {
+          await service.meterResponse(serviceRoute[2] ?? "/", JSON.parse(text), Date.now() - started);
+        } catch (err) {
+          if (!(err instanceof SyntaxError)) throw err;
+        }
+        res.writeHead(answer.status, out);
+        res.end(text);
+        return;
+      }
+      res.writeHead(answer.status, out);
+      if (answer.body) {
+        const reader = answer.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(Buffer.from(value));
+        }
+      }
+      res.end();
+      return;
+    }
+
     const dialect = req.method === "POST" ? openAiDialectRoute(url.pathname) : null;
     if (!dialect && /^\/(openai|openrouter|endpoints)\//.test(url.pathname)) {
       return apiError(
         res,
         404,
         "not_found_error",
-        `The gateway relays ${url.pathname.endsWith("/embeddings") ? "no embeddings, since Minerval does not meter them and a " +
-          "session's budget could not bound them; the copy of Minerval falls back to keyword search without them. It relays " : ""}` +
-          "these calls only, each on the API Minerval's own adapter speaks: POST /openai/v1/responses, " +
-          "POST /openrouter/v1/chat/completions and POST /endpoints/<name>/v1/chat/completions."
+        "The gateway relays these calls only, each on the API Minerval's own adapter speaks: POST /openai/v1/responses, " +
+          "POST /openai/v1/embeddings, POST /openrouter/v1/chat/completions and POST /endpoints/<name>/v1/chat/completions."
       );
     }
     if (dialect) {
@@ -521,7 +734,9 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     if (!session) return refuse(407, "This proxy serves live eval sessions only, with the session's token.");
     if (session.egress.mode !== "allowlist") return refuse(403, "This session is not held to a list of hosts; the gateway proxies nothing for it.");
     const target = req.url ?? "";
-    void tunnelTarget(target, session.egress.hosts())
+    void session.egress
+      .hosts()
+      .then((hosts) => tunnelTarget(target, hosts))
       .then((t) => {
         if ("refused" in t) {
           session.egress.note(target.replace(/:\d+$/, ""), false);
