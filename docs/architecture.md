@@ -1230,7 +1230,7 @@ These act through tools over the life of a claim and the graph:
   the Grantmaker's session. Every
   decision is logged with its reason (`mandate_decisions`). Like the
   Grantmaker it serves the mandate; the agents whose runs it pays for are
-  never told which mandate it is.
+  not told which mandate it is.
 - **Lookout** is the cheapest administrator with the narrowest question: a
   standing watch a mandate's Grantmaker posts with a brief (scope in words,
   where to look, what warrants work), woken by a heartbeat or a trigger (the
@@ -1373,7 +1373,7 @@ quantity's estimate, argument, contribution, check, attempt, formalization)
 that are checked to exist on write, carries an
 importance of its own from 1 to 10, and is published as written on the
 public findings page (`/findings`), where the platform's later writing draws
-from it. The Grantmaker, a mandate's agent, makes no assessment, argument,
+from it. The Grantmaker makes no assessment, argument,
 or merge itself, so its description says to cite only what is already
 recorded and never to mention the mandate or its funder (constitution §VI.3,
 Part VII). There is no cap and no triage queue. Beside it, `search_findings`

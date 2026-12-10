@@ -185,7 +185,7 @@ export function commissionForMandate(): Tool {
             brief: {
               type: "string",
               description:
-                "What the Steward should look at, and why." +
+                "What the Steward should look at: the question, never the answer wanted, and never the mandate or its mission." +
                 (evalSessions ? " For an eval session, its whole task: what to measure about Minerval and why." : ""),
             },
             reason: { type: "string", description: "Why this is worth the mandate's money, in a line." },

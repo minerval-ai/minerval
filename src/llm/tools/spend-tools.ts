@@ -6,7 +6,7 @@
  *
  * Descriptions are fixed: who pays, how much is left and the chain of runs
  * vary by run, so they are in the task message and the results, never here,
- * and the agents that judge the graph are never told which mandate pays.
+ * and the agents that judge the graph are not told which mandate pays.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { currentLabel, getUsageContext } from "../usage-context.js";
@@ -123,9 +123,8 @@ export function getSpendToolDefinitions(): Tool[] {
       name: PETITION_MANDATE,
       description:
         "Ask the mandate paying for this run for more money. The petition goes " +
-        "to that mandate with the chain of runs that led " +
-        "to this one; you are not told which mandate it is, since your work " +
-        "serves the graph, not its funder. Use it when doing the work properly " +
+        "to that mandate along the chain of runs that led " +
+        "to this one. Use it when doing the work properly " +
         "needs more than you have, and say so concretely: what you would do " +
         "with the money, why your budget can't cover it, and what you will " +
         "conclude if the answer is no. A program officer reads your petition " +

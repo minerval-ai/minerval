@@ -1387,7 +1387,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   // GET /claims/:claim_id/lookouts — the standing watches the node's
   // Steward posted (lookout-fund.ts): each one's brief, cadence, fund and
   // what its flags came to, as a mandate's lookout is shown on its route.
-  // Who put the fund up is not shown: the Steward is never told either.
+  // Who put the fund up is not shown: the Steward is not told either.
   app.get<{ Params: { claim_id: string }; Querystring: { flags?: number; include_retired?: boolean } }>(
     "/:claim_id/lookouts",
     {

@@ -131,8 +131,8 @@ why. Then ask whether they want to be named on the mandate's page.
   "who declared a stake in its subject: " followed by what you write.
 
 Record both on the mandate (funder_named, funder_stake). They are shown on
-the mandate's public page and nowhere the graph's judging agents can see:
-a Steward never learns who paid, or that anyone did.
+the mandate's public page, and are not put in front of the agents that
+judge the work.
 
 The mandate's title and objective are public, and its title is shown with
 the work it pays for on the claims' own pages. They are yours to write,
