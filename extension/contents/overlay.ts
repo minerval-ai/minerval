@@ -11,7 +11,10 @@ import { normalizePageUrl, pageUrlHash } from "~lib/page-url";
 import { getSettings, onSettingsChanged, resolveSitePolicy } from "~lib/settings";
 import { submissionLabel, submissionSettled } from "~lib/submission";
 import {
+  GRAPH_STATUSES,
   LEVEL_VERDICTS,
+  STATUS_UNDERLINE,
+  type GraphStatus,
   type AnalyzeProgress,
   type AssessmentOrder,
   type BackgroundRequest,
@@ -144,9 +147,14 @@ const STYLE = `
 /* Not in the graph yet: present but quiet, so a page full of new claims
    reads as "found, not yet checked" rather than as a wall of warnings. */
 ::highlight(minerval-unknown) { text-decoration: underline 1px dashed rgba(110, 110, 110, 0.6); }
-/* Recorded by the graph from this page: a plain marker, not a warning. No
-   judgment of the page was made, so it takes no verdict's color. */
+/* Recorded by the graph from this page. No judgment of the page was made,
+   so it takes no verdict's background: a passage that states a claim is
+   underlined in the claim's graph status color (STATUS_UNDERLINE); a quantity,
+   a question, or a passage that only raises a claim gets the plain marker. */
 ::highlight(minerval-recorded) { text-decoration: underline 1px solid rgba(62, 98, 138, 0.55); }
+${GRAPH_STATUSES.map(
+  (s) => `::highlight(minerval-recorded-${s}) { text-decoration: ${STATUS_UNDERLINE[s]}; }`
+).join("\n")}
 /* A note Minerval posted to Common Notes on this passage. */
 ::highlight(minerval-note) { background-color: rgba(194, 65, 12, 0.08); text-decoration: underline 2px solid #c2410c; }
 ::highlight(minerval-hover) { background-color: rgba(62, 98, 138, 0.12); }
@@ -166,7 +174,10 @@ html[data-minerval-hover], html[data-minerval-hover] * { cursor: pointer !import
 .ep-card .ep-status { font: 11px/1 -apple-system, system-ui, sans-serif; letter-spacing: 0.05em;
   text-transform: uppercase; color: #555; margin-bottom: 6px; }
 .ep-card .ep-status b.ep-s-contradicted, .ep-card .ep-status b.ep-s-egregious { color: #b3261e; }
-.ep-card .ep-status b.ep-s-verified { color: #2d6a2d; }
+.ep-card .ep-status b.ep-s-verified, .ep-card .ep-status b.ep-s-supported { color: #2d6a2d; }
+.ep-card .ep-status b.ep-s-inconclusive { color: #7a5f14; }
+.ep-card .ep-status b.ep-s-doubtful { color: #8a4a3a; }
+.ep-card .ep-status b.ep-s-unknown, .ep-card .ep-status b.ep-s-unassessed { color: #777; }
 .ep-card .ep-canonical { font-style: italic; margin-bottom: 6px; }
 .ep-card .ep-why { margin-bottom: 6px; }
 .ep-card .ep-hint { color: #777; font-size: 11px; }
@@ -855,9 +866,10 @@ function closePanel(): void {
  * Paint order, lowest first: where two marks share words, the later one's
  * background sits on top (both underlines still show).
  */
-const PAINT_ORDER: Verdict[] = [
+const PAINT_ORDER: string[] = [
   "unknown",
   "recorded",
+  ...[...GRAPH_STATUSES].reverse().map((s) => `recorded-${s}`),
   "noteworthy",
   "oversimplified",
   "contested",
@@ -885,22 +897,46 @@ function visibleVerdicts(): Set<Verdict> {
   return show;
 }
 
+function isGraphStatus(status: string): status is GraphStatus {
+  return (GRAPH_STATUSES as readonly string[]).includes(status);
+}
+
+/** The graph status a recorded passage is marked and filtered by: claims only. */
+function recordedStatus(a: PageAnnotation): GraphStatus | null {
+  if (a.verdict !== "recorded" || !a.claim) return null;
+  if (a.claim.kind && a.claim.kind !== "claim") return null;
+  return isGraphStatus(a.claim.status) ? a.claim.status : null;
+}
+
+/**
+ * Which mark a passage is painted with. A recorded passage takes its claim's
+ * status color only where the page states the claim: where it argues against
+ * it, or only raises or mentions it, the claim's status says nothing about
+ * what the page says, so it keeps the plain marker.
+ */
+function markOf(a: PageAnnotation): string {
+  const status = recordedStatus(a);
+  if (status && a.stance === "affirms") return `recorded-${status}`;
+  return a.verdict;
+}
+
 function renderAnchored(): void {
   ensureContainer(); // the stylesheet the highlights are drawn with
   clearOverlays();
   if (!highlightsSupported()) return;
-  const byVerdict = new Map<Verdict, Range[]>();
+  const byMark = new Map<string, Range[]>();
   for (const { annotation, ranges } of state.anchored) {
-    const list = byVerdict.get(annotation.verdict) ?? [];
+    const mark = markOf(annotation);
+    const list = byMark.get(mark) ?? [];
     list.push(...ranges);
-    byVerdict.set(annotation.verdict, list);
+    byMark.set(mark, list);
   }
-  PAINT_ORDER.forEach((verdict, i) => {
-    const ranges = byVerdict.get(verdict);
+  PAINT_ORDER.forEach((mark, i) => {
+    const ranges = byMark.get(mark);
     if (!ranges?.length) return;
     const highlight = new Highlight(...ranges);
     highlight.priority = i;
-    CSS.highlights.set(`minerval-${verdict}`, highlight);
+    CSS.highlights.set(`minerval-${mark}`, highlight);
   });
 }
 
@@ -1034,10 +1070,13 @@ function anchorAnnotations(index?: TextIndex): void {
   const idx = index ?? buildTextIndex(document.body);
   const normalized = normalizeWithMap(idx.text);
   const show = visibleVerdicts();
+  const hidden = new Set<string>(state.settings?.hiddenStatuses ?? []);
   state.anchored = [];
 
   for (const annotation of [...notesToShow(), ...(state.analysis?.annotations ?? []), ...recordedToShow()]) {
     if (!show.has(annotation.verdict)) continue;
+    const status = recordedStatus(annotation);
+    if (status && hidden.has(status)) continue;
     const occurrences = findOccurrences(normalized, annotation.verbatim_text, 3);
     const ranges = occurrences
       .map((occ) => occurrenceToRange(idx, occ))
