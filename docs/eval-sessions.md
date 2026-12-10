@@ -290,9 +290,12 @@ makes no difference to what it can read.
    unless `EVAL_SESSION_DOCKER_MEMORY` and `EVAL_SESSION_DOCKER_CPUS` say
    otherwise; the brief tells the session what it has.
 4. AWS (`EVAL_SESSION_LAUNCHER=ecs`): `cdk deploy -c evalSessions=true -c
-   evalSessionsEnabled=true -c evalPublicApiBaseUrl=https://...` deploys the worker
-   with a private name for the gateway and the session's task definition,
-   and sets the `EVAL_SESSION_ECS_*` settings for it.
+   evalSessionsEnabled=true` deploys the worker with a private name for the
+   gateway and the session's task definition, and sets the
+   `EVAL_SESSION_ECS_*` settings for it. The worker is given the
+   deployment's settings as the API is (`infra/lib/deployment-settings.ts`),
+   so what it tells a session of the models its roles run on is what
+   production runs.
 
 docs/settings.md lists every `eval_sessions.*` setting.
 

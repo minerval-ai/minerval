@@ -11,7 +11,7 @@
  *     edge edit distance) against the reference arm, with each arm's cost.
  * The summary is one line: adopt / hold / reject — and a human decides. No
  * pin is flipped here; the load-bearing agents' models are declared in
- * infra/lib/api-stack.ts and changed by a reviewed PR.
+ * infra/lib/deployment-settings.ts and changed by a reviewed PR.
  *
  * The plan (which child commands run) and the summary live here, DB- and
  * LLM-free; adopt.ts runs the children and reads their reports.
@@ -193,7 +193,7 @@ export function summarizeAdoption(input: {
   if (!golden && !swap) parts.push("Nothing ran.");
   parts.push(
     "Fidelity is relative to the incumbent, not to truth (§2.2), and one run is one sample; " +
-      `recommendation: ${recommendation} — human decides, and the pin changes by PR in infra/lib/api-stack.ts.`
+      `recommendation: ${recommendation} — human decides, and the pin changes by PR in infra/lib/deployment-settings.ts.`
   );
   return { agent: input.agent, candidate: input.candidate, incumbent: input.incumbent, golden, swap, recommendation, reading: parts.join(" ") };
 }

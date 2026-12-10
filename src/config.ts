@@ -1410,7 +1410,7 @@ const configSchema = z.object({
   // Luna; which model fills it is decided in OPENROUTER_MODELS, not here.
   //
   // This default IS the production pin (MATCHER_MODEL in
-  // infra/lib/api-stack.ts), deliberately: the default used to be Haiku while
+  // infra/lib/deployment-settings.ts), deliberately: the default used to be Haiku while
   // production ran the cheap tier, so everything that does not go through the ECS
   // task definition — corpus runs, the golden matcher suite, dev — silently
   // matched on a model production had already moved off, and stamped that
@@ -1502,7 +1502,7 @@ const configSchema = z.object({
   // grain?" over candidates it retrieves itself, in the same tool-use loop.
   // Same key requirement as the Matcher (OPENROUTER_API_KEY); set
   // TAGGER_MODEL to an Anthropic id (MODELS) to run Anthropic-only. Pinned
-  // identically in infra/lib/api-stack.ts; the model guard covers it.
+  // identically in infra/lib/deployment-settings.ts; the model guard covers it.
   taggerModel: modelId(OPENROUTER_MODELS.flash),
   // The Lookout: a standing watch a mandate funds (docs/allocation.md,
   // "Lookouts"). Its judgment is "did something happen that warrants work
@@ -1510,7 +1510,7 @@ const configSchema = z.object({
   // on the cheap tier (OPENROUTER_MODELS.flash), the Matcher's and the
   // tagger's model, with web search like every model (tools/web-search-tool.ts).
   // A Grantmaker pins a stronger model on a lookout (lookouts.model) where
-  // the brief warrants it. Pinned identically in infra/lib/api-stack.ts; the
+  // the brief warrants it. Pinned identically in infra/lib/deployment-settings.ts; the
   // model guard covers it.
   lookoutModel: modelId(OPENROUTER_MODELS.flash),
   // Program officers: routine decisions under a written operating policy,
@@ -1519,19 +1519,19 @@ const configSchema = z.object({
   // The Correspondent (#563): reads the graph for an audience and writes it
   // updates people read, so it is chosen for judgment and prose, on the
   // standard tier. A Grantmaker can pin another (correspondents.model).
-  // Pinned identically in infra/lib/api-stack.ts.
+  // Pinned identically in infra/lib/deployment-settings.ts.
   correspondentModel: modelId(MODELS.sonnet),
   // The Consistency Checker (#330; docs/allocation.md, "Consistency
   // sweeps"): reads one partition's assessments against each other and
   // flags where they do not fit together. What it writes is a flag the
   // owning Steward weighs and decides, so the standard variant of a sweep
-  // runs on the cheap tier. Pinned identically in infra/lib/api-stack.ts.
+  // runs on the cheap tier. Pinned identically in infra/lib/deployment-settings.ts.
   consistencyModel: modelId(OPENROUTER_MODELS.flash),
   // The strong variant's reader (#756): a sweep is an exclusive set of a
   // standard (consistencyModel) and a strong variant, and the funder buys
   // the strong one when its expected gain per owl beats the standard's
   // (allocation policy consistency_strong_expected_gain). Pinned
-  // identically in infra/lib/api-stack.ts.
+  // identically in infra/lib/deployment-settings.ts.
   consistencyStrongModel: modelId(MODELS.sonnet),
   // Whether the General mandate funds consistency sweeps at all (each a
   // 'consistency_sweep' ledger action priced by the partition's size, with
@@ -1637,7 +1637,7 @@ const configSchema = z.object({
   // External (MCP) reports are testimony from someone else's agent; they
   // are not filed to GitHub unless this is on, so an outside caller cannot
   // write into a tracker the deployment did not open to them. Production
-  // turns it on (infra/lib/api-stack.ts); filed ones carry origin/external.
+  // turns it on (infra/lib/deployment-settings.ts); filed ones carry origin/external.
   githubIssuesIncludeExternal: z
     .string()
     .transform((s) => s === "true")

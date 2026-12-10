@@ -31,7 +31,7 @@ import {
 import { resolve, dirname, join } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 
-import { API_STACK_PATH, parseModelPins } from "./corpus/production-pins.js";
+import { DEPLOYMENT_SETTINGS_PATH, parseModelPins } from "./corpus/production-pins.js";
 import {
   buildEvalsIndex,
   modelLabel,
@@ -647,7 +647,7 @@ export function syncEvalsContent(contentDir: string): {
   copyFileSync(resolve(root, "docs", "monitors.md"), resolve(evalsDir, "monitors.md"));
 
   const evalsIndex = buildEvalsIndex({
-    pins: parseModelPins(readFileSync(API_STACK_PATH, "utf8")),
+    pins: parseModelPins(readFileSync(DEPLOYMENT_SETTINGS_PATH, "utf8")),
     // The judge's default (JUDGE_MODEL unset): src/config.ts pins it to Sonnet.
     judgeModel: MODELS.sonnet,
     ratesFor: (model: string) => (hasExplicitRates(model) ? ratesForModel(model) : null),
