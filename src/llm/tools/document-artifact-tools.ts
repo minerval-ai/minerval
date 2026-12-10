@@ -5,6 +5,9 @@
  * artifact, so a Steward cannot write to another node's artifact (Part VII,
  * "Working Together").
  *
+ * Both are identified by their title alone (§II.6), which the Steward keeps
+ * with update_canonical_form; neither has a specification to restate.
+ *
  * Both keep a document with write_artifact_document. A model's Steward also
  * keeps its relations to other models (set_model_relation), and a judgment
  * with more parts than the fidelity every artifact has
@@ -22,7 +25,6 @@ import { ZodError } from "zod";
 import { refusalForCaller } from "../../db/clearance.js";
 import {
   recordOtherAssessment,
-  restateOtherSpec,
   writeArtifactDocument,
   type DocumentEdit,
 } from "../../services/artifact-document-service.js";
@@ -30,7 +32,6 @@ import { mirroredRefusalForAgent } from "../../services/mirrored-node-service.js
 import {
   recordModelAssessment,
   removeModelRelation,
-  restateModelSpec,
   setModelRelation,
 } from "../../services/model-service.js";
 import { KindError } from "../../services/node-kind.js";
@@ -40,7 +41,6 @@ import {
   MODEL_ADEQUACIES,
   MODEL_COHERENCES,
   MODEL_HEADLINES,
-  MODEL_ORIENTATIONS,
   MODEL_RELATIONS,
   type ArtifactFidelity,
   type ArtifactSubtype,
@@ -68,16 +68,19 @@ export const OTHER_ASSESSMENT_TOOL = "update_artifact_assessment";
 
 const FIDELITY_WORDS =
   "faithful; incomplete (say what is missing in gaps); misleading (its selection or framing would mislead and you cannot " +
-  "yet repair it); ill_specified (its specification cannot be checked against)";
+  "yet repair it); ill_specified (its title does not say which one it is, and you cannot reword it so that it does)";
 
 function writeDocumentDefinition(noun: "model" | "artifact"): Tool {
   return {
     name: WRITE_DOCUMENT_TOOL,
     description:
-      `Write this ${noun}'s ${noun === "model" ? "description" : "document"}. Markdown, with the embeds a saved page uses ` +
-      "([claim:<uuid>] inline; {{node <uuid>}}, {{nodes <uuid> <uuid> ...}} or {{decomposition <uuid>}} on a line of its own), " +
-      "and figures: a fenced block whose info string is svg holds one SVG figure, and the text after svg on the fence line is " +
-      "its caption. An embedded node is shown with its own judgment, and its change reaches you. " +
+      `Write this ${noun}'s ${noun === "model" ? "description" : "document"}. Markdown, with figures: a fenced block whose ` +
+      "info string is svg holds one SVG figure, and the text after svg on the fence line is its caption. Name a node where " +
+      "the sentence that states it stands, as [[claim:<uuid>|the words you would use anyway]], or [[claim:<uuid>]] where the " +
+      "node's own words fit the sentence: the reader sees the words as a link to the node. {{node <uuid>}}, " +
+      "{{nodes <uuid> <uuid> ...}} and " +
+      "{{decomposition <uuid>}}, each on a line of its own, set nodes out as cards with their judgments, and break the " +
+      "reading to do it. Every node the document names, either way, is one it draws on: its change reaches you. " +
       "Give the whole body, or edits to it as it stands (each old_text found " +
       "exactly once); nothing is written if an edit cannot be applied.",
     input_schema: {
@@ -120,27 +123,6 @@ const COMMON_JUDGMENT_PROPERTIES = {
 /** The tools of any other artifact's Steward. */
 export function getOtherArtifactToolDefinitions(): Tool[] {
   return [
-    {
-      name: "restate_artifact_spec",
-      description:
-        "Restate this artifact's specification more clearly, for the same artifact, and say what it does not cover. " +
-        "Another purpose or scope is another artifact: say so with escalate_to_curator.",
-      input_schema: {
-        type: "object",
-        properties: {
-          statement: {
-            type: "string",
-            description: "The specification restated. Omit to keep it.",
-          },
-          not_covered: {
-            type: "string",
-            description: "What the artifact does not cover, where a reader might expect it to. Omit to keep it; empty to clear it.",
-          },
-          reasoning: { type: "string", description: "Why these words state the same specification, or state it better." },
-        },
-        required: ["reasoning"],
-      },
-    },
     writeDocumentDefinition("artifact"),
     {
       name: OTHER_ASSESSMENT_TOOL,
@@ -162,31 +144,6 @@ export function getOtherArtifactToolDefinitions(): Tool[] {
 /** The tools of a model's Steward. */
 export function getModelToolDefinitions(): Tool[] {
   return [
-    {
-      name: "restate_model_spec",
-      description:
-        "Write out this model's specification in its parts, or restate it, for the same model (§II.6). The orientation is " +
-        "set once. Another phenomenon or another model is another artifact: say so with escalate_to_curator.",
-      input_schema: {
-        type: "object",
-        properties: {
-          phenomenon: { type: "string", description: "What the model accounts for: the phenomenon, system or behaviour, in a sentence." },
-          orientation: {
-            type: "string",
-            enum: [...MODEL_ORIENTATIONS],
-            description: "descriptive: how the thing works. prescriptive: how it was designed or is meant to work.",
-          },
-          held_by: { type: "string", description: "Optional: who uses the model, where that helps a reader place it." },
-          not_covered: { type: "string", description: "What the model does not account for, where a reader might expect it to." },
-          statement: {
-            type: "string",
-            description: "Optional: the specification's words restated. Omit to keep them.",
-          },
-          reasoning: { type: "string", description: "Why these state the same model, or state it better." },
-        },
-        required: ["phenomenon", "orientation", "reasoning"],
-      },
-    },
     writeDocumentDefinition("model"),
     {
       name: "set_model_relation",
@@ -313,16 +270,6 @@ async function executeImpl(name: string, input: Record<string, unknown>, ctx: Do
         `Wrote revision ${revision} of the document; it embeds ${embeds} node${embeds === 1 ? "" : "s"}. Log the change with log_stewardship_decision.`
       );
     }
-    case "restate_artifact_spec": {
-      if (!str(input.reasoning)) return refuse("Say why the new words state the same specification.");
-      await restateOtherSpec({
-        claimId: id,
-        statement: optStr(input.statement) ?? null,
-        notCovered: typeof input.not_covered === "string" ? input.not_covered : undefined,
-        createdBy: "artifact_steward",
-      });
-      return ok("Restated the artifact's specification. Log the change with log_stewardship_decision.");
-    }
     case OTHER_ASSESSMENT_TOOL: {
       const fidelity = str(input.fidelity) as ArtifactFidelity;
       const { id: assessmentId } = await recordOtherAssessment({
@@ -339,21 +286,6 @@ async function executeImpl(name: string, input: Record<string, unknown>, ctx: Do
         triggerContext: ctx.context ?? null,
       });
       return ok(`Recorded the artifact's assessment: ${fidelity}.`, { assessment_id: assessmentId });
-    }
-    case "restate_model_spec": {
-      if (!str(input.reasoning)) return refuse("Say why the new parts and words state the same model.");
-      await restateModelSpec({
-        claimId: id,
-        spec: {
-          phenomenon: str(input.phenomenon),
-          orientation: str(input.orientation) as never,
-          held_by: optStr(input.held_by) ?? null,
-          not_covered: optStr(input.not_covered) ?? null,
-        },
-        statement: optStr(input.statement) ?? null,
-        createdBy: "artifact_steward",
-      });
-      return ok("Restated the model's specification. Log the change with log_stewardship_decision.");
     }
     case "set_model_relation": {
       const otherId = str(input.other_model_id);

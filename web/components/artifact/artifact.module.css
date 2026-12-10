@@ -13,13 +13,16 @@
 .kind { font-style: italic; }
 .moved { color: var(--ink); font-weight: 600; }
 
-.nodes { list-style: none; margin: 0.6rem 0 1rem; padding: 0; font-size: 0.95rem; }
-.nodes li {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem;
-  padding: 0.45rem 0; border-top: 1px solid var(--rule-soft); line-height: 1.45;
+/* A set of nodes set out on a line of its own: a quiet list under the
+   paragraph it serves, not a stack of cards. */
+.nodes {
+  list-style: none; margin: 0.2rem 0 1.1rem; padding: 0 0 0 0.9rem;
+  border-left: 2px solid var(--rule-soft); font-size: 0.88rem;
 }
-.nodes li:first-child { border-top: none; }
-.nodeMark { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--sans); font-size: 0.74rem; }
+.nodes li { padding: 0.2rem 0; line-height: 1.4; }
+.nodes li a { color: var(--ink-soft); }
+.nodes li a:hover { color: var(--link); }
+.nodeMark { font-family: var(--sans); font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
 
 .missing { font-family: var(--sans); font-size: 0.8rem; color: var(--muted); font-style: italic; }
 .caption { font-family: var(--sans); font-size: 0.76rem; color: var(--muted); margin: 0.2rem 0 0.8rem; }

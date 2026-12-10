@@ -261,8 +261,8 @@ skill bundles it in full, and the section numbers below point into it.
   stands to other models. Report the regime that matches your user's use,
   not the `headline` alone, and not as a verdict on the nodes it draws on:
   a model can be a useful approximation while an assumption of it is
-  false. A model its Steward has not yet assessed has its specification
-  and no description.
+  false. A model its Steward has not yet assessed has its title and no
+  description.
 - **An artifact of another kind** (`artifact` on `get_claim`) is a
   document its Steward keeps, judged for fidelity as a list is. Cite the
   nodes it presents for what they assert, each with its own verdict.
@@ -385,16 +385,17 @@ support matters:
     proposes it without assessing, free. The case for or against it, once
     it is a node, is a `submit_contribution` of its own.
   - **Missing artifact**: `propose_artifact`, with `subtype` `list`,
-    `timeline`, `safety_case`, `model` or `other` and its specification: what it is
-    for and what it covers. Give the parts of its structure
-    in `parts` where you have them; its Steward writes out the rest. For a
-    model or other you may give your own account of it in `material`, or
+    `timeline` or `safety_case` and its specification: what it is for and
+    what it covers. Give the parts of its structure in `parts` where you
+    have them; its Steward writes out the rest. A `model` or `other` is
+    proposed by its title alone, which says which one it is and no more
+    (constitution §II.6); what it says is its Steward's to judge. You may
+    give your own account of it in `material`, or
     `page_id` to send the text of a page you saved with `save_page`; it
     goes to its Steward as a source, and is never shown as the artifact's
     content, all of which its Steward writes. It is
     reviewed and matched like any proposal, spends owls the same way, and
-    lands on an artifact the graph already holds with the same
-    specification where there is one.
+    lands on the artifact the graph already holds where there is one.
   - **Missing evidence or a source the graph hasn't read**:
     `submit_source`, or `submit_contribution` with `support` or
     `challenge` and the evidence URLs.

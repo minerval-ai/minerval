@@ -753,9 +753,9 @@ export interface ClaimDetail {
    * An artifact carries this or `list`, never both.
    */
   safety_case?: SafetyCaseDetail | null;
-  /** A model's specification, description, components, relations and judgment (constitution §II.6, #488). */
+  /** A model's description, the nodes it presents, its relations and its judgment (constitution §II.6, #488). */
   model?: ModelDetail | null;
-  /** An artifact of another kind's specification, document and fidelity (constitution §II.6, #1324). */
+  /** An artifact of another kind's document and fidelity (constitution §II.6, #1324). */
   artifact?: OtherArtifactDetail | null;
   /** Requests that bear on this node (Part VII, Requests). */
   requests?: RequestItem[];
@@ -2582,20 +2582,10 @@ export interface ArtifactAssessment {
   assessed_at: string;
 }
 
-export type ModelOrientation = "descriptive" | "prescriptive";
 export type ModelCoherence = "coherent" | "strained" | "incoherent";
 export type ModelAdequacy = "reliable" | "useful_approximation" | "contested" | "poor" | "untested";
 export type ModelHeadline = ModelAdequacy | "superseded";
 export type ModelRelationWord = "rival" | "refines" | "special_case_of" | "variant_of" | "refined_by" | "has_special_case" | "has_variant";
-
-export interface ModelSpec {
-  subtype: "model";
-  statement: string;
-  phenomenon: string | null;
-  orientation: ModelOrientation | null;
-  held_by: string | null;
-  not_covered: string | null;
-}
 
 export interface ModelRelation {
   id: string;
@@ -2620,7 +2610,6 @@ export interface ModelAssessment extends ArtifactAssessment {
 }
 
 export interface ModelDetail {
-  spec: ModelSpec | null;
   document: ArtifactDocument | null;
   relations: ModelRelation[];
   /** The nodes the description presents. */
@@ -2633,14 +2622,7 @@ export interface ModelDetail {
   changed_nodes: number;
 }
 
-export interface OtherArtifactSpec {
-  subtype: "other";
-  statement: string;
-  not_covered: string | null;
-}
-
 export interface OtherArtifactDetail {
-  spec: OtherArtifactSpec | null;
   document: ArtifactDocument | null;
   nodes: PresentedNode[];
   fidelity: ListFidelity | null;

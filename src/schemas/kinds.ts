@@ -19,10 +19,11 @@ export const nodeKindEnum = z.enum(NODE_KINDS);
  * The kinds one node can be told apart from another of by its wording
  * alone, and so the kinds the Matcher may move a proposal between, a
  * Steward mints as a subclaim, and the Curator changes a node to. An
- * artifact is the fourth kind, and is none of these: its identity is its
- * specification (§II.6), what it is for and what it covers. It is proposed through the same review (intake
- * type propose_artifact) and matched by the same Matcher, against other
- * artifacts only.
+ * artifact is the fourth kind, and is none of these: a list's, a timeline's
+ * or a safety case's identity is its specification, and a model's or an
+ * artifact of no kind's its title (§II.6). It is proposed through the same
+ * review (intake type propose_artifact) and matched by the same Matcher,
+ * against other artifacts only.
  */
 export const TEXT_NODE_KINDS = ["claim", "quantity", "question"] as const;
 export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
@@ -32,17 +33,27 @@ export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
 // ---------------------------------------------------------------------------
 
 /**
- * The kinds of artifact (§II.6). Four recur and have a suggested structure:
- * lists (#845), timelines (#1357), safety cases (#1211) and models (#488). `other` is an
- * artifact of another kind (#1324): its specification is its words
- * alone, and what its Steward keeps is a document, markdown that presents
- * the nodes it draws on live, as a saved page does.
+ * The kinds of artifact (§II.6). Lists (#845), timelines (#1357) and safety
+ * cases (#1211) have a specification and a suggested structure. A model
+ * (#488) and `other`, an artifact of another kind (#1324), are identified by
+ * their title alone, and what their Steward keeps is a document, markdown
+ * that presents the nodes it draws on live, as a saved page does.
  */
 export const ARTIFACT_SUBTYPES = ["list", "timeline", "safety_case", "model", "other"] as const;
 export type ArtifactSubtype = (typeof ARTIFACT_SUBTYPES)[number];
 
-/** The kinds of artifact whose Steward keeps a document: a model's neutral description, and the whole of an artifact of no kind. */
+/**
+ * The kinds of artifact whose Steward keeps a document: a model's description,
+ * and the whole of an artifact of no kind. These are identified by their
+ * title (§II.6): they have no specification beside it, and a proposal of
+ * one gives no parts.
+ */
 export const DOCUMENT_SUBTYPES = ["model", "other"] as const satisfies readonly ArtifactSubtype[];
+
+/** Whether an artifact of this kind is identified by its title alone (§II.6). */
+export function namedByTitle(subtype: ArtifactSubtype | string | null | undefined): subtype is "model" | "other" {
+  return subtype === "model" || subtype === "other";
+}
 
 /** What each kind of artifact is called to a reader and to its Steward. */
 export const ARTIFACT_NOUNS: Record<ArtifactSubtype, string> = {
@@ -215,10 +226,9 @@ export type CaseSpecParts = z.infer<typeof caseSpecPartsSchema>;
 // ---------------------------------------------------------------------------
 
 /**
- * Whether a model says how something works (descriptive) or how it was
- * designed to work (prescriptive): a constitution's model of a government is
- * partly a design, and "is this how it was meant to work?" and "is this how
- * it works?" are different questions, answered by different models.
+ * The orientation some models were proposed with before a model came to be
+ * identified by its title alone (§II.6). Kept for the rows that carry it;
+ * nothing writes or shows it now.
  */
 export const MODEL_ORIENTATIONS = ["descriptive", "prescriptive"] as const;
 export type ModelOrientation = (typeof MODEL_ORIENTATIONS)[number];
@@ -272,30 +282,11 @@ export type ModelRegime = z.infer<typeof modelRegimeSchema>;
 export const modelRegimesSchema = z.array(modelRegimeSchema).max(50);
 
 /**
- * A model's specification written out in its parts: the phenomenon it
- * accounts for, whether it describes or prescribes, who uses it, and what it
- * does not account for. The phenomenon and the orientation come together;
- * the rest is optional.
+ * What a proposal for a model or an artifact of no kind may not carry: parts.
+ * It is proposed by its title (§II.6); an account of it goes as material.
  */
-export const modelSpecSchema = z
-  .object({
-    phenomenon: z.string().trim().min(1),
-    orientation: z.enum(MODEL_ORIENTATIONS),
-    held_by: z.string().trim().min(1).nullish(),
-    not_covered: z.string().trim().min(1).nullish(),
-  })
-  .strict();
-export type ModelSpecInput = z.infer<typeof modelSpecSchema>;
-
-/** The parts a proposer may give beside a model's words: whole, or none. */
-export const modelSpecPartsSchema = modelSpecSchema;
-
-// ---------------------------------------------------------------------------
-// Artifacts of other kinds (§II.6, #1324)
-// ---------------------------------------------------------------------------
-
-/** An artifact of no kind has no suggested structure; its specification may say what it does not cover. */
-export const otherSpecPartsSchema = z.object({ not_covered: z.string().trim().min(1) }).strict();
+const NO_PARTS_MESSAGE =
+  "a model or an artifact of no kind is proposed by its title alone, with no parts: send your own account of it as material";
 
 /**
  * The most a proposal's material may hold: the Contribution Reviewer reads
@@ -321,10 +312,12 @@ export const artifactMaterialSchema = z
 export type ArtifactMaterial = z.infer<typeof artifactMaterialSchema>;
 
 /**
- * What a propose_artifact proposal carries beside the specification's words
- * (which ride in proposed_canonical_form): which kind of artifact it is,
- * any parts of that kind's suggested structure the proposer chose to give,
- * and for a model or an artifact of no kind any material for its Steward.
+ * What a propose_artifact proposal carries beside its words (which ride in
+ * proposed_canonical_form: a specification, or for a model or an artifact of
+ * no kind its title): which kind of artifact it is, for a list, a timeline or
+ * a safety case any parts of that kind's suggested structure the proposer
+ * chose to give, and for a model or an artifact of no kind any material for
+ * its Steward.
  * Stored on the contribution while it waits for review.
  */
 export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
@@ -334,14 +327,14 @@ export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
   z
     .object({
       subtype: z.literal("model"),
-      parts: modelSpecPartsSchema.optional(),
+      parts: z.undefined({ error: NO_PARTS_MESSAGE }).optional(),
       material: artifactMaterialSchema.optional(),
     })
     .strict(),
   z
     .object({
       subtype: z.literal("other"),
-      parts: otherSpecPartsSchema.optional(),
+      parts: z.undefined({ error: NO_PARTS_MESSAGE }).optional(),
       material: artifactMaterialSchema.optional(),
     })
     .strict(),

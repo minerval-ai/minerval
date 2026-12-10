@@ -1,6 +1,6 @@
 /**
  * Models (#488) and artifacts of other kinds (#1324) against a real
- * database: minted with only their specification, written and kept by their
+ * database: minted with only their title (§II.6), written and kept by their
  * Steward's tools, and judged; a proposer's material reaches the Steward as a
  * message. The Matcher is the only thing faked.
  */
@@ -29,7 +29,6 @@ import { getDocument, getOtherDetail, recordOtherAssessment, writeArtifactDocume
 import {
   getModelDetail,
   recordModelAssessment,
-  restateModelSpec,
   setModelRelation,
 } from "../../src/services/model-service.js";
 import { executeArtifactProposalTool } from "../../src/llm/tools/artifact-proposal-tools.js";
@@ -44,11 +43,8 @@ beforeEach(() => {
 async function mintModel(): Promise<string> {
   const { id } = await mintArtifact({
     title: "The SIR model of epidemic spread",
-    statement: "The susceptible–infectious–recovered model of an epidemic's course in a closed population.",
-    proposed: {
-      subtype: "model",
-      parts: { phenomenon: "The rise, peak and end of an epidemic of an immunizing infection.", orientation: "descriptive" },
-    },
+    statement: "The SIR model of epidemic spread",
+    proposed: { subtype: "model" },
     createdBy: "test",
     pipelineEpoch: "test",
   });
@@ -68,7 +64,7 @@ async function drawsOn(id: string): Promise<string[]> {
 }
 
 describe("a model", () => {
-  it("is minted with its specification and no description; material sent with it is a message to its Steward", async () => {
+  it("is minted with its title and no description; material sent with it is a message to its Steward", async () => {
     const gear = await seedClaim("mass action");
     const model = await mintModel();
     expect(await getDocument(model)).toBeNull();
@@ -90,6 +86,7 @@ describe("a model", () => {
   it("keeps its description, relations and judgment, and judges no model faithful before its description is written", async () => {
     const mech = await seedClaim("mechanism");
     const assumption = await seedClaim("assumption");
+    const named = await seedClaim("named with a phrase");
     const model = await mintModel();
 
     await expect(
@@ -101,11 +98,11 @@ describe("a model", () => {
 
     const { revision } = await writeArtifactDocument({
       claimId: model,
-      body: `New infections follow mass action, [claim:${mech}], in a population that mixes evenly:\n\n{{node ${assumption}}}\n\n\`\`\`svg S, I and R\n<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>\n\`\`\``,
+      body: `New infections follow mass action, [claim:${mech}], in [[claim:${named}|a population that mixes evenly]]:\n\n{{node ${assumption}}}\n\n\`\`\`svg S, I and R\n<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>\n\`\`\``,
       createdBy: "artifact_steward",
     });
     expect(revision).toBe(1);
-    expect(await drawsOn(model)).toEqual([mech, assumption].sort());
+    expect(await drawsOn(model)).toEqual([mech, assumption, named].sort());
 
     // A headline adequacy that no regime carries is refused; superseded needs a comparison.
     await expect(
@@ -141,24 +138,14 @@ describe("a model", () => {
     expect(n[0]!.n).toBe(1);
 
     const detail = await getModelDetail(model);
-    expect(detail.spec).toMatchObject({ orientation: "descriptive" });
+    // A model is identified by its title: its page has no specification.
+    expect(detail).not.toHaveProperty("spec");
     expect(detail.document).toMatchObject({ revision: 1 });
-    expect(detail.nodes.map((n) => n.id).sort()).toEqual([mech, assumption].sort());
+    expect(detail.nodes.map((n) => n.id).sort()).toEqual([mech, assumption, named].sort());
     expect(detail).toMatchObject({ fidelity: "faithful", coherence: "strained", headline: "reliable" });
     expect(detail.assessment?.regimes).toHaveLength(2);
     expect(detail.relations).toHaveLength(1);
     expect((await getModelDetail(rival)).relations[0]).toMatchObject({ relation: "rival", other: { id: model } });
-  });
-
-  it("keeps its orientation: another orientation is another model", async () => {
-    const model = await mintModel();
-    await expect(
-      restateModelSpec({
-        claimId: model,
-        spec: { phenomenon: "The same", orientation: "prescriptive" },
-        createdBy: "artifact_steward",
-      })
-    ).rejects.toThrow(/two models/);
   });
 
   it("is kept through its Steward's tools, which answer with refusals it can act on", async () => {
@@ -183,8 +170,10 @@ describe("a model", () => {
     );
     expect(refused).toMatchObject({ success: false });
     expect(refused.message).toMatch(/does not hold as active/);
+    // A model has no specification to restate: its Steward keeps its title.
+    expect(await executeDocumentArtifactTool("restate_model_spec", { reasoning: "x" }, { claimId: model, subtype: "model" })).toBeNull();
     // A tool another kind of artifact keeps is not this one's.
-    expect(await executeDocumentArtifactTool("restate_artifact_spec", { reasoning: "x" }, { claimId: model, subtype: "model" })).toBeNull();
+    expect(await executeDocumentArtifactTool("update_artifact_assessment", { fidelity: "faithful" }, { claimId: model, subtype: "model" })).toBeNull();
   });
 });
 
@@ -192,7 +181,7 @@ describe("an artifact of another kind", () => {
   it("is judged on its document, and with no document only as ill-specified", async () => {
     const { id } = await mintArtifact({
       title: "A timeline of the 1918 pandemic's waves",
-      statement: "A timeline of the three waves, for a reader who wants to see when each began.",
+      statement: "A timeline of the 1918 pandemic's waves",
       proposed: { subtype: "other" },
       createdBy: "test",
       pipelineEpoch: "test",
@@ -205,7 +194,7 @@ describe("an artifact of another kind", () => {
     await writeArtifactDocument({ claimId: id, body: `## Autumn 1918\n\n{{node ${node}}}`, createdBy: "artifact_steward" });
     await recordOtherAssessment({ claimId: id, fidelity: "incomplete", gaps: "the third wave", reasoningTrace: "read it" });
     const detail = await getOtherDetail(id);
-    expect(detail).toMatchObject({ fidelity: "incomplete", spec: { subtype: "other" }, document: { revision: 1 } });
+    expect(detail).toMatchObject({ fidelity: "incomplete", document: { revision: 1 } });
     expect(detail.nodes.map((n) => n.id)).toEqual([node]);
   });
 });
@@ -217,8 +206,7 @@ describe("propose_artifact for the graph's own agents", () => {
         "propose_artifact",
         {
           subtype: "model",
-          specification: "The SEIR model of epidemic spread.",
-          parts: { phenomenon: "Epidemics of infections with a latent period.", orientation: "descriptive" },
+          specification: "The SEIR model of epidemic spread",
           material: "Adds an exposed compartment.",
           reasoning: "The SIR model's Steward needs its refinement in the graph.",
         },
@@ -232,6 +220,12 @@ describe("propose_artifact for the graph's own agents", () => {
       [out.artifact_id]
     );
     expect(row).toMatchObject({ created_by: "artifact_steward", subtype: "model" });
+    // Its record's words are its title: there is no specification beside it.
+    const [spec] = await rawQuery<{ statement: string; phenomenon: string | null }>(
+      `SELECT statement, phenomenon FROM artifact_specs WHERE claim_id = $1`,
+      [out.artifact_id]
+    );
+    expect(spec).toEqual({ statement: out.title, phenomenon: null });
     expect(await getDocument(out.artifact_id)).toBeNull();
     const [msg] = await inbox(out.artifact_id);
     expect(msg).toMatchObject({ trigger: "steward_note", sender_kind: "steward" });
@@ -246,6 +240,24 @@ describe("propose_artifact for the graph's own agents", () => {
       ))!
     );
     expect(again).toMatchObject({ success: true, outcome: "match", artifact_id: out.artifact_id });
+  });
+
+  it("refuses parts for a model: it is proposed by its title, and an account goes as material", async () => {
+    const out = JSON.parse(
+      (await executeArtifactProposalTool(
+        "propose_artifact",
+        {
+          subtype: "model",
+          specification: "The SEIR model of epidemic spread",
+          parts: { phenomenon: "Epidemics of infections with a latent period.", orientation: "descriptive" },
+          reasoning: "r",
+        },
+        { role: "claim_steward" }
+      ))!
+    );
+    expect(out.success).toBe(false);
+    expect(out.message).toMatch(/title alone/);
+    expect(fake.calls).toHaveLength(0);
   });
 
   it("refuses material for a kind that keeps no document", async () => {

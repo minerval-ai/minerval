@@ -533,7 +533,13 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
       input_schema: {
         type: "object" as const,
         properties: {
-          ask: { type: "string" },
+          ask: {
+            type: "string",
+            description:
+              "What is asked for. Its first sentence is the request's title wherever it is listed, beside the node " +
+              "and in the index, so it says the thing asked for on its own. Like why and satisfied_by, it is read by " +
+              "the people who could take the request up, in the voice of the graph (§IV.5).",
+          },
           why: { type: "string" },
           satisfied_by: { type: "string" },
           who_could: { type: "string", description: "Who could do it and what it would take, where you know." },
