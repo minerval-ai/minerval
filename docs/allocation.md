@@ -1793,8 +1793,8 @@ budget cannot cover it, and what it will conclude if the answer is no.
 covering the run, followed back along `parent_action_id`, since a
 commission's money keeps its payer down a chain of runs. A run a person
 paid for is answered by the General mandate. The chain of runs that led to
-the petitioner travels with it. The agent is never told which mandate it
-is: its work serves the graph, not its funder.
+the petitioner travels with it. The agent is not told which mandate it
+is.
 
 **Deciding.** Every petition starts a sitting at once. A sitting takes the
 mandate's inbox lease (`grants.officer_lease_until`), pauses
@@ -2324,7 +2324,7 @@ Design principles, in force in the implementation:
   the bottom of the claim page that a funded mandate paid for it, names
   the mandate by that title and links to its page, with the explanation
   that funding buys scheduling and nothing else. The agents that judge
-  are never told who paid, or that anyone did.
+  are not told who paid.
 - **Subsidy, not command.** A mandate's money pays for runs on the ledger;
   it never touches importance or an assessment.
 
@@ -2381,8 +2381,8 @@ the mandate (`funder_named`, `funder_stake`) and on its public page.
   its funder's display name, as it always did.
 
 Disclosure is for readers. A Steward, a request's keeper, and the
-Researcher are not told who funded their work, or that anyone did: the
-agents that judge serve the graph, and the funder is not their principal.
+Researcher are not told who funded their work: they have no principal
+but the graph.
 
 ## Deep decomposition: a mandate on one claim
 
@@ -2805,8 +2805,9 @@ and legitimate — but the unit economics must stay visible
 6c. No formula decides what runs. Whether work is worth its cost is a
     judgment, logged with its reason, by an agent or a person who can be
     asked why.
-6d. The agents that judge the graph are never told which mandate pays for
-    their work.
+6d. The agents that judge the graph are not told which mandate pays for
+    their work. A pass's brief says what to look at, never the answer
+    wanted, the mandate or its mission.
 7. A bounty is not a commission: it funds nothing and reduces nothing a
    run holds.
 8. Prize money never enters a budget decision's reasoning about a claim,
