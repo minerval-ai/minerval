@@ -146,17 +146,37 @@ that never reports closes `budget` or `failed`, with its spend settled.
 
 ## Its network
 
-Held to the list (`EVAL_SESSION_EGRESS=allowlist`, the default), a
-session's container reaches nothing outside but the gateway. Its HTTPS
-goes through the gateway as a proxy (`HTTPS_PROXY`, set for npm, pip, git,
-curl, Claude Code and Node). The gateway answers `CONNECT` with the
-session's token, and opens a tunnel only to port 443 of a host on
-`EVAL_SESSION_ALLOWED_HOSTS` (the npm and Python registries unless more
-are listed) that resolves to public addresses. Anything else is refused
-with the reason. The session is told the list and why in its brief, and
-the tunnels it asked for, opened and refused, are on its run's last step.
-The list is read again at each tunnel, so a host an administrator adds is
-open at once.
+Held to the gateway (`EVAL_SESSION_EGRESS=allowlist`, the default), a
+session's container reaches nothing outside but the gateway. Its HTTP and
+HTTPS go through the gateway as a proxy (`HTTPS_PROXY` and `HTTP_PROXY`,
+set for npm, pip, git, curl, Claude Code and Node). The gateway answers
+`CONNECT` with the session's token by opening a tunnel to port 443, and a
+plain HTTP request by forwarding it to port 80, of a host the session may
+reach that resolves to public addresses. Anything else is refused with the
+reason.
+
+A session may reach what the deployment's own agents may fetch from, so
+that the copy of Minerval it runs reads sources as the deployment does,
+and the package registries (`sessionHosts` in
+`src/workers/eval-session-executor.ts`):
+
+- where the deployment holds its agents' fetches to a list
+  (`fetches.allowlist`, in force by default where it holds material at a
+  label other than `public`; [egress.md](egress.md)), the hosts on that list
+  and on `EVAL_SESSION_ALLOWED_HOSTS` (the npm and Python registries unless
+  more are listed);
+- where it does not, as on the public graph, any public host.
+
+The container's network resolves no outside name, so the gateway resolves
+each one, and the copy's fetches leave the name to it: the copy is given
+`FETCH_PROXY_CHECKS_ADDRESSES=true` (`url-guard.ts`,
+`sentThroughCheckingProxy`), and the gateway refuses a host that resolves
+to an address that is not public, as the copy's own check would. The copy
+still holds its fetches to the deployment's list where the list is in force,
+since its settings are the deployment's. The session is told where it may
+reach and why in its brief, and the hosts it asked for, opened and refused,
+are on its run's last step. What it may reach is asked again at each
+request, so a change an administrator makes is in force at once.
 
 What holds the container to the gateway is its network, and two checks
 make sure it is so before the session is given anything:

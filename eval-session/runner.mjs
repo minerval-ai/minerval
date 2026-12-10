@@ -107,12 +107,12 @@ async function probeEgress() {
   return { confined: reached.length === 0, reached };
 }
 
-/** Send every HTTPS request in the container through the gateway, which tunnels to the listed hosts only. */
+/** Send every HTTP and HTTPS request in the container through the gateway, which opens them only to the hosts the session may reach. */
 function useGatewayAsProxy() {
   const gateway = new URL(GATEWAY);
   const proxy = `${gateway.protocol}//session:${encodeURIComponent(TOKEN)}@${gateway.host}`;
   const noProxy = [gateway.hostname, "localhost", "127.0.0.1", "::1"].join(",");
-  for (const name of ["HTTPS_PROXY", "https_proxy"]) process.env[name] = proxy;
+  for (const name of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"]) process.env[name] = proxy;
   for (const name of ["NO_PROXY", "no_proxy"]) process.env[name] = noProxy;
   // Node's own fetch reads the proxy variables only when asked to.
   process.env.NODE_USE_ENV_PROXY = "1";
@@ -213,13 +213,17 @@ function briefPrompt(session, base, prepared) {
   const egress = session.egress ?? { mode: "open" };
   const network =
     egress.mode === "allowlist"
-      ? `This container reaches nothing outside but the gateway. HTTPS requests go through the gateway as a proxy ` +
-        `(HTTPS_PROXY is set for npm, pip, git, curl and Node), which opens them only to these hosts, each with ` +
-        `every host under it: ${(egress.hosts ?? []).join(", ") || "none"}. Any other host is refused, so that ` +
-        `nothing you read here can be sent anywhere the deployment did not choose; a fetch the copy of Minerval ` +
-        `you run makes to another host fails for the same reason. If the eval needs a host that is not listed, ` +
-        `say so in your report.`
-      : `Package registries are reachable for installs.`;
+      ? `This container reaches nothing outside but the gateway. HTTP and HTTPS requests go through the gateway as ` +
+        `a proxy (HTTPS_PROXY and HTTP_PROXY are set for npm, pip, git, curl and Node), which resolves each host and ` +
+        (egress.hosts === "any"
+          ? `opens them to any public address, as the deployment's own agents may fetch from any. `
+          : `opens them only to the hosts the deployment's own agents may fetch from and the package registries, each ` +
+            `with every host under it: ${(egress.hosts ?? []).join(", ") || "none"}. Any other host is refused, as it ` +
+            `is for the deployment's agents. `) +
+        `The copy of Minerval you run reads pages, documents and lookups (DOIs, Crossref, arXiv) through it as the ` +
+        `deployment does; the container's network resolves no outside name itself, so the copy leaves that to the ` +
+        `gateway (FETCH_PROXY_CHECKS_ADDRESSES). If the eval needs a host that is refused, say so in your report.`
+      : `The container's network reaches the internet directly.`;
   return (
     `You are an eval session: a Claude Code session commissioned to evaluate Minerval, the knowledge graph ` +
     `whose source is checked out at ${REPO} (commit ${session.commit}, repository ${session.repo}). You can ` +

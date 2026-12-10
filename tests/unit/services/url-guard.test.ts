@@ -6,8 +6,10 @@ import {
   fetchPublicUrl,
   HttpStatusError,
   ResponseTooLargeError,
+  sentThroughCheckingProxy,
   UnsafeUrlError,
 } from "../../../src/services/url-guard.js";
+import { noteStoredSettings } from "../../../src/config.js";
 
 // The SSRF guard's classification logic, via IP-literal hosts (no DNS
 // involved). Hostname resolution and redirect-hop re-validation are
@@ -125,5 +127,38 @@ describe("fetchPublicBytes", () => {
   it("is what the text form reads through", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => respond("plain\u0000 text", { headers: { "content-type": "text/plain" } })));
     expect(await fetchPublicUrl("http://8.8.8.8/t")).toBe("plain text");
+  });
+});
+
+describe("a fetch through a proxy that checks addresses", () => {
+  const env = { NODE_USE_ENV_PROXY: "1", HTTPS_PROXY: "http://session:t@gateway:8790", HTTP_PROXY: "http://session:t@gateway:8790", NO_PROXY: "gateway,localhost,127.0.0.1" };
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    noteStoredSettings({});
+  });
+
+  it("leaves the name to the proxy only where the machine says its proxy checks, and the fetch goes through it", () => {
+    const url = new URL("https://www.nature.com/articles/x");
+    expect(sentThroughCheckingProxy(url, env)).toBe(false);
+    vi.stubEnv("FETCH_PROXY_CHECKS_ADDRESSES", "true");
+    noteStoredSettings({});
+    expect(sentThroughCheckingProxy(url, env)).toBe(true);
+    expect(sentThroughCheckingProxy(new URL("http://example.org/"), env)).toBe(true);
+    // Not through the proxy: Node not told to use it, no proxy for the scheme, or a host NO_PROXY sends direct.
+    expect(sentThroughCheckingProxy(url, { ...env, NODE_USE_ENV_PROXY: undefined })).toBe(false);
+    expect(sentThroughCheckingProxy(new URL("http://example.org/"), { ...env, HTTP_PROXY: undefined })).toBe(false);
+    expect(sentThroughCheckingProxy(new URL("http://localhost:3000/"), env)).toBe(false);
+    expect(sentThroughCheckingProxy(new URL("http://gateway:8790/x"), env)).toBe(false);
+  });
+
+  it("does not resolve a host the proxy will resolve, and still refuses an address inside", async () => {
+    vi.stubEnv("FETCH_PROXY_CHECKS_ADDRESSES", "true");
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+    noteStoredSettings({});
+    // A name that resolves nowhere passes: the proxy resolves it.
+    await expect(assertPublicHttpUrl("https://no-such-host.invalid/")).resolves.toBeInstanceOf(URL);
+    await expect(assertPublicHttpUrl("http://10.0.0.5/")).rejects.toBeInstanceOf(UnsafeUrlError);
+    // localhost goes direct (NO_PROXY), so it is resolved and refused here.
+    await expect(assertPublicHttpUrl("http://localhost/")).rejects.toBeInstanceOf(UnsafeUrlError);
   });
 });

@@ -45,7 +45,7 @@ function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_
     embed: async (texts) => ({ vectors: texts.map((_, i) => [i, 0.5]), tokens: texts.length * 3 }),
     checkout: async () => new Response("tarball"),
     result: async () => {},
-    egress: { mode: "open", hosts: () => [], probed: () => {}, note: () => {} },
+    egress: { mode: "open", hosts: async () => [], probed: () => {}, note: () => {} },
     graph: {
       definitions: [{ name: "get_claim", description: "Read a claim.", input_schema: { type: "object", properties: { claim_id: { type: "string" } } } }],
       call: async (name, input) => JSON.stringify({ success: true, name, input }),
@@ -276,12 +276,12 @@ describe("the gateway", () => {
 });
 
 /** A session held to the list, with what it was told of its probe and its tunnels. */
-function held(hosts: string[] = ["registry.npmjs.org"]) {
+function held(hosts: string[] | "any" = ["registry.npmjs.org"]) {
   const seen = { probes: [] as Array<{ confined: boolean; reached: string[] }>, tunnels: [] as Array<[string, boolean]> };
   const s = session({
     egress: {
       mode: "allowlist",
-      hosts: () => hosts,
+      hosts: async () => hosts,
       probed: (r) => void seen.probes.push(r),
       note: (host, opened) => void seen.tunnels.push([host, opened]),
     },
@@ -369,6 +369,53 @@ describe("a session held to the list of hosts", () => {
   });
 });
 
+/** Send a plain HTTP request through the gateway, as a client behind HTTP_PROXY does; its status and body. */
+function getThrough(base: string, address: string, token: string | null): Promise<{ status: number; body: string }> {
+  const { hostname, port } = new URL(base);
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: hostname,
+        port,
+        method: "GET",
+        path: address,
+        headers: token ? { "proxy-authorization": `Basic ${Buffer.from(`session:${token}`).toString("base64")}` } : {},
+      },
+      (res) => {
+        let body = "";
+        res.on("data", (c) => (body += c));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+      }
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+describe("plain HTTP through the gateway", () => {
+  it("is refused without the session's token, to an open session, off the list, and to an address inside", async () => {
+    const { s, seen } = held(["example.org"]);
+    const base = await up(s);
+    expect((await getThrough(base, "http://example.org/", null)).status).toBe(407);
+    const off = await getThrough(base, "http://collector.example/leak", "evs_tok");
+    expect(off.status).toBe(403);
+    expect(off.body).toMatch(/not on this deployment's list/);
+    expect(seen.tunnels).toEqual([["collector.example", false]]);
+    await gateway!.close();
+
+    const any = held("any");
+    const anyBase = await up(any.s);
+    const inside = await getThrough(anyBase, "http://127.0.0.1/", "evs_tok");
+    expect(inside.status).toBe(403);
+    expect(inside.body).toMatch(/not a public address/);
+    expect((await getThrough(anyBase, "http://example.org:8080/", "evs_tok")).body).toMatch(/port 8080/);
+    await gateway!.close();
+
+    const open = await up(session());
+    expect((await getThrough(open, "http://example.org/", "evs_tok")).status).toBe(403);
+  });
+});
+
 describe("where a tunnel may go", () => {
   const publicAt = async () => [{ address: "104.16.0.1" }];
 
@@ -396,6 +443,20 @@ describe("where a tunnel may go", () => {
         throw new Error("ENOTFOUND");
       })
     ).toMatchObject({ refused: expect.stringMatching(/does not resolve/) });
+  });
+
+  it("opens to any host that resolves to public addresses where the list is any, and to a public address", async () => {
+    expect(await tunnelTarget("www.nature.com:443", "any", publicAt)).toMatchObject({ host: "www.nature.com", port: 443 });
+    expect(await tunnelTarget("104.16.0.1:443", "any", publicAt)).toMatchObject({ address: "104.16.0.1" });
+    expect(await tunnelTarget("10.0.0.5:443", "any", publicAt)).toMatchObject({ refused: expect.stringMatching(/not a public address/) });
+    expect(await tunnelTarget("inside.example:443", "any", async () => [{ address: "169.254.169.254" }])).toMatchObject({
+      refused: expect.stringMatching(/169\.254/),
+    });
+  });
+
+  it("forwards plain HTTP to port 80 alone", async () => {
+    expect(await tunnelTarget("example.org", ["example.org"], publicAt, 80)).toMatchObject({ port: 80 });
+    expect(await tunnelTarget("example.org:443", ["example.org"], publicAt, 80)).toMatchObject({ refused: expect.stringMatching(/port 80/) });
   });
 });
 

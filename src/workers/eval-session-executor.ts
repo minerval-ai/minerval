@@ -64,6 +64,7 @@ import { RequestDeltas, startGateway, tokenHash, type Gateway, type GatewaySessi
 import { getGithubBearer, githubAuthConfigured } from "../services/github-app-auth.js";
 import { createEvalGraphTools } from "../services/eval-graph-tools.js";
 import { embedTexts } from "../services/embedding-service.js";
+import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
 import { getOrCreateSource } from "../services/source-service.js";
@@ -385,7 +386,7 @@ async function serveSession(
       launcher: launcher.name,
       image: config.evalSessionImage,
       egress: egressMode,
-      ...(egressMode === "allowlist" ? { allowed_hosts: config.evalSessionAllowedHosts } : {}),
+      ...(egressMode === "allowlist" ? { allowed_hosts: await sessionHosts() } : {}),
     });
   }
 
@@ -405,7 +406,7 @@ async function serveSession(
       claims,
       graph: { mcp_path: "/mcp" },
       requested_by: session.requested_by,
-      egress: egressMode === "allowlist" ? { mode: egressMode, hosts: loadConfig().evalSessionAllowedHosts } : { mode: egressMode },
+      egress: egressMode === "allowlist" ? { mode: egressMode, hosts: await sessionHosts() } : { mode: egressMode },
       ...relayedProviders(),
     })),
     spend: () => ({ spentMicroUsd: meter.billedMicroUsd, ceilingMicroUsd: ceiling, hostingMicroUsd: hosting }),
@@ -433,7 +434,7 @@ async function serveSession(
     },
     egress: {
       mode: egressMode,
-      hosts: () => loadConfig().evalSessionAllowedHosts,
+      hosts: sessionHosts,
       probed: (r) => {
         probe = r;
       },
@@ -673,6 +674,23 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       process.exitCode = 1;
     })
     .finally(() => closeDb());
+}
+
+/**
+ * Where a session's container may reach through the gateway
+ * (docs/eval-sessions.md, "Its network"): the hosts the deployment's own
+ * agents may fetch from, so that the copy of Minerval the session runs reads
+ * what the deployment would, and the session's own list
+ * (eval_sessions.allowed_hosts, the package registries to start with).
+ * Where the deployment holds its agents' fetches to a list (fetches.allowlist,
+ * in force by default where it holds material at a label other than
+ * `public`), that list and the session's; where it does not, any public
+ * host, as its agents may. Asked at each request, so a change is in force at
+ * once.
+ */
+export async function sessionHosts(): Promise<readonly string[] | "any"> {
+  if (!(await fetchListInForce())) return "any";
+  return [...new Set([...loadConfig().evalSessionAllowedHosts, ...fetchHosts()])];
 }
 
 /**

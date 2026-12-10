@@ -72,6 +72,9 @@ export function copyEnv(session, gateway, token, own) {
     SQL_CALLER_DB_USERNAME: "minerval_sql_caller",
     SQL_CALLER_DB_PASSWORD: own.sqlCallerPassword,
     SQL_CALLER_DATABASE_URL: at("minerval_sql_caller", own.sqlCallerPassword),
+    // Held to the gateway, the container resolves no outside name: the copy's
+    // fetches leave that to the gateway, which refuses a non-public address.
+    ...(session.egress?.mode === "allowlist" ? { FETCH_PROXY_CHECKS_ADDRESSES: "true" } : {}),
     ...copyModelEnv(session, gateway, token),
   };
 }
