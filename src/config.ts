@@ -431,14 +431,19 @@ const configSchema = z.object({
   // run, which settles back well under it.
   capExtensionAnalysisOwls: z.coerce.number().default(1),
   capTextAnalysisOwls: z.coerce.number().default(0.1),
-  // One lookout run (kind 'lookout_run'): a cheap-tier agent reading its
-  // brief, the graph, and the open web, and raising candidates. Set near
-  // the average cost of a run that finds nothing, which is most of them.
-  capLookoutRunOwls: z.coerce.number().default(0.05),
+  // One lookout run (kind 'lookout_run'): an agent reading its brief, its
+  // inbox, the graph and the open web, and raising candidates. The run is
+  // shown this as its budget and works to it, so it is set for a run that
+  // reads what it needs to, not at the average run; what is not spent goes
+  // back to the mandate.
+  capLookoutRunOwls: z.coerce.number().default(1),
   // One Correspondent run (kind 'correspondent_run', #563): reading the
-  // change stream and the graph in its scope and writing one update for its
-  // audience, on the standard tier. The run is shown this as its budget.
-  capCorrespondentRunOwls: z.coerce.number().default(0.25),
+  // change stream and the graph in its scope, the assessments it writes
+  // from, and writing for its audience, on the standard tier. The run is
+  // shown this as its budget, so it is set as a Curator's or Audit's run
+  // is (5 owls): enough to read the constitution and the assessments
+  // behind what it writes. What is not spent goes back to the mandate.
+  capCorrespondentRunOwls: z.coerce.number().default(5),
   // The ceiling of one consistency sweep (kind 'consistency_sweep', #330,
   // #756), a ceiling only: a partition's row is priced by its size, at the
   // variant's expected cost per assessed node (observed once its sweeps have

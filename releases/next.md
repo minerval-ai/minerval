@@ -101,6 +101,14 @@ settings:
       from: "math_solver"
       to: "math_solver,eval_session"
       why: "An eval session's run is the record of every model call it made, so it is logged whatever TRACE_LEVEL says. A deployment that set TRACE_ALWAYS_AGENTS itself keeps its own list."
+    - key: budgets.cap_correspondent_run_owls
+      from: "0.25"
+      to: "5"
+      why: "A Correspondent run is shown this as its budget, and at 0.25 owls it could not read the assessments it writes from. Five owls is what a Curator's or Audit's run gets. What a run does not spend goes back to the mandate."
+    - key: budgets.cap_lookout_run_owls
+      from: "0.05"
+      to: "1"
+      why: "A lookout run is shown this as its budget, and 0.05 owls was set at a run that finds nothing, not one that reads what it needs to. What a run does not spend goes back to the mandate."
 operator_steps:
   - "Only where email is to be turned on: verify the EMAIL_FROM domain in SES (SPF, DKIM, DMARC) and leave the SES sandbox; create an SNS topic, point the identity's bounce and complaint notifications at it, subscribe https://<api>/email/sns to it over HTTPS, and set EMAIL_SNS_TOPIC_ARN; give the API's role ses:SendEmail. Then set EMAIL_FROM and turn email.enabled on."
 ---

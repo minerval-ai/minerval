@@ -208,8 +208,8 @@ export interface PostPassage {
  * for one post.
  */
 export async function passagesOnPosts(opts: { days?: number; postId?: string; limit?: number } = {}): Promise<PostPassage[]> {
-  const days = Math.min(Math.max(opts.days ?? 3, 1), 14);
-  const limit = Math.min(Math.max(opts.limit ?? 100, 1), 300);
+  const days = opts.days !== undefined && opts.days > 0 ? opts.days : 3;
+  const limit = opts.limit !== undefined && opts.limit > 0 ? Math.floor(opts.limit) : null;
   const rows = await rawQuery<{
     post_id: string;
     post_url: string;
@@ -226,10 +226,10 @@ export async function passagesOnPosts(opts: { days?: number; postId?: string; li
        JOIN lookout_feeds f ON f.id = i.feed_id AND f.kind = 'common_notes'
        JOIN sources s ON s.url = i.url
        JOIN claim_instances ci ON ci.source_id = s.id AND ci.detached_at IS NULL
-      WHERE i.first_seen_at > now() - make_interval(days => $1)
+      WHERE i.first_seen_at > now() - $1::float8 * interval '1 day'
         AND ($2::text IS NULL OR i.item_key = $2)
       ORDER BY ci.id, i.first_seen_at DESC
-      LIMIT $3`,
+      LIMIT $3::int`,
     [days, opts.postId ?? null, limit]
   );
   if (rows.length === 0) return [];
@@ -285,6 +285,47 @@ async function credencesOf(claimIds: string[]): Promise<Map<string, number>> {
 /** Folds case and runs of space, as Common Notes does when it finds a passage. */
 export function foldText(text: string): string {
   return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** One character as a passage is compared: case, curly quotes and dashes folded. */
+function foldChar(ch: string): string {
+  if (ch === "\u2018" || ch === "\u2019") return "'";
+  if (ch === "\u201c" || ch === "\u201d") return '"';
+  if (ch === "\u2013" || ch === "\u2014") return "-";
+  const lower = ch.toLowerCase();
+  return lower.length === 1 ? lower : ch;
+}
+
+/**
+ * The passage as the text has it: the stretch of `text` that matches
+ * `passage` with case, runs of space, curly quotes and dashes folded, or
+ * null where there is none. What is stored and sent is that stretch, so
+ * it is the post's own characters.
+ */
+export function findPassage(text: string, passage: string): string | null {
+  const folded: string[] = [];
+  const at: number[] = [];
+  let space = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (/\s/.test(ch)) {
+      if (!space && folded.length > 0) {
+        folded.push(" ");
+        at.push(i);
+      }
+      space = true;
+      continue;
+    }
+    space = false;
+    folded.push(foldChar(ch));
+    at.push(i);
+  }
+  const needle = passage.replace(/\s+/g, " ").trim().split("").map(foldChar).join("");
+  if (!needle) return null;
+  const start = folded.join("").indexOf(needle);
+  if (start < 0) return null;
+  const end = start + needle.length - 1;
+  return text.slice(at[start], at[end]! + 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -353,16 +394,35 @@ export async function proposeCommonNote(input: {
     [postId]
   );
   if (!row) return { ok: false, code: "NOT_FOUND", problem: "No Common Notes post with that id that the graph has read." };
-  const passage = input.passage.trim();
+  let passage = input.passage.trim();
   if (passage.length < COMMON_NOTES_LIMITS.passageMinChars) {
     return { ok: false, code: "PASSAGE", problem: `The passage must be at least ${COMMON_NOTES_LIMITS.passageMinChars} characters of the post.` };
   }
-  if (!row.body || !foldText(row.body).includes(foldText(passage))) {
-    return { ok: false, code: "PASSAGE", problem: "The passage must be copied exactly from the post's text, which does not contain it." };
+  // Common Notes finds the passage in its own copy of the post, which can
+  // differ from the page the graph read (a post listed before its text was
+  // read is fetched from its address, with whatever else that page carries).
+  // So the passage is looked for there, and stored as Common Notes has it.
+  let postText: string | null = null;
+  try {
+    const p = await commonNotesClientFromConfig().post(row.post_id);
+    postText = typeof p.text === "string" ? p.text : null;
+  } catch (err) {
+    return { ok: false, code: "UNAVAILABLE", problem: `Common Notes' copy of the post could not be read: ${err instanceof Error ? err.message : String(err)}` };
   }
+  const exact = postText ? findPassage(postText, passage) : null;
+  if (!exact) {
+    return {
+      ok: false,
+      code: "PASSAGE",
+      problem:
+        "The passage is not in Common Notes' copy of the post, which is what readers see beside the note. " +
+        "Copy a passage from the post's text as Common Notes holds it (read_page on the post may show more than it does).",
+    };
+  }
+  passage = exact;
   const note = input.note.trim();
-  if (note.length < 40 || note.length > COMMON_NOTES_LIMITS.noteMaxChars) {
-    return { ok: false, code: "NOTE", problem: `A note is 40 to ${COMMON_NOTES_LIMITS.noteMaxChars} characters.` };
+  if (!note || note.length > COMMON_NOTES_LIMITS.noteMaxChars) {
+    return { ok: false, code: "NOTE", problem: `A note is at most ${COMMON_NOTES_LIMITS.noteMaxChars} characters.` };
   }
   const cards = await getClaimCards([claimId]);
   const card = cards.get(claimId);
