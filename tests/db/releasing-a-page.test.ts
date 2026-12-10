@@ -219,13 +219,15 @@ describe("the Redactor's pass", () => {
     expect(page.parts[5].text).toBe("Argument (for): From the meters\n\nThe meters record more than the target.\n\nEvaluation: likely if the premises hold\n\nThe meters are direct evidence.");
     expect(page.parts[11].text).toMatch(/^Subclaim \(supports\): The night shift logs are complete/);
     // Who supplied a source, by name, and the words of its interest are a part; that an outside party supplied it and that an interest is recorded are always shown.
-    expect(page.parts[9].text).toMatch(/^Supplier of source 1: Acme \d+\n\nRecorded interest: Acme\. Acme is paid by output\.$/);
-    expect(page.parts[10].text).toMatch(/^Supplier of source 2: Borealis \d+$/);
+    // Source 1 is the memo at a, which names no supplier and so has no part of its own.
+    expect(page.parts[9].text).toMatch(/^Supplier of source 2: Acme \d+\n\nRecorded interest: Acme\. Acme is paid by output\.$/);
+    expect(page.parts[10].text).toMatch(/^Supplier of source 3: Borealis \d+$/);
     expect(page.always_released.verdict).toEqual({ status: "supported", confidence: 0.8, credence: 0.85 });
-    expect(page.always_released.sources).toHaveLength(2);
+    // Every source the version rests on (#1347): its inputs were not recorded, so what is attached to the node, the memo at a among them.
     expect(page.always_released.sources).toEqual([
-      { source: 1, kind: "unknown", fingerprint: "aaaa1111", supplied_by: "an_outside_party", interest_recorded: true },
-      { source: 2, kind: "unknown", fingerprint: null, supplied_by: "an_outside_party", interest_recorded: false },
+      { source: 1, kind: "unknown", fingerprint: null, supplied_by: "not_recorded", interest_recorded: false },
+      { source: 2, kind: "unknown", fingerprint: "aaaa1111", supplied_by: "an_outside_party", interest_recorded: true },
+      { source: 3, kind: "unknown", fingerprint: null, supplied_by: "an_outside_party", interest_recorded: false },
     ]);
     expect(JSON.stringify(page.always_released)).not.toMatch(/Acme|Borealis|paid by output/);
     // Coverage is said to the readers the page is shown to: the memo at a is theirs to read, the two sources at c are not.
@@ -499,7 +501,7 @@ describe("what the destination sees", () => {
     expect(page.state).toBe("released_in_part");
     expect(page.parts_held).toBe(2);
     expect(page.of_parts).toBe(12);
-    expect((page.parts as any[])[9].text).toMatch(/^Supplier of source 1: Acme/);
+    expect((page.parts as any[])[9].text).toMatch(/^Supplier of source 2: Acme/);
     expect(page.held_kinds).toBe("a paragraph of reasoning, an argument against");
     const parts = page.parts as any[];
     expect(parts[2].text).toBe("The meter data shows [redacted: commercial figures] against [redacted: commercial figures].");
@@ -596,8 +598,8 @@ describe("arrival at the destination label", () => {
     expect(source!.sensitivity_label).toBe(A);
     expect(source!.raw_content).toContain("Status: supported. Confidence: 0.8. Credence: 0.85.");
     expect(source!.raw_content).toContain("Removals under the policy: commercial figures: 3.");
-    expect(source!.raw_content).toContain("source 1: unknown, supplied by an outside party, an interest in this node is recorded for it, fingerprint aaaa1111");
-    expect(source!.raw_content).toContain("source 2: unknown, supplied by an outside party, no interest in this node is recorded for it");
+    expect(source!.raw_content).toContain("source 2: unknown, supplied by an outside party, an interest in this node is recorded for it, fingerprint aaaa1111");
+    expect(source!.raw_content).toContain("source 3: unknown, supplied by an outside party, no interest in this node is recorded for it");
     expect(source!.raw_content).toContain("Parts: 12, of which 2 are held (a paragraph of reasoning, an argument against).");
     expect(source!.raw_content).toContain("Audit's check of the redaction: The reasoning shown supports the verdict in part.");
     expect(source!.raw_content).toContain("[redacted: commercial figures]");
@@ -1133,5 +1135,55 @@ describe("a mirrored node's page shown to the public label", () => {
     } finally {
       resetMirrorHeldForTests();
     }
+  });
+});
+
+describe("what a page always shows of the sources it rests on, and its coverage (#1347)", () => {
+  /** A claim's assessment at c, with its inputs recorded: these sources, and these premises. */
+  async function judged(node: string, sources: string[], premises: string[] = []) {
+    await system(async () => {
+      const [x] = await rawQuery<{ id: string }>(
+        `INSERT INTO assessments (claim_id, status, confidence, summary, reasoning_trace, is_current, inputs_recorded, sensitivity_label)
+         VALUES ($1, 'supported', 0.7, 'It holds.', 'It holds, on what was read.', true, true, $2) RETURNING id`,
+        [node, C]
+      );
+      for (const s of sources) {
+        await rawQuery(`INSERT INTO judgment_inputs (judgment_kind, judgment_id, input_kind, source_id, sensitivity_label) VALUES ('assessment', $1, 'source', $2, $3)`, [x!.id, s, C]);
+      }
+      for (const p of premises) {
+        await rawQuery(`INSERT INTO claim_relationships (parent_claim_id, child_claim_id, relation_type, reasoning, sensitivity_label) VALUES ($1, $2, 'supports', 'It bears.', $3)`, [node, p, C]);
+        await rawQuery(`INSERT INTO judgment_inputs (judgment_kind, judgment_id, input_kind, node_id, relation_type, sensitivity_label) VALUES ('assessment', $1, 'premise', $2, 'supports', $3)`, [x!.id, p, C]);
+      }
+    });
+  }
+  async function alwaysShown(node: string) {
+    await personDecidesAt(C, A);
+    const asked = await askRelease({ nodeId: node, pageLabel: C, toLabel: A, form: "once", scope: "node", actor: actor.director! });
+    const pageId = ((await atA(() => receivedRelease(asked.release_id)))!.nodes as any[])[0].versions[0].page_id as string;
+    return (await tool(pageId, "get_page_to_redact")) as { always_released: any; sources: any[] };
+  }
+
+  it("names every source the version rests on: one its judgment was recorded against with no reading at the page's label, and one under a premise", async () => {
+    const premise = await seedNode(C, "The intake meter was read daily");
+    const underPremise = await attachSource(premise, C, "The meter log has an entry for every day.");
+    await judged(premise, [underPremise.source]);
+    const node = await seedNode(C, "The plant's intake was within its permit");
+    // A memo read at a, which c reads: the judgment at c was recorded against it, and no reading at c names it.
+    const memo = await attachSource(node, A, "The permit allows the intake recorded.");
+    await judged(node, [memo.source], [premise]);
+
+    const page = await alwaysShown(node);
+    expect(page.sources.map((s: any) => s.source_id).sort()).toEqual([memo.source, underPremise.source].sort());
+    expect(page.always_released.sources).toHaveLength(2);
+    // Said to readers of a: the memo is at a, and the log under the premise is at c, which they cannot open.
+    expect(page.always_released.coverage).toEqual({ examined: true, on: ["evidence_this_reader_can_read", "evidence_this_reader_cannot_read"] });
+  });
+
+  it("an examined page that rests on no source says it was made on what its reader can read", async () => {
+    const node = await seedNode(C, "The permit's two clauses cannot both hold");
+    await judged(node, []);
+    const page = await alwaysShown(node);
+    expect(page.always_released.sources).toEqual([]);
+    expect(page.always_released.coverage).toEqual({ examined: true, on: ["evidence_this_reader_can_read"] });
   });
 });

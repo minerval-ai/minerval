@@ -133,8 +133,8 @@ the publisher signs when it builds the package, which is not built (#1326).
 
 **What is always shown** is not a part. It is the page's first leaf, shown
 whenever the page is released and never without it: the verdict with its
-confidence and any credence or estimate; coverage; that each source read at
-the page's label exists, with its kind, its fingerprint, whether the
+confidence and any credence or estimate; coverage; that each source the
+version rests on exists, with its kind, its fingerprint, whether the
 organization itself or an outside party supplied it, and whether an interest
 in the node is recorded for it; the gaps the page records (that each request
 exists and where it stands, and whether the assessment says what remains
@@ -145,12 +145,25 @@ whether a mandate or a person's order paid for the assessment and whether
 its funder declared a stake, in fixed words); and the count of removals by
 category. Holding it holds the page.
 
+The sources the version rests on are the ones whose parties the gate asks for
+the page's own release: the sources its judgment was recorded against and
+those of every premise recorded against it, to the end (for a judgment whose
+inputs were not recorded, what is attached to its node and its subclaims),
+the readings recorded at the page's label, and the sources kept in work on
+the node. A source that only a part rests on, an argument's passage or a
+subclaim's evidence, is not listed: the part can be held while the page is
+released, and what is always shown would then give its source away. The
+Redactor may open both kinds (`source_ids`).
+
 Coverage is said to the reader it is served to. Where a deployment has more
 than one label, a judgment's coverage lists `evidence_this_reader_can_read`
 and `evidence_this_reader_cannot_read` in place of `public_evidence`, which
 would be false of a judgment made on sources only some readers read
 (`src/services/coverage-service.ts`). On a released page the reader is the
-destination: a page made on sources at its own label says the second. A
+destination, and the page's coverage is of every source the version rests on,
+its premises' included, since that reader cannot open a premise to see what it
+was made on: a page made on sources at its own label says the second. Said to
+another reader, a judgment that rests on no source says the first. A
 judgment at the destination label that took a released page in says both, on
 that node's ordinary page as well. Where `public` is the only label coverage
 reads as it always did.
