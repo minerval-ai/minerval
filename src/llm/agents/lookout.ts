@@ -227,7 +227,7 @@ async function runLookoutImpl(input: {
   const skillTools = getActiveSkillToolDefinitions(listSkills(), "lookout");
   const system = getLookoutSystemPromptBlocks();
 
-  // Model: the lookout's own pin, else the cheap default. Web search comes
+  // Model: the lookout's own pin, else LOOKOUT_MODEL. Web search comes
   // with either (tools/web-search-tool.ts).
   const model = input.model ?? lookout.model ?? config.lookoutModel;
   const webSearch = createWebSearch(model);

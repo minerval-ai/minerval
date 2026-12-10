@@ -497,7 +497,7 @@ Grantmaker's reserve, with a budget per run
 (`CAP_LOOKOUT_RUN_OWLS`, a small fraction of an assessment) that the
 lookout is shown as it works. There is no count of runs a day: a burst of
 events waits for the next funded run, which reads them all. The engine executor runs it on
-the cheap tier (`LOOKOUT_MODEL`; a lookout may carry its own model). It reads
+`LOOKOUT_MODEL` (Sonnet; a lookout may carry its own model, any the deployment serves). It reads
 its brief, its own workspace, and the queued inputs; then the graph
 (search, open, walk down, walk up, scope_sources), the
 retraction record (check_doi, recent_retractions), and the open web

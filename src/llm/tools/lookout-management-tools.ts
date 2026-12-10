@@ -183,8 +183,8 @@ export function getLookoutManagementToolDefinitions(): Tool[] {
           model: {
             type: "string",
             description:
-              "Optional model id for a stronger watch; default is the cheap " +
-              "tier. Every model has web search.",
+              "Optional model id, any the deployment serves (Opus or Fable for a " +
+              "harder watch); default LOOKOUT_MODEL. Every model has web search.",
           },
           feeds: {
             type: "array",

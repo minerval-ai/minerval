@@ -833,7 +833,7 @@ Nothing needs requeueing afterwards: rows that waited are retried on their
 own, at most ten minutes apart, an ingest included, and the fault closes
 (`[deployment-fault] CLEARED`) once the provider has served a call and
 refused none for ten minutes. Work on other providers is not held up
-meanwhile. The cheap tier (the Matcher, the tagger, lookouts, program
+meanwhile. The cheap tier (the Matcher, the tagger, program
 officers, consistency sweeps) runs on OpenRouter and the Stewards on
 Anthropic, so the two accounts fail separately (docs/architecture.md, "A
 platform fault makes the ledger row wait").
