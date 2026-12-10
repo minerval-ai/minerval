@@ -1305,6 +1305,27 @@ keeper sets the budget to that, which reopens the full row at the new
 price. Each stage is a fresh decision for whoever pays, never a commitment
 to finish what someone began.
 
+**While the Researcher is off.** The work on a request, like research an
+agent commissions, is a Researcher run, and a commission buys a run that
+starts at once. Where an administrator has switched the Researcher off
+(`researcher.enabled`), that work is not sold
+(src/services/researcher-availability.ts, #1338): a commission on a
+`request` or `research` row is refused with the reason
+(`RESEARCHER_OFF`), on every path (`commissionAction`,
+`commissionResearch`, `fund_request_work`), and nothing is placed; no
+request row opens, so none is put to the General mandate's officers; and
+the Grantmaker's and officers' `commission` does not offer research or
+work on a request. A request is still filed and stays open for anyone who
+can meet it. Rows commissioned before the switch went off are closed by
+the reconcile sweep with the reason, which returns their money as any
+closed row does ("A commission ends with its row", below), and a research
+run waiting on one is closed and its commissioner told. Once the
+Researcher is on again, the sweep opens the next row of each request
+whose row was closed that way and puts it to the officers afresh. The
+operator's pause (`researcher_paused`) is a brake on runs in flight, not
+a choice about the deployment: a commission placed while it is set is
+held and waits, and its result says so, as with a platform fault.
+
 **Pricing.** The Costing skill (`skills/costing`) says how to estimate a
 budget from the steps of the work, and its `cost_sheet` tool gives the
 live metered prices of research runs by tier, Steward passes, scoping

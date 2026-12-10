@@ -211,6 +211,9 @@ the work would take and quotes it, and the quote becomes its budget.
 `fund_request_work` commissions whichever is open now, the scoping pass or
 the full work, at the budget your user chooses; the Researcher takes it up
 at once, and every outcome, a negative result included, is paid for alike.
+A deployment can switch its Researcher off; there `fund_request_work`
+refuses (`RESEARCHER_OFF`) and charges nothing, and the request stays open
+for anyone who can meet it by contributing what it asks for.
 Fund the full work at the request's budget. The run works to what your
 user gives it, not to the quote: a smaller budget is accepted, the
 response says it is below the quote (`below_quote`, `note`), and the run

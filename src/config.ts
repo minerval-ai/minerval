@@ -1246,13 +1246,15 @@ const configSchema = z.object({
   researcherStandardModel: modelId(MODELS.sonnet),
   researcherCheapModel: modelId(OPENROUTER_MODELS.flash),
   // Kill switch for launching new runs; a run in flight also polls the
-  // researcher_paused platform flag each turn. Off by default, as the
-  // solver is, so no deployment starts spending on delegated research
-  // without someone choosing that.
+  // researcher_paused platform flag each turn. On by default: a research
+  // run spends only what someone commissioned it with, so money already
+  // bounds it, and with it off every request on the graph has no one to
+  // take it up. While it is off, request and research work is not offered
+  // and its commissions are refused (src/services/researcher-availability.ts).
   researcherEnabled: z
     .string()
     .transform((s) => s === "true")
-    .prefault("false"),
+    .prefault("true"),
   // What a researcher run may spend is its ceiling, the budget its
   // commission placed (from the commissioning run's budget, or from a
   // mandate's money when its Grantmaker commissions it). Beside it remain

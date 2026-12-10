@@ -38,6 +38,7 @@ import { stewardPark, stewardParkNote, type StewardPark } from "./steward-park-r
 import { faultWaitSentence, type FaultWait } from "./deployment-fault.js";
 import { mergedAliasRefusal } from "./claim-alias-service.js";
 import { LOOKOUT_FUND_GROUP } from "./lookout-fund-group.js";
+import { RESEARCHER_KINDS, RESEARCHER_PAUSED_NOTE, researcherOffMessage, researcherState } from "./researcher-availability.js";
 
 export type CommissionPayer =
   | { kind: "grant"; grantId: string }
@@ -103,6 +104,10 @@ const waitNote = (w: FaultWait): CommissionedWait => ({
   note: `This work is placed but not starting yet: it is ${faultWaitSentence(w)}.`,
 });
 
+/** A commission placed while the operator has paused the Researcher: it waits, held (researcher-availability.ts). */
+export type ResearcherPausedWait = { reason: "researcher_paused"; note: string };
+const RESEARCHER_PAUSED_WAIT: ResearcherPausedWait = { reason: "researcher_paused", note: RESEARCHER_PAUSED_NOTE };
+
 /** The notes a commission's payer must read (a park's, a wait's), as one string; "" when there are none. */
 export function commissionNoteText(res: { parked?: { note: string }; waiting?: { note: string } }): string {
   return [res.parked?.note, res.waiting?.note].filter(Boolean).map((n) => ` ${n}`).join("");
@@ -147,7 +152,9 @@ export type CommissionResult =
         | "OVER_RUN_BUDGET"
         /** More than a Steward's lookout has left in its fund (lookout-fund.ts). */
         | "OVER_LOOKOUT_FUND"
-        | "PAYER_INACTIVE";
+        | "PAYER_INACTIVE"
+        /** The Researcher, which carries the work out, is switched off here (researcher-availability.ts). */
+        | "RESEARCHER_OFF";
       message: string;
       /**
        * OVER_PACE or OVER_ESCROW from a mandate: what the binding bound (the
@@ -361,8 +368,11 @@ export async function commissionAction(input: {
        * caller passes the note on in its own result.
        */
       quote?: { quoteMicroUsd: number; underQuote: boolean; note: string };
-      /** The work cannot start yet for a platform fault; see CommissionedWait. */
-      waiting?: CommissionedWait;
+      /**
+       * The work cannot start yet: a platform fault (CommissionedWait), or
+       * the operator has paused the Researcher that carries it out (#1338).
+       */
+      waiting?: CommissionedWait | ResearcherPausedWait;
     }
   | { ok: true; status: "already_commissioned"; kind: string }
   | Extract<CommissionResult, { ok: false }>
@@ -384,6 +394,10 @@ export async function commissionAction(input: {
     [input.actionId]
   );
   if (!row) return { ok: false, code: "NOT_FOUND", message: "No ledger row has that id." };
+  // Work only the Researcher carries out is not sold while it is off: a
+  // commission buys a run that starts at once (#1338).
+  const researcher = RESEARCHER_KINDS.includes(row.kind) ? await researcherState() : null;
+  if (researcher === "off") return { ok: false, code: "RESEARCHER_OFF", message: researcherOffMessage(row.kind) };
   // A Steward pass, named by its row. A row the sweep retired because its
   // node was not queued (cancelled) is the same ask: commissioning queues
   // the node and reopens the row. A finished row's pass has run.
@@ -441,14 +455,14 @@ export async function commissionAction(input: {
     row.kind === "request" && row.variant === "full" && row.target_ref && quoteMicroUsd > 0
       ? { quoteMicroUsd, ...(await requestQuoteNote({ requestId: row.target_ref, budgetMicroUsd: budget, quoteMicroUsd })) }
       : undefined;
-  const wait = await joinFaultWait(row.id).catch(() => null);
+  const wait = researcher === "paused" ? RESEARCHER_PAUSED_WAIT : await joinFaultWait(row.id).then((w) => (w ? waitNote(w) : null)).catch(() => null);
   return {
     ok: true,
     status: "commissioned",
     allocationId: placed.allocationId,
     kind: row.kind,
     ...(quote ? { quote } : {}),
-    ...(wait ? { waiting: waitNote(wait) } : {}),
+    ...(wait ? { waiting: wait } : {}),
   };
 }
 

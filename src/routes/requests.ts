@@ -385,7 +385,8 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
           "once, and what it does not spend comes back. The run works to the budget you give, " +
           "not to the request's quote (budget_usd): a budget below the quote is accepted, the " +
           "response says so (below_quote, note), and the run does only part of the work and is " +
-          "marked on the request's work log as funded below its quote",
+          "marked on the request's work log as funded below its quote. Refused (409, RESEARCHER_OFF), " +
+          "with nothing charged, where the deployment has switched off the Researcher that carries the work out",
         params: {
           type: "object",
           properties: { request_id: { type: "string", format: "uuid" } },
@@ -409,7 +410,7 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
               ? 404
               : result.code === "INSUFFICIENT_OWLS"
                 ? 402
-                : result.code === "COVERED" || result.code === "CLOSED"
+                : result.code === "COVERED" || result.code === "CLOSED" || result.code === "RESEARCHER_OFF"
                   ? 409
                   : 400;
           return reply.code(status).send({ error: result.message, code: result.code });
@@ -427,6 +428,8 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
                 note: result.quote.note,
               }
             : {}),
+          // Placed but not starting yet, and why (#1338).
+          ...(result.waitingNote ? { waiting: result.waitingNote } : {}),
         });
       },
     }

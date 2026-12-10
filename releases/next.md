@@ -101,6 +101,10 @@ settings:
       from: "math_solver"
       to: "math_solver,eval_session"
       why: "An eval session's run is the record of every model call it made, so it is logged whatever TRACE_LEVEL says. A deployment that set TRACE_ALWAYS_AGENTS itself keeps its own list."
+    - key: researcher.enabled
+      from: "false"
+      to: "true"
+      why: "With the Researcher off, every request on the graph had no one to take it up, and work on requests could still be commissioned and then never ran, its money held. A research run spends only what someone commissioned it with. A deployment that set RESEARCHER_ENABLED itself keeps its own value."
 operator_steps:
   - "Only where email is to be turned on: verify the EMAIL_FROM domain in SES (SPF, DKIM, DMARC) and leave the SES sandbox; create an SNS topic, point the identity's bounce and complaint notifications at it, subscribe https://<api>/email/sns to it over HTTPS, and set EMAIL_SNS_TOPIC_ARN; give the API's role ses:SendEmail. Then set EMAIL_FROM and turn email.enabled on."
 ---
@@ -174,3 +178,5 @@ Nothing beyond the upgrade's own commands. A deployment that publishes pages sen
 **Following a correspondent by email.** Where an administrator turns email on (`email.enabled`, off until then), a reader can follow a correspondent by email from its follow sheet: each output as it is published, or one weekly email covering every correspondent the address follows weekly. Signed out, a confirmation link must be followed before anything is sent; signed in, the account's verified address is used. Every email carries the byline, who pays for the correspondent, a one-click unsubscribe and a link to manage every follow; only what the correspondent published at the public label is ever mailed. Mail goes through Amazon SES, and a hard bounce or a complaint, reported through SNS, stops all mail to that address. [docs/allocation.md](../docs/allocation.md), "Email".
 
 **A saved page embeds as many nodes and decompositions as it needs.** A page was held to 100 distinct nodes and 10 decompositions; it now has no such limit. Its body still holds at most 200,000 characters.
+
+**Research and work on requests are not sold while the Researcher is off.** A commission on a request's work, or on research, used to be accepted where the deployment had the Researcher switched off, and then never ran, its money held in the payer's escrow. Now it is refused with the reason and nothing is charged, no request row opens while it is off, and the Grantmaker and its officers are not offered either kind. Commissions already placed on such rows are returned to whoever paid, with the reason on the ledger, by the next reconcile sweep after this release. The Researcher is now on by default (`researcher.enabled`). [docs/allocation.md](../docs/allocation.md), "Requests on the ledger", has the whole of it.
