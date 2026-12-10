@@ -16,6 +16,10 @@ import styles from "./tag-graph.module.css";
 // A tag of a few nodes shows each as a card with its words; a larger one
 // as dots with their labels. Every node is a link to its claim's map view,
 // so the keyboard moves through them with Tab.
+//
+// Read at a label (?at=), as on the whole map: the label's own nodes are
+// squares, a node below that it judges is ringed (by the verdict beneath
+// where the two differ), and the rest of what it reads is grey.
 // ---------------------------------------------------------------------------
 
 /** At or under this many nodes, each is a card with its words. */
@@ -110,7 +114,33 @@ function radius(n: { importance: number }): number {
   return 4 + 9 * Math.max(0, Math.min(1, n.importance));
 }
 
-export function TagGraph({ view, limit, focus }: { view: GraphTagView; limit: number; focus?: string }) {
+/** A node's verdict in words; read at a label, with the verdict beneath beside it where the label judges a node below. */
+function verdictWords(n: GraphTagNode, atLabel: string | null): string {
+  const word = (s: string | null | undefined) => (s ? s : "not yet assessed");
+  if (atLabel && n.layer === "judged") {
+    const beneath = n.below ?? null;
+    return `at ${atLabel}: ${word(n.status)} · beneath: ${word(beneath)}${beneath !== n.status ? " (judged differently)" : ""}`;
+  }
+  return `${atLabel && n.layer === "own" ? `${atLabel}'s own · ` : ""}${word(n.status)}`;
+}
+
+export function TagGraph({
+  view,
+  limit,
+  focus,
+  at: atLabel = null,
+  atColour,
+}: {
+  view: GraphTagView;
+  limit: number;
+  focus?: string;
+  /** The label read at, or null. */
+  at?: string | null;
+  atColour?: string;
+}) {
+  const tagHref = (slug: string, extra: Record<string, string | number | undefined> = {}) =>
+    graphTagHref(slug, { ...extra, at: atLabel ?? undefined });
+  const labelInk = atColour ?? "var(--ink)";
   const cards = view.nodes.length <= CARD_LIMIT;
   const { at, outsideAt, blocks, height, cell } = lay(view, cards);
   const byId = new Map<string, GraphTagNode>(view.nodes.map((n) => [n.id, n]));
@@ -123,7 +153,7 @@ export function TagGraph({ view, limit, focus }: { view: GraphTagView; limit: nu
     <div className={styles.shell}>
       <div className={styles.stage}>
         <div className={styles.legendWrap}>
-          <Legend inline />
+          <Legend inline at={atLabel} atColour={atColour} />
         </div>
         <svg
           className={styles.svg}
@@ -178,15 +208,30 @@ export function TagGraph({ view, limit, focus }: { view: GraphTagView; limit: nu
             const r = radius(n);
             const token = statusToken(n.status);
             const alone = view.alone.includes(n.id);
+            // Read at a label: what is only read there is grey.
+            const quiet = atLabel !== null && !n.layer;
+            const beneath = n.layer === "judged" ? (n.below ?? null) : undefined;
+            const differs = beneath !== undefined && beneath !== n.status;
+            const fill = quiet ? "var(--muted)" : n.status === null ? "var(--paper)" : `var(--st-${token})`;
+            const stroke = quiet ? "none" : n.status === null ? (n.layer === "own" ? labelInk : "var(--st-unassessed)") : "none";
             return (
-              <a key={n.id} href={`/claims/${n.id}/map`} className={styles.node}>
+              <a key={n.id} href={`/claims/${n.id}/map`} className={styles.node} style={quiet ? { opacity: 0.45 } : undefined}>
                 <title>{n.text}</title>
                 {cards ? (
                   <foreignObject x={p.x - cell.w / 2 + 6} y={p.y - cell.h / 2 + 6} width={cell.w - 12} height={cell.h - 12}>
-                    <div className={styles.card} style={{ borderLeftColor: `var(--st-${token})` }}>
+                    <div
+                      className={styles.card}
+                      style={{
+                        borderLeftColor: quiet ? "var(--rule)" : `var(--st-${token})`,
+                        ...(n.layer === "own" ? { borderRadius: 0, outline: `1.5px solid ${labelInk}` } : {}),
+                        ...(n.layer === "judged"
+                          ? { boxShadow: `0 0 0 2px ${differs ? `var(--st-${statusToken(beneath ?? null)})` : labelInk}` }
+                          : {}),
+                      }}
+                    >
                       <span className={styles.cardText}>{truncate(n.text, 160)}</span>
                       <span className={styles.cardMeta}>
-                        {n.kind} · {n.status ? (n.status === "judged" ? "judged" : n.status) : "not yet assessed"}
+                        {n.kind} · {verdictWords(n, atLabel)}
                         {n.work && <span className={styles.acting}> · ◌ work under way</span>}
                         {n.edges_out > 0 && <> · {n.edges_out} to other topics</>}
                       </span>
@@ -194,16 +239,27 @@ export function TagGraph({ view, limit, focus }: { view: GraphTagView; limit: nu
                   </foreignObject>
                 ) : (
                   <>
-                    {n.work && <circle cx={p.x} cy={p.y - 12} r={r + 3} fill="none" stroke="var(--acting)" strokeWidth={1.4} />}
-                    {focus === n.id && <circle cx={p.x} cy={p.y - 12} r={r + 6} fill="none" stroke="var(--ink)" strokeWidth={2} />}
-                    <circle
-                      cx={p.x}
-                      cy={p.y - 12}
-                      r={r}
-                      fill={n.status === null ? "var(--paper)" : `var(--st-${token})`}
-                      stroke={n.status === null ? "var(--st-unassessed)" : "none"}
-                      strokeWidth={1.3}
-                    />
+                    {n.work && (
+                      <circle cx={p.x} cy={p.y - 12} r={r + (n.layer === "judged" ? 6 : 3)} fill="none" stroke="var(--acting)" strokeWidth={1.4} />
+                    )}
+                    {focus === n.id && <circle cx={p.x} cy={p.y - 12} r={r + 8} fill="none" stroke="var(--ink)" strokeWidth={2} />}
+                    {n.layer === "judged" && (
+                      <circle
+                        cx={p.x}
+                        cy={p.y - 12}
+                        r={r + 2.5}
+                        fill="none"
+                        stroke={differs ? `var(--st-${statusToken(beneath ?? null)})` : labelInk}
+                        strokeWidth={differs ? 3 : 1.4}
+                      >
+                        <title>{verdictWords(n, atLabel)}</title>
+                      </circle>
+                    )}
+                    {n.layer === "own" ? (
+                      <rect x={p.x - r * 0.89} y={p.y - 12 - r * 0.89} width={r * 1.78} height={r * 1.78} fill={fill} stroke={stroke} strokeWidth={1.3} />
+                    ) : (
+                      <circle cx={p.x} cy={p.y - 12} r={r} fill={fill} stroke={stroke} strokeWidth={1.3} />
+                    )}
                     {alone && n.edges_out > 0 && (
                       <>
                         <line x1={p.x + r + 2} y1={p.y - 12} x2={p.x + r + 9} y2={p.y - 12} stroke="var(--muted)" strokeWidth={1.4} />
@@ -247,11 +303,18 @@ export function TagGraph({ view, limit, focus }: { view: GraphTagView; limit: nu
           {total.toLocaleString()} {total === 1 ? "node" : "nodes"} · {view.edges_inside.toLocaleString()}{" "}
           {view.edges_inside === 1 ? "edge" : "edges"} inside · {view.edges_out.toLocaleString()} out
         </p>
+        {atLabel && (
+          <p className={styles.facts}>
+            Read at {atLabel}: {(view.own ?? 0).toLocaleString()} of its own;{" "}
+            {view.nodes.filter((n) => n.layer === "judged").length.toLocaleString()} below that it also judges, among
+            those shown. <Link href={graphTagHref(view.tag.slug, { limit, focus })}>Read at everything you read</Link>
+          </p>
+        )}
         {view.tag.description && <p className={styles.desc}>{view.tag.description}</p>}
         {more && (
           <p className={styles.facts}>
             Showing the {view.nodes.length.toLocaleString()} most important.{" "}
-            <Link href={graphTagHref(view.tag.slug, { limit: Math.min(1000, limit * 2), focus })}>Show more</Link>
+            <Link href={tagHref(view.tag.slug, { limit: Math.min(1000, limit * 2), focus })}>Show more</Link>
           </p>
         )}
         <h3>Most important</h3>
@@ -269,7 +332,7 @@ export function TagGraph({ view, limit, focus }: { view: GraphTagView; limit: nu
             <ul className={styles.list}>
               {view.shares_nodes_with.slice(0, 6).map((t) => (
                 <li key={t.slug}>
-                  <Link href={graphTagHref(t.slug)}>{t.name}</Link> <span className={styles.count}>{t.nodes}</span>
+                  <Link href={tagHref(t.slug)}>{t.name}</Link> <span className={styles.count}>{t.nodes}</span>
                 </li>
               ))}
             </ul>
@@ -281,14 +344,14 @@ export function TagGraph({ view, limit, focus }: { view: GraphTagView; limit: nu
             <ul className={styles.list}>
               {view.joined_to.slice(0, 6).map((t) => (
                 <li key={t.slug}>
-                  <Link href={graphTagHref(t.slug)}>{t.name}</Link> <span className={styles.count}>{t.edges}</span>
+                  <Link href={tagHref(t.slug)}>{t.name}</Link> <span className={styles.count}>{t.edges}</span>
                 </li>
               ))}
             </ul>
           </>
         )}
         <p>
-          <Link href={topicHref(view.tag.slug)}>In Claims →</Link>
+          <Link href={`${topicHref(view.tag.slug)}${atLabel ? `&label=${encodeURIComponent(atLabel)}` : ""}`}>In Claims →</Link>
         </p>
       </aside>
 
@@ -302,7 +365,7 @@ export function TagGraph({ view, limit, focus }: { view: GraphTagView; limit: nu
         ))}
         {more && (
           <li>
-            <Link href={graphTagHref(view.tag.slug, { limit: Math.min(1000, limit * 2) })}>Show more</Link>
+            <Link href={tagHref(view.tag.slug, { limit: Math.min(1000, limit * 2) })}>Show more</Link>
           </li>
         )}
       </ol>

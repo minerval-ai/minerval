@@ -13,10 +13,11 @@ export interface WholeGraphData {
   failed: boolean;
 }
 
-export async function loadWholeGraph(): Promise<WholeGraphData> {
+/** The whole map, at a label or at everything the reader reads. A label read at that holds nothing the reader reads gives no layout. */
+export async function loadWholeGraph(at?: string | null): Promise<WholeGraphData> {
   if (!apiConfigured()) return { layout: null, edges: null, tags: null, failed: false };
   try {
-    const [layout, edges, tags] = await Promise.all([fetchGraphLayout(), fetchGraphEdges(), fetchGraphTags()]);
+    const [layout, edges, tags] = await Promise.all([fetchGraphLayout(at), fetchGraphEdges(at), fetchGraphTags(at)]);
     return { layout, edges, tags, failed: false };
   } catch (err) {
     console.error("[minerval] whole graph fetch failed:", err);
@@ -35,10 +36,14 @@ export async function loadGraphTags(): Promise<GraphTags | null> {
   }
 }
 
-export async function loadGraphTag(slug: string, limit: number): Promise<{ view: GraphTagView | null; failed: boolean }> {
+export async function loadGraphTag(
+  slug: string,
+  limit: number,
+  at?: string | null
+): Promise<{ view: GraphTagView | null; failed: boolean }> {
   if (!apiConfigured()) return { view: null, failed: false };
   try {
-    return { view: await fetchGraphTag(slug, limit), failed: false };
+    return { view: await fetchGraphTag(slug, limit, at), failed: false };
   } catch (err) {
     console.error(`[minerval] graph tag "${slug}" fetch failed:`, err);
     return { view: null, failed: true };
