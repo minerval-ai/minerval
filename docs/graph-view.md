@@ -15,7 +15,9 @@ holds what is not built yet (see the end of this page).
   question or artifact with a judgment in force shows as judged; a node with
   neither is drawn hollow. Its size is its importance.
 - **Work under way** is a ring around the dot: the node's Steward is running,
-  or an action on it is open or running.
+  an action on it is running, an open action on it has a live commission (so
+  an executor will pick it), or an order for it is queued or running. An open
+  row on the ledger that nobody has paid for is not work under way.
 - **An edge** is a faint line between two nodes the reader may both read; a
   contradiction is drawn in red. Edges set aside are not drawn.
 - **A tag** is a label placed where its nodes sit. A tag whose nodes are spread
