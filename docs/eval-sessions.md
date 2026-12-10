@@ -289,6 +289,17 @@ its eval is about.
   read-only SQL's roles in production, a members-only deployment's label
   split, and the enforcement step. If a step fails, the brief says which
   and what it printed, and the session finishes it.
+- **Its outside services.** Where the deployment has Elicit, Pangram or the
+  Lean checker (with mathematics on), the gateway relays the copy's calls
+  to them at `/services/<name>` (`src/services/eval-services.ts`): the copy's
+  address for each is the gateway's route and its key the session's token,
+  and the gateway sends the call on to the deployment's own address with the
+  deployment's own credential. Each call is made in the session's run, so
+  Elicit and Pangram are held to the session's label, and charged to the
+  session's budget as the deployment charges its runs: Elicit per tool
+  call, Pangram per word sent, the Lean checker from its own record of the
+  time a check took, once per check. A service the deployment does not
+  have is not offered, and the copy goes without it as the deployment does.
 - **The brief** says that the copy is set this way, lists the models, and
   asks the session to change a setting only where its eval is about it and
   to say in its report what it changed.

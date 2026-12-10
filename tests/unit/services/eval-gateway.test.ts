@@ -5,7 +5,7 @@
  * is new in each request.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { request } from "node:http";
+import { createServer, request, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
@@ -43,6 +43,7 @@ function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_
       servedModel: String(input.body.model),
     }),
     embed: async (texts) => ({ vectors: texts.map((_, i) => [i, 0.5]), tokens: texts.length * 3 }),
+    services: {},
     checkout: async () => new Response("tarball"),
     result: async () => {},
     egress: { mode: "open", hosts: async () => [], probed: () => {}, note: () => {} },
@@ -309,6 +310,82 @@ function connectThrough(base: string, target: string, token: string | null): Pro
   });
 }
 
+describe("the deployment's outside services", () => {
+  it("sends the copy's call on with the deployment's credential, in place of the session's token, and charges it", async () => {
+    const seen: Array<{ method?: string; url?: string; headers: IncomingHttpHeaders; body: string }> = [];
+    const upstream = createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        seen.push({ method: req.method, url: req.url, headers: req.headers, body });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ check_id: "c1", status: "done", resource: { wall_ms: 1200 }, pin_id: "p1" }));
+      });
+    });
+    await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
+    const at = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}/base`;
+    const charged: Array<[string, unknown]> = [];
+    const answered: unknown[] = [];
+    try {
+      const base = await up(
+        session({
+          services: {
+            lean: {
+              baseUrl: at,
+              headers: { authorization: "Bearer deployment-secret" },
+              clear: async () => {},
+              meterRequest: async (path, body) => void charged.push([path, body]),
+              meterResponse: async (_path, body) => void answered.push(body),
+            },
+          },
+        })
+      );
+      const res = await fetch(`${base}/services/lean/v1/check?x=1`, {
+        method: "POST",
+        headers: { authorization: "Bearer evs_tok", "content-type": "application/json" },
+        body: JSON.stringify({ kind: "theorem" }),
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ check_id: "c1" });
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ method: "POST", url: "/base/v1/check?x=1", body: '{"kind":"theorem"}' });
+      expect(seen[0]!.headers.authorization).toBe("Bearer deployment-secret");
+      expect(JSON.stringify(seen[0]!.headers)).not.toContain("evs_tok");
+      expect(charged).toEqual([["/v1/check", { kind: "theorem" }]]);
+      expect(answered).toEqual([{ check_id: "c1", status: "done", resource: { wall_ms: 1200 }, pin_id: "p1" }]);
+
+      // A service the deployment does not have; one the session's label is not cleared for.
+      const none = await fetch(`${base}/services/elicit`, { method: "POST", headers: { authorization: "Bearer evs_tok" }, body: "{}" });
+      expect(none.status).toBe(404);
+      expect(await none.text()).toMatch(/has no elicit service/);
+    } finally {
+      await new Promise((r) => upstream.close(r));
+    }
+  });
+
+  it("sends nothing for a label the service is not cleared for, or once the budget is spent", async () => {
+    const { ProviderNotClearedError } = await import("../../../src/provider-labels.js");
+    let sent = 0;
+    const service = {
+      baseUrl: "http://127.0.0.1:1",
+      headers: {},
+      clear: async () => {
+        throw Object.assign(Object.create(ProviderNotClearedError.prototype), { message: "pangram is not cleared for members" });
+      },
+      meterRequest: async () => void (sent += 1),
+      meterResponse: async () => {},
+    };
+    const base = await up(session({ services: { pangram: service } }));
+    const refused = await fetch(`${base}/services/pangram/task`, { method: "POST", headers: { "x-api-key": "evs_tok" }, body: '{"text":"a b"}' });
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toMatch(/not cleared/);
+    await gateway!.close();
+    const spentBase = await up(session({ services: { pangram: { ...service, clear: async () => {} } } }, 1_000_000, 1_000_000));
+    expect((await fetch(`${spentBase}/services/pangram/task`, { method: "POST", headers: { "x-api-key": "evs_tok" }, body: "{}" })).status).toBe(400);
+    expect(sent).toBe(0);
+  });
+});
+
 describe("a session held to the list of hosts", () => {
   const auth = { authorization: "Bearer evs_tok" };
 
@@ -320,7 +397,7 @@ describe("a session held to the list of hosts", () => {
     }
     expect((await fetch(`${base}/v1/messages`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
     expect((await fetch(`${base}/mcp`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
-    for (const path of ["/openai/v1/responses", "/openrouter/v1/chat/completions", "/endpoints/local/v1/chat/completions"]) {
+    for (const path of ["/openai/v1/responses", "/openrouter/v1/chat/completions", "/endpoints/local/v1/chat/completions", "/services/lean/v1/check"]) {
       expect((await fetch(`${base}${path}`, { method: "POST", headers: auth, body: "{}" })).status).toBe(403);
     }
     // Its spend is not private, and it can always hand back a result.

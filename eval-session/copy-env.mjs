@@ -76,8 +76,26 @@ export function copyEnv(session, gateway, token, own) {
     // fetches leave that to the gateway, which refuses a non-public address.
     ...(session.egress?.mode === "allowlist" ? { FETCH_PROXY_CHECKS_ADDRESSES: "true" } : {}),
     ...copyModelEnv(session, gateway, token),
+    ...copyServiceEnv(session, gateway, token),
   };
 }
+
+/**
+ * The variables that point the copy at the gateway for each outside service
+ * the deployment has (src/services/eval-services.ts): its address the
+ * gateway's route, its key the session's token.
+ */
+export function copyServiceEnv(session, gateway, token) {
+  const services = new Set(session.providers?.services ?? []);
+  const env = {};
+  if (services.has("elicit")) Object.assign(env, { ELICIT_API_KEY: token, ELICIT_MCP_URL: `${gateway}/services/elicit` });
+  if (services.has("pangram")) Object.assign(env, { PANGRAM_API_KEY: token, PANGRAM_API_URL: `${gateway}/services/pangram` });
+  if (services.has("pangram_plagiarism")) env.PANGRAM_PLAGIARISM_API_URL = `${gateway}/services/pangram_plagiarism`;
+  if (services.has("lean")) Object.assign(env, { LEAN_CHECKER_URL: `${gateway}/services/lean`, LEAN_CHECKER_TOKEN: token });
+  return env;
+}
+
+const SERVICE_NAMES = { elicit: "Elicit", pangram: "Pangram", lean: "the Lean checker" };
 
 /** The variables as lines of a .env file, each value quoted where it must be. */
 export function dotenvText(env) {
@@ -114,6 +132,13 @@ export function copySentence(session, prepared) {
       : `Preparing it failed, and you will need to finish it: ${prepared.message} `) +
     `Its API, started with npm run dev, takes the key in API_KEYS as x-api-key. ` +
     `Its model calls go through the gateway to ${names.join(", ")}, each on your budget.` +
+    (() => {
+      const outside = (providers.services ?? []).map((n) => SERVICE_NAMES[n]).filter(Boolean);
+      return outside.length > 0
+        ? ` So do its calls to the deployment's ${outside.length > 1 ? `${outside.slice(0, -1).join(", ")} and ${outside.at(-1)}` : outside[0]}, with the deployment's own credentials, ` +
+            `charged to your budget as the deployment charges its runs for them.`
+        : "";
+    })() +
     (providers.openai
       ? ` Embeddings go through the gateway too, with the deployment's embedding model (text-embedding-3-small), ` +
         `so the copy searches and matches as a deployment does. They are not charged: they cost too little to count.`

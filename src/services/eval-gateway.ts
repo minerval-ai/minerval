@@ -53,6 +53,7 @@ import { Server as McpServer } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "./embedding-model.js";
+import type { EvalService } from "./eval-services.js";
 
 /** What the gateway knows of one live session. Every function runs inside the session's run. */
 export interface GatewaySession {
@@ -79,6 +80,11 @@ export interface GatewaySession {
    * label. Not metered, as nowhere in Minerval: they are too cheap to count.
    */
   embed(texts: string[]): Promise<{ vectors: number[][]; tokens: number }>;
+  /**
+   * The deployment's outside services the copy may call through the gateway
+   * (eval-services.ts), by name; each function runs inside the session's run.
+   */
+  services: Partial<Record<string, EvalService>>;
   /** The tarball of the commit the session works on. */
   checkout(): Promise<Response>;
   /** What the runner hands back when the session ends. */
@@ -253,7 +259,21 @@ const HELD_UNTIL_CONFINED = new Set([
   "/v1/messages/count_tokens",
   "/openai/v1/embeddings",
 ]);
-const heldUntilConfined = (pathname: string): boolean => HELD_UNTIL_CONFINED.has(pathname) || openAiDialectRoute(pathname) !== null;
+const heldUntilConfined = (pathname: string): boolean =>
+  HELD_UNTIL_CONFINED.has(pathname) || openAiDialectRoute(pathname) !== null || pathname.startsWith("/services/");
+
+/** The headers a relayed request or answer does not carry on: the hop's own, and the copy's key. */
+const HOP_HEADERS = new Set([
+  "host",
+  "connection",
+  "keep-alive",
+  "transfer-encoding",
+  "content-length",
+  "content-encoding",
+  "authorization",
+  "x-api-key",
+  "proxy-authorization",
+]);
 
 /**
  * Why a connection is refused, or where to open it: a tunnel to port 443
@@ -540,6 +560,80 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
         if (failure.body) return sendJson(res, failure.status, failure.body);
         return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
       }
+    }
+
+    // The deployment's outside services (eval-services.ts): sent on to the
+    // deployment's own address with its credential, in the session's run,
+    // and charged to the session's budget as the deployment charges for them.
+    const serviceRoute = /^\/services\/([a-z_]+)(\/.*)?$/.exec(url.pathname);
+    if (serviceRoute) {
+      const name = serviceRoute[1]!;
+      const service = session.services[name];
+      if (!service) {
+        return apiError(res, 404, "not_found_error", `The deployment has no ${name} service, so the copy goes without it, as the deployment does.`);
+      }
+      const { spentMicroUsd, ceilingMicroUsd } = session.spend();
+      if (spentMicroUsd >= ceilingMicroUsd) {
+        return apiError(res, 400, "invalid_request_error", "This eval session's budget is spent, so the gateway relays no more calls.");
+      }
+      const raw = req.method === "GET" || req.method === "HEAD" ? null : await readBody(req);
+      let body: unknown = null;
+      try {
+        body = raw && raw.length > 0 ? JSON.parse(raw.toString("utf8")) : null;
+      } catch {
+        body = null;
+      }
+      try {
+        await service.clear();
+      } catch (err) {
+        const failure = failureOf(err);
+        return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
+      }
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (!HOP_HEADERS.has(k) && typeof v === "string") headers[k] = v;
+      }
+      Object.assign(headers, service.headers);
+      const started = Date.now();
+      let answer: Response;
+      try {
+        answer = await fetch(`${service.baseUrl.replace(/\/+$/, "")}${serviceRoute[2] ?? ""}${url.search}`, {
+          method: req.method,
+          headers,
+          body: raw ?? undefined,
+        });
+      } catch (err) {
+        log(`[gateway] ${name} unreachable:`, err instanceof Error ? err.message : err);
+        return apiError(res, 502, "api_error", `The deployment's ${name} service could not be reached.`);
+      }
+      // The call went through: it is charged, whatever it answered, as the deployment charges it.
+      if (answer.status < 400) await service.meterRequest(serviceRoute[2] ?? "/", body);
+      const out: Record<string, string> = {};
+      answer.headers.forEach((v, k) => {
+        if (!HOP_HEADERS.has(k)) out[k] = v;
+      });
+      if ((answer.headers.get("content-type") ?? "").includes("application/json")) {
+        const text = await answer.text();
+        try {
+          await service.meterResponse(serviceRoute[2] ?? "/", JSON.parse(text), Date.now() - started);
+        } catch (err) {
+          if (!(err instanceof SyntaxError)) throw err;
+        }
+        res.writeHead(answer.status, out);
+        res.end(text);
+        return;
+      }
+      res.writeHead(answer.status, out);
+      if (answer.body) {
+        const reader = answer.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(Buffer.from(value));
+        }
+      }
+      res.end();
+      return;
     }
 
     const dialect = req.method === "POST" ? openAiDialectRoute(url.pathname) : null;

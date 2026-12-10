@@ -30,6 +30,7 @@ describe("relayedProviders", () => {
       openai: false,
       openrouter: true,
       endpoints: [{ name: "local", input_usd_per_mtok: 0.5, output_usd_per_mtok: 1.5 }],
+      services: expect.any(Array),
     });
     expect(out.models.MATCHER_MODEL).toBe("qwen/qwen3-235b-a22b");
     expect(out.models.STEWARD_MODEL).toMatch(/^claude-/);

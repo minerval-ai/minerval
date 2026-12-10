@@ -8,7 +8,7 @@ import { config as parseDotenv } from "dotenv";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { copyEnv, copyModelEnv, copySentence, dotenvText } from "../../../eval-session/copy-env.mjs";
+import { copyEnv, copyModelEnv, copySentence, copyServiceEnv, dotenvText } from "../../../eval-session/copy-env.mjs";
 import { parseModelEndpoints } from "../../../src/llm/providers/endpoint-config.js";
 
 const GATEWAY = "http://gateway:8790";
@@ -51,6 +51,23 @@ describe("the copy's model variables", () => {
     expect(text).toMatch(/no embeddings/);
     expect(copySentence({ providers: { openai: true } }, { ok: true }) as string).toMatch(/Embeddings go through the gateway too/);
     expect(copySentence(session, { ok: false, message: "npm ci failed" }) as string).toMatch(/Preparing it failed.*npm ci failed/);
+  });
+});
+
+describe("the copy's outside services", () => {
+  it("point each service the deployment has at its route on the gateway, with the session's token as its key", () => {
+    expect(copyServiceEnv({}, GATEWAY, "evs_tok")).toEqual({});
+    expect(copyServiceEnv({ providers: { services: ["elicit", "pangram", "pangram_plagiarism", "lean"] } }, GATEWAY, "evs_tok")).toEqual({
+      ELICIT_API_KEY: "evs_tok",
+      ELICIT_MCP_URL: `${GATEWAY}/services/elicit`,
+      PANGRAM_API_KEY: "evs_tok",
+      PANGRAM_API_URL: `${GATEWAY}/services/pangram`,
+      PANGRAM_PLAGIARISM_API_URL: `${GATEWAY}/services/pangram_plagiarism`,
+      LEAN_CHECKER_URL: `${GATEWAY}/services/lean`,
+      LEAN_CHECKER_TOKEN: "evs_tok",
+    });
+    const text = copySentence({ providers: { services: ["elicit", "lean"] } }, { ok: true }) as string;
+    expect(text).toMatch(/deployment's Elicit and the Lean checker, with the deployment's own credentials/);
   });
 });
 

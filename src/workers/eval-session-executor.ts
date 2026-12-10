@@ -64,6 +64,7 @@ import { RequestDeltas, startGateway, tokenHash, type Gateway, type GatewaySessi
 import { getGithubBearer, githubAuthConfigured } from "../services/github-app-auth.js";
 import { createEvalGraphTools } from "../services/eval-graph-tools.js";
 import { embedTexts } from "../services/embedding-service.js";
+import { evalServices } from "../services/eval-services.js";
 import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
@@ -418,6 +419,19 @@ async function serveSession(
       calls += 1;
       return relayOpenAiDialect(input);
     }),
+    // The deployment's outside services, each call in the session's run, at
+    // its label and on its budget (eval-services.ts).
+    services: Object.fromEntries(
+      Object.entries(evalServices()).map(([name, service]) => [
+        name,
+        {
+          ...service,
+          clear: AsyncResource.bind(service.clear),
+          meterRequest: AsyncResource.bind(service.meterRequest),
+          meterResponse: AsyncResource.bind(service.meterResponse),
+        },
+      ])
+    ),
     // In the session's run, at its label, so the provider is cleared for it.
     embed: AsyncResource.bind(async (texts: string[]) => {
       calls += 1;
@@ -719,7 +733,8 @@ const COPIED_MACHINE_SETTINGS = new Set([
  *   providers  The providers besides Anthropic the gateway relays to (those
  *              the deployment holds a key for, and its declared endpoints
  *              with their rates). Whether one is allowed and cleared for the
- *              session's label is asked at each call.
+ *              session's label is asked at each call. And the outside
+ *              services it has that the gateway relays (eval-services.ts).
  *   settings   Every setting the deployment has set, as its environment
  *              variable holds it: in the machine's environment or config
  *              file, or by its administrators in the app. The runner writes
@@ -731,7 +746,12 @@ const COPIED_MACHINE_SETTINGS = new Set([
  *   models     The model each role runs on, set or default, for the brief.
  */
 export function relayedProviders(): {
-  providers: { openai: boolean; openrouter: boolean; endpoints: { name: string; input_usd_per_mtok: number; output_usd_per_mtok: number }[] };
+  providers: {
+    openai: boolean;
+    openrouter: boolean;
+    endpoints: { name: string; input_usd_per_mtok: number; output_usd_per_mtok: number }[];
+    services: string[];
+  };
   settings: Record<string, string>;
   models: Record<string, string>;
 } {
@@ -758,6 +778,7 @@ export function relayedProviders(): {
         input_usd_per_mtok: e.inputUsdPerMtok,
         output_usd_per_mtok: e.outputUsdPerMtok,
       })),
+      services: Object.keys(evalServices(config)),
     },
     settings,
     models,
