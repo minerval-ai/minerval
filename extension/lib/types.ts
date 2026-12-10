@@ -153,6 +153,40 @@ export const LEVEL_VERDICTS: Record<MarkupLevel, Verdict[]> = {
 
 export type SitePolicy = "default" | "auto" | "manual" | "disabled";
 
+/**
+ * The graph's statuses of a claim (assessmentStatusEnum, src/schemas/common.ts),
+ * plus "unassessed" for a claim nothing has assessed yet. A passage the graph
+ * recorded from the page is underlined in its claim's status color, and the
+ * reader can leave any of them unmarked (Settings.hiddenStatuses).
+ */
+export const GRAPH_STATUSES = [
+  "verified",
+  "supported",
+  "inconclusive",
+  "doubtful",
+  "contradicted",
+  "unknown",
+  "unassessed",
+] as const;
+export type GraphStatus = (typeof GRAPH_STATUSES)[number];
+
+/**
+ * How a recorded passage is underlined, by its claim's graph status: green
+ * where the graph holds the claim, red where it holds the reverse, amber where
+ * the evidence leaves it open, and grey and faint where nothing has judged it.
+ * A CSS text-decoration, used by the overlay's marks and the settings' swatches.
+ * Underline only, no background: the page's wording was not judged.
+ */
+export const STATUS_UNDERLINE: Record<GraphStatus, string> = {
+  verified: "underline 2px solid #2d6a2d",
+  supported: "underline 2px solid rgba(45, 106, 45, 0.45)",
+  inconclusive: "underline 2px dotted #a07c14",
+  doubtful: "underline 2px solid rgba(179, 38, 30, 0.45)",
+  contradicted: "underline 2px solid #b3261e",
+  unknown: "underline 1px dashed rgba(160, 124, 20, 0.7)",
+  unassessed: "underline 1px dotted rgba(110, 110, 110, 0.6)",
+};
+
 export interface Settings {
   /**
    * Where the API lives. Users never set this: it is the hosted API unless a
@@ -186,6 +220,12 @@ export interface Settings {
    */
   showRecorded: boolean;
   /**
+   * Graph statuses whose recorded passages are left unmarked, e.g.
+   * "unassessed" for a reader who wants only claims the graph has judged.
+   * Kept as what is hidden, so a status added later shows by default.
+   */
+  hiddenStatuses: GraphStatus[];
+  /**
    * Mark the passages Minerval posted a Common Notes note on, with
    * the note. They arrive through the same lookup.
    */
@@ -218,6 +258,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showNewClaims: true,
   sharedLookups: true,
   showRecorded: true,
+  hiddenStatuses: [],
   showNotes: true,
   shareAnalyses: true,
 };

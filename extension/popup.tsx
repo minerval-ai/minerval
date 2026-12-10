@@ -18,6 +18,8 @@ import {
   type TabChat,
 } from "~lib/chat-store";
 import {
+  GRAPH_STATUSES,
+  STATUS_UNDERLINE,
   DEFAULT_API_BASE_URL,
   type ChatCitation,
   type ChatPageContext,
@@ -896,6 +898,36 @@ function SettingsPane({
         />
         Underline passages the graph recorded from pages it has read
       </label>
+
+      <fieldset
+        className="statuses"
+        disabled={!(settings.sharedLookups && settings.showRecorded)}
+      >
+        <legend>Underline recorded claims the graph finds</legend>
+        {GRAPH_STATUSES.map((status) => (
+          <label className="row" key={status}>
+            <input
+              type="checkbox"
+              checked={!settings.hiddenStatuses.includes(status)}
+              onChange={(e) =>
+                void update({
+                  hiddenStatuses: e.target.checked
+                    ? settings.hiddenStatuses.filter((s) => s !== status)
+                    : [...settings.hiddenStatuses, status],
+                })
+              }
+            />
+            <span className="swatch" style={{ textDecoration: STATUS_UNDERLINE[status] }}>
+              {status}
+            </span>
+          </label>
+        ))}
+        <p className="muted">
+          Where the page states the claim, the underline takes the color of the
+          graph's status for it. Unassessed claims are ones nothing has
+          assessed yet.
+        </p>
+      </fieldset>
 
       <label className="row">
         <input
