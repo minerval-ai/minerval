@@ -44,6 +44,8 @@ function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_
     }),
     embed: async (texts) => ({ vectors: texts.map((_, i) => [i, 0.5]), tokens: texts.length * 3 }),
     services: {},
+    data: null,
+    migrations: () => ({ "0000_start.sql": "CREATE TABLE claims ();", "meta/_journal.json": "{}" }),
     checkout: async () => new Response("tarball"),
     result: async () => {},
     egress: { mode: "open", hosts: async () => [], probed: () => {}, note: () => {} },
@@ -544,6 +546,52 @@ describe("the proxy's token", () => {
     expect(proxyToken(req(`Basic ${Buffer.from("session:evs_tok").toString("base64")}`))).toBe("evs_tok");
     expect(proxyToken(req("Bearer evs_tok"))).toBe("evs_tok");
     expect(proxyToken({ headers: {} } as never)).toBeNull();
+  });
+});
+
+describe("the deployment's graph, for the copy", () => {
+  it("serves the deployment's migrations", async () => {
+    const base = await up(session());
+    const res = await fetch(`${base}/session/migrations`, { headers: { "x-api-key": "evs_tok" } });
+    expect(await res.json()).toEqual({ "0000_start.sql": "CREATE TABLE claims ();", "meta/_journal.json": "{}" });
+  });
+
+  it("streams the rows, compressed, and ends with each table's count", async () => {
+    const base = await up(
+      session({
+        data: async (write) => {
+          await write(`{"t":"claims","r":{"id":1}}\n`);
+          await write(`{"t":"claims","r":{"id":2}}\n`);
+          return { claims: 2 };
+        },
+      })
+    );
+    const res = await fetch(`${base}/session/data`, { headers: { "x-api-key": "evs_tok" } });
+    expect(res.headers.get("content-encoding")).toBe("gzip");
+    const lines = (await res.text()).trim().split("\n");
+    expect(lines).toEqual([`{"t":"claims","r":{"id":1}}`, `{"t":"claims","r":{"id":2}}`, `{"end":true,"counts":{"claims":2}}`]);
+  });
+
+  it("cuts the stream short, with no end line, when the export fails", async () => {
+    const base = await up(
+      session({
+        data: async (write) => {
+          await write(`{"t":"claims","r":{"id":1}}\n`);
+          throw new Error("the database went away");
+        },
+      })
+    );
+    // Cut before or after the headers went out: either way, no end line.
+    const text = await fetch(`${base}/session/data`, { headers: { "x-api-key": "evs_tok" } })
+      .then((res) => res.text())
+      .catch(() => "");
+    expect(text).not.toContain(`"end":true`);
+  });
+
+  it("says so when the session starts from the fixtures", async () => {
+    const base = await up(session());
+    const res = await fetch(`${base}/session/data`, { headers: { "x-api-key": "evs_tok" } });
+    expect(res.status).toBe(404);
   });
 });
 

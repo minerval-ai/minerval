@@ -47,7 +47,15 @@ export async function evalSessionsRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post<{
-    Body: { brief: string; budget_owls: number; model?: string; commit?: string; claim_ids?: string[] };
+    Body: {
+      brief: string;
+      budget_owls: number;
+      model?: string;
+      commit?: string;
+      claim_ids?: string[];
+      data?: "graph" | "fixtures";
+      run_logs?: boolean;
+    };
   }>("/eval-sessions", {
     schema: {
       tags: ["eval-sessions"],
@@ -79,6 +87,16 @@ export async function evalSessionsRoutes(app: FastifyInstance): Promise<void> {
             maxItems: 20,
             description: "Claims about Minerval the session bears on: its report is filed as a source on each.",
           },
+          data: {
+            type: "string",
+            enum: ["graph", "fixtures"],
+            description:
+              "What the copy of Minerval starts from: \"graph\" (the default), the deployment's own graph at the session's label, with people's names, addresses, sign-ins, conversations and every credential left out; or \"fixtures\", the small corpus clusters in the repository, for a cheap eval of one thing.",
+          },
+          run_logs: {
+            type: "boolean",
+            description: "With data \"graph\": copy the run log's steps too, which only an eval that replays past runs needs. They are the bulk of a database. Off when left out.",
+          },
         },
       },
     },
@@ -91,6 +109,8 @@ export async function evalSessionsRoutes(app: FastifyInstance): Promise<void> {
         model: request.body.model ?? null,
         commitRef: request.body.commit ?? null,
         claimIds: request.body.claim_ids ?? [],
+        data: request.body.data ?? null,
+        runLogs: request.body.run_logs ?? null,
         requestedBy: "person",
         requestedByUser: request.auth!.userId!,
       });

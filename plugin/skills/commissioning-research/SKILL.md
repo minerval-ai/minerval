@@ -354,8 +354,11 @@ user sets, can design an eval nobody has written, change prompts and code,
 run the pipeline, score and compare, and hands back a report (outcome
 first, each finding with what it rests on), a branch with its changes for a
 person to review and merge, and its whole transcript. The copy of Minerval
-it runs starts as the deployment runs, with its settings and models, and
-the session changes only what the eval is about. The budget pays its
+it runs starts as the deployment runs, with its settings and models and,
+unless you ask for `data: "fixtures"`, the deployment's own graph at the
+session's label (people's accounts as stubs, credentials and private
+conversations left out), and the session changes only what the eval is
+about. The budget pays its
 model calls and its container's hours, and leaves your user's balance at
 once; what the session does not spend comes back. It runs for hours: follow
 it with `get_eval_session`, read the report with `get_eval_session_report`,

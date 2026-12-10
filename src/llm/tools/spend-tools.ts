@@ -90,6 +90,20 @@ export function getSpendToolDefinitions(): Tool[] {
             description: "For research: true (the default) to have the report return into this session; false to send it to this node's inbox.",
           },
           follow_up_of: { type: "string", description: "For research: the id of an earlier research run this continues." },
+          ...(loadConfig().evalSessionsEnabled
+            ? {
+                data: {
+                  type: "string",
+                  enum: ["graph", "fixtures"],
+                  description:
+                    "For eval_session: what its copy of Minerval starts from. graph (the default): this deployment's own graph at your label, people's names, addresses and every credential left out. fixtures: the small corpus clusters in the repository, for a cheap eval of one thing.",
+                },
+                run_logs: {
+                  type: "boolean",
+                  description: "For eval_session with data graph: copy the run log's steps too, which only an eval that replays past runs needs.",
+                },
+              }
+            : {}),
           ask_of: {
             type: "string",
             description:
@@ -223,7 +237,8 @@ export function evalSessionSentence(): string {
     "kind eval_session: an instrument for evaluating Minerval. It is a Claude Code session in a container of " +
     "its own, with Minerval's code at a commit, a database of its own and the graph to read: it designs and " +
     "runs evals, including ones nobody has written, scoring Minerval's output and comparing what changes when " +
-    "its prompts or code do. Research on anything else is the Researcher's (kind research). A session runs " +
+    "its prompts or code do. The Minerval it runs is set as this deployment runs and starts from this " +
+    "deployment's own graph at your label (data fixtures for the small corpus clusters instead). Research on anything else is the Researcher's (kind research). A session runs " +
     "for hours and never waits with you: its report comes to this node's inbox, or the mandate's, and is filed " +
     "as a source on the node it serves, and the evals it built are kept as a branch a person reviews. Its " +
     "budget pays its model calls and its container's hours, so give it tens of owls at least. "
@@ -578,6 +593,8 @@ async function commissionEvalSessionTool(input: Record<string, unknown>): Promis
     grantId,
     deliverToNode: nodeId,
     claimIds: nodeId ? [nodeId] : [],
+    data: input.data === "fixtures" ? "fixtures" : input.data === "graph" ? "graph" : null,
+    runLogs: input.run_logs === true,
   });
   if (!res.ok) return JSON.stringify({ success: false, message: res.message });
   debitRunBudget(budget);

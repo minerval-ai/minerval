@@ -65,6 +65,9 @@ describe("an eval session at a label of the deployment's own", () => {
         budgetMicroUsd: 40 * OWL,
         requestedBy: "person",
         requestedByUser: person,
+        // From the fixtures: a copy of the graph at this label would go only
+        // to a private repository (graphCopyRefused), and this is about labels.
+        data: "fixtures",
       })
     );
     expect(res.ok).toBe(true);

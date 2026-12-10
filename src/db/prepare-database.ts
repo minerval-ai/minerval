@@ -21,7 +21,7 @@ import { ensureLabelSplit } from "../services/label-split.js";
 import { PUBLIC_LABEL } from "../labels.js";
 
 /** The migrations: where the image puts them (Dockerfile), or where they are kept in a checkout. */
-function migrationsFolder(): string {
+export function migrationsFolder(): string {
   const built = join(process.cwd(), "drizzle-migrations");
   return existsSync(built) ? built : join(process.cwd(), "src", "db", "migrations");
 }

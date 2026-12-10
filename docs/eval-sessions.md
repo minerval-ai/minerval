@@ -44,6 +44,12 @@ A person commissions a session with `POST /eval-sessions` (MCP
   sha when the session starts and records that.
 - `claim_ids` (optional): claims about Minerval the session bears on (see
   "Through the graph").
+- `data` (optional): what the copy's database starts from. `graph`, the
+  default, is the deployment's own graph (see "Its data"); `fixtures` is an
+  empty database, with the committed `corpus/` clusters to load.
+- `run_logs` (optional, with `graph`): whether the run log's steps come
+  too. Off by default: they are most of a deployment's database, and few
+  evals need them.
 
 The route starts something new, so the person names its label
 (`src/server/request-labels.ts`); the session's run, its graph key and the
@@ -284,7 +290,8 @@ its eval is about.
   takes the checkout's default, as it would on the deployment running that
   commit. The copy runs as production unless the deployment says otherwise.
 - **Its database.** Before the session begins, the runner installs the
-  copy's dependencies and runs `scripts/prepare-database.ts`, the steps the
+  copy's dependencies, loads the deployment's graph where the commission
+  asked for it (see "Its data"), and runs `scripts/prepare-database.ts`, the steps the
   API's own start takes (`src/db/prepare-database.ts`): migrations and
   read-only SQL's roles in production, a members-only deployment's label
   split, and the enforcement step. If a step fails, the brief says which
@@ -315,6 +322,49 @@ and first message): each request repeats the whole conversation, and
 keeping each one whole would store a long session's history once per call.
 The response is kept whole. `eval_session` is in `TRACE_ALWAYS_AGENTS` by
 default, so the run is logged whatever `TRACE_LEVEL` says.
+
+## Its data
+
+A session starts, by default, from the deployment's own graph, so an eval
+of how Minerval handles a claim measures it on the claims, sources,
+assessments and edges the deployment holds, not on a cluster built for the
+test.
+
+- **What is read.** The worker reads every table in one read-only snapshot,
+  in the session's run and at its label (`exportGraphData` in
+  `src/services/eval-data.ts`), so a row the label does not read is not in
+  it, and streams the rows to the container (`GET /session/data`, gzipped
+  JSON lines ending with each table's count).
+- **What is left out.** `src/services/eval-data.ts` decides every table,
+  each with its reason, and a test fails when a table is added without a
+  decision. Left out are credentials and keys, sign-ins, invitations, the
+  deployment's own settings, its connections, email, payments, event
+  deliveries, and people's own conversations with the Assistant and
+  support. People's accounts come as stubs: their roles, balances and
+  ledger stay, their names, emails, avatars and sign-in identities do not.
+  The run log's steps (`agent_steps`, `agent_sessions`) come only with
+  `run_logs`.
+- **How it is loaded.** The runner builds the copy's database at the
+  deployment's own schema from the deployment's migrations
+  (`GET /session/migrations`), loads the rows into it with foreign keys and
+  triggers held (`eval-session/copy-data.mjs`), moves each sequence past
+  the largest value it gave out, and then runs the checkout's
+  `prepare-database`, whose newer migrations upgrade the data as they would
+  upgrade the deployment.
+- **Where it may go.** A session can commit anything it holds, and its
+  branch is pushed to `EVAL_SESSION_REPO`. So a graph that not everyone may
+  read (any but an open label on a deployment anyone reads; accounts and the
+ledger come whatever the label) is copied only
+  when GitHub says that repository is private; otherwise the session fails
+  at its start, before anything is spent, saying so
+  (`graphCopyRefused` in `src/workers/eval-session-executor.ts`).
+- **The brief** says what was loaded (the label, the row counts, what was
+  left out), or what failed, for the session to finish.
+
+On the private deployment the run log's steps are 355 MB of its 779 MB
+database (measured December 2026), and the rest, mostly sources and their
+segments, is what a session copies by default. The export holds one
+read-only transaction open while it streams.
 
 ## Through the graph
 
@@ -372,9 +422,8 @@ docs/settings.md lists every `eval_sessions.*` setting.
 
 ## What is not built
 
-- **Data beyond the code.** A session starts from the committed `corpus/`
-  clusters; nothing hands it a snapshot of the private graph, though it can
-  read the graph through MCP.
+- **Files beyond the database.** A session's copy gets the deployment's
+  graph but not its file sets or the sandbox's files.
 - **A cost series.** cost_sheet does not name `eval_session` among its
   kinds of work. A line for it appears once a session has finished in the
   last 30 days; until then agents price sessions from the costing skill's
