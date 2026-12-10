@@ -10,7 +10,7 @@
  *   npm run corpus:adopt -- … --dry-run                                    # print the plan
  *
  * The incumbent is the agent's configured model after the profile
- * (--profile=production: the pin in infra/lib/api-stack.ts). Each suite is
+ * (--profile=production: the pin in infra/lib/deployment-settings.ts). Each suite is
  * a child process (arms.ts runChild), because config caches on first read;
  * the golden runs write golden-report.json under runs/golden-matcher-<stamp>
  * and the swap writes swap.json under runs/swap-<stamp>, which this reads

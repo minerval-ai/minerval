@@ -321,6 +321,15 @@ describe("runLookout", () => {
     expect(state.loop!.model).toBe("openai/gpt-6-luna");
   });
 
+  it("runs read_listing for a Steward's lookout, which has no feed tools (#1339)", async () => {
+    state.lookout = lookout({ grant_id: null });
+    state.script = [{ name: "read_listing", input: { url: "https://example.org/archive" } }];
+    await runLookout({ lookoutId: LOOKOUT });
+    expect(state.loop!.tools.map((t) => t.name)).toContain("read_listing");
+    const out = await state.loop!.executeTool("read_listing", { url: "https://example.org/archive" });
+    expect(JSON.parse(out)).toEqual({ ok: true, rows: [] });
+  });
+
   it("routes the candidate tools to the service with the delegated limit, and counts no ingests", async () => {
     state.script = [
       { name: "flag_reassessment", input: { claim_id: "c-1", rationale: "retracted primary source", budget_owls: 2 } },

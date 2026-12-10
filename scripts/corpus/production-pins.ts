@@ -1,6 +1,7 @@
 /**
- * The production model pins, read from the CDK task definition
- * (infra/lib/api-stack.ts) — the one place production's per-agent models are
+ * The production model pins, read from the public deployment's settings
+ * (infra/lib/deployment-settings.ts), which the CDK stacks give the API and
+ * the eval session worker — the one place production's per-agent models are
  * declared, so nothing here can drift from what production actually runs.
  *
  * Two consumers:
@@ -17,30 +18,30 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const API_STACK_PATH = join(here, "..", "..", "infra", "lib", "api-stack.ts");
+export const DEPLOYMENT_SETTINGS_PATH = join(here, "..", "..", "infra", "lib", "deployment-settings.ts");
 
 export interface ModelPin {
-  /** The env var as the task definition sets it, e.g. STEWARD_MODEL. */
+  /** The env var as the settings name it, e.g. STEWARD_MODEL. */
   envVar: string;
   model: string;
 }
 
 /**
- * Every `SOMETHING_MODEL: "…"` literal in the stack source. Comments that
+ * Every `SOMETHING_MODEL: "…"` literal in the settings source. Comments that
  * mention an env var without a quoted value do not match, so prose about a
- * pin never becomes one. If the pin format in api-stack.ts changes, fix this
- * rather than losing guard coverage of production models.
+ * pin never becomes one. If the pin format in deployment-settings.ts
+ * changes, fix this rather than losing guard coverage of production models.
  */
-export function parseModelPins(stackSource: string): ModelPin[] {
+export function parseModelPins(settingsSource: string): ModelPin[] {
   const pins: ModelPin[] = [];
-  for (const m of stackSource.matchAll(/([A-Z][A-Z_]*_MODEL):\s*"([^"]+)"/g)) {
+  for (const m of settingsSource.matchAll(/([A-Z][A-Z_]*_MODEL):\s*"([^"]+)"/g)) {
     pins.push({ envVar: m[1]!, model: m[2]! });
   }
   return pins;
 }
 
 export function productionPins(): ModelPin[] {
-  return parseModelPins(readFileSync(API_STACK_PATH, "utf8"));
+  return parseModelPins(readFileSync(DEPLOYMENT_SETTINGS_PATH, "utf8"));
 }
 
 /**
@@ -55,7 +56,7 @@ export function applyProductionProfile(
   const pins = productionPins();
   if (pins.length === 0) {
     throw new Error(
-      `No *_MODEL pins found in ${API_STACK_PATH}; cannot apply the production profile.`
+      `No *_MODEL pins found in ${DEPLOYMENT_SETTINGS_PATH}; cannot apply the production profile.`
     );
   }
   for (const pin of pins) env[pin.envVar] = pin.model;

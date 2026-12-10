@@ -49,8 +49,12 @@ Conservative by default, progressively disclosing:
   has checked them: the graph has nothing to judge them against.
 
 - **Recorded by the graph**: on a page the graph has read as a source, the
-  passages it took from it get a thin blue underline, with no analysis run.
-  See [Pages the graph has read](#pages-the-graph-has-read).
+  passages it took from it are underlined with no analysis run, in the color
+  of the graph's status for the claim: green for verified (supported is
+  lighter), red for contradicted (doubtful is lighter), amber dotted for
+  inconclusive, amber dashed for unknown, and faint grey dotted for a claim
+  nothing has assessed yet. Settings let you leave any status unmarked, such
+  as unassessed. See [Pages the graph has read](#pages-the-graph-has-read).
 - **Minerval's note on Common Notes**: a passage Minerval posted a note on
   at [Common Notes](https://commonnotes.net) gets an orange underline.
   See [Notes on Common Notes](#notes-on-common-notes).
@@ -169,6 +173,13 @@ those passages where they sit, with no click, no charge and no API key.
   served. Click for the decomposition and evidence, and a link to the
   source's page on minerval.ai, which lists everything the graph took from
   it.
+- **What the color says.** Where the page states a claim, the underline
+  takes the color of the claim's graph status, so you can tell at a glance
+  which passages the graph has judged and how. A quantity, a question, or a
+  passage that argues against a claim or only raises it gets a plain thin
+  blue underline: there the claim's status says nothing about what the page
+  says. Under **Underline recorded claims the graph finds** in settings,
+  untick any status to leave its passages unmarked.
 - **What it doesn't say.** No analysis ran and nothing judged how the page
   words anything, so these marks carry no verdict and never count toward
   the toolbar badge. **Analyze page** still runs a full check; where it

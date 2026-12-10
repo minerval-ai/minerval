@@ -40,6 +40,9 @@ export const FINDING_REF_KINDS = [
   "lean_check",
   "proof_attempt",
   "formalization",
+  // A list's fidelity or a safety case's verdict, model's or other artifact's
+  // judgment: `assessment.id` on the artifact in get_claim (#1276).
+  "artifact_assessment",
 ] as const;
 export type FindingRefKind = (typeof FINDING_REF_KINDS)[number];
 
@@ -53,6 +56,7 @@ const REF_TABLES: Record<FindingRefKind, string> = {
   lean_check: "lean_checks",
   proof_attempt: "proof_attempts",
   formalization: "claim_formalizations",
+  artifact_assessment: "artifact_assessments",
 };
 
 export interface FindingRef {
@@ -435,8 +439,9 @@ export interface AgentFindingRow {
   /** The topics of the claim the finding is about, by name. */
   tags: Array<{ slug: string; name: string }> | null;
   /**
-   * True when the finding cites an assessment, a question's standing or a
-   * quantity's estimate that is no longer the node's current one: the graph
+   * True when the finding cites an assessment, a question's standing, a
+   * quantity's estimate or an artifact's judgment that is no longer the
+   * node's current one: the graph
    * has moved since the note was written. Computed at read time, never stored.
    */
   stale: boolean;
@@ -463,6 +468,9 @@ const FINDING_SELECT = `
                OR (r->>'kind' = 'quantity_estimate' AND EXISTS (
                     SELECT 1 FROM quantity_estimates qe
                      WHERE qe.id = (r->>'id')::uuid AND qe.is_current = false))
+               OR (r->>'kind' = 'artifact_assessment' AND EXISTS (
+                    SELECT 1 FROM artifact_assessments aa
+                     WHERE aa.id = (r->>'id')::uuid AND aa.is_current = false))
          ) AS stale
     FROM agent_findings f
     JOIN claims c ON c.id = f.claim_id`;

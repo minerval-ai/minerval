@@ -185,6 +185,15 @@ describe("noteFinding", () => {
     expect(JSON.parse(params![3] as string)).toEqual([{ kind: "claim", id: CLAIM_ID }]);
   });
 
+  it("resolves an artifact's judgment in artifact_assessments (#1276)", async () => {
+    const refs = [{ kind: "artifact_assessment", id: ASSESSMENT_ID }];
+    const result = await noteFinding({ ...GOOD, refs });
+    expect(result).toEqual({ outcome: "recorded", findingId: FINDING_ID, droppedRefs: [] });
+    expect(callsMatching("FROM artifact_assessments WHERE id = ANY")).toEqual([[[ASSESSMENT_ID]]]);
+    const [params] = callsMatching("INSERT INTO agent_findings");
+    expect(JSON.parse(params![3] as string)).toEqual(refs);
+  });
+
   it("resolves a question's standing and a quantity's estimate in their own tables", async () => {
     const refs = [
       { kind: "question_assessment", id: ASSESSMENT_ID },

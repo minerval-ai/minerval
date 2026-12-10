@@ -30,6 +30,7 @@ import { estimateLedgerKindCostMicroUsd } from "./cost-estimate-service.js";
 import { heldBelow, oneSourceForAddressSql } from "./layer-service.js";
 import {
   commonNotesFeedUrl,
+  commonNotesClientFromConfig,
   commonNotesUnavailable,
   isCommonNotesAddress,
   readCommonNotesFeed,
@@ -1355,9 +1356,12 @@ export async function readItem(input: {
   const [item] = await rawQuery<{
     id: string; lookout_id: string; url: string | null; title: string | null; author: string | null;
     published_at: Date | null; content: string | null; body: string | null;
+    item_key: string; feed_kind: string;
   }>(
-    `SELECT id, lookout_id, url, title, author, published_at, content, body
-       FROM lookout_feed_items WHERE id = $1`,
+    `SELECT i.id, i.lookout_id, i.url, i.title, i.author, i.published_at, i.content, i.body,
+            i.item_key, f.kind AS feed_kind
+       FROM lookout_feed_items i JOIN lookout_feeds f ON f.id = i.feed_id
+      WHERE i.id = $1`,
     [input.itemId]
   );
   if (!item || item.lookout_id !== input.lookoutId) return { ok: false, problem: "No such item in your inbox" };
@@ -1375,7 +1379,15 @@ export async function readItem(input: {
     from = "page";
     if (!html && item.url) {
       try {
-        html = (await fetchText(item.url, "a feed item's link, as the feed gave it")).slice(0, FEED_BOUNDS.bodyChars);
+        // A Common Notes post is read from Common Notes, whose copy is the
+        // text a note's passage must come from; its page carries more.
+        html =
+          item.feed_kind === "common_notes"
+            ? await commonNotesClientFromConfig()
+                .post(item.item_key)
+                .then((p) => (typeof p.text === "string" && p.text.trim() ? p.text.slice(0, FEED_BOUNDS.bodyChars) : null))
+            : (await fetchText(item.url, "a feed item's link, as the feed gave it")).slice(0, FEED_BOUNDS.bodyChars);
+        if (!html) throw new Error("Common Notes holds no text for this post");
         await rawQuery(`UPDATE lookout_feed_items SET body = $2, fetched_at = now() WHERE id = $1`, [
           item.id, html,
         ]);

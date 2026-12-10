@@ -1695,7 +1695,7 @@ budget as its bound and the long backstop
 (`RESEARCHER_REQUEST_MAX_WALL_MINUTES`, 240), which only ends a run that
 has stopped making progress, and the run is told so with that reason.
 `RESEARCHER_ENABLED` turns the researcher on (on by default; production
-also sets it in `infra/lib/api-stack.ts`). While it is off, research and
+also sets it in `infra/lib/deployment-settings.ts`). While it is off, research and
 work on requests are not sold: a commission is refused with the reason,
 no request row opens, and rows commissioned before it went off are closed
 and their money returned (docs/allocation.md, "Requests on the ledger").

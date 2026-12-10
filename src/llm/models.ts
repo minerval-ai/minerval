@@ -94,7 +94,7 @@ export const MODELS = {
  * and nowhere else.
  *
  * It is pinned identically on the ECS task definitions (MATCHER_MODEL and
- * TAGGER_MODEL in infra/lib/api-stack.ts, MATCHER_MODEL in solver-stack.ts);
+ * TAGGER_MODEL in infra/lib/deployment-settings.ts, MATCHER_MODEL in solver-stack.ts);
  * the model guard asserts default and pin agree, so a corpus or dev run scores
  * the model production runs.
  *

@@ -7,6 +7,7 @@ import { describe, it, expect } from "vitest";
 import { commonNotesClient, CommonNotesError } from "../../../src/services/common-notes-client.js";
 import {
   commonNotesUnavailable,
+  findPassage,
   foldText,
   graphSourceExplanation,
   isCommonNotesAddress,
@@ -70,6 +71,15 @@ describe("where Common Notes is used", () => {
 describe("what a note quotes", () => {
   it("folds case and space as Common Notes does when it finds a passage", () => {
     expect(foldText("  Coffee   causes\nCancer ")).toBe(foldText("coffee causes cancer"));
+  });
+
+  it("finds a passage in the post's text and returns it as the post has it", () => {
+    const text = "He said it\u2019s   true.\nCoffee  Causes cancer in \u201cmost\u201d adults \u2014 he claimed.";
+    expect(findPassage(text, "coffee causes cancer in \"most\" adults - he claimed")).toBe(
+      "Coffee  Causes cancer in \u201cmost\u201d adults \u2014 he claimed"
+    );
+    expect(findPassage(text, "it's true. Coffee")).toBe("it\u2019s   true.\nCoffee");
+    expect(findPassage(text, "tea causes cancer")).toBeNull();
   });
 
   it("says the graph's finding as the graph's in the first source", () => {

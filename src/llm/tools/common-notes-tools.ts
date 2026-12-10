@@ -16,6 +16,7 @@ import {
   staleness,
   type CommonNoteRow,
   type NoteJudgment,
+  type PostPassage,
 } from "../../services/common-notes-service.js";
 import type { NoteSource } from "../../services/common-notes-client.js";
 
@@ -49,22 +50,50 @@ function noteOut(n: CommonNoteRow, now: NoteJudgment | null | undefined) {
   };
 }
 
+/**
+ * The passages grouped under their post, each with only what choosing a note
+ * needs: the post once, then per passage its words, stance, claim and the
+ * graph's judgment. The claim's page is minerval.ai/claims/<claim_id>.
+ */
+export function groupByPost(rows: PostPassage[]) {
+  const posts = new Map<string, { post_id: string; url: string; title: string | null; passages: unknown[] }>();
+  for (const r of rows) {
+    let p = posts.get(r.post_id);
+    if (!p) {
+      p = { post_id: r.post_id, url: r.post_url, title: r.post_title, passages: [] };
+      posts.set(r.post_id, p);
+    }
+    p.passages.push({
+      instance_id: r.instance_id,
+      passage: r.verbatim,
+      stance: r.stance,
+      claim_id: r.claim_id,
+      claim: r.claim_text,
+      status: r.judgment.status,
+      ...(r.judgment.credence !== null ? { credence: r.judgment.credence } : {}),
+      ...(r.judgment.estimate ? { estimate: r.judgment.estimate } : {}),
+      ...(r.proposed ? { proposed: r.proposed } : {}),
+    });
+  }
+  return [...posts.values()];
+}
+
 export function createCommonNotesTools(opts: { correspondentId: string }) {
   const definitions: Tool[] = [
     {
       name: "common_notes_passages",
       description:
-        "The passages the graph recorded in posts it read from Common Notes, newest posts first: for each, the post, " +
-        "the passage as recorded, its stance toward a claim or quantity (affirms, denies, states...), the graph's " +
-        "judgment of that node with its page_url, and any " +
-        "note already proposed on it. `days` (1-14, default 3) is how far back posts were first listed; `post_id` " +
-        "narrows to one post.",
+        "The passages the graph recorded in posts it read from Common Notes, grouped by post: for each passage, its " +
+        "words as recorded, its stance toward a claim or quantity (affirms, denies, states...), the claim, the " +
+        "graph's judgment (status, credence or estimate), and any note already proposed on it. The claim's page is " +
+        "https://minerval.ai/claims/<claim_id>. `days` (default 3) is how far back posts were first listed; " +
+        "`post_id` narrows to one post; `limit` caps the passages returned.",
       input_schema: {
         type: "object",
         properties: {
           days: { type: "number" },
           post_id: { type: "string", description: "A Common Notes post id." },
-          limit: { type: "number", description: "1-300, default 100." },
+          limit: { type: "number", description: "At most this many passages; all by default." },
         },
       },
     },
@@ -124,7 +153,7 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
         postId: typeof input.post_id === "string" ? input.post_id : undefined,
         limit: input.limit === undefined ? undefined : Number(input.limit),
       });
-      return JSON.stringify({ passages: rows });
+      return JSON.stringify({ posts: groupByPost(rows) });
     }
     if (name === "propose_common_note") {
       const sources = Array.isArray(input.sources) ? (input.sources as NoteSource[]) : [];

@@ -69,6 +69,7 @@ vi.mock("../../../../src/services/question-service.js", () => ({
 import {
   executeGraphReadTool,
   getGraphReadToolDefinitions,
+  withoutServedJudgmentRepeated,
 } from "../../../../src/llm/tools/graph-read-tools.js";
 import { hybridSearch } from "../../../../src/services/search-service.js";
 import { rawQuery } from "../../../../src/db/client.js";
@@ -729,5 +730,31 @@ describe("graph-read-tools", () => {
         expect(out.dependents_total).toBe(40);
       });
     });
+  });
+});
+
+describe("withoutServedJudgmentRepeated (#1342)", () => {
+  const served = {
+    id: "v-1", label: "members", in_force: true, status: "verified", reasoning_trace: "long",
+    coverage: { examined: true }, made_beside: [{ label: "public", replaced: false }], versions_since: [], made_against_earlier: false,
+  };
+  const beside = { id: "v-2", label: "public", in_force: false, status: "doubtful", reasoning_trace: "other", made_beside: [], versions_since: [], made_against_earlier: false };
+
+  it("keeps the served version's place and what is said of it, without its judgment", () => {
+    const out = withoutServedJudgmentRepeated({ claim: { id: "c" }, versions: [served, beside] });
+    expect(out.versions[0]).toEqual({
+      id: "v-1", label: "members", in_force: true,
+      made_beside: [{ label: "public", replaced: false }], versions_since: [], made_against_earlier: false,
+      judgment: "the node's judgment served in this read; not repeated here",
+    });
+    // A version beside it keeps its whole judgment.
+    expect(out.versions[1]).toBe(beside);
+  });
+
+  it("leaves a read without versions, or whose first is not in force, as it is", () => {
+    const plain = { claim: { id: "c" } };
+    expect(withoutServedJudgmentRepeated(plain)).toBe(plain);
+    const odd = { versions: [beside] };
+    expect(withoutServedJudgmentRepeated(odd)).toBe(odd);
   });
 });

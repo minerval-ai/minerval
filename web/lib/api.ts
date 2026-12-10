@@ -399,37 +399,41 @@ export async function fetchTags(limit = 100, q?: string): Promise<TagSummary[]> 
 
 // The whole-graph map (/graph, docs/graph-view.md). An API that predates
 // the routes reads as an empty graph, so the page still renders.
-export async function fetchGraphLayout(): Promise<GraphLayout | null> {
+/** `?at=` for a read of the map at one label; empty for everything the reader reads. */
+const atQuery = (at?: string | null, sep = "?") => (at ? `${sep}at=${encodeURIComponent(at)}` : "");
+
+/** The whole map's places; null where the API has no map, or no node the reader reads is at `at`. */
+export async function fetchGraphLayout(at?: string | null): Promise<GraphLayout | null> {
   try {
-    return await apiGet<GraphLayout>(`/graph/layout`);
+    return await apiGet<GraphLayout>(`/graph/layout${atQuery(at)}`);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;
   }
 }
 
-export async function fetchGraphEdges(): Promise<GraphEdges | null> {
+export async function fetchGraphEdges(at?: string | null): Promise<GraphEdges | null> {
   try {
-    return await apiGet<GraphEdges>(`/graph/edges`);
+    return await apiGet<GraphEdges>(`/graph/edges${atQuery(at)}`);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;
   }
 }
 
-export async function fetchGraphTags(): Promise<GraphTags | null> {
+export async function fetchGraphTags(at?: string | null): Promise<GraphTags | null> {
   try {
-    return await apiGet<GraphTags>(`/graph/tags`);
+    return await apiGet<GraphTags>(`/graph/tags${atQuery(at)}`);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;
   }
 }
 
-/** One tag laid out; null where there is no such tag. */
-export async function fetchGraphTag(slug: string, limit: number): Promise<GraphTagView | null> {
+/** One tag laid out; null where there is no such tag, or no node the reader reads is at `at`. */
+export async function fetchGraphTag(slug: string, limit: number, at?: string | null): Promise<GraphTagView | null> {
   try {
-    return await apiGet<GraphTagView>(`/graph/tags/${pathSegment(slug)}?limit=${limit}`);
+    return await apiGet<GraphTagView>(`/graph/tags/${pathSegment(slug)}?limit=${limit}${atQuery(at, "&")}`);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;

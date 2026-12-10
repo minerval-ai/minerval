@@ -38,6 +38,7 @@ import { gunzipSync } from "node:zlib";
 import { rawQuery, closeDb } from "../db/client.js";
 import { loadConfig } from "../config.js";
 import { startStoredSettings } from "../services/settings-service.js";
+import { withSystemClearance } from "../db/clearance.js";
 import { relayMessages, relayOpenAiDialect } from "../llm/client.js";
 import { SETTINGS } from "../settings-registry.js";
 import { getUsageContext, runAtLabel, runWithUsageContext, withAgent, withPassBudget } from "../llm/usage-context.js";
@@ -258,10 +259,19 @@ export async function startNextEvalAction(
 ): Promise<{ disabled: true } | { disabled?: false; done: Promise<EvalProcessResult> } | null> {
   const logger = opts.logger ?? consoleLogger;
   if (!loadConfig().evalSessionsEnabled) return { disabled: true };
-  const action = await nextRunnableAction(["eval_session"]);
+  // The row is found and claimed under system clearance: a session
+  // commissioned at a label other than public is not visible outside it.
+  // The session then runs at its row's label, as every ledger lane's work
+  // does (local-runner.ts).
+  const action = await withSystemClearance(
+    "The eval worker finds commissioned sessions at every label and claims one; the session then runs at the label of its own row.",
+    async () => {
+      const next = await nextRunnableAction(["eval_session"]);
+      if (!next) return null;
+      return (await claimAction(next.id, next.sensitivity_label)) ? next : null;
+    }
+  );
   if (!action) return null;
-  const claimed = await claimAction(action.id, action.sensitivity_label);
-  if (!claimed) return null;
   const done = runAtLabel(action.sensitivity_label, `ledger action ${action.id}`, () =>
     serveAction(action, gateway, opts.launcher ?? evalLauncher(), logger, opts.watchMs ?? WATCH_MS)
   );

@@ -549,8 +549,8 @@ still fix it. A machine setting always applies at a restart.
 | `budgets.contribution_review_estimate_usd` | `CONTRIBUTION_REVIEW_ESTIMATE_USD` | administrators | live | `0.25` | What a contribution's review is expected to cost, until there are reviews to average. |
 | `budgets.contribution_review_usd` | `CONTRIBUTION_REVIEW_BUDGET_USD` | administrators | live | `1` | What one contribution review may spend, in US dollars. |
 | `budgets.arbitration_usd` | `ARBITRATION_BUDGET_USD` | administrators | live | `3` | What one arbitration may spend, in US dollars. |
-| `budgets.cap_lookout_run_owls` | `CAP_LOOKOUT_RUN_OWLS` | administrators | live | `0.05` | The most one lookout run costs. |
-| `budgets.cap_correspondent_run_owls` | `CAP_CORRESPONDENT_RUN_OWLS` | administrators | live | `0.25` | The most one Correspondent run costs. |
+| `budgets.cap_lookout_run_owls` | `CAP_LOOKOUT_RUN_OWLS` | administrators | live | `1` | The most one lookout run costs. |
+| `budgets.cap_correspondent_run_owls` | `CAP_CORRESPONDENT_RUN_OWLS` | administrators | live | `5` | The most one Correspondent run costs. |
 | `budgets.cap_consistency_sweep_owls` | `CAP_CONSISTENCY_SWEEP_OWLS` | administrators | live | `2` | The most one standard consistency sweep costs. |
 | `budgets.cap_consistency_sweep_strong_owls` | `CAP_CONSISTENCY_SWEEP_STRONG_OWLS` | administrators | live | `10` | The most one strong consistency sweep costs. |
 | `budgets.background_daily_owls` | `BACKGROUND_DAILY_BUDGET_OWLS` | administrators | live | `50` | The background lane's spend a day. 0 is uncapped. |

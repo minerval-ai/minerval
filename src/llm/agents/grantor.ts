@@ -276,9 +276,9 @@ async function runGrantorImpl(input: {
         if (finding !== null) return finding;
         const connection = await connectionTools.execute(name, toolInput);
         if (connection !== null) return connection;
-        // Each node a read returns carries the open actions on it.
+        // Each node a read returns carries the open actions on it (executeGraphReadTool).
         const graphRead = await executeGraphReadTool(name, toolInput);
-        if (graphRead !== null) return annotateOpenActions(name, graphRead, grant.id);
+        if (graphRead !== null) return graphRead;
         const sqlOut = await executeSqlTool(name, toolInput);
         if (sqlOut !== null) return sqlOut;
         const mandateTool = await mandateTools.execute(name, toolInput);

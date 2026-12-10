@@ -11,7 +11,7 @@
  *   - the model registry defaults (src/llm/models.ts — every per-agent
  *     *_MODEL default in src/config.ts resolves to one of these, Anthropic in
  *     MODELS and non-Anthropic in OPENROUTER_MODELS), and
- *   - the production pins in infra/lib/api-stack.ts (read from the source, so
+ *   - the production pins in infra/lib/deployment-settings.ts (read from the source, so
  *     a new pin is guarded the moment it lands in the task definition).
  *
  * It also asserts the Matcher's config DEFAULT equals its production pin. That
@@ -56,8 +56,8 @@ function reachableModels(): Array<{ source: string; model: string }> {
 }
 
 describe("model guard: every reachable model resolves, prices, and behaves", () => {
-  it("finds the production model pins in the ECS task definition", () => {
-    // If the pin format in api-stack.ts changes, fix parseModelPins() rather
+  it("finds the production model pins in the deployment's settings", () => {
+    // If the pin format in deployment-settings.ts changes, fix parseModelPins() rather
     // than losing guard coverage of production models.
     const pins = productionPins();
     expect(pins.length).toBeGreaterThan(0);

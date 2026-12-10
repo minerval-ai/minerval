@@ -349,6 +349,75 @@ To let agents explore data too large to upload, set `REGISTERED_DIR` to a
 directory on the machine. It is mounted read-only into the API and the
 sandbox, and an administrator registers directories under it as file sets.
 
+## Eval sessions
+
+An eval session is a Claude Code session, in a container of its own, that
+designs and runs evals of Minerval to a brief and a budget
+([eval-sessions.md](eval-sessions.md)). The sessions need a worker that
+`compose.yml` does not run, and somewhere for their containers to run.
+Two files in `deploy/` add the worker; name one of them in `.env`:
+
+- **`eval-sessions.yml`: sessions on this machine.** The worker is given
+  this machine's Docker socket and starts each session on an internal
+  network, `minerval_eval`, whose one other member is the worker. That is
+  the simpler choice, and it costs two things. The socket is the same as
+  root on the machine that holds the database. And each session may use up
+  to 8 GB of memory and 2 CPUs (`EVAL_SESSION_DOCKER_MEMORY`,
+  `EVAL_SESSION_DOCKER_CPUS`), on top of what the deployment uses; sessions
+  commissioned together run together.
+- **`eval-sessions-remote.yml`: sessions on a machine of their own.** The
+  worker stays here, beside the database, and reaches the other machine's
+  Docker over TLS. Sessions run there on an internal network, and a relay
+  container on it forwards to the worker's gateway and nowhere else. The
+  other machine holds no key and has no route to the database.
+
+On this machine:
+
+1. In `.env`, set `COMPOSE_FILE=compose.yml:eval-sessions.yml` and
+   `DOCKER_GID` (the id of the group that owns the socket:
+   `getent group docker | cut -d: -f3`).
+2. Build the session image: `docker build -t minerval-eval-session:latest ../eval-session`.
+
+On a machine of their own:
+
+1. Make a machine with Docker Engine, on the same private network as this
+   one, with room for the sessions you expect at once. Let it reach this
+   machine on port 8790 only, and let only this machine reach it on 2376.
+2. On it, as root, run `deploy/eval-sessions/session-machine.sh --listen
+   <its private address> --gateway <this machine's private address>`. It
+   sets up Docker's API over TLS, the sessions' network and the relay,
+   builds the session image, and writes the certificates the worker
+   presents.
+3. Copy the three certificates to `deploy/eval-docker/` here, make the
+   directory readable by the worker's user (`chown -R 100:101
+   eval-docker`), and delete them on the session machine.
+4. In `.env`, set `COMPOSE_FILE=compose.yml:eval-sessions-remote.yml`,
+   `EVAL_DOCKER_HOST` (the session machine's private address) and
+   `EVAL_GATEWAY_BIND` (this machine's).
+
+Then, either way:
+
+1. Give the deployment a repository for sessions to check out and push
+   their branches to. A session's commits can quote the deployment's
+   private material, so make it a private copy of Minerval's repository,
+   and give its name as `eval_sessions.repo` in the app. Give a GitHub
+   credential that can push to it: a fine-grained token limited to that
+   repository, with Contents read and write, as
+   `outside_services.github_issues.token` on the settings page.
+2. Turn `eval_sessions.enabled` on in the app, and start the API again so
+   it offers the commission tools (`docker compose up -d api`).
+3. Build and start the worker: `docker compose build worker-eval` and
+   `docker compose up -d worker-eval`. It exits at once while sessions are
+   off, and stays stopped until it is started again.
+
+The worker checks the sessions' network before it starts each session, and
+each session checks its own before it is told its brief: a session that
+could reach more than the gateway is stopped, and it closes `failed` with
+the reason ([eval-sessions.md](eval-sessions.md), "Its network"). After an
+update, build the session image again, here or by running
+`session-machine.sh` again on the session machine (it keeps the
+certificates).
+
 ## What this package does not do yet
 
 - **Its settings are not in a config file.** The API reads one where it is
