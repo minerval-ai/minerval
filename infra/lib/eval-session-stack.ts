@@ -47,6 +47,12 @@ export interface EvalSessionStackProps extends cdk.StackProps {
   apiKeysSecret: secretsmanager.ISecret;
   githubTokenSecret: secretsmanager.ISecret;
   githubAppPrivateKeySecret: secretsmanager.ISecret;
+  // The deployment's outside services the gateway relays to a session's
+  // copy of Minerval with the worker's own credentials, so the copy has the
+  // tools the deployment's agents have: Elicit, and the Lean checker where
+  // the API is given one (its address and token, as the API is).
+  elicitApiKeySecret: secretsmanager.ISecret;
+  leanChecker?: { url: string; tokenSecret: secretsmanager.ISecret };
   /** "true" to run sessions; anything else keeps the worker idle. */
   enabled?: string;
   /** "allowlist" (the default): sessions reach only the gateway; "open": HTTPS anywhere. */
@@ -132,6 +138,8 @@ export class EvalSessionStack extends cdk.Stack {
     props.apiKeysSecret.grantRead(workerTask.taskRole);
     props.githubTokenSecret.grantRead(workerTask.taskRole);
     props.githubAppPrivateKeySecret.grantRead(workerTask.taskRole);
+    props.elicitApiKeySecret.grantRead(workerTask.taskRole);
+    props.leanChecker?.tokenSecret.grantRead(workerTask.taskRole);
     // Start, watch and stop session tasks, and hand them their roles.
     workerTask.taskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
@@ -183,18 +191,23 @@ export class EvalSessionStack extends cdk.Stack {
         // reaches the registries through the internet gateway.
         EVAL_SESSION_ECS_PUBLIC_IP: egress === "allowlist" ? "false" : "true",
         EVAL_SESSION_EGRESS: egress,
+        // The checker's private address. The worker reaches it as the API
+        // does: its service is in the API's group, which is the one the
+        // checker's group admits (lean-checker-stack.ts).
+        ...(props.leanChecker ? { LEAN_CHECKER_URL: props.leanChecker.url } : {}),
       },
       // The API's secrets the worker needs: the database, the provider keys
       // the gateway relays with (whether it holds the OpenAI and OpenRouter
       // keys is also what the session is told it may call), the service
-      // keys, and the GitHub credentials it pushes a session's branch with.
+      // keys, the GitHub credentials it pushes a session's branch with, and
+      // the outside services' credentials (Elicit, the Lean checker): the
+      // gateway relays those services to a session's copy of Minerval, so
+      // the copy has the same tools the deployment's agents do.
       // The API's others are left out, since nothing the worker runs reads
       // them and a session's calls never reach them: the read-only SQL
-      // logins, the operator key (moves money), Stripe's keys, Elicit's
-      // key (a Steward's tool, not a model the gateway relays), Common
-      // Notes' notewriter key, the Lean checker's token and the mirror
-      // feed's signing key. infra/test/deployment-settings.test.ts lists
-      // them.
+      // logins, the operator key (moves money), Stripe's keys, Common
+      // Notes' notewriter key and the mirror feed's signing key.
+      // infra/test/deployment-settings.test.ts lists them.
       secrets: {
         DB_USERNAME: ecs.Secret.fromSecretsManager(props.dbSecret, "username"),
         DB_PASSWORD: ecs.Secret.fromSecretsManager(props.dbSecret, "password"),
@@ -204,6 +217,8 @@ export class EvalSessionStack extends cdk.Stack {
         API_KEYS: ecs.Secret.fromSecretsManager(props.apiKeysSecret),
         GITHUB_TOKEN: ecs.Secret.fromSecretsManager(props.githubTokenSecret),
         GITHUB_APP_PRIVATE_KEY: ecs.Secret.fromSecretsManager(props.githubAppPrivateKeySecret),
+        ELICIT_API_KEY: ecs.Secret.fromSecretsManager(props.elicitApiKeySecret),
+        ...(props.leanChecker ? { LEAN_CHECKER_TOKEN: ecs.Secret.fromSecretsManager(props.leanChecker.tokenSecret) } : {}),
       },
     });
 

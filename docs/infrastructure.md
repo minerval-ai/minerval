@@ -361,8 +361,11 @@ name `eval-gateway.minerval-eval.internal:8790`, and the task definition
 each session is started from with `RunTask` (2 vCPU, 8 GB, 60 GB of
 ephemeral storage). The session's security group reaches the gateway's port
 and HTTPS out, and nothing else; its task role holds no permission and it is
-given no secret. The worker holds the model providers' keys, the database and the
-GitHub credential it pushes a session's branch with, and is given the
+given no secret. The worker holds the model providers' keys, the database, the
+GitHub credential it pushes a session's branch with, and the Elicit key and
+the Lean checker's address and token, since its gateway relays those
+services to a session's copy of Minerval; it reaches the checker as the API
+does, being in the API's security group. It is given the
 deployment's settings as the API is (`infra/lib/deployment-settings.ts`,
 held together by `infra/test/deployment-settings.test.ts`). It is off unless the
 deploy passes `-c evalSessionsEnabled=true`, and a session's spend, hours

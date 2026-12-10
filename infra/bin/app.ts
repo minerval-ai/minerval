@@ -115,6 +115,8 @@ if (app.node.tryGetContext("evalSessions") === "true") {
     apiKeysSecret: secrets.apiKeysSecret,
     githubTokenSecret: secrets.githubTokenSecret,
     githubAppPrivateKeySecret: secrets.githubAppPrivateKeySecret,
+    elicitApiKeySecret: secrets.elicitApiKeySecret,
+    leanChecker: { url: leanChecker.serviceUrl, tokenSecret: leanChecker.tokenSecret },
     enabled: app.node.tryGetContext("evalSessionsEnabled"),
     egress: app.node.tryGetContext("evalSessionEgress"),
     endpoints: { securityGroup: leanChecker.endpointSg, s3PrefixListId: leanChecker.s3PrefixListId },

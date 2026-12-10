@@ -31,7 +31,6 @@ const API_ONLY_ENVIRONMENT: Record<string, string> = {
   SQL_DB_PORT: "the read replica the API's read-only SQL runs on",
   SQS_URL_EXTRACTION_QUEUE: "the ingestion queue the API drains; the worker drains none",
   SQS_CLAIM_PIPELINE_QUEUE: "the ingestion queue the API drains; the worker drains none",
-  LEAN_CHECKER_URL: "the Lean checker's private address, reached by the API's security group only",
   LEAN_CHECKER_COLD_CLUSTER_ARN: "reserved for the API's own cold-lane launches",
   LEAN_CHECKER_COLD_TASK_DEFINITION_ARN: "reserved for the API's own cold-lane launches",
   LEAN_CHECKER_COLD_SUBNET_IDS: "reserved for the API's own cold-lane launches",
@@ -44,7 +43,10 @@ const API_ONLY_ENVIRONMENT: Record<string, string> = {
 /**
  * The API's secrets the worker is not given (eval-session-stack.ts says
  * why): nothing the worker runs reads them, and a session's calls never
- * reach them.
+ * reach them. The outside services' credentials (Elicit, Pangram where the
+ * API has it, the Lean checker) are not among them: the gateway relays
+ * those services to a session's copy of Minerval, so the copy has the same
+ * tools the deployment's agents do.
  */
 const API_ONLY_SECRETS: Record<string, string> = {
   SQL_AGENT_DB_USERNAME: "the read-only SQL login, on the replica",
@@ -54,9 +56,7 @@ const API_ONLY_SECRETS: Record<string, string> = {
   MINERVAL_OPERATOR_KEY: "the operator key, which moves money",
   STRIPE_SECRET_KEY: "payments",
   STRIPE_WEBHOOK_SECRET: "payments",
-  ELICIT_API_KEY: "a Steward's search tool, not a model provider the gateway relays",
   COMMON_NOTES_NOTEWRITER_KEY: "writing notes to Common Notes",
-  LEAN_CHECKER_TOKEN: "the Lean checker, which the worker does not reach",
   MIRROR_SIGNING_KEY: "the mirror feed's signing key",
 };
 
@@ -134,15 +134,18 @@ function synth(): { api: Container; worker: Container } {
     apiKeysSecret: secrets.apiKeysSecret,
     githubTokenSecret: secrets.githubTokenSecret,
     githubAppPrivateKeySecret: secrets.githubAppPrivateKeySecret,
+    elicitApiKeySecret: secrets.elicitApiKeySecret,
+    leanChecker: { url: leanChecker.serviceUrl, tokenSecret: leanChecker.tokenSecret },
     endpoints: { securityGroup: leanChecker.endpointSg, s3PrefixListId: leanChecker.s3PrefixListId },
   });
   return {
     api: container(Template.fromStack(api), (c) => c.Name === "api"),
     worker: container(Template.fromStack(evalSessions), (c) => (c.Command ?? []).includes("worker:eval")),
+    workerReachesChecker: evalSessions.workerService.connections.securityGroups.includes(network.apiSg),
   };
 }
 
-const { api, worker } = synth();
+const { api, worker, workerReachesChecker } = synth();
 const environment = (c: Container) => new Map((c.Environment ?? []).map((e) => [e.Name, JSON.stringify(e.Value)]));
 const secretNames = (c: Container) => new Set((c.Secrets ?? []).map((s) => s.Name));
 
@@ -176,6 +179,12 @@ test("every exception names something the API has, and the worker is not given i
     assert.ok(apiSecrets.has(name), `${name} is listed as the API's alone, and the API no longer holds it: drop it from the list`);
     assert.ok(!workerSecrets.has(name), `${name} is listed as the API's alone, and the worker holds it: drop it from the list`);
   }
+});
+
+test("the eval worker reaches the Lean checker as the API does, through the group the checker admits", () => {
+  // The gateway relays the checker to a session's copy of Minerval; the
+  // checker's group admits the API's group (lean-checker-stack.ts).
+  assert.ok(workerReachesChecker, "the worker's service is in the API's security group");
 });
 
 test("the deployment's settings are none of the exceptions, and the API has every one", () => {
