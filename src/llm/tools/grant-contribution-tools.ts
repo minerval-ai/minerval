@@ -57,7 +57,8 @@ export function getGrantContributionToolDefinition(): Tool {
             "propose_claim, propose_question, propose_quantity, propose_artifact and propose_edit only: the wording " +
             "you propose, neutral, presupposing no more than it must. A quantity's wording says " +
             "what is measured, in which population and under which conditions, and in what unit. An " +
-            "artifact's is its specification: what it is for and what it covers.",
+            "artifact's is its specification, what it is for and what it covers, for a list, a timeline or a safety case; a model's " +
+            "or an artifact of another kind's is its title, saying what tells it from others and no more (§II.6).",
         },
         artifact_subtype: {
           type: "string",
@@ -69,12 +70,11 @@ export function getGrantContributionToolDefinition(): Tool {
           type: "object",
           additionalProperties: true,
           description:
-            "propose_artifact only, optional: parts of the artifact's suggested structure, where you have them; its " +
+            "propose_artifact only, optional, for a list, a timeline or a safety case: parts of the artifact's suggested structure, where you have them; its " +
             "Steward writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering, " +
             "entry_description and entry_fields optional. A timeline: purpose, span and inclusion together, with " +
             "exclusion and entry_description optional. A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, " +
-            "standard and standard_of together. A model: phenomenon and orientation (descriptive or prescriptive) together, " +
-            "with held_by and not_covered optional. Other: not_covered.",
+            "standard and standard_of together. A model or other is proposed by its title alone, with no parts.",
         },
         merge_target_claim_id: {
           type: "string",

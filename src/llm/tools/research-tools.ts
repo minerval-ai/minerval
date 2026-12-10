@@ -417,9 +417,10 @@ export function createResearchTools(options: ResearchToolsOptions): ResearchTool
         ? { quote_usd: usdText(placed.quote.quoteMicroUsd), below_quote: placed.quote.underQuote, quote: placed.quote.note }
         : {}),
       note:
-        placed.status === "commissioned"
+        (placed.status === "commissioned"
           ? "Commissioned whole: the Researcher takes it up on the next pass with this budget, and its outcome is recorded on the request for its keeper. What it does not spend comes back."
-          : "Its next piece of work is already commissioned or running; nothing was charged.",
+          : "Its next piece of work is already commissioned or running; nothing was charged.") +
+        (placed.waitingNote ? ` ${placed.waitingNote}` : ""),
       ...(committed !== null ? { committed_usd: usdText(committed) } : {}),
     });
   };

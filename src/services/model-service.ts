@@ -1,8 +1,9 @@
 /**
- * Models (constitution §II.6, #488). A claims row of kind 'artifact' with its
- * specification in artifact_specs (subtype 'model': the phenomenon and the
- * orientation, which come together, who uses it, what it does not cover);
- * its description in artifact_documents, written by its Steward
+ * Models (constitution §II.6, #488). A claims row of kind 'artifact', whose
+ * title identifies the model, with a row in artifact_specs that says it is a
+ * model (subtype 'model'; the parts some models were proposed with before
+ * a model came to be identified by its title alone stay there as history,
+ * and nothing writes or shows them); its description in artifact_documents, written by its Steward
  * (artifact-document-service.ts), with a 'draws_on' edge to each node it
  * presents; its relations to other models in model_relations; and its
  * judgment in artifact_assessments. Nothing here is computed over the graph:
@@ -17,15 +18,12 @@ import {
   MODEL_HEADLINES,
   MODEL_RELATIONS,
   modelRegimesSchema,
-  modelSpecSchema,
   type ArtifactFidelity,
   type ModelAdequacy,
   type ModelCoherence,
   type ModelHeadline,
-  type ModelOrientation,
   type ModelRegime,
   type ModelRelation,
-  type ModelSpecInput,
 } from "../schemas/kinds.js";
 import { oneSpecForArtifactSql } from "./artifact-service.js";
 import {
@@ -38,99 +36,35 @@ import {
   type DocumentView,
   type PresentedNodeView,
 } from "./artifact-document-service.js";
-import { refuseWhereHeldBelow } from "./layer-service.js";
 import { publicGraphJudges, publicJudgmentMessage } from "./mirrored-node-service.js";
 import { KindError, requireKind } from "./node-kind.js";
 
-/** Parse a model's specification parts, with the refusal written for whoever sent it. */
-export function parseModelSpec(raw: unknown): ModelSpecInput {
-  const parsed = modelSpecSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new KindError(
-      "A model's specification names the phenomenon it accounts for and whether it describes or prescribes (descriptive or prescriptive): " +
-        parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ")
-    );
-  }
-  return parsed.data;
-}
-
-/** A model's parts, as lines for its identity text (artifactIdentityText). */
-export function modelSpecLines(spec: Partial<ModelSpecInput> | null | undefined): string[] {
-  if (!spec) return [];
-  return [
-    spec.phenomenon ? `Accounts for: ${spec.phenomenon}` : "",
-    spec.orientation ? `Orientation: ${spec.orientation}` : "",
-    spec.held_by ? `Used by: ${spec.held_by}` : "",
-    spec.not_covered ? `Does not cover: ${spec.not_covered}` : "",
-  ].filter(Boolean);
-}
-
-/** Write a model's specification: its words, and its parts where they are written. */
-export async function writeModelSpec(
-  tx: TxQuery,
-  claimId: string,
-  statement: string,
-  spec: ModelSpecInput | null,
-  createdBy: string
-): Promise<void> {
+/**
+ * Record that a newly minted node is a model: the row that gives it its
+ * subtype, with its title as its words. A model has no specification beside
+ * its title (§II.6).
+ */
+export async function writeModelSpec(tx: TxQuery, claimId: string, title: string, createdBy: string): Promise<void> {
   writtenAtOwnLabel(
     await tx.query<{ claim_id: string }>(
-      `INSERT INTO artifact_specs (claim_id, subtype, statement, phenomenon, orientation, held_by, not_covered, created_by, sensitivity_label)
-       VALUES ($1, 'model', $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (claim_id, sensitivity_label, origin) DO UPDATE
-         SET statement = EXCLUDED.statement, phenomenon = EXCLUDED.phenomenon, orientation = EXCLUDED.orientation,
-             held_by = EXCLUDED.held_by, not_covered = EXCLUDED.not_covered, updated_at = now()
+      `INSERT INTO artifact_specs (claim_id, subtype, statement, created_by, sensitivity_label)
+       VALUES ($1, 'model', $2, $3, $4)
+       ON CONFLICT (claim_id, sensitivity_label, origin) DO UPDATE SET statement = EXCLUDED.statement, updated_at = now()
        ${sameLabelOnly("artifact_specs")}
        RETURNING claim_id`,
-      [claimId, statement, spec?.phenomenon ?? null, spec?.orientation ?? null, spec?.held_by ?? null, spec?.not_covered ?? null, createdBy, currentLabel()]
+      [claimId, title, createdBy, currentLabel()]
     ),
-    "this model's specification"
+    "this model's record"
   );
 }
 
-interface ModelSpecRow {
-  statement: string;
-  phenomenon: string | null;
-  orientation: ModelOrientation | null;
-  held_by: string | null;
-  not_covered: string | null;
-}
-
-async function requireModel(tx: TxQuery, modelId: string): Promise<ModelSpecRow> {
+async function requireModel(tx: TxQuery, modelId: string): Promise<void> {
   await requireKind(tx, modelId, "artifact");
-  const [spec] = await tx.query<ModelSpecRow & { subtype: string }>(
-    `SELECT subtype, statement, phenomenon, orientation, held_by, not_covered
-       FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
+  const [spec] = await tx.query<{ subtype: string }>(
+    `SELECT subtype FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
     [modelId]
   );
   if (!spec || spec.subtype !== "model") throw new KindError(`Node ${modelId} is not a model.`);
-  const { subtype: _s, ...row } = spec;
-  return row;
-}
-
-/**
- * Restate a model's specification under the same identity: its parts
- * written out from its words, or clearer words for the same model. Another
- * phenomenon, or another model, is another artifact (§II.6), which the
- * Steward says and the Curator splits.
- */
-export async function restateModelSpec(input: {
-  claimId: string;
-  spec: ModelSpecInput;
-  statement?: string | null;
-  createdBy: string;
-}): Promise<void> {
-  const spec = parseModelSpec(input.spec);
-  await withTransaction(async (tx) => {
-    const current = await requireModel(tx, input.claimId);
-    await refuseWhereHeldBelow(tx.query.bind(tx), "artifact_specs", { claim_id: input.claimId }, "this model's specification", (m) => new KindError(m));
-    if (current.orientation && current.orientation !== spec.orientation) {
-      throw new KindError(
-        `This model is ${current.orientation}. A model of how something was designed to work and one of how it works are two models: say so with escalate_to_curator.`
-      );
-    }
-    await writeModelSpec(tx, input.claimId, input.statement?.trim() || current.statement, spec, input.createdBy);
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -293,15 +227,6 @@ export async function recordModelAssessment(input: {
 // Reads (web/lib/types.ts ModelDetail)
 // ---------------------------------------------------------------------------
 
-export interface ModelSpecView {
-  subtype: "model";
-  statement: string;
-  phenomenon: string | null;
-  orientation: ModelOrientation | null;
-  held_by: string | null;
-  not_covered: string | null;
-}
-
 export interface ModelRelationView {
   id: string;
   /** Read from this model's side: "rival", "refines", "special_case_of", "variant_of", or the converse of the last three where the other model recorded it. */
@@ -319,7 +244,6 @@ export interface ModelAssessmentView extends ArtifactAssessmentView {
 }
 
 export interface ModelDetailView {
-  spec: ModelSpecView | null;
   /** The description of the model, written by its Steward; null before its first pass. */
   document: DocumentView | null;
   relations: ModelRelationView[];
@@ -340,19 +264,9 @@ const CONVERSE: Record<ModelRelation, ModelRelationView["relation"]> = {
   variant_of: "has_variant",
 };
 
-export async function getModelSpec(claimId: string): Promise<ModelSpecView | null> {
-  const [row] = await rawQuery<ModelSpecView>(
-    `SELECT subtype, statement, phenomenon, orientation, held_by, not_covered
-       FROM artifact_specs s WHERE claim_id = $1 AND subtype = 'model'${oneSpecForArtifactSql("s")}`,
-    [claimId]
-  );
-  return row ?? null;
-}
-
 export async function getModelDetail(claimId: string, opts: { pageUrl?: (id: string) => string } = {}): Promise<ModelDetailView> {
   const pageUrl = opts.pageUrl ?? ((id: string) => `/claims/${id}`);
-  const [spec, [cur], document, relationRows] = await Promise.all([
-    getModelSpec(claimId),
+  const [[cur], document, relationRows] = await Promise.all([
     rawQuery<Omit<ModelAssessmentView, "assessed_at"> & { assessed_at: Date }>(
       `SELECT id, fidelity, summary, reasoning_trace, gaps, confidence, model, run_id, assessed_at,
               coherence, coherence_basis, regimes, comparison, headline
@@ -385,7 +299,6 @@ export async function getModelDetail(claimId: string, opts: { pageUrl?: (id: str
     };
   });
   const detail: ModelDetailView = {
-    spec,
     document,
     relations,
     nodes: presented,

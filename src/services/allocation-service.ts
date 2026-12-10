@@ -22,6 +22,7 @@ import { windowRoomSql } from "./pace-service.js";
 import { loadConfig } from "../config.js";
 import { microUsdToOwls, owlsToMicroUsd } from "./owl.js";
 import { REQUEST_GROUP, ensureRequestActions } from "./action-service.js";
+import { researcherOffMessage, researcherState } from "./researcher-availability.js";
 import { commissionAction, commissionNodePass, commissionNoteField } from "./commission-service.js";
 import {
   POLICY_BOUNDS,
@@ -122,10 +123,12 @@ export type RequestAllocateResult =
       covered: boolean;
       /** For the full work: its quote and what the payer is told of it. */
       quote?: RequestQuoteStanding;
+      /** Why the work is placed but not starting yet (a paused Researcher, a platform fault). */
+      waitingNote?: string;
     }
   | {
       ok: false;
-      code: "REQUEST_NOT_FOUND" | "CLOSED" | "COVERED" | "INSUFFICIENT_OWLS" | "BAD_AMOUNT";
+      code: "REQUEST_NOT_FOUND" | "CLOSED" | "COVERED" | "INSUFFICIENT_OWLS" | "BAD_AMOUNT" | "RESEARCHER_OFF";
       message: string;
     };
 
@@ -170,6 +173,8 @@ export async function allocateToRequest(input: {
   }
   const state = await requestState(input.requestId);
   if (!state.ok) return state;
+  // Asked before the row: while the Researcher is off no row is open (#1338).
+  if ((await researcherState()) === "off") return { ok: false, code: "RESEARCHER_OFF", message: researcherOffMessage("request") };
   const row = await openRequestRow(input.requestId);
   if (!row) {
     return { ok: false, code: "COVERED", message: "Work on this request is already underway; nothing is open to commission" };
@@ -183,7 +188,8 @@ export async function allocateToRequest(input: {
     commissionedBy: "person",
   });
   if (!result.ok) {
-    const code = result.code === "INSUFFICIENT_OWLS" ? ("INSUFFICIENT_OWLS" as const) : ("BAD_AMOUNT" as const);
+    const code =
+      result.code === "INSUFFICIENT_OWLS" || result.code === "RESEARCHER_OFF" ? result.code : ("BAD_AMOUNT" as const);
     return { ok: false, code, message: result.message };
   }
   if (result.status === "already_commissioned") {
@@ -196,6 +202,7 @@ export async function allocateToRequest(input: {
     variant: row.variant,
     covered: true,
     ...(result.quote ? { quote: result.quote } : {}),
+    ...(result.waiting ? { waitingNote: result.waiting.note } : {}),
   };
 }
 
@@ -207,8 +214,10 @@ export type MandateRequestAllocateResult =
       status: "commissioned" | "already_commissioned";
       /** For the full work: its quote and what the payer is told of it (#885). */
       quote?: RequestQuoteStanding;
+      /** Why the work is placed but not starting yet (a paused Researcher, a platform fault). */
+      waitingNote?: string;
     }
-  | { ok: false; code: "REQUEST_NOT_FOUND" | "CLOSED" | "COVERED" | "NO_ROOM" | "BAD_AMOUNT"; message: string };
+  | { ok: false; code: "REQUEST_NOT_FOUND" | "CLOSED" | "COVERED" | "NO_ROOM" | "BAD_AMOUNT" | "RESEARCHER_OFF"; message: string };
 
 /**
  * A mandate commissions the work on a request whole, by its Grantmaker's
@@ -223,6 +232,7 @@ export async function allocateMandateToRequest(input: {
   if (!(input.microUsd > 0)) return { ok: false, code: "BAD_AMOUNT", message: "Commission it with a positive budget" };
   const state = await requestState(input.requestId);
   if (!state.ok) return state;
+  if ((await researcherState()) === "off") return { ok: false, code: "RESEARCHER_OFF", message: researcherOffMessage("request") };
   const row = await openRequestRow(input.requestId);
   if (!row) return { ok: false, code: "COVERED", message: "Work on this request is underway; nothing is open to commission" };
   const result = await commissionAction({
@@ -233,7 +243,8 @@ export async function allocateMandateToRequest(input: {
     commissionedBy: "grantmaker",
   });
   if (!result.ok) {
-    return { ok: false, code: result.code === "BAD_AMOUNT" ? "BAD_AMOUNT" : "NO_ROOM", message: result.message };
+    const code = result.code === "BAD_AMOUNT" || result.code === "RESEARCHER_OFF" ? result.code : ("NO_ROOM" as const);
+    return { ok: false, code, message: result.message };
   }
   return {
     ok: true,
@@ -241,6 +252,7 @@ export async function allocateMandateToRequest(input: {
     variant: row.variant,
     status: result.status,
     ...(result.status === "commissioned" && result.quote ? { quote: result.quote } : {}),
+    ...(result.status === "commissioned" && result.waiting ? { waitingNote: result.waiting.note } : {}),
   };
 }
 

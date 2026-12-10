@@ -213,13 +213,15 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
       "An artifact (constitution §II.6) is a node for knowledge not best held as a single claim, quantity or question: a list " +
       "of entries that meet stated criteria, judged for fidelity to them rather than for truth, or a safety case arguing one " +
       "conclusion about one system in one deployment to a stated standard, a model of how something works, or one of another " +
-      "kind. Propose it by its specification, which may be one " +
+      "kind. Propose a list, a timeline or a safety case by its specification, which may be one " +
       "sentence: say what it is for and what it covers clearly enough that a reader could check a candidate against it, whichever " +
-      "way it points. The proposal is reviewed by the Contribution Reviewer before anything enters the graph, and on acceptance " +
-      "the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted and handed to " +
-      "its Steward, who writes out whatever parts of its structure you did not give. For a model or one of no kind you may send " +
-      "material for its Steward, your own account or a saved page: it is read as a source, never shown as the artifact's, " +
-      "whose text its Steward writes when it assesses it. Track it with get_contribution_status, " +
+      "way it points. Propose a model or one of no kind by its title alone, which names it and says what tells it from others " +
+      "and no more (constitution §II.6); what it says and how far it goes are its Steward's to judge. The proposal is reviewed " +
+      "by the Contribution Reviewer before anything enters the graph, and on acceptance the Matcher lands it on the same " +
+      "artifact where the graph already holds it, or it is minted and handed to its Steward, who writes out whatever parts of " +
+      "its structure you did not give. For a model or one of no kind you may send material for its Steward, your own account " +
+      "or a saved page: it is read as a source, never shown as the artifact's, and never a brief for it. Track it with " +
+      "get_contribution_status, " +
       "which returns became_claim_id and page_url once it is accepted. " +
       SPENDS_OWLS +
       " A rejected good-faith proposal refunds.",

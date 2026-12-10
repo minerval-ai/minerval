@@ -112,22 +112,29 @@ const DECIDE_PETITIONS: Tool = {
 /**
  * The Grantmaker's and officers' commission, built per run: the
  * eval_session and experiment_session kinds are offered only where the
- * deployment runs them.
+ * deployment runs them, and research and work on a request only while the
+ * Researcher, which carries them out, is switched on (#1338; commissioning
+ * either is refused while it is off).
  */
 export function commissionForMandate(): Tool {
   const evalSessions = loadConfig().evalSessionsEnabled;
   const experimentSessions = loadConfig().experimentSessionsEnabled;
+  const researcher = loadConfig().researcherEnabled;
   return {
   name: "commission",
   description:
     "Pay for runs from your mandate's money: one entry or many, paid from the " +
     "mandate's escrow, not this run's own budget. Each entry is " +
-    "a Steward pass on a node (target); research (kind research, Grantmaker " +
-    "only: a Researcher run on a question the mission needs answered, its " +
-    "brief the whole task, its report returned into your session, optionally " +
-    "with contribution_budget_owls so it submits what the graph should hold " +
-    "as contributions, reviewed like anyone's); or any open row on the ledger by its " +
-    "action_id (an ingest, a curation, an audit, work on a request; an inbox " +
+    "a Steward pass on a node (target); " +
+    (researcher
+      ? "research (kind research, Grantmaker " +
+        "only: a Researcher run on a question the mission needs answered, its " +
+        "brief the whole task, its report returned into your session, optionally " +
+        "with contribution_budget_owls so it submits what the graph should hold " +
+        "as contributions, reviewed like anyone's); "
+      : "") +
+    "or any open row on the ledger by its " +
+    `action_id (an ingest, a curation, an audit${researcher ? ", work on a request" : ""}; an inbox ` +
     "item names its row), with a budget from the operating policy and the " +
     "costing skill (the high end, unless the operating policy says otherwise), " +
     "a tier, a brief for the Steward, and your reason for the public record. " +
@@ -141,6 +148,9 @@ export function commissionForMandate(): Tool {
     "brief in its inbox, at no cost. A pass named by its row's action_id " +
     "is commissioned on that row's tier and queues its node, like one " +
     "named by target." +
+    (researcher
+      ? ""
+      : " The Researcher is switched off in this deployment, so research and work on requests cannot be commissioned here.") +
     (evalSessions
       ? " An entry of kind eval_session is paid from the mandate's money like the rest, its brief the session's " +
         "whole task, with target the node it bears on if there is one. " + evalSessionSentence().trim()
@@ -160,8 +170,9 @@ export function commissionForMandate(): Tool {
             item: { type: "string", description: "Optional: the inbox item this answers (i1, i2, …, or its id); it is marked handled." },
             kind: {
               type: "string",
-              enum: commissionKinds(),
-              description: "pass (the default, with target or action_id) or research." + instrumentKindsDescription(),
+              enum: commissionKinds().filter((k) => k !== "research" || researcher),
+              description:
+                `pass (the default, with target or action_id)${researcher ? " or research" : ""}.` + instrumentKindsDescription(),
             },
             research_tier: { type: "string", enum: ["cheap", "standard", "strong"], description: "For research: the Researcher's tier." },
             contribution_budget_owls: {
@@ -180,7 +191,7 @@ export function commissionForMandate(): Tool {
             brief: {
               type: "string",
               description:
-                "What the Steward should look at, and why." +
+                "What the Steward should look at: the question, never the answer wanted, and never the mandate or its mission." +
                 (evalSessions ? " For an eval session, its whole task: what to measure about Minerval and why." : ""),
             },
             reason: { type: "string", description: "Why this is worth the mandate's money, in a line." },
@@ -1005,9 +1016,10 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           results.push({
             target: `research ${r.runId}`,
             ok: true,
-            message: r.waits
+            message: (r.waits
               ? `Commissioned research run ${r.runId} at ${owls(budget)} owls. It runs on its own; its report arrives in your session (in a tool result, or waking you if you have paused).`
-              : `Commissioned research run ${r.runId} at ${owls(budget)} owls; this run has no session to receive the report, so read it later with get_research_run.`,
+              : `Commissioned research run ${r.runId} at ${owls(budget)} owls; this run has no session to receive the report, so read it later with get_research_run.`) +
+              (r.note ? ` ${r.note}` : ""),
           });
         } else {
           results.push({ target: "research", ok: false, message: r.message });

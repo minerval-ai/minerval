@@ -572,9 +572,9 @@ still fix it. A machine setting always applies at a restart.
 | `allocation.mandate_review_move_fraction_per_day` | `MANDATE_REVIEW_MOVE_FRACTION_PER_DAY` | administrators | live | `0.5` | The share of a mandate's escrow its review passes may move in a day. |
 | `allocation.lookout_runs` | `LOOKOUT_RUNS_ENABLED` | administrators | live | `true` | Whether lookout runs are funded. |
 | `allocation.correspondent_runs` | `CORRESPONDENT_RUNS_ENABLED` | administrators | live | `true` | Whether Correspondent runs are funded. |
-| `allocation.consistency_sweeps` | `CONSISTENCY_SWEEPS_ENABLED` | administrators | live | `false` | Whether the General mandate funds consistency sweeps. |
+| `allocation.consistency_sweeps` | `CONSISTENCY_SWEEPS_ENABLED` | administrators | live | `true` | Whether the General mandate funds consistency sweeps. |
 | `allocation.consistency_min_tag_claims` | `CONSISTENCY_MIN_TAG_CLAIMS` | administrators | live | `10` | How many nodes a tag needs to be swept on its own. |
-| `allocation.officer_sittings` | `OFFICER_SITTINGS_ENABLED` | administrators | live | `false` | Whether program officers sit for inboxes no run is waiting on. |
+| `allocation.officer_sittings` | `OFFICER_SITTINGS_ENABLED` | administrators | live | `true` | Whether program officers sit for inboxes no run is waiting on. |
 | `allocation.sweep_interval_hours` | `ALLOCATION_SWEEP_INTERVAL_HOURS` | administrators | restart | `6` | How many hours apart priorities are refreshed and stale assessments looked for. 0 never does. |
 | `allocation.staleness_base_days` | `STALENESS_BASE_DAYS` | administrators | live | `60` | How old an assessment is before it is due to be looked at again. |
 | `allocation.grant_maintain_cadence_days` | `GRANT_MAINTAIN_CADENCE_DAYS` | administrators | live | `30` | How old an assessment in a mandate's scope is before a funded refresh is due. |
@@ -677,7 +677,7 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `researcher.enabled` | `RESEARCHER_ENABLED` | administrators | live | `false` | Whether new research runs may be launched. |
+| `researcher.enabled` | `RESEARCHER_ENABLED` | administrators | live | `true` | Whether new research runs may be launched. |
 | `researcher.daily_cap_owls` | `RESEARCHER_DAILY_CAP_OWLS` | administrators | live | `50` | The most researcher runs that no funder pays for spend in a day. |
 | `researcher.request_max_wall_minutes` | `RESEARCHER_REQUEST_MAX_WALL_MINUTES` | administrators | live | `240` | A backstop on how long one research run may go on. |
 

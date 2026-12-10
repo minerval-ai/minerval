@@ -1230,7 +1230,7 @@ These act through tools over the life of a claim and the graph:
   the Grantmaker's session. Every
   decision is logged with its reason (`mandate_decisions`). Like the
   Grantmaker it serves the mandate; the agents whose runs it pays for are
-  never told which mandate it is.
+  not told which mandate it is.
 - **Lookout** is the cheapest administrator with the narrowest question: a
   standing watch a mandate's Grantmaker posts with a brief (scope in words,
   where to look, what warrants work), woken by a heartbeat or a trigger (the
@@ -1373,7 +1373,7 @@ quantity's estimate, argument, contribution, check, attempt, formalization)
 that are checked to exist on write, carries an
 importance of its own from 1 to 10, and is published as written on the
 public findings page (`/findings`), where the platform's later writing draws
-from it. The Grantmaker, a mandate's agent, makes no assessment, argument,
+from it. The Grantmaker makes no assessment, argument,
 or merge itself, so its description says to cite only what is already
 recorded and never to mention the mandate or its funder (constitution §VI.3,
 Part VII). There is no cap and no triage queue. Beside it, `search_findings`
@@ -1694,10 +1694,14 @@ no count of runs. Since nobody waits on a research run, every one has its
 budget as its bound and the long backstop
 (`RESEARCHER_REQUEST_MAX_WALL_MINUTES`, 240), which only ends a run that
 has stopped making progress, and the run is told so with that reason.
-`RESEARCHER_ENABLED` turns the researcher on (it is off by default, as
-the solver is, and while it is off or paused a funded `research` row waits;
-production sets it in `infra/lib/deployment-settings.ts`),
-and a `researcher_paused` row in `platform_flags` halts a run in flight.
+`RESEARCHER_ENABLED` turns the researcher on (on by default; production
+also sets it in `infra/lib/deployment-settings.ts`). While it is off, research and
+work on requests are not sold: a commission is refused with the reason,
+no request row opens, and rows commissioned before it went off are closed
+and their money returned (docs/allocation.md, "Requests on the ledger").
+A `researcher_paused` row in `platform_flags` halts a run in flight; while
+it is set, a funded `research` or `request` row waits, and a commission
+placed meanwhile says so.
 The spend is metered to the `research` row and settled like any
 commission, against the payer the money came from (it keeps its payer down
 the chain), and appears in `llm_usage` under agent `researcher`. The shared pieces of this harness,

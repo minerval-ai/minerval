@@ -652,12 +652,9 @@ async function partiesOfAnalyses(sourceIds: readonly string[]): Promise<Map<stri
   return out;
 }
 
-async function keptInWorkOn(nodeIds: readonly string[], atLabel?: string): Promise<string[]> {
+async function keptInWorkOn(nodeIds: readonly string[]): Promise<string[]> {
   if (nodeIds.length === 0) return [];
-  const rows = await rawQuery<{ source_id: string }>(
-    atLabel === undefined ? KEPT_IN_WORK_ON_SQL : `${KEPT_IN_WORK_ON_SQL} AND sensitivity_label = $2`,
-    atLabel === undefined ? [[...nodeIds]] : [[...nodeIds], atLabel]
-  );
+  const rows = await rawQuery<{ source_id: string }>(KEPT_IN_WORK_ON_SQL, [[...nodeIds]]);
   return rows.map((r) => r.source_id);
 }
 
@@ -825,8 +822,12 @@ async function readPage(
     `SELECT s.id, s.source_type, s.content_hash, p.name AS party, p.is_own_organization AS own
        FROM sources s LEFT JOIN parties p ON p.id = s.party_id
       WHERE s.id = ANY($1::uuid[]) ORDER BY s.retrieved_at, s.id`,
-    // The sources of the readings recorded at this label, and the sources kept at this label in work on the node.
-    [[...new Set([...instances.map((i) => i.source_id), ...(await keptInWorkOn([node.id], label))])]]
+    // Every source the version rests on (#1347): the sources its judgment was recorded against, to the end of its
+    // premises, the readings recorded at this label, and what work on the node kept. The page's own release is
+    // asked of these sources' parties (openPage), so nothing is named here that the page could go without. A
+    // source only a part rests on (an argument's passage, a subclaim's evidence) is not named: that part can be
+    // held while the page is released, and this list is shown whenever the page is.
+    [versionSources]
   );
   // An analysis over more than one party's files carries no one party: who
   // supplied it is read from the sets its command had mounted.
@@ -953,8 +954,9 @@ async function readPage(
 
   // What is always shown when the page is shown.
   const { summarizeCoverage } = await import("./coverage-service.js");
-  // Said to the readers the page is shown to, not to the run that reads it here.
-  const coverage = (await summarizeCoverage([node.id], { saidTo })).get(node.id);
+  // Said to the readers the page is shown to, not to the run that reads it here, and of everything the version
+  // rests on: those readers cannot open its premises to see what they were made on (#1347).
+  const coverage = (await summarizeCoverage([node.id], { saidTo, madeOn: new Map([[node.id, versionSources]]) })).get(node.id);
   const verdict =
     judgmentKind === "assessment"
       ? { status: version.status, confidence: version.confidence, credence: version.claim_credence ?? null }
@@ -994,8 +996,9 @@ async function readPage(
  * Every source a page rests on: what its version rests on, and what each
  * of its parts rests on (an argument's passages and premises and a
  * subclaim's node reach sources the version's own record may not). It is
- * the set the gate works out whose release is needed from, the set the
- * header's source facts are drawn from, and the set the Redactor may open.
+ * the set the Redactor may open. The header names the version's own
+ * sources, whose parties the page itself needs; each part needs the parties
+ * of its own.
  */
 function sourcesOfPage(versionSources: readonly string[], parts: readonly { sources: readonly string[] }[]): string[] {
   return [...new Set([...versionSources, ...parts.flatMap((p) => p.sources)])].sort();

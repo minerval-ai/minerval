@@ -35,7 +35,10 @@ vi.mock("../../../src/services/action-service.js", () => ({
   ensureAssessActions: vi.fn(),
 }));
 vi.mock("../../../src/services/queue-service.js", () => ({ enqueueSteward: vi.fn() }));
-vi.mock("../../../src/services/allocation-policy-service.js", () => ({ getGeneralMandate: vi.fn() }));
+vi.mock("../../../src/services/allocation-policy-service.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/services/allocation-policy-service.js")>()),
+  getGeneralMandate: vi.fn(),
+}));
 
 import {
   prizeCommitmentSql,
