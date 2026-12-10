@@ -565,6 +565,8 @@ export const SETTINGS: readonly Setting[] = [
   machine("eval_sessions.ecs_security_groups", "EVAL_SESSION_ECS_SECURITY_GROUPS", "list", "evalSessionEcsSecurityGroups", "The security groups a session's task is placed in."),
   machine("eval_sessions.ecs_public_ip", "EVAL_SESSION_ECS_PUBLIC_IP", "boolean", "evalSessionEcsPublicIp", "Whether a session's task gets a public address, where its subnets have no NAT."),
   machine("eval_sessions.docker_network", "EVAL_SESSION_DOCKER_NETWORK", "text", "evalSessionDockerNetwork", "The Docker network a session's container joins."),
+  machine("eval_sessions.docker_memory", "EVAL_SESSION_DOCKER_MEMORY", "text", "evalSessionDockerMemory", "The memory a session's container may use, as docker run --memory takes it. Empty leaves it unlimited."),
+  machine("eval_sessions.docker_cpus", "EVAL_SESSION_DOCKER_CPUS", "text", "evalSessionDockerCpus", "The CPUs a session's container may use, as docker run --cpus takes it. Empty leaves it unlimited."),
   live("eval_sessions.egress", "EVAL_SESSION_EGRESS", "text", "evalSessionEgress", "Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open)."),
   live("eval_sessions.allowed_hosts", "EVAL_SESSION_ALLOWED_HOSTS", "list", "evalSessionAllowedHosts", "The hosts the gateway tunnels a session's container to, each with every host under it."),
 

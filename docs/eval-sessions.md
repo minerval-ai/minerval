@@ -283,6 +283,9 @@ makes no difference to what it can read.
    to the list, that network is an internal one the worker also joins
    ("Its network"); open, `http://host.docker.internal:8790` reaches a
    worker on the host.
+   A container may use 8 GB of memory and 2 CPUs, the Fargate task's size,
+   unless `EVAL_SESSION_DOCKER_MEMORY` and `EVAL_SESSION_DOCKER_CPUS` say
+   otherwise; the brief tells the session what it has.
 4. AWS (`EVAL_SESSION_LAUNCHER=ecs`): `cdk deploy -c evalSessions=true -c
    evalSessionsEnabled=true -c evalPublicApiBaseUrl=https://...` deploys the worker
    with a private name for the gateway and the session's task definition,

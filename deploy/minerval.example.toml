@@ -314,6 +314,9 @@ cap_text_analysis_owls = 0.1
 # ecs_security_groups = ["sg-0123"]
 # ecs_public_ip = false
 # docker_network = "minerval_eval"
+# A docker session's size, as docker run takes it; empty leaves it unlimited.
+# docker_memory = "8g"
+# docker_cpus = "2"
 # egress is "allowlist" (the container reaches only the gateway, which
 # tunnels to allowed_hosts) or "open" (docs/eval-sessions.md, "Its network").
 # egress = "allowlist"

@@ -22,6 +22,7 @@ import { execFileSync } from "node:child_process";
 import { lookup } from "node:dns/promises";
 import { connect } from "node:net";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { availableParallelism, totalmem } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
@@ -36,6 +37,32 @@ const REPO = "/work/repo";
 const WRAP_UP_FRACTION = 0.85;
 
 const usd = (micro) => `$${(Math.max(0, Number(micro)) / 1_000_000).toFixed(2)}`;
+
+/**
+ * What this container may use, read from its own cgroup (Docker's --memory
+ * and --cpus, or the Fargate task's size), so the session is told the
+ * limits it works under before it meets them.
+ */
+function machineSentence() {
+  const read = (path) => {
+    try {
+      return readFileSync(path, "utf8").trim();
+    } catch {
+      return "";
+    }
+  };
+  const memMax = read("/sys/fs/cgroup/memory.max");
+  const memBytes = /^\d+$/.test(memMax) ? Number(memMax) : totalmem();
+  const [quota, period] = read("/sys/fs/cgroup/cpu.max").split(/\s+/);
+  const cpus = /^\d+$/.test(quota ?? "") && Number(period) > 0 ? Number(quota) / Number(period) : availableParallelism();
+  const gb = (memBytes / 1024 ** 3).toFixed(1).replace(/\.0$/, "");
+  const cpuText = Number.isInteger(cpus) ? String(cpus) : cpus.toFixed(1);
+  return (
+    `It has ${gb} GB of memory and ${cpuText} CPU${cpus === 1 ? "" : "s"}. A process that goes past the memory ` +
+    `is killed, so size what you run (parallel test workers, the copy's own services) to fit.`
+  );
+}
+
 
 async function gateway(path, init = {}) {
   const res = await fetch(`${GATEWAY}${path}`, {
@@ -182,7 +209,7 @@ function briefPrompt(session, base) {
     `tool call. When it is spent, the gateway relays no more model calls and the session ends; there is no ` +
     `other limit on how long you work.\n\n` +
     `This container: a Postgres of its own at postgres://session@localhost:5432/minerval (with pgvector), which ` +
-    `is not the deployment's database. ${copyModelsSentence(session)} ${network} You hold no credential for ` +
+    `is not the deployment's database. ${machineSentence()} ${copyModelsSentence(session)} ${network} You hold no credential for ` +
     `anything outside: nothing here can reach production.\n\n` +
     `What you hand back:\n` +
     `1. Code changes as commits in ${REPO}. They are pushed as branch ${session.branch} for a person to review ` +

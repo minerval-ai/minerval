@@ -185,6 +185,13 @@ export function dockerLauncher(): EvalLauncher {
         "--label",
         `minerval.eval_session=${spec.sessionId}`,
         ...(config.evalSessionDockerNetwork ? ["--network", config.evalSessionDockerNetwork] : []),
+        // The container's size, as the ECS launcher's task definition sets
+        // it. Swap is held to the same figure, so a session past its memory
+        // is stopped rather than slowing the machine it shares.
+        ...(config.evalSessionDockerMemory
+          ? ["--memory", config.evalSessionDockerMemory, "--memory-swap", config.evalSessionDockerMemory]
+          : []),
+        ...(config.evalSessionDockerCpus ? ["--cpus", config.evalSessionDockerCpus] : []),
         // The gateway runs on this machine when the worker does. On an
         // internal network the host is not reached this way, and the
         // gateway is the worker's name on that network instead.

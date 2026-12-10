@@ -740,6 +740,8 @@ still fix it. A machine setting always applies at a restart.
 | `eval_sessions.ecs_security_groups` | `EVAL_SESSION_ECS_SECURITY_GROUPS` | the machine | restart | empty | The security groups a session's task is placed in. |
 | `eval_sessions.ecs_public_ip` | `EVAL_SESSION_ECS_PUBLIC_IP` | the machine | restart | `false` | Whether a session's task gets a public address, where its subnets have no NAT. |
 | `eval_sessions.docker_network` | `EVAL_SESSION_DOCKER_NETWORK` | the machine | restart | empty | The Docker network a session's container joins. |
+| `eval_sessions.docker_memory` | `EVAL_SESSION_DOCKER_MEMORY` | the machine | restart | `8g` | The memory a session's container may use, as docker run --memory takes it. Empty leaves it unlimited. |
+| `eval_sessions.docker_cpus` | `EVAL_SESSION_DOCKER_CPUS` | the machine | restart | `2` | The CPUs a session's container may use, as docker run --cpus takes it. Empty leaves it unlimited. |
 | `eval_sessions.egress` | `EVAL_SESSION_EGRESS` | administrators | live | `allowlist` | Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open). |
 | `eval_sessions.allowed_hosts` | `EVAL_SESSION_ALLOWED_HOSTS` | administrators | live | `registry.npmjs.org,pypi.org,files.pythonhosted.org` | The hosts the gateway tunnels a session's container to, each with every host under it. |
 
