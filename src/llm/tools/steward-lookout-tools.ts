@@ -130,7 +130,7 @@ export function getStewardLookoutToolDefinitions(): Tool[] {
           },
           model: {
             type: "string",
-            description: "Optional model id for a stronger watch; default is the cheap tier.",
+            description: "Optional model id, any the deployment serves (Opus or Fable for a harder watch); default LOOKOUT_MODEL.",
           },
         },
         required: ["title", "brief", "budget_owls"],
@@ -161,7 +161,7 @@ export function getStewardLookoutToolDefinitions(): Tool[] {
           },
           territory: TERRITORY_PROPERTY,
           commission_limit_owls: { type: "number" },
-          model: { type: "string", description: "\"\" returns it to the cheap default." },
+          model: { type: "string", description: "\"\" returns it to the default (LOOKOUT_MODEL)." },
         },
         required: ["lookout_id"],
       },

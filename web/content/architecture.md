@@ -1824,7 +1824,9 @@ Model choice follows the value of the judgment, not a single default:
 
 | Agent | Production model |
 |-------|------------------|
-| Tagger · Matcher · Lookout | GPT-6 Luna (via OpenRouter; `LOOKOUT_MODEL`, with a per-lookout override) |
+| Tagger · Matcher | GPT-6 Luna (via OpenRouter) |
+| Lookout | Claude Sonnet 5.5 (`LOOKOUT_MODEL`, with a per-lookout override) |
+| Correspondent | Claude Opus 5.5 (`CORRESPONDENT_MODEL`, with a per-correspondent override) |
 | Extractor · Contribution Reviewer · the Assistant's page markup (`ASSISTANT_MARKUP_MODEL`) | Claude Sonnet 5.5 |
 | Claim Steward (standard pass) · Curator · Audit Agent | Claude Opus 5.5 |
 | Claim Steward (strong pass, money triggers) · Dispute Arbitrator · Grantmaker | Claude Fable 5.2 |

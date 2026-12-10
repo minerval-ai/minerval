@@ -271,7 +271,7 @@ export class ApiStack extends cdk.Stack {
       // standing watch. Its judgment is relevance, not truth, so it runs
       // on the cheap tier. Pinned to the config default so the model
       // guard covers it; a lookout can carry its own model override.
-      LOOKOUT_MODEL: "openai/gpt-6-luna",
+      LOOKOUT_MODEL: "claude-sonnet-5-5",
       // Program officers: a mandate's routine funding decisions under its
       // written operating policy, escalating what needs judgment to the
       // Grantmaker, so the cheap tier. Pinned to the config default so the
@@ -285,7 +285,7 @@ export class ApiStack extends cdk.Stack {
       // The Correspondent (#563): reads the graph for an audience and
       // writes updates people read, on the standard tier. Pinned to the
       // config default so the model guard covers it.
-      CORRESPONDENT_MODEL: "claude-sonnet-5-5",
+      CORRESPONDENT_MODEL: "claude-opus-5-5",
       // The Consistency Checker (#330): reads a partition's assessments
       // against each other and raises flags the owning Steward decides.
       // A sweep is an exclusive set (#756): the standard variant on the

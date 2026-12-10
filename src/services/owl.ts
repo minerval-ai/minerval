@@ -127,7 +127,7 @@ export function capListOwls(): Record<PricedOp, number> {
     extension_analysis: c.capExtensionAnalysisOwls,
     // MCP text tools (match_claim, extract_claims, assess_text).
     text_analysis: c.capTextAnalysisOwls,
-    // One run of a mandate's lookout: cheap model, brief + graph + web.
+    // One run of a mandate's lookout: brief + graph + web.
     lookout_run: c.capLookoutRunOwls,
     // One run of a mandate's Correspondent: change stream + graph, one update.
     correspondent_run: c.capCorrespondentRunOwls,

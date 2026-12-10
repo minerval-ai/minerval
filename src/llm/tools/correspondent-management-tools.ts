@@ -78,7 +78,7 @@ const SHARED_PROPERTIES = {
   },
   model: {
     type: "string",
-    description: "Optional model id; the default is the standard tier, chosen for judgment and prose.",
+    description: "Optional model id, any the deployment serves (Fable for the hardest writing); default CORRESPONDENT_MODEL.",
   },
   outlet: {
     type: "string",

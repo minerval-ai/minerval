@@ -109,6 +109,14 @@ settings:
       from: "0.05"
       to: "1"
       why: "A lookout run is shown this as its budget, and 0.05 owls was set at a run that finds nothing, not one that reads what it needs to. What a run does not spend goes back to the mandate."
+    - key: models.correspondent
+      from: "claude-sonnet-5-5"
+      to: "claude-opus-5-5"
+      why: "A Correspondent writes what people read, the notes on Common Notes included. A correspondent with its own model keeps it, and a Grantmaker may pin any model the deployment serves, Fable included."
+    - key: models.lookout
+      from: "openai/gpt-6-luna"
+      to: "claude-sonnet-5-5"
+      why: "A lookout chooses what is worth the graph's work, which is a judgment. A deployment without an Anthropic key sets LOOKOUT_MODEL to a model it can call. A lookout with its own model keeps it."
 operator_steps:
   - "Only where email is to be turned on: verify the EMAIL_FROM domain in SES (SPF, DKIM, DMARC) and leave the SES sandbox; create an SNS topic, point the identity's bounce and complaint notifications at it, subscribe https://<api>/email/sns to it over HTTPS, and set EMAIL_SNS_TOPIC_ARN; give the API's role ses:SendEmail. Then set EMAIL_FROM and turn email.enabled on."
 ---

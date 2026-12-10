@@ -110,14 +110,14 @@ describe("model guard: every reachable model resolves, prices, and behaves", () 
   });
 
   it("defaults the Lookout to the model production pins", async () => {
-    // The cheap tier again: a lookout's judgment is relevance, and a
-    // Grantmaker pins a stronger model per lookout where the brief needs it.
+    // Sonnet: what a lookout raises is a judgment, and a Grantmaker pins
+    // another model per lookout where the brief needs it.
     const saved = process.env.LOOKOUT_MODEL;
     delete process.env.LOOKOUT_MODEL;
     try {
       const { loadConfig } = await import("../../../src/config.js");
       const pin = productionPins().find((p) => p.envVar === "LOOKOUT_MODEL");
-      expect(pin?.model).toBe(OPENROUTER_MODELS.flash);
+      expect(pin?.model).toBe(MODELS.sonnet);
       expect(loadConfig().lookoutModel).toBe(pin?.model);
     } finally {
       if (saved === undefined) delete process.env.LOOKOUT_MODEL;

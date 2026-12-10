@@ -284,8 +284,8 @@ still fix it. A machine setting always applies at a restart.
 | `models.arbitration` | `ARBITRATION_MODEL` | administrators | live | `claude-sonnet-5-5` | Arbitration of an appeal: few runs, each one final. |
 | `models.grantmaker` | `GRANTMAKER_MODEL` | administrators | live | `claude-fable-5-2` | The Grantmaker: designs mandates and decides what they fund. |
 | `models.program_officer` | `PROGRAM_OFFICER_MODEL` | administrators | live | `openai/gpt-6-luna` | Program officers: routine decisions under a mandate's written policy. |
-| `models.lookout` | `LOOKOUT_MODEL` | administrators | live | `openai/gpt-6-luna` | Lookouts: a mandate's standing watches. |
-| `models.correspondent` | `CORRESPONDENT_MODEL` | administrators | live | `claude-sonnet-5-5` | Correspondents: write updates on the graph for an audience. |
+| `models.lookout` | `LOOKOUT_MODEL` | administrators | live | `claude-sonnet-5-5` | Lookouts: a mandate's standing watches. |
+| `models.correspondent` | `CORRESPONDENT_MODEL` | administrators | live | `claude-opus-5-5` | Correspondents: write updates on the graph for an audience. |
 | `models.consistency` | `CONSISTENCY_MODEL` | administrators | live | `openai/gpt-6-luna` | The Consistency Checker's standard sweep. |
 | `models.consistency_strong` | `CONSISTENCY_STRONG_MODEL` | administrators | live | `claude-sonnet-5-5` | The Consistency Checker's strong sweep. |
 | `models.assistant` | `ASSISTANT_MODEL` | administrators | live | `claude-fable-5-2` | The Assistant, on its strongest tier. |

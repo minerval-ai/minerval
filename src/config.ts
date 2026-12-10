@@ -1506,21 +1506,20 @@ const configSchema = z.object({
   taggerModel: modelId(OPENROUTER_MODELS.flash),
   // The Lookout: a standing watch a mandate funds (docs/allocation.md,
   // "Lookouts"). Its judgment is "did something happen that warrants work
-  // in my scope?" (it raises candidates, never verdicts) and it runs often, so it belongs
-  // on the cheap tier (OPENROUTER_MODELS.flash), the Matcher's and the
-  // tagger's model, with web search like every model (tools/web-search-tool.ts).
-  // A Grantmaker pins a stronger model on a lookout (lookouts.model) where
-  // the brief warrants it. Pinned identically in infra/lib/api-stack.ts; the
-  // model guard covers it.
-  lookoutModel: modelId(OPENROUTER_MODELS.flash),
+  // in my scope?" (it raises candidates, never verdicts), and choosing what
+  // is worth raising is a judgment, so it runs on Sonnet, with web search like
+  // every model (tools/web-search-tool.ts). A Grantmaker or Steward can pin
+  // any other model on a lookout (lookouts.model), Opus or Fable included.
+  // Pinned identically in infra/lib/api-stack.ts; the model guard covers it.
+  lookoutModel: modelId(MODELS.sonnet),
   // Program officers: routine decisions under a written operating policy,
   // escalating what needs judgment to the Grantmaker, so the cheap tier.
   programOfficerModel: modelId(OPENROUTER_MODELS.flash),
   // The Correspondent (#563): reads the graph for an audience and writes it
-  // updates people read, so it is chosen for judgment and prose, on the
-  // standard tier. A Grantmaker can pin another (correspondents.model).
-  // Pinned identically in infra/lib/api-stack.ts.
-  correspondentModel: modelId(MODELS.sonnet),
+  // updates and notes people read, so it is chosen for judgment and prose:
+  // Opus. A Grantmaker can pin any other (correspondents.model), Fable
+  // included. Pinned identically in infra/lib/api-stack.ts.
+  correspondentModel: modelId(MODELS.strong),
   // The Consistency Checker (#330; docs/allocation.md, "Consistency
   // sweeps"): reads one partition's assessments against each other and
   // flags where they do not fit together. What it writes is a flag the
