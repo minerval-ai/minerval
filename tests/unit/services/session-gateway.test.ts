@@ -17,7 +17,7 @@ import {
   tunnelTarget,
   type Gateway,
   type GatewaySession,
-} from "../../../src/services/eval-gateway.js";
+} from "../../../src/services/session-gateway.js";
 
 let gateway: Gateway | null = null;
 afterEach(async () => {

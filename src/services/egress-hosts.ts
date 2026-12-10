@@ -13,7 +13,7 @@
  *  - The eval session list. An eval session's container reaches the open
  *    internet only through the worker's gateway, which acts as its proxy
  *    and opens a tunnel only to a host on the list
- *    (eval-gateway.ts, eval-sessions.md, "Its network").
+ *    (session-gateway.ts, eval-sessions.md, "Its network").
  *    `eval_sessions.egress` is "allowlist" (the default) or "open".
  *
  * Why. An agent reads text other people wrote, and some of what it reads is

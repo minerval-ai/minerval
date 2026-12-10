@@ -12,7 +12,7 @@ The code: `src/services/egress-hosts.ts` (matching, when the fetch list is
 in force, the refusal), `src/egress-lists.ts` (the lists a deployment
 starts with), `src/services/url-guard.ts` (where fetches are held),
 `src/llm/host-list-note.ts` (what a run is told), and, for eval sessions,
-`src/services/eval-gateway.ts`, `src/services/eval-launcher.ts` and
+`src/services/session-gateway.ts`, `src/services/session-launcher.ts` and
 `eval-session/runner.mjs`.
 
 ## What an entry admits

@@ -21,9 +21,9 @@ Researcher's. Anyone who runs a deployment can switch it on.
 |---|---|
 | The record: commissioning, states, how a report reads | `src/services/eval-session-service.ts`, table `eval_sessions` |
 | The worker: takes `eval_session` rows from the ledger, launches, watches, settles | `src/workers/eval-session-executor.ts` (`npm run worker:eval`) |
-| The gateway the session's model calls go through | `src/services/eval-gateway.ts`, in the worker's process |
+| The gateway the session's model calls go through | `src/services/session-gateway.ts`, in the worker's process |
 | The relay through the LLM seam | `relayMessages` in `src/llm/client.ts`, `relay` in `src/llm/providers/anthropic.ts` |
-| Starting and stopping containers | `src/services/eval-launcher.ts` (`ecs` or `docker`) |
+| Starting and stopping containers | `src/services/session-launcher.ts` (`ecs` or `docker`) |
 | The session's image and the runner inside it | `eval-session/` |
 | The routes | `src/routes/eval-sessions.ts` |
 | The AWS stack | `infra/lib/eval-session-stack.ts` (`cdk deploy -c evalSessions=true`) |
