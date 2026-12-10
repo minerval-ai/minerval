@@ -23,6 +23,7 @@ import { outcomeClause, type PassOutcome } from "../llm/agents/pass-outcome.js";
 import { oneSourceForAddressSql } from "./layer-service.js";
 import { rawQuery, withTransaction } from "../db/client.js";
 import { loadConfig } from "../config.js";
+import { RESEARCHER_OFF_REASON } from "./researcher-availability.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
 import { runAtMandateLabelOutsideAnyRun } from "./label-service.js";
 import { STEWARD_ERROR_REASON_LABELS, stewardErrorReasonOf } from "./steward-park-reason.js";
@@ -523,6 +524,13 @@ export async function ensureRequestActions(requestId: string): Promise<string | 
       "superseded"
     );
   }
+  // While the Researcher is off nothing can take the row up, so it is not
+  // offered to anyone (#1338): it is closed with the reason, which the
+  // reconcile sweep reads to open it again once the Researcher is on.
+  if (row && !loadConfig().researcherEnabled) {
+    await cancelActions({ group, ids: [row.id], reason: RESEARCHER_OFF_REASON, statuses: ["open"] });
+    return null;
+  }
   return row?.id ?? null;
 }
 
@@ -731,6 +739,12 @@ export async function reconcileActions(): Promise<{
                      AND al.released_at IS NULL AND al.spent_micro_usd < al.amount_micro_usd)))`
   );
   for (const r of closedRequests) await closeRequestActions(r.target_ref);
+
+  // The Researcher's rows follow its switch (#1338): closed and refunded
+  // while it is off, a request's row opened again once it is on.
+  await import("./researcher-availability.js")
+    .then((m) => m.sweepResearcherWork())
+    .catch((err) => console.warn("[reconcile] the Researcher's rows:", err instanceof Error ? err.message : err));
 
   // The backstop (#1045): money still held for rows that closed without
   // settling it goes back to whoever paid, and the sweep reports the path

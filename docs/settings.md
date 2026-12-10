@@ -677,7 +677,7 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `researcher.enabled` | `RESEARCHER_ENABLED` | administrators | live | `false` | Whether new research runs may be launched. |
+| `researcher.enabled` | `RESEARCHER_ENABLED` | administrators | live | `true` | Whether new research runs may be launched. |
 | `researcher.daily_cap_owls` | `RESEARCHER_DAILY_CAP_OWLS` | administrators | live | `50` | The most researcher runs that no funder pays for spend in a day. |
 | `researcher.request_max_wall_minutes` | `RESEARCHER_REQUEST_MAX_WALL_MINUTES` | administrators | live | `240` | A backstop on how long one research run may go on. |
 
