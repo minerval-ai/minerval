@@ -6,6 +6,7 @@ import * as rds from "aws-cdk-lib/aws-rds";
 import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import * as servicediscovery from "aws-cdk-lib/aws-servicediscovery";
 import { Construct } from "constructs";
+import { DEPLOYMENT_SETTINGS } from "./deployment-settings";
 
 /**
  * Eval sessions (docs/eval-sessions.md, #1183): the worker that runs them
@@ -48,8 +49,6 @@ export interface EvalSessionStackProps extends cdk.StackProps {
   githubAppPrivateKeySecret: secretsmanager.ISecret;
   /** "true" to run sessions; anything else keeps the worker idle. */
   enabled?: string;
-  /** The API's public address: a session's report is filed as a source at an address under it. */
-  publicApiBaseUrl?: string;
   /** "allowlist" (the default): sessions reach only the gateway; "open": HTTPS anywhere. */
   egress?: string;
   /**
@@ -167,6 +166,7 @@ export class EvalSessionStack extends cdk.Stack {
       portMappings: [{ containerPort: EVAL_GATEWAY_PORT }],
       environment: {
         ENVIRONMENT: "production",
+        ...DEPLOYMENT_SETTINGS,
         DB_HOST: props.dbInstance.dbInstanceEndpointAddress,
         DB_PORT: props.dbInstance.dbInstanceEndpointPort,
         DB_NAME: "episteme",
@@ -183,10 +183,18 @@ export class EvalSessionStack extends cdk.Stack {
         // reaches the registries through the internet gateway.
         EVAL_SESSION_ECS_PUBLIC_IP: egress === "allowlist" ? "false" : "true",
         EVAL_SESSION_EGRESS: egress,
-        PUBLIC_API_BASE_URL: props.publicApiBaseUrl ?? "",
-        GITHUB_APP_ID: "4911585",
-        GITHUB_APP_INSTALLATION_ID: "160924398",
       },
+      // The API's secrets the worker needs: the database, the provider keys
+      // the gateway relays with (whether it holds the OpenAI and OpenRouter
+      // keys is also what the session is told it may call), the service
+      // keys, and the GitHub credentials it pushes a session's branch with.
+      // The API's others are left out, since nothing the worker runs reads
+      // them and a session's calls never reach them: the read-only SQL
+      // logins, the operator key (moves money), Stripe's keys, Elicit's
+      // key (a Steward's tool, not a model the gateway relays), Common
+      // Notes' notewriter key, the Lean checker's token and the mirror
+      // feed's signing key. infra/test/deployment-settings.test.ts lists
+      // them.
       secrets: {
         DB_USERNAME: ecs.Secret.fromSecretsManager(props.dbSecret, "username"),
         DB_PASSWORD: ecs.Secret.fromSecretsManager(props.dbSecret, "password"),

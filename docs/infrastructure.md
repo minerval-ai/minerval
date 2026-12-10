@@ -77,7 +77,7 @@ submitted from Jackson's fork; the submitted files live in `infra/w3id/`):
 and `https://w3id.org/minerval/vocab` → the `mv:` vocabulary docs.
 The cutover is done (#322):
 `CITATION_URL_BASE=https://w3id.org/minerval/claim` is set in
-`infra/lib/api-stack.ts` and `infra/lib/solver-stack.ts`, and the deployed API
+`infra/lib/deployment-settings.ts` and `infra/lib/solver-stack.ts`, and the deployed API
 serves the permanent form. Confirmed in prod on 2026-09-09:
 `curl -sI https://w3id.org/minerval/claim/test` 302s to the claim page, and
 `GET /claims/:id/citation` returns `w3id.org` URLs in `citation.url` and in the
@@ -361,8 +361,10 @@ name `eval-gateway.minerval-eval.internal:8790`, and the task definition
 each session is started from with `RunTask` (2 vCPU, 8 GB, 60 GB of
 ephemeral storage). The session's security group reaches the gateway's port
 and HTTPS out, and nothing else; its task role holds no permission and it is
-given no secret. The worker holds the Anthropic key, the database and the
-GitHub credential it pushes a session's branch with. It is off unless the
+given no secret. The worker holds the model providers' keys, the database and the
+GitHub credential it pushes a session's branch with, and is given the
+deployment's settings as the API is (`infra/lib/deployment-settings.ts`,
+held together by `infra/test/deployment-settings.test.ts`). It is off unless the
 deploy passes `-c evalSessionsEnabled=true`, and a session's spend, hours
 included, is bounded by the budget its commissioner paid.
 
@@ -546,7 +548,7 @@ storage past about 5 GB, or a second region.
   episteme/common-notes-notewriter-key --secret-string 'cnw_...'`, then
   force a new deployment of the API service, since a running task reads
   its secrets only when it starts. Common Notes' public key is not a
-  secret and is set in the task's environment (`infra/lib/api-stack.ts`).
+  secret and is set in the task's environment (`infra/lib/deployment-settings.ts`).
 - Nothing else is baked into the checker image or its environment, because
   the cold lane runs a claimant's code.
 - A payout provider's key arrives only with cash payouts, in its own entry,
