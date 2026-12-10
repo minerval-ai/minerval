@@ -974,7 +974,10 @@ checker's memory is per region.
 
 **Sweeps are ledger actions.** A partition is due when it has never been
 swept or something in it was re-assessed since its last sweep, and not
-within a day of its last sweep; the reconcile sweep opens an exclusive
+within a day of its last sweep. Where a mirror of the public graph is held
+(docs/mirror.md), a partition holding only mirrored nodes is not due at
+the label they are mirrored at: their assessments are the public graph's,
+and so is their sweep. The reconcile sweep opens an exclusive
 set of two `consistency_sweep` rows (`consistency:<tag_id|residual>`)
 for every due partition: a standard variant on the cheap tier
 (`CONSISTENCY_MODEL`) and a strong one (`CONSISTENCY_STRONG_MODEL`). The

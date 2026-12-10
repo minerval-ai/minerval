@@ -43,6 +43,7 @@ import { getGeneralMandate } from "./allocation-policy-service.js";
 import { credenceGap, impliedProbability } from "./quantity-math.js";
 import type { QuantityEstimate } from "../schemas/kinds.js";
 import { currentLabel } from "../llm/usage-context.js";
+import { ownWorkSql } from "./mirrored-node-service.js";
 import { importanceSql, notSetAsideSql, overlaid } from "./overlay-service.js";
 
 /**
@@ -197,6 +198,13 @@ export interface PartitionStatus {
    * in action-service.ts); with one label this is changed_since.
    */
   changed_at_own_label: number;
+  /**
+   * Of the live claims, those that are this deployment's to judge at the
+   * label of the work in progress: all of them, except where a mirror of
+   * the public graph is held, where a mirrored node at its own label is the
+   * public graph's (mirrored-node-service.ts, ownWorkSql).
+   */
+  own_claims: number;
 }
 
 /**
@@ -222,12 +230,14 @@ export async function listPartitions(minTagClaims: number): Promise<PartitionSta
     last_swept_at: Date | null;
     changed_since: number;
     changed_at_own_label: number;
+    own_claims: number;
   }>(
     `WITH live AS (
-       SELECT id, ${importanceSql("claims")} AS importance FROM claims WHERE state = 'active' AND merged_into IS NULL
+       SELECT id, ${importanceSql("claims")} AS importance, (TRUE${ownWorkSql("claims")}) AS own
+         FROM claims WHERE state = 'active' AND merged_into IS NULL
      ),
      tagged AS (
-       SELECT tg.tag_id, l.id AS claim_id, l.importance
+       SELECT tg.tag_id, l.id AS claim_id, l.importance, l.own
          FROM taggings tg
          JOIN live l ON l.id = tg.subject_id
          JOIN tags t ON t.id = tg.tag_id AND t.status = 'active'
@@ -237,10 +247,10 @@ export async function listPartitions(minTagClaims: number): Promise<PartitionSta
        SELECT tag_id FROM tagged GROUP BY tag_id HAVING COUNT(*) >= $1
      ),
      members AS (
-       SELECT tag_id, claim_id, importance FROM tagged
+       SELECT tag_id, claim_id, importance, own FROM tagged
         WHERE tag_id IN (SELECT tag_id FROM sweepable)
        UNION ALL
-       SELECT NULL::uuid, l.id, l.importance FROM live l
+       SELECT NULL::uuid, l.id, l.importance, l.own FROM live l
         WHERE NOT EXISTS (SELECT 1 FROM tagged t
                            WHERE t.claim_id = l.id
                              AND t.tag_id IN (SELECT tag_id FROM sweepable))
@@ -251,7 +261,7 @@ export async function listPartitions(minTagClaims: number): Promise<PartitionSta
         GROUP BY tag_id, partition
      ),
      keyed AS (
-       SELECT m.tag_id, m.claim_id, m.importance, ls.at
+       SELECT m.tag_id, m.claim_id, m.importance, m.own, ls.at
          FROM members m
          LEFT JOIN last_sweep ls
                 ON ls.tag_id IS NOT DISTINCT FROM m.tag_id
@@ -283,7 +293,8 @@ export async function listPartitions(minTagClaims: number): Promise<PartitionSta
             COALESCE(SUM(k.importance::numeric), 0)::real AS importance_mass,
             k.at AS last_swept_at,
             COALESCE(MAX(ch.n), 0)::int AS changed_since,
-            COALESCE(MAX(ch.own), 0)::int AS changed_at_own_label
+            COALESCE(MAX(ch.own), 0)::int AS changed_at_own_label,
+            COUNT(*) FILTER (WHERE k.own)::int AS own_claims
        FROM keyed k
        LEFT JOIN tags t ON t.id = k.tag_id
        LEFT JOIN changed ch ON ch.tag_id IS NOT DISTINCT FROM k.tag_id
@@ -297,6 +308,7 @@ export async function listPartitions(minTagClaims: number): Promise<PartitionSta
     importance_mass: Number(r.importance_mass),
     changed_since: Number(r.changed_since),
     changed_at_own_label: Number(r.changed_at_own_label),
+    own_claims: Number(r.own_claims),
   }));
 }
 
@@ -307,7 +319,9 @@ export async function listPartitions(minTagClaims: number): Promise<PartitionSta
  * sweep is not due (the sweep would read what it already read), nor is one
  * swept within CONSISTENCY_BOUNDS.resweepHours, nor one with a sweep still
  * running (younger than the reclaim window) or failed within the re-sweep
- * interval.
+ * interval. Nor is one with no node of this deployment's own: where a
+ * mirror of the public graph is held, a partition of mirrored nodes alone
+ * is the public graph's to sweep, as their assessments are its to make.
  */
 export async function duePartitions(minTagClaims: number): Promise<DuePartition[]> {
   const [partitions, running] = await Promise.all([
@@ -325,7 +339,7 @@ export async function duePartitions(minTagClaims: number): Promise<DuePartition[
   const busy = (p: PartitionStatus) =>
     running.some((r) => r.partition === p.partition && r.tag_id === p.tag_id);
   const due = partitions
-    .filter((p) => p.claims > 0 && !busy(p))
+    .filter((p) => p.claims > 0 && p.own_claims > 0 && !busy(p))
     .filter(
       (p) =>
         p.last_swept_at === null ||
