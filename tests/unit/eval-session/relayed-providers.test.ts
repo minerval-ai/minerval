@@ -35,4 +35,24 @@ describe("relayedProviders", () => {
     expect(out.models.STEWARD_MODEL).toMatch(/^claude-/);
     expect(JSON.stringify(out)).not.toContain("or-key");
   });
+
+  it("gives every setting the deployment has set, from its environment or the app, and no secret or fact of its machine", () => {
+    vi.stubEnv("FEATURES_OFF", "prizes");
+    vi.stubEnv("STEWARD_MODEL", "claude-opus-5-5");
+    vi.stubEnv("PROVIDER_LABELS", '{"anthropic":["public"]}');
+    vi.stubEnv("DATABASE_URL", "postgresql://owner:pw@db/minerval");
+    vi.stubEnv("PORT", "3000");
+    vi.stubEnv("EVAL_SESSION_EGRESS", "allowlist");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-secret");
+    noteStoredSettings({ MATCHING_TOP_K: "12", OPENROUTER_API_KEY: "or-key" });
+    const { settings } = relayedProviders();
+    expect(settings).toMatchObject({
+      FEATURES_OFF: "prizes",
+      STEWARD_MODEL: "claude-opus-5-5",
+      PROVIDER_LABELS: '{"anthropic":["public"]}',
+      MATCHING_TOP_K: "12",
+    });
+    for (const k of ["DATABASE_URL", "PORT", "EVAL_SESSION_EGRESS", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) expect(settings).not.toHaveProperty(k);
+    expect(JSON.stringify(settings)).not.toMatch(/secret|or-key|owner:pw/);
+  });
 });

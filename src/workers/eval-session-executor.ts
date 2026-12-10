@@ -36,7 +36,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { rawQuery, closeDb } from "../db/client.js";
-import { loadConfig } from "../config.js";
+import { loadConfig, storedSettings } from "../config.js";
 import { startStoredSettings } from "../services/settings-service.js";
 import { relayMessages, relayOpenAiDialect } from "../llm/client.js";
 import { SETTINGS } from "../settings-registry.js";
@@ -676,23 +676,60 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
 }
 
 /**
- * What the session's start tells its runner of the models the copy of
- * Minerval it runs can call: the providers besides Anthropic the gateway
- * relays to (those the deployment holds a key for, and its declared
- * endpoints with their rates), and the deployment's own model settings, so
- * the copy can be run the way the deployment runs. Whether a provider is
- * allowed and cleared for the session's label is asked at each call.
+ * The machine's settings a copy of Minerval takes from the deployment: those
+ * that decide what it does (who reads it, its labels, which provider may see
+ * what), not facts about the machine it runs on, which the copy has its own
+ * of (its database, its port, its queues), nor secrets.
+ */
+const COPIED_MACHINE_SETTINGS = new Set([
+  "ENVIRONMENT",
+  "PROVIDER_LABELS",
+  "READS",
+  "MEMBERS_LABEL",
+  "PUBLISHED_LABEL",
+  "SUPPORT_ACT_MAX_OWLS",
+  "SUPPORT_DAY_MAX_OWLS",
+  "SIGN_IN_VALID_HOURS",
+  "EVENT_WEBHOOK_ALLOWED_HOSTS",
+]);
+
+/**
+ * What the session's start tells its runner of the deployment the copy of
+ * Minerval it runs stands for (docs/eval-sessions.md, "The copy runs as the
+ * deployment does"):
+ *
+ *   providers  The providers besides Anthropic the gateway relays to (those
+ *              the deployment holds a key for, and its declared endpoints
+ *              with their rates). Whether one is allowed and cleared for the
+ *              session's label is asked at each call.
+ *   settings   Every setting the deployment has set, as its environment
+ *              variable holds it: in the machine's environment or config
+ *              file, or by its administrators in the app. The runner writes
+ *              them into the copy's .env, so the copy starts as the
+ *              deployment runs; a setting left unset takes the checkout's
+ *              default, as it would on the deployment running that commit.
+ *              No secret is among them, and no fact about the deployment's
+ *              machine.
+ *   models     The model each role runs on, set or default, for the brief.
  */
 export function relayedProviders(): {
   providers: { openai: boolean; openrouter: boolean; endpoints: { name: string; input_usd_per_mtok: number; output_usd_per_mtok: number }[] };
+  settings: Record<string, string>;
   models: Record<string, string>;
 } {
   const config = loadConfig();
+  const stored = storedSettings().now;
+  const settings: Record<string, string> = {};
   const models: Record<string, string> = {};
   for (const row of SETTINGS) {
-    if (!row.key.startsWith("models.") || !row.field || row.retired) continue;
-    const value = (config as unknown as Record<string, unknown>)[row.field];
-    if (typeof value === "string" && value) models[row.env] = value;
+    if (row.retired || row.secret || row.key.startsWith("eval_sessions.")) continue;
+    if (row.where === "machine" && !COPIED_MACHINE_SETTINGS.has(row.env)) continue;
+    const text = process.env[row.env] ?? (row.where === "machine" ? undefined : stored[row.env]);
+    if (text !== undefined && text !== "") settings[row.env] = text;
+    if (row.key.startsWith("models.") && row.field) {
+      const value = (config as unknown as Record<string, unknown>)[row.field];
+      if (typeof value === "string" && value) models[row.env] = value;
+    }
   }
   return {
     providers: {
@@ -704,6 +741,7 @@ export function relayedProviders(): {
         output_usd_per_mtok: e.outputUsdPerMtok,
       })),
     },
+    settings,
     models,
   };
 }

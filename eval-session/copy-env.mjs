@@ -33,26 +33,88 @@ export function copyModelEnv(session, gateway, token) {
   return env;
 }
 
-/** The brief's sentence on which models the copy can call, and the deployment's own model settings. */
-export function copyModelsSentence(session) {
+/**
+ * Every variable the copy of Minerval a session runs is given, in the order
+ * they are laid down, a later one winning (docs/eval-sessions.md, "The copy
+ * runs as the deployment does"):
+ *
+ *   1. The deployment's settings: every one it has set, and the model each
+ *      role runs on, as the session's start gives them.
+ *   2. What is the copy's own: its database, which is in the container and
+ *      not encrypted, the key its API takes, read-only SQL's two login roles
+ *      and the password of the role that holds reads to a clearance.
+ *   3. The gateway, for every model provider (copyModelEnv).
+ *
+ * `own` holds the copy's secrets, made by the runner. ENVIRONMENT is the
+ * deployment's, production where it says nothing. Pure, so it is tested
+ * apart from the runner.
+ */
+export function copyEnv(session, gateway, token, own) {
+  const db = own.databaseUrl;
+  const at = (user, password) => {
+    const url = new URL(db);
+    url.username = user;
+    url.password = password;
+    return url.toString();
+  };
+  return {
+    ...(session.settings ?? {}),
+    ...(session.models ?? {}),
+    ENVIRONMENT: session.settings?.ENVIRONMENT ?? "production",
+    DATABASE_URL: db,
+    CORPUS_DATABASE_URL: db,
+    DATABASE_TLS: "off",
+    API_KEYS: own.apiKey,
+    CLEARED_ROLE_PASSWORD: own.clearedRolePassword,
+    SQL_AGENT_DB_USERNAME: "minerval_sql_agent",
+    SQL_AGENT_DB_PASSWORD: own.sqlAgentPassword,
+    SQL_AGENT_DATABASE_URL: at("minerval_sql_agent", own.sqlAgentPassword),
+    SQL_CALLER_DB_USERNAME: "minerval_sql_caller",
+    SQL_CALLER_DB_PASSWORD: own.sqlCallerPassword,
+    SQL_CALLER_DATABASE_URL: at("minerval_sql_caller", own.sqlCallerPassword),
+    ...copyModelEnv(session, gateway, token),
+  };
+}
+
+/** The variables as lines of a .env file, each value quoted where it must be. */
+export function dotenvText(env) {
+  const line = ([k, v]) => {
+    const value = String(v);
+    if (/^[A-Za-z0-9_.,:/@+=%-]*$/.test(value)) return `${k}=${value}`;
+    // dotenv takes a quoted value as it is written, so the quote is one the value does not hold.
+    const quote = ["'", '"', "`"].find((q) => !value.includes(q));
+    if (!quote) throw new Error(`${k} holds every kind of quote, so it cannot be written to a .env file.`);
+    return `${k}=${quote}${value}${quote}`;
+  };
+  return Object.entries(env).map(line).join("\n") + "\n";
+}
+
+/** The brief's sentences on how the copy is set: as the deployment runs, and what reaches the gateway. */
+export function copySentence(session, prepared) {
   const providers = session.providers ?? {};
   const names = ["Anthropic (claude-… ids)"];
   if (providers.openai) names.push(`OpenAI ("gpt-…" ids)`);
   if (providers.openrouter) names.push(`OpenRouter ("vendor/model" ids)`);
   for (const e of providers.endpoints ?? []) names.push(`the deployment's endpoint "${e.name}" ("endpoint:${e.name}/…" ids)`);
+  const settings = Object.keys(session.settings ?? {});
   const models = Object.entries(session.models ?? {});
   return (
-    `The copy's model calls go through the gateway to ${names.join(", ")}, each on your budget; the variables ` +
-    `that point it there are already set and written to its .env.` +
+    `The copy of Minerval in the checkout is set as the deployment runs. Its .env holds every setting the ` +
+    `deployment has set (${settings.length}), its ENVIRONMENT included, and the model each role runs on` +
+    (models.length > 0 ? `: ${models.map(([k, v]) => `${k}=${v}`).join(", ")}` : "") +
+    `. A setting the deployment left unset takes this checkout's default. The corpus harness's --profile=production applies the public graph's own pins over these; leave it off unless the public graph is what you measure. Change a setting only where your eval is ` +
+    `about it, and say in your report what you changed and why; anything else you change makes the copy less like ` +
+    `the deployment it stands for. ` +
+    (prepared.ok
+      ? `Its dependencies are installed and its database prepared as the deployment's start prepares one ` +
+        `(npx tsx scripts/prepare-database.ts: migrations, read-only SQL's login roles, labels). `
+      : `Preparing it failed, and you will need to finish it: ${prepared.message} `) +
+    `Its API, started with npm run dev, takes the key in API_KEYS as x-api-key. ` +
+    `Its model calls go through the gateway to ${names.join(", ")}, each on your budget.` +
     (providers.openai
       ? ` Embeddings go through the gateway too, with the deployment's embedding model (text-embedding-3-small), ` +
         `so the copy searches and matches as a deployment does. They are not charged: they cost too little to count.`
       : ` The deployment holds no OpenAI key, so the copy has no embeddings and searches and matches by ` +
-        `keywords alone, as the deployment itself does.`) +
-    (models.length > 0
-      ? ` The deployment runs its roles on these models, which the copy does not use until you set them: ` +
-        models.map(([k, v]) => `${k}=${v}`).join(", ") +
-        `.`
-      : "")
+        `keywords alone, as the deployment itself does.`)
   );
 }

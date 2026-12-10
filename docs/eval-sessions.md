@@ -89,7 +89,8 @@ The session is a row on the ledger, kind `eval_session`, group
    first checks that it can reach nothing without the gateway. Then it asks the gateway for
    the session (brief, commit, budget, the claims, where its graph tools are),
    fetches the checkout through the gateway (which uses the worker's GitHub
-   credential), starts its own Postgres, and runs Claude Code on the brief
+   credential), starts its own Postgres, sets up the copy of Minerval as the
+   deployment runs (below, "The copy runs as the deployment does"), and runs Claude Code on the brief
    through the Agent SDK with permissions bypassed: no person is watching,
    and the container is the boundary.
 3. Every model call the session makes, and every call the copy of Minerval
@@ -239,9 +240,38 @@ provider it holds a key for, and its endpoints with their rates. The runner
 points the copy's adapters at the gateway for each, with the session's token
 as the key (`eval-session/copy-env.mjs`: `OPENAI_BASE_URL`,
 `OPENROUTER_BASE_URL`, and `MODEL_ENDPOINTS` naming each endpoint at its
-route), and the brief names them, with the deployment's own model settings
-(`STEWARD_MODEL`, `MATCHER_MODEL` and the rest), which the copy does not use
-until the session sets them.
+route), and the brief names them.
+
+## The copy runs as the deployment does
+
+An eval measures the deployment only as far as the copy behaves like it, so
+the copy starts as the deployment runs and the session changes only what
+its eval is about.
+
+- **Its settings.** The session's start carries every setting the
+  deployment has set, as its environment variable holds it: from the
+  machine's environment or config file, or set by the administrators in the
+  app (`relayedProviders` in `src/workers/eval-session-executor.ts`), and
+  the model each role runs on. No secret is among them, and of the
+  machine's settings only those that decide what the deployment does
+  (`ENVIRONMENT`, `PROVIDER_LABELS`, `READS`, the members' and published
+  labels, the support limits, the sign-in time, the webhook hosts), not
+  facts about its machine. The runner writes them into the copy's `.env`
+  (`copyEnv` in `eval-session/copy-env.mjs`), then what is the copy's own (its
+  database, unencrypted in the container; the key its API takes; read-only
+  SQL's two login roles and the cleared role's password, each made fresh),
+  then the gateway for every provider. A setting the deployment left unset
+  takes the checkout's default, as it would on the deployment running that
+  commit. The copy runs as production unless the deployment says otherwise.
+- **Its database.** Before the session begins, the runner installs the
+  copy's dependencies and runs `scripts/prepare-database.ts`, the steps the
+  API's own start takes (`src/db/prepare-database.ts`): migrations and
+  read-only SQL's roles in production, a members-only deployment's label
+  split, and the enforcement step. If a step fails, the brief says which
+  and what it printed, and the session finishes it.
+- **The brief** says that the copy is set this way, lists the models, and
+  asks the session to change a setting only where its eval is about it and
+  to say in its report what it changed.
 
 What the run log keeps of a call is what is new since the session's last
 call in the same conversation (a conversation is known by its system prompt
