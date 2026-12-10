@@ -487,6 +487,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "One wake for each correspondent, written inside runAtLabel at its label, naming a change that was looked for at that label. A change it does not read is not found and not named.",
     ],
   ],
+  "src/workers/eval-session-executor.ts": [
+    [
+      "The eval worker finds commissioned sessions at every label and claims one; the session then runs at the label of its own row.",
+      "The claim of the one ledger row it found (its status, nothing else); the session is served inside runAtLabel at that row's label.",
+    ],
+  ],
   "src/workers/local-runner.ts": [
     [
       "The runner finds waiting work at every label (queued jobs, covered ledger rows, pending claims); each piece then runs at the label of its own row.",
