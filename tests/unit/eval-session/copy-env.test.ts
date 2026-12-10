@@ -39,6 +39,9 @@ describe("the copy's model variables", () => {
     expect(text).toMatch(/OpenRouter/);
     expect(text).not.toMatch(/OpenAI \(/);
     expect(text).toMatch(/MATCHER_MODEL=openai\/gpt-6-luna/);
-    expect(text).toMatch(/Embeddings are not relayed/);
+    // No OpenAI key: no embeddings, as in the deployment itself.
+    expect(text).toMatch(/no embeddings/);
+    const withOpenAi = copyModelsSentence({ providers: { openai: true } }) as string;
+    expect(withOpenAi).toMatch(/Embeddings go through the gateway too/);
   });
 });

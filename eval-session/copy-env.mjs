@@ -43,8 +43,12 @@ export function copyModelsSentence(session) {
   const models = Object.entries(session.models ?? {});
   return (
     `The copy's model calls go through the gateway to ${names.join(", ")}, each on your budget; the variables ` +
-    `that point it there are already set and written to its .env. Embeddings are not relayed, so the copy ` +
-    `searches and matches by keywords alone.` +
+    `that point it there are already set and written to its .env.` +
+    (providers.openai
+      ? ` Embeddings go through the gateway too, with the deployment's embedding model (text-embedding-3-small), ` +
+        `so the copy searches and matches as a deployment does. They are not charged: they cost too little to count.`
+      : ` The deployment holds no OpenAI key, so the copy has no embeddings and searches and matches by ` +
+        `keywords alone, as the deployment itself does.`) +
     (models.length > 0
       ? ` The deployment runs its roles on these models, which the copy does not use until you set them: ` +
         models.map(([k, v]) => `${k}=${v}`).join(", ") +

@@ -52,6 +52,7 @@ import { ModelNotPricedError } from "../llm/pricing.js";
 import { Server as McpServer } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "./embedding-model.js";
 
 /** What the gateway knows of one live session. Every function runs inside the session's run. */
 export interface GatewaySession {
@@ -72,6 +73,12 @@ export interface GatewaySession {
     path: OpenAiDialectRelayRequest["path"];
     body: Record<string, unknown>;
   }): Promise<RelayResult>;
+  /**
+   * Embeddings for the copy of Minerval the session runs: the deployment's
+   * one embedding model (embedding-model.ts), cleared for the session's
+   * label. Not metered, as nowhere in Minerval: they are too cheap to count.
+   */
+  embed(texts: string[]): Promise<{ vectors: number[][]; tokens: number }>;
   /** The tarball of the commit the session works on. */
   checkout(): Promise<Response>;
   /** What the runner hands back when the session ends. */
@@ -234,7 +241,14 @@ export function openAiDialectRoute(
 }
 
 /** The routes that serve a session something it must not have before it is shown to be confined. */
-const HELD_UNTIL_CONFINED = new Set(["/session", "/session/checkout", "/mcp", "/v1/messages", "/v1/messages/count_tokens"]);
+const HELD_UNTIL_CONFINED = new Set([
+  "/session",
+  "/session/checkout",
+  "/mcp",
+  "/v1/messages",
+  "/v1/messages/count_tokens",
+  "/openai/v1/embeddings",
+]);
 const heldUntilConfined = (pathname: string): boolean => HELD_UNTIL_CONFINED.has(pathname) || openAiDialectRoute(pathname) !== null;
 
 /** Why a tunnel is refused, or null where it may be opened, with the address to open it to. */
@@ -421,16 +435,61 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       }
     }
 
+    // Embeddings, on OpenAI's API, for the deployment's one embedding model:
+    // every vector in a graph must come from the same model, so the copy is
+    // given no other (embedding-model.ts).
+    if (req.method === "POST" && url.pathname === "/openai/v1/embeddings") {
+      let body: Record<string, unknown>;
+      try {
+        body = JSON.parse((await readBody(req)).toString("utf8")) as Record<string, unknown>;
+      } catch {
+        return apiError(res, 400, "invalid_request_error", "The request body is not JSON.");
+      }
+      const input = typeof body.input === "string" ? [body.input] : body.input;
+      if (!Array.isArray(input) || input.length === 0 || !input.every((t) => typeof t === "string")) {
+        return apiError(res, 400, "invalid_request_error", "input must be a string or a list of strings.");
+      }
+      if (body.model !== EMBEDDING_MODEL || (body.dimensions !== undefined && body.dimensions !== EMBEDDING_DIMENSIONS)) {
+        return apiError(
+          res,
+          400,
+          "invalid_request_error",
+          `The gateway embeds with ${EMBEDDING_MODEL} at ${EMBEDDING_DIMENSIONS} dimensions only, the model every vector in a graph comes from.`
+        );
+      }
+      const { spentMicroUsd, ceilingMicroUsd } = session.spend();
+      if (spentMicroUsd >= ceilingMicroUsd) {
+        return apiError(res, 400, "invalid_request_error", "This eval session's budget is spent, so the gateway relays no more model calls.");
+      }
+      try {
+        const { vectors, tokens } = await session.embed(input as string[]);
+        return sendJson(res, 200, {
+          object: "list",
+          // In the encoding asked for: OpenAI's SDK asks for base64 unless told otherwise.
+          data: vectors.map((embedding, index) => ({
+            object: "embedding",
+            index,
+            embedding: body.encoding_format === "base64" ? Buffer.from(new Float32Array(embedding).buffer).toString("base64") : embedding,
+          })),
+          model: EMBEDDING_MODEL,
+          usage: { prompt_tokens: tokens, total_tokens: tokens },
+        });
+      } catch (err) {
+        const failure = failureOf(err);
+        if (!failure.known) log("[gateway] embedding failed:", err instanceof Error ? err.message : err);
+        if (failure.body) return sendJson(res, failure.status, failure.body);
+        return apiError(res, failure.status, failure.status === 400 ? "invalid_request_error" : "api_error", failure.message);
+      }
+    }
+
     const dialect = req.method === "POST" ? openAiDialectRoute(url.pathname) : null;
     if (!dialect && /^\/(openai|openrouter|endpoints)\//.test(url.pathname)) {
       return apiError(
         res,
         404,
         "not_found_error",
-        `The gateway relays ${url.pathname.endsWith("/embeddings") ? "no embeddings, since Minerval does not meter them and a " +
-          "session's budget could not bound them; the copy of Minerval falls back to keyword search without them. It relays " : ""}` +
-          "these calls only, each on the API Minerval's own adapter speaks: POST /openai/v1/responses, " +
-          "POST /openrouter/v1/chat/completions and POST /endpoints/<name>/v1/chat/completions."
+        "The gateway relays these calls only, each on the API Minerval's own adapter speaks: POST /openai/v1/responses, " +
+          "POST /openai/v1/embeddings, POST /openrouter/v1/chat/completions and POST /endpoints/<name>/v1/chat/completions."
       );
     }
     if (dialect) {

@@ -42,6 +42,7 @@ function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_
       usage: { inputTokens: 1, outputTokens: 1 },
       servedModel: String(input.body.model),
     }),
+    embed: async (texts) => ({ vectors: texts.map((_, i) => [i, 0.5]), tokens: texts.length * 3 }),
     checkout: async () => new Response("tarball"),
     result: async () => {},
     egress: { mode: "open", hosts: () => [], probed: () => {}, note: () => {} },
@@ -198,16 +199,47 @@ describe("the gateway", () => {
     ]);
   });
 
-  it("names the routes it relays, and says why embeddings are not among them", async () => {
+  it("names the routes it relays", async () => {
     expect(openAiDialectRoute("/openai/v1/chat/completions")).toBeNull();
     expect(openAiDialectRoute("/endpoints/Bad Name/v1/chat/completions")).toBeNull();
     const base = await up(session());
+    const res = await fetch(`${base}/openai/v1/chat/completions`, {
+      method: "POST",
+      headers: { authorization: "Bearer evs_tok", "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(res.status).toBe(404);
+    const text = await res.text();
+    expect(text).toMatch(/POST \/openai\/v1\/responses/);
+    expect(text).toMatch(/POST \/openai\/v1\/embeddings/);
+  });
+
+  it("embeds for the copy with the deployment's embedding model, in OpenAI's shape, and refuses any other", async () => {
+    const seen: string[][] = [];
+    const base = await up(
+      session({
+        embed: async (texts) => {
+          seen.push(texts);
+          return { vectors: texts.map((_, i) => [i, 0.5]), tokens: 7 };
+        },
+      })
+    );
     const openai = new OpenAI({ apiKey: "evs_tok", baseURL: `${base}/openai/v1`, maxRetries: 0 });
-    const err = await openai.embeddings.create({ model: "text-embedding-3-small", input: "x" }).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(OpenAI.APIError);
-    expect((err as InstanceType<typeof OpenAI.APIError>).status).toBe(404);
-    expect((err as Error).message).toMatch(/no embeddings, since Minerval does not meter them/);
-    expect((err as Error).message).toMatch(/POST \/openai\/v1\/responses/);
+    // As embedding-service.ts asks: no encoding named, so the SDK asks for base64 and decodes it.
+    const out = await openai.embeddings.create({ model: "text-embedding-3-small", input: ["a", "b"], dimensions: 1536 });
+    expect(seen).toEqual([["a", "b"]]);
+    expect(out.data.map((d) => Array.from(d.embedding))).toEqual([
+      [0, 0.5],
+      [1, 0.5],
+    ]);
+    const floats = await openai.embeddings.create({ model: "text-embedding-3-small", input: "a", encoding_format: "float" });
+    expect(floats.data[0]!.embedding).toEqual([0, 0.5]);
+    expect(out.usage.prompt_tokens).toBe(7);
+
+    const other = await openai.embeddings.create({ model: "text-embedding-3-large", input: "x", encoding_format: "float" }).catch((e: unknown) => e);
+    expect((other as InstanceType<typeof OpenAI.APIError>).status).toBe(400);
+    expect((other as Error).message).toMatch(/text-embedding-3-small at 1536 dimensions only/);
+    expect(seen).toEqual([["a", "b"], ["a"]]);
   });
 
   it("passes on an OpenAI-dialect provider's error with its status, in OpenAI's shape", async () => {

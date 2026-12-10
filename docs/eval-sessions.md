@@ -225,9 +225,14 @@ copy wrote it, but for the deployment's own terms with each provider:
 that do not train on prompts (`data_collection: deny`). An endpoint's call is
 priced from its declared rates, and refused when it reports no token counts,
 as every call to one is. These calls are not streamed, since Minerval's own
-adapters never stream them. Embeddings are not relayed: Minerval does not
-meter them, so a session's budget could not bound them, and the copy
-searches and matches by keywords without them.
+adapters never stream them. Embeddings go through the gateway too, at
+`POST /openai/v1/embeddings`, for the deployment's one embedding model
+(`text-embedding-3-small` at 1536 dimensions; any other is refused, since
+every vector in a graph must come from one model), cleared for the
+session's label. They are not charged to the budget, as they are charged
+nowhere in Minerval: they cost too little to count. Without them the copy
+would search and match by keywords alone, and an eval of the Matcher would
+measure a weaker system than a deployment runs.
 
 The session's start tells the runner which of these the deployment has: a
 provider it holds a key for, and its endpoints with their rates. The runner

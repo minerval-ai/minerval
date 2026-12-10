@@ -63,6 +63,7 @@ import { evalLauncher, type EvalLauncher } from "../services/eval-launcher.js";
 import { RequestDeltas, startGateway, tokenHash, type Gateway, type GatewaySession } from "../services/eval-gateway.js";
 import { getGithubBearer, githubAuthConfigured } from "../services/github-app-auth.js";
 import { createEvalGraphTools } from "../services/eval-graph-tools.js";
+import { embedTexts } from "../services/embedding-service.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
 import { getOrCreateSource } from "../services/source-service.js";
@@ -415,6 +416,11 @@ async function serveSession(
     relayOpenAiDialect: AsyncResource.bind(async (input) => {
       calls += 1;
       return relayOpenAiDialect(input);
+    }),
+    // In the session's run, at its label, so the provider is cleared for it.
+    embed: AsyncResource.bind(async (texts: string[]) => {
+      calls += 1;
+      return embedTexts(texts);
     }),
     checkout: async () => {
       const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
