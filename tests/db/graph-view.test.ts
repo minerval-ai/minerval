@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { rawQuery } from "../../src/db/client.js";
 import { layOutGraph, placeNewNodes } from "../../src/services/graph-layout-service.js";
 import { graphEdges, graphLayout, graphTag, graphTags } from "../../src/services/graph-service.js";
-import { seedAction, seedClaim } from "./helpers.js";
+import { seedAction, seedClaim, seedUser } from "./helpers.js";
 
 const DIMS = 1536;
 
@@ -73,7 +73,15 @@ describe("the whole-graph map", () => {
       `INSERT INTO assessments (claim_id, status, confidence, reasoning_trace, is_current) VALUES ($1, 'supported', 0.8, 'dbtest', TRUE)`,
       [a[0]!]
     );
+    // Work on a1 is under way: a commission pays for it. The row on a2 is open on the ledger and nobody has
+    // paid for it, which is not work under way.
     await seedAction({ group: `graph-${suffix}`, costMicroUsd: 1, claimId: a[1]! });
+    await rawQuery(
+      `INSERT INTO action_allocations (exclusion_group, claim_id, user_id, amount_micro_usd, commissioned_by, brief, reason)
+       VALUES ($1, $2, $3, 5000000, 'claim_steward', 'dbtest brief', 'dbtest reason')`,
+      [`graph-${suffix}`, a[1]!, await seedUser("graph-funder")]
+    );
+    await seedAction({ group: `graph-unpaid-${suffix}`, costMicroUsd: 1, claimId: a[2]! });
   });
 
   it("lays the graph out by meaning, and a node added later goes among its neighbours without moving the rest", async () => {
