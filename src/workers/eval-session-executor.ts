@@ -36,7 +36,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { rawQuery, closeDb } from "../db/client.js";
-import { loadConfig } from "../config.js";
+import { loadConfig, storedSettings } from "../config.js";
 import { startStoredSettings } from "../services/settings-service.js";
 import { relayMessages, relayOpenAiDialect } from "../llm/client.js";
 import { SETTINGS } from "../settings-registry.js";
@@ -64,6 +64,9 @@ import { RequestDeltas, startGateway, tokenHash, type Gateway, type GatewaySessi
 import { getGithubBearer, githubAuthConfigured } from "../services/github-app-auth.js";
 import { createEvalGraphTools } from "../services/eval-graph-tools.js";
 import { embedTexts } from "../services/embedding-service.js";
+import { evalServices } from "../services/eval-services.js";
+import { storedModelPrices } from "../services/model-price-service.js";
+import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
 import { getOrCreateSource } from "../services/source-service.js";
@@ -385,7 +388,7 @@ async function serveSession(
       launcher: launcher.name,
       image: config.evalSessionImage,
       egress: egressMode,
-      ...(egressMode === "allowlist" ? { allowed_hosts: config.evalSessionAllowedHosts } : {}),
+      ...(egressMode === "allowlist" ? { allowed_hosts: await sessionHosts() } : {}),
     });
   }
 
@@ -405,8 +408,11 @@ async function serveSession(
       claims,
       graph: { mcp_path: "/mcp" },
       requested_by: session.requested_by,
-      egress: egressMode === "allowlist" ? { mode: egressMode, hosts: loadConfig().evalSessionAllowedHosts } : { mode: egressMode },
+      egress: egressMode === "allowlist" ? { mode: egressMode, hosts: await sessionHosts() } : { mode: egressMode },
       ...relayedProviders(),
+      // The prices the deployment meters at, so the copy's own spend lines
+      // and cost rows are priced as the deployment's (model-price-service.ts).
+      model_prices: await storedModelPrices().catch(() => null),
     })),
     spend: () => ({ spentMicroUsd: meter.billedMicroUsd, ceilingMicroUsd: ceiling, hostingMicroUsd: hosting }),
     relay: AsyncResource.bind(async (input) => {
@@ -417,6 +423,19 @@ async function serveSession(
       calls += 1;
       return relayOpenAiDialect(input);
     }),
+    // The deployment's outside services, each call in the session's run, at
+    // its label and on its budget (eval-services.ts).
+    services: Object.fromEntries(
+      Object.entries(evalServices()).map(([name, service]) => [
+        name,
+        {
+          ...service,
+          clear: AsyncResource.bind(service.clear),
+          meterRequest: AsyncResource.bind(service.meterRequest),
+          meterResponse: AsyncResource.bind(service.meterResponse),
+        },
+      ])
+    ),
     // In the session's run, at its label, so the provider is cleared for it.
     embed: AsyncResource.bind(async (texts: string[]) => {
       calls += 1;
@@ -433,7 +452,7 @@ async function serveSession(
     },
     egress: {
       mode: egressMode,
-      hosts: () => loadConfig().evalSessionAllowedHosts,
+      hosts: sessionHosts,
       probed: (r) => {
         probe = r;
       },
@@ -676,23 +695,83 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
 }
 
 /**
- * What the session's start tells its runner of the models the copy of
- * Minerval it runs can call: the providers besides Anthropic the gateway
- * relays to (those the deployment holds a key for, and its declared
- * endpoints with their rates), and the deployment's own model settings, so
- * the copy can be run the way the deployment runs. Whether a provider is
- * allowed and cleared for the session's label is asked at each call.
+ * Where a session's container may reach through the gateway
+ * (docs/eval-sessions.md, "Its network"): the hosts the deployment's own
+ * agents may fetch from, so that the copy of Minerval the session runs reads
+ * what the deployment would, and the session's own list
+ * (eval_sessions.allowed_hosts, the package registries to start with).
+ * Where the deployment holds its agents' fetches to a list (fetches.allowlist,
+ * in force by default where it holds material at a label other than
+ * `public`), that list and the session's; where it does not, any public
+ * host, as its agents may. Asked at each request, so a change is in force at
+ * once.
+ */
+export async function sessionHosts(): Promise<readonly string[] | "any"> {
+  if (!(await fetchListInForce())) return "any";
+  return [...new Set([...loadConfig().evalSessionAllowedHosts, ...fetchHosts()])];
+}
+
+/**
+ * The machine's settings a copy of Minerval takes from the deployment: those
+ * that decide what it does (who reads it, its labels, which provider may see
+ * what), not facts about the machine it runs on, which the copy has its own
+ * of (its database, its port, its queues), nor secrets.
+ */
+const COPIED_MACHINE_SETTINGS = new Set([
+  "ENVIRONMENT",
+  "PROVIDER_LABELS",
+  "READS",
+  "MEMBERS_LABEL",
+  "PUBLISHED_LABEL",
+  "SUPPORT_ACT_MAX_OWLS",
+  "SUPPORT_DAY_MAX_OWLS",
+  "SIGN_IN_VALID_HOURS",
+  "EVENT_WEBHOOK_ALLOWED_HOSTS",
+]);
+
+/**
+ * What the session's start tells its runner of the deployment the copy of
+ * Minerval it runs stands for (docs/eval-sessions.md, "The copy runs as the
+ * deployment does"):
+ *
+ *   providers  The providers besides Anthropic the gateway relays to (those
+ *              the deployment holds a key for, and its declared endpoints
+ *              with their rates). Whether one is allowed and cleared for the
+ *              session's label is asked at each call. And the outside
+ *              services it has that the gateway relays (eval-services.ts).
+ *   settings   Every setting the deployment has set, as its environment
+ *              variable holds it: in the machine's environment or config
+ *              file, or by its administrators in the app. The runner writes
+ *              them into the copy's .env, so the copy starts as the
+ *              deployment runs; a setting left unset takes the checkout's
+ *              default, as it would on the deployment running that commit.
+ *              No secret is among them, and no fact about the deployment's
+ *              machine.
+ *   models     The model each role runs on, set or default, for the brief.
  */
 export function relayedProviders(): {
-  providers: { openai: boolean; openrouter: boolean; endpoints: { name: string; input_usd_per_mtok: number; output_usd_per_mtok: number }[] };
+  providers: {
+    openai: boolean;
+    openrouter: boolean;
+    endpoints: { name: string; input_usd_per_mtok: number; output_usd_per_mtok: number }[];
+    services: string[];
+  };
+  settings: Record<string, string>;
   models: Record<string, string>;
 } {
   const config = loadConfig();
+  const stored = storedSettings().now;
+  const settings: Record<string, string> = {};
   const models: Record<string, string> = {};
   for (const row of SETTINGS) {
-    if (!row.key.startsWith("models.") || !row.field || row.retired) continue;
-    const value = (config as unknown as Record<string, unknown>)[row.field];
-    if (typeof value === "string" && value) models[row.env] = value;
+    if (row.retired || row.secret || row.key.startsWith("eval_sessions.")) continue;
+    if (row.where === "machine" && !COPIED_MACHINE_SETTINGS.has(row.env)) continue;
+    const text = process.env[row.env] ?? (row.where === "machine" ? undefined : stored[row.env]);
+    if (text !== undefined && text !== "") settings[row.env] = text;
+    if (row.key.startsWith("models.") && row.field) {
+      const value = (config as unknown as Record<string, unknown>)[row.field];
+      if (typeof value === "string" && value) models[row.env] = value;
+    }
   }
   return {
     providers: {
@@ -703,7 +782,9 @@ export function relayedProviders(): {
         input_usd_per_mtok: e.inputUsdPerMtok,
         output_usd_per_mtok: e.outputUsdPerMtok,
       })),
+      services: Object.keys(evalServices(config)),
     },
+    settings,
     models,
   };
 }

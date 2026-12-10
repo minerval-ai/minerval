@@ -25,9 +25,10 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import { availableParallelism, totalmem } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { randomBytes } from "node:crypto";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import { copyModelEnv, copyModelsSentence } from "./copy-env.mjs";
+import { copyEnv, copySentence, dotenvText } from "./copy-env.mjs";
 
 const GATEWAY = (process.env.EVAL_GATEWAY_URL ?? "").replace(/\/$/, "");
 const TOKEN = process.env.EVAL_SESSION_TOKEN ?? "";
@@ -106,12 +107,12 @@ async function probeEgress() {
   return { confined: reached.length === 0, reached };
 }
 
-/** Send every HTTPS request in the container through the gateway, which tunnels to the listed hosts only. */
+/** Send every HTTP and HTTPS request in the container through the gateway, which opens them only to the hosts the session may reach. */
 function useGatewayAsProxy() {
   const gateway = new URL(GATEWAY);
   const proxy = `${gateway.protocol}//session:${encodeURIComponent(TOKEN)}@${gateway.host}`;
   const noProxy = [gateway.hostname, "localhost", "127.0.0.1", "::1"].join(",");
-  for (const name of ["HTTPS_PROXY", "https_proxy"]) process.env[name] = proxy;
+  for (const name of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"]) process.env[name] = proxy;
   for (const name of ["NO_PROXY", "no_proxy"]) process.env[name] = noProxy;
   // Node's own fetch reads the proxy variables only when asked to.
   process.env.NODE_USE_ENV_PROXY = "1";
@@ -142,6 +143,44 @@ async function checkout(commit) {
   return git("rev-parse", "HEAD").trim();
 }
 
+/**
+ * Install the copy's dependencies and prepare its database as the
+ * deployment's start prepares one (scripts/prepare-database.ts), so the
+ * session begins on a copy that is ready. What failed is told to the
+ * session, which can finish the work itself.
+ */
+function prepareCopy(session) {
+  const step = (what, cmd, args) => {
+    try {
+      execFileSync(cmd, args, { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+      return null;
+    } catch (err) {
+      const said = `${err.stderr ?? ""}${err.stdout ?? ""}`.trim().split("\n").slice(-15).join("\n");
+      return `${what} failed (${cmd} ${args.join(" ")}):\n${said || (err instanceof Error ? err.message : String(err))}`;
+    }
+  };
+  // The prices the deployment meters at, stored where the copy's price
+  // refresh keeps them, so the copy prices as the deployment does from its
+  // first call (src/services/model-price-service.ts).
+  const prices = session.model_prices
+    ? (() => {
+        const path = "/work/model-prices.sql";
+        writeFileSync(
+          path,
+          `INSERT INTO platform_flags (key, value, updated_at) VALUES ('model_prices', $prices$${JSON.stringify(session.model_prices)}$prices$::jsonb, now()) ` +
+            `ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();\n`
+        );
+        return step("Storing the deployment's prices", "psql", ["-q", "-v", "ON_ERROR_STOP=1", "-d", process.env.DATABASE_URL, "-f", path]);
+      })
+    : () => null;
+  const failed =
+    step("Installing the dependencies", "npm", ["ci", "--no-audit", "--no-fund"]) ??
+    step("Preparing the database", "npx", ["tsx", "scripts/prepare-database.ts"]) ??
+    prices();
+  if (failed) console.error(`[runner] ${failed}`);
+  return failed ? { ok: false, message: failed } : { ok: true };
+}
+
 let spendCache = { at: 0, value: null };
 async function spend() {
   if (Date.now() - spendCache.at < 10_000 && spendCache.value) return spendCache.value;
@@ -170,7 +209,7 @@ async function spendLine() {
   }
 }
 
-function briefPrompt(session, base) {
+function briefPrompt(session, base, prepared) {
   const b = session.budget;
   const claims = session.claims?.length
     ? `\n\nThe questions about Minerval this session bears on are claims in the graph:\n` +
@@ -189,13 +228,17 @@ function briefPrompt(session, base) {
   const egress = session.egress ?? { mode: "open" };
   const network =
     egress.mode === "allowlist"
-      ? `This container reaches nothing outside but the gateway. HTTPS requests go through the gateway as a proxy ` +
-        `(HTTPS_PROXY is set for npm, pip, git, curl and Node), which opens them only to these hosts, each with ` +
-        `every host under it: ${(egress.hosts ?? []).join(", ") || "none"}. Any other host is refused, so that ` +
-        `nothing you read here can be sent anywhere the deployment did not choose; a fetch the copy of Minerval ` +
-        `you run makes to another host fails for the same reason. If the eval needs a host that is not listed, ` +
-        `say so in your report.`
-      : `Package registries are reachable for installs.`;
+      ? `This container reaches nothing outside but the gateway. HTTP and HTTPS requests go through the gateway as ` +
+        `a proxy (HTTPS_PROXY and HTTP_PROXY are set for npm, pip, git, curl and Node), which resolves each host and ` +
+        (egress.hosts === "any"
+          ? `opens them to any public address, as the deployment's own agents may fetch from any. `
+          : `opens them only to the hosts the deployment's own agents may fetch from and the package registries, each ` +
+            `with every host under it: ${(egress.hosts ?? []).join(", ") || "none"}. Any other host is refused, as it ` +
+            `is for the deployment's agents. `) +
+        `The copy of Minerval you run reads pages, documents and lookups (DOIs, Crossref, arXiv) through it as the ` +
+        `deployment does; the container's network resolves no outside name itself, so the copy leaves that to the ` +
+        `gateway (FETCH_PROXY_CHECKS_ADDRESSES). If the eval needs a host that is refused, say so in your report.`
+      : `The container's network reaches the internet directly.`;
   return (
     `You are an eval session: a Claude Code session commissioned to evaluate Minerval, the knowledge graph ` +
     `whose source is checked out at ${REPO} (commit ${session.commit}, repository ${session.repo}). You can ` +
@@ -209,7 +252,7 @@ function briefPrompt(session, base) {
     `tool call. When it is spent, the gateway relays no more model calls and the session ends; there is no ` +
     `other limit on how long you work.\n\n` +
     `This container: a Postgres of its own at postgres://session@localhost:5432/minerval (with pgvector), which ` +
-    `is not the deployment's database. ${machineSentence()} ${copyModelsSentence(session)} ${network} You hold no credential for ` +
+    `is not the deployment's database. ${machineSentence()} ${copySentence(session, prepared)} ${network} You hold no credential for ` +
     `anything outside: nothing here can reach production.\n\n` +
     `What you hand back:\n` +
     `1. Code changes as commits in ${REPO}. They are pushed as branch ${session.branch} for a person to review ` +
@@ -263,14 +306,19 @@ async function main() {
   const session = await (await gateway("/session")).json();
   const base = await checkout(session.commit);
 
-  // The session, and the Minerval it runs, call models through the gateway.
-  const modelEnv = copyModelEnv(session, GATEWAY, TOKEN);
-  Object.assign(process.env, modelEnv);
-  process.env.DATABASE_URL = "postgresql://session@localhost:5432/minerval";
-  writeFileSync(
-    join(REPO, ".env"),
-    [`DATABASE_URL=${process.env.DATABASE_URL}`, ...Object.entries(modelEnv).map(([k, v]) => `${k}=${k === "MODEL_ENDPOINTS" ? `'${v}'` : v}`)].join("\n") + "\n"
-  );
+  // The copy of Minerval the session runs, set as the deployment runs and
+  // its model calls sent through the gateway (copy-env.mjs).
+  const secret = () => randomBytes(24).toString("base64url");
+  const env = copyEnv(session, GATEWAY, TOKEN, {
+    databaseUrl: "postgresql://session@localhost:5432/minerval",
+    apiKey: `copy_${secret()}`,
+    clearedRolePassword: secret(),
+    sqlAgentPassword: secret(),
+    sqlCallerPassword: secret(),
+  });
+  Object.assign(process.env, env);
+  writeFileSync(join(REPO, ".env"), dotenvText(env));
+  const prepared = prepareCopy(session);
 
   let report = null;
   const evalTools = createSdkMcpServer({
@@ -347,7 +395,7 @@ async function main() {
     return error;
   };
 
-  let error = await drain(briefPrompt(session, base));
+  let error = await drain(briefPrompt(session, base, prepared));
   if (!report) {
     // Ended without a report: asked once, in the same conversation, while budget remains.
     const left = await spend().catch(() => null);

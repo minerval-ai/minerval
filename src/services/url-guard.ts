@@ -27,6 +27,7 @@ import { bodyToText } from "./document-text.js";
 import { assertProviderCleared } from "../llm/provider-clearance.js";
 import { addressForRun } from "./given-addresses.js";
 import { assertHostListed } from "./egress-hosts.js";
+import { loadConfig } from "../config.js";
 
 const MAX_REDIRECTS = 5;
 const FETCH_TIMEOUT_MS = 60_000;
@@ -135,6 +136,27 @@ export function isPrivateIp(ip: string): boolean {
 }
 
 /**
+ * Whether this fetch goes through a proxy that resolves the host itself and
+ * refuses a non-public address, so the name is left to it: the machine says
+ * its proxy does (FETCH_PROXY_CHECKS_ADDRESSES, set in an eval session's
+ * copy of Minerval, whose only way out is the gateway and whose network
+ * resolves no outside name), Node sends fetches through the proxy
+ * variables (NODE_USE_ENV_PROXY), one is set for the URL's scheme, and the
+ * host is not one NO_PROXY sends direct.
+ */
+export function sentThroughCheckingProxy(url: URL, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!loadConfig().fetchProxyChecksAddresses || env.NODE_USE_ENV_PROXY !== "1") return false;
+  const proxy = url.protocol === "https:" ? (env.HTTPS_PROXY ?? env.https_proxy) : (env.HTTP_PROXY ?? env.http_proxy);
+  if (!proxy) return false;
+  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const direct = (env.NO_PROXY ?? env.no_proxy ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase().replace(/^\*?\./, ""))
+    .filter(Boolean);
+  return !direct.some((e) => e === "*" || host === e || host.endsWith(`.${e}`));
+}
+
+/**
  * Validate one URL for server-side fetching: http/https only, and every
  * address its host resolves to must be public. Throws UnsafeUrlError.
  */
@@ -160,6 +182,7 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
     }
     return url;
   }
+  if (sentThroughCheckingProxy(url)) return url;
   let addresses: Array<{ address: string }>;
   try {
     addresses = await lookup(host, { all: true, verbatim: true });
