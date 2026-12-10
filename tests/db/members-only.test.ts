@@ -1090,7 +1090,8 @@ describe("release a page to readers who do not read its label, over HTTP", () =>
       expect(queue.items[1].as_it_would_be_released).toMatch(/^The vault was resealed/);
       expect(queue.items[4].wording_as_it_would_be_released).toBe(queue.items[1].as_it_would_be_released);
       expect(JSON.stringify(queue)).not.toContain(SECRET);
-      expect(JSON.stringify(queue)).not.toContain("9931");
+      // The code on its own, not four hex digits that happen to fall inside an id.
+      expect(JSON.stringify(queue)).not.toMatch(/(?<![0-9a-f])9931(?![0-9a-f])/);
       expect(JSON.stringify(queue)).not.toContain("A code.");
       expect(queue.items.every((i: Record<string, unknown>) => i.removals === undefined && i.as_written === undefined && typeof i.seen_as_released === "string")).toBe(true);
       expect(queue.items[4].removals_by_category).toEqual({ "security detail": 1 });

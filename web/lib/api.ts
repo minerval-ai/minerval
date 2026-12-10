@@ -117,6 +117,7 @@ function pathSegment(id: string): string {
 import type { PublishedPageSummary, PublishedPageView } from "./published";
 import type { LayerNode, PublishedLayer, PublishedLayerSummary } from "./published-layers";
 import type { ListedTool } from "./tool-catalog";
+import type { GraphEdges, GraphLayout, GraphTags, GraphTagView } from "./graph";
 
 async function apiGet<T>(path: string): Promise<T> {
   if (!BASE) throw new Error("MINERVAL_API_URL is not set");
@@ -392,6 +393,45 @@ export async function fetchTags(limit = 100, q?: string): Promise<TagSummary[]> 
     return r.tags;
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return [];
+    throw err;
+  }
+}
+
+// The whole-graph map (/graph, docs/graph-view.md). An API that predates
+// the routes reads as an empty graph, so the page still renders.
+export async function fetchGraphLayout(): Promise<GraphLayout | null> {
+  try {
+    return await apiGet<GraphLayout>(`/graph/layout`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export async function fetchGraphEdges(): Promise<GraphEdges | null> {
+  try {
+    return await apiGet<GraphEdges>(`/graph/edges`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export async function fetchGraphTags(): Promise<GraphTags | null> {
+  try {
+    return await apiGet<GraphTags>(`/graph/tags`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+/** One tag laid out; null where there is no such tag. */
+export async function fetchGraphTag(slug: string, limit: number): Promise<GraphTagView | null> {
+  try {
+    return await apiGet<GraphTagView>(`/graph/tags/${pathSegment(slug)}?limit=${limit}`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
     throw err;
   }
 }

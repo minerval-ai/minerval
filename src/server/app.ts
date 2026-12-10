@@ -66,6 +66,7 @@ import { platformMandateRoutes } from "../routes/platform-mandates.js";
 import { reportRoutes } from "../routes/reports.js";
 import { findingRoutes } from "../routes/findings.js";
 import { tagRoutes } from "../routes/tags.js";
+import { graphRoutes } from "../routes/graph.js";
 import { requestRoutes } from "../routes/requests.js";
 import { permissionRoutes } from "../routes/permissions.js";
 import { releaseRoutes } from "../routes/releases.js";
@@ -193,6 +194,8 @@ export async function buildApp() {
   await app.register(reportRoutes, { prefix: "/reports" });
   await app.register(findingRoutes, { prefix: "/findings" });
   await app.register(tagRoutes, { prefix: "/tags" });
+  // The whole graph as a map, and one tag of it (docs/graph-view.md).
+  await app.register(graphRoutes, { prefix: "/graph" });
   // The versioned setups agent runs ran under (#552 groundwork).
   await app.register(setupRoutes, { prefix: "/setup" });
   // Whether this deployment is ready to run, for its operator (src/preflight.ts).

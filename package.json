@@ -62,6 +62,7 @@
     "platform-mandates": "tsx scripts/platform-mandates.ts",
     "tags": "tsx scripts/tags.ts",
     "tags:seed": "tsx scripts/seed-tags-from-clusters.ts",
+    "graph:layout": "tsx scripts/graph-layout.ts",
     "worker:solver": "tsx src/workers/solver-executor.ts",
     "worker:mirror-publisher": "tsx src/workers/mirror-publisher.ts",
     "worker:eval": "tsx src/workers/eval-session-executor.ts"

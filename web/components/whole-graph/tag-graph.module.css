@@ -1,0 +1,174 @@
+/* One tag of the whole graph (/graph?tag=, docs/graph-view.md). */
+
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+.stage {
+  position: relative;
+  min-width: 0;
+  overflow: auto;
+  max-height: calc(100vh - 12rem);
+  padding: 0.8rem 0.8rem 3rem;
+}
+.svg {
+  display: block;
+}
+.legendWrap {
+  position: sticky;
+  left: 0;
+}
+.piece {
+  fill: color-mix(in srgb, var(--ink) 3%, transparent);
+  stroke: var(--rule);
+}
+.blockHead {
+  font-family: var(--sans);
+  font-size: 12px;
+  fill: var(--muted);
+}
+.node {
+  cursor: pointer;
+}
+.node:focus-visible {
+  outline: 2px solid var(--ink);
+}
+.node:hover circle {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.label {
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--ink);
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.tick {
+  font-family: var(--sans);
+  font-size: 9px;
+  fill: var(--muted);
+}
+.card {
+  height: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--rule);
+  border-left-width: 3px;
+  background: var(--paper);
+  padding: 0.45rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.card:hover {
+  border-color: var(--ink);
+}
+.cardText {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.cardMeta {
+  font-family: var(--sans);
+  font-size: 10px;
+  color: var(--muted);
+}
+.acting {
+  color: var(--acting);
+}
+.outside {
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+}
+.outsideTag {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+
+.panel {
+  border-left: 1px solid var(--rule);
+  padding: 0.9rem;
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  overflow-y: auto;
+  max-height: calc(100vh - 12rem);
+}
+.panel h3 {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 1rem 0 0.3rem;
+  font-weight: 600;
+}
+.facts {
+  color: var(--muted);
+  margin: 0 0 0.6rem;
+}
+.desc {
+  margin: 0 0 0.6rem;
+  line-height: 1.45;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list li {
+  padding: 0.2rem 0;
+  line-height: 1.35;
+}
+.count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  border: 1.3px solid var(--st-unassessed);
+  margin-right: 0.4rem;
+  vertical-align: 0;
+  box-sizing: border-box;
+}
+.phoneList {
+  display: none;
+}
+
+/* The phone gets no map: the tag as a list of its nodes. */
+@media (max-width: 760px) {
+  .shell {
+    display: block;
+    border: none;
+  }
+  .stage,
+  .panel {
+    display: none;
+  }
+  .phoneList {
+    display: block;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .phoneList li {
+    padding: 0.6rem 0.1rem;
+    border-bottom: 1px solid var(--rule);
+    line-height: 1.4;
+  }
+}

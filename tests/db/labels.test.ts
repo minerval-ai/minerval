@@ -195,7 +195,7 @@ describe("the labels table", () => {
         "correspondent_runs", "correspondent_saved_updates", "correspondent_updates", "correspondents", "curation_requests", "email_subscriptions", "enqueue_events", "eval_sessions", "events", "examination_coverage",
         "examination_findings", "examinations", "feed_contributions", "feed_request_targets", "feed_requests",
         "file_set_files", "file_set_keeps", "file_sets", "gate_settings", "gates", "given_addresses", "grant_conversations", "grant_sources",
-        "grants", "inbound_contributions", "ingest_focuses", "jobs", "judgment_inputs",
+        "grants", "graph_positions", "inbound_contributions", "ingest_focuses", "jobs", "judgment_inputs",
         "label_faces", "lean_checks", "list_entries", "llm_usage", "lookout_events",
         "lookout_feed_items", "lookout_feeds", "lookout_flags", "lookouts", "mandate_decisions",
         "mandate_events", "mandate_inbox", "mandate_policy_versions", "mandate_valuations", "model_relations", "node_changes",

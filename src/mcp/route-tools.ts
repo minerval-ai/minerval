@@ -636,6 +636,16 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
 
   // ---- tags, findings, platform health ----
   "GET /tags/:slug": { name: "get_tag" },
+  // The whole graph as a map (docs/graph-view.md). The tags read is the one
+  // an agent asking what the graph covers wants; the places and edges are
+  // what the page draws, offered for parity.
+  "GET /graph/tags": {
+    name: "get_graph_tags",
+    note: "Free. What the graph covers, by tag: how many nodes each holds, how joined they are, and where work is under way.",
+  },
+  "GET /graph/tags/:slug": { name: "get_graph_tag", note: "Free." },
+  "GET /graph/layout": { name: "get_graph_layout", note: "Free. Places on the map only; get_claim_cards gives the text." },
+  "GET /graph/edges": { name: "get_graph_edges", note: "Free." },
   "GET /findings": { name: "list_findings" },
   "GET /findings/:id": { name: "get_finding" },
   "GET /consistency": { name: "get_consistency_record" },

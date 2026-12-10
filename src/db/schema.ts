@@ -857,6 +857,41 @@ export const taggings = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// graph_positions — where a node sits on the whole-graph map (/graph)
+// ---------------------------------------------------------------------------
+// Derived, never a record: two coordinates per node, made from the
+// embeddings by services/graph-layout-service.ts (docs/graph-view.md), and
+// rebuildable from them. A node keeps its place once it has one; a node
+// added later is placed among its nearest placed neighbours and nothing
+// else moves, until an operator lays the graph out again (a new
+// layout_version). The row is at its node's label, so a reader sees a
+// position only where they may read the node.
+export const graphPositions = pgTable(
+  "graph_positions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    // Which layout the place belongs to; the reader's cache key.
+    layoutVersion: integer("layout_version").notNull(),
+    x: real("x").notNull(),
+    y: real("y").notNull(),
+    // layout: placed when the graph was laid out; neighbours: placed
+    // later, among its nearest placed neighbours.
+    placedBy: text("placed_by").notNull(),
+    placedAt: timestamp("placed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    uniqueIndex("uq_graph_positions_node").on(table.nodeId, table.sensitivityLabel),
+    check("ck_graph_positions_placed_by", sql`${table.placedBy} IN ('layout', 'neighbours')`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // claim_relationships
 // ---------------------------------------------------------------------------
 export const claimRelationships = pgTable(

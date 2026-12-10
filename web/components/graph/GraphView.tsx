@@ -955,6 +955,18 @@ export function GraphView({
         <div className={styles.toolbar}>
           <span className="sc"><Link href={`/claims/${focusId}`}>← claim page</Link></span>
           <span className="sc" style={{ color: "var(--ink-soft)" }}>map view</span>
+          {/* The claim's tags on the whole-graph map (/graph), with the claim marked. */}
+          {d.tags && d.tags.length > 0 && (
+            <span className="sc">
+              ◎ {d.tags.length === 1 ? "its tag" : "its tags"} on the graph:{" "}
+              {d.tags.map((t, i) => (
+                <span key={t.slug}>
+                  {i > 0 && " · "}
+                  <Link href={`/graph?tag=${encodeURIComponent(t.slug)}&focus=${encodeURIComponent(focusId)}`}>{t.name}</Link>
+                </span>
+              ))}
+            </span>
+          )}
           {source === "fixture" && (
             <Term gloss="The API is not connected, so this map shows a built-in design fixture rather than live claims." className="tag">
               fixture data

@@ -1,0 +1,273 @@
+/* The whole-graph map (/graph, docs/graph-view.md). */
+
+.shell {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr) 17rem;
+  gap: 0;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  height: calc(100vh - 11rem);
+  min-height: 34rem;
+}
+
+.rail {
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.railHead {
+  padding: 0.7rem 0.8rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+.search {
+  width: 100%;
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+}
+.railList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.railRow a {
+  display: block;
+  padding: 0.45rem 0.8rem;
+  border-bottom: 1px solid var(--rule-soft, var(--rule));
+  text-decoration: none;
+  color: var(--ink);
+}
+.railRow a:hover,
+.railRow a:focus-visible,
+.railRowOn a {
+  background: var(--tint, color-mix(in srgb, var(--ink) 5%, transparent));
+}
+.railName {
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.railCount {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.railMeta {
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 0.1rem;
+}
+.acting {
+  color: var(--acting, #6b3f8f);
+}
+
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.canvas:active {
+  cursor: grabbing;
+}
+.canvas:focus-visible {
+  outline: 2px solid var(--focus, var(--ink));
+  outline-offset: -2px;
+}
+.tip {
+  position: absolute;
+  pointer-events: none;
+  max-width: 22rem;
+  padding: 0.4rem 0.55rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left-width: 3px;
+  font-family: var(--serif, inherit);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 12%, transparent);
+  z-index: 2;
+}
+.tipMeta {
+  display: block;
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  color: var(--muted);
+  margin-top: 0.2rem;
+}
+.zoom {
+  position: absolute;
+  right: 0.6rem;
+  top: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.zoom button {
+  font-family: var(--sans);
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.legend {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  padding: 0.3rem 0.5rem;
+  max-width: calc(100% - 4rem);
+}
+.legendInline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-bottom: 0.6rem;
+}
+.swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  margin-right: 0.3rem;
+  vertical-align: -0.05rem;
+}
+.hollow {
+  background: transparent !important;
+  border: 1.5px solid var(--st-unassessed);
+}
+.ring {
+  background: transparent !important;
+  border: 1.5px solid var(--acting, #6b3f8f);
+}
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  text-align: center;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.9rem;
+}
+
+.panel {
+  border-left: 1px solid var(--rule);
+  padding: 0.9rem 0.9rem;
+  overflow-y: auto;
+  font-family: var(--sans);
+  font-size: 0.84rem;
+}
+.panel h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.3rem;
+  font-family: var(--serif, inherit);
+  font-weight: 500;
+}
+.panelFacts {
+  color: var(--muted);
+  margin: 0 0 0.8rem;
+  line-height: 1.5;
+}
+.panelList {
+  list-style: none;
+  padding: 0;
+  margin: 0.2rem 0 0.9rem;
+}
+.panelList li {
+  padding: 0.15rem 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.panelActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.summary {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: -0.4rem 0 0.8rem;
+}
+
+/* The phone gets no map: browsing by tag (docs/graph-view.md). */
+@media (max-width: 760px) {
+  .shell {
+    display: block;
+    height: auto;
+    min-height: 0;
+    border: none;
+  }
+  .rail {
+    border: none;
+  }
+  .railHead {
+    padding: 0 0 0.6rem;
+    border: none;
+  }
+  .railList {
+    overflow: visible;
+    border-top: 1px solid var(--rule);
+  }
+  .railRow a {
+    padding: 0.6rem 0.1rem;
+  }
+  .stage,
+  .panel {
+    display: none;
+  }
+}
+
+/* The page is as wide as the window, as the claim map is. */
+.bleed {
+  width: var(--bleed, 100vw);
+  margin-left: calc(50% - var(--bleed, 100vw) / 2);
+  padding: 0 1.2rem;
+  box-sizing: border-box;
+}
+@media (max-width: 760px) {
+  .bleed {
+    width: auto;
+    margin-left: 0;
+    padding: 0;
+  }
+}
