@@ -183,6 +183,11 @@ import {
 import { leanCheckerConfigured } from "../../services/lean-checker-client.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import {
+  COMMISSION_EXPERIMENT_SESSION_TOOL,
+  commissionExperimentFromRun,
+  commissionExperimentSessionToolDefinition,
+} from "../tools/spend-tools.js";
+import {
   RESEARCHER_AGENT,
   launcherWritesGraph,
   readResearcherPaused,
@@ -637,7 +642,11 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     // SQL over the public views. The Researcher runs inside another run's
     // budget (a commission) or a request's, so it has no commission or
     // petition of its own: what its work shows is needed, its report says.
+    // The one thing it commissions is the instrument for what it cannot do
+    // itself, an experiment on models, from its own budget where the
+    // deployment runs them (docs/experiment-sessions.md).
     getSqlToolDefinition(),
+    ...(config.experimentSessionsEnabled ? [commissionExperimentSessionToolDefinition()] : []),
     getReadPageToolDefinition(),
     // What read_page cannot give: a figure looked at, and the source arXiv
     // holds for a paper (#912). Which of them this model can use, the bundle
@@ -770,6 +779,9 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     const loaded = await skillLoader.execute(name, toolInput);
     if (loaded !== null) return loaded;
     if (name === "notebook_write") return executeNotebookWrite(toolInput);
+    if (name === COMMISSION_EXPERIMENT_SESSION_TOOL) {
+      return commissionExperimentFromRun(toolInput, { nodeIds: input.claim ? [input.claim.id] : requestNodes.map((n) => n.id) });
+    }
     if (name === "notebook_read") return JSON.stringify({ success: true, notebook });
     if (name === "report") {
       return JSON.stringify({ success: false, message: "report was already received." });

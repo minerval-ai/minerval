@@ -45,6 +45,10 @@ import { cancelActions } from "../services/action-settlement.js";
 import { tokenHash, type Gateway, type GatewaySession } from "../services/session-gateway.js";
 import type { SessionLauncher } from "../services/session-launcher.js";
 
+/** Why a session worker looks past its own label (withSystemClearance). */
+const FINDS_AT_EVERY_LABEL =
+  "A container session worker finds commissioned sessions at every label and claims one; the session then runs at the label of its own row.";
+
 /** How often a live session is watched: its hours charged, its row stamped, a cancellation looked for. */
 export const WATCH_MS = 30_000;
 /** How long a container whose budget is spent has to hand back its result before it is stopped. */
@@ -204,7 +208,7 @@ export async function startNextSession<Row extends HarnessRow>(
   // The session then runs at its row's label, as every ledger lane's work
   // does (local-runner.ts).
   const action = await withSystemClearance(
-    `The ${kind.noun} worker finds commissioned sessions at every label and claims one; the session then runs at the label of its own row.`,
+    FINDS_AT_EVERY_LABEL,
     async () => {
       const next = await nextRunnableAction([kind.ledgerKind as never]);
       if (!next) return null;

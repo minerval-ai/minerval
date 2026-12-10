@@ -56,6 +56,8 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   // its own eval sessions, run by its own worker.
   "POST /eval-sessions": { member: "spend" },
   "POST /eval-sessions/:id/cancel": { member: "spend" },
+  "POST /experiment-sessions": { member: "spend" },
+  "POST /experiment-sessions/:id/cancel": { member: "spend" },
   "POST /grants/:id/approve": spend,
   "POST /grants/:id/topup": spend,
   "POST /grants/:id/cancel": spend,

@@ -87,6 +87,12 @@ export type ActionKind =
   // worker's row reopens after the hour, and the worker that next takes it
   // stops the container it left and closes the session as orphaned.
   | "eval_session"
+  // A Claude Code session that designs and runs an experiment on models
+  // (docs/experiment-sessions.md, experiment-session-service.ts): group
+  // `experiment:<session id>`, target_ref the session. Run by the experiment
+  // session worker on the same container harness as eval sessions, and
+  // stamped and reopened the same way.
+  | "experiment_session"
   | "assess"
   | "reassess"
   | "ingest"

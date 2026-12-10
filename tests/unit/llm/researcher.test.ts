@@ -1056,6 +1056,20 @@ describe("the budget guide", () => {
     expect(buildResearcherTaskMessage({ ...base, contributionBudget: line })).toContain(line);
     expect(buildResearcherTaskMessage({ ...base, contributionBudget: null })).not.toContain("submit_contribution");
   });
+
+  it("tells a run on a request whether the deployment runs experiment sessions", async () => {
+    const { buildResearcherTaskMessage } = await import("../../../src/llm/prompts/researcher.js");
+    const base = {
+      task: "t", claim: null, budgetUsd: 3, model: "claude-sonnet-5-5",
+      estimate: null, maxTurns: 60, elicitMaxCalls: 5, elicitUsdPerCall: 2, sandbox: false, notebook: {},
+    };
+    const without = buildResearcherTaskMessage({ ...base, requestedBy: "request_scope", toolNames: ["report"] });
+    expect(without).toContain("This deployment runs no experiment sessions");
+    const scope = buildResearcherTaskMessage({ ...base, requestedBy: "request_scope", toolNames: ["report", "commission_experiment_session"] });
+    expect(scope).toContain("this run, which does not do the work, commissions none");
+    const work = buildResearcherTaskMessage({ ...base, requestedBy: "request", toolNames: ["report", "commission_experiment_session"] });
+    expect(work).toContain("commission one with commission_experiment_session");
+  });
 });
 
 describe("connections (src/connections.ts)", () => {

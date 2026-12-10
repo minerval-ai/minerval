@@ -447,6 +447,25 @@ Eval sessions: Claude Code sessions, commissioned like research, that design and
 | `egress` | `"allowlist"`, the starting value: a session's container reaches nothing outside but the gateway, which tunnels HTTPS to `allowed_hosts` only, and a container that could reach more is not started or is stopped before it is told its brief. `"open"`: whatever its network reaches ([eval-sessions.md](eval-sessions.md), "Its network"). | `EVAL_SESSION_EGRESS` |
 | `allowed_hosts` | The hosts the gateway tunnels a session to, each with every host under it. Starts at the npm and Python package registries. | `EVAL_SESSION_ALLOWED_HOSTS` |
 
+#### `[experiment_sessions]`
+
+Experiment sessions: Claude Code sessions, commissioned like research, that design and run experiments on models (Inspect and the like), pre-registered before any model under test is called ([experiment-sessions.md](experiment-sessions.md)). The worker that runs them is `npm run worker:experiment`. They share the container harness with eval sessions and nothing else: no repository, no copy of Minerval.
+
+| Name | What it sets | Environment variable |
+|---|---|---|
+| `enabled` | Whether the worker launches sessions. `false`, the starting value. | `EXPERIMENT_SESSIONS_ENABLED` |
+| `model` | The Claude model a session runs on unless its commission names another. The models it experiments on are any the deployment's providers serve. | `EXPERIMENT_SESSION_MODEL` |
+| `launcher` | `"docker"`, the starting value, or `"ecs"`, as for eval sessions. | `EXPERIMENT_SESSION_LAUNCHER` |
+| `image` | The session image, built from `experiment-session/`. | `EXPERIMENT_SESSION_IMAGE` |
+| `gateway_url` | The address a session's container reaches the worker's gateway at. | `EXPERIMENT_GATEWAY_URL` |
+| `ecs_cluster`, `ecs_task_definition` | For `"ecs"`: the cluster and the task definition. | `EXPERIMENT_SESSION_ECS_CLUSTER`, `EXPERIMENT_SESSION_ECS_TASK_DEFINITION` |
+| `ecs_subnets`, `ecs_security_groups` | For `"ecs"`: where a session's task is placed. | `EXPERIMENT_SESSION_ECS_SUBNETS`, `EXPERIMENT_SESSION_ECS_SECURITY_GROUPS` |
+| `ecs_public_ip` | For `"ecs"`: whether a session's task gets a public address. | `EXPERIMENT_SESSION_ECS_PUBLIC_IP` |
+| `docker_network` | For `"docker"`: the network a session's container joins; held to the list, made with `--internal`, and joined by the worker. | `EXPERIMENT_SESSION_DOCKER_NETWORK` |
+| `docker_memory`, `docker_cpus` | For `"docker"`: the container's memory and CPUs. They start at `8g` and `2`. | `EXPERIMENT_SESSION_DOCKER_MEMORY`, `EXPERIMENT_SESSION_DOCKER_CPUS` |
+| `egress` | `"allowlist"`, the starting value, or `"open"`, as for eval sessions ([experiment-sessions.md](experiment-sessions.md), "Its network"). | `EXPERIMENT_SESSION_EGRESS` |
+| `allowed_hosts` | The hosts the gateway tunnels a session to. Starts at the package registries, Hugging Face and GitHub, where published evals and their datasets come from. | `EXPERIMENT_SESSION_ALLOWED_HOSTS` |
+
 #### The tuning
 
 Every other setting the server reads can be written in the file too, under

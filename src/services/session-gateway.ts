@@ -718,6 +718,8 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       }
     }
 
+    // The /test/ routes carry calls to a model under test and nothing else.
+    if (underTest) return apiError(res, 404, "not_found_error", `No route ${req.method} ${asked}.`);
     if (req.method === "GET" && url.pathname === "/session") return sendJson(res, 200, await session.start());
     if (req.method === "GET" && url.pathname === "/session/spend") {
       const s = session.spend();
@@ -728,7 +730,6 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
         remaining_micro_usd: Math.max(0, s.ceilingMicroUsd - s.spentMicroUsd),
       });
     }
-    if (underTest) return apiError(res, 404, "not_found_error", `No route ${req.method} ${asked}.`);
     if (req.method === "GET" && url.pathname === "/session/checkout" && session.checkout) {
       const upstream = await session.checkout();
       if (!upstream.ok || !upstream.body) {

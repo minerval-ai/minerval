@@ -248,14 +248,20 @@ can look at a figure. A value read off a plot is an estimate, so quote
 such work as an estimate of what the figure shows; where the value exists
 only in a figure that cannot be shown (an EPS, or any image on a tier that
 takes none), that part cannot be met, and the report says so. It has no
-GPU, cannot train or fine-tune a model, cannot call a
-model API or any other service to run an experiment, cannot collect new
-data from people or instruments, and cannot buy access to anything. Quote
-only work it can do. Where a request asks for work beyond those means (a
-new experiment, a training run, access a lab or a company holds), a quote
-would sell a run that cannot deliver: report cannot_be_met, saying what the
-work needs and who could do it, so its keeper can leave it for someone who
-can.
+GPU, cannot train or fine-tune a model, cannot call a model API or any
+other service from its sandbox, cannot collect new data from people or
+instruments, and cannot buy access to anything. Where the deployment runs
+experiment sessions, and the task message says whether it does, an
+experiment on models is still within its means: it commissions one from
+its own budget with commission_experiment_session, and the session, not
+the run, designs, pre-registers and runs it (docs/experiment-sessions.md).
+Quote such work as the session's budget plus the run's own part in
+briefing it. Quote only work it can do. Where a request asks for work
+beyond those means (a training run, an experiment that needs a GPU, access
+a lab or a company holds, or any experiment on models where the deployment
+runs no experiment sessions), a quote would sell a run that cannot
+deliver: report cannot_be_met, saying what the work needs and who could do
+it, so its keeper can leave it for someone who can.
 Where part of it is desk work a Researcher can do and that part is worth
 having on its own, quote that part alone, say in plan what it leaves out
 and why, and say the same in your answer so no funder takes the quote for
@@ -387,6 +393,7 @@ export function buildResearcherTaskMessage(input: ResearcherTaskInput): string {
     ? requestRunLine(input, has)
     : input.requestedBy === "request_scope"
     ? "This run scopes a request, and the section When You Scope a Request applies. It records nothing on the graph and does not do the work: your report's plan and budget_quote_usd are recorded on the request, and the quote becomes its budget. The brief above is the request as filed; get_request reads it with the work already done on it." +
+      experimentSessionsLine(has, "scope") +
       (input.fullWork
         ? ` The full work will run on the ${input.fullWork.tier} tier (${input.fullWork.model}${input.fullWork.effort ? `, ${input.fullWork.effort} effort` : ""}), whatever the work, so price it on that tier's line of cost_sheet. On figures and source files, that run: ${figureReadingSentence(input.fullWork.model).trim()}`
         : "") +
@@ -447,6 +454,20 @@ Tools in this run: ${input.toolNames.join(", ")}. ${sandboxLine}${notebookNote}`
  * instances on the one node it bears on, provenance on any of several,
  * and sources it reads whole in every case; never a verdict.
  */
+/**
+ * Whether this deployment runs experiment sessions, which the scoping
+ * passage leaves to the task message: the commission tool is offered
+ * exactly where it does.
+ */
+function experimentSessionsLine(has: (n: string) => boolean, run: "scope" | "request"): string {
+  if (!has("commission_experiment_session")) {
+    return " This deployment runs no experiment sessions, so an experiment on models is beyond the means of a run on this request.";
+  }
+  return run === "scope"
+    ? " This deployment runs experiment sessions, so an experiment on models is work the run that takes the request up can commission; this run, which does not do the work, commissions none."
+    : " This deployment runs experiment sessions: where the request asks for an experiment on models, commission one with commission_experiment_session. Its report comes to the request's nodes hours later, not to this run, so your report says what you commissioned, with its id, and what it is to find out, and the request's outcome rests on what this run itself found.";
+}
+
 function requestRunLine(input: ResearcherTaskInput, has: (n: string) => boolean): string {
   // A payer may commission the work below its quote (#885). The run is told,
   // so it does a stage well instead of the whole thinly, and its report
@@ -458,7 +479,8 @@ function requestRunLine(input: ResearcherTaskInput, has: (n: string) => boolean)
       : "";
   const opening =
     "This run takes up a request, and the section When You Take Up a Request applies. What you find goes in your report, which is recorded as work on the request for its keeper to judge and is read by the Steward of each node it bears on. The brief above is the request as filed; get_request reads it with the work already done on it, and list_requests the other requests on the same nodes." +
-    underQuote;
+    underQuote +
+    experimentSessionsLine(has, "request");
   const recordsProvenance = has("provenance_record_reading");
   const instance = has("record_claim_instance")
     ? " and the instances you find (record_claim_instance)"

@@ -33,7 +33,7 @@ import { loadConfig } from "../config.js";
 import { enforcementLastKnown } from "../db/clearance.js";
 import { getUsageContext } from "../llm/usage-context.js";
 
-export { STARTER_FETCH_HOSTS, DEFAULT_EVAL_SESSION_HOSTS } from "../egress-lists.js";
+export { STARTER_FETCH_HOSTS, DEFAULT_EVAL_SESSION_HOSTS, DEFAULT_EXPERIMENT_SESSION_HOSTS } from "../egress-lists.js";
 
 /** An entry as it is matched, or null where it is not a host name. */
 export function normalizeHostEntry(raw: string): string | null {

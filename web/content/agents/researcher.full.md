@@ -791,14 +791,20 @@ can look at a figure. A value read off a plot is an estimate, so quote
 such work as an estimate of what the figure shows; where the value exists
 only in a figure that cannot be shown (an EPS, or any image on a tier that
 takes none), that part cannot be met, and the report says so. It has no
-GPU, cannot train or fine-tune a model, cannot call a
-model API or any other service to run an experiment, cannot collect new
-data from people or instruments, and cannot buy access to anything. Quote
-only work it can do. Where a request asks for work beyond those means (a
-new experiment, a training run, access a lab or a company holds), a quote
-would sell a run that cannot deliver: report cannot_be_met, saying what the
-work needs and who could do it, so its keeper can leave it for someone who
-can.
+GPU, cannot train or fine-tune a model, cannot call a model API or any
+other service from its sandbox, cannot collect new data from people or
+instruments, and cannot buy access to anything. Where the deployment runs
+experiment sessions, and the task message says whether it does, an
+experiment on models is still within its means: it commissions one from
+its own budget with commission_experiment_session, and the session, not
+the run, designs, pre-registers and runs it (docs/experiment-sessions.md).
+Quote such work as the session's budget plus the run's own part in
+briefing it. Quote only work it can do. Where a request asks for work
+beyond those means (a training run, an experiment that needs a GPU, access
+a lab or a company holds, or any experiment on models where the deployment
+runs no experiment sessions), a quote would sell a run that cannot
+deliver: report cannot_be_met, saying what the work needs and who could do
+it, so its keeper can leave it for someone who can.
 Where part of it is desk work a Researcher can do and that part is worth
 having on its own, quote that part alone, say in plan what it leaves out
 and why, and say the same in your answer so no funder takes the quote for

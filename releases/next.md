@@ -94,6 +94,40 @@ settings:
       note: "The SNS topic SES reports bounces and complaints to (EMAIL_SNS_TOPIC_ARN). Set on the machine; a notice from any other topic is refused."
     - key: publishing.previous_signing_key
       note: "The key PUBLISH_SIGNING_KEY replaced (PUBLISH_SIGNING_KEY_PREVIOUS), where the machine set that one too and still holds it: the new key's registration then says it continues the old key's record. A secret, set on the machine. Unset, the starting value, where there is none."
+    - key: experiment_sessions.enabled
+      note: "Whether the experiment session worker launches commissioned experiment sessions (EXPERIMENT_SESSIONS_ENABLED). Off, the starting value: nothing launches a container until someone chooses it. Independent of eval_sessions.enabled."
+    - key: experiment_sessions.model
+      note: "The Claude model an experiment session runs on unless its commission names another (EXPERIMENT_SESSION_MODEL). Starts at Opus 5.5. The models it experiments on are any the deployment's providers serve."
+    - key: experiment_sessions.hour_cost_micro_usd
+      note: "What an hour of an experiment session's container is charged to its budget, in millionths of a dollar (EXPERIMENT_SESSION_HOUR_COST_MICRO_USD). Starts at 250000."
+    - key: experiment_sessions.launcher
+      note: "How experiment sessions are started, ecs or docker (EXPERIMENT_SESSION_LAUNCHER). Set on the machine; starts at docker."
+    - key: experiment_sessions.image
+      note: "The experiment session image (EXPERIMENT_SESSION_IMAGE), built from experiment-session/. Set on the machine."
+    - key: experiment_sessions.gateway_port
+      note: "The port the experiment session worker's gateway listens on (EXPERIMENT_GATEWAY_PORT). Starts at 8791."
+    - key: experiment_sessions.gateway_url
+      note: "The address a session's container reaches the gateway at (EXPERIMENT_GATEWAY_URL). Set on the machine."
+    - key: experiment_sessions.ecs_cluster
+      note: "The ECS cluster experiment sessions run in, for the ecs launcher (EXPERIMENT_SESSION_ECS_CLUSTER)."
+    - key: experiment_sessions.ecs_task_definition
+      note: "The task definition an experiment session's task starts from, for the ecs launcher (EXPERIMENT_SESSION_ECS_TASK_DEFINITION)."
+    - key: experiment_sessions.ecs_subnets
+      note: "The subnets an experiment session's task is placed in, for the ecs launcher (EXPERIMENT_SESSION_ECS_SUBNETS)."
+    - key: experiment_sessions.ecs_security_groups
+      note: "The security groups an experiment session's task is placed in, for the ecs launcher (EXPERIMENT_SESSION_ECS_SECURITY_GROUPS)."
+    - key: experiment_sessions.ecs_public_ip
+      note: "Whether an experiment session's task gets a public address, where its subnets have no NAT (EXPERIMENT_SESSION_ECS_PUBLIC_IP). Starts false."
+    - key: experiment_sessions.docker_network
+      note: "The Docker network an experiment session's container joins, for the docker launcher (EXPERIMENT_SESSION_DOCKER_NETWORK)."
+    - key: experiment_sessions.docker_memory
+      note: "The memory an experiment session's container may use, for the docker launcher (EXPERIMENT_SESSION_DOCKER_MEMORY). Starts at 8g; empty leaves it unlimited. Set on the machine."
+    - key: experiment_sessions.docker_cpus
+      note: "The CPUs an experiment session's container may use, for the docker launcher (EXPERIMENT_SESSION_DOCKER_CPUS). Starts at 2; empty leaves it unlimited. Set on the machine."
+    - key: experiment_sessions.egress
+      note: "Whether an experiment session's container reaches only the hosts on its list, through the gateway (allowlist, the starting value), or whatever its network reaches (open) (EXPERIMENT_SESSION_EGRESS)."
+    - key: experiment_sessions.allowed_hosts
+      note: "The hosts the gateway tunnels an experiment session to (EXPERIMENT_SESSION_ALLOWED_HOSTS). Starts at the package registries, Hugging Face and GitHub, where published evals and their datasets come from."
   retired:
     - key: models.extractor_fallback
       replaced_by: "nothing: a model's refusal is no longer retried on another model, and the Extractor's refusal is shown as one"
@@ -101,8 +135,8 @@ settings:
   defaults_changed:
     - key: processing.trace_always_agents
       from: "math_solver"
-      to: "math_solver,eval_session"
-      why: "An eval session's run is the record of every model call it made, so it is logged whatever TRACE_LEVEL says. A deployment that set TRACE_ALWAYS_AGENTS itself keeps its own list."
+      to: "math_solver,eval_session,experiment_session"
+      why: "An eval session's run is the record of every model call it made, and an experiment session's is the record that its pre-registration came before its data, so both are logged whatever TRACE_LEVEL says. A deployment that set TRACE_ALWAYS_AGENTS itself keeps its own list."
     - key: budgets.cap_correspondent_run_owls
       from: "0.25"
       to: "5"
@@ -190,6 +224,10 @@ operator_steps:
 **Requests reach whoever follows what they bear on.** A request filed used to reach a follower only when it bore on a single node: a mandate, lookout or webhook following a topic or part of the graph never heard of one that bore on several nodes, on a source, or on something the graph does not hold yet. Now every filing is on the event log as `request_filed`, naming every node and source it bears on, and a subscription by node, beneath or over a node, tag or source matches any of them; the change stream's `request_filed` has an entry under each node a request bears on, its summary starting with the request's id; and a new event type, `request.filed`, carries every request filed (`poll_events`, `subscribe_events`). A request whose `addressed_to` only said it was open to anyone ("Open to anyone", "Anyone who can do it") is now filed open, with no addressee; the upgrade corrects requests already stored that way. On the Requests page the filter "A particular party" is now "Someone named".
 
 **Who a request is asked of, said precisely.** Who a request is asked of is no longer a state: the state "addressed" is gone, and the upgrade sets the requests in it back to open. A request may now name, beside the party's name, which party it is: an account or organization on Minerval (`addressee_account_id`), a party the deployment deals with, or, for one that is not on Minerval, an ORCID, ROR id, domain or DOI (`addressee_identifier`). A request asked of an account reaches it: `GET /requests?asked=me` lists what is asked of you or an organization you are a member of, the Requests page has a filter for it when you are signed in, a private deployment's inbox shows them, and the account (or its organization's admin) may decline one on its record without taking it up first. A request addressed by a domain reaches the organization that later verifies that domain. One asked of a party not on Minerval says so, and says nobody has told them until an account says it sent it to them, and how (`POST /requests/:id/sent`, `say_request_sent`). Each request's read carries `address`, with all of this in words. Issue #1330 has the rest of the design, for placing requests with the mandates and people placed to take them up.
+
+**Experiment sessions: pre-registered experiments on models.** A person, or an agent or a mandate from its budget, can commission a Claude Code session that designs and runs an experiment on models, or replicates a published one, with Inspect, its published evals (inspect_evals) and Petri, or code of its own. It is an instrument of its own, beside eval sessions rather than a kind of them: it needs no checkout and no copy of Minerval, and a deployment can run it with eval sessions off. Its calls to the models under test, and to any grader or judge model the experiment uses, go to routes of the gateway that are held until the session has pre-registered its plan; each plan and each amendment, with its reason, is recorded with its hash on the session's run before the calls it covers, and quoted with the report. It hands back a report, its workspace (code, Inspect's logs, data) and its transcript, and a report on claims is filed as a source on them. Its own worker (`npm run worker:experiment`, or `deploy/experiment-sessions.yml`) and image (`experiment-session/`). Off by default (`EXPERIMENT_SESSIONS_ENABLED`). `POST /experiment-sessions` (MCP `commission_experiment_session`) and its siblings, and `commission` kind `experiment_session` for agents. [docs/experiment-sessions.md](../docs/experiment-sessions.md).
+
+**Eval sessions run on a shared container harness.** The gateway, the launcher and the worker loop that serve an eval session are now a harness experiment sessions share (`src/services/session-gateway.ts`, `src/services/session-launcher.ts`, `src/workers/session-harness.ts`). Eval sessions behave as before.
 
 ## What an upgrade asks
 

@@ -236,6 +236,13 @@ const SAMPLES: Record<string, { file: ConfigFileValue; loads?: unknown }> = {
   "eval_sessions.ecs_public_ip": { file: true },
   "eval_sessions.egress": { file: "open" },
   "eval_sessions.allowed_hosts": { file: ["registry.npmjs.org"], loads: ["registry.npmjs.org"] },
+  "experiment_sessions.enabled": { file: true },
+  "experiment_sessions.launcher": { file: "ecs" },
+  "experiment_sessions.ecs_subnets": { file: ["subnet-a"], loads: ["subnet-a"] },
+  "experiment_sessions.ecs_security_groups": { file: ["sg-a"], loads: ["sg-a"] },
+  "experiment_sessions.ecs_public_ip": { file: true },
+  "experiment_sessions.egress": { file: "open" },
+  "experiment_sessions.allowed_hosts": { file: ["huggingface.co"], loads: ["huggingface.co"] },
   "fetches.allowlist": { file: "on" },
   "fetches.allowed_hosts": { file: ["arxiv.org", "doi.org"], loads: ["arxiv.org", "doi.org"] },
 };
@@ -414,7 +421,7 @@ describe("what a file is refused for", () => {
       "run_logs is not a group of settings. Did you mean run_log? The groups are: features, models, " +
         "model_providers, outside_services, provider_labels, run_log, hosting, database, pricing, private_runs, fetches, publishing, " +
         "public_graph, usage_report, file_sets, sandbox, email, releases, accounts, budgets, allocation, sessions, limits, sql, " +
-        "processing, sweeps, researcher, mathematics, eval_sessions, mirror, queues, build.",
+        "processing, sweeps, researcher, mathematics, eval_sessions, experiment_sessions, mirror, queues, build.",
     ]);
     expect(problemsOf(() => parse('[run_log]\nmodes = "record"\n'))).toEqual([
       "run_log.modes is not a setting. Did you mean run_log.mode? [run_log] holds: mode, level, retention_days.",

@@ -18,7 +18,7 @@ import { parseModelEndpoints } from "./llm/providers/endpoint-config.js";
 import { parseProviderLabels, providerSettingProblems } from "./provider-labels.js";
 import { parseLabelPosture } from "./label-posture.js";
 import { parseModelPrices } from "./llm/model-prices.js";
-import { DEFAULT_EVAL_SESSION_HOSTS, STARTER_FETCH_HOSTS } from "./egress-lists.js";
+import { DEFAULT_EVAL_SESSION_HOSTS, DEFAULT_EXPERIMENT_SESSION_HOSTS, STARTER_FETCH_HOSTS } from "./egress-lists.js";
 
 /**
  * Requests per minute one IP address may make without credentials. The one
@@ -1226,6 +1226,57 @@ const configSchema = z.object({
     .string()
     .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
     .prefault(DEFAULT_EVAL_SESSION_HOSTS.join(",")),
+  // Experiment sessions (docs/experiment-sessions.md, #1351): commissioned
+  // Claude Code sessions that design and run experiments on models (Inspect
+  // and the like), pre-registered before any model under test is called.
+  // An instrument of their own, on the container session harness eval
+  // sessions also run on; nothing about them needs a copy of Minerval. Off
+  // by default, like eval sessions. The worker (npm run worker:experiment)
+  // reads it as it starts.
+  experimentSessionsEnabled: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
+  // The Claude model the session itself runs on, unless its commission
+  // names another. The models it experiments on are any the deployment's
+  // providers serve.
+  experimentSessionModel: z.string().default(MODELS.strong),
+  // What an hour of a session's container is charged at, in micro-USD, on
+  // the session's own budget beside its model calls.
+  experimentSessionHourCostMicroUsd: z.coerce.number().int().min(0).default(250_000),
+  // How sessions are started: "ecs" or "docker" (session-launcher.ts).
+  experimentSessionLauncher: z.enum(["ecs", "docker"]).default("docker"),
+  // The session image (experiment-session/Dockerfile).
+  experimentSessionImage: z.string().default("minerval-experiment-session:latest"),
+  // The gateway: where the worker listens, and the address a session's container reaches it at.
+  experimentGatewayPort: z.coerce.number().int().min(1).max(65535).default(8791),
+  experimentGatewayUrl: z.string().default("http://host.docker.internal:8791"),
+  experimentSessionEcsCluster: z.string().default(""),
+  experimentSessionEcsTaskDefinition: z.string().default(""),
+  experimentSessionEcsSubnets: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(""),
+  experimentSessionEcsSecurityGroups: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(""),
+  experimentSessionEcsPublicIp: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
+  experimentSessionDockerNetwork: z.string().default(""),
+  experimentSessionDockerMemory: z.string().default("8g"),
+  experimentSessionDockerCpus: z.string().default("2"),
+  // Where a session's container may reach (docs/experiment-sessions.md,
+  // "Its network"), as for eval sessions: "allowlist" by default.
+  experimentSessionEgress: z.enum(["allowlist", "open"]).default("allowlist"),
+  // The hosts the gateway tunnels to: the package registries, Hugging Face
+  // and GitHub unless set.
+  experimentSessionAllowedHosts: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(DEFAULT_EXPERIMENT_SESSION_HOSTS.join(",")),
   // The researcher (#298): the instrument an administrator launches for one
   // bounded investigation. The launcher picks a tier; these say what each
   // tier runs. Strong: the long-run loop (effort, streaming), for work
@@ -1293,7 +1344,9 @@ const configSchema = z.object({
   // (comma-separated). The solver's transcript is the evidence a prize
   // review may rely on, so an operator switching TRACE_LEVEL off elsewhere
   // does not switch it off here; an eval session's run is the record of
-  // every model call it made (docs/eval-sessions.md), so it is kept too.
+  // every model call it made (docs/eval-sessions.md), so it is kept too,
+  // and an experiment session's run is the record that its pre-registration
+  // came before its data (docs/experiment-sessions.md).
   traceAlwaysAgents: z
     .string()
     .transform((s) =>
@@ -1302,7 +1355,7 @@ const configSchema = z.object({
         .map((a) => a.trim())
         .filter((a) => a.length > 0)
     )
-    .prefault("math_solver,eval_session"),
+    .prefault("math_solver,eval_session,experiment_session"),
 
   // --- Mathematics: bounties (§8.1) ---
   // A bounty is denominated in owls (stored, like every owl amount, as
@@ -2145,6 +2198,23 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     evalSessionDockerCpus: env.EVAL_SESSION_DOCKER_CPUS,
     evalSessionEgress: env.EVAL_SESSION_EGRESS || undefined,
     evalSessionAllowedHosts: env.EVAL_SESSION_ALLOWED_HOSTS,
+    experimentSessionsEnabled: env.EXPERIMENT_SESSIONS_ENABLED,
+    experimentSessionModel: env.EXPERIMENT_SESSION_MODEL || undefined,
+    experimentSessionHourCostMicroUsd: env.EXPERIMENT_SESSION_HOUR_COST_MICRO_USD || undefined,
+    experimentSessionLauncher: env.EXPERIMENT_SESSION_LAUNCHER || undefined,
+    experimentSessionImage: env.EXPERIMENT_SESSION_IMAGE || undefined,
+    experimentGatewayPort: env.EXPERIMENT_GATEWAY_PORT || undefined,
+    experimentGatewayUrl: env.EXPERIMENT_GATEWAY_URL || undefined,
+    experimentSessionEcsCluster: env.EXPERIMENT_SESSION_ECS_CLUSTER,
+    experimentSessionEcsTaskDefinition: env.EXPERIMENT_SESSION_ECS_TASK_DEFINITION,
+    experimentSessionEcsSubnets: env.EXPERIMENT_SESSION_ECS_SUBNETS,
+    experimentSessionEcsSecurityGroups: env.EXPERIMENT_SESSION_ECS_SECURITY_GROUPS,
+    experimentSessionEcsPublicIp: env.EXPERIMENT_SESSION_ECS_PUBLIC_IP,
+    experimentSessionDockerNetwork: env.EXPERIMENT_SESSION_DOCKER_NETWORK,
+    experimentSessionDockerMemory: env.EXPERIMENT_SESSION_DOCKER_MEMORY,
+    experimentSessionDockerCpus: env.EXPERIMENT_SESSION_DOCKER_CPUS,
+    experimentSessionEgress: env.EXPERIMENT_SESSION_EGRESS || undefined,
+    experimentSessionAllowedHosts: env.EXPERIMENT_SESSION_ALLOWED_HOSTS,
     researcherStrongModel: env.RESEARCHER_STRONG_MODEL,
     researcherStandardModel: env.RESEARCHER_STANDARD_MODEL,
     researcherCheapModel: env.RESEARCHER_CHEAP_MODEL,

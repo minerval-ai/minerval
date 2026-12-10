@@ -1,0 +1,68 @@
+# Experiment sessions on this machine (docs/experiment-sessions.md;
+# docs/self-hosting.md, "Experiment sessions"). Added to compose.yml only
+# where it is named, beside or without eval-sessions.yml:
+#
+#   COMPOSE_FILE=compose.yml:experiment-sessions.yml     in .env, or
+#   docker compose -f compose.yml -f experiment-sessions.yml up -d
+#
+# The worker takes commissioned sessions from the ledger and starts each in
+# a container of its own, on the internal network below: the session
+# reaches the worker's gateway and nothing else. The worker reaches the
+# database and the model providers, as the API does.
+#
+# What this costs: the worker is given this machine's Docker socket, which
+# is the same as root on the machine that holds the database. Each session
+# may use up to EXPERIMENT_SESSION_DOCKER_MEMORY (8g unless set) and
+# EXPERIMENT_SESSION_DOCKER_CPUS (2) of this machine, and sessions
+# commissioned together run together.
+#
+# Before starting it, build the session image on this machine:
+#
+#   docker build -t minerval-experiment-session:latest ../experiment-session
+
+services:
+  worker-experiment:
+    extends: { file: compose.yml, service: api }
+    # The API's image with the Docker command line added: the worker starts
+    # and stops sessions' containers with it.
+    build:
+      context: ..
+      additional_contexts:
+        base: service:api
+      dockerfile_inline: |
+        FROM base
+        USER root
+        RUN apk add --no-cache docker-cli
+        USER minerval
+    command: ["npm", "run", "worker:experiment"]
+    # The worker exits when experiment_sessions.enabled is off. It is not
+    # started again until someone runs `docker compose up -d worker-experiment`.
+    restart: on-failure
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    ports: !reset []
+    networks: !override [data, outside, experiment]
+    # The socket's group on this machine: `getent group docker | cut -d: -f3`.
+    group_add:
+      - "${DOCKER_GID:?Set DOCKER_GID in .env to the docker group's id on this machine (getent group docker | cut -d: -f3)}"
+    volumes: !override
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - EXPERIMENT_SESSION_LAUNCHER=docker
+      - EXPERIMENT_GATEWAY_PORT=8791
+      - EXPERIMENT_GATEWAY_URL=http://worker-experiment:8791
+      - EXPERIMENT_SESSION_DOCKER_NETWORK=minerval_experiment
+      - EXPERIMENT_SESSION_IMAGE=minerval-experiment-session:latest
+      - EXPERIMENT_SESSION_DOCKER_MEMORY
+      - EXPERIMENT_SESSION_DOCKER_CPUS
+
+networks:
+  # Sessions' only network. It has no route out, and the worker is the one
+  # other thing on it. The name is fixed: the worker starts sessions on it
+  # by this name, and checks that it is internal before it starts one.
+  experiment:
+    name: minerval_experiment
+    internal: true

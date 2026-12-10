@@ -27,6 +27,7 @@ import { argumentRoutes } from "../routes/arguments.js";
 import { formalizationsRoutes } from "../routes/formalizations.js";
 import { attemptsRoutes } from "../routes/attempts.js";
 import { evalSessionsRoutes } from "../routes/eval-sessions.js";
+import { experimentSessionsRoutes } from "../routes/experiment-sessions.js";
 import { setupRoutes } from "../routes/setup.js";
 import { preflightRoutes } from "../routes/preflight.js";
 import { runRoutes } from "../routes/runs.js";
@@ -271,6 +272,8 @@ export async function buildApp() {
   // Eval sessions (docs/eval-sessions.md): mounted everywhere; a deployment
   // that has not switched them on refuses the commission with the reason.
   await app.register(evalSessionsRoutes);
+  // Experiment sessions (docs/experiment-sessions.md), likewise.
+  await app.register(experimentSessionsRoutes);
   if (featureOn("mathematics", config)) {
     await app.register(formalizationsRoutes);
     await app.register(attemptsRoutes);

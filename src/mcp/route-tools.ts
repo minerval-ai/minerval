@@ -347,6 +347,20 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /eval-sessions/:id/report": { name: "get_eval_session_report" },
   "POST /eval-sessions/:id/cancel": { name: "cancel_eval_session" },
 
+  // ---- experiment sessions (docs/experiment-sessions.md) ----
+  "POST /experiment-sessions": {
+    name: "commission_experiment_session",
+    note:
+      "The whole budget leaves your balance at once and what the session does not spend comes back when it " +
+      "closes. Name the models to experiment on in the brief. A session runs for hours; follow it with " +
+      "get_experiment_session. " +
+      SPENDS_OWLS,
+  },
+  "GET /experiment-sessions": { name: "list_experiment_sessions" },
+  "GET /experiment-sessions/:id": { name: "get_experiment_session" },
+  "GET /experiment-sessions/:id/report": { name: "get_experiment_session_report" },
+  "POST /experiment-sessions/:id/cancel": { name: "cancel_experiment_session" },
+
   // ---- sources ----
   "POST /sources": {
     name: "submit_source",
@@ -895,6 +909,10 @@ const OUTWARD_SESSION =
 export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "GET /eval-sessions/:id/transcript":
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_eval_session and get_eval_session_report carry what an agent needs.",
+  "GET /experiment-sessions/:id/transcript":
+    "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_experiment_session and get_experiment_session_report carry what an agent needs.",
+  "GET /experiment-sessions/:id/workspace":
+    "A gzipped tarball of the session's code, logs and data, for a person or a replication to download and unpack; get_experiment_session_report carries what an agent needs to read.",
   "POST /outside/mandates": OUTWARD_WORDS,
   "POST /outside/mandates/conversations/:conversation_id/messages": OUTWARD_WORDS,
   "POST /outside/assistant/conversations": OUTWARD_ASSISTANT,

@@ -80,6 +80,7 @@ export const CARRIERS = {
   connection: { table: "connections", noun: "connection" },
   file_set: { table: "file_sets", noun: "file set" },
   eval_session: { table: "eval_sessions", noun: "eval session" },
+  experiment_session: { table: "experiment_sessions", noun: "experiment session" },
 } as const;
 
 export type Carrier = keyof typeof CARRIERS;
@@ -202,6 +203,11 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     why: "An eval session is new work: the person names the label it works at, which its run, its graph key and the source its report is filed as are at.",
   },
   "POST /eval-sessions/:id/cancel": from("eval_session", "id", "Stops this eval session."),
+  "POST /experiment-sessions": {
+    rule: "chosen",
+    why: "An experiment session is new work: the person names the label it works at, which its run, the calls to the models it tests and the source its report is filed as are at.",
+  },
+  "POST /experiment-sessions/:id/cancel": from("experiment_session", "id", "Stops this experiment session."),
   "POST /contributions": {
     rule: "from",
     carrier: "claim",
