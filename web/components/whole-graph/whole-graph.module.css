@@ -271,3 +271,50 @@
     padding: 0;
   }
 }
+
+/* Reading at a label (docs/graph-view.md, "Reading at a label"). */
+.readingAt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  margin: -0.2rem 0 0.7rem;
+}
+.readingAtHead {
+  color: var(--muted);
+  margin-right: 0.2rem;
+}
+.readingAt a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.readingAt a:hover {
+  border-color: var(--muted);
+}
+.readingAt a.readingAtOn {
+  border-color: var(--ink);
+  font-weight: 600;
+}
+.labelSquare {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 1px;
+}
+.railRowQuiet {
+  opacity: 0.45;
+}
+.railOwn {
+  color: var(--ink);
+}
+.squareSwatch {
+  border-radius: 1px;
+}

@@ -18,6 +18,12 @@ import styles from "./whole-graph.module.css";
 //
 // The dots and edges are drawn on a 2-D canvas, which holds tens of
 // thousands of dots; text is fetched only for the node pointed at.
+//
+// Read at a label (?at=), the label is laid over the map: its own nodes are
+// squares in their status's colour, a node below that it judges is a dot in
+// the label's verdict ringed by the verdict beneath (in the label's colour
+// where the two agree), and every other node it reads is grey. The map
+// never edits or replaces a judgment below (§VIII.4).
 // ---------------------------------------------------------------------------
 
 const STATUS_KEYS = ["verified", "supported", "inconclusive", "doubtful", "contradicted", "unknown", "unassessed"] as const;
@@ -95,13 +101,18 @@ export function WholeGraph({
   layout,
   edges,
   tags,
+  atColour,
 }: {
   layout: GraphLayout;
   edges: GraphEdges | null;
   tags: GraphTags | null;
+  /** The colour of the label read at, as the deployment's pages draw it. */
+  atColour?: string;
 }) {
   const router = useRouter();
   const n = layout.nodes.id.length;
+  const at = layout.at ?? null;
+  const tagHref = useCallback((slug: string) => graphTagHref(slug, { at }), [at]);
   const allTags = useMemo(() => tags?.tags ?? [], [tags]);
   const bySlug = useMemo(() => new Map(allTags.map((t) => [t.slug, t])), [allTags]);
 
@@ -134,7 +145,12 @@ export function WholeGraph({
       joined.add(b);
     }
     const assessed = layout.nodes.status.filter((s) => s !== null).length;
-    return { nodes: n, edges: edgePairs.length, assessed, alone: n - joined.size };
+    const own = layout.nodes.layer?.filter((l) => l === "own").length ?? 0;
+    const judged = layout.nodes.layer?.filter((l) => l === "judged").length ?? 0;
+    const differs = layout.nodes.layer
+      ? layout.nodes.layer.filter((l, i) => l === "judged" && layout.nodes.below![i] !== layout.nodes.status[i]).length
+      : 0;
+    return { nodes: n, edges: edgePairs.length, assessed, alone: n - joined.size, own, judged, differs };
   }, [edgePairs, layout, n]);
 
   const [query, setQuery] = useState("");
@@ -176,7 +192,7 @@ export function WholeGraph({
     if (!activeTag || members.has(activeTag)) return;
     const slug = activeTag;
     const timer = setTimeout(() => {
-      fetch(`/api/graph/members?tag=${encodeURIComponent(slug)}`)
+      fetch(`/api/graph/members?tag=${encodeURIComponent(slug)}${at ? `&at=${encodeURIComponent(at)}` : ""}`)
         .then((r) => (r.ok ? r.json() : { ids: [] }))
         .then((body: { ids: string[] }) => {
           const set = new Set<number>();
@@ -189,7 +205,7 @@ export function WholeGraph({
         .catch(() => undefined);
     }, 120);
     return () => clearTimeout(timer);
-  }, [activeTag, index, members]);
+  }, [activeTag, at, index, members]);
   const lit = activeTag ? members.get(activeTag) : undefined;
 
   // ---- drawing -------------------------------------------------------------
@@ -208,7 +224,8 @@ export function WholeGraph({
     const sx = (x: number) => x * k + tx;
     const sy = (y: number) => y * k + ty;
     const gain = Math.sqrt(Math.min(4, Math.max(1, k / fitKRef.current)));
-    const { x: X, y: Y, status, importance, work } = layout.nodes;
+    const { x: X, y: Y, status, importance, work, layer, below } = layout.nodes;
+    const labelInk = at ? resolveColour(atColour ?? pal.ink) : pal.ink;
 
     // While a pointed-at tag's nodes are on their way, its area.
     const active = activeTag ? bySlug.get(activeTag) : undefined;
@@ -261,22 +278,49 @@ export function WholeGraph({
       if (px < -20 || py < -20 || px > w + 20 || py > h + 20) continue;
       const r = radius(importance[i]!, gain);
       const token = statusToken(status[i]!);
-      ctx.globalAlpha = lit && !lit.has(i) ? 0.15 : 1;
+      const mark = layer ? (layer[i] ?? null) : undefined;
+      // Read at a label, what is only read there, not the label's own or judged by it, is grey.
+      const quiet = mark === null;
+      ctx.globalAlpha = (lit && !lit.has(i) ? 0.15 : 1) * (quiet ? 0.35 : 1);
       ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      if (status[i] === null) {
+      if (mark === "own") {
+        // The label's own nodes are squares, of the same area as the dot.
+        const half = r * 0.89;
+        ctx.rect(px - half, py - half, half * 2, half * 2);
+      } else {
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+      }
+      if (quiet) {
+        ctx.fillStyle = pal.muted;
+        ctx.fill();
+      } else if (status[i] === null) {
         ctx.fillStyle = pal.paper;
         ctx.fill();
-        ctx.strokeStyle = pal.st.unassessed!;
+        ctx.strokeStyle = mark === "own" ? labelInk : pal.st.unassessed!;
         ctx.lineWidth = 1;
         ctx.stroke();
       } else {
         ctx.fillStyle = pal.st[token] ?? pal.st.unknown!;
         ctx.fill();
       }
+      if (mark === "judged") {
+        // Judged here too: the verdict beneath as the rim where it differs,
+        // else the label's colour.
+        const beneath = below![i] ?? null;
+        const differs = beneath !== status[i];
+        ctx.beginPath();
+        ctx.arc(px, py, r + 1.6 * gain, 0, Math.PI * 2);
+        ctx.strokeStyle = differs
+          ? beneath === null
+            ? pal.st.unassessed!
+            : (pal.st[statusToken(beneath)] ?? pal.st.unknown!)
+          : labelInk;
+        ctx.lineWidth = differs ? 2.4 * gain : 1.2;
+        ctx.stroke();
+      }
       if (work[i]) {
         ctx.beginPath();
-        ctx.arc(px, py, r + 2.2 * gain, 0, Math.PI * 2);
+        ctx.arc(px, py, r + (mark === "judged" ? 4.2 : 2.2) * gain, 0, Math.PI * 2);
         ctx.strokeStyle = pal.acting;
         ctx.lineWidth = 1.2;
         ctx.stroke();
@@ -322,7 +366,7 @@ export function WholeGraph({
       ctx.fillText(label, cx, cy);
       drawn++;
     }
-  }, [activeTag, allTags, broad, bySlug, edgePairs, focusNode, hoverNode, layout, lit, n, tags]);
+  }, [activeTag, allTags, at, atColour, broad, bySlug, edgePairs, focusNode, hoverNode, layout, lit, n, tags]);
 
   const redraw = useCallback(() => {
     if (frame.current === null) frame.current = requestAnimationFrame(draw);
@@ -470,7 +514,7 @@ export function WholeGraph({
       const { x, y } = local(e);
       const slug = labelAt(x, y);
       if (slug) {
-        router.push(graphTagHref(slug));
+        router.push(tagHref(slug));
         return;
       }
       const i = nodeAt(x, y);
@@ -494,7 +538,7 @@ export function WholeGraph({
     };
     // zoomAt is stable over viewRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, nodeAt, redraw, router, showTip]);
+  }, [layout, nodeAt, redraw, router, showTip, tagHref]);
 
   function zoomAt(x: number, y: number, factor: number) {
     const v = viewRef.current;
@@ -587,6 +631,13 @@ export function WholeGraph({
         {summary.nodes.toLocaleString()} nodes · {summary.edges.toLocaleString()} edges ·{" "}
         {summary.assessed.toLocaleString()} assessed · {summary.alone.toLocaleString()} joined to nothing
         {layout.unplaced > 0 && <> · {layout.unplaced.toLocaleString()} not on the map yet</>}
+        {at && (
+          <>
+            <br />
+            Read at {at}: {summary.own.toLocaleString()} of its own · {summary.judged.toLocaleString()} below that it
+            also judges, {summary.differs.toLocaleString()} of them differently
+          </>
+        )}
       </p>
       <div className={styles.shell}>
         <aside className={styles.rail} aria-label="Topics">
@@ -604,16 +655,24 @@ export function WholeGraph({
             {shownTags.map((t) => (
               <li
                 key={t.slug}
-                className={`${styles.railRow}${activeTag === t.slug ? ` ${styles.railRowOn}` : ""}`}
+                className={`${styles.railRow}${activeTag === t.slug ? ` ${styles.railRowOn}` : ""}${
+                  at && !t.own ? ` ${styles.railRowQuiet}` : ""
+                }`}
                 onMouseEnter={() => setHoverTag(t.slug)}
                 onMouseLeave={() => setHoverTag(null)}
               >
-                <Link href={graphTagHref(t.slug)} onFocus={() => setPinnedTag(t.slug)}>
+                <Link href={tagHref(t.slug)} onFocus={() => setPinnedTag(t.slug)}>
                   <span className={styles.railName}>
                     <span>{t.name}</span>
                     <span className={styles.railCount}>{t.count.toLocaleString()}</span>
                   </span>
                   <span className={styles.railMeta}>
+                    {at && (t.own ?? 0) > 0 && (
+                      <span className={styles.railOwn}>
+                        {t.own!.toLocaleString()} {at}&rsquo;s own
+                        <br />
+                      </span>
+                    )}
                     {edgesWords(t)}
                     {t.work > 0 && <span className={styles.acting}><br />◌ work under way on {t.work}</span>}
                   </span>
@@ -635,7 +694,7 @@ export function WholeGraph({
             tabIndex={0}
             role="application"
             aria-roledescription="map"
-            aria-label="The whole graph. Arrow keys move from node to node along edges, Enter opens a node's map, plus and minus zoom."
+            aria-label={`The whole graph${at ? `, read at ${at}` : ""}. Arrow keys move from node to node along edges, Enter opens a node's map, plus and minus zoom.`}
             onKeyDown={onKey}
           />
           <p className={styles.sr} aria-live="polite">
@@ -657,8 +716,7 @@ export function WholeGraph({
             >
               {tipCard?.text ?? "…"}
               <span className={styles.tipMeta}>
-                {layout.nodes.kind[tip.node]} ·{" "}
-                {layout.nodes.status[tip.node] ? STATUS_WORD[layout.nodes.status[tip.node]!] : "not yet assessed"}
+                {layout.nodes.kind[tip.node]} · <TipVerdict layout={layout} i={tip.node} />
                 {layout.nodes.work[tip.node] && " · work under way"} · click for its map
               </span>
             </div>
@@ -668,25 +726,32 @@ export function WholeGraph({
             <button type="button" aria-label="Zoom out" onClick={() => zoomAt(sizeRef.current.w / 2, sizeRef.current.h / 2, 1 / 1.5)}>−</button>
             <button type="button" aria-label="Fit the whole graph" onClick={fit}>⤢</button>
           </div>
-          <Legend />
+          <Legend at={at} atColour={atColour} />
         </div>
 
         <aside className={styles.panel} aria-label="Topic">
           {panelTag ? (
-            <TagPanel tag={panelTag} tags={tags} bySlug={bySlug} />
+            <TagPanel tag={panelTag} tags={tags} bySlug={bySlug} at={at} tagHref={tagHref} />
           ) : (
             <>
-              <h2>The whole graph</h2>
+              <h2>{at ? `The graph at ${at}` : "The whole graph"}</h2>
               <p className={styles.panelFacts}>
                 Each dot is a node, placed by what it says: nodes about the same thing sit together. Its colour is
                 its status, its size the importance its Steward set. Point at a topic to see it here; open it to see
                 its nodes and how they are joined.
               </p>
+              {at && (
+                <p className={styles.panelFacts}>
+                  Read at {at}: what its readers read, and nothing of a label it does not read. Its own nodes are
+                  squares; a node below that {at} also judges is ringed, in the verdict beneath where the two differ.
+                  The rest is grey.
+                </p>
+              )}
               <p className={styles.panelFacts}>The largest topics:</p>
               <ul className={styles.panelList}>
                 {allTags.slice(0, 8).map((t) => (
                   <li key={t.slug}>
-                    <Link href={graphTagHref(t.slug)}>{t.name}</Link>
+                    <Link href={tagHref(t.slug)}>{t.name}</Link>
                     <span className={styles.railCount}>{t.count}</span>
                   </li>
                 ))}
@@ -699,14 +764,35 @@ export function WholeGraph({
   );
 }
 
+/** A node's verdict, and read at a label where the label judges a node below, the verdict beneath beside it. */
+function TipVerdict({ layout, i }: { layout: GraphLayout; i: number }) {
+  const word = (s: string | null) => (s ? STATUS_WORD[s] ?? s : "not yet assessed");
+  const status = layout.nodes.status[i] ?? null;
+  const mark = layout.nodes.layer?.[i] ?? null;
+  if (!layout.at || mark !== "judged") {
+    return <>{mark === "own" ? `${layout.at}'s own · ` : ""}{word(status)}</>;
+  }
+  const beneath = layout.nodes.below?.[i] ?? null;
+  return (
+    <>
+      at {layout.at}: {word(status)} · beneath: {word(beneath)}
+      {beneath !== status ? " (judged differently)" : ""}
+    </>
+  );
+}
+
 function TagPanel({
   tag,
   tags,
   bySlug,
+  at,
+  tagHref,
 }: {
   tag: GraphTagArea;
   tags: GraphTags | null;
   bySlug: Map<string, GraphTagArea>;
+  at: string | null;
+  tagHref: (slug: string) => string;
 }) {
   const joined = (tags?.bundles ?? [])
     .filter((b) => b.a === tag.slug || b.b === tag.slug)
@@ -718,6 +804,12 @@ function TagPanel({
       <h2>{tag.name}</h2>
       <p className={styles.panelFacts}>
         {tag.count.toLocaleString()} {tag.count === 1 ? "node" : "nodes"}
+        {at && (
+          <>
+            {" "}
+            · {(tag.own ?? 0).toLocaleString()} {at}&rsquo;s own
+          </>
+        )}
         <br />
         {edgesWords(tag)}
         {tag.work > 0 && (
@@ -733,7 +825,7 @@ function TagPanel({
           <ul className={styles.panelList}>
             {joined.map((j) => (
               <li key={j.other.slug}>
-                <Link href={graphTagHref(j.other.slug)}>{j.other.name}</Link>
+                <Link href={tagHref(j.other.slug)}>{j.other.name}</Link>
                 <span className={styles.railCount}>{j.edges}</span>
               </li>
             ))}
@@ -741,16 +833,35 @@ function TagPanel({
         </>
       )}
       <div className={styles.panelActions}>
-        <Link href={graphTagHref(tag.slug)}>Open the topic →</Link>
-        <Link href={topicHref(tag.slug)}>In Claims →</Link>
+        <Link href={tagHref(tag.slug)}>Open the topic →</Link>
+        <Link href={`${topicHref(tag.slug)}${at ? `&label=${encodeURIComponent(at)}` : ""}`}>In Claims →</Link>
       </div>
     </>
   );
 }
 
-export function Legend({ inline = false }: { inline?: boolean }) {
+export function Legend({ inline = false, at = null, atColour }: { inline?: boolean; at?: string | null; atColour?: string }) {
   return (
     <div className={inline ? styles.legendInline : styles.legend} aria-label="Legend">
+      {at && (
+        <>
+          <span>
+            <span className={`${styles.swatch} ${styles.squareSwatch}`} style={{ background: atColour ?? "var(--ink)" }} />
+            {at}&rsquo;s own
+          </span>
+          <span>
+            <span
+              className={styles.swatch}
+              style={{ background: "var(--st-supported)", boxShadow: "0 0 0 2px var(--st-contradicted)" }}
+            />
+            judged here differently (rim: beneath)
+          </span>
+          <span>
+            <span className={styles.swatch} style={{ background: "var(--muted)", opacity: 0.4 }} />
+            read here, below
+          </span>
+        </>
+      )}
       {(["verified", "supported", "inconclusive", "doubtful", "contradicted"] as const).map((s) => (
         <span key={s}>
           <span className={styles.swatch} style={{ background: `var(--st-${s})` }} />
@@ -777,6 +888,13 @@ export function Legend({ inline = false }: { inline?: boolean }) {
 /** "N edges inside · M out", in the right number. */
 function edgesWords(t: { edges_inside: number; edges_out: number }): string {
   return `${t.edges_inside.toLocaleString()} ${t.edges_inside === 1 ? "edge" : "edges"} inside · ${t.edges_out.toLocaleString()} out`;
+}
+
+/** A colour the canvas can draw: a `var(--token)` is read from the page. */
+function resolveColour(color: string): string {
+  const m = /^var\((--[\w-]+)\)$/.exec(color.trim());
+  if (!m) return color;
+  return getComputedStyle(document.documentElement).getPropertyValue(m[1]!).trim() || "#777";
 }
 
 /**
