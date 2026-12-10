@@ -5,6 +5,8 @@ import {
   getAnalysisStatus,
   getClaimDetail,
   getEntitlement,
+  getOrder,
+  orderAssessment,
   lookupPage,
   proposeClaim,
   getSubmissionProgress,
@@ -158,6 +160,12 @@ export function startBackground(): void {
               respond({ ok: true, data: found });
               break;
             }
+            case "order-assessment":
+              respond({ ok: true, data: await orderAssessment(message.claimId) });
+              break;
+            case "order-progress":
+              respond({ ok: true, data: await getOrder(message.orderId) });
+              break;
             case "entitlement":
               respond({ ok: true, data: await getEntitlement() });
               break;

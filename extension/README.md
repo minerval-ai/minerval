@@ -39,6 +39,11 @@ Conservative by default, progressively disclosing:
   one-line why.
 - **Click**: full panel with the decomposition into subclaims, evidence and
   arguments for/against, and a link to the claim's page on minerval.ai.
+- **Unassessed**: a claim the graph holds but nothing has assessed yet gets an
+  **Assess this claim** button in its panel. It orders an assessment from
+  your owls (up to the assessment price, charged when the run starts, the
+  unused part returned), and the panel and the page's mark update when the
+  verdict lands.
 - **Not in the graph yet**: claims the analysis found but the graph doesn't
   hold get a faint grey dashed underline (turn it off in settings). Nothing
   has checked them: the graph has nothing to judge them against.

@@ -242,3 +242,35 @@ export function occurrenceToRange(
     return null;
   }
 }
+
+/**
+ * The boxes of a range's text only. Range.getClientRects() also returns the
+ * border box of every element the range wholly contains (a paragraph, a
+ * blockquote), which reads as a block of the page rather than its words.
+ */
+export function textRects(range: Range): DOMRect[] {
+  const rects: DOMRect[] = [];
+  const root = range.commonAncestorContainer;
+  const add = (node: Text, start: number, end: number) => {
+    if (end <= start) return;
+    const sub = document.createRange();
+    sub.setStart(node, start);
+    sub.setEnd(node, end);
+    for (const r of sub.getClientRects()) {
+      if (r.width >= 1 && r.height >= 1) rects.push(r);
+    }
+  };
+  if (root.nodeType === Node.TEXT_NODE) {
+    add(root as Text, range.startOffset, range.endOffset);
+    return rects;
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n as Text;
+    if (!range.intersectsNode(text)) continue;
+    const start = text === range.startContainer ? range.startOffset : 0;
+    const end = text === range.endContainer ? range.endOffset : text.length;
+    add(text, start, end);
+  }
+  return rects;
+}

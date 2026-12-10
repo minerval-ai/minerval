@@ -20,6 +20,8 @@ export default defineConfig({
   },
   manifest: {
     name: "Minerval",
+    // Marks are drawn with the CSS Custom Highlight API (contents/overlay.ts).
+    minimum_chrome_version: "105",
     permissions: ["storage"],
     host_permissions: ["http://*/*", "https://*/*"],
     icons,
