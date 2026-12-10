@@ -521,11 +521,14 @@ const configSchema = z.object({
   // waits for room. Stated to the Grantmaker in its briefing.
   reviewPassFloorOwls: z.coerce.number().positive().default(1),
   // Whether the scheduler holds program officer sittings for inboxes no run
-  // is waiting on. A deployment off-switch, like the lookout and review ones.
+  // is waiting on. A deployment off-switch, like the lookout and review ones,
+  // and on by default as they are: without sittings nothing but a waiting
+  // petition is decided, and the General mandate funds nothing it is asked.
+  // What a sitting spends is the mandate's money, not a count.
   officerSittingsEnabled: z
     .string()
     .transform((s) => s === "true")
-    .prefault("false"),
+    .prefault("true"),
   // Read-only SQL (sql-service.ts). Each audience has its own login role,
   // with nothing but SELECT on the public_read views; callers' points at a
   // read replica. Unset, the SQL tools say they aren't configured.
@@ -1539,12 +1542,12 @@ const configSchema = z.object({
   // capConsistencySweepOwls or its strong variant's cap as the ceiling). A deployment off-switch only, as
   // lookoutRunsEnabled is: how many sweeps run is the General mandate's
   // escrow and day room, with the re-sweep interval (CONSISTENCY_BOUNDS.
-  // resweepHours) keeping a partition to one sweep a day (#749). Off by
-  // default, as before: "true" turns sweeps on.
+  // resweepHours) keeping a partition to one sweep a day (#749). On by
+  // default: off, the Consistency Checker never runs.
   consistencySweepsEnabled: z
     .string()
     .transform((s) => s === "true")
-    .prefault("false"),
+    .prefault("true"),
   // A tag is a sweep partition only when it carries at least this many live
   // claims; every claim no such tag covers falls in the residual bucket.
   consistencyMinTagClaims: z.coerce.number().int().min(1).default(10),

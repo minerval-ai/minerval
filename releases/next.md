@@ -107,6 +107,14 @@ settings:
       from: "false"
       to: "true"
       why: "With the Researcher off, every request on the graph had no one to take it up, and work on requests could still be commissioned and then never ran, its money held. A research run spends only what someone commissioned it with. A deployment that set RESEARCHER_ENABLED itself keeps its own value."
+    - key: allocation.officer_sittings
+      from: "false"
+      to: "true"
+      why: "Without sittings nothing but a waiting petition is decided, and the General mandate funds nothing it is asked. What a sitting spends is the mandate's money. A deployment that set OFFICER_SITTINGS_ENABLED itself keeps its own value."
+    - key: allocation.consistency_sweeps
+      from: "false"
+      to: "true"
+      why: "Off, the Consistency Checker never runs. How many sweeps run is the General mandate's escrow and pace, with a partition swept at most once a day. A deployment that set CONSISTENCY_SWEEPS_ENABLED itself keeps its own value."
     - key: budgets.cap_correspondent_run_owls
       from: "0.25"
       to: "5"
