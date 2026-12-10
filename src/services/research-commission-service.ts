@@ -32,11 +32,19 @@ import {
 import { placeCommission, type CommissionPayer } from "./commission-service.js";
 import { registerAwait } from "./session-service.js";
 import { ExaminationError, linkResearchRun, openExamination } from "./examination-service.js";
+import { RESEARCHER_PAUSED_NOTE, researcherOffMessage, researcherState } from "./researcher-availability.js";
 
 export const RESEARCH_GROUP = (runId: string) => `research:${runId}`;
 
 export type ResearchCommissionResult =
-  | { ok: true; runId: string; actionId: string; waits: boolean }
+  | {
+      ok: true;
+      runId: string;
+      actionId: string;
+      waits: boolean;
+      /** What the commissioner must read: the run waits because the operator paused the Researcher (#1338). */
+      note?: string;
+    }
   | { ok: false; message: string };
 
 export async function commissionResearch(input: {
@@ -64,6 +72,10 @@ export async function commissionResearch(input: {
 }): Promise<ResearchCommissionResult> {
   const budget = Math.round(input.budgetMicroUsd);
   if (!(budget > 0)) return { ok: false, message: "A research commission needs a budget above zero." };
+  // Every path that commissions research comes here, so none sells a run
+  // the deployment cannot start (#1338).
+  const researcher = await researcherState();
+  if (researcher === "off") return { ok: false, message: researcherOffMessage("research") };
   let prior: ResearchRunRow | null = null;
   if (input.followUpOf) {
     prior = await getResearchRun(input.followUpOf);
@@ -153,7 +165,13 @@ export async function commissionResearch(input: {
     `UPDATE research_runs SET reply_to_session = $2, deliver_to_node = $3 WHERE id = $1`,
     [run.id, sessionId, input.nodeId]
   );
-  return { ok: true, runId: run.id, actionId: action!.id, waits: sessionId !== null };
+  return {
+    ok: true,
+    runId: run.id,
+    actionId: action!.id,
+    waits: sessionId !== null,
+    ...(researcher === "paused" ? { note: RESEARCHER_PAUSED_NOTE } : {}),
+  };
 }
 
 /** How a research run's outcome reads where it is delivered. */

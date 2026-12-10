@@ -122,6 +122,14 @@ export async function summarizeCoverage(
      * still the one in force for the asker.
      */
     saidTo?: { reads: readonly string[]; outside: boolean };
+    /**
+     * Sources a caller has found a node's judgment rests on beyond its own
+     * record, taken as part of what it was made on. A released page passes
+     * every source its version rests on, to the end of its premises
+     * (release-service.ts): its readers cannot open a premise to see what
+     * that was made on, as a reader inside can.
+     */
+    madeOn?: ReadonlyMap<string, readonly string[]>;
   } = {}
 ): Promise<Map<string, CoverageSummary>> {
   const ids = [...new Set(nodeIds.map((id) => id.toLowerCase()))];
@@ -202,6 +210,12 @@ export async function summarizeCoverage(
                 (SELECT x.sensitivity_label FROM assessments_in_force x WHERE x.id = j.id),
                 (SELECT x.sensitivity_label FROM quantity_estimates_in_force x WHERE x.id = j.id),
                 (SELECT x.sensitivity_label FROM question_assessments_in_force x WHERE x.id = j.id))
+       UNION ALL
+       -- What the caller found the judgment rests on beyond its own record (opts.madeOn).
+       SELECT j.node_id, s.sensitivity_label, s.source_type, s.origin, s.url
+         FROM judged j
+         JOIN unnest($4::uuid[], $5::uuid[]) AS x(node_id, source_id) ON x.node_id = j.node_id
+         JOIN sources s ON s.id = x.source_id
      )
      SELECT j.node_id,
             EXISTS (SELECT 1 FROM made_on m WHERE m.node_id = j.node_id AND m.source_type <> 'released_page'
@@ -214,19 +228,40 @@ export async function summarizeCoverage(
                                                 AND pp.sensitivity_label = ANY($2::text[])))
                             OR NOT (m.label = ANY($2::text[]) OR ($3::boolean AND m.origin = 'mirror')))) AS unreadable
        FROM judged j`,
-    [ids, opts.saidTo?.outside ? [] : [...reads], opts.saidTo?.outside === true]
+    [
+      ids,
+      opts.saidTo?.outside ? [] : [...reads],
+      opts.saidTo?.outside === true,
+      ...unzipMadeOn(opts.madeOn, ids),
+    ]
   );
   for (const row of sources) {
     const was = out.get(row.node_id);
     if (!was?.examined) continue;
     const on: CoverageEvidence[] = [];
     // A reader's own judgment in force is in front of them with what it cites, whether or not a source is recorded.
-    if (row.readable || !opts.saidTo) on.push("evidence_this_reader_can_read");
+    // Said to another reader, a judgment that rests on no source was made on nothing that reader cannot read: its
+    // reasoning, and premises whose own coverage says what they were made on.
+    if (row.readable || !opts.saidTo || !row.unreadable) on.push("evidence_this_reader_can_read");
     if (row.unreadable) on.push("evidence_this_reader_cannot_read");
     if (was.on.includes("evidence_not_shown")) on.push("evidence_not_shown");
     out.set(row.node_id, { examined: true, on });
   }
   return out;
+}
+
+/** `madeOn` as two parallel arrays for unnest, kept to the nodes asked for. */
+function unzipMadeOn(madeOn: ReadonlyMap<string, readonly string[]> | undefined, ids: readonly string[]): [string[], string[]] {
+  const nodes: string[] = [];
+  const sources: string[] = [];
+  for (const [node, list] of madeOn ?? []) {
+    if (!ids.includes(node.toLowerCase())) continue;
+    for (const source of list) {
+      nodes.push(node.toLowerCase());
+      sources.push(source);
+    }
+  }
+  return [nodes, sources];
 }
 
 /**

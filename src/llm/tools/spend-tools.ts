@@ -472,7 +472,8 @@ async function commissionResearchTool(input: Record<string, unknown>): Promise<s
   return JSON.stringify({
     success: true,
     research_run_id: res.runId,
-    message: res.waits
+    message:
+      (res.waits
       ? `Commissioned research run ${res.runId} ${spent}. It runs on its own. Carry on with what you can do ` +
         `without it, and record what you can already conclude. When that is done, end your turn: your session ` +
         `pauses and resumes when the report arrives, with this conversation intact. If it arrives while you ` +
@@ -484,7 +485,8 @@ async function commissionResearchTool(input: Record<string, unknown>): Promise<s
       : `Commissioned research run ${res.runId} ${spent}. ` +
         (wantsWait
           ? `This run can't pause to wait for it, so its report goes to this node's inbox for its next pass.`
-          : `Its report goes to this node's inbox for its next pass.`),
+          : `Its report goes to this node's inbox for its next pass.`)) +
+      (res.note ? ` ${res.note}` : ""),
   });
 }
 
