@@ -4,24 +4,60 @@ import Link from "next/link";
 import { StandingBadge, StatusBadge, Unassessed } from "@/components/Assessment";
 import { SeveralAssessments } from "@/components/SeveralAssessments";
 import { Term } from "@/components/Term";
-import { DEFINED_IN } from "@/lib/ontology";
 import { describeEstimate } from "@/lib/quantity";
-import type { AssistantCitationView } from "@/lib/account-api";
 import type { ArtifactDocument as Doc, PresentedNode } from "@/lib/types";
-import { Prose } from "@/app/ask/prose";
+import { Prose, type NamedNode } from "@/app/ask/prose";
+import { DEFINED_IN, QUESTION_STANDING, isStanding, statusMeta } from "@/lib/ontology";
 import styles from "./artifact.module.css";
 
 // The document a model's or another artifact's Steward writes
-// (constitution §II.6): markdown with the embeds a saved page uses, each
-// embedded node shown as the graph holds it now, with its own judgment, and
-// figures (a fenced block whose info string is svg).
+// (constitution §II.6): markdown with figures (a fenced block whose info
+// string is svg), and the nodes it draws on named two ways. In a sentence,
+// as an argument's written form names a claim: [[claim:<uuid>|phrase]] is
+// the phrase linked to the node, and [[claim:<uuid>]], or the [claim:<uuid>]
+// documents were first written with, the node's own words linked. On a line
+// of its own, as a saved page sets one out: {{node}}, {{nodes}} and
+// {{decomposition}} show each node with its judgment.
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const BLOCK_RE = new RegExp(
   `^[ \\t]*\\{\\{\\s*(node|nodes|decomposition)\\s+((?:${UUID}[\\s,]*)+)\\}\\}[ \\t]*$`,
   "i"
 );
-const INLINE_RE = new RegExp(`\\[claim:(${UUID})\\]`, "gi");
+// A node named in a sentence: [[claim:<uuid>|phrase]], [[claim:<uuid>]], or [claim:<uuid>].
+const NAMED_RE = new RegExp(`\\[\\[claim:(${UUID})(?:\\|([^\\]]*))?\\]\\]|\\[claim:(${UUID})\\]`, "gi");
+
+/** Markdown-safe words for a link's text. */
+const linkWords = (s: string) => s.replace(/([\[\]\\])/g, "\\$1");
+
+/**
+ * Each node named in a sentence as a markdown link titled "node", which Prose
+ * shows as an argument's written form shows a claim. A node the graph no
+ * longer holds keeps the writer's phrase, unlinked, or is left out.
+ *
+ * [claim:<uuid>] follows words that already say what the node does, as a
+ * citation follows its sentence: it is a mark after them, titled
+ * "node-mark", and the node's own words are its hover.
+ */
+function nameNodes(text: string, nodes: Map<string, PresentedNode>): string {
+  return text.replace(NAMED_RE, (_m, id1: string | undefined, phrase: string | undefined, id2: string | undefined) => {
+    const id = (id1 ?? id2)!.toLowerCase();
+    const node = nodes.get(id);
+    if (id2) return node ? `[↗](/claims/${id} "node-mark")` : "";
+    const words = phrase?.trim() || node?.text;
+    if (!words) return "";
+    return node ? `[${linkWords(words)}](/claims/${id} "node")` : linkWords(words);
+  });
+}
+
+/** What a named node's link says on hover: its words and its judgment. */
+function namedNode(node: PresentedNode): NamedNode {
+  let judgment: string | null = null;
+  if (node.kind === "quantity") judgment = node.estimate && node.unit ? describeEstimate(node.estimate, node.unit).lead : null;
+  else if (node.kind === "question") judgment = isStanding(node.standing) ? QUESTION_STANDING[node.standing].label : null;
+  else judgment = node.status ? statusMeta(node.status).label : null;
+  return { text: node.text, judgment };
+}
 
 type Segment =
   | { type: "prose"; text: string }
@@ -145,24 +181,12 @@ export function ArtifactDocumentBody({
   noun: string;
 }) {
   const parts = segments(document.body);
-  const citations: AssistantCitationView[] = [];
-  for (const m of document.body.matchAll(INLINE_RE)) {
-    const node = nodes.get(m[1]!.toLowerCase());
-    if (!node || citations.some((c) => c.id === node.id)) continue;
-    citations.push({
-      id: node.id,
-      kind: node.kind,
-      text: node.text,
-      status: node.status,
-      standing: node.standing,
-      contestation: null,
-      url: `/claims/${node.id}`,
-    });
-  }
+  const named = new Map<string, NamedNode>();
+  for (const [id, n] of nodes) named.set(id, namedNode(n));
   return (
     <div className={styles.document}>
       {parts.map((part, i) => {
-        if (part.type === "prose") return <Prose key={i} content={part.text} citations={citations} />;
+        if (part.type === "prose") return <Prose key={i} content={nameNodes(part.text, nodes)} named={named} />;
         if (part.type === "figure") return <Figure key={i} svg={part.svg} caption={part.caption} />;
         if (part.type === "nodes") {
           return (
@@ -172,10 +196,19 @@ export function ArtifactDocumentBody({
                 return n ? (
                   <li key={id}>
                     <Link href={`/claims/${id}`}>{n.text}</Link>
-                    <span className={styles.nodeMark}>
-                      <NodeJudgment node={n} />
-                      <ChangedSince node={n} noun={noun} />
-                    </span>
+                    {/* A set of nodes reads as a list of what the text rests on: its judgment is
+                        a word after it, and a node not yet judged carries none, so the list is
+                        not a wall of badges or of "unassessed". */}
+                    {(() => {
+                      const word = namedNode(n).judgment;
+                      return word ? <span className={styles.nodeMark}> · {word.toLowerCase()}</span> : null;
+                    })()}
+                    {n.changed_since && (
+                      <span className={styles.nodeMark}>
+                        {" · "}
+                        <ChangedSince node={n} noun={noun} />
+                      </span>
+                    )}
                   </li>
                 ) : (
                   <li key={id}>

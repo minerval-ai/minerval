@@ -136,13 +136,16 @@ unknown.
   its summary reads `<from> -> <to> by <who>: <reason>`, with the
   successors that carry on what the node stated, if any
 - `artifacts`: what each artifact is meant to be, one row per artifact
-  node. node_id, subtype (list, timeline, safety_case, model, other), statement,
+  node. node_id, subtype (list, timeline, safety_case, model, other), statement
+  (a list's, a timeline's or a safety case's specification; a model's or an
+  other artifact's title, which is its identity),
   purpose, inclusion, exclusion, ordering, entry_description, entry_fields
   (a list's parts); span (a timeline's, with purpose, inclusion, exclusion
   and entry_description);
   system, deployment, conclusion_id, standard, standard_of, framework (a
-  safety case's); phenomenon, orientation (descriptive or prescriptive),
-  held_by (a model's); not_covered, updated_at
+  safety case's); phenomenon, orientation, held_by and not_covered, kept
+  from models and other artifacts first proposed with a specification and
+  no longer written; updated_at
 - `artifact_assessments`: the Artifact Steward's judgments. id, node_id,
   fidelity (faithful, incomplete, misleading, ill_specified), is_current, assessed_at,
   trigger, summary, reasoning_head, gaps, entry_order (list_entries ids),

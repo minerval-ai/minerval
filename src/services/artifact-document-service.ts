@@ -22,9 +22,9 @@
  * it reads, and is never written here or shown as the artifact's (§II.6,
  * and §V.2: the page is unmarked by the exchanges behind it).
  *
- * An artifact of no kind's specification is its words alone (with what it
- * does not cover, where it says), written here too. Its judgment is the
- * fidelity every artifact has.
+ * An artifact of no kind is identified by its title (§II.6); the row that
+ * gives it its subtype is written here too. Its judgment is the fidelity
+ * every artifact has.
  */
 import { sameLabelOnly, writtenAtOwnLabel } from "../db/clearance.js";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
@@ -249,52 +249,23 @@ export async function writeArtifactDocument(input: {
 // An artifact of another kind (#1324)
 // ---------------------------------------------------------------------------
 
-/** Write an artifact of no kind's specification: its words, and what it does not cover where it says. */
-export async function writeOtherSpec(
-  tx: TxQuery,
-  claimId: string,
-  statement: string,
-  notCovered: string | null,
-  createdBy: string
-): Promise<void> {
+/**
+ * Record that a newly minted node is an artifact of no kind: the row that
+ * gives it its subtype, with its title as its words. It has no
+ * specification beside its title (§II.6).
+ */
+export async function writeOtherSpec(tx: TxQuery, claimId: string, title: string, createdBy: string): Promise<void> {
   writtenAtOwnLabel(
     await tx.query<{ claim_id: string }>(
-      `INSERT INTO artifact_specs (claim_id, subtype, statement, not_covered, created_by, sensitivity_label)
-       VALUES ($1, 'other', $2, $3, $4, $5)
-       ON CONFLICT (claim_id, sensitivity_label, origin) DO UPDATE
-         SET statement = EXCLUDED.statement, not_covered = EXCLUDED.not_covered, updated_at = now()
+      `INSERT INTO artifact_specs (claim_id, subtype, statement, created_by, sensitivity_label)
+       VALUES ($1, 'other', $2, $3, $4)
+       ON CONFLICT (claim_id, sensitivity_label, origin) DO UPDATE SET statement = EXCLUDED.statement, updated_at = now()
        ${sameLabelOnly("artifact_specs")}
        RETURNING claim_id`,
-      [claimId, statement, notCovered, createdBy, currentLabel()]
+      [claimId, title, createdBy, currentLabel()]
     ),
-    "this artifact's specification"
+    "this artifact's record"
   );
-}
-
-/**
- * Restate an artifact of no kind's specification under the same identity:
- * clearer words for what it is for and what it covers. Another purpose or
- * another scope is another artifact (§II.6), which the Steward says and the
- * Curator splits.
- */
-export async function restateOtherSpec(input: {
-  claimId: string;
-  statement?: string | null;
-  notCovered?: string | null;
-  createdBy: string;
-}): Promise<void> {
-  await withTransaction(async (tx) => {
-    await requireKind(tx, input.claimId, "artifact");
-    const [current] = await tx.query<{ subtype: string; statement: string; not_covered: string | null }>(
-      `SELECT subtype, statement, not_covered FROM artifact_specs s WHERE claim_id = $1${oneSpecForArtifactSql("s")}`,
-      [input.claimId]
-    );
-    if (!current || current.subtype !== "other") throw new KindError(`Node ${input.claimId} is not an artifact of another kind.`);
-    await refuseWhereHeldBelow(tx.query.bind(tx), "artifact_specs", { claim_id: input.claimId }, "this artifact's specification", (m) => new KindError(m));
-    const statement = input.statement?.trim() || current.statement;
-    const notCovered = input.notCovered === undefined ? current.not_covered : input.notCovered?.trim() || null;
-    await writeOtherSpec(tx, input.claimId, statement, notCovered, input.createdBy);
-  });
 }
 
 /**
@@ -484,15 +455,7 @@ export async function presentedNodes(claimId: string, moved: Set<string>): Promi
   return nodes;
 }
 
-export interface OtherSpecView {
-  subtype: "other";
-  /** The specification in words: what the artifact is for and what it covers. */
-  statement: string;
-  not_covered: string | null;
-}
-
 export interface OtherArtifactDetailView {
-  spec: OtherSpecView | null;
   document: DocumentView | null;
   /** The nodes the document presents, with the graph's judgment of each. */
   nodes: PresentedNodeView[];
@@ -503,11 +466,7 @@ export interface OtherArtifactDetailView {
 }
 
 export async function getOtherDetail(claimId: string): Promise<OtherArtifactDetailView> {
-  const [[spec], [cur], document] = await Promise.all([
-    rawQuery<OtherSpecView>(
-      `SELECT subtype, statement, not_covered FROM artifact_specs s WHERE claim_id = $1 AND subtype = 'other'${oneSpecForArtifactSql("s")}`,
-      [claimId]
-    ),
+  const [[cur], document] = await Promise.all([
     rawQuery<Omit<ArtifactAssessmentView, "assessed_at"> & { assessed_at: Date }>(
       `SELECT id, fidelity, summary, reasoning_trace, gaps, confidence, model, run_id, assessed_at
          FROM artifact_assessments_in_force WHERE claim_id = $1`,
@@ -517,7 +476,6 @@ export async function getOtherDetail(claimId: string): Promise<OtherArtifactDeta
   ]);
   const { moved, changed, recorded } = await movedSinceJudged(claimId, !!cur);
   return {
-    spec: spec ?? null,
     document,
     nodes: await presentedNodes(claimId, moved),
     fidelity: cur?.fidelity ?? null,

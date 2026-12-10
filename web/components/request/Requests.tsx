@@ -68,12 +68,13 @@ export function RequestState({
 export function RequestsRail({ requests }: { requests: RequestItem[] }) {
   const live = requests.filter(isLive);
   const closed = requests.length - live.length;
-  // None on this page: one quiet line, not a heading, a zero and a sentence
-  // saying the zero again. The link stays, as the index's way in.
-  if (requests.length === 0) {
+  // Only what is still asked is listed. What was met or closed is a count
+  // in the foot, and the index holds it: the rail is for what a reader
+  // could still take up, not the page's history.
+  if (live.length === 0) {
     return (
       <p className={styles.railFoot} style={{ marginTop: 0 }}>
-        No requests on this page · <Link href="/requests">all requests →</Link>
+        No open requests{closed > 0 && <> · {closed} met or closed</>} · <Link href="/requests">all requests →</Link>
       </p>
     );
   }
@@ -86,7 +87,7 @@ export function RequestsRail({ requests }: { requests: RequestItem[] }) {
         </span>
       </div>
       <ul className={styles.railList}>
-        {[...live, ...requests.filter((r) => !live.includes(r))].map((r) => (
+        {live.map((r) => (
           <li key={r.id}>
             <Link href={`/requests/${r.id}`} className={styles.railAsk}>{askHeadline(r.ask)}</Link>
             <span className={styles.railMeta}>

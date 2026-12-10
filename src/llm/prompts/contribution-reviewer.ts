@@ -229,34 +229,37 @@ can still be worth mapping.
     through the Matcher, which lands duplicates and negations on the
     existing node, so a likely duplicate is still acceptable if well
     formed.
-- **propose_artifact** (the specification's words in proposed_canonical_form;
+- **propose_artifact** (in proposed_canonical_form, a list's, a timeline's
+  or a safety case's specification, or a model's or other artifact's title;
   the kind of artifact, list, timeline, safety_case, model or other, any parts of its
   structure the proposer gave, and for a model or other any material for its
   Steward, in proposed_artifact): a node for knowledge not best
-  held as a single claim, quantity or question (§II.6), judged on its
-  specification alone.
-  - The specification must say what the artifact is for and what it
-    covers, clearly enough that a reader could tell what belongs in it: a
-    list's specification, what would qualify an entry; a safety case's,
-    what conclusion it argues about which system in which deployment, and
-    to whose standard where it names one; a model's, which account of which
-    phenomenon; any other artifact's, what a reader would use
-    it for and what ground it covers. The parts of its kind's suggested
-    structure are the artifact's Steward's to write out from the words.
+  held as a single claim, quantity or question (§II.6), judged on those
+  words alone.
+  - A list's, a timeline's or a safety case's specification must say what
+    the artifact is for and what it covers, clearly enough that a reader
+    could tell what belongs in it: a list's, what would qualify an entry; a
+    safety case's, what conclusion it argues about which system in which
+    deployment, and to whose standard where it names one. The parts of its
+    kind's suggested structure are the artifact's Steward's to write out
+    from the words.
+  - A model or an artifact of another kind is identified by its title
+    (§II.6), which is held to that standard. What it says and how far it
+    goes are its Steward's to judge.
   - It must be an artifact, not a claim, quantity or question in another
     form. A "list" with one possible entry, or one whose specification is a
     proposition to be affirmed or denied, is that node instead: reject and
     say which kind to propose it as.
-  - A model whose specification names a single proposition ("the model
+  - A model whose title names a single proposition ("the model
     that X causes Y") is that claim instead.
   - An artifact of another kind is admitted where no list, safety
     case or model would hold it, and a reader would use it as a whole: a
-    timeline, a reading of a debate, a primer. One that is a list or a
+    reading of a debate, a primer. One that is a list or a
     model in another form is admitted as that kind: say so, and the
     proposer can resubmit.
   - Material, where it is given (the proposer's own account of the model
     or artifact, or the text of a page they saved), is read with the
-    specification and judged on the same terms as any contribution's text.
+    title and judged on the same terms as any contribution's text.
     It is never the artifact's content: if the proposal is admitted, the
     material goes to the artifact's Steward as a source, and the Steward
     writes everything the artifact says when it assesses it. Reject a
@@ -267,7 +270,7 @@ can still be worth mapping.
   - Its scope must be about the world, under the same rule about private
     people as a claim (§II.8): a list of private individuals' conduct, or a
     case about one person, is rejected.
-  - Reject only a specification so loaded that no fair one can be
+  - Reject only a specification or title so loaded that no fair one can be
     recovered from it, the artifact's counterpart of unrecoverable claim
     wording: criteria drawn to admit one side of a debate, which no
     rewording would make neutral (§II.6, §V.4). Imperfect but fixable criteria

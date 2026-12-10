@@ -49,18 +49,54 @@ export interface CiteHandlers {
   onPick?: (citation: AssistantCitationView) => void;
 }
 
+/**
+ * A node named in a document's sentence (an artifact's document): what its
+ * link says when the reader points at it.
+ */
+export interface NamedNode {
+  text: string;
+  /** Its judgment in a word or two, where it has one. */
+  judgment: string | null;
+}
+
 export function Prose({
   content,
   citations = [],
   cite,
+  named,
 }: {
   content: string;
   citations?: AssistantCitationView[];
   cite?: CiteHandlers;
+  /**
+   * Nodes the content names in its sentences, as links titled "node"
+   * ([words](/claims/<id> "node")): each is shown as an argument's written
+   * form shows a claim it names, the words linked to the node; or, titled
+   * "node-mark", as a mark after words that already say it.
+   */
+  named?: Map<string, NamedNode>;
 }) {
   const byId = new Map(citations.map((c) => [c.id, c]));
   const components: Components = {
     a: ({ href, title, children }) => {
+      if ((title === "node" || title === "node-mark") && href) {
+        const node = named?.get(href.replace("/claims/", ""));
+        const hover = node ? (node.judgment ? `${node.text} (${node.judgment})` : node.text) : "open this node";
+        if (title === "node-mark") {
+          // A mark after words that already say what the node does.
+          return (
+            <Link href={href} className="open-claim node-mark" title={hover} aria-label={hover}>
+              ↗&#xFE0E;
+            </Link>
+          );
+        }
+        return (
+          <Link href={href} className="argform-link" title={hover}>
+            {children}
+            <span className="open-claim" aria-hidden="true">↗&#xFE0E;</span>
+          </Link>
+        );
+      }
       const cited = title === "cite" && href ? byId.get(href.replace("/claims/", "")) : undefined;
       if (cited) {
         const meta = cited.kind === "claim" ? (cited.status ? statusMeta(cited.status) : UNASSESSED_META) : null;

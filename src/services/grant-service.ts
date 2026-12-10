@@ -396,12 +396,11 @@ export const PLAN_ITEM_SCHEMA = {
       type: "object",
       additionalProperties: true,
       description:
-        "propose with kind artifact, optional: parts of the artifact's suggested structure, where you have them; its Steward " +
+        "propose with kind artifact, optional, for a list, a timeline or a safety case: parts of the artifact's suggested structure, where you have them; its Steward " +
         "writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering, entry_description and entry_fields optional. " +
         "A timeline: purpose, span and inclusion together, with exclusion and entry_description optional. " +
         "A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, standard and standard_of together. " +
-        "A model: phenomenon and orientation (descriptive or prescriptive) together, with held_by and not_covered optional. " +
-        "Other: not_covered.",
+        "A model or other is proposed by its title alone, with no parts.",
     },
     assess: {
       type: "boolean",
@@ -547,7 +546,7 @@ export function validatePlanItems(
         return `propose item needs a kind: ${NODE_KINDS.join(", ")} (got: ${String(item.kind ?? "none")})`;
       }
       const text = typeof item.text === "string" ? item.text.trim() : "";
-      if (!text) return "propose item needs text: the wording you propose, or an artifact's specification";
+      if (!text) return "propose item needs text: the wording you propose, an artifact's specification, or a model's or other artifact's title";
       if (text.length > PROPOSAL_TEXT_MAX_CHARS) {
         return `a propose item's text is over ${PROPOSAL_TEXT_MAX_CHARS} characters: a node's wording or an artifact's specification, not an essay`;
       }

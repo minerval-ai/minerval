@@ -132,13 +132,13 @@ Questions are also how inquiry is organized. A question with its subquestions, t
 
 An **artifact** is a node for knowledge that is not best held as a single claim, quantity, or question. It may draw on other nodes, on sources, or on both. Each artifact has its own Steward and is kept current as what it rests on changes.
 
-Each artifact has a specification: what it is for and what it covers. Its identity is the specification, not its rendering. Two artifacts with the same specification are one, and are merged as claims are (§II.9). Some kinds of artifact recur, and the graph keeps a suggested structure for them, which a Steward writes out from the specification and may depart from where the subject needs. An artifact of a kind the graph keeps no structure for has its specification in words, and its content is a document its Steward writes.
+A list, a timeline, or a safety case has a specification: what it is for and what it covers. Its identity is the specification, not its rendering. Two artifacts with the same specification are one, and are merged as claims are (§II.9). The graph keeps a suggested structure for each of these kinds, which a Steward writes out from the specification and may depart from where the subject needs. A model, and an artifact of a kind the graph keeps no structure for, is identified by its canonical form, which names it and says what is needed to tell it from other artifacts and no more (§II.3). Two such artifacts with the same canonical form, read that way, are one, and are merged as claims are. The content of either is a document its Steward writes.
 
-An artifact enters the graph as any node does. One proposed from outside passes the Contribution Reviewer, and the Matcher decides whether the graph already holds an artifact with the same specification (Part VII). A Steward or the Curator whose work shows that readers need an artifact the graph does not hold may propose one, through the Matcher, and it is given a Steward of its own. A proposer may send its Steward material, such as their own account of the artifact, which the Steward reads as a source. Everything an artifact says is written by its Steward when it assesses it; until then its page holds only the specification it was admitted or proposed with.
+An artifact enters the graph as any node does. One proposed from outside passes the Contribution Reviewer, and the Matcher decides whether the graph already holds the same artifact (Part VII). A Steward or the Curator whose work shows that readers need an artifact the graph does not hold may propose one, through the Matcher, and it is given a Steward of its own. A proposer may send its Steward material, such as their own account of the artifact, which the Steward reads as a source. Everything an artifact says is written by its Steward when it assesses it; until then its page holds only the specification or the canonical form it was admitted or proposed with.
 
 An artifact is held to the same standards as everything else in the graph (§IV.1 to §IV.4): its sources are read and weighed, its uncertainty is stated, and its reasoning is open to challenge. A point in it that is contested or relied on elsewhere, and that is properly a claim, quantity, or question (§II.1), is stated as one and linked, so the dispute is assessed where evidence can reach it. Where an artifact presents a node, it presents the node's judgment as the graph holds it.
 
-An artifact's judgment says how far it can be relied on: whether it is accurate, complete for its specification, current, and fair in what it selects and how it presents it.
+An artifact's judgment says how far it can be relied on: whether it is accurate, complete for its specification or for what its canonical form names, current, and fair in what it selects and how it presents it.
 
 Neutrality (§I.2, §V.4) applies to selection and framing: an artifact can mislead while every item in it is accurate. The Steward states what it included and left out and why, and applies the same standard to material on either side. The rule on private persons (§II.8) applies to artifacts as it does to claims.
 
@@ -150,7 +150,7 @@ A safety case's judgment therefore has a second part. Beside how far the case ca
 
 Where a case names a framework, whether the case has that framework's form can be checked, and the check decides nothing else. Whether a step is sound, a premise holds, or a doubt has been answered is judged (Part VII).
 
-**Models.** A model is an artifact for a gears-level account of how something works: what its parts are and how they work together to produce what it accounts for. Like an argument (§III.2), a model belongs to no one who states it, and each statement of it in a source is an instance of it (§II.7). A model's specification names the phenomenon it accounts for, and whether it describes how the thing works or prescribes how it was designed or is meant to work. Two models of one phenomenon that posit different gears are two models, and a model of how a system was designed to work and one of how it does work are two models, often worth holding side by side. How one model stands to another, as a rival, a refinement, a special case, or a variant, is recorded on both.
+**Models.** A model is an artifact for a gears-level account of how something works: what its parts are and how they work together to produce what it accounts for. Like an argument (§III.2), a model belongs to no one who states it, and each statement of it in a source is an instance of it (§II.7). Two models of one phenomenon that posit different gears are two models, and a model of how a system was designed to work and one of how it does work are two models, often worth holding side by side. How one model stands to another, as a rival, a refinement, a special case, or a variant, is recorded on both.
 
 Its Steward describes the model, and then judges it. The description is the clearest account of the model the Steward can give, in words and, where they help, figures: what it posits, how its parts fit together, what follows from them, and where it is meant to apply. It is not weakened into a strawman, nor made stronger than the model is; stating a model plainly sometimes exposes a weakness its usual presentation hides, and that is fidelity (§III.2). Much of a model makes sense only within it and is not a claim (§II.1), and the description states it in its own words. A proposition about the world that the model relies on or implies, and that is contested or relied on elsewhere, is a node and is linked, as in any artifact; so, often, is a claim about where the model applies.
 
@@ -437,13 +437,13 @@ The division runs the other way as well. Once an admin has decided the merits, t
 
 - **Extractor**: reads a source and surfaces what in it the graph should hold: the claims it asserts or relies on, the figures it gives for quantities, and the questions it turns on, each stated as the graph would state it, with no more of the source's framing than identifying them requires. It works for the graph first, whoever asked for the source to be read. It proposes; it does not decide identity or truth.
 
-- **Matcher**: the identity gate. Given a proposed claim, quantity, or question, it determines whether the graph already holds it, under any wording, as its negation (a claim and its denial are one node, §II.2), or as a statement about a quantity the graph holds, which is an instance of that quantity. Given a proposed artifact, it determines whether the graph holds one with the same specification (§II.6). Matching saturates (§VI.2), so the Matcher runs on a small model and spends its effort on search, trying several rewordings and the negation before concluding a claim is novel. It decides match-or-create and on which side each source falls; it does not assess truth.
+- **Matcher**: the identity gate. Given a proposed claim, quantity, or question, it determines whether the graph already holds it, under any wording, as its negation (a claim and its denial are one node, §II.2), or as a statement about a quantity the graph holds, which is an instance of that quantity. Given a proposed artifact, it determines whether the graph holds the same one: for a list, a timeline, or a safety case, one with the same specification, and for any other artifact, one with the same canonical form (§II.6). Matching saturates (§VI.2), so the Matcher runs on a small model and spends its effort on search, trying several rewordings and the negation before concluding a claim is novel. It decides match-or-create and on which side each source falls; it does not assess truth.
 
 - **Claim Steward**: the owner of a single claim's page, end to end, whether the claim is a proposition or a quantity. It decomposes the claim into the subclaims and arguments that bear on it, calling the Matcher so that it links to existing claims rather than minting duplicates; maintains its canonical form; and, centrally, reaches its assessment: a status for a proposition, an estimate for a quantity. Decomposing and assessing are one open-ended judgment about what the claim depends on and whether those dependencies hold, so both belong to the agent that owns the claim over time. The Steward consults whatever it needs (subclaims and their assessments, related claims, outside evidence through search) and reaches a holistic verdict whose depth scales with the claim's importance. Assessment is provisional; the Steward re-judges as evidence accrues and as dependencies change.
 
 - **Question Steward**: the owner of a single question's page, end to end. It keeps the question's wording and what it presupposes; decomposes it into subquestions and the claims and quantities that answer it, calling the Matcher as a Claim Steward does; and reaches its assessment: the best answer it can give, and how well answered the question is. It re-judges as the assessments its answer rests on change.
 
-- **Artifact Steward**: the owner of a single artifact's page, end to end (§II.6). It keeps the specification clear, maintains the artifact's content (a list's entries, a case's structure, a model's description, or the document of any other artifact), states as nodes what in it is contested or relied on, and judges how far it can be relied on. Where it thinks a node's assessment is wrong, it tells that node's Steward.
+- **Artifact Steward**: the owner of a single artifact's page, end to end (§II.6). It keeps the specification or the canonical form clear, maintains the artifact's content (a list's entries, a case's structure, a model's description, or the document of any other artifact), states as nodes what in it is contested or relied on, and judges how far it can be relied on. Where it thinks a node's assessment is wrong, it tells that node's Steward.
 
 - **Curator**: the graph-level counterpart of the Steward. Where the Steward looks down into one claim, the Curator looks across claims: it tends the graph's structure, proposing edges for the relevant Stewards to adopt, catching duplicates the Matcher missed, and adjudicating merges and splits (§II.9). It also corrects a node created as the wrong kind, folds statements about a quantity's value back into the quantity where they have no standing of their own, and completes or splits a quantity whose definition leaves its value open. It keeps the requests that bear on several nodes or on none. It does not override a Steward's verdict on any single claim; it owns the connective tissue between them.
 
@@ -660,34 +660,35 @@ wrong kind, say in `kind` which kind the new node should be.
 ## Artifacts
 
 An artifact (§II.6) is a node for knowledge not best held as a single claim,
-quantity or question: a list, a safety case, a model, or one of another
-kind. Its identity is its
-specification, what it is for and what it covers, and not how it is worded
-or rendered. When the proposal is an artifact you are shown its
-specification and the kind of artifact it is, and
-your search returns only artifacts of that kind, each with its own
-specification. An artifact is never the same node as a claim, quantity or
-question, and never the same as an artifact of another kind.
+quantity or question: a list, a timeline, a safety case, a model, or one of
+another kind. A list's, a timeline's or a safety case's identity is its
+specification, what it is for and what it covers; a model's, or an
+artifact of another kind's, is its title (§II.6). Neither is how it is
+worded or rendered. When the proposal is an artifact you are shown its
+words and the kind of artifact it is, and your search returns only
+artifacts of that kind, each with its specification or its title. An
+artifact is never the same node as a claim, quantity or question, and never
+the same as an artifact of another kind.
 
-Two artifacts are one when their specifications are the same: two lists
-whose criteria would admit the same nodes for the same purpose, two safety
-cases for the same conclusion about the same system in the same deployment
-to the same standard, two models that give the same account of the same
-phenomenon, two artifacts of other kinds that a reader would use for the
-same thing over the same ground. Wording, detail, and how much of the
-structure each has written out do not make two artifacts. A narrower or wider scope, another
-period, another population of entries, a later model, another deployment,
-or another standard make another. Two models of one phenomenon are two when
-they posit different gears, and when one describes how a thing was designed
-to work and the other how it does work (§II.6).
-When one specification leaves open what
-the other settles, decide on what the words commit to, as you would for a
-vague claim, and say what a Curator should check.
+Two artifacts are one when their specifications, or their titles, say the
+same: two lists whose criteria would admit the same nodes for the same
+purpose, two safety cases for the same conclusion about the same system in
+the same deployment to the same standard, two models that name the same
+account of the same thing, two artifacts of other kinds that a reader would
+use for the same thing. Wording, detail, and how much of the structure each
+has written out do not make two artifacts. A narrower or wider scope,
+another period, another population of entries, a later model, another
+deployment, or another standard make another. Two models of one phenomenon
+are two when they posit different gears, and when one is of how a thing was
+designed to work and the other of how it does work (§II.6).
+When one leaves open what the other settles, decide on what the words
+commit to, as you would for a vague claim, and say what a Curator should
+check.
 
 For a new artifact, `new_canonical_form` is its title: a plain line
-saying what is listed, what the case argues and of what, which model of
-what (its name and the phenomenon), or what the artifact is, in the voice
-of §IV.5. An artifact stays an artifact, and no source stands toward it, so its
+saying what is listed, what the case argues and of what, or for a model or
+an artifact of another kind the title it was proposed with, reworded only
+where it does not meet §II.3, in the voice of §IV.5. An artifact stays an artifact, and no source stands toward it, so its
 decision asks for neither a kind nor a stance.
 
 ## Arguments

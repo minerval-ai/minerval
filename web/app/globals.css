@@ -1223,6 +1223,15 @@ a.fnd-card:hover, a.fnd-card:target {
   font-size: 0.85em;
 }
 
+/* A node named by a mark after words that already say it, in an
+   artifact's document. */
+.node-mark {
+  margin-left: 0.15em;
+  color: var(--link);
+  font-size: 0.8em;
+  text-decoration: none;
+}
+
 /* A bare source URL cited in assessment or argument prose (issue #203):
    rendered scheme-stripped, and allowed to break anywhere so a long archive
    path never overflows the reading column. */
@@ -2438,6 +2447,8 @@ textarea.contribute-field.mono, input.contribute-field.mono { font-family: var(-
 .ask-prose h1, .ask-prose h2, .ask-prose h3 { font-size: 1.05rem; margin: 1.1rem 0 0.4rem; }
 .ask-prose table { border-collapse: collapse; font-family: var(--sans); font-size: 0.82rem; display: block; overflow-x: auto; }
 .ask-prose th, .ask-prose td { border-bottom: 1px solid var(--rule-soft); padding: 0.3rem 0.8rem 0.3rem 0; text-align: left; vertical-align: top; }
+/* Table cells break between words, not inside them: "Scope" is not "Scop e". The table scrolls where it must. */
+.ask-prose th, .ask-prose td { overflow-wrap: normal; }
 .ask-prose pre { font-size: 0.78rem; overflow-x: auto; background: var(--paper-sunk); padding: 0.6rem 0.8rem; border-radius: 4px; }
 /* a citation of the graph: its number, and for a claim the glyph of its status */
 .ask-cite {
