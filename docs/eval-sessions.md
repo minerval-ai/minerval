@@ -300,6 +300,11 @@ its eval is about.
   call, Pangram per word sent, the Lean checker from its own record of the
   time a check took, once per check. A service the deployment does not
   have is not offered, and the copy goes without it as the deployment does.
+- **Its prices.** The session's start carries the price catalog the
+  deployment meters at (`platform_flags.model_prices`,
+  `src/services/model-price-service.ts`), and the runner stores it in the
+  copy's database, so the copy's spend lines and cost rows are priced as
+  the deployment's are, not at the snapshot the checkout shipped with.
 - **The brief** says that the copy is set this way, lists the models, and
   asks the session to change a setting only where its eval is about it and
   to say in its report what it changed.

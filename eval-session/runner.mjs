@@ -149,7 +149,7 @@ async function checkout(commit) {
  * session begins on a copy that is ready. What failed is told to the
  * session, which can finish the work itself.
  */
-function prepareCopy() {
+function prepareCopy(session) {
   const step = (what, cmd, args) => {
     try {
       execFileSync(cmd, args, { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
@@ -159,9 +159,24 @@ function prepareCopy() {
       return `${what} failed (${cmd} ${args.join(" ")}):\n${said || (err instanceof Error ? err.message : String(err))}`;
     }
   };
+  // The prices the deployment meters at, stored where the copy's price
+  // refresh keeps them, so the copy prices as the deployment does from its
+  // first call (src/services/model-price-service.ts).
+  const prices = session.model_prices
+    ? (() => {
+        const path = "/work/model-prices.sql";
+        writeFileSync(
+          path,
+          `INSERT INTO platform_flags (key, value, updated_at) VALUES ('model_prices', $prices$${JSON.stringify(session.model_prices)}$prices$::jsonb, now()) ` +
+            `ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();\n`
+        );
+        return step("Storing the deployment's prices", "psql", ["-q", "-v", "ON_ERROR_STOP=1", "-d", process.env.DATABASE_URL, "-f", path]);
+      })
+    : () => null;
   const failed =
     step("Installing the dependencies", "npm", ["ci", "--no-audit", "--no-fund"]) ??
-    step("Preparing the database", "npx", ["tsx", "scripts/prepare-database.ts"]);
+    step("Preparing the database", "npx", ["tsx", "scripts/prepare-database.ts"]) ??
+    prices();
   if (failed) console.error(`[runner] ${failed}`);
   return failed ? { ok: false, message: failed } : { ok: true };
 }
@@ -303,7 +318,7 @@ async function main() {
   });
   Object.assign(process.env, env);
   writeFileSync(join(REPO, ".env"), dotenvText(env));
-  const prepared = prepareCopy();
+  const prepared = prepareCopy(session);
 
   let report = null;
   const evalTools = createSdkMcpServer({

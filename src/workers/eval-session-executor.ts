@@ -65,6 +65,7 @@ import { getGithubBearer, githubAuthConfigured } from "../services/github-app-au
 import { createEvalGraphTools } from "../services/eval-graph-tools.js";
 import { embedTexts } from "../services/embedding-service.js";
 import { evalServices } from "../services/eval-services.js";
+import { storedModelPrices } from "../services/model-price-service.js";
 import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
@@ -409,6 +410,9 @@ async function serveSession(
       requested_by: session.requested_by,
       egress: egressMode === "allowlist" ? { mode: egressMode, hosts: await sessionHosts() } : { mode: egressMode },
       ...relayedProviders(),
+      // The prices the deployment meters at, so the copy's own spend lines
+      // and cost rows are priced as the deployment's (model-price-service.ts).
+      model_prices: await storedModelPrices().catch(() => null),
     })),
     spend: () => ({ spentMicroUsd: meter.billedMicroUsd, ceilingMicroUsd: ceiling, hostingMicroUsd: hosting }),
     relay: AsyncResource.bind(async (input) => {
