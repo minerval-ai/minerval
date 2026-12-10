@@ -277,7 +277,10 @@ makes no difference to what it can read.
 2. Run the worker with `EVAL_SESSIONS_ENABLED=true` and the settings below,
    and give it a GitHub credential that can push to `EVAL_SESSION_REPO`
    (the GitHub App's, or `GITHUB_TOKEN`).
-3. Docker (`EVAL_SESSION_LAUNCHER=docker`): the worker needs the Docker CLI
+3. Docker (`EVAL_SESSION_LAUNCHER=docker`). A deployment from the
+   Compose package runs the worker from `deploy/eval-sessions.yml` or
+   `deploy/eval-sessions-remote.yml`, which set what follows
+   ([self-hosting.md](self-hosting.md), "Eval sessions"). Otherwise: the worker needs the Docker CLI
    and socket; `EVAL_GATEWAY_URL` is where a container reaches the worker,
    and `EVAL_SESSION_DOCKER_NETWORK` the network the containers join. Held
    to the list, that network is an internal one the worker also joins

@@ -15,6 +15,7 @@ const toc = [
   { depth: 2, text: "The deployment's own checks", slug: "checks" },
   { depth: 2, text: "Mirroring the public graph", slug: "mirror" },
   { depth: 2, text: "Publishing back", slug: "publish" },
+  { depth: 2, text: "Eval sessions", slug: "eval-sessions" },
   { depth: 2, text: "What the package does not do yet", slug: "not-yet" },
 ];
 
@@ -210,6 +211,14 @@ docker compose logs -f api`}</Code>
         </li>
       </ol>
       <p>On the public graph a package is checked against the registered key, kept as signed, and the first one for a node files an ordinary contribution, reviewed like any other and charged as a source submission (refunded if not admitted). Once admitted it is a source on the node, weighed by that node's Steward. It gets no special trust. <a href="https://github.com/minerval-ai/minerval/blob/main/docs/published-pages.md">docs/published-pages.md</a> has the package format and the check.</p>
+      <h2 id="eval-sessions">Eval sessions</h2>
+      <p>An eval session is a Claude Code session, in a container of its own, that designs and runs evals of Minerval to a brief and a budget. The sessions need a worker the main Compose file does not run, and somewhere for their containers to run. Two files in <code>deploy/</code> add the worker; name one in <code>.env</code> as <code>COMPOSE_FILE</code>:</p>
+      <ul>
+        <li><strong><code>eval-sessions.yml</code>, sessions on this machine.</strong> The worker is given the machine&apos;s Docker socket, which is the same as root on the machine that holds the database, and each session may use up to 8 GB of memory and 2 CPUs on top of what the deployment uses.</li>
+        <li><strong><code>eval-sessions-remote.yml</code>, sessions on a machine of their own.</strong> The worker stays beside the database and reaches the other machine&apos;s Docker over TLS. That machine holds no key and has no route to the database; <code>deploy/eval-sessions/session-machine.sh</code> sets it up.</li>
+      </ul>
+      <p>Either way, sessions run on an internal network whose only way out is the worker&apos;s gateway, and they push their branches to a private copy of the repository that you name in the app. The steps are in <a href="https://github.com/minerval-ai/minerval/blob/main/docs/self-hosting.md#eval-sessions"><code>docs/self-hosting.md</code></a>.</p>
+
       <h2 id="not-yet">What the package does not do yet</h2>
       <ul>
         <li>No TLS, no published images, no backups: put a proxy in front, build from the repository, and back up the Docker volumes yourself. Back up <code>deploy/.env</code> and <code>deploy/api.env</code> too, somewhere off the machine such as a password manager: they are in neither volume, the restored database needs the owner&rsquo;s password it was run with (or a new one set inside it), and a lost <code>PUBLISH_SIGNING_KEY</code>, where you set one, breaks the record of what you published (the key the deployment made is in the database). The other secrets can be made or issued again.</li>

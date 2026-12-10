@@ -1,0 +1,61 @@
+# Eval sessions on a machine of their own (docs/eval-sessions.md;
+# docs/self-hosting.md, "Eval sessions"). Use this file in place of
+# eval-sessions.yml, not with it:
+#
+#   COMPOSE_FILE=compose.yml:eval-sessions-remote.yml     in .env
+#
+# The worker runs here, beside the database, and starts each session's
+# container on the other machine through Docker's API over TLS. Sessions
+# run there on an internal network; a relay on it is their one way out, and
+# it forwards to this worker's gateway and nowhere else. The other machine
+# holds no key of the deployment's and cannot reach its database.
+# eval-sessions/session-machine.sh sets that machine up and writes the
+# certificates the worker presents to it.
+#
+# Two ports between the machines, and no others: 2376 on the session
+# machine, open to this one; EVAL_GATEWAY_BIND's port here, open to the
+# session machine. Neither is for the internet.
+
+services:
+  worker-eval:
+    extends: { file: compose.yml, service: api }
+    # The API's image with the Docker command line added: the worker starts
+    # and stops sessions' containers with it.
+    build:
+      context: ..
+      additional_contexts:
+        base: service:api
+      dockerfile_inline: |
+        FROM base
+        USER root
+        RUN apk add --no-cache docker-cli
+        USER minerval
+    command: ["npm", "run", "worker:eval"]
+    # The worker exits when eval_sessions.enabled is off. It is not started
+    # again until someone runs `docker compose up -d worker-eval`.
+    restart: on-failure
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    # The gateway, on this machine's private address, where the session
+    # machine's relay reaches it.
+    ports: !override
+      - "${EVAL_GATEWAY_BIND:?Set EVAL_GATEWAY_BIND in .env to this machine's private address, which the session machine reaches}:8790:8790"
+    networks: !override [data, outside]
+    # The certificates session-machine.sh wrote, readable by the worker's
+    # user (uid 100): chown -R 100:101 on the directory.
+    volumes: !override
+      - ${EVAL_DOCKER_CERTS:-./eval-docker}:/run/eval-docker:ro
+    environment:
+      - EVAL_SESSION_LAUNCHER=docker
+      - EVAL_GATEWAY_PORT=8790
+      - EVAL_GATEWAY_URL=http://eval-relay:8790
+      - EVAL_SESSION_DOCKER_NETWORK=minerval_eval
+      - EVAL_SESSION_IMAGE=minerval-eval-session:latest
+      - EVAL_SESSION_DOCKER_MEMORY
+      - EVAL_SESSION_DOCKER_CPUS
+      - DOCKER_HOST=tcp://${EVAL_DOCKER_HOST:?Set EVAL_DOCKER_HOST in .env to the session machine's private address}:2376
+      - DOCKER_TLS_VERIFY=1
+      - DOCKER_CERT_PATH=/run/eval-docker

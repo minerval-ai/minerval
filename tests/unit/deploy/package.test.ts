@@ -12,6 +12,10 @@
  *     port, and the database publishes none.
  *   - The deployment is a members-only one and nothing in it names a kind
  *     of organization.
+ *   - The eval session worker is in files of its own, added where a
+ *     deployment names one: its sessions reach the worker's gateway and
+ *     nothing else, and the worker is given the Docker socket only where
+ *     sessions run on the same machine.
  */
 import { settingByEnv } from "../../../src/settings-registry.js";
 import { describe, it, expect } from "vitest";
@@ -21,6 +25,8 @@ import { join } from "node:path";
 const ROOT = join(__dirname, "..", "..", "..");
 const compose = readFileSync(join(ROOT, "deploy", "compose.yml"), "utf8");
 const example = readFileSync(join(ROOT, "deploy", "env.example"), "utf8");
+const evalLocal = readFileSync(join(ROOT, "deploy", "eval-sessions.yml"), "utf8");
+const evalRemote = readFileSync(join(ROOT, "deploy", "eval-sessions-remote.yml"), "utf8");
 
 /** One service's block of the Compose file, as text. */
 function service(name: string): string {
@@ -47,16 +53,16 @@ function exampleSettings(): { active: Map<string, string>; commented: Set<string
   return { active, commented, uncommentedLines };
 }
 
-/** Settings the Compose file takes from the deployment: interpolated, or passed through by name. */
-function takenFromDeployment(): { interpolated: Set<string>; required: Set<string>; passedThrough: Set<string> } {
+/** Settings a Compose file takes from the deployment: interpolated, or passed through by name. */
+function takenFromDeployment(text = compose): { interpolated: Set<string>; required: Set<string>; passedThrough: Set<string> } {
   const interpolated = new Set<string>();
   const required = new Set<string>();
-  for (const m of compose.matchAll(/\$\{([A-Z][A-Z0-9_]*)(:\?|:-)?/g)) {
+  for (const m of text.matchAll(/\$\{([A-Z][A-Z0-9_]*)(:\?|:-)?/g)) {
     interpolated.add(m[1]!);
     if (m[2] === ":?") required.add(m[1]!);
   }
   const passedThrough = new Set<string>();
-  for (const m of compose.matchAll(/^      - ([A-Z][A-Z0-9_]*)$/gm)) passedThrough.add(m[1]!);
+  for (const m of text.matchAll(/^      - ([A-Z][A-Z0-9_]*)$/gm)) passedThrough.add(m[1]!);
   return { interpolated, required, passedThrough };
 }
 
@@ -76,9 +82,9 @@ describe("no secret is in a file", () => {
     expect(uncommentedLines.filter((line) => !/^[A-Z][A-Z0-9_]*=$/.test(line))).toEqual([]);
   });
 
-  it("the Compose file gives no secret a value of its own", () => {
+  it("the Compose files give no secret a value of their own", () => {
     const given: string[] = [];
-    for (const line of compose.split("\n")) {
+    for (const line of [compose, evalLocal, evalRemote].join("\n").split("\n")) {
       const setting = /^\s*(?:- )?([A-Z][A-Z0-9_]*)\s*[:=]\s*(.*)$/.exec(line);
       if (!setting || !/(PASSWORD|SECRET|TOKEN|_KEY|API_KEYS)/.test(setting[1]!)) continue;
       // Taken from .env by name, or nothing at all.
@@ -92,10 +98,14 @@ describe("the settings a deployment gives", () => {
   const { active, commented } = exampleSettings();
   const named = new Set([...active.keys(), ...commented]);
   const { interpolated, required, passedThrough } = takenFromDeployment();
+  // The eval session files' settings are named in env.example too, commented
+  // out: they are needed only where a deployment adds one of those files.
+  const evalTaken = [evalLocal, evalRemote].map((text) => takenFromDeployment(text));
+  const evalNames = new Set(evalTaken.flatMap((t) => [...t.interpolated, ...t.passedThrough]));
 
   it("are each named in env.example", () => {
     // The commit is stamped by whoever builds the image, not chosen by the deployment.
-    const taken = [...new Set([...interpolated, ...passedThrough])].filter(
+    const taken = [...new Set([...interpolated, ...passedThrough, ...evalNames])].filter(
       (name) => name !== "GIT_SHA" && name !== "MINERVAL_COMMIT"
     );
     // A setting the administrators set in the app has no line in env.example
@@ -111,13 +121,19 @@ describe("the settings a deployment gives", () => {
     expect([...named].filter(setInTheApp).sort()).toEqual(["RUN_LOG_MODE"]);
   });
 
-  it("and env.example names none the Compose file does not take", () => {
-    const taken = new Set([...interpolated, ...passedThrough]);
+  it("and env.example names none the Compose files do not take", () => {
+    // COMPOSE_FILE is read by Compose itself: it names the files that are used.
+    const taken = new Set([...interpolated, ...passedThrough, ...evalNames, "COMPOSE_FILE"]);
     expect([...named].filter((name) => !taken.has(name)).sort()).toEqual([]);
   });
 
   it("the ones with no starting value are the active lines, and Compose stops on each while it is empty", () => {
     expect([...active.keys()].sort()).toEqual([...required].sort());
+  });
+
+  it("the eval session files' are commented out, since only a deployment that adds one needs them", () => {
+    expect([...evalNames].filter((name) => active.has(name))).toEqual([]);
+    expect(commented.has("COMPOSE_FILE")).toBe(true);
   });
 
   it("each has a comment above it", () => {
@@ -209,5 +225,48 @@ describe("one kind of deployment", () => {
       // "profile" is also the name of an OpenID Connect scope, which is not what is meant.
       expect(text.replace(/openid profile email/g, "")).not.toMatch(/\bprofiles?\b|evaluator|enterprise|dogfood/i);
     }
+  });
+});
+
+describe("the eval session worker", () => {
+  /** One service's block of a file that has no `volumes:` section after it. */
+  const worker = (text: string) => text.slice(text.indexOf("\n  worker-eval:\n"), text.indexOf("\nnetworks:\n") > 0 ? text.indexOf("\nnetworks:\n") : undefined);
+
+  it("is not in the main Compose file, which mounts no Docker socket", () => {
+    expect(compose).not.toContain("worker-eval");
+    expect(compose).not.toContain("docker.sock");
+  });
+
+  it("is not given the database superuser's password, in either file", () => {
+    for (const text of [evalLocal, evalRemote]) expect(worker(text)).not.toContain("POSTGRES_PASSWORD");
+  });
+
+  it("on this machine: sessions' network has no route out and a fixed name, and the worker publishes nothing", () => {
+    expect(evalLocal).toMatch(/\n  eval:\n    name: minerval_eval\n    internal: true\n/);
+    const w = worker(evalLocal);
+    expect(w).toContain("networks: !override [data, outside, eval]");
+    expect(w).toContain("- EVAL_SESSION_DOCKER_NETWORK=minerval_eval");
+    expect(w).toContain("- EVAL_GATEWAY_URL=http://worker-eval:8790");
+    expect(w).toContain("ports: !reset []");
+    expect(w).toContain("/var/run/docker.sock:/var/run/docker.sock");
+    expect(w).toMatch(/\$\{DOCKER_GID:\?/);
+  });
+
+  it("on a machine of their own: no socket, Docker over TLS, and the gateway on a private address the deployment names", () => {
+    const w = worker(evalRemote);
+    expect(w).not.toContain("docker.sock");
+    expect(w).toContain("- DOCKER_TLS_VERIFY=1");
+    expect(w).toMatch(/- DOCKER_HOST=tcp:\/\/\$\{EVAL_DOCKER_HOST:\?[^}]*\}:2376/);
+    // Published on the address given, never on every address by default.
+    expect(w).toMatch(/- "\$\{EVAL_GATEWAY_BIND:\?[^}]*\}:8790:8790"/);
+    expect(w).toContain("networks: !override [data, outside]");
+    expect(w).toContain("- EVAL_SESSION_DOCKER_NETWORK=minerval_eval");
+  });
+
+  it("the session machine's script makes the sessions' network internal and keeps no CA key", () => {
+    const script = readFileSync(join(ROOT, "deploy", "eval-sessions", "session-machine.sh"), "utf8");
+    expect(script).toContain("docker network create --internal minerval_eval");
+    expect(script).toContain("--tlsverify");
+    expect(script).toMatch(/rm -f ca-key\.pem/);
   });
 });
