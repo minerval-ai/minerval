@@ -1696,7 +1696,7 @@ budget as its bound and the long backstop
 has stopped making progress, and the run is told so with that reason.
 `RESEARCHER_ENABLED` turns the researcher on (it is off by default, as
 the solver is, and while it is off or paused a funded `research` row waits;
-production sets it in `infra/lib/api-stack.ts`),
+production sets it in `infra/lib/deployment-settings.ts`),
 and a `researcher_paused` row in `platform_flags` halts a run in flight.
 The spend is metered to the `research` row and settled like any
 commission, against the payer the money came from (it keeps its payer down

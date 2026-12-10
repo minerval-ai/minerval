@@ -1,12 +1,13 @@
 /**
- * The open ledger as a mandate's agents see it from the graph.
+ * The open ledger as agents see it from the graph.
  *
- * A Grantmaker or program officer thinks in territory: these questions, this
- * subtree, this topic. The ledger is rows. openActionsForNodes joins the
- * two, so every graph read they make (search, a node, a decomposition,
- * dependents, a survey) carries, on each node, the work open there and
- * whether someone has already commissioned it (annotateOpenActions). To
- * look across the ledger as a whole, they query it (query_sql).
+ * Agents think in territory: these questions, this subtree, this topic. The
+ * ledger is rows. openActionsForNodes joins the two, so every graph read an
+ * agent makes (search, a node, a decomposition, dependents; for a mandate's
+ * agents, a survey too) carries, on each node, the work open there and
+ * whether someone has already commissioned it (annotateOpenActions). Every
+ * agent gets it, through executeGraphReadTool (#1345). To look across the
+ * ledger as a whole, they query it (query_sql).
  *
  * Nothing here values or prices anything.
  */
@@ -87,8 +88,8 @@ function nodesIn(tool: string, payload: Json): Json[] {
 }
 
 /**
- * Put each node's open actions on a graph read's result, for a mandate's
- * agents: the work open there, and whether it is commissioned. A node with
+ * Put each node's open actions on a graph read's result: the work open
+ * there, and whether it is commissioned. A node with
  * none carries nothing extra. Returns the result unchanged for a
  * tool that reads no nodes, or a result that is not JSON.
  */

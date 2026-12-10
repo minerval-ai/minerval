@@ -29,7 +29,7 @@
  *
  * External-origin reports (the MCP surface) are testimony from someone
  * else's agent, and are filed only where GITHUB_ISSUES_INCLUDE_EXTERNAL is
- * on (production turns it on, infra/lib/api-stack.ts): an outside caller
+ * on (production turns it on, infra/lib/deployment-settings.ts): an outside caller
  * does not write into a tracker unless the deployment chose that. When
  * filed they carry origin/external, and their text has its @mentions
  * broken (quietMentions) so a caller cannot make the App notify people.

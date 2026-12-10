@@ -89,7 +89,7 @@ import {
   LOOKOUT_COLUMNS,
   type LookoutRow,
 } from "../../services/lookout-service.js";
-import { createLookoutFeedTools, getReadListingToolDefinition } from "../tools/feed-tools.js";
+import { createLookoutFeedTools, executeReadListing, getReadListingToolDefinition } from "../tools/feed-tools.js";
 import { lookoutWindow, lookoutWindowSentence } from "../../services/lookout-window.js";
 import { lookoutFundLeftMicroUsd, lookoutRunCostMicroUsd } from "../../services/lookout-fund.js";
 import {
@@ -737,7 +737,10 @@ async function runLookoutImpl(input: {
             if ("ok" in page) return JSON.stringify(page);
             return JSON.stringify({ days, ...page });
           }
-          const feedResult = feedTools ? await feedTools.execute(name, toolInput) : null;
+          // A Steward's lookout has no feed tools but is offered read_listing (#1339).
+          const feedResult = feedTools
+            ? await feedTools.execute(name, toolInput)
+            : await executeReadListing(name, toolInput);
           if (feedResult !== null) return feedResult;
           if (name === "flag_reassessment") {
             const res = await flagReassessment({

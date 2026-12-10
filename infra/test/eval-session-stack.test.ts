@@ -32,6 +32,7 @@ function synth(egress?: string): { template: Template; stack: EvalSessionStack }
     apiKeysSecret: secrets.apiKeysSecret,
     githubTokenSecret: secrets.githubTokenSecret,
     githubAppPrivateKeySecret: secrets.githubAppPrivateKeySecret,
+    elicitApiKeySecret: secrets.elicitApiKeySecret,
     egress,
     endpoints: { securityGroup: endpointSg, s3PrefixListId: "pl-63a5400a" },
   });

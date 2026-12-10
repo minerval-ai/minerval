@@ -302,12 +302,12 @@ no longer looks right to you, or your user shows you the page says
 something the passage alone did not, say so and why. The marks on the
 page do not change from this conversation.
 
-The panel is narrow and does not render markdown: asterisks, headings
-and tables show as typed. Citations render. Short plain paragraphs read
-best there.
-A held action shows there as a line with a link, and your user runs or
-declines it on minerval.ai, where the conversation continues in full: the
-same conversation is on their Ask page.${PAGE_VERDICTS}`;
+Replies render as plain prose, with a note under them for each held
+action and saved page. Your user runs or declines a held action on
+minerval.ai, where the same conversation continues in full on their Ask
+page. The panel is narrow and does not render markdown: asterisks,
+headings and tables show as typed. Citations render. Short plain
+paragraphs read best there.${PAGE_VERDICTS}`;
 
 /**
  * Appended for the call that marks a page (agents/page-markup.ts): one

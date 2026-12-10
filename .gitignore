@@ -55,3 +55,5 @@ which
 
 # The packaged deployment keeps settings the API reads, beyond deploy/.env (docs/self-hosting.md)
 deploy/api.env
+# The certificates the eval worker presents to a session machine's Docker (deploy/eval-sessions-remote.yml)
+deploy/eval-docker/
