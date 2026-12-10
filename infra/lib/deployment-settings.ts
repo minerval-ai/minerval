@@ -108,11 +108,11 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // judgment — the Matcher's tier for the Matcher's reasons (#257).
   // Pinned to the config default so the model guard covers it.
   TAGGER_MODEL: "openai/gpt-6-luna",
-  // The Lookout (docs/allocation.md, "Lookouts"): a mandate's cheap
-  // standing watch. Its judgment is relevance, not truth, so it runs
-  // on the cheap tier. Pinned to the config default so the model
-  // guard covers it; a lookout can carry its own model override.
-  LOOKOUT_MODEL: "openai/gpt-6-luna",
+  // The Lookout (docs/allocation.md, "Lookouts"): a mandate's standing
+  // watch. Choosing what is worth raising is a judgment, so Sonnet.
+  // Pinned to the config default so the model guard covers it; a
+  // lookout can carry its own model, Opus or Fable included.
+  LOOKOUT_MODEL: "claude-sonnet-5-5",
   // Program officers: a mandate's routine funding decisions under its
   // written operating policy, escalating what needs judgment to the
   // Grantmaker, so the cheap tier. Pinned to the config default so the
@@ -124,9 +124,10 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // the General mandate funds nothing it is asked.
   OFFICER_SITTINGS_ENABLED: "true",
   // The Correspondent (#563): reads the graph for an audience and
-  // writes updates people read, on the standard tier. Pinned to the
-  // config default so the model guard covers it.
-  CORRESPONDENT_MODEL: "claude-sonnet-5-5",
+  // writes updates and notes people read, so Opus. Pinned to the
+  // config default so the model guard covers it; a correspondent can
+  // carry its own model, Fable included.
+  CORRESPONDENT_MODEL: "claude-opus-5-5",
   // The Consistency Checker (#330): reads a partition's assessments
   // against each other and raises flags the owning Steward decides.
   // A sweep is an exclusive set (#756): the standard variant on the

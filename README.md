@@ -273,7 +273,7 @@ pgvector, and the job queue runs in memory with handlers identical to the SQS
 ones used in production. You need Node.js 22, Docker, and API keys for
 Anthropic (the strong-tier agents), OpenAI (embeddings), and OpenRouter (the
 cheap-tier agents). To run without OpenRouter, point `MATCHER_MODEL`,
-`TAGGER_MODEL`, `LOOKOUT_MODEL`, and `CONSISTENCY_MODEL` at a Claude model
+`TAGGER_MODEL`, and `CONSISTENCY_MODEL` at a Claude model
 instead; `.env.example` documents each one.
 
 ```bash
