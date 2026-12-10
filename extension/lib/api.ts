@@ -1,6 +1,7 @@
 import { PAGE_HASH_PREFIX_CHARS } from "./page-url";
 import { getSettings, isCustomApiBaseUrl } from "./settings";
 import type {
+  AssessmentOrder,
   BackgroundRequest,
   ChatResponse,
   Entitlement,
@@ -308,6 +309,37 @@ export async function getSubmissionProgress(
       url: c.page_url ?? `${WEB_BASE}/claims/${detail.claim.id}`,
     },
   };
+}
+
+/**
+ * Order an assessment of a node (POST /claims/:id/order): it runs at once,
+ * charged when the run starts, up to the assessment price. If the reader
+ * already has one open on it, that order is returned instead.
+ */
+export async function orderAssessment(claimId: string): Promise<AssessmentOrder> {
+  try {
+    const { data } = await request<{ order: AssessmentOrder }>(
+      `/claims/${encodeURIComponent(claimId)}/order`,
+      {}
+    );
+    return data.order;
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.status !== 409) throw err;
+    const { data } = await request<{ orders: AssessmentOrder[] }>(
+      `/orders?claim_id=${encodeURIComponent(claimId)}`
+    );
+    const open = data.orders.find((o) => o.status === "pending" || o.status === "running");
+    if (!open) throw err;
+    return open;
+  }
+}
+
+/** Where an ordered assessment stands (GET /orders/:id). A free read. */
+export async function getOrder(orderId: string): Promise<AssessmentOrder> {
+  const { data } = await request<{ order: AssessmentOrder }>(
+    `/orders/${encodeURIComponent(orderId)}`
+  );
+  return data.order;
 }
 
 /** Owl balance and prices, shown before a paid submission. */

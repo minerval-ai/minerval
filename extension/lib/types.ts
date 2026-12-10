@@ -257,7 +257,19 @@ export interface SubmissionProgress {
 /** The parts of GET /usage the extension shows before a paid submission. */
 export interface Entitlement {
   owl_balance: number;
-  caps_owls: Partial<Record<"claim_proposal", number>>;
+  caps_owls: Partial<Record<"claim_proposal" | "assessment", number>>;
+}
+
+/**
+ * An assessment ordered from the page (POST /claims/:id/order): it runs at
+ * once and is charged when the run starts. Status is pending, running, done,
+ * failed or cancelled.
+ */
+export interface AssessmentOrder {
+  id: string;
+  status: string;
+  charged: boolean;
+  error: string | null;
 }
 
 // --- Messages between popup / content script / background -------------------
@@ -318,6 +330,8 @@ export type BackgroundRequest =
   | { type: "badge"; count: number }
   | { type: "propose-claim"; claim: string; argument: string }
   | { type: "submission-progress"; contributionId: string }
+  | { type: "order-assessment"; claimId: string }
+  | { type: "order-progress"; orderId: string }
   | { type: "entitlement" };
 
 export type ContentRequest =

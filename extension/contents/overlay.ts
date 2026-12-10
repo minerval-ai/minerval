@@ -3,14 +3,17 @@ import {
   findOccurrences,
   normalizeWithMap,
   occurrenceToRange,
+  textRects,
   type TextIndex,
 } from "~lib/anchor";
+import { parseProse, proseText } from "~lib/prose";
 import { normalizePageUrl, pageUrlHash } from "~lib/page-url";
 import { getSettings, onSettingsChanged, resolveSitePolicy } from "~lib/settings";
 import { submissionLabel, submissionSettled } from "~lib/submission";
 import {
   LEVEL_VERDICTS,
   type AnalyzeProgress,
+  type AssessmentOrder,
   type BackgroundRequest,
   type ContentRequest,
   type PageAnalysis,
@@ -27,9 +30,12 @@ import {
 } from "~lib/types";
 
 /**
- * Non-destructive page markup: highlights are absolutely-positioned overlay
- * elements sized from Range client rects — the page's DOM text is never
- * rewritten. On mutation the text index is rebuilt and annotations re-anchor.
+ * Non-destructive page markup: each marked passage is a DOM Range, painted by
+ * the browser through the CSS Custom Highlight API, so the page's text is
+ * never rewritten and the marks follow it through any reflow (an image or an
+ * embed loading, a font swapping in, a resize). Hover and click are found
+ * from the pointer's text position. On mutation the text index is rebuilt and
+ * annotations re-anchor.
  */
 
 const MAX_CONTENT_CHARS = 200_000;
@@ -103,6 +109,8 @@ const state: {
   recordedSources: Array<{ title: string; url: string }>;
   /** Notes Minerval posted to Common Notes on this page (verdict "note"). */
   notes: PageAnnotation[];
+  /** Assessments ordered from this page, by node id, until they land. */
+  orders: Record<string, AssessmentOrder>;
 } = {
   settings: null,
   analysis: null,
@@ -116,6 +124,7 @@ const state: {
   recorded: [],
   recordedSources: [],
   notes: [],
+  orders: {},
 };
 
 function sendToBackground<T>(message: BackgroundRequest): Promise<Result<T>> {
@@ -125,21 +134,23 @@ function sendToBackground<T>(message: BackgroundRequest): Promise<Result<T>> {
 // --- Overlay DOM -------------------------------------------------------------
 
 const STYLE = `
-.ep-box { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 1px; }
-.ep-box.ep-egregious { background: rgba(179, 38, 30, 0.09); border-bottom: 2px solid #b3261e; }
-.ep-box.ep-contested { background: rgba(158, 124, 32, 0.09); border-bottom: 2px dotted #9e7c20; }
-.ep-box.ep-oversimplified { background: rgba(110, 110, 110, 0.09); border-bottom: 2px dashed #767676; }
-.ep-box.ep-noteworthy { background: rgba(62, 98, 138, 0.07); border-bottom: 1px solid #3e628a; }
+/* Marks are painted by the browser on the page's own text (the CSS Custom
+   Highlight API), so they move with it whatever reflows the page. Only these
+   properties apply to a highlight: color, background and text-decoration. */
+::highlight(minerval-egregious) { background-color: rgba(179, 38, 30, 0.09); text-decoration: underline 2px solid #b3261e; }
+::highlight(minerval-contested) { background-color: rgba(158, 124, 32, 0.09); text-decoration: underline 2px dotted #9e7c20; }
+::highlight(minerval-oversimplified) { background-color: rgba(110, 110, 110, 0.09); text-decoration: underline 2px dashed #767676; }
+::highlight(minerval-noteworthy) { background-color: rgba(62, 98, 138, 0.07); text-decoration: underline 1px solid #3e628a; }
 /* Not in the graph yet: present but quiet, so a page full of new claims
    reads as "found, not yet checked" rather than as a wall of warnings. */
-.ep-box.ep-unknown { border-bottom: 1px dashed rgba(110, 110, 110, 0.6); }
-.ep-box.ep-unknown:hover { background: rgba(110, 110, 110, 0.07); }
+::highlight(minerval-unknown) { text-decoration: underline 1px dashed rgba(110, 110, 110, 0.6); }
 /* Recorded by the graph from this page: a plain marker, not a warning. No
    judgment of the page was made, so it takes no verdict's color. */
-.ep-box.ep-recorded { border-bottom: 1px solid rgba(62, 98, 138, 0.55); }
-.ep-box.ep-recorded:hover { background: rgba(62, 98, 138, 0.07); }
+::highlight(minerval-recorded) { text-decoration: underline 1px solid rgba(62, 98, 138, 0.55); }
 /* A note Minerval posted to Common Notes on this passage. */
-.ep-box.ep-note { background: rgba(194, 65, 12, 0.08); border-bottom: 2px solid #c2410c; }
+::highlight(minerval-note) { background-color: rgba(194, 65, 12, 0.08); text-decoration: underline 2px solid #c2410c; }
+::highlight(minerval-hover) { background-color: rgba(62, 98, 138, 0.12); }
+html[data-minerval-hover], html[data-minerval-hover] * { cursor: pointer !important; }
 .ep-card .ep-status b.ep-s-note { color: #c2410c; }
 .ep-card .ep-note-text, .ep-panel .ep-note-text { margin-bottom: 6px; }
 .ep-stale { margin: 6px 0; padding: 6px 8px; background: #f4ecd7; color: #5c470f; border-radius: 3px; font-size: 12px; }
@@ -193,11 +204,15 @@ const STYLE = `
 .ep-panel button.ep-btn:disabled { opacity: 0.6; cursor: default; }
 .ep-panel .ep-error { color: #b3261e; font-size: 12px; margin-top: 6px; }
 .ep-panel .ep-done { color: #2d6a2d; }
+.ep-panel .ep-assess { margin: 10px 0 4px; }
+.ep-panel .ep-assess p { margin: 6px 0 0; }
 `;
 
 let container: HTMLDivElement | null = null;
 let card: HTMLDivElement | null = null;
 let panel: HTMLDivElement | null = null;
+/** The passage the open panel is about. */
+let panelFor: PageAnnotation | null = null;
 let cardHideTimer: number | undefined;
 
 function ensureContainer(): HTMLDivElement {
@@ -372,7 +387,27 @@ function esc(s: string): string {
   return div.innerHTML;
 }
 
-function showCard(box: HTMLElement, a: PageAnnotation): void {
+/** The site a claim's page is on: the public graph's, or a deployment's own. */
+function siteOf(a: PageAnnotation): string {
+  try {
+    return a.claim ? new URL(a.claim.url).origin : WEB_BASE;
+  } catch {
+    return WEB_BASE;
+  }
+}
+
+/** The graph's prose as HTML, its [[source:…]]-style references as links to the site. */
+function proseHtml(text: string, site: string, max?: number): string {
+  return parseProse(text, max)
+    .map((p) =>
+      p.kind === "text"
+        ? esc(p.text)
+        : `<a href="${esc(site + p.path)}" target="_blank" rel="noopener">${esc(p.text)}</a>`
+    )
+    .join("");
+}
+
+function showCard(rect: DOMRect, a: PageAnnotation): void {
   window.clearTimeout(cardHideTimer);
   if (!card) {
     card = document.createElement("div");
@@ -398,9 +433,11 @@ function showCard(box: HTMLElement, a: PageAnnotation): void {
         · ${isClaim ? "graph status: " : ""}<b class="ep-s-${esc(standing.cls)}">${esc(standing.label)}</b></div>
       <div class="ep-canonical">${esc(a.claim.canonical_form)}</div>
       <div class="ep-why">${esc(stanceNote(a.stance))}${
-        a.claim.summary ? ` ${esc(clip(a.claim.summary, 260))}` : ""
+        a.claim.summary ? ` ${esc(proseText(a.claim.summary, 260))}` : ""
       }</div>
-      <div class="ep-hint">The graph read this page as a source · click for more</div>`;
+      <div class="ep-hint">The graph read this page as a source · ${
+        unassessed(a.claim) ? "click to have it assessed" : "click for more"
+      }</div>`;
   } else if (a.claim) {
     const status = a.claim.status;
     card.innerHTML = `
@@ -408,7 +445,9 @@ function showCard(box: HTMLElement, a: PageAnnotation): void {
         · graph status: <b class="ep-s-${esc(status)}">${esc(status)}</b></div>
       <div class="ep-canonical">${esc(a.claim.canonical_form)}</div>
       <div class="ep-why">${esc(landedFromProposal(a) ? LANDED_NOTE : a.why)}</div>
-      <div class="ep-hint">Click for evidence & decomposition</div>`;
+      <div class="ep-hint">${
+        unassessed(a.claim) ? "Click to have it assessed" : "Click for evidence & decomposition"
+      }</div>`;
   } else {
     const submitted = state.claimSubmissions[a.verbatim_text];
     card.innerHTML = `
@@ -419,7 +458,6 @@ function showCard(box: HTMLElement, a: PageAnnotation): void {
         submitted ? esc(submissionLabel(submitted)) : "Click to add it to the graph"
       }</div>`;
   }
-  const rect = box.getBoundingClientRect();
   card.style.left = `${Math.max(8, rect.left + window.scrollX)}px`;
   card.style.top = `${rect.bottom + window.scrollY + 6}px`;
   card.style.display = "block";
@@ -433,7 +471,12 @@ function scheduleHideCard(): void {
 }
 
 interface ClaimDetail {
-  assessment?: { reasoning_trace?: string } | null;
+  assessment?: {
+    reasoning_trace?: string;
+    status?: string;
+    confidence?: number | null;
+    summary?: string | null;
+  } | null;
   tree?: {
     subclaims?: Array<{
       claim?: { id?: string; text?: string };
@@ -480,7 +523,7 @@ async function openPanel(a: PageAnnotation): Promise<void> {
       ${a.note.votes.somewhat_helpful} somewhat helpful, ${a.note.votes.not_helpful} not helpful.</div>
     <h2>The claim</h2>
     <div>${esc(a.claim.canonical_form)}</div>
-    ${a.claim.summary ? `<h2>What the graph says now</h2><div>${esc(a.claim.summary)}</div>` : ""}
+    ${a.claim.summary ? `<h2>What the graph says now</h2><div>${proseHtml(a.claim.summary, siteOf(a))}</div>` : ""}
     <div class="ep-detail"><p class="ep-muted">Loading decomposition & evidence…</p></div>
     <p><a href="${esc(a.claim.url)}" target="_blank" rel="noopener">Open the claim on minerval.ai →</a><br>
        <a href="${esc(contributeUrl(a.claim.url, a.verbatim_text))}" target="_blank" rel="noopener">Challenge it or add evidence →</a></p>`
@@ -497,7 +540,7 @@ async function openPanel(a: PageAnnotation): Promise<void> {
       )}, not a check of how this page words it.</div>
     <h2>On this page</h2>
     <div class="ep-quote">${esc(a.verbatim_text)}</div>
-    ${a.claim.summary ? `<h2>What the graph says</h2><div>${esc(a.claim.summary)}</div>` : ""}
+    ${a.claim.summary ? `<h2>What the graph says</h2><div>${proseHtml(a.claim.summary, siteOf(a))}</div>` : ""}
     <div class="ep-detail"><p class="ep-muted">Loading decomposition & evidence…</p></div>
     <p><a href="${esc(a.claim.url)}" target="_blank" rel="noopener">Open it on minerval.ai →</a><br>
        ${
@@ -519,7 +562,7 @@ async function openPanel(a: PageAnnotation): Promise<void> {
     ${landedFromProposal(a) ? `<div class="ep-muted">${esc(LANDED_NOTE)}</div>` : ""}
     <h2>On this page</h2>
     <div class="ep-quote">${esc(a.verbatim_text)}</div>
-    ${landedFromProposal(a) || !a.why ? "" : `<h2>Assessment</h2><div>${esc(a.why)}</div>`}
+    ${landedFromProposal(a) || !a.why ? "" : `<h2>Assessment</h2><div>${proseHtml(a.why, siteOf(a))}</div>`}
     <div class="ep-detail"><p class="ep-muted">Loading decomposition & evidence…</p></div>
     <p><a href="${esc(a.claim.url)}" target="_blank" rel="noopener">Open this claim on minerval.ai →</a><br>
        <a href="${esc(contributeUrl(a.claim.url, a.verbatim_text))}" target="_blank" rel="noopener">Challenge it or add evidence →</a></p>`
@@ -534,6 +577,13 @@ async function openPanel(a: PageAnnotation): Promise<void> {
     <div class="ep-quote">${esc(a.verbatim_text)}</div>
     <div class="ep-add"></div>`;
   panel.querySelector(".ep-close")!.addEventListener("click", closePanel);
+  panelFor = a;
+  if (a.claim && unassessed(a.claim)) {
+    const assess = document.createElement("div");
+    assess.className = "ep-assess";
+    (panel.querySelector("h1") ?? panel.querySelector(".ep-status")!).after(assess);
+    renderAssessSection(a);
+  }
   document.documentElement.appendChild(panel);
 
   if (!a.claim) {
@@ -566,9 +616,7 @@ async function openPanel(a: PageAnnotation): Promise<void> {
   const trace = d.assessment?.reasoning_trace;
   // A recorded passage already shows the reader-facing summary above.
   if (trace && !((a.verdict === "recorded" || a.verdict === "note") && a.claim.summary)) {
-    parts.push(`<h2>Why the graph thinks so</h2><div>${esc(trace.slice(0, 900))}${
-      trace.length > 900 ? "…" : ""
-    }</div>`);
+    parts.push(`<h2>Why the graph thinks so</h2><div>${proseHtml(trace, siteOf(a), 900)}</div>`);
   }
   const subclaims = d.tree?.subclaims ?? [];
   if (subclaims.length) {
@@ -672,17 +720,160 @@ function renderAddSection(a: PageAnnotation, error?: string): void {
   });
 }
 
+/** A node nothing has assessed yet, which a reader can have assessed. */
+function unassessed(claim: NonNullable<PageAnnotation["claim"]>): boolean {
+  return claim.status === "unassessed";
+}
+
+const ORDER_POLL_MS = 5_000;
+
+/**
+ * The panel's "assess it" block for a node the graph holds but nothing has
+ * assessed: order an assessment (POST /claims/:id/order), which runs at once
+ * and is charged when it starts, then follow it until the verdict lands.
+ */
+function renderAssessSection(a: PageAnnotation, error?: string): void {
+  if (panelFor !== a || !a.claim) return;
+  const box = panel?.querySelector<HTMLDivElement>(".ep-assess");
+  if (!box) return;
+  const claimId = a.claim.id;
+  const what = a.claim.kind && a.claim.kind !== "claim" ? a.claim.kind : "claim";
+  const order = state.orders[claimId];
+
+  if (order && (order.status === "pending" || order.status === "running")) {
+    box.innerHTML = `<p class="ep-muted" role="status">${
+      order.status === "running"
+        ? "Being assessed now. This panel updates when the verdict lands."
+        : order.charged
+          ? "Assessment queued."
+          : "Assessment ordered and starting shortly. Nothing is charged until it starts."
+    }</p>`;
+    watchOrder(claimId);
+    return;
+  }
+
+  const failed =
+    order?.status === "failed"
+      ? `<p class="ep-error">The assessment failed${
+          order.charged ? " and your owls were refunded" : ""
+        }${order.error ? ` (${esc(order.error)})` : ""}.</p>`
+      : "";
+  box.innerHTML = `
+    <button class="ep-btn" type="button">Assess this ${esc(what)}</button>
+    <p class="ep-muted ep-assess-cost">Nothing has assessed it yet. A Steward examines the
+      evidence and records a verdict, usually within minutes. The owls are charged only when
+      the run starts, and the unused part comes back.</p>
+    ${failed}
+    ${error ? `<p class="ep-error">${esc(error)}</p>` : ""}`;
+
+  const button = box.querySelector<HTMLButtonElement>("button.ep-btn")!;
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Placing order…";
+    const r = await sendToBackground<AssessmentOrder>({ type: "order-assessment", claimId });
+    if (r.ok) state.orders[claimId] = r.data;
+    renderAssessSection(a, r.ok ? undefined : r.error);
+  });
+
+  void sendToBackground<Entitlement>({ type: "entitlement" }).then((r) => {
+    if (!r.ok) return;
+    const cap = r.data.caps_owls.assessment;
+    if (cap === undefined || !button.isConnected || button.disabled) return;
+    button.textContent = `Assess this ${what} · up to ${owls(cap)}`;
+    const cost = box.querySelector(".ep-assess-cost");
+    if (cost) {
+      cost.textContent =
+        `Nothing has assessed it yet. A Steward examines the evidence and records a verdict, ` +
+        `usually within minutes. Up to ${owls(cap)} (you have ` +
+        `${owls(Math.round(r.data.owl_balance * 100) / 100)}), charged only when the run ` +
+        `starts; the unused part comes back.`;
+    }
+  });
+}
+
+const orderTimers = new Map<string, number>();
+
+/**
+ * Follow an order until it ends, whether or not its panel stays open, so the
+ * page's mark and card catch up when the verdict lands. Free reads.
+ */
+function watchOrder(claimId: string): void {
+  if (orderTimers.has(claimId)) return;
+  const tick = async () => {
+    const order = state.orders[claimId];
+    if (!order) {
+      orderTimers.delete(claimId); // the page moved on
+      return;
+    }
+    const r = await sendToBackground<AssessmentOrder>({ type: "order-progress", orderId: order.id });
+    if (state.orders[claimId] !== order) {
+      orderTimers.delete(claimId);
+      return;
+    }
+    if (r.ok) state.orders[claimId] = r.data;
+    const now = state.orders[claimId]!;
+    const open = now.status === "pending" || now.status === "running";
+    if (open) orderTimers.set(claimId, window.setTimeout(tick, ORDER_POLL_MS));
+    else orderTimers.delete(claimId);
+    if (now.status === "done") {
+      await landAssessment(claimId);
+    } else if (panelFor?.claim?.id === claimId) {
+      renderAssessSection(panelFor);
+    }
+  };
+  orderTimers.set(claimId, window.setTimeout(tick, ORDER_POLL_MS));
+}
+
+/** An ordered assessment is in: show the node's new standing everywhere on the page. */
+async function landAssessment(claimId: string): Promise<void> {
+  const r = await sendToBackground<ClaimDetail>({ type: "claim-detail", claimId });
+  delete state.orders[claimId];
+  const assessed = r.ok ? r.data.assessment : null;
+  if (!assessed?.status) {
+    if (panelFor?.claim?.id === claimId) void openPanel(panelFor);
+    return;
+  }
+  for (const a of [...(state.analysis?.annotations ?? []), ...state.recorded, ...state.notes]) {
+    if (a.claim?.id !== claimId) continue;
+    a.claim.status = assessed.status;
+    a.claim.status_confidence = assessed.confidence ?? null;
+    if (assessed.summary) a.claim.summary = assessed.summary;
+  }
+  anchorAnnotations();
+  if (panelFor?.claim?.id === claimId) void openPanel(panelFor);
+}
+
 function closePanel(): void {
   panel?.remove();
   panel = null;
+  panelFor = null;
 }
 
 // --- Anchoring + rendering ----------------------------------------------------
 
+/**
+ * Paint order, lowest first: where two marks share words, the later one's
+ * background sits on top (both underlines still show).
+ */
+const PAINT_ORDER: Verdict[] = [
+  "unknown",
+  "recorded",
+  "noteworthy",
+  "oversimplified",
+  "contested",
+  "egregious",
+  "note",
+];
+const HOVER_HIGHLIGHT = "minerval-hover";
+
+function highlightsSupported(): boolean {
+  return typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight === "function";
+}
+
 function clearOverlays(): void {
-  if (container) {
-    container.querySelectorAll(".ep-box").forEach((el) => el.remove());
-  }
+  setHovered(null);
+  if (!highlightsSupported()) return;
+  for (const v of PAINT_ORDER) CSS.highlights.delete(`minerval-${v}`);
 }
 
 function visibleVerdicts(): Set<Verdict> {
@@ -695,31 +886,138 @@ function visibleVerdicts(): Set<Verdict> {
 }
 
 function renderAnchored(): void {
+  ensureContainer(); // the stylesheet the highlights are drawn with
   clearOverlays();
-  const root = ensureContainer();
+  if (!highlightsSupported()) return;
+  const byVerdict = new Map<Verdict, Range[]>();
   for (const { annotation, ranges } of state.anchored) {
-    for (const range of ranges) {
-      for (const rect of range.getClientRects()) {
-        if (rect.width < 2 || rect.height < 2) continue;
-        const box = document.createElement("div");
-        box.className = `ep-box ep-${annotation.verdict}`;
-        Object.assign(box.style, {
-          left: `${rect.left + window.scrollX}px`,
-          top: `${rect.top + window.scrollY}px`,
-          width: `${rect.width}px`,
-          height: `${rect.height}px`,
-        });
-        box.addEventListener("mouseenter", () => showCard(box, annotation));
-        box.addEventListener("mouseleave", scheduleHideCard);
-        box.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          void openPanel(annotation);
-        });
-        root.appendChild(box);
+    const list = byVerdict.get(annotation.verdict) ?? [];
+    list.push(...ranges);
+    byVerdict.set(annotation.verdict, list);
+  }
+  PAINT_ORDER.forEach((verdict, i) => {
+    const ranges = byVerdict.get(verdict);
+    if (!ranges?.length) return;
+    const highlight = new Highlight(...ranges);
+    highlight.priority = i;
+    CSS.highlights.set(`minerval-${verdict}`, highlight);
+  });
+}
+
+// --- Pointer: highlights take no events, so the page's own are read ----------
+
+let hovered: Anchored | null = null;
+
+function setHovered(next: Anchored | null): void {
+  if (next === hovered) return;
+  hovered = next;
+  if (!highlightsSupported()) return;
+  if (next) {
+    const highlight = new Highlight(...next.ranges);
+    highlight.priority = PAINT_ORDER.length;
+    CSS.highlights.set(HOVER_HIGHLIGHT, highlight);
+    document.documentElement.setAttribute("data-minerval-hover", "");
+  } else {
+    CSS.highlights.delete(HOVER_HIGHLIGHT);
+    document.documentElement.removeAttribute("data-minerval-hover");
+  }
+}
+
+/** The text position under a viewport point. */
+function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+  const doc = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  };
+  if (doc.caretPositionFromPoint) {
+    const p = doc.caretPositionFromPoint(x, y);
+    return p ? { node: p.offsetNode, offset: p.offset } : null;
+  }
+  const r = doc.caretRangeFromPoint?.(x, y);
+  return r ? { node: r.startContainer, offset: r.startOffset } : null;
+}
+
+/**
+ * The marked passage under a viewport point, and the line box it is on. The
+ * caret narrows it to the passages around that text position; the line boxes
+ * confirm the point is on the passage's words, not in a margin beside them
+ * (the caret snaps to the nearest text wherever the pointer is).
+ */
+function hitAt(x: number, y: number): { hit: Anchored; rect: DOMRect } | null {
+  if (state.anchored.length === 0) return null;
+  const caret = caretAt(x, y);
+  if (!caret) return null;
+  for (const anchored of state.anchored) {
+    for (const range of anchored.ranges) {
+      let inside = false;
+      try {
+        inside = range.isPointInRange(caret.node, caret.offset);
+      } catch {
+        continue; // a node in another document, or detached
       }
+      if (!inside) continue;
+      const rect = textRects(range).find(
+        (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+      );
+      if (rect) return { hit: anchored, rect };
     }
   }
+  return null;
+}
+
+function isOwnUi(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-minerval-ui]") !== null;
+}
+
+function watchPointer(): void {
+  let frame = 0;
+  let last: MouseEvent | null = null;
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      last = e;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const e = last!;
+        if (isOwnUi(e.target)) return;
+        const found = hitAt(e.clientX, e.clientY);
+        if (!found) {
+          if (hovered) {
+            setHovered(null);
+            scheduleHideCard();
+          }
+          return;
+        }
+        if (found.hit !== hovered) {
+          setHovered(found.hit);
+          showCard(found.rect, found.hit.annotation);
+        } else {
+          window.clearTimeout(cardHideTimer);
+        }
+      });
+    },
+    { passive: true }
+  );
+  // Capture, so a link or the page's own handler under the words doesn't act
+  // first. A modified click (to open a link in a new tab) and the click that
+  // ends a text selection are left to the page.
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (isOwnUi(e.target)) return;
+      if (window.getSelection()?.isCollapsed === false) return;
+      const found = hitAt(e.clientX, e.clientY);
+      if (!found) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.clearTimeout(cardHideTimer);
+      if (card) card.style.display = "none";
+      void openPanel(found.hit.annotation);
+    },
+    true
+  );
 }
 
 function anchorAnnotations(index?: TextIndex): void {
@@ -1013,8 +1311,6 @@ function watchPage(): void {
     characterData: true,
   });
 
-  window.addEventListener("resize", reanchor);
-
   // SPA navigation: poll for URL changes (pushState isn't observable from the
   // isolated world without page-script injection).
   const autoRerun = debounce(() => {
@@ -1026,6 +1322,7 @@ function watchPage(): void {
     state.recorded = [];
     state.recordedSources = [];
     state.notes = [];
+    state.orders = {};
     state.anchored = [];
     clearOverlays();
     closePanel();
@@ -1124,6 +1421,7 @@ export function startOverlay(): void {
       if (state.analysis || state.recorded.length || state.notes.length) anchorAnnotations();
     });
     watchPage();
+    watchPointer();
     watchSubmissions();
     window.setTimeout(() => void showPage(), 1500);
   })();
