@@ -62,6 +62,10 @@ settings:
       note: "Whether a session's task gets a public address, where its subnets have no NAT (EVAL_SESSION_ECS_PUBLIC_IP). Starts false."
     - key: eval_sessions.docker_network
       note: "The Docker network a session's container joins, for the docker launcher (EVAL_SESSION_DOCKER_NETWORK)."
+    - key: eval_sessions.docker_memory
+      note: "The memory a session's container may use, for the docker launcher (EVAL_SESSION_DOCKER_MEMORY), with swap held to the same. Starts at 8g, the Fargate task's size; empty leaves it unlimited. Set on the machine."
+    - key: eval_sessions.docker_cpus
+      note: "The CPUs a session's container may use, for the docker launcher (EVAL_SESSION_DOCKER_CPUS). Starts at 2; empty leaves it unlimited. Set on the machine."
     - key: eval_sessions.egress
       note: "Whether an eval session's container reaches only the hosts on the list, through the gateway (EVAL_SESSION_EGRESS). Starts at allowlist: a session whose container could reach anything else is not started, or is stopped before it is told its brief. open gives it whatever its network reaches."
     - key: eval_sessions.allowed_hosts

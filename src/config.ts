@@ -1202,6 +1202,13 @@ const configSchema = z.object({
   // Docker launcher: the network a session's container joins (one that
   // reaches the gateway and the graph's API, and nothing it should not).
   evalSessionDockerNetwork: z.string().default(""),
+  // Docker launcher: the memory and CPUs a session's container may use, as
+  // `docker run --memory` and `--cpus` take them. They match the Fargate
+  // task the ECS launcher starts (2 vCPU, 8 GB), and keep a session from
+  // taking memory the rest of its machine needs. Empty leaves it unlimited.
+  // The session is told what it has (eval-session/runner.mjs).
+  evalSessionDockerMemory: z.string().default("8g"),
+  evalSessionDockerCpus: z.string().default("2"),
   // Where a session's container may reach (docs/eval-sessions.md, "Its
   // network"). "allowlist", the default: the container's only way out is
   // the gateway, which tunnels to the hosts on EVAL_SESSION_ALLOWED_HOSTS
@@ -2120,6 +2127,8 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     evalSessionEcsSecurityGroups: env.EVAL_SESSION_ECS_SECURITY_GROUPS,
     evalSessionEcsPublicIp: env.EVAL_SESSION_ECS_PUBLIC_IP,
     evalSessionDockerNetwork: env.EVAL_SESSION_DOCKER_NETWORK,
+    evalSessionDockerMemory: env.EVAL_SESSION_DOCKER_MEMORY,
+    evalSessionDockerCpus: env.EVAL_SESSION_DOCKER_CPUS,
     evalSessionEgress: env.EVAL_SESSION_EGRESS || undefined,
     evalSessionAllowedHosts: env.EVAL_SESSION_ALLOWED_HOSTS,
     researcherStrongModel: env.RESEARCHER_STRONG_MODEL,

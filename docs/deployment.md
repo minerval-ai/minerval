@@ -443,6 +443,7 @@ Eval sessions: Claude Code sessions, commissioned like research, that design and
 | `ecs_subnets`, `ecs_security_groups` | For `"ecs"`: where a session's task is placed. | `EVAL_SESSION_ECS_SUBNETS`, `EVAL_SESSION_ECS_SECURITY_GROUPS` |
 | `ecs_public_ip` | For `"ecs"`: whether a session's task gets a public address, where its subnets have no NAT. | `EVAL_SESSION_ECS_PUBLIC_IP` |
 | `docker_network` | For `"docker"`: the network a session's container joins. Held to the list, it must be made with `--internal`, and the worker must join it too. | `EVAL_SESSION_DOCKER_NETWORK` |
+| `docker_memory`, `docker_cpus` | For `"docker"`: the memory and CPUs a session's container may use, as `docker run --memory` and `--cpus` take them. They start at `8g` and `2`, the Fargate task's size; swap is held to the memory. Empty leaves either unlimited. The session is told what it has. | `EVAL_SESSION_DOCKER_MEMORY`, `EVAL_SESSION_DOCKER_CPUS` |
 | `egress` | `"allowlist"`, the starting value: a session's container reaches nothing outside but the gateway, which tunnels HTTPS to `allowed_hosts` only, and a container that could reach more is not started or is stopped before it is told its brief. `"open"`: whatever its network reaches ([eval-sessions.md](eval-sessions.md), "Its network"). | `EVAL_SESSION_EGRESS` |
 | `allowed_hosts` | The hosts the gateway tunnels a session to, each with every host under it. Starts at the npm and Python package registries. | `EVAL_SESSION_ALLOWED_HOSTS` |
 
