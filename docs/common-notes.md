@@ -60,7 +60,9 @@ through the notewriter API instead of fetching XML
   The ingest uses that body as the source's text, so the passages the
   extractor records are Common Notes' own words, which is what a note
   must quote. The first poll records what is listed without reading
-  texts, as every feed's first poll does.
+  texts, as every feed's first poll does. When the lookout later reads
+  one of those posts, its text is read from Common Notes too, never from
+  the post's page, which carries more than Common Notes holds.
 
 What happens next is the lookout's usual work: its brief and wake rule
 decide which posts are ingested, and the graph's agents assess the claims
@@ -108,10 +110,11 @@ outlet's prompt is `src/llm/prompts/common-notes.ts`.
 `proposeCommonNote` checks Common Notes' own rules, and holds a note only
 where:
 
-- the passage is at least 20 characters, is in the post's text (compared
-  with case and runs of space folded, as Common Notes compares), and is
-  the words the instance records or contains them;
-- the note is 40 to 1,000 characters, with at most eight sources;
+- the passage is at least 20 characters and is in Common Notes' copy of
+  the post, read from its API when the note is proposed (compared with
+  case, runs of space, curly quotes and dashes folded); the passage is
+  stored as that copy has it (`findPassage`);
+- the note is at most 1,000 characters, with at most eight sources;
 - no note on the same passage of the post is already held or posted.
 
 The node's page is always the note's first source, with a line saying
