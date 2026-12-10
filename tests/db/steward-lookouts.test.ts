@@ -133,7 +133,7 @@ describe("a Steward's own lookout", () => {
 
   it("pauses when the fund cannot pay for a run, tells the node, and resumes on a top-up", async () => {
     const s = await stewardPass("user");
-    const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF, budget_owls: 0.06 });
+    const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF, budget_owls: 1.5 });
     // Spend all but a sliver of it.
     await rawQuery(
       `UPDATE action_allocations SET spent_micro_usd = amount_micro_usd - 1000 WHERE exclusion_group = $1`,
@@ -150,7 +150,7 @@ describe("a Steward's own lookout", () => {
     expect(m!.sender_kind).toBe("lookout");
     expect(m!.body).toContain("has paused: its fund holds");
 
-    const topped = await s.call("amend_lookout", { lookout_id: id, add_budget_owls: 0.5 });
+    const topped = await s.call("amend_lookout", { lookout_id: id, add_budget_owls: 1 });
     expect(topped.success).toBe(true);
     expect(await getLookout(id)).toMatchObject({ status: "active", paused_for_fund: false });
   });

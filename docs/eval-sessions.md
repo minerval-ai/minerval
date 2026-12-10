@@ -348,7 +348,10 @@ makes no difference to what it can read.
 2. Run the worker with `EVAL_SESSIONS_ENABLED=true` and the settings below,
    and give it a GitHub credential that can push to `EVAL_SESSION_REPO`
    (the GitHub App's, or `GITHUB_TOKEN`).
-3. Docker (`EVAL_SESSION_LAUNCHER=docker`): the worker needs the Docker CLI
+3. Docker (`EVAL_SESSION_LAUNCHER=docker`). A deployment from the
+   Compose package runs the worker from `deploy/eval-sessions.yml` or
+   `deploy/eval-sessions-remote.yml`, which set what follows
+   ([self-hosting.md](self-hosting.md), "Eval sessions"). Otherwise: the worker needs the Docker CLI
    and socket; `EVAL_GATEWAY_URL` is where a container reaches the worker,
    and `EVAL_SESSION_DOCKER_NETWORK` the network the containers join. Held
    to the list, that network is an internal one the worker also joins
@@ -358,9 +361,12 @@ makes no difference to what it can read.
    unless `EVAL_SESSION_DOCKER_MEMORY` and `EVAL_SESSION_DOCKER_CPUS` say
    otherwise; the brief tells the session what it has.
 4. AWS (`EVAL_SESSION_LAUNCHER=ecs`): `cdk deploy -c evalSessions=true -c
-   evalSessionsEnabled=true -c evalPublicApiBaseUrl=https://...` deploys the worker
-   with a private name for the gateway and the session's task definition,
-   and sets the `EVAL_SESSION_ECS_*` settings for it.
+   evalSessionsEnabled=true` deploys the worker with a private name for the
+   gateway and the session's task definition, and sets the
+   `EVAL_SESSION_ECS_*` settings for it. The worker is given the
+   deployment's settings as the API is (`infra/lib/deployment-settings.ts`),
+   so what it tells a session of the models its roles run on is what
+   production runs.
 
 docs/settings.md lists every `eval_sessions.*` setting.
 

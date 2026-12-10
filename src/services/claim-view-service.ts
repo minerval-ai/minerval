@@ -116,7 +116,7 @@ export const CLAIM_VIEW_DESCRIPTION =
   "(`assessment.id` is what a finding cites, `assessment.run_id` the run that wrote it), answers, presuppositions, " +
   "subquestions; " +
   "`list` on a list (§II.6): its specification, its entries in order with each entry's verdict and why it qualifies, " +
-  "what was considered and left out, its fidelity with the assessment (`assessment.id` is what a finding cites), " +
+  "what was considered and left out, its fidelity with the assessment (`assessment.id` is what a finding cites, as an artifact_assessment), " +
   "and `stale`, true when an entry moved, joined or left since the list was judged; a list's fidelity is never a verdict on its entries; " +
   "`safety_case` on a safety case (§II.6): its specification (system, deployment, standard, framework), `conclusion` with the graph's own " +
   "assessment of it, its structure (`elements`: claims, steps with their building block, side claims, evidence, and defeaters with where each " +

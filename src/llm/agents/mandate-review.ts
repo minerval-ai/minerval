@@ -819,9 +819,9 @@ async function runMandateReviewImpl(input: {
       if (connection !== null) return connection;
       // Shared graph reads first; null means "not mine", so the mandate's own
       // handlers below still run.
-      // Each node a read returns carries the open actions on it.
+      // Each node a read returns carries the open actions on it (executeGraphReadTool).
       const graphRead = await executeGraphReadTool(name, toolInput);
-      if (graphRead !== null) return annotateOpenActions(name, graphRead, grant.id);
+      if (graphRead !== null) return graphRead;
       const mandateTool = await mandateTools.execute(name, toolInput);
       if (mandateTool !== null) return annotateOpenActions(name, mandateTool, grant.id);
       const contributed = await contributionTools.execute(name, toolInput);

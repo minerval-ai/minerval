@@ -232,6 +232,14 @@ describe("proposing and deciding a note", () => {
     expect(noPost).toMatchObject({ ok: false, code: "NOT_FOUND" });
   });
 
+  it("refuses a passage on the page the graph read that is not in Common Notes' copy of the post", async () => {
+    const t = await withPost("contradicted");
+    // Common Notes' copy of the post no longer carries the passage.
+    cn.posts[0]!.text = "A shorter copy of the post, without the sentence about coffee.";
+    const res = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
+    expect(res).toMatchObject({ ok: false, code: "PASSAGE" });
+  });
+
   it("refuses a passage that is not the post's own text", async () => {
     const t = await withPost("contradicted");
     const res = await proposeCommonNote({

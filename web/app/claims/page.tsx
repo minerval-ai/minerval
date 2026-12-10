@@ -294,7 +294,9 @@ export default async function ClaimsIndex({
       )}
       {tagSlug && (
         <p className="sc" style={{ marginTop: "-0.6rem", marginBottom: "1.2rem" }}>
-          <Link href={`/graph?tag=${encodeURIComponent(tagSlug)}`}>◎ show these on the graph</Link>
+          <Link href={`/graph?tag=${encodeURIComponent(tagSlug)}${atLabel ? `&at=${encodeURIComponent(atLabel)}` : ""}`}>
+            ◎ show these on the graph
+          </Link>
         </p>
       )}
 

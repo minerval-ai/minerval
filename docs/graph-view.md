@@ -44,6 +44,44 @@ each with its own biggest tag. Up to 150 nodes are drawn by importance, and
 `?focus=<id>` rings one node: the claim map's toolbar links to each of the
 node's tags this way, and the Claims page links a tag's list to its view.
 
+## Reading at a label
+
+Inside a deployment with more than one label, a bar over the map, "Reading
+at", lists the labels holding nodes the reader reads, each with its count,
+and "everything you read". Choosing a label adds `?at=<label>` to the page,
+and the map shows the graph as that label's readers have it:
+
+- Only what the label reads is drawn: its nodes, edges, tags and places, and
+  those of the labels below it. Labels that do not read each other are never
+  drawn together.
+- A node's status is the judgment standing at the label, by the rule every
+  read uses, among the versions at the labels it reads only: a version gives
+  way to one made at a label that reads its label and is not read by it, and
+  of those left the most recent stands. Importance and set-aside edges are read at
+  the label too.
+- **The label's own nodes** are squares, in their status's colour.
+- **A node below that the label also judges** (a judgment made at the label
+  on a node at a label it reads) is ringed. Where the label's verdict on a
+  claim differs from the verdict standing below it, the ring is the colour of
+  the verdict below, so the node is two colours: the centre the label's, the
+  rim the one beneath. A quantity, question or artifact is only marked as
+  judged at both, not compared.
+- **Everything else the label reads** is grey.
+
+The list beside the map says how many of each tag's nodes are the label's
+own, and greys a tag with none. A tag's view (`/graph?tag=slug&at=label`)
+draws the same marks, and its panel says how many of the nodes shown are the
+label's own and how many below it also judges. Pointing at a node puts the
+two judgments side by side: "at members: … · beneath: …". Links on the page
+keep `?at=`, and "In Claims" opens Claims at the same label (`?label=`).
+
+Nothing here writes: a judgment below is shown beside the label's, never
+replaced (§VIII.4). On the public graph there is one label, and no bar.
+
+`at` must name a label holding nodes the reader reads. Any other name gets
+404, whether the label does not exist or the reader reads nothing at it, the
+same answer either way.
+
 ## Where a node sits
 
 A node's place is kept in `graph_positions`, written once and then left alone,
@@ -114,12 +152,15 @@ tool.
 | `GET /graph/tags` | `get_graph_tags` | Each tag's count, area, edges inside and out, work under way; the bundles between tags. |
 | `GET /graph/tags/:slug` | `get_graph_tag` | One tag: its nodes (`limit`, default 150, at most 1000), pieces, nodes alone, the outside nodes it is joined to, the tags it shares nodes with and is joined to most. |
 
+Each takes `at`, a label, and then reads as above. With it, each node carries
+`layer` (`own`, `judged` or null) and `below` (the verdict standing beneath,
+for a node the label judges), a tag carries `own`, and the layout carries
+`at`. The layout always carries `labels`: the labels holding nodes the
+reader reads, with their counts.
+
 ## Not built yet
 
 From issue #1354:
 
-- **Reading at a label** (`?at=`): on a deployment with labels, a member
-  choosing a label and seeing the nodes it reads drawn on the whole map, the
-  rest greyed.
 - **Publishers' overlays**: drawing the pages a publisher has released on the
   public graph's map, after #1334.

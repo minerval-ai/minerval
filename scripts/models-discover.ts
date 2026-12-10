@@ -7,7 +7,7 @@
  *
  * Three findings:
  *   - candidates: ids a provider lists that nothing here registers (MODELS,
- *     OPENROUTER_MODELS, the production pins in infra/lib/api-stack.ts, the
+ *     OPENROUTER_MODELS, the production pins in infra/lib/deployment-settings.ts, the
  *     price snapshot) — the models an adopt run (corpus:adopt) could try;
  *   - deprecated: ids we register that the provider no longer lists — the
  *     drift the per-PR guard (tests/unit/scripts/production-pins.test.ts,

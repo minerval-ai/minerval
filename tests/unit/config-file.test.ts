@@ -706,9 +706,14 @@ describe("the page that explains the file, docs/deployment.md", () => {
 describe("the example file, deploy/minerval.example.toml", () => {
   const text = readFileSync(EXAMPLE, "utf8");
 
-  /** Environment variables the production task definition sets to a literal. */
+  /**
+   * Environment variables the production task definition sets to a literal:
+   * the deployment's settings, and the API stack's own.
+   */
   function productionLiterals(): Record<string, string> {
-    const stack = readFileSync(join(ROOT, "infra", "lib", "api-stack.ts"), "utf8");
+    const stack = ["deployment-settings.ts", "api-stack.ts"]
+      .map((file) => readFileSync(join(ROOT, "infra", "lib", file), "utf8"))
+      .join("\n");
     const literals: Record<string, string> = {};
     for (const match of stack.matchAll(/^\s+([A-Z][A-Z0-9_]+): "([^"]*)",\s*$/gm)) literals[match[1]!] = match[2]!;
     return literals;

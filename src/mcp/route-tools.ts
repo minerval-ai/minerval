@@ -641,7 +641,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   // what the page draws, offered for parity.
   "GET /graph/tags": {
     name: "get_graph_tags",
-    note: "Free. What the graph covers, by tag: how many nodes each holds, how joined they are, and where work is under way.",
+    note: "Free. What the graph covers, by tag: how many nodes each holds, how joined they are, and where work is under way. With `at`, as one label's readers have it, with how many of each tag's nodes are that label's own.",
   },
   "GET /graph/tags/:slug": { name: "get_graph_tag", note: "Free." },
   "GET /graph/layout": { name: "get_graph_layout", note: "Free. Places on the map only; get_claim_cards gives the text." },
