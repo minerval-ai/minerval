@@ -907,13 +907,20 @@ function renderAnchored(): void {
 // --- Pointer: highlights take no events, so the page's own are read ----------
 
 let hovered: Anchored | null = null;
+let hoveredRange: Range | null = null;
 
-function setHovered(next: Anchored | null): void {
-  if (next === hovered) return;
+/**
+ * Light the passage under the pointer: all of it, every line it wraps onto,
+ * so it reads as one passage. Only that occurrence: the same words elsewhere
+ * on the page are another instance, lit when the pointer is on them.
+ */
+function setHovered(next: Anchored | null, range: Range | null = null): void {
+  if (next === hovered && range === hoveredRange) return;
   hovered = next;
+  hoveredRange = next ? range : null;
   if (!highlightsSupported()) return;
-  if (next) {
-    const highlight = new Highlight(...next.ranges);
+  if (next && range) {
+    const highlight = new Highlight(range);
     highlight.priority = PAINT_ORDER.length;
     CSS.highlights.set(HOVER_HIGHLIGHT, highlight);
     document.documentElement.setAttribute("data-minerval-hover", "");
@@ -943,7 +950,10 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | null {
  * confirm the point is on the passage's words, not in a margin beside them
  * (the caret snaps to the nearest text wherever the pointer is).
  */
-function hitAt(x: number, y: number): { hit: Anchored; rect: DOMRect } | null {
+function hitAt(
+  x: number,
+  y: number
+): { hit: Anchored; range: Range; rect: DOMRect } | null {
   if (state.anchored.length === 0) return null;
   const caret = caretAt(x, y);
   if (!caret) return null;
@@ -959,7 +969,7 @@ function hitAt(x: number, y: number): { hit: Anchored; rect: DOMRect } | null {
       const rect = textRects(range).find(
         (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
       );
-      if (rect) return { hit: anchored, rect };
+      if (rect) return { hit: anchored, range, rect };
     }
   }
   return null;
@@ -989,8 +999,8 @@ function watchPointer(): void {
           }
           return;
         }
-        if (found.hit !== hovered) {
-          setHovered(found.hit);
+        if (found.hit !== hovered || found.range !== hoveredRange) {
+          setHovered(found.hit, found.range);
           showCard(found.rect, found.hit.annotation);
         } else {
           window.clearTimeout(cardHideTimer);
