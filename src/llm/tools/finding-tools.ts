@@ -115,7 +115,8 @@ export function getFindingToolDefinitions(options: { mandate?: boolean } = {}): 
               "the assessment itself (its id is `assessment.id` in " +
               "get_claim; on a question, a question_assessment, " +
               "`question.assessment.id`; on a quantity, a quantity_estimate, " +
-              "`quantity.assessed.id`), not only its node, so the finding " +
+              "`quantity.assessed.id`; on a list, safety case, model or other " +
+              "artifact, an artifact_assessment, `<kind>.assessment.id`), not only its node, so the finding " +
               "still points at what it rested on after a reassessment. An id " +
               "that does not resolve is dropped and named in the reply.",
             items: {

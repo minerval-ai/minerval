@@ -825,9 +825,9 @@ async function runGrantmakerTurnImpl(input: {
       }
       // Shared graph reads first; returns null for anything it doesn't own,
       // so the mandate-specific handlers below still get their turn.
-      // On a live mandate, each node a read returns carries its open actions.
+      // Each node a read returns carries its open actions (executeGraphReadTool).
       const graphRead = await executeGraphReadTool(name, toolInput);
-      if (graphRead !== null) return input.grantId ? annotateOpenActions(name, graphRead, input.grantId) : graphRead;
+      if (graphRead !== null) return graphRead;
       const mandateTool = await mandateTools.execute(name, toolInput);
       if (mandateTool !== null) return input.grantId ? annotateOpenActions(name, mandateTool, input.grantId) : mandateTool;
       if (name === "propose_mandate") {
