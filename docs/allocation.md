@@ -974,13 +974,16 @@ checker's memory is per region.
 
 **Sweeps are ledger actions.** A partition is due when it has never been
 swept or something in it was re-assessed since its last sweep, and not
-within a day of its last sweep; the reconcile sweep opens an exclusive
+within a day of its last sweep. Where a mirror of the public graph is held
+(docs/mirror.md), a partition holding only mirrored nodes is not due at
+the label they are mirrored at: their assessments are the public graph's,
+and so is their sweep. The reconcile sweep opens an exclusive
 set of two `consistency_sweep` rows (`consistency:<tag_id|residual>`)
 for every due partition: a standard variant on the cheap tier
 (`CONSISTENCY_MODEL`) and a strong one (`CONSISTENCY_STRONG_MODEL`). The
 General mandate commissions one of the two from its escrow within its
 pace like a review pass, with no count of sweeps (`CONSISTENCY_SWEEPS_ENABLED`
-is a deployment switch, off by default).
+is a deployment switch, on by default).
 
 **Mandates buy sweeps too** (#831). Coverage of a region is something a
 funder may want for its own sake, sooner than the platform's lane would
@@ -1913,7 +1916,7 @@ by its per-decision limit, the pace and the escrow, and the brief states the
 two figures apart so the one is not read as a cap on the other (#1049).
 The scheduler also holds sittings for inboxes no run is waiting on
 (`workWaitingInboxes`), when `OFFICER_SITTINGS_ENABLED` is true; it is a
-deployment switch, off by default, since sittings run models.
+deployment switch, on by default; what sittings spend is the mandate's money.
 
 **The terms.** A mandate's title and objective are what its funder approved
 by funding it. They change only when the funder asks for it or agrees, in

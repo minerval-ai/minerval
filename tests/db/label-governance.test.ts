@@ -41,6 +41,10 @@ const stage = vi.hoisted(() => {
   process.env.API_KEYS = "label-governance-service-key";
   // The suite files more prize claims in a day than a live platform takes.
   process.env.PRIZE_CLAIMS_PER_DAY_PLATFORM = "1000";
+  // The suite holds each officers' sitting itself and reads what it saw, so a
+  // sitting started in the background when an item is raised would be one
+  // more it did not hold.
+  process.env.OFFICER_SITTINGS_ENABLED = "false";
   return {
     /** The network: what each URL answers with. A URL not here fails. */
     pages: new Map<string, string>(),
