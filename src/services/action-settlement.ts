@@ -20,6 +20,7 @@
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { labelInContext } from "../llm/usage-context.js";
 import { returnUnspentToFund } from "./lookout-fund.js";
+import { returnUnspentToNodeFund } from "./node-fund-service.js";
 import { microUsdToOwls } from "./owl.js";
 
 interface LiveAllocation {
@@ -29,6 +30,8 @@ interface LiveAllocation {
   claim_id: string | null;
   action_id: string | null;
   commissioned_by: string | null;
+  /** The node fund the money was drawn from, where its unspent part goes back (node-fund-service.ts). */
+  fund_group: string | null;
   created_at: Date;
   amount: number;
   unspent: number;
@@ -69,7 +72,7 @@ export async function settleGroupMoney(
   // (plain FOR UPDATE: wait, don't skip, or a skipped row would be silently
   // exempted from consumption).
   const allocations = await tx.query<LiveAllocation>(
-    `SELECT id, grant_id, user_id, claim_id, action_id, commissioned_by, created_at,
+    `SELECT id, grant_id, user_id, claim_id, action_id, commissioned_by, fund_group, created_at,
             amount_micro_usd::bigint AS amount,
             GREATEST(0, amount_micro_usd - spent_micro_usd)::bigint AS unspent
        FROM minerval_whole.allocation_money
@@ -89,6 +92,9 @@ export async function settleGroupMoney(
     released += r.unspent;
     // Money a Steward's lookout's fund put on its run goes back to the fund.
     if (await returnUnspentToFund(tx, { ...r, exclusion_group: group })) return;
+    // Money drawn from a node's fund goes back to the fund: keeping it or
+    // refunding it is the node's Steward's decision.
+    if (await returnUnspentToNodeFund(tx, r)) return;
     if (r.user_id) {
       await tx.query(
         `INSERT INTO owl_ledger (user_id, amount_micro_usd, reason, claim_id, idempotency_key)

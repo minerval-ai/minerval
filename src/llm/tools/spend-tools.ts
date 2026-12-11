@@ -22,6 +22,14 @@ import type { ResearchModelTier } from "../../services/research-run-service.js";
 import { figureTiersSentence, researcherToolsSentence, sandboxTiersSentence } from "./research-tools.js";
 import { commissionEvalSession } from "../../services/eval-session-service.js";
 import { commissionExperimentSession } from "../../services/experiment-session-service.js";
+import {
+  LEDGER_COMMISSION_KINDS,
+  commissionLedgerKind,
+  ledgerCommissionKinds,
+  ledgerKindProperties,
+  ledgerKindsSentence,
+  type LedgerCommissionKind,
+} from "./commission-ledger.js";
 
 type Tool = Anthropic.Tool;
 
@@ -41,6 +49,7 @@ export function getSpendToolDefinitions(): Tool[] {
         figureTiersSentence() +
         evalSessionSentence() +
         experimentSessionSentence() +
+        ledgerKindsSentence() +
         "You set the run's budget: read the costing skill's cost_sheet for " +
         "what such runs cost and use the high end of the range, not the middle, since what the run " +
         "doesn't spend comes back. The budget leaves yours at once. The run's agent is told its " +
@@ -61,12 +70,13 @@ export function getSpendToolDefinitions(): Tool[] {
         properties: {
           kind: {
             type: "string",
-            enum: commissionKinds(),
+            enum: [...commissionKinds(), ...ledgerCommissionKinds()],
             description:
               "pass: a Steward pass on a node. research: a Researcher run, its report returned to you." +
               instrumentKindsDescription(),
           },
-          target: { type: "string", description: "For a pass: the node's id." },
+          target: { type: "string", description: "For a pass: the node's id. For formalize and proof_attempt: the claim's id." },
+          ...ledgerKindProperties(),
           budget_owls: {
             type: "number",
             description:
@@ -261,7 +271,7 @@ export function experimentSessionSentence(): string {
   );
 }
 
-/** The commission kinds offered here: the instruments only where the deployment runs them. */
+/** The commission kinds a run and a mandate share: the instruments only where the deployment runs them. A run's spend tool adds the ledger kinds (commission-ledger.ts). */
 export function commissionKinds(): string[] {
   const config = loadConfig();
   return [
@@ -285,6 +295,9 @@ export async function executeSpendTool(name: string, input: Record<string, unkno
   if (name === COMMISSION && input.kind === "research") return commissionResearchTool(input);
   if (name === COMMISSION && input.kind === "eval_session") return commissionEvalSessionTool(input);
   if (name === COMMISSION && input.kind === "experiment_session") return commissionExperimentSessionTool(input);
+  if (name === COMMISSION && (LEDGER_COMMISSION_KINDS as readonly string[]).includes(String(input.kind))) {
+    return commissionLedgerKind(input.kind as LedgerCommissionKind, input);
+  }
   if (name === COMMISSION) {
     const budget = owlsToMicroUsd(Number(input.budget_owls ?? 0));
     if (!(budget > 0)) return JSON.stringify({ success: false, message: "budget_owls must be above zero." });

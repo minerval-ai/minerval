@@ -71,6 +71,8 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "POST /claims/:claim_id/order": spend,
   "DELETE /orders/:id": spend,
   "POST /claims/:claim_id/decompose": spend,
+  "POST /claims/:claim_id/fund": spend,
+  "POST /claims/:claim_id/fund/withdraw": spend,
   "POST /budget-jobs/:id/topup": spend,
   "POST /budget-jobs/:id/cancel": spend,
   "POST /correspondents/:id/poke": spend,

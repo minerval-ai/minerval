@@ -25,6 +25,7 @@
  * against the escrow, and a pace bounds the spend. The refusal duties
  * that govern mandate design govern this pass equally.
  */
+import { FUND_NODE_TOOL, executeFundNode } from "../../services/node-fund-service.js";
 import { keepGrantmakingPromise } from "../private-grantmaking.js";
 import { recordMandateUpdate } from "../../services/mandate-work-service.js";
 import { openSession, executeSessionTool, getSessionToolDefinitions, type SessionResume } from "../tools/session-tools.js";
@@ -400,6 +401,7 @@ async function runMandateReviewImpl(input: {
         required: ["owls", "note"],
       },
     },
+    FUND_NODE_TOOL,
     {
       name: "spawn_mandate",
       description:
@@ -965,6 +967,18 @@ async function runMandateReviewImpl(input: {
         });
         if (res.ok) recordMove(owls);
         return JSON.stringify(res);
+      }
+      if (name === "fund_node") {
+        // A give is a money move like a regrant, under the same cap; taking
+        // back is not.
+        const owls = toolInput.take_back === true ? 0 : Number(toolInput.owls ?? 0);
+        if (owls > 0) {
+          const cap = await checkMoveCap(owls);
+          if (!cap.allowed) return JSON.stringify({ ok: false, code: "MOVE_CAP", problem: cap.problem });
+        }
+        const out = await executeFundNode(grant.id, toolInput);
+        if (owls > 0 && JSON.parse(out).ok) recordMove(owls);
+        return out;
       }
       if (name === "spawn_mandate") {
         const owls = Number(toolInput.owls ?? 0);

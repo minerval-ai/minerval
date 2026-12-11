@@ -13,6 +13,7 @@ import {
   PROVENANCE_BODY,
   PROVENANCE_POINTER,
   REQUESTS,
+  NODE_FUND,
 } from "./claim-steward.js";
 
 const OPENING = `# Your Role: Question Steward
@@ -134,7 +135,7 @@ the whole question.
 
 ${PROVENANCE_POINTER}${NODE_INSTANCES_BODY}${PROVENANCE_BODY}`;
 
-const ROLE_PROMPT = `${OPENING}${WORDING}${DECOMPOSITION}${IMPORTANCE}${ASSESSMENT}${SOURCES}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
+const ROLE_PROMPT = `${OPENING}${WORDING}${DECOMPOSITION}${IMPORTANCE}${ASSESSMENT}${SOURCES}${DELEGATING_RESEARCH}${REQUESTS}${NODE_FUND}${BOUNDARIES}${skillsSection("claim-steward")}`;
 
 export function getQuestionStewardSystemPrompt(): string {
   return buildAdminPrompt(ROLE_PROMPT);

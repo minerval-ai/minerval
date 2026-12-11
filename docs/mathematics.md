@@ -1318,13 +1318,15 @@ so the marginal-return rule has meaning and the cost estimator gets two live
 series. A larger `campaign` variant and cross-day accumulation are deferred
 until the live series exists.
 
-Who starts an attempt (#768): only a mandate's plan. No admin launches the
-solver on its own judgment, the Steward included, because an attempt can
-cost a hundred owls or more and the money for it is a funder's choice; the
-constitution's instruments paragraph (Part VII) says so. The result goes
-to the claim's Steward (`attempt_completed`, section 7.9), which did not
-launch it and judges it as the launching admin of any instrument would. A
-Steward whose verdict turns on an attempt that no plan funds files a
+Who starts an attempt (#768): a mandate's plan, or a claim's Steward paying
+from its budget or its node's fund (constitution §VI.3 and Part VII,
+instruments; docs/allocation.md, "A node's fund"). The Steward commissions it
+with `commission`, kind `proof_attempt` (src/llm/tools/commission-ledger.ts),
+after kind `formalize` where the claim has no published statement; the row
+opens the next attempt group as a plan item would, without the mandate's
+cooldown, since what bounds a Steward's attempts is the money it holds. The
+result goes to the claim's Steward (`attempt_completed`, section 7.9). A
+Steward whose verdict turns on an attempt its money does not cover files a
 request for one (skills/mathematics, "When your verdict needs an
 attempt"); a Grantmaker that reads it may plan the `attempt_proof` item.
 Research (`commission` kind `research`) is not a route to an attempt: the researcher has no

@@ -90,6 +90,7 @@ import { loadConfig } from "../config.js";
 import { submitSource } from "../services/source-service.js";
 import { fundGrantSelfActions } from "../services/allocation-service.js";
 import { fundStewardLookoutRuns } from "../services/lookout-fund.js";
+import { settleOrphanNodeFunds } from "../services/node-fund-service.js";
 import type { OperatingPolicy } from "../services/operating-policy-service.js";
 import { invokeStewardDirect } from "./steward-direct.js";
 import { runResearcher } from "../llm/agents/researcher.js";
@@ -216,6 +217,8 @@ export async function ledgerHousekeeping(): Promise<void> {
   await fundGrantSelfActions().catch(() => 0);
   // A Steward's lookouts are paid from their own funds (lookout-fund.ts).
   await fundStewardLookoutRuns().catch(() => 0);
+  // A node that left the graph hands its fund on, or back (node-fund-service.ts).
+  await settleOrphanNodeFunds().catch(() => 0);
 }
 
 /**

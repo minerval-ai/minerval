@@ -131,6 +131,7 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   challenge_prize_claim: "submit",
   order_assessment: "assess",
   fund_claim_assessment: "assess",
+  fund_node: "fund",
   fund_deep_decomposition: "fund",
   fund_request_work: "fund",
   // Spends the person's owls on a session that runs for hours: held.
@@ -159,6 +160,7 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   cancel_experiment_session: "cancel",
   cancel_grant: "cancel",
   withdraw_from_mandate: "cancel",
+  withdraw_from_node_fund: "cancel",
   // A setting decides which model reads the deployment's material and what a
   // run may spend, for everyone (docs/settings.md).
   set_setting: "settings",
@@ -329,6 +331,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   challenge_prize_claim: "Challenge a prize claim",
   order_assessment: "Order an assessment",
   fund_claim_assessment: "Fund an assessment",
+  fund_node: "Give owls to a node's fund, for its Steward to spend on it",
   fund_deep_decomposition: "Fund a deep decomposition",
   fund_request_work: "Fund the work on a request",
   commission_eval_session: "Commission an eval session of Minerval",
@@ -349,6 +352,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   cancel_experiment_session: "Stop an experiment session",
   cancel_grant: "Cancel a grant",
   withdraw_from_mandate: "Withdraw your funding from a mandate",
+  withdraw_from_node_fund: "Take back what a node's fund holds of yours",
   set_setting: "Change one of this deployment's settings",
   reset_setting: "Return one of this deployment's settings to its default",
   support_correct_balance: "Return owls to a person's account against an entry on their ledger",

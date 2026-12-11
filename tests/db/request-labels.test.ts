@@ -1559,6 +1559,19 @@ describe("every route that writes, driven against a private target", () => {
       const id = await seedClaimAt(A);
       return () => post(both, `/claims/${id}/contribute`, { owls: 2 });
     },
+    "POST /claims/:claim_id/fund": async () => {
+      const id = await seedClaimAt(A);
+      return () => post(both, `/claims/${id}/fund`, { owls: 0.25 });
+    },
+    "POST /claims/:claim_id/fund/withdraw": async () => {
+      const id = await seedClaimAt(A);
+      // The first gift starts a pass from the fund; the second stays in it while that pass is underway.
+      for (const owls of [0.25, 0.25]) {
+        const given = await post(both, `/claims/${id}/fund`, { owls });
+        expect(given.statusCode, given.body).toBe(200);
+      }
+      return () => post(both, `/claims/${id}/fund/withdraw`);
+    },
     "POST /claims/:claim_id/decompose": async () => {
       const id = await seedClaimAt(A);
       return () => post(both, `/claims/${id}/decompose`, { budget_owls: 6 });
@@ -1976,6 +1989,8 @@ describe("every route that writes, driven against a private target", () => {
     "POST /claims/:claim_id/order",
     "POST /claims/:claim_id/contribute",
     "POST /claims/:claim_id/decompose",
+    "POST /claims/:claim_id/fund",
+    "POST /claims/:claim_id/fund/withdraw",
     "PATCH /claims/:claim_id",
     "POST /contributions",
     "POST /appeals",
