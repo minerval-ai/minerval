@@ -35,6 +35,7 @@ export const FINDING_REF_KINDS = [
   "assessment",
   "question_assessment",
   "quantity_estimate",
+  "artifact_assessment",
   "argument",
   "contribution",
   "lean_check",
@@ -48,6 +49,7 @@ const REF_TABLES: Record<FindingRefKind, string> = {
   assessment: "assessments",
   question_assessment: "question_assessments",
   quantity_estimate: "quantity_estimates",
+  artifact_assessment: "artifact_assessments",
   argument: "arguments",
   contribution: "contributions",
   lean_check: "lean_checks",
@@ -435,8 +437,9 @@ export interface AgentFindingRow {
   /** The topics of the claim the finding is about, by name. */
   tags: Array<{ slug: string; name: string }> | null;
   /**
-   * True when the finding cites an assessment, a question's standing or a
-   * quantity's estimate that is no longer the node's current one: the graph
+   * True when the finding cites an assessment, a question's standing, a
+   * quantity's estimate or an artifact's judgment that is no longer the
+   * node's current one: the graph
    * has moved since the note was written. Computed at read time, never stored.
    */
   stale: boolean;
@@ -463,6 +466,9 @@ const FINDING_SELECT = `
                OR (r->>'kind' = 'quantity_estimate' AND EXISTS (
                     SELECT 1 FROM quantity_estimates qe
                      WHERE qe.id = (r->>'id')::uuid AND qe.is_current = false))
+               OR (r->>'kind' = 'artifact_assessment' AND EXISTS (
+                    SELECT 1 FROM artifact_assessments aa
+                     WHERE aa.id = (r->>'id')::uuid AND aa.is_current = false))
          ) AS stale
     FROM agent_findings f
     JOIN claims c ON c.id = f.claim_id`;

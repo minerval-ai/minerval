@@ -198,6 +198,15 @@ describe("noteFinding", () => {
     expect(JSON.parse(params![3] as string)).toEqual(refs);
   });
 
+  it("resolves an artifact's judgment in artifact_assessments, not under assessment (#1393)", async () => {
+    const refs = [{ kind: "artifact_assessment", id: ASSESSMENT_ID }];
+    const result = await noteFinding({ ...GOOD, refs });
+    expect(result).toEqual({ outcome: "recorded", findingId: FINDING_ID, droppedRefs: [] });
+    expect(callsMatching("FROM artifact_assessments WHERE id = ANY")).toEqual([[[ASSESSMENT_ID]]]);
+    const [params] = callsMatching("INSERT INTO agent_findings");
+    expect(JSON.parse(params![3] as string)).toEqual(refs);
+  });
+
   it("drops a question's standing or a quantity's estimate that does not resolve", async () => {
     routeQueries({ existing: { question_assessments: [], quantity_estimates: [] } });
     const result = await noteFinding({
