@@ -1449,6 +1449,7 @@ export interface FindingRef {
     | "assessment"
     | "question_assessment"
     | "quantity_estimate"
+    | "artifact_assessment"
     | "argument"
     | "contribution"
     | "lean_check"

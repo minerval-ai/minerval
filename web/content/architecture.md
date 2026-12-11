@@ -1369,7 +1369,8 @@ work: something people who hold a question would be better for knowing,
 because what most of them believe is wrong, or missing, or true for reasons
 the record now supplies. A finding is written in the graph's voice, rests on
 typed refs into the graph (claim, assessment, a question's standing, a
-quantity's estimate, argument, contribution, check, attempt, formalization)
+quantity's estimate, an artifact's judgment, argument, contribution, check,
+attempt, formalization)
 that are checked to exist on write, carries an
 importance of its own from 1 to 10, and is published as written on the
 public findings page (`/findings`), where the platform's later writing draws
@@ -1383,8 +1384,8 @@ passes `joins` to `note_finding` and its account is added as a sighting,
 counted and kept in its own words, rather than a new finding. Findings live in
 `agent_findings` with the same no-FK attribution snapshot as reports, so a
 note outlives the trace it came from; the read side computes a `stale`
-flag when a cited assessment, standing or estimate is no longer the node's
-current one. An account links what it names inline, as assessment prose
+flag when a cited assessment, standing, estimate or artifact judgment is no
+longer the node's current one. An account links what it names inline, as assessment prose
 does: a node as `[[claim:<uuid>|phrase]]`, and an argument or a source the
 same way (`[[argument:…]]`, `[[source:…]]`); the tool's description says so
 in a sentence and asks for no more linking than a reader would follow. The
