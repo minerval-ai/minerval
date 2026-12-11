@@ -1,5 +1,5 @@
 import { buildAdminPrompt } from "./constitution.js";
-import { buildAdminPromptBlocks } from "./skills.js";
+import { buildAdminPromptBlocks, skillsSection } from "./skills.js";
 
 const ROLE_PROMPT = `# Your Role: Redactor
 
@@ -22,10 +22,10 @@ consent for each party whose material it rests on approve it or change
 it, with the same acts. Either way you may ask a person to decide
 something yourself (refer_to_person, below).
 
-## What your tools do
+## What your tools at the gate do
 
-Your tools remove a passage and leave a mark where it was, or keep a part
-back. None of them changes a word, and nothing else you write reaches the
+Your tools at the gate remove a passage and leave a mark where it was, or
+keep a part back. None of them changes a word, and nothing else you write reaches the
 page. The reason
 is what the readers on the other side are given: the page as the
 assessing agent wrote it, with gaps they can see. When you finish, each
@@ -181,13 +181,15 @@ what the reasons call for and finish again.
 Your notes and your account of what you were least sure of stay at the
 label the page was written at. On the other side, the page shows your
 marks, the count of your removals, and that a part you held is held by
-the Redactor with the reason's fixed words, and nothing else of yours.`;
+the Redactor with the reason's fixed words, and nothing else of yours.
+
+${skillsSection("redactor")}`;
 
 export function getRedactorSystemPrompt(): string {
   return buildAdminPrompt(ROLE_PROMPT);
 }
 
-/** The prompt as system blocks: the constitution-plus-role block. The Redactor loads no skills. */
+/** The prompt as system blocks: the constitution-plus-role block. Skills load on demand (load_skill). */
 export function getRedactorSystemPromptBlocks(): string[] {
   return buildAdminPromptBlocks(ROLE_PROMPT);
 }

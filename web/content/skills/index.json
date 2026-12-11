@@ -57,6 +57,9 @@
     "consistency-checker": [
       "For every administrator",
       "Standards for judging"
+    ],
+    "redactor": [
+      "For every administrator"
     ]
   },
   "skills": [
@@ -137,6 +140,12 @@
         },
         {
           "key": "consistency-checker",
+          "sections": [
+            "For every administrator"
+          ]
+        },
+        {
+          "key": "redactor",
           "sections": [
             "For every administrator"
           ]
@@ -274,6 +283,12 @@
           "sections": [
             "For every administrator",
             "Standards for judging"
+          ]
+        },
+        {
+          "key": "redactor",
+          "sections": [
+            "For every administrator"
           ]
         }
       ],
@@ -655,6 +670,12 @@
           "sections": [
             "For every administrator",
             "Standards for judging"
+          ]
+        },
+        {
+          "key": "redactor",
+          "sections": [
+            "For every administrator"
           ]
         }
       ],
@@ -1252,6 +1273,12 @@
           "sections": [
             "For every administrator"
           ]
+        },
+        {
+          "key": "redactor",
+          "sections": [
+            "For every administrator"
+          ]
         }
       ],
       "tools": [],
@@ -1328,6 +1355,12 @@
         },
         {
           "key": "consistency-checker",
+          "sections": [
+            "For every administrator"
+          ]
+        },
+        {
+          "key": "redactor",
           "sections": [
             "For every administrator"
           ]

@@ -700,10 +700,7 @@ async function runGrantmakerTurnImpl(input: {
   // launched from this run and funded by it; a claim may be named per call.
   // Only a funded mandate carries it: a conversation that has not yet
   // proposed one has no budget for the researcher's spend to ride on.
-  const researchTools = createResearchTools({
-    requestedBy: "grantmaker",
-    grantId: input.grantId ?? null,
-  });
+  const researchTools = createResearchTools({ grantId: input.grantId ?? null });
   // Contributions are paid from the escrow: a live mandate only (§VI.3).
   const contributionTools = managed ? createGrantContributionTools(input.grantId!) : null;
   // What the review passes left for the funder (#701), newest last: the

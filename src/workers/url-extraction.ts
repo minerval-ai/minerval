@@ -36,7 +36,7 @@ import {
 import type { HandlerContext } from "./poller.js";
 import { loadConfig } from "../config.js";
 import { GENERIC_SOURCE_KINDS, type SourceKind } from "../schemas/common.js";
-import { recordSourceKind } from "../services/source-service.js";
+import { getOrCreateSource, recordSourceKind } from "../services/source-service.js";
 import { rawQuery } from "../db/client.js";
 import { settleMeteredCharge } from "../services/owl-ledger-service.js";
 import {
@@ -48,7 +48,7 @@ import {
   fetchPublicUrl,
 } from "../services/url-guard.js";
 import { refreshSourceFactsOnce } from "../services/source-facts-service.js";
-import { arxivFullTextAddresses, arxivPaperAddress } from "../services/paper-files.js";
+import { arxivAbstractKey, arxivFullTextAddresses } from "../services/paper-files.js";
 import { addressForRun, fetchRuleApplies } from "../services/given-addresses.js";
 import { parseArxivIdStrict } from "../services/identifiers.js";
 import { segmentSourceOnce } from "../services/source-segment-service.js";
@@ -385,25 +385,47 @@ async function processUrlExtraction(
 
   try {
     // Get the source
-    const [source] = await db
+    const [found] = await db
       .select()
       .from(sources)
       .where(eq(sources.id, message.sourceId))
       .limit(1);
 
-    if (!source) {
+    if (!found) {
       await updateJob(message.jobId, {
         status: "failed",
         error: `Source not found: ${message.sourceId}`,
       });
       return;
     }
+    let source = found;
 
-    // Fetch content if not already available
+    // Fetch content if not already available.
     let content = source.rawContent;
     let fetchedNow = false;
-    if (!content) {
-      content = await fetchUrlContent(message.url);
+    let fetchedFrom: string | null = null;
+    const paperAddresses = arxivFullTextAddresses(message.url);
+    if (content && paperAddresses && !(await readFromPaper(source.id, paperAddresses))) {
+      // At an arXiv abstract address, text no reading recorded fetching
+      // from the paper is the abstract page's: what an ingest stored there
+      // before #1394, or a page handed over with the address. A source's
+      // text is fixed once stored, so the paper is read as the source at
+      // the address it is served from, beside this one (#1047).
+      const doc = await fetchDocument(message.url);
+      if (doc.from !== message.url) {
+        const paper = await getOrCreateSource({ url: doc.from, title: source.title, content: doc.text });
+        await rawQuery(`UPDATE grant_sources SET source_id = $2 WHERE job_id = $1 AND source_id = $3`, [
+          message.jobId, paper.id, source.id,
+        ]);
+        source = paper;
+        content = paper.rawContent ?? doc.text;
+        fetchedFrom = paper.rawContent === doc.text ? doc.from : null;
+        fetchedNow = fetchedFrom !== null;
+      }
+    } else if (!content) {
+      const doc = await fetchDocument(message.url);
+      content = doc.text;
+      fetchedFrom = doc.from;
       const fetched = content;
       // The document's text is the same whoever fetches it, so it is stored
       // at the document's label, whatever label the job is at (src/labels.ts).
@@ -716,6 +738,7 @@ async function processUrlExtraction(
       claimsMatched,
       undecided,
       documentProblem: problem,
+      fetchedFrom,
     }).catch((err) =>
       console.error(
         "[url-extraction] extraction record failed:",
@@ -872,6 +895,20 @@ function clampUnit(value: unknown): number | undefined {
 }
 
 export async function fetchUrlContent(url: string): Promise<string> {
+  return (await fetchDocument(url)).text;
+}
+
+/** Whether a reading of the source recorded fetching its text from one of `addresses`. */
+async function readFromPaper(sourceId: string, addresses: string[]): Promise<boolean> {
+  const [row] = await rawQuery<{ one: number }>(
+    `SELECT 1 AS one FROM source_extractions WHERE source_id = $1 AND fetched_from = ANY($2::text[]) LIMIT 1`,
+    [sourceId, addresses]
+  );
+  return row !== undefined;
+}
+
+/** A document's text and the address it was fetched from (fetchUrlContent). */
+async function fetchDocument(url: string): Promise<{ text: string; from: string }> {
   // SSRF-guarded: ingest URLs come from user proposals, grant plans, and
   // the review agent's own web research — every hop must be public
   // (src/services/url-guard.ts). A refused URL fails the job like any
@@ -881,7 +918,7 @@ export async function fetchUrlContent(url: string): Promise<string> {
   try {
     const fullText = await arxivFullTextFor(url);
     if (fullText) return await fetchFirstOf(fullText);
-    return await fetchPublicUrl(url, { maxBytes: DOCUMENT_MAX_DOWNLOAD_BYTES });
+    return { text: await fetchPublicUrl(url, { maxBytes: DOCUMENT_MAX_DOWNLOAD_BYTES }), from: url };
   } catch (err) {
     if (err instanceof ResponseTooLargeError) throw new Error(tooLargeToIngest(err.url));
     throw err;
@@ -889,7 +926,7 @@ export async function fetchUrlContent(url: string): Promise<string> {
 }
 
 /**
- * The paper's own text for an arXiv abstract address (#1394): the abs page
+ * The paper's own text for an arXiv abstract address, abs or DOI (#1394): the abs page
  * holds only the abstract. Where a run is held to addresses it was given,
  * the abs address must be one, and the id must be one arXiv could have
  * issued; then the PDF and HTML addresses built from it are the same
@@ -900,21 +937,22 @@ async function arxivFullTextFor(url: string): Promise<string[] | null> {
   if (!addresses) return null;
   if (await fetchRuleApplies()) {
     await addressForRun(url);
-    const key = arxivPaperAddress(url)?.key ?? "";
+    const key = arxivAbstractKey(url) ?? "";
     if (parseArxivIdStrict(key) === null) return null;
   }
   return addresses;
 }
 
-/** The first of `urls` that serves a body; a refusal at every one throws the first refusal. */
-async function fetchFirstOf(urls: string[]): Promise<string> {
+/** The first of `urls` that serves a body, and which; a refusal at every one throws the first refusal. */
+async function fetchFirstOf(urls: string[]): Promise<{ text: string; from: string }> {
   let refused: HttpStatusError | null = null;
   for (const at of urls) {
     try {
-      return await fetchPublicUrl(at, {
+      const text = await fetchPublicUrl(at, {
         maxBytes: DOCUMENT_MAX_DOWNLOAD_BYTES,
         notFromTheRun: "the full text of an arXiv paper whose abs address the ingest was given, built here from its id",
       });
+      return { text, from: at };
     } catch (err) {
       if (!(err instanceof HttpStatusError)) throw err;
       refused ??= err;

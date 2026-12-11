@@ -303,7 +303,7 @@ async function runMandateReviewImpl(input: {
   // mandate is stewarded, so it holds the affordances its prompt describes
   // (§VI.3); research commissions and fund_request refuse past the uncommitted
   // budget, and the move caps below are for money leaving the mandate.
-  const researchTools = createResearchTools({ requestedBy: "grantmaker", grantId: grant.id });
+  const researchTools = createResearchTools({ grantId: grant.id });
   // A decomposition's Grantmaker share, in owls (0 for every other mandate).
   const shareOwls = Number(grant.mandate?.grantmaker_share_owls ?? 0);
   const tools: Tool[] = [

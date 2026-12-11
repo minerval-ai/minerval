@@ -251,6 +251,9 @@ describe("ROLE_VIEW", () => {
       "For every administrator",
       "Standards for judging",
     ]);
+    // The Redactor removes passages at a gate and judges no node: the
+    // section addressed to everyone.
+    expect(ROLE_VIEW.redactor).toEqual(["For every administrator"]);
     expect(SKILL_ROLES).toEqual([
       "claim-steward",
       "audit-agent",
@@ -265,6 +268,7 @@ describe("ROLE_VIEW", () => {
       "extractor",
       "researcher",
       "consistency-checker",
+      "redactor",
     ]);
   });
 

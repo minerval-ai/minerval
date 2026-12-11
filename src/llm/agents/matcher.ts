@@ -419,6 +419,15 @@ async function matchClaimImpl(input: {
               : prompt,
           },
         ],
+        // Kept lean, unlike other agents (CLAUDE.md, "Constraints on
+        // agents"): matching saturates (§VI.2), so the Matcher runs on a
+        // small model inside its caller's run, often many times in one
+        // pass, and every tool offered is read and cached on every call. It
+        // has what an identity verdict turns on (search, the graph's reads,
+        // the identity skills, the systems an administrator connected) and
+        // the issue channel; the open web, SQL, commissioning and the write
+        // tools would add cost to every match and decide nothing about
+        // identity. propose_node in particular runs the Matcher itself.
         tools: [searchTool, ...readTools, submitTool, ...skillLoader.definitions, ...reportTools.definitions, ...connectionTools.definitions],
         system: withConnectionsBlock(system, connectionTools),
         model,

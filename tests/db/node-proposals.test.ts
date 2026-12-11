@@ -121,6 +121,16 @@ describe("propose_node", () => {
     expect(fake.calls).toHaveLength(0);
   });
 
+  it("mints for any agent that carries it, recorded as that agent's", async () => {
+    for (const role of ["redactor", "audit", "consistency_checker", "contribution_reviewer", "dispute_arbitrator"] as const) {
+      fake.decision = { new_canonical_form: `A node the ${role} needed.` };
+      const out = await run({ text: `a node for ${role}` }, { role });
+      expect(out, role).toMatchObject({ success: true, outcome: "created" });
+      const [row] = await rawQuery<{ created_by: string }>(`SELECT created_by FROM claims WHERE id = $1`, [out.node_id]);
+      expect(row!.created_by).toBe(role);
+    }
+  });
+
   it("leaves a node below the decomposition threshold a deferred stub", async () => {
     const out = await run({ text: "a settled textbook fact", importance: 0.05 }, { role: "question_steward" });
     expect(out).toMatchObject({ success: true, outcome: "created" });

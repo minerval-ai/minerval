@@ -197,6 +197,7 @@ describe("runGrantor", () => {
       "note_finding",
       "search_claims", "get_claim", "get_decomposition", "get_dependents",
       "query_sql",
+      "feed_items",
       "read_page", "update_workspace",
       "list_requests",
       "submit_plan",

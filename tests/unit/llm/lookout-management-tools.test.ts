@@ -200,7 +200,7 @@ describe("lookout management tools", () => {
     expect(state.feedUpdates).toHaveLength(1);
   });
 
-  it("feed_items lists a mandate's lookout's items, every status by default, and only its own feeds (#1366)", async () => {
+  it("feed_items lists any lookout's items, every status by default, and only its own feeds (#1366)", async () => {
     state.lookout = { id: L1, grant_id: "g-1", title: "Watch" };
     state.inboxCalls = [];
     const F1 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -216,10 +216,14 @@ describe("lookout management tools", () => {
     state.feed = { id: "feed-2", lookout_id: "someone-else" };
     const foreign = JSON.parse((await executeLookoutManagementTool("g-1", "feed_items", { lookout_id: L1, feed_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }, { createdBy: "x" }))!);
     expect(foreign).toMatchObject({ success: false });
-    state.lookout = { id: L1, grant_id: "g-other" };
+    // Any lookout the run's label reads, not only the mandate's own: feed_items is every agent's.
+    state.lookout = { id: L1, grant_id: "g-other", title: "Theirs" };
     const other = JSON.parse((await executeLookoutManagementTool("g-1", "feed_items", { lookout_id: L1 }, { createdBy: "x" }))!);
-    expect(other).toMatchObject({ success: false });
-    expect(state.inboxCalls).toHaveLength(2);
+    expect(other).toMatchObject({ lookout: { id: L1, title: "Theirs" }, total: 1 });
+    state.lookout = null;
+    const missing = JSON.parse((await executeLookoutManagementTool("g-1", "feed_items", { lookout_id: L1 }, { createdBy: "x" }))!);
+    expect(missing).toMatchObject({ success: false });
+    expect(state.inboxCalls).toHaveLength(3);
   });
 
   it("add_feed's queue_current and update_feed's queue_seen reach the service (#1366)", async () => {

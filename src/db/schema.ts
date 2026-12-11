@@ -5018,6 +5018,12 @@ export const sourceExtractions = pgTable(
     // A reading with a problem does not count as covering the document.
     documentProblem: text("document_problem"),
     documentProblemNote: text("document_problem_note"),
+    // The address the reading fetched its text from, when it fetched it;
+    // null when it read text already stored or handed over with the source.
+    // A reading of an arXiv abstract address covers the paper only where
+    // this is one of the paper's full-text addresses (#1394): before then
+    // such a reading read the abstract page.
+    fetchedFrom: text("fetched_from"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

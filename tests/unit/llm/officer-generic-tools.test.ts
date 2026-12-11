@@ -40,7 +40,7 @@ describe("the officer's generic tools", () => {
 
   it("tells the officer a held item comes back with what the runs it named came to", () => {
     const hold = getOfficerToolDefinitions("officer").find((t) => t.name === "hold")!;
-    expect(hold.description).toMatch(/what the runs you named came to/);
+    expect(hold.description).toMatch(/for each run named, how it ended, what it spent and what came of it/);
   });
 });
 

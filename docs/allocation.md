@@ -572,9 +572,12 @@ retention counted from then, and are worked as arriving items are, an
 `auto_ingest` feed ingesting them and any other waking its lookout when
 its rule is met, counting them as arrived when queued (#1366). For a
 Common Notes feed the queued posts' text is read then, through the same
-API. `feed_items` lists a lookout's items for the Grantmaker, the seen
-ones included, from the poller's own records, so a feed read through a
-keyed API (which `read_listing` cannot open) can be planned from too.
+API. A lookout queues its own feed's seen items the same way, with
+`queue_seen` on `set_feed_rule`. `feed_items`, which every agent carries
+(`src/llm/tools/feed-items-tool.ts`), lists any lookout's items given its
+id, the seen ones included, from the poller's own records, so a feed read
+through a keyed API (which `read_listing` cannot open) can be planned from
+too.
 Each feed's **wake rule** says when waiting items are
 worth a funded run:
 
@@ -2291,7 +2294,14 @@ Design principles, in force in the implementation:
   URL with another focus, or whole, is not refused as a duplicate: it has
   its own ledger group (`INGEST_GROUP(url, focus)`), extracts what the
   earlier reading left out, and adds no second instance for a claim the
-  source already carries (src/services/ingest-focus-service.ts).
+  source already carries (src/services/ingest-focus-service.ts). A
+  reading that left proposals undecided, or with a problem the Extractor
+  reported in the document, is on record but does not cover it
+  (`ingestCoverage`). A fresh ask for that URL and focus (a lookout's
+  `propose_ingest`, or a plan item the materializer meets for the first
+  time) reopens its done ledger row and reads the document again
+  (`ingestReadsAgain`); a plan item asks once, since from then on its
+  standing is the row's.
 - **Every plan item becomes a ledger row or says why it cannot.** The
   plan-to-ledger materializer (`reconcileActions` in
   `src/services/action-service.ts`, on the allocation sweep and again in
