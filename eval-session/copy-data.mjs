@@ -52,6 +52,28 @@ export function loadSql(tables, dir) {
     `CREATE TEMP TABLE eval_rows (j jsonb);`,
   ];
   if (tables.length > 0) lines.push(`TRUNCATE ${tables.map(ident).join(", ")} CASCADE;`);
+  // A deployment with more than one label keeps a current judgment for each
+  // node at each label, and its enforcement step has put each one-per-node
+  // index (idx_*_current) in its per-label form (idx_*_current_at_label;
+  // minerval_enforcement_sync). The migrations alone leave the one-per-node
+  // form, which such a graph does not fit: it is put in the per-label form
+  // here, as that step does. Where the graph has one label after all, the
+  // enforcement step in prepare-database puts the one-per-node form back.
+  lines.push(`DO $$ DECLARE i record; BEGIN
+  FOR i IN SELECT ic.relname AS idx, c.relname AS tbl, a.attname AS col
+             FROM pg_index x
+             JOIN pg_class ic ON ic.oid = x.indexrelid
+             JOIN pg_class c ON c.oid = x.indrelid
+             JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = x.indkey[0]
+            WHERE c.relnamespace = 'public'::regnamespace AND x.indisunique AND x.indnatts = 1
+              AND ic.relname LIKE 'idx\\_%\\_current'
+              AND EXISTS (SELECT 1 FROM pg_attribute l WHERE l.attrelid = c.oid AND l.attname = 'sensitivity_label' AND NOT l.attisdropped)
+  LOOP
+    EXECUTE format('CREATE UNIQUE INDEX IF NOT EXISTS %I ON public.%I USING btree (%I, sensitivity_label) WHERE is_current = true',
+                   i.idx || '_at_label', i.tbl, i.col);
+    EXECUTE format('DROP INDEX public.%I', i.idx);
+  END LOOP;
+END $$;`);
   for (const table of tables) {
     const t = ident(table);
     const lit = table.replace(/'/g, "''");
