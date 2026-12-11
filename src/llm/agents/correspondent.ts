@@ -34,6 +34,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import { RUN_TURN_GUARD, runBudgetSentence } from "../prompts/turn-budget.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
+import { createResearchTools } from "../tools/research-tools.js";
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { toolUseLoop } from "../client.js";
@@ -220,6 +221,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
   }
   const changesDef = graphChangeDefinition("agent");
 
+  const researchTools = createResearchTools({ requestedBy: "correspondent" });
   const tools: Tool[] = [
     ...reportTools.definitions,
     ...findingTools.definitions,
@@ -231,6 +233,9 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
     ...pangramTools.definitions,
     ...(commonNotes?.definitions ?? []),
     ...getSpendToolDefinitions(),
+    // commission can send the Researcher, whose report returns here; this
+    // reads it again, or a run that ended without one (#1396).
+    ...researchTools.definitions,
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
     { name: changesDef.name, description: changesDef.description, input_schema: changesDef.input_schema },
@@ -470,6 +475,8 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
         if (sessionOut !== null) return sessionOut;
         const spend = await executeSpendTool(name, toolInput);
         if (spend !== null) return spend;
+        const research = await researchTools.execute(name, toolInput);
+        if (research !== null) return research;
         const sql = await executeSqlTool(name, toolInput);
         if (sql !== null) return sql;
         if (name === changesDef.name) {

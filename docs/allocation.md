@@ -479,7 +479,12 @@ nothing about relevance.
 nodes (each with everything beneath it) and tags. Each run reads what
 changed there since its cursor, up to 60 entries a run, verdicts and the
 ledger and message kinds alike (below, "The change stream"), and may query
-the graph with `query_sql`. A mandate whose scope is the whole graph may
+the graph with `query_sql`. A `message_arrived` entry is shown with where
+the message stands at the time of the run (`messageStandings`,
+services/graph-change-service.ts, #1391): read, answered and with what
+outcome, and whether the node's judgment in force was recorded before or
+after it arrived, so a lookout can tell a point a pass has already taken in
+without reading the node's record whole. The stream itself is unchanged. A mandate whose scope is the whole graph may
 leave the territory empty and follow everything; a scoped mandate's feed
 names what it follows. The General mandate is seeded with two lookouts:
 "Known problems", on the whole graph's feed with a 3-owl limit, and a

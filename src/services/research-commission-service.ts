@@ -174,6 +174,76 @@ export async function commissionResearch(input: {
   };
 }
 
+/** Above this many characters the delivered report stops, and get_research_run reads the rest. */
+const REPORT_TEXT_CAP = 30_000;
+
+/** The report's fields in the order they are delivered, with their headings. */
+const REPORT_SECTIONS: [key: string, heading: string][] = [
+  ["caveats", "Caveats"],
+  ["what_would_change", "What would change it"],
+  ["provenance_recorded", "Recorded on the graph"],
+  ["suggested_next_steps", "Suggested next steps"],
+];
+
+function reportValueText(v: unknown): string {
+  return typeof v === "string" ? v.trim() : JSON.stringify(v);
+}
+
+/**
+ * A report as text, each field once (#1396): the answer, the findings with
+ * their evidence, the sources and whether each was read whole, then the
+ * rest. It was the answer and then the whole report as JSON, which carried
+ * the answer twice into a session that re-reads it every later turn.
+ */
+export function reportText(report: Record<string, unknown>): string {
+  const parts: string[] = [];
+  const done = new Set(["outcome", "answer", "findings", "sources_consulted"]);
+  if (typeof report.outcome === "string") parts.push(`Outcome: ${report.outcome.replace(/_/g, " ")}.`);
+  if (typeof report.answer === "string" && report.answer.trim()) parts.push(report.answer.trim());
+  const findings = Array.isArray(report.findings) ? report.findings : [];
+  if (findings.length) {
+    parts.push(
+      "Findings:\n" +
+        findings
+          .map((f, i) => {
+            const r = (f ?? {}) as Record<string, unknown>;
+            const conf = typeof r.confidence === "number" ? ` (confidence ${r.confidence})` : "";
+            const ev = r.evidence ? `\n   Evidence: ${reportValueText(r.evidence)}` : "";
+            return `${i + 1}. ${reportValueText(r.finding ?? r)}${conf}${ev}`;
+          })
+          .join("\n")
+    );
+  }
+  const sources = Array.isArray(report.sources_consulted) ? report.sources_consulted : [];
+  if (sources.length) {
+    parts.push(
+      "Sources consulted:\n" +
+        sources
+          .map((x) => {
+            const r = (x ?? {}) as Record<string, unknown>;
+            const where = typeof r.url === "string" && r.url ? ` (${r.url})` : "";
+            const read = r.read_fully === true ? "read whole" : r.read_fully === false ? "read in excerpt" : null;
+            const showed = r.what_it_showed ? `: ${reportValueText(r.what_it_showed)}` : "";
+            return `- ${reportValueText(r.title ?? "untitled")}${where}${read ? `, ${read}` : ""}${showed}`;
+          })
+          .join("\n")
+    );
+  }
+  for (const [key, heading] of REPORT_SECTIONS) {
+    done.add(key);
+    const v = report[key];
+    if (v === undefined || v === null || (typeof v === "string" && !v.trim())) continue;
+    parts.push(`${heading}: ${reportValueText(v)}`);
+  }
+  // A request run's report carries fields of its own (request_outcome, a
+  // quote, a plan): each once, under its own name.
+  for (const [key, v] of Object.entries(report)) {
+    if (done.has(key) || v === undefined || v === null || (typeof v === "string" && !v.trim())) continue;
+    parts.push(`${key.replace(/_/g, " ")}: ${reportValueText(v)}`);
+  }
+  return parts.join("\n\n");
+}
+
 /** How a research run's outcome reads where it is delivered. */
 export function renderResearchReport(run: {
   id: string;
@@ -188,10 +258,11 @@ export function renderResearchReport(run: {
   const head =
     `Research run ${run.id} ended ${run.status}, having spent ${owls(run.spent_micro_usd)} of its ` +
     `${owls(run.ceiling_micro_usd)} owls.`;
-  const answer = typeof run.report?.answer === "string" ? run.report.answer.trim() : "";
-  const rest = run.report ? JSON.stringify(run.report, null, 1) : "";
+  const text = run.report ? reportText(run.report) : "";
   const body = run.report
-    ? `${answer ? `${answer}\n\n` : ""}The full report:\n${rest.length > 30000 ? `${rest.slice(0, 30000)}…` : rest}`
+    ? text.length > REPORT_TEXT_CAP
+      ? `${text.slice(0, REPORT_TEXT_CAP)}…\n\nThe report is cut here; get_research_run ${run.id} reads it whole.`
+      : text
     : run.error
       ? `It did not report: ${run.error}`
       : "It did not report; its notebook is what there is.";

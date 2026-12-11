@@ -32,3 +32,28 @@ describe("change stream events", () => {
     expect(after.changes).toEqual([]);
   });
 });
+
+describe("where an arrived message stands (#1391)", () => {
+  it("says whether it was answered, and whether the node's judgment came before or after it", async () => {
+    const { rawQuery } = await import("../../src/db/client.js");
+    const { messageStandings } = await import("../../src/services/graph-change-service.js");
+    const node = await seedClaim("standing node");
+    await rawQuery(
+      `INSERT INTO assessments (claim_id, status, confidence, reasoning_trace, is_current, assessed_at)
+       VALUES ($1, 'supported', 0.7, 'r', true, now() - interval '1 hour')`,
+      [node]
+    );
+    const late = (await postMessage({ nodeId: node, trigger: "lookout_flag", body: "the source says otherwise" }))!;
+    const bare = await seedClaim("unjudged node");
+    const answered = (await postMessage({ nodeId: bare, trigger: "steward_note", body: "look" }))!;
+    await rawQuery(
+      `UPDATE node_messages SET read_at = now(), answered_at = now(), outcome = 'no_change' WHERE id = $1`,
+      [answered]
+    );
+
+    const s = await messageStandings([late, answered, "not-an-id"]);
+    expect(s.get(late)).toMatch(/^now not yet read; the node's judgment in force was recorded .* before this message arrived$/);
+    expect(s.get(answered)).toMatch(/^now answered .* \(no change\); the node has no judgment in force$/);
+    expect(s.size).toBe(2);
+  });
+});

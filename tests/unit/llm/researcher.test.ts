@@ -1024,6 +1024,8 @@ describe("the budget guide", () => {
       toolNames: ["elicit_search_papers", "report"], sandbox: false, notebook: {},
     });
     expect(guide).toContain("each elicit_ search costs $2.00");
+    // #1396: the budget is there to be used for the work, as every other agent is told.
+    expect(guide).toContain("Use what the work needs: a run that stops short to save money leaves the work for another run");
     expect(guide).not.toContain("capped at");
   });
 

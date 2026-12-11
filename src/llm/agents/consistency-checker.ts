@@ -34,6 +34,7 @@
  */
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
+import { createResearchTools } from "../tools/research-tools.js";
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -191,6 +192,7 @@ async function runConsistencyCheckerImpl(input: {
 
   const kinds = [...CONSISTENCY_FLAG_KINDS];
   const { listingTextChars, listingSummaryChars, rationaleChars, noteChars } = CONSISTENCY_BOUNDS;
+  const researchTools = createResearchTools({ requestedBy: "consistency_checker" });
   const tools: Tool[] = [
     ...connectionTools.definitions,
     ...reportTools.definitions,
@@ -199,6 +201,9 @@ async function runConsistencyCheckerImpl(input: {
     ...skillTools,
     ...getGraphReadToolDefinitions(),
     ...getSpendToolDefinitions(),
+    // commission can send the Researcher, whose report returns here; this
+    // reads it again, or a run that ended without one (#1396).
+    ...researchTools.definitions,
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
     {
@@ -422,6 +427,8 @@ async function runConsistencyCheckerImpl(input: {
       if (sessionOut !== null) return sessionOut;
       const spend = await executeSpendTool(name, toolInput);
       if (spend !== null) return spend;
+      const research = await researchTools.execute(name, toolInput);
+      if (research !== null) return research;
       const sql = await executeSqlTool(name, toolInput);
       if (sql !== null) return sql;
       if (isSkillTool(name)) return executeSkillTool(name, toolInput, { role: "consistency-checker" });

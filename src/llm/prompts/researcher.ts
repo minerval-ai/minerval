@@ -534,6 +534,15 @@ export function budgetGuide(input: ResearcherTaskInput): string {
         `after your first turn you will see what it cost. Every turn re-reads the whole conversation, so what you read early is paid for again on every turn after.`
     );
   }
+  // The same sentence every other agent's budget line carries (turn-budget.ts):
+  // without it this guide spoke only of what reading costs, and runs briefed
+  // to read papers whole stopped at half their budget having read abstracts
+  // (#1396).
+  lines.push(
+    `This budget was set for doing this work properly. Use what the work needs: a run that stops ` +
+      `short to save money leaves the work for another run, which costs more than finishing it now. What you do not ` +
+      `spend goes back to whoever paid.`
+  );
   lines.push(
     `After every turn you will see what you have spent and about how many turns remain at your recent rate, and a notice when about fifteen percent remains. ` +
       `Separately, a guard of ${input.maxTurns} turns stops a stuck loop` +
