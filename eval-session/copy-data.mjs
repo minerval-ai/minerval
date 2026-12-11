@@ -42,9 +42,15 @@ const ident = (name) => {
  *     deployment's own rows are the ones there;
  *   - each row read into its table's own type and inserted, generated
  *     columns left to the database;
+ *   - `labels` loaded first, and the enforcement step run over them, so a
+ *     deployment with more than one label has its indexes of one current
+ *     judgment per node and label before the judgments go in. The schema
+ *     the migrations build has no labels yet, so it holds one current
+ *     judgment per node, which a node judged at two labels breaks;
  *   - every sequence set past the largest value it gave out.
  */
 export function loadSql(tables, dir) {
+  tables = [...tables].sort((a, b) => (a === "labels" ? -1 : b === "labels" ? 1 : 0));
   const lines = [
     `\\set ON_ERROR_STOP 1`,
     `SET client_min_messages = warning;`,
@@ -65,6 +71,14 @@ export function loadSql(tables, dir) {
       `INSERT INTO ${t} (:cols) OVERRIDING SYSTEM VALUE SELECT :rcols FROM eval_rows, jsonb_populate_record(NULL::${t}, eval_rows.j) r;`,
       `TRUNCATE eval_rows;`
     );
+    // The step the trigger on `labels` would run, held with the triggers
+    // (src/db/enforcement.ts); a schema older than the step has none.
+    if (table === "labels") {
+      lines.push(
+        `DO $$ BEGIN IF to_regprocedure('public.minerval_enforcement_sync(boolean)') IS NOT NULL THEN ` +
+          `PERFORM public.minerval_enforcement_sync(); END IF; END $$;`
+      );
+    }
   }
   lines.push(
     `SET session_replication_role = origin;`,

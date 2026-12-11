@@ -30,6 +30,16 @@ describe("the SQL that loads the rows", () => {
     expect(sql).toContain("setval");
   });
 
+  it("loads the labels first and runs the enforcement step before the judgments go in", () => {
+    const sql = loadSql(["argument_evaluations", "assessments", "labels"], "/work/data");
+    const labels = sql.indexOf(`INSERT INTO "labels"`);
+    const step = sql.indexOf(`PERFORM public.minerval_enforcement_sync()`);
+    expect(labels).toBeGreaterThan(-1);
+    expect(step).toBeGreaterThan(labels);
+    expect(sql.indexOf(`INSERT INTO "argument_evaluations"`)).toBeGreaterThan(step);
+    expect(sql.indexOf(`INSERT INTO "assessments"`)).toBeGreaterThan(step);
+  });
+
   it("refuses a name that is not a table's", () => {
     expect(() => loadSql([`claims"; DROP TABLE x; --`], "/work/data")).toThrow(/not a table's name/);
   });
