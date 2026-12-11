@@ -138,7 +138,8 @@ async function collectFor(g: { id: string; from: string | null; to: string }): P
                 'outcome', COALESCE(j.status, 'unknown'),
                 'already_extracted', j.completed_at IS NOT NULL AND j.completed_at < gs.created_at,
                 'error', LEFT(j.error, 200),
-                'document_problem', j.result->>'document_problem',
+                'document_problem', j.result->'document_problem'->>'kind',
+                'document_problem_note', LEFT(j.result->'document_problem'->>'note', 300),
                 'nodes', (SELECT COUNT(DISTINCT ci.claim_id) FROM claim_instances ci
                            WHERE ci.source_id = gs.source_id AND ci.detached_at IS NULL))
          FROM grant_sources gs
@@ -284,7 +285,11 @@ function describeIngest(p: Record<string, unknown>): string {
     );
   }
   if (p.outcome === "unknown") return `${p.url} is in your pipeline with no extraction on record; ${linked}.`;
-  const problem = p.document_problem ? ` The Extractor reported the document as ${p.document_problem}.` : "";
+  const problem = p.document_problem
+    ? ` The Extractor reported the document as ${p.document_problem}` +
+      (p.document_problem_note ? ` ("${p.document_problem_note}")` : "") +
+      ". A reading with a document problem does not count as covering the document."
+    : "";
   if (p.already_extracted) {
     return `${p.url} was already in the graph, extracted before your mandate asked for it: ${linked}.${problem}`;
   }

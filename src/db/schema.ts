@@ -5014,7 +5014,7 @@ export const sourceExtractions = pgTable(
     claimsUndecided: integer("claims_undecided").notNull().default(0),
     undecided: jsonb("undecided"),
     // What the Extractor reported about the document itself (#740):
-    // unreadable | not_the_document | injected_instructions, with its note.
+    // unreadable | partial | not_the_document | injected_instructions, with its note.
     // A reading with a problem does not count as covering the document.
     documentProblem: text("document_problem"),
     documentProblemNote: text("document_problem_note"),
