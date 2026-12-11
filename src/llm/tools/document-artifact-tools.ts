@@ -81,6 +81,8 @@ function writeDocumentDefinition(noun: "model" | "artifact"): Tool {
       "{{nodes <uuid> <uuid> ...}} and " +
       "{{decomposition <uuid>}}, each on a line of its own, set nodes out as cards with their judgments, and break the " +
       "reading to do it. Every node the document names, either way, is one it draws on: its change reaches you. " +
+      "Cite a source a sentence draws on as [[source:<uuid>|the words you would use anyway]], with the id " +
+      "record_claim_instance or provenance_read_source gave you: the reader sees the words as a link to the source. " +
       "Give the whole body, or edits to it as it stands (each old_text found " +
       "exactly once); nothing is written if an edit cannot be applied.",
     input_schema: {

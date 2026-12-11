@@ -22,6 +22,7 @@ import { ArtifactDocumentBody } from "@/components/artifact/ArtifactDocument";
 import listStyles from "@/components/list/list.module.css";
 import docStyles from "@/components/artifact/artifact.module.css";
 import styles from "./model.module.css";
+import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
 
 // A model's page (constitution §II.6, #488). Under its title, the judgment
 // in brief, as a claim's page gives its verdict there: the headline or the
@@ -279,6 +280,7 @@ export function ModelView({ detail, fixture = false }: { detail: ClaimDetail; fi
 
       <Relations m={m} texts={texts} />
 
+      <ArtifactProvenance detail={detail} noun="model" />
       <div className="page-exits">
         <CiteClaim claimId={claim.id} />
       </div>

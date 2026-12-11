@@ -38,6 +38,14 @@ describe("stanceTag", () => {
     expect(stanceTag("mentions")?.word).toBe("mentions");
     expect(stanceTag("mentions")?.title).toMatch(/not counted as affirming or denying/);
   });
+
+  // An artifact is stated or rejected, not affirmed or denied (§II.6).
+  it("words an artifact's sources as stating it or rejecting it", () => {
+    expect(stanceTag("affirms", "model")).toBeNull();
+    expect(stanceTag("denies", "model")).toEqual({ word: "rejects it", title: "This source states the model to reject it." });
+    expect(stanceTag("mentions", "timeline")?.title).toBe("This source refers to the timeline without stating it.");
+    expect(stanceTag("denies", "quantity")?.word).toBe("denies");
+  });
 });
 
 // The line under each quotation on the claim page: whose words, where and

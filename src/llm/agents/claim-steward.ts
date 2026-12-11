@@ -147,25 +147,23 @@ const CLAIM_ONLY_TOOLS = new Set([
 const PROPOSITION_ONLY_TOOLS = new Set(["update_claim_assessment", "record_claim_instance"]);
 
 /**
- * The Steward's tools withheld from a list's Steward (§II.6): a list has no
- * verdict, no arguments, no decomposition and no instances of its own. It
- * draws on its entries through its own tools (list-tools.ts). A decomposition
- * edge joins claims, quantities and questions (§III.1), and an artifact is none
- * of those, so the edge tools that would make it rest on a node, or a node
- * rest on it, are not its.
+ * The Steward's tools withheld from an artifact's Steward (§II.6): an
+ * artifact has no verdict of a claim's kind and no arguments of its own; its
+ * judgment has its own tool. A decomposition edge joins claims, quantities
+ * and questions (§III.1), and an artifact is none of those, so the edge tools
+ * that would make it rest on a node, or a node rest on it, are not its. Its
+ * sources are recorded as any node's are: a source that states the artifact
+ * or mentions it is an instance of it (§II.6, §II.7), so the instance tools
+ * stay.
  */
 const ARTIFACT_WITHHELD_TOOLS = new Set([
-  ...CLAIM_ONLY_TOOLS,
+  ...[...CLAIM_ONLY_TOOLS].filter((t) => t !== "record_claim_instance"),
   "add_decomposition_edge",
   "add_relationship_edge",
   "add_parent_claim",
   "propose_parent_edge",
   "add_related_claim",
   "set_related_link",
-  "update_claim_instance",
-  "detach_claim_instance",
-  "reattach_claim_instance",
-  "set_instance_order",
 ]);
 
 /** What a node is called to its Steward. */

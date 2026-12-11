@@ -13,6 +13,7 @@ import { FidelityBadge } from "@/components/list/FidelityBadge";
 import listStyles from "@/components/list/list.module.css";
 import { ArtifactDocumentBody } from "./ArtifactDocument";
 import styles from "./artifact.module.css";
+import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
 
 // The page of an artifact of another kind (constitution §II.6, #1324):
 // under its title, its judgment in a line and who reached it; then the
@@ -132,6 +133,7 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
         )}
       </section>
 
+      <ArtifactProvenance detail={detail} noun="artifact" />
       <div className="page-exits">
         <CiteClaim claimId={claim.id} />
       </div>

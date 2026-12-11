@@ -11,6 +11,7 @@ import { PageHead } from "@/components/PageHead";
 import { EntryHead, EntryWords, LeftOut, ListJudgment } from "@/components/list/ListView";
 import listStyles from "@/components/list/list.module.css";
 import styles from "./timeline.module.css";
+import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
 
 // A timeline's page (constitution §II.6, #1357). It leads with the events in
 // the order of their dates, down a rule: each its date at the precision the
@@ -166,6 +167,7 @@ export function TimelineView({ detail, fixture = false }: { detail: ClaimDetail;
 
       <LeftOut list={timeline} />
 
+      <ArtifactProvenance detail={detail} noun="timeline" />
       <div className="page-exits">
         <CiteClaim claimId={claim.id} />
       </div>

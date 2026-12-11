@@ -193,6 +193,27 @@ Artifact Steward in the role for artifacts of no kind, with
 has, whether the document is a faithful account of what its title names. A model keeps its description in the same table
 ([models.md](models.md)).
 
+## Its sources
+
+An artifact's sources are recorded as any node's are (§II.6, §II.7). A
+source that states it, states it to reject it, or refers to it is an
+instance of it in `claim_instances`, recorded by its Steward with
+`record_claim_instance` (stance `affirms`, `denies` or `mentions`) and
+kept with `update_claim_instance`, `detach_claim_instance`,
+`reattach_claim_instance` and `set_instance_order`. What those sources
+rest on is recorded with the provenance tools, as on a claim. The page
+shows them under Provenance (`web/components/artifact/ArtifactProvenance.tsx`):
+the sources that state the artifact, then those that mention it, with the
+provenance map and record.
+
+Where an artifact's text states something a source says that is not a
+node, its Steward cites the source in the sentence as
+`[[source:<uuid>|words]]`, which reads as a link to the source's page. A
+document (a model's description, or an artifact of another kind) may cite
+sources this way, and so may any artifact's judgment. A document that
+cites a source the graph does not hold is refused
+(`writeArtifactDocument`).
+
 ## Read with SQL
 
 `query_sql` reads `artifacts` (each artifact's specification),

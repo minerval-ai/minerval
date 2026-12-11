@@ -431,7 +431,11 @@ export function getStewardToolDefinitions(): Tool[] {
       description:
         "Record a source for the claim you steward: one you read that asserts " +
         "the claim, denies it, poses it as an open question, or mentions it " +
-        "without taking a side, with the passage as it states it. Instances " +
+        "without taking a side, with the passage as it states it. For an " +
+        "artifact, a source that states it (a model as its account of the " +
+        "model, a list, timeline or safety case it published) affirms it, one " +
+        "that states it to reject it denies it, and one that refers to it " +
+        "mentions it (§II.6, §II.7). Instances " +
         "are what the claim page shows of the discourse, and the provenance " +
         "tools record what each one rests on. Record a mention (it cites the " +
         "claim, reports that others hold it, or raises it in passing) when the " +
@@ -485,7 +489,9 @@ export function getStewardToolDefinitions(): Tool[] {
               "question without endorsing either side (poses: a conjecture " +
               "as a survey states it), or refers to it without asserting, " +
               "denying or posing it (mentions: it cites the claim, reports " +
-              "that others hold it, or raises it in passing).",
+              "that others hold it, or raises it in passing). For an " +
+              "artifact: affirms, the source states it; denies, it states it " +
+              "to reject it; mentions, it refers to it.",
           },
           speaker: {
             type: "string",

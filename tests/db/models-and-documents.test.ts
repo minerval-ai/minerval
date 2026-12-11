@@ -199,6 +199,35 @@ describe("an artifact of another kind", () => {
   });
 });
 
+describe("a document cites its sources (§II.6)", () => {
+  it("takes a source the graph holds and refuses one it does not", async () => {
+    const { id } = await mintArtifact({
+      title: "The SIR model of an epidemic",
+      statement: "The SIR model of an epidemic",
+      proposed: { subtype: "model" },
+      createdBy: "test",
+      pipelineEpoch: "test",
+    });
+    const [src] = await rawQuery<{ id: string }>(
+      `INSERT INTO sources (url, title, source_type) VALUES ('https://example.org/kermack-1927', 'A contribution to the mathematical theory of epidemics', 'journal_article') RETURNING id`
+    );
+    const { revision } = await writeArtifactDocument({
+      claimId: id,
+      body: `The model splits a population into three compartments, as [[source:${src!.id}|Kermack and McKendrick]] first set it out.`,
+      createdBy: "artifact_steward",
+    });
+    expect(revision).toBe(1);
+    await expect(
+      writeArtifactDocument({
+        claimId: id,
+        body: `The model splits a population [[source:00000000-0000-4000-8000-00000000abcd|somewhere]].`,
+        createdBy: "artifact_steward",
+      })
+    ).rejects.toThrow(/holds no source 00000000-0000-4000-8000-00000000abcd/);
+    expect((await getDocument(id))?.revision).toBe(1);
+  });
+});
+
 describe("propose_artifact for the graph's own agents", () => {
   it("asks the Matcher first and mints only when it finds nothing", async () => {
     const out = JSON.parse(

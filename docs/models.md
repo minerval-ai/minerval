@@ -27,6 +27,13 @@ way it is a `draws_on` edge from the model
 (`syncDocumentDrawsOn` in `src/services/artifact-document-service.ts`), so
 a change in it reaches the model's Steward as a propagation.
 
+A source the description draws on is cited in the sentence as
+`[[source:<uuid>|words]]`, a link to the source's page. A source that
+states the model, or states it to reject it, is an instance of the model
+(§II.6, §II.7), recorded and shown as any artifact's are
+([artifacts.md](artifacts.md), "Its sources"). The source a model is best
+known from is one such statement; the description is of the model itself.
+
 The Matcher decides whether two titles name one model, searching only
 models.
 
@@ -59,6 +66,7 @@ A model's Steward is the Artifact Steward with the model role
 | `write_artifact_document` | Writes the description, whole or by edits |
 | `set_model_relation`, `remove_model_relation` | Relate the model to another the graph holds |
 | `update_model_assessment` | Records the judgment above |
+| `record_claim_instance` and the instance tools | Record and keep the sources that state the model or mention it |
 
 A model the public graph judges is not judged again here: a deployment's
 own pass on a mirrored model is refused, as on any mirrored node.

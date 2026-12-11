@@ -15,6 +15,7 @@ import { Contribute } from "@/components/claim/Contribute";
 import { CiteClaim } from "@/components/claim/CiteClaim";
 import { PageHead } from "@/components/PageHead";
 import styles from "./list.module.css";
+import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
 
 // A list's page (constitution §II.6). It leads with the entries in the
 // Steward's order, each a node with its own verdict or a thing named with
@@ -321,6 +322,7 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
 
       <LeftOut list={list} />
 
+      <ArtifactProvenance detail={detail} noun="list" />
       <div className="page-exits">
         <CiteClaim claimId={claim.id} />
       </div>

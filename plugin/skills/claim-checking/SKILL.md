@@ -266,6 +266,11 @@ skill bundles it in full, and the section numbers below point into it.
 - **An artifact of another kind** (`artifact` on `get_claim`) is a
   document its Steward keeps, judged for fidelity as a list is. Cite the
   nodes it presents for what they assert, each with its own verdict.
+- **An artifact's sources** are its instances, as a claim's are:
+  `get_claim` with `include` `provenance` lists the sources that state it,
+  state it to reject it, or mention it. A model's description and another
+  artifact's document cite a source in the sentence as
+  `[[source:<uuid>|words]]`; `get_source` opens it.
 
 ## Decomposition: find what it turns on
 

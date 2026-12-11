@@ -17,6 +17,7 @@ import { FidelityBadge } from "@/components/list/ListView";
 import { PageHead } from "@/components/PageHead";
 import listStyles from "@/components/list/list.module.css";
 import styles from "./case.module.css";
+import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
 
 // A safety case's page (constitution §II.6, #1211). It leads with what the case
 // is about: the system, the deployment, the standard and whose it is. Then
@@ -640,6 +641,7 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
       <Form c={c} byId={byId} />
       <NotRaised c={c} byId={byId} />
 
+      <ArtifactProvenance detail={detail} noun="safety case" />
       <div className="page-exits">
         {!fixture && <CaseExportLink claimId={claim.id} />}
         <CiteClaim claimId={claim.id} />
