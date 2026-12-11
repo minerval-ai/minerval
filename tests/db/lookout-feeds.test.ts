@@ -179,13 +179,13 @@ describe("following a feed", () => {
     expect(listed.total).toBe(3);
     expect(listed.rows[0]).toMatchObject({ status: "seen", url: expect.stringContaining(other.site) });
 
-    // The lookout queues its own feed's seen items as the Grantmaker may.
-    const queued = await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, by: "lookout", queueSeen: true });
+    // The lookout queues its own feed's seen items as its poster may.
+    const queued = await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, queueSeen: true });
     expect(queued).toEqual({ ok: true, feed_id: plain.feed_id, queued: 3 });
     expect((await feedInbox({ lookoutId: other.lookoutId })).total).toBe(3);
     expect(await feedEvents(other.lookoutId)).toHaveLength(1);
     // Nothing left to queue the second time.
-    expect(await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, by: "grantmaker", queueSeen: true }))
+    expect(await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, queueSeen: true }))
       .toMatchObject({ ok: true, queued: 0 });
   });
 
@@ -396,12 +396,10 @@ describe("rules", () => {
     net.pages.set(`${site}/feed`, rss(site, [{ id: "a" }]));
     await pollFeed((await getFeed(auto.feed_id))!);
 
-    // A rule change keeps the focus; the default focus is the Grantmaker's alone.
-    expect(await updateFeed({ lookoutId, feedId: auto.feed_id, by: "grantmaker", rule: { wake: "heartbeat" } }))
+    // A rule change keeps the focus.
+    expect(await updateFeed({ lookoutId, feedId: auto.feed_id, rule: { wake: "heartbeat" } }))
       .toMatchObject({ ok: true });
     expect(await getFeed(auto.feed_id)).toMatchObject({ ingest_focus: focus });
-    expect(await updateFeed({ lookoutId, feedId: auto.feed_id, by: "lookout", ingestFocus: "x" }))
-      .toMatchObject({ ok: false, code: "FOCUS" });
 
     net.pages.set(`${site}/feed`, rss(site, [{ id: "a" }, { id: "b" }, { id: "c" }]));
     await pollFeed((await getFeed(auto.feed_id))!);
@@ -451,26 +449,29 @@ describe("rules", () => {
     expect(placed.map((p) => p.exclusion_group)).toEqual(expect.arrayContaining(rows.map((i) => i.group)));
   });
 
-  it("a lookout may retune its own feed either way, but not to or from auto_ingest; the Grantmaker may", async () => {
+  it("a lookout may set any rule on its own feed, auto_ingest, focus and removal included, with a note to its poster", async () => {
     const { grantId, lookoutId, site } = await seedLookout();
     net.pages.set(`${site}/feed`, rss(site, []));
     const added = await addFeed({ grantId, lookoutId, url: `${site}/feed`, createdBy: "x" });
     if (!added.ok) throw new Error(added.problem);
+    const { createLookoutFeedTools } = await import("../../src/llm/tools/feed-tools.js");
+    const tools = createLookoutFeedTools({ lookoutId, grantId, commissionLimitMicroUsd: 0, onIngested: () => {} });
+    const set = async (input: Record<string, unknown>) =>
+      JSON.parse((await tools.execute("set_feed_rule", { feed_id: added.feed_id, ...input }))!);
 
-    expect(await updateFeed({ lookoutId, feedId: added.feed_id, by: "lookout", rule: { wake: "each", minWakeHours: 12 } }))
-      .toMatchObject({ ok: true });
+    expect(await set({ wake: "each", min_wake_hours: 12 })).toMatchObject({ ok: true });
     expect(await getFeed(added.feed_id)).toMatchObject({ wake: "each", min_wake_hours: 12 });
-    expect(await updateFeed({ lookoutId, feedId: added.feed_id, by: "lookout", rule: { wake: "auto_ingest" } }))
-      .toMatchObject({ ok: false, code: "RULE" });
-    expect(await updateFeed({ lookoutId, feedId: added.feed_id, by: "lookout", status: "removed" }))
-      .toMatchObject({ ok: false, code: "STATUS" });
-
-    expect(await updateFeed({ lookoutId, feedId: added.feed_id, by: "grantmaker", rule: { wake: "auto_ingest" } }))
+    expect(await set({ wake: "auto_ingest", ingest_focus: "housing policy", note: "Every post is on the brief's subject." }))
       .toMatchObject({ ok: true });
-    expect(await updateFeed({ lookoutId, feedId: added.feed_id, by: "lookout", rule: { wake: "batch" } }))
-      .toMatchObject({ ok: false, code: "AUTO_INGEST" });
-    expect(await updateFeed({ lookoutId, feedId: added.feed_id, by: "grantmaker", status: "removed" }))
-      .toMatchObject({ ok: true });
+    expect(await getFeed(added.feed_id)).toMatchObject({ wake: "auto_ingest", ingest_focus: "housing policy" });
+    expect(await set({ wake: "batch" })).toMatchObject({ ok: true });
+    expect(await set({ status: "removed" })).toMatchObject({ ok: true });
     expect(await getFeed(added.feed_id)).toMatchObject({ status: "removed" });
+    // The why reached the mandate, as a note from the lookout.
+    const [flag] = await rawQuery<{ rationale: string }>(
+      `SELECT rationale FROM lookout_flags WHERE lookout_id = $1 AND kind = 'note'`,
+      [lookoutId]
+    );
+    expect(flag!.rationale).toContain("Every post is on the brief's subject.");
   });
 });

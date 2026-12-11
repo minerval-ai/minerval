@@ -14,9 +14,10 @@
  * poller queues one `feed` event on the lookout, never one per item, and
  * the reconcile sweep opens the run like any other. `auto_ingest` is the
  * one rule with no run at all: each new item becomes a candidate ingest on
- * the ledger valued at the lookout's ceiling, which the mandate's allocator
- * funds or not like anything else it values (#695) — the Grantmaker's
- * explicit decision to trust that feed.
+ * the ledger, commissioned within the lookout's limits from the money
+ * behind it (a mandate's escrow, or a node's lookout's fund) and otherwise
+ * raised as the lookout's own finds are (#695): a decision to trust that
+ * feed, taken by whoever sets the rule.
  *
  * The first poll of a feed records what is already there and queues
  * nothing, so subscribing does not flood the inbox with a back-catalogue.
@@ -50,8 +51,6 @@ const USER_AGENT = "Minerval/1.0 (lookout feeds; mailto:hello@minerval.ai)";
 
 export const FEED_WAKE_RULES = ["batch", "each", "heartbeat", "paused", "auto_ingest"] as const;
 export type FeedWakeRule = (typeof FEED_WAKE_RULES)[number];
-/** The rules a lookout may set on its own feeds; auto_ingest is the Grantmaker's. */
-export const LOOKOUT_SETTABLE_WAKE_RULES = ["batch", "each", "heartbeat", "paused"] as const;
 
 export const FEED_STATUSES = ["active", "broken", "removed"] as const;
 export type FeedStatus = (typeof FEED_STATUSES)[number];
@@ -718,11 +717,10 @@ type FeedRuleColumns = {
 /** Clamp a rule against the current one (or the defaults); a string is a refusal. */
 export function normalizeFeedRule(
   input: FeedRuleInput,
-  current: Partial<FeedRuleColumns> = {},
-  allowed: readonly string[] = FEED_WAKE_RULES
+  current: Partial<FeedRuleColumns> = {}
 ): FeedRuleColumns | string {
   const wake = input.wake === undefined ? current.wake ?? "batch" : String(input.wake).trim();
-  if (!allowed.includes(wake)) return `wake must be one of ${allowed.join(", ")}`;
+  if (!(FEED_WAKE_RULES as readonly string[]).includes(wake)) return `wake must be one of ${FEED_WAKE_RULES.join(", ")}`;
   const B = FEED_BOUNDS;
   return {
     wake: wake as FeedWakeRule,
@@ -772,7 +770,9 @@ export type AddFeedResult =
  * reactivates it, seeded afresh.
  */
 export async function addFeed(input: {
-  grantId: string;
+  /** Who posted the lookout, one of the two: its mandate, or its node. */
+  grantId?: string;
+  nodeId?: string;
   lookoutId: string;
   url: string;
   rule?: FeedRuleInput;
@@ -782,14 +782,19 @@ export async function addFeed(input: {
   queueCurrent?: boolean;
   createdBy: string;
 }): Promise<AddFeedResult> {
-  if (!isUuid(input.lookoutId)) return { ok: false, code: "NOT_FOUND", problem: "No such lookout on this mandate" };
-  const [lookout] = await rawQuery<{ id: string; grant_id: string; status: string; sensitivity_label: string }>(
-    `SELECT id, grant_id, status, sensitivity_label FROM lookouts WHERE id = $1`,
+  const notFound = input.grantId ? "No such lookout on this mandate" : "No such lookout posted for this node";
+  if (!isUuid(input.lookoutId) || Boolean(input.grantId) === Boolean(input.nodeId)) {
+    return { ok: false, code: "NOT_FOUND", problem: notFound };
+  }
+  const [lookout] = await rawQuery<{
+    id: string; grant_id: string | null; node_id: string | null; status: string; sensitivity_label: string;
+  }>(
+    `SELECT id, grant_id, node_id, status, sensitivity_label FROM lookouts WHERE id = $1`,
     [input.lookoutId]
   );
-  if (!lookout || lookout.grant_id !== input.grantId) {
-    return { ok: false, code: "NOT_FOUND", problem: "No such lookout on this mandate" };
-  }
+  // Only the lookout's poster adds its feeds (llm/tools/lookout-tools.ts).
+  const owns = input.grantId ? lookout?.grant_id === input.grantId : lookout?.node_id === input.nodeId;
+  if (!lookout || !owns) return { ok: false, code: "NOT_FOUND", problem: notFound };
   if (lookout.status === "retired") return { ok: false, code: "RETIRED", problem: "That lookout is retired" };
   // A lookout's feeds are the lookout's own, changed by work at its label
   // (work changes only rows at its own label, db/clearance.ts).
@@ -908,19 +913,21 @@ export type UpdateFeedResult =
   | { ok: false; code: string; problem: string };
 
 /**
- * Change a feed's rule or status. `by: 'grantmaker'` may set any rule
- * (auto_ingest included) and remove or reactivate the feed; `by: 'lookout'`
- * may set its own feed's wake rule and cadence either way, except to or
- * from auto_ingest, which is the Grantmaker's decision. Either may queue the
- * items recorded as seen (queueSeen).
+ * Change a feed's rule, status or default focus, or queue the items it
+ * recorded as seen (queueSeen). The caller has checked it may: the
+ * lookout's poster (update_feed, llm/tools/lookout-tools.ts) or the lookout
+ * itself on its own feeds (set_feed_rule, feed-tools.ts). Both may set any
+ * rule, auto_ingest included: what an auto_ingest feed commissions is held
+ * to the lookout's per-item limit and window and to the money behind it,
+ * as what the lookout commissions by triage is, so the money bounds it
+ * whoever sets the rule.
  */
 export async function updateFeed(input: {
   lookoutId: string;
   feedId: string;
-  by: "grantmaker" | "lookout";
   rule?: FeedRuleInput;
   status?: string;
-  /** Grantmaker only: the feed's default ingest focus; "" or null clears it. */
+  /** The feed's default ingest focus; "" or null clears it. */
   ingestFocus?: string | null;
   /** Put the items recorded as seen at subscription in the inbox as new (queueSeenItems), whoever asks. */
   queueSeen?: boolean;
@@ -929,30 +936,14 @@ export async function updateFeed(input: {
   if (!feed || feed.lookout_id !== input.lookoutId) {
     return { ok: false, code: "NOT_FOUND", problem: "No such feed on this lookout" };
   }
-  const allowed = input.by === "grantmaker" ? FEED_WAKE_RULES : LOOKOUT_SETTABLE_WAKE_RULES;
-  if (input.by === "lookout" && feed.wake === "auto_ingest") {
-    return {
-      ok: false,
-      code: "AUTO_INGEST",
-      problem: "Your Grantmaker set this feed to auto_ingest; leave a note if it should change.",
-    };
-  }
-  const rule = normalizeFeedRule(input.rule ?? {}, feed, allowed);
+  const rule = normalizeFeedRule(input.rule ?? {}, feed);
   if (typeof rule === "string") return { ok: false, code: "RULE", problem: rule };
   let status: FeedStatus = feed.status;
   if (input.status !== undefined) {
-    if (input.by !== "grantmaker") return { ok: false, code: "STATUS", problem: "Only the Grantmaker removes feeds" };
     if (input.status !== "active" && input.status !== "removed") {
       return { ok: false, code: "STATUS", problem: "status must be active or removed" };
     }
     status = input.status;
-  }
-  if (input.ingestFocus !== undefined && input.by !== "grantmaker") {
-    return {
-      ok: false,
-      code: "FOCUS",
-      problem: "The feed's default focus is your Grantmaker's; give a focus per item when you triage instead.",
-    };
   }
   if (input.queueSeen && status === "removed") {
     return { ok: false, code: "QUEUE_SEEN", problem: "The feed is removed; bring it back (status=active) to queue its items." };
@@ -1258,15 +1249,14 @@ async function maybeWake(feed: FeedRow, now: Date, queuedNow: string[] = []): Pr
 }
 
 /**
- * auto_ingest: each new item becomes a candidate ingest valued at the
- * lookout's ceiling, the most its Grantmaker delegated (#695). Nothing is
- * counted: the mandate's allocator funds those rows against everything
- * else it values, out of the day's room, so a busy feed spends what the
- * mandate judges it worth and no more. Items are taken a poll's worth at
- * a time; the rest wait for the next poll.
+ * auto_ingest: each new item becomes a candidate ingest, commissioned
+ * within the lookout's per-item limit and window from the money behind it
+ * (flagIngest), and raised otherwise (#695). Nothing is counted: a busy
+ * feed spends what those limits and that money allow and no more. Items
+ * are taken a poll's worth at a time; the rest wait for the next poll.
  */
 async function autoIngest(feed: FeedRow, now: Date): Promise<number> {
-  const [lookout] = await rawQuery<{ grant_id: string; status: string; commission_limit_micro_usd: number }>(
+  const [lookout] = await rawQuery<{ grant_id: string | null; status: string; commission_limit_micro_usd: number }>(
     `SELECT grant_id, status, commission_limit_micro_usd FROM lookouts WHERE id = $1`,
     [feed.lookout_id]
   );
@@ -1591,7 +1581,8 @@ export interface TriageOutcome {
  */
 export async function triageItems(input: {
   lookoutId: string;
-  grantId: string;
+  /** The lookout's mandate; null for a node's lookout, whose finds go to its fund or its Steward. */
+  grantId: string | null;
   decisions?: Array<{ item_id?: unknown; decision?: unknown; reason?: unknown; focus?: unknown; budget_owls?: unknown }>;
   skipRest?: { feedId: string; before?: string | null; reason?: string | null } | null;
   /** The most the lookout may commission alone (`lookouts.commission_limit_micro_usd`). */

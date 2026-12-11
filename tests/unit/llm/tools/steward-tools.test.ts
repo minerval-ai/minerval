@@ -1112,14 +1112,19 @@ describe("instance tools: recording a mention", () => {
   const props = (name: string) =>
     (tool(name).input_schema as { properties: Record<string, { enum?: string[]; description?: string }> }).properties;
 
-  it("offers mentions on record and update, with the guide for when a mention is worth recording", () => {
+  it("offers mentions on record and update; the description says what the tool does, and who curates the set", () => {
     expect(props("record_claim_instance").stance.enum).toEqual(["affirms", "denies", "poses", "mentions"]);
     expect(props("update_claim_instance").stance.enum).toEqual(["affirms", "denies", "poses", "mentions"]);
     const record = tool("record_claim_instance").description;
-    expect(record).toMatch(/worth a reader seeing: prominent, an origin, or telling/);
-    expect(record).toMatch(/not every passing occurrence/);
     expect(record).toMatch(/never counted as affirming or denying/);
+    expect(record).toMatch(/claim_id may name any claim or artifact the graph holds/);
+    expect(record).toMatch(/its Steward's judgment: the Steward may correct,\s+detach or reattach any instance, whoever recorded it/);
     expect(record).not.toMatch(/is not an instance/);
+    // When a mention is worth recording is the Steward's prompt's to say,
+    // not the tool's (CLAUDE.md, "Constraints on agents").
+    expect(record).not.toMatch(/worth a reader seeing/);
+    expect(props("record_claim_instance").claim_id).toBeDefined();
+    expect((tool("record_claim_instance").input_schema as { required: string[] }).required).toContain("claim_id");
   });
 
   it("keeps detach for a different proposition or a misreading, not for a mention", () => {

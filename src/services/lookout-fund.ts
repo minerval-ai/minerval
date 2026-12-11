@@ -175,7 +175,7 @@ async function pauseForFund(
     body:
       `Your lookout "${row.title}" (${row.lookout_id}) has paused: its fund holds ` +
       `${microUsdToOwls(leftMicroUsd)} owls and a run costs ${microUsdToOwls(costMicroUsd)}. ` +
-      `amend_lookout with add_budget_owls resumes it; retiring it returns what is left to whoever put it up.`,
+      `update_lookout with add_budget_owls resumes it; retiring it returns what is left to whoever put it up.`,
   });
 }
 

@@ -63,6 +63,7 @@ import { grantConversationRoutes } from "../routes/grant-conversations.js";
 import { assistantRoutes } from "../routes/assistant.js";
 import { pageRoutes, sharedPageRoutes } from "../routes/pages.js";
 import { mandateRoutes } from "../routes/mandates.js";
+import { lookoutRoutes } from "../routes/lookouts.js";
 import { platformMandateRoutes } from "../routes/platform-mandates.js";
 import { reportRoutes } from "../routes/reports.js";
 import { findingRoutes } from "../routes/findings.js";
@@ -189,6 +190,8 @@ export async function buildApp() {
   await app.register(pageRoutes, { prefix: "/pages" });
   await app.register(sharedPageRoutes, { prefix: "/shared-pages" });
   await app.register(mandateRoutes, { prefix: "/mandates" });
+  // Any lookout's feed items, a mandate's or a node's (routes/lookouts.ts).
+  await app.register(lookoutRoutes, { prefix: "/lookouts" });
   // Operator-key routes for platform mandates (#529): fund a pinned draft,
   // and mint the key that holds the platform's granting conversations.
   await app.register(platformMandateRoutes, { prefix: "/operator" });

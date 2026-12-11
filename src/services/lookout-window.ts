@@ -7,9 +7,11 @@
  * lookout sees only its find and the officers see everything else the
  * mandate could buy. Five items each inside that limit, committed in two
  * minutes, are one large call nobody weighed; the window is the
- * Grantmaker's bound on that. It is a delegation in money, set on
- * spawn_lookout/update_lookout and stated to the lookout with its running
- * state, never a count of commissions or runs.
+ * poster's bound on that. It is a delegation in money, set on
+ * post_lookout/update_lookout (llm/tools/lookout-tools.ts) and stated to
+ * the lookout with its running state, never a count of commissions or runs.
+ * A mandate's lookout is held to it behind the mandate's lock, a node's
+ * behind its fund's (commission-service.ts).
  *
  * It is read as a mandate's steady pace is (pace-service.ts): over the
  * allocations the lookout placed (action_allocations.lookout_id) in the last
@@ -75,6 +77,6 @@ export function lookoutWindowRefusal(w: LookoutWindow, budgetMicroUsd: number): 
   return (
     `A budget of ${owls(budgetMicroUsd)} owls is more than your commission window leaves ` +
     `(${owls(w.leftMicroUsd)} of ${owls(w.windowMicroUsd)} owls for any ${w.hours} hours). ` +
-    `Past the window, an item goes to the program officers, who weigh it against everything else the mandate could buy.`
+    `Past the window, an item is raised, as one past your per-item limit is.`
   );
 }

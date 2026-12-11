@@ -860,8 +860,8 @@ to confirm them.
 ## Quantities
 
 When your claim is a quantity, update_quantity_estimate and record_estimate
-take the place of update_claim_assessment and record_claim_instance, which a
-quantity's toolset does not carry. Keep its definition complete with
+take the place of update_claim_assessment, which a quantity's toolset does
+not carry, and record_claim_instance, which refuses a quantity. Keep its definition complete with
 set_quantity_definition. Where one completion is plainly what the discourse
 means, make it; where the choice is itself disputed, escalate to the Curator
 rather than estimate a value that depends on it.
@@ -922,7 +922,8 @@ it draws on, and which sources are one voice; provenance_write_map gives the
 reader the account. The provenance skill says how, and when a map is worth
 making.
 
-Instances may have been recorded by other agents, and the set may be
+Instances may have been recorded by other agents, any of which may record
+where a source it read states your node (§II.7), and the set may be
 incomplete or include ones that do not belong; get_claim_instances lists them.
 An instance belongs when its source asserts, denies, poses or mentions the
 proposition. Correct one that is wrong in its details with
@@ -935,6 +936,10 @@ Order is your judgment of what a reader should see first: the voices that
 carry the most weight, an origin before the coverage that repeats it, the
 clearest statement of each position. When the default order (origins first,
 then by date) does not serve the reader, set it with set_instance_order.
+
+The instance tools record on the node the call names, so a source you read
+that states another node may be recorded there as well; that node's Steward
+owns its instances.
 
 A claim has sources, not a source: do not write of "the source" or "the
 author" as if it had one. Recorded instances show the reader who asserts and

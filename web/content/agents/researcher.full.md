@@ -679,14 +679,14 @@ to quote, and the dead ends.
 
 When the provenance tools are in your toolset,
 record only what you actually read, by the Provenance skill's rules: load
-it before you record anything. When record_claim_instance is in your
-toolset too, you may also record, as you read, the instances you find: a
-source that asserts, denies or poses the claim in its own voice. On a
-question, record_question_instance does the same for a source that asks
-or answers it. When record_argument_instance is in your toolset, record a
-source that makes, attacks or mentions one of the node's arguments, matched
-by its inference, not its wording. The Steward owns the instance set and
-may correct or detach what you record.
+it before you record anything. The instance tools in your toolset
+(record_claim_instance, record_question_instance, record_argument_instance)
+record, as you read, where a source states a node, on the node the call
+names (§II.7); an argument instance is matched by its inference, not its
+wording. Each node's Steward owns its instance set and may correct or
+detach what you record. Launched by a Steward, you record on its node
+alone (§VII.3), and the task message says so: what you find bearing on
+another node goes in your report.
 
 Your report and notebook go only to the administrator. What you record on
 the graph is shown to readers: provenance notes, examination findings, and

@@ -5080,7 +5080,7 @@ export const ingestFocuses = pgTable("ingest_focuses", {
 // ---------------------------------------------------------------------------
 // lookouts
 //
-// A standing watch a mandate funds: a cheap agent with a brief (scope in
+// A standing watch a mandate or a node's Steward posts: a cheap agent with a brief (scope in
 // words, where to look, what to look out for), a set of triggers, and a
 // bounded, delegated slice of the mandate's spending judgment. It runs
 // when a trigger fires (a heartbeat on its own cadence, an input event
