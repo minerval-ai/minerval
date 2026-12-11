@@ -33,7 +33,7 @@ let gateway: Gateway;
 let gatewayUrl = "";
 
 beforeAll(async () => {
-  noteStoredSettings({ EVAL_SESSIONS_ENABLED: "true", EVAL_SESSION_HOUR_COST_MICRO_USD: String(3600 * OWL) });
+  noteStoredSettings({ EVAL_SESSIONS_ENABLED: "true", EVAL_SESSION_REPO: "example-org/minerval-evals", EVAL_SESSION_HOUR_COST_MICRO_USD: String(3600 * OWL) });
   gateway = startGateway(0, () => {});
   await new Promise((r) => gateway.server.once("listening", r));
   gatewayUrl = `http://127.0.0.1:${(gateway.server.address() as AddressInfo).port}`;

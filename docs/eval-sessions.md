@@ -402,9 +402,11 @@ makes no difference to what it can read.
 ## Setting it up
 
 1. Build the image: `docker build -t minerval-eval-session eval-session/`.
-2. Run the worker with `EVAL_SESSIONS_ENABLED=true` and the settings below,
-   and give it a GitHub credential that can push to `EVAL_SESSION_REPO`
-   (the GitHub App's, or `GITHUB_TOKEN`).
+2. Run the worker with `EVAL_SESSIONS_ENABLED=true` and the settings below.
+   `EVAL_SESSION_REPO` has no default, and sessions cannot be turned on
+   without it: name a private copy of Minerval's repository, and give the
+   worker a GitHub credential that can push to it (the GitHub App's, or
+   `GITHUB_TOKEN`).
 3. Docker (`EVAL_SESSION_LAUNCHER=docker`). A deployment from the
    Compose package runs the worker from `deploy/eval-sessions.yml` or
    `deploy/eval-sessions-remote.yml`, which set what follows

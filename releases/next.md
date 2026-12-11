@@ -41,7 +41,7 @@ settings:
     - key: eval_sessions.hour_cost_micro_usd
       note: "What an hour of an eval session's container is charged to its budget, in millionths of a dollar (EVAL_SESSION_HOUR_COST_MICRO_USD). Starts at 250000."
     - key: eval_sessions.repo
-      note: "The repository an eval session checks out and its branch is pushed to (EVAL_SESSION_REPO). Starts at minerval-ai/minerval, which is public: a members-only deployment sets it to a private repository, since a session starts from the deployment's graph and is refused one whose branch would go to a public repository."
+      note: "The repository an eval session checks out and its branch is pushed to (EVAL_SESSION_REPO). None by default, and eval_sessions.enabled cannot be turned on until one is named: a private copy of Minerval's repository that the deployment's GitHub credential can push to, since a session's commits can quote the deployment's graph."
     - key: eval_sessions.branch_prefix
       note: "The prefix of an eval session's branch (EVAL_SESSION_BRANCH_PREFIX). Starts at eval/."
     - key: eval_sessions.launcher
