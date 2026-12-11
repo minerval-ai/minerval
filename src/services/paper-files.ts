@@ -300,16 +300,37 @@ export function arxivPaperAddresses(key: string): string[] {
 }
 
 /**
- * Where an ingest of an arXiv abstract page reads the paper itself: its PDF,
+ * Where an ingest of an arXiv abstract page (its abs address, or its arXiv
+ * DOI, which resolves there) reads the paper itself: its PDF,
  * which arXiv serves for every paper, and then its HTML rendering, which it
  * serves for most recent ones. The abs page holds the abstract, so an ingest
  * that read it read the abstract and not the paper (#1394). The version
  * the abs address names, or none, is kept. Null for any other address.
  */
 export function arxivFullTextAddresses(url: string): string[] | null {
+  const key = arxivAbstractKey(url);
+  if (!key) return null;
+  return [`https://arxiv.org/pdf/${key}`, `https://arxiv.org/html/${key}`];
+}
+
+/**
+ * The arXiv id, as written, of an address that serves a paper's abstract
+ * page: its abs address, or its arXiv DOI at doi.org or dx.doi.org
+ * (10.48550/arXiv.<id>, in any case, with or without a version), which
+ * resolves to the abs page. Null for any other address.
+ */
+export function arxivAbstractKey(url: string): string | null {
   const paper = arxivPaperAddress(url);
-  if (!paper || paper.rendering !== "abs") return null;
-  return [`https://arxiv.org/pdf/${paper.key}`, `https://arxiv.org/html/${paper.key}`];
+  if (paper) return paper.rendering === "abs" ? paper.key : null;
+  const m = url.trim().match(/^https?:\/\/(?:www\.|dx\.)?doi\.org\/10\.48550\/arxiv\.([^?#]+?)\/*(?:[?#].*)?$/i);
+  if (!m) return null;
+  let id: string;
+  try {
+    id = decodeURIComponent(m[1]!);
+  } catch {
+    return null;
+  }
+  return parseArxivId(id);
 }
 
 export function arxivEprintUrl(id: string): string {

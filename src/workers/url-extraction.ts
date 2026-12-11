@@ -48,7 +48,7 @@ import {
   fetchPublicUrl,
 } from "../services/url-guard.js";
 import { refreshSourceFactsOnce } from "../services/source-facts-service.js";
-import { arxivFullTextAddresses, arxivPaperAddress } from "../services/paper-files.js";
+import { arxivAbstractKey, arxivFullTextAddresses } from "../services/paper-files.js";
 import { addressForRun, fetchRuleApplies } from "../services/given-addresses.js";
 import { parseArxivIdStrict } from "../services/identifiers.js";
 import { segmentSourceOnce } from "../services/source-segment-service.js";
@@ -926,7 +926,7 @@ async function fetchDocument(url: string): Promise<{ text: string; from: string 
 }
 
 /**
- * The paper's own text for an arXiv abstract address (#1394): the abs page
+ * The paper's own text for an arXiv abstract address, abs or DOI (#1394): the abs page
  * holds only the abstract. Where a run is held to addresses it was given,
  * the abs address must be one, and the id must be one arXiv could have
  * issued; then the PDF and HTML addresses built from it are the same
@@ -937,7 +937,7 @@ async function arxivFullTextFor(url: string): Promise<string[] | null> {
   if (!addresses) return null;
   if (await fetchRuleApplies()) {
     await addressForRun(url);
-    const key = arxivPaperAddress(url)?.key ?? "";
+    const key = arxivAbstractKey(url) ?? "";
     if (parseArxivIdStrict(key) === null) return null;
   }
   return addresses;
