@@ -8,6 +8,7 @@
  * its workspace, its transcript) is kept, the report filed as a source on
  * the claim it bears on with its pre-registration.
  */
+import { fetchListInForce } from "../../src/services/egress-hosts.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
@@ -163,7 +164,13 @@ describe("experiment sessions", () => {
       providers_under_test: { anthropic: { base_path: "/test" } },
       preregistered: false,
       constitution: expect.stringContaining("IV.1"),
-      egress: { mode: "allowlist", hosts: expect.arrayContaining(["huggingface.co"]) },
+      // The fetch list where the deployment holds its agents to one, any host
+      // where it does not; which, here, depends on the labels the database's
+      // other tests have made.
+      egress: {
+        mode: "allowlist",
+        hosts: (await fetchListInForce()) ? expect.arrayContaining(["huggingface.co"]) : "any",
+      },
     });
     expect(seen.held).toMatchObject({ status: 403, body: { error: { message: expect.stringContaining("preregister tool") } } });
     expect(seen.short).toBe(400);

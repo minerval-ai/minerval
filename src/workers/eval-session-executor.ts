@@ -24,6 +24,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { rawQuery, closeDb } from "../db/client.js";
 import { loadConfig, storedSettings } from "../config.js";
+import { isOpenLabel } from "../labels.js";
 import { startStoredSettings } from "../services/settings-service.js";
 import { relayMessages, relayOpenAiDialect } from "../llm/client.js";
 import { SETTINGS } from "../settings-registry.js";
@@ -39,6 +40,7 @@ import { getGithubBearer, githubAuthConfigured } from "../services/github-app-au
 import { createEvalGraphTools } from "../services/eval-graph-tools.js";
 import { embedTexts } from "../services/embedding-service.js";
 import { evalServices } from "../services/eval-services.js";
+import { deploymentMigrations, exportGraphData } from "../services/eval-data.js";
 import { storedModelPrices } from "../services/model-price-service.js";
 import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
@@ -88,6 +90,47 @@ async function resolveCommit(ref: string): Promise<string> {
   } catch {
     return ref;
   }
+}
+
+/**
+ * Whether the session's repository is private, as GitHub says; null when it
+ * cannot be asked.
+ */
+async function repoIsPrivate(): Promise<boolean | null> {
+  const config = loadConfig();
+  try {
+    const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
+    const res = await fetch(`${config.githubApiBaseUrl}/repos/${config.evalSessionRepo}`, {
+      headers: { ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) return null;
+    return Boolean(((await res.json()) as { private?: boolean }).private);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Why a copy of the deployment's graph may not go to this session, or null.
+ * The session can commit anything it holds, and its branch is pushed to
+ * EVAL_SESSION_REPO, so a graph that not everyone may read goes only to a
+ * repository GitHub says is private. A copy at a label anyone reads, from a
+ * deployment anyone reads, goes anywhere: the tables row security does not
+ * cover (accounts, the ledger) come whatever the label, so on a members-only
+ * deployment even its open labels' copy is members' material.
+ */
+export async function graphCopyRefused(label: string, isPrivate: () => Promise<boolean | null> = repoIsPrivate): Promise<string | null> {
+  const config = loadConfig();
+  if (config.reads === "open" && isOpenLabel(label)) return null;
+  const known = await isPrivate();
+  if (known === true) return null;
+  return (
+    `This session was to start from the deployment's graph at label "${label}", which not everyone may read, but ` +
+    `its branch is pushed to ${config.evalSessionRepo}, which ` +
+    (known === false ? `is public` : `GitHub would not say is private`) +
+    `, and a session can commit anything it holds. Set eval_sessions.repo to a private repository, or commission ` +
+    `the session with data "fixtures". Nothing was spent.`
+  );
 }
 
 /**
@@ -203,6 +246,11 @@ export const evalSessionKind: SessionKind<EvalSessionRow> = {
   launcher: evalLauncher,
   async prepare(session, ceiling, launcher) {
     const config = loadConfig();
+    // Before anything is spent: a copy of the graph goes only where it may (graphCopyRefused).
+    if (session.data === "graph") {
+      const refused = await graphCopyRefused(session.sensitivity_label);
+      if (refused) throw new Error(refused);
+    }
     const commit = await resolveCommit(session.commit_ref);
     const branch = `${config.evalSessionBranchPrefix}${session.id}`;
     const hourCost = config.evalSessionHourCostMicroUsd;
@@ -252,6 +300,7 @@ export const evalSessionKind: SessionKind<EvalSessionRow> = {
           claims,
           graph: { mcp_path: "/mcp" },
           requested_by: session.requested_by,
+          data: { mode: session.data, run_logs: session.run_logs, label: session.sensitivity_label },
           egress: egressMode === "allowlist" ? { mode: egressMode, hosts: await sessionHosts() } : { mode: egressMode },
           ...relayedProviders(),
           // The prices the deployment meters at, so the copy's own spend lines
@@ -276,6 +325,13 @@ export const evalSessionKind: SessionKind<EvalSessionRow> = {
         ),
         // In the session's run, at its label, so the provider is cleared for it.
         embed: async (texts: string[]) => embedTexts(texts),
+        // The deployment's graph at the session's label, read in its run
+        // (eval-data.ts), where the commission asked for it.
+        data:
+          session.data === "graph"
+            ? AsyncResource.bind((write: (chunk: string) => Promise<void>) => exportGraphData(write, { runLogs: session.run_logs }))
+            : null,
+        migrations: deploymentMigrations,
         checkout: async () => {
           const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
           return fetch(`${config.githubApiBaseUrl}/repos/${config.evalSessionRepo}/tarball/${encodeURIComponent(commit)}`, {

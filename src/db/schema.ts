@@ -7369,6 +7369,11 @@ export const evalSessions = pgTable(
     // The commit the session's checkout starts from (a sha or a ref, resolved at launch).
     commitRef: text("commit_ref").notNull(),
     model: text("model").notNull(),
+    // What the copy of Minerval starts from (services/eval-data.ts): 'graph',
+    // the deployment's own at the session's label, or 'fixtures', the
+    // committed corpus clusters. run_logs adds the run log's steps.
+    data: text("data").notNull().default("graph"),
+    runLogs: boolean("run_logs").notNull().default(false),
     // queued | starting | running | completed | budget | failed | cancelling | cancelled | orphaned
     status: text("status").notNull().default("queued"),
     ceilingMicroUsd: bigint("ceiling_micro_usd", { mode: "number" }).notNull(),

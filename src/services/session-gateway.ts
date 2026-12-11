@@ -38,6 +38,8 @@
  * for the hours a session lasts.
  */
 import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { createGzip } from "node:zlib";
 import { lookup } from "node:dns/promises";
 import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect as tcpConnect, isIP, type Socket } from "node:net";
@@ -99,6 +101,15 @@ export interface GatewaySession {
    * (eval-services.ts), by name; each function runs inside the session's run.
    */
   services?: Partial<Record<string, EvalService>>;
+  /**
+   * The deployment's graph for the copy to start from, as JSON lines written
+   * through `write` (eval-data.ts), read in the session's run at its label;
+   * null or absent where the session starts from the fixtures or the
+   * instrument runs no copy of Minerval. Returns the rows written per table.
+   */
+  data?: ((write: (chunk: string) => Promise<void>) => Promise<Record<string, number>>) | null;
+  /** The deployment's own migrations, by path, so the copy's database is built at the deployment's schema. */
+  migrations?(): Record<string, string>;
   /** The tarball of the commit the session works on, where the instrument has one. */
   checkout?(): Promise<Response>;
   /** What the runner hands back when the session ends. */
@@ -284,6 +295,8 @@ export function underTestRoute(pathname: string): { pathname: string; underTest:
 const HELD_UNTIL_CONFINED = new Set([
   "/session",
   "/session/checkout",
+  "/session/data",
+  "/session/migrations",
   "/mcp",
   "/v1/messages",
   "/v1/messages/count_tokens",
@@ -729,6 +742,29 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
         hosting_micro_usd: s.hostingMicroUsd,
         remaining_micro_usd: Math.max(0, s.ceilingMicroUsd - s.spentMicroUsd),
       });
+    }
+    if (req.method === "GET" && url.pathname === "/session/migrations" && session.migrations) {
+      return sendJson(res, 200, session.migrations());
+    }
+    if (req.method === "GET" && url.pathname === "/session/data") {
+      if (!session.data) return apiError(res, 404, "not_found_error", "This session starts from the fixtures, not the deployment's graph.");
+      res.writeHead(200, { "content-type": "application/x-ndjson", "content-encoding": "gzip" });
+      const gz = createGzip();
+      gz.pipe(res);
+      try {
+        const counts = await session.data(async (chunk) => {
+          if (!gz.write(chunk)) await once(gz, "drain");
+        });
+        gz.end(JSON.stringify({ end: true, counts }) + "\n");
+        await once(res, "finish");
+      } catch (err) {
+        // The answer has begun, so no error can follow it: it is cut short,
+        // and the runner, finding no end line, tells the session the copy failed.
+        console.error(`[session-gateway] the graph's export for session ${session.id} failed:`, err);
+        gz.destroy();
+        res.destroy();
+      }
+      return;
     }
     if (req.method === "GET" && url.pathname === "/session/checkout" && session.checkout) {
       const upstream = await session.checkout();

@@ -1179,8 +1179,12 @@ const configSchema = z.object({
   evalSessionLauncher: z.enum(["ecs", "docker"]).default("docker"),
   // The session image (eval-session/Dockerfile).
   evalSessionImage: z.string().default("minerval-eval-session:latest"),
-  // The repository a session checks out and its branch is pushed to, as owner/name.
-  evalSessionRepo: z.string().default("minerval-ai/minerval"),
+  // The repository a session checks out and its branch is pushed to, as
+  // owner/name. None by default: a session's commits can quote the
+  // deployment's own material, so each deployment names a private copy of
+  // Minerval's repository of its own, and sessions cannot be switched on
+  // until it does (settingsThatDisagree).
+  evalSessionRepo: z.string().default(""),
   // The prefix of the branch a session's changes are pushed to; the session's id follows it.
   evalSessionBranchPrefix: z.string().default("eval/"),
   // The gateway: where the worker listens, and the address a session's
@@ -1902,7 +1906,10 @@ export type Config = z.infer<typeof configSchema>;
  * same thing before the deployment starts.
  */
 export function settingsThatDisagree(
-  config: Pick<Config, "owls" | "reads" | "stripeSecretKey" | "usageReportUrl" | "usageReportDir">,
+  config: Pick<
+    Config,
+    "owls" | "reads" | "stripeSecretKey" | "usageReportUrl" | "usageReportDir" | "evalSessionsEnabled" | "evalSessionRepo"
+  >,
   /** The free grants the deployment's own settings ask for, in owls: zero where it sets none. */
   grantsSet: { signup: number; monthly: number } = grantsSetBySettings()
 ): string | null {
@@ -1931,6 +1938,14 @@ export function settingsThatDisagree(
       `balance by an administrator's act, which is logged where every member can read it. A grant by ` +
       `setting would create owls that no act records. Remove ${which}; an administrator creates owls ` +
       `into the accounts that are to have them.`
+    );
+  }
+  if (config.evalSessionsEnabled && !config.evalSessionRepo.trim()) {
+    return (
+      "EVAL_SESSIONS_ENABLED is on but EVAL_SESSION_REPO names no repository. A session checks out " +
+      "the code from it and its branch is pushed there, and its commits can quote the deployment's own " +
+      "material: name a private copy of Minerval's repository the deployment's GitHub credential can push " +
+      "to, as owner/name, or turn eval sessions off."
     );
   }
   if (config.usageReportUrl && config.usageReportDir) {

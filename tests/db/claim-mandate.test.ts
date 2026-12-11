@@ -128,6 +128,10 @@ describe("the Grantmaker's tenth", () => {
     await only(funded.grantId);
 
     await reconcileActions();
+    // Reconciling reopens work other files left behind on this database (a
+    // node lookout with a fund of its own, say), which the engine could pick
+    // before this mandate's planning pass: leave only this mandate's again.
+    await only(funded.grantId);
     const planning = await row(PLANNING_GROUP(funded.grantId));
     // A tenth of 10 owls is 1 owl; planning takes half.
     expect(Number(planning!.cost_est_micro_usd)).toBe(0.5 * OWL);

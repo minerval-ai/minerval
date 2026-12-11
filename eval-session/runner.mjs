@@ -21,14 +21,18 @@
 import { execFileSync } from "node:child_process";
 import { lookup } from "node:dns/promises";
 import { connect } from "node:net";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createWriteStream, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
 import { availableParallelism, totalmem } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { randomBytes } from "node:crypto";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { copyEnv, copySentence, dotenvText } from "./copy-env.mjs";
+import { dataSentence, loadSql, migrateScript, splitDataLine } from "./copy-data.mjs";
 
 const GATEWAY = (process.env.EVAL_GATEWAY_URL ?? "").replace(/\/$/, "");
 const TOKEN = process.env.EVAL_SESSION_TOKEN ?? "";
@@ -143,42 +147,99 @@ async function checkout(commit) {
   return git("rev-parse", "HEAD").trim();
 }
 
+/** Run one command in the checkout; what failed, told as the session will read it, or null. */
+function step(what, cmd, args) {
+  try {
+    execFileSync(cmd, args, { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+    return null;
+  } catch (err) {
+    const said = `${err.stderr ?? ""}${err.stdout ?? ""}`.trim().split("\n").slice(-15).join("\n");
+    return `${what} failed (${cmd} ${args.join(" ")}):\n${said || (err instanceof Error ? err.message : String(err))}`;
+  }
+}
+
 /**
- * Install the copy's dependencies and prepare its database as the
- * deployment's start prepares one (scripts/prepare-database.ts), so the
- * session begins on a copy that is ready. What failed is told to the
- * session, which can finish the work itself.
+ * The deployment's graph, into the copy's database (copy-data.mjs): the
+ * database built at the deployment's own schema from its migrations, then
+ * the rows the gateway streams loaded into it. What it loaded, or what failed.
  */
-function prepareCopy(session) {
-  const step = (what, cmd, args) => {
-    try {
-      execFileSync(cmd, args, { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
-      return null;
-    } catch (err) {
-      const said = `${err.stderr ?? ""}${err.stdout ?? ""}`.trim().split("\n").slice(-15).join("\n");
-      return `${what} failed (${cmd} ${args.join(" ")}):\n${said || (err instanceof Error ? err.message : String(err))}`;
+async function loadGraph() {
+  const migrations = "/work/deployment-migrations";
+  for (const [path, text] of Object.entries(await (await gateway("/session/migrations")).json())) {
+    mkdirSync(dirname(join(migrations, path)), { recursive: true });
+    writeFileSync(join(migrations, path), text);
+  }
+  const script = join(REPO, "node_modules", ".eval-migrate.mjs");
+  writeFileSync(script, migrateScript());
+  const built = step("Building the database at the deployment's schema", "node", [script, migrations]);
+  if (built) return { ok: false, message: built };
+
+  const dir = "/work/data";
+  mkdirSync(dir, { recursive: true });
+  const files = new Map();
+  let counts = null;
+  try {
+    const res = await gateway("/session/data");
+    const lines = createInterface({ input: Readable.fromWeb(res.body), crlfDelay: Infinity });
+    for await (const line of lines) {
+      const part = splitDataLine(line);
+      if (!part) continue;
+      if (part.end) {
+        counts = part.counts;
+        continue;
+      }
+      let file = files.get(part.table);
+      if (!file) {
+        file = createWriteStream(join(dir, `${part.table}.jsonl`));
+        files.set(part.table, file);
+      }
+      if (!file.write(part.row + "\n")) await once(file, "drain");
     }
-  };
+  } catch (err) {
+    counts = null;
+    console.error(`[runner] reading the deployment's graph: ${err instanceof Error ? err.message : err}`);
+  } finally {
+    await Promise.all([...files.values()].map((f) => new Promise((done) => f.end(done))));
+  }
+  if (!counts) {
+    return { ok: false, message: "The deployment's graph arrived cut short (the gateway's log says why); nothing of it was loaded." };
+  }
+  const sql = join(dir, "load.sql");
+  writeFileSync(sql, loadSql([...files.keys()], dir));
+  const loaded = step("Loading the deployment's graph", "psql", ["-q", "-d", process.env.DATABASE_URL, "-f", sql]);
+  return loaded ? { ok: false, message: loaded } : { ok: true, counts };
+}
+
+/**
+ * Install the copy's dependencies, load the deployment's graph where the
+ * commission asked for it, and prepare the database as the deployment's
+ * start prepares one (scripts/prepare-database.ts), so the session begins on
+ * a copy that is ready. What failed is told to the session, which can finish
+ * the work itself.
+ */
+async function prepareCopy(session) {
   // The prices the deployment meters at, stored where the copy's price
   // refresh keeps them, so the copy prices as the deployment does from its
   // first call (src/services/model-price-service.ts).
-  const prices = session.model_prices
-    ? (() => {
-        const path = "/work/model-prices.sql";
-        writeFileSync(
-          path,
-          `INSERT INTO platform_flags (key, value, updated_at) VALUES ('model_prices', $prices$${JSON.stringify(session.model_prices)}$prices$::jsonb, now()) ` +
-            `ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();\n`
-        );
-        return step("Storing the deployment's prices", "psql", ["-q", "-v", "ON_ERROR_STOP=1", "-d", process.env.DATABASE_URL, "-f", path]);
-      })
-    : () => null;
-  const failed =
-    step("Installing the dependencies", "npm", ["ci", "--no-audit", "--no-fund"]) ??
-    step("Preparing the database", "npx", ["tsx", "scripts/prepare-database.ts"]) ??
-    prices();
+  const prices = () => {
+    if (!session.model_prices) return null;
+    const path = "/work/model-prices.sql";
+    writeFileSync(
+      path,
+      `INSERT INTO platform_flags (key, value, updated_at) VALUES ('model_prices', $prices$${JSON.stringify(session.model_prices)}$prices$::jsonb, now()) ` +
+        `ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();\n`
+    );
+    return step("Storing the deployment's prices", "psql", ["-q", "-v", "ON_ERROR_STOP=1", "-d", process.env.DATABASE_URL, "-f", path]);
+  };
+  const installed = step("Installing the dependencies", "npm", ["ci", "--no-audit", "--no-fund"]);
+  const data =
+    !installed && session.data?.mode === "graph"
+      ? await loadGraph().catch((err) => ({ ok: false, message: err instanceof Error ? err.message : String(err) }))
+      : null;
+  if (data && !data.ok) console.error(`[runner] ${data.message}`);
+  const failed = installed ?? step("Preparing the database", "npx", ["tsx", "scripts/prepare-database.ts"]) ?? prices();
   if (failed) console.error(`[runner] ${failed}`);
-  return failed ? { ok: false, message: failed } : { ok: true };
+  return { ...(failed ? { ok: false, message: failed } : { ok: true }), data };
 }
 
 let spendCache = { at: 0, value: null };
@@ -252,7 +313,7 @@ function briefPrompt(session, base, prepared) {
     `tool call. When it is spent, the gateway relays no more model calls and the session ends; there is no ` +
     `other limit on how long you work.\n\n` +
     `This container: a Postgres of its own at postgres://session@localhost:5432/minerval (with pgvector), which ` +
-    `is not the deployment's database. ${machineSentence()} ${copySentence(session, prepared)} ${network} You hold no credential for ` +
+    `is not the deployment's database. ${machineSentence()} ${copySentence(session, prepared)} ${dataSentence(session.data, prepared.data)} ${network} You hold no credential for ` +
     `anything outside: nothing here can reach production.\n\n` +
     `What you hand back:\n` +
     `1. Code changes as commits in ${REPO}. They are pushed as branch ${session.branch} for a person to review ` +
@@ -318,7 +379,7 @@ async function main() {
   });
   Object.assign(process.env, env);
   writeFileSync(join(REPO, ".env"), dotenvText(env));
-  const prepared = prepareCopy(session);
+  const prepared = await prepareCopy(session);
 
   let report = null;
   const evalTools = createSdkMcpServer({

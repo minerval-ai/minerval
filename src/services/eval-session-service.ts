@@ -86,6 +86,8 @@ export interface EvalSessionRow {
   brief: string;
   commit_ref: string;
   model: string;
+  data: EvalSessionData;
+  run_logs: boolean;
   status: EvalSessionStatus;
   ceiling_micro_usd: number;
   spent_micro_usd: number;
@@ -110,10 +112,18 @@ export interface EvalSessionRow {
 
 /** Every column but the transcript, which is read on its own. */
 const COLUMNS = `id, action_id, run_id, job_id, requested_by, requested_by_user, requester_run_id, grant_id,
-  claim_ids, brief, commit_ref, model, status, ceiling_micro_usd::float8 AS ceiling_micro_usd,
+  claim_ids, brief, commit_ref, model, data, run_logs, status, ceiling_micro_usd::float8 AS ceiling_micro_usd,
   spent_micro_usd::float8 AS spent_micro_usd, hosting_micro_usd::float8 AS hosting_micro_usd, calls,
   launcher, task_ref, report, branch, head_sha, diff_stat, transcript_bytes, source_ids, deliver_to_node,
   heartbeat_at, created_at, started_at, finished_at, error, sensitivity_label`;
+
+/**
+ * What a session's copy of Minerval starts from (services/eval-data.ts):
+ * "graph", the deployment's own graph at the session's label with personal
+ * data left out, or "fixtures", the committed corpus clusters.
+ */
+export const EVAL_SESSION_DATA = ["graph", "fixtures"] as const;
+export type EvalSessionData = (typeof EVAL_SESSION_DATA)[number];
 
 /** The shortest brief worth launching a container for: a question, its context, what a good answer is. */
 export const MIN_BRIEF_CHARS = 80;
@@ -136,6 +146,10 @@ export async function commissionEvalSession(input: {
   commitRef?: string | null;
   /** Claims about Minerval the session bears on: its report is submitted as a source on each. */
   claimIds?: string[];
+  /** What the copy starts from; "graph" when absent. */
+  data?: EvalSessionData | null;
+  /** Whether the run log's steps are copied too (with "graph"). */
+  runLogs?: boolean | null;
   /** 'person', or the role of the agent paying. */
   requestedBy: string;
   requestedByUser?: string | null;
@@ -181,6 +195,12 @@ export async function commissionEvalSession(input: {
   if (!/^[A-Za-z0-9._/-]{1,200}$/.test(commitRef)) {
     return { ok: false, message: "commit must be a commit sha, a branch or a tag." };
   }
+  const data = input.data ?? "graph";
+  if (!EVAL_SESSION_DATA.includes(data)) {
+    return { ok: false, message: `data must be "graph" (the deployment's own, at the session's label) or "fixtures" (the corpus clusters).` };
+  }
+  const runLogs = input.runLogs === true;
+  if (runLogs && data !== "graph") return { ok: false, message: `run_logs copies the deployment's run log, so it goes with data "graph".` };
   const claimIds = [...new Set((input.claimIds ?? []).map((c) => c.trim()).filter(Boolean))];
   if (claimIds.length > 0) {
     const found = await rawQuery<{ id: string }>(`SELECT id FROM claims WHERE id = ANY($1::uuid[])`, [claimIds]).catch(
@@ -192,8 +212,8 @@ export async function commissionEvalSession(input: {
 
   const [session] = await rawQuery<{ id: string }>(
     `INSERT INTO eval_sessions (requested_by, requested_by_user, requester_run_id, grant_id, claim_ids, brief,
-                                commit_ref, model, ceiling_micro_usd, deliver_to_node, sensitivity_label)
-     VALUES ($1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9, $10, $11)
+                                commit_ref, model, ceiling_micro_usd, deliver_to_node, sensitivity_label, data, run_logs)
+     VALUES ($1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9, $10, $11, $12, $13)
      RETURNING id`,
     [
       input.requestedBy,
@@ -207,6 +227,8 @@ export async function commissionEvalSession(input: {
       budget,
       input.deliverToNode ?? null,
       currentLabel(),
+      data,
+      runLogs,
     ]
   );
   const sessionId = session!.id;
@@ -330,6 +352,8 @@ export function evalSessionView(s: EvalSessionRow): Record<string, unknown> {
     brief: s.brief,
     model: s.model,
     commit: s.commit_ref,
+    data: s.data,
+    run_logs: s.run_logs,
     claim_ids: s.claim_ids,
     requested_by: s.requested_by,
     grant_id: s.grant_id,
