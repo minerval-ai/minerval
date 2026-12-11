@@ -60,6 +60,7 @@ import {
 import { getConsistencyCheckerSystemPromptBlocks } from "../prompts/consistency-checker.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import {
   executeGraphReadTool,
   getGraphReadToolDefinitions,
@@ -216,6 +217,10 @@ async function runConsistencyCheckerImpl(input: {
     getFeedItemsToolDefinition(),
     // A dry run leaves the graph as it found it, so it mints nothing.
     ...(input.dryRun ? [] : [getNodeProposalToolDefinition()]),
+    // The instance tools: a source this run reads that states a node is
+    // recorded on that node, and its Steward curates the set (instance-tools.ts).
+    // A dry run records none.
+    ...(input.dryRun ? [] : getInstanceToolDefinitions()),
     {
       name: "list_partition_claims",
       description:
@@ -448,6 +453,8 @@ async function runConsistencyCheckerImpl(input: {
       if (!input.dryRun) {
         const node = await executeNodeProposalTool(name, toolInput, { role: "consistency_checker" });
         if (node !== null) return node;
+        const instance = await executeInstanceTool(name, toolInput, { role: "consistency_checker", model, trigger: "consistency_check" });
+        if (instance !== null) return instance;
       }
       if (isSkillTool(name)) return executeSkillTool(name, toolInput, { role: "consistency-checker" });
 

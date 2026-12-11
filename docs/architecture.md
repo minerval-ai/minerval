@@ -677,8 +677,24 @@ denies leaves them out (the citation record counts them apart as
 `posing_instances` and `mentioning_instances`, and the monitors count only
 `affirms` and `denies`), and the claim page lists mentions apart from the
 voices that take a position. The Matcher assigns `affirms`, `denies` or
-`poses` at ingestion; a mention is the Steward's reading of a source, recorded
+`poses` at ingestion; a mention is an agent's reading of a source, recorded
 with `record_claim_instance`.
+
+**Who records an instance.** Any agent that reads a source records where it
+states a node, on the node it states it about, whichever node the agent's own
+run is on: `record_claim_instance` on a claim or an artifact,
+`record_question_instance` on a question, `record_argument_instance` on an
+argument, and `record_estimate` for a quantity's figure. These are one tool
+each, with one definition and one behaviour for every agent that carries
+them (`src/llm/tools/instance-tools.ts`, which names the agents that do and
+why the others do not); the row's `created_by` names who recorded it. Which
+instances a node's page carries, and in what order, is its Steward's
+judgment (§II.7): `update_claim_instance`, `detach_claim_instance`,
+`reattach_claim_instance`, `set_instance_order`, and correcting a recorded
+instance through a record tool's `instance_id`, are refused to any run but
+the node's own Steward's (`src/llm/tools/steward-ownership.ts`). A
+Researcher launched as a Steward's instrument records on that Steward's node
+alone (§VII.3).
 
 A source's **kind** (`sources.source_type`) says what sort of document it is:
 a journal article, a news article, a court record, official statistics. There
@@ -1669,8 +1685,9 @@ tools every agent carries (`raise_issue` and its companions), the
 Elicit search tools and the Pangram tools (`pangram_check_ai`,
 `pangram_find_sources`) where configured, a notebook, and, on a claim-scoped
 task, the Provenance skill's tools except `provenance_write_map` and
-`provenance_record_root`, and `record_claim_instance` on a claim or
-`record_question_instance` on a question; on a
+`provenance_record_root`, and the instance tools for its node's kind
+(`record_claim_instance`, `record_question_instance`,
+`record_argument_instance`); on a
 mathematical claim with a checker configured it also has `lean_search` and
 `lean_elaborate`. The task message names the toolset, so the researcher
 knows what it can and cannot do, and the tool description names the tiers'
@@ -1678,17 +1695,17 @@ affordances, so the launcher can brief it accordingly.
 
 **What it may write.** Its notebook, the provenance tables through the
 skill's tools (a reading only for a source it opened, an edge only with the
-located passage), the run's claim's instances through the Steward's
-`record_claim_instance` on a claim or `record_question_instance` on a
-question (on the same runs that get the provenance recording tools, never
-on a quantity, with the node's id filled from the run, an `instance_id` or
-`answer_id` outside the question refused, and the row's `created_by` set to
-`researcher`),
+located passage), its node's instances through the instance tools every
+agent that records them shares (`src/llm/tools/instance-tools.ts`; on the
+same runs that get the provenance recording tools, a call naming another
+node refused, since an instrument answers only to the admin that launched
+it, §VII.3, and the row's `created_by` set to `researcher`),
 the stored copy of a source it fetched, and the issue reports any agent may
 raise for the maintainers. It has no tool that writes a claim,
 an assessment, an argument, or an edge between claims, nor any that
 corrects, detaches or reattaches an instance: the Steward owns the instance
-set. The executor refuses any tool name that was not offered and any
+set (correcting one through a record tool's `instance_id` is refused). The
+executor refuses any tool name that was not offered and any
 provenance or instance call that names a claim other than the run's, so a
 name read off a page or invented by the model runs nothing. A unit test
 holds the line. Its report is the instrument's narrative and is data: the
@@ -1714,9 +1731,9 @@ domain skills); on one bearing on several, its node provenance tools take a
 `claim_id` limited to those nodes; and it has `provenance_read_source`
 whatever the request bears on. It also has `propose_node` (`src/llm/tools/node-proposal-tools.ts`),
 which gets or mints through the Matcher the node a source states that the
-graph does not hold, and it may record instances (`record_claim_instance`,
-naming the claim) and provenance on each node it gets that way as on the
-request's own (#1384). It records no assessment: a node it mints is
+graph does not hold, and it may record provenance on each node it gets
+that way as on the request's own (#1384). It records instances on any node
+a source it reads states, naming the node, as any reader does (§II.7). It records no assessment: a node it mints is
 assessed by its own Steward in a pass someone commissions. A Researcher
 launched as an instrument mints nothing (§VII.3). A scoping run does not do the work and
 records nothing. Each run on a request opens with the latest earlier run's

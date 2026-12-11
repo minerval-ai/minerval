@@ -38,6 +38,7 @@ import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
@@ -120,6 +121,9 @@ async function runAuditImpl(input: {
     getSqlToolDefinition(),
     getFeedItemsToolDefinition(),
     getNodeProposalToolDefinition(),
+    // The instance tools: a source this run reads that states a node is
+    // recorded on that node, and its Steward curates the set (instance-tools.ts).
+    ...getInstanceToolDefinitions(),
     ...skillLoader.definitions,
     ...skillTools,
     ...reportTools.definitions, ...findingTools.definitions,
@@ -178,6 +182,8 @@ ${turnBudgetLine(AUDIT_MAX_TURNS, { canSpend: true })}`;
       if (feedItems !== null) return feedItems;
       const node = await executeNodeProposalTool(name, toolInput, { role: "audit" });
       if (node !== null) return node;
+      const instance = await executeInstanceTool(name, toolInput, { role: "audit", model, trigger: "audit" });
+      if (instance !== null) return instance;
       const governanceTools = getGovernanceToolDefinitions().map((t) => t.name);
       if (governanceTools.includes(name)) {
         return executeGovernanceTool(name, toolInput);

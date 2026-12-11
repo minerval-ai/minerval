@@ -87,17 +87,31 @@ import {
 } from "../../schemas/kinds.js";
 import { currentLabel, getUsageContext } from "../usage-context.js";
 import { MARGINAL_YIELD_DESCRIPTION, QUESTION_CONFIDENCE_DESCRIPTION } from "./judgment-fields.js";
-import { ownershipRefusal } from "./steward-ownership.js";
+import { instanceRecorder, instanceSetRefusal, ownershipRefusal } from "./steward-ownership.js";
 
 /** Who is calling, and on which node. */
 export interface KindToolContext {
-  role: "claim_steward" | "question_steward" | "artifact_steward" | "curator" | "researcher" | "grantmaker";
+  role:
+    | "claim_steward"
+    | "question_steward"
+    | "artifact_steward"
+    | "curator"
+    | "researcher"
+    | "grantmaker"
+    // The agents that carry the shared instance tools (instance-tools.ts).
+    | "consistency_checker"
+    | "contribution_reviewer"
+    | "dispute_arbitrator"
+    | "audit"
+    | "redactor";
   /** The node this run stewards; absent for the Curator. */
   claimId?: string | null;
   model?: string | null;
   trigger?: string | null;
   context?: string | null;
 }
+
+const STEWARD_ROLES = new Set<KindToolContext["role"]>(["claim_steward", "question_steward", "artifact_steward"]);
 
 // ---------------------------------------------------------------------------
 // Schemas the tools share
@@ -462,9 +476,16 @@ export function getQuestionToolDefinitions(): Tool[] {
     {
       name: "record_question_instance",
       description:
-        "Record where a source asks the question or answers it (§II.7, §II.5), as the source puts it. " +
-        "For an answering source, answer_id names the answer node its answer matches. Pass " +
-        "instance_id to reclassify an instance already recorded; otherwise url and the passage.",
+        "Record where a source asks a question or answers it (§II.7, §II.5), with the passage as " +
+        "the source puts it. question_id may name any question the graph holds. For an answering " +
+        "source, answer_id names the node in the question's answer set that its answer matches " +
+        "(get_claim lists them); a node outside the set is refused, and without answer_id the " +
+        "answer matches none. The source is found or created by URL and is not queued for " +
+        "extraction. The instance is recorded at this run's label, as recorded by you. Pass " +
+        "instance_id instead of url and the passage to reclassify an instance already recorded " +
+        "on the question: refused unless this run is the question's Steward, who owns which " +
+        "instances its page carries and may correct or detach any of them. Returns the " +
+        "instance_id.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -481,32 +502,6 @@ export function getQuestionToolDefinitions(): Tool[] {
   ];
 }
 
-/**
- * record_question_instance as a researcher a Steward launched on a question
- * sees it: question_id dropped, since the run records on its own question
- * alone and the harness fills it in, and the description addressed to an
- * instrument rather than to the question's Steward.
- */
-export function getResearcherQuestionInstanceToolDefinition(): Tool {
-  const tool = getQuestionToolDefinitions().find((t) => t.name === "record_question_instance")!;
-  const schema = tool.input_schema as { type: "object"; properties: Record<string, unknown>; required: string[] };
-  const { question_id: _questionId, ...properties } = schema.properties;
-  return {
-    name: tool.name,
-    description:
-      "Record where a source you read asks the question this investigation serves, or answers it, " +
-      "as the source puts it. For an answering source, answer_id names the node in the question's " +
-      "answer set that its answer matches (read them with get_claim); omit it when none does. Pass " +
-      "instance_id to reclassify an instance of this question; otherwise url and the passage. The " +
-      "instance is recorded as yours, and the Steward owns the question's instance set: it may " +
-      "correct or detach what you record. List what you recorded in your report.",
-    input_schema: {
-      type: "object" as const,
-      properties,
-      required: schema.required.filter((r) => r !== "question_id"),
-    },
-  };
-}
 /** The most requests one list_requests call returns; offset pages past it. */
 const LIST_REQUESTS_MAX = 50;
 
@@ -961,7 +956,7 @@ export async function executeKindTool(
   try {
     // A Steward writes only to its own node (Part VII; #757). Other roles
     // (Curator, Grantmaker, researcher) are bounded by their own toolsets.
-    if (ctx.role === "claim_steward" || ctx.role === "question_steward" || ctx.role === "artifact_steward") {
+    if (STEWARD_ROLES.has(ctx.role)) {
       const notOwn = await ownershipRefusal(name, input);
       if (notOwn) return notOwn;
     }
@@ -1247,6 +1242,10 @@ async function executeKindToolImpl(
         if (inst.claim_id !== questionId) {
           return refuse(`Instance ${instanceId} is not an instance of question ${questionId}.`);
         }
+        // Reclassifying a recorded instance is curating the question's
+        // instance set, its Steward's alone; recording one is anyone's.
+        const notSteward = instanceSetRefusal(questionId, `Instance ${instanceId}`);
+        if (notSteward) return notSteward;
       }
       if (answerId) {
         if (role === "asks") return refuse("A source that asks the question matches no answer: omit answer_id.");
@@ -1278,7 +1277,8 @@ async function executeKindToolImpl(
           verbatimText: verbatim,
           stance: role,
           fields: input,
-          createdBy,
+          // Who recorded it: the Steward's role, or the agent that read the source.
+          createdBy: STEWARD_ROLES.has(ctx.role) ? createdBy : instanceRecorder(),
         });
       }
       await setQuestionInstance({ instanceId, role, answerClaimId: answerId });
