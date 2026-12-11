@@ -42,6 +42,10 @@ Agents, like anyone, need to know their affordances and the constraints they wor
 
 - A tool you add is offered to every one of Minerval's agents unless there is a compelling reason one should not have it, written beside the exclusion. Roles say what each agent is for, not what it may know or do: a tool whose heartland is one role's concerns still belongs to the others, who judge for themselves when it serves.
 
+- A tool behaves the same whichever agent calls it. Avoid variations of a tool by role: a refusal, a narrower reach or a different result for one agent.
+
+- A tool's description says what the tool does: its inputs, its effects, what it returns, and facts about its behaviour needed to use it correctly. It does not advise when, how or by whom it ought to be used; that judgment is the agent's, in the context of its prompt.
+
 - Every limit an agent works under is stated to it up front, with its running state as it goes (the way the turn counter and the spend line do), and with the reason for it. Never enforce a limit an agent has not been told.
 - Prefer money to counts. Where a resource is metered, the run's budget bounds it (docs/allocation.md, "Agents work to a budget they can see"); do not add a per-run or per-day count on top.
 - A new hard limit needs a reason money cannot serve (injected text near escrow, a loop that has stopped spending, a caller waiting on the result, human attention nothing prices), written in the comment beside it. Add one thoughtfully, not by reflex.
