@@ -174,6 +174,21 @@ describe("Steward runner by kind", () => {
   });
 });
 
+describe("an artifact's Steward keeps its sources (§II.6, §II.7)", () => {
+  it("is offered the instance tools and told how to cite a source", async () => {
+    const opts = await run("artifact");
+    const names = opts.tools.map((t) => t.name);
+    for (const t of ["record_claim_instance", "update_claim_instance", "detach_claim_instance", "reattach_claim_instance", "set_instance_order"]) {
+      expect(names).toContain(t);
+    }
+    for (const t of ["update_claim_assessment", "add_argument", "add_decomposition_edge"]) {
+      expect(names).not.toContain(t);
+    }
+    expect(opts.system[0]).toContain("## Sources");
+    expect(opts.system[0]).toContain("[[source:<uuid>|");
+  });
+});
+
 describe("the pass note says what the node has (#883)", () => {
   it("calls a pass first only when the node has no structure and no assessment", () => {
     const blank = stewardPassNote("claim", "structure_and_assess", { judged: false, structured: false });

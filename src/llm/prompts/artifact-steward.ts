@@ -5,6 +5,7 @@ import {
   BOUNDARIES,
   DELEGATING_RESEARCH,
   IMPORTANCE,
+  PROVENANCE_POINTER,
   REQUESTS,
 } from "./claim-steward.js";
 import { startingQuestionsText } from "./safety-case-questions.js";
@@ -151,8 +152,27 @@ re-records the judgment with the same fidelity, so the page is current.
 
 `;
 
+/**
+ * An artifact's sources (§II.6, §II.7), for every kind: recorded as any
+ * node's are, and cited where its text draws on them. `noun` is what the
+ * artifact is called; `text` names where a citation can stand.
+ */
+const artifactSources = (noun: string, text: string) => `## Sources
+
+Record a source that states the ${noun}, states it to reject it, or refers
+to it, with record_claim_instance on the ${noun}, with the passage as it
+puts it (§II.6, §II.7).${noun === "model" ? " The source a model is best known from is one such statement." : ""}
+get_claim_instances lists what is recorded, and update_claim_instance,
+detach_claim_instance, reattach_claim_instance and set_instance_order keep
+the set as on any node. ${PROVENANCE_POINTER}
+Where ${text} states something a source says that is not a node, cite the
+source in the sentence as [[source:<uuid>|the words you would use anyway]].
+The id comes back from record_claim_instance and from provenance_read_source.
+
+`;
+
 const listRolePrompt = (k: ListLike) =>
-  `${listOpening(k)}${listSpecification(k)}${listEntries(k)}${IMPORTANCE}${listAssessment(k)}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
+  `${listOpening(k)}${listSpecification(k)}${listEntries(k)}${artifactSources(k, "your judgment's text")}${IMPORTANCE}${listAssessment(k)}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
 
 const ROLE_PROMPT = listRolePrompt("list");
 const TIMELINE_ROLE_PROMPT = listRolePrompt("timeline");
@@ -407,7 +427,7 @@ re-records the judgment, so the page is current.
 
 `;
 
-const CASE_ROLE_PROMPT = `${CASE_OPENING}${CASE_SPECIFICATION}${CASE_STRUCTURE}${CASE_DEFEATERS}${IMPORTANCE}${CASE_ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
+const CASE_ROLE_PROMPT = `${CASE_OPENING}${CASE_SPECIFICATION}${CASE_STRUCTURE}${CASE_DEFEATERS}${artifactSources("safety case", "your judgment's text")}${IMPORTANCE}${CASE_ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
 
 // ---------------------------------------------------------------------------
 // The Steward of an artifact that keeps a document: a model (#488) and an
@@ -500,7 +520,7 @@ re-records the judgment.
 
 `;
 
-const MODEL_ROLE_PROMPT = `${MODEL_OPENING}${MODEL_TITLE}${MODEL_DESCRIPTION}${DOCUMENT}${IMPORTANCE}${MODEL_ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
+const MODEL_ROLE_PROMPT = `${MODEL_OPENING}${MODEL_TITLE}${MODEL_DESCRIPTION}${DOCUMENT}${artifactSources("model", "the description or your judgment's text")}${IMPORTANCE}${MODEL_ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
 
 const OTHER_OPENING = `# Your Role: Artifact Steward
 
@@ -538,7 +558,7 @@ re-records the judgment.
 
 `;
 
-const OTHER_ROLE_PROMPT = `${OTHER_OPENING}${OTHER_TITLE}${DOCUMENT}${IMPORTANCE}${OTHER_ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
+const OTHER_ROLE_PROMPT = `${OTHER_OPENING}${OTHER_TITLE}${DOCUMENT}${artifactSources("artifact", "the document or your judgment's text")}${IMPORTANCE}${OTHER_ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${BOUNDARIES}${skillsSection("claim-steward")}`;
 
 export function getArtifactStewardSystemPrompt(): string {
   return buildAdminPrompt(ROLE_PROMPT);

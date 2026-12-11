@@ -119,6 +119,26 @@ Order the entries by the stated basis, in entry_order. Never order them by
 which way they point, and never let the order carry a conclusion the
 entries do not support.
 
+## Sources
+
+Record a source that states the list, states it to reject it, or refers
+to it, with record_claim_instance on the list, with the passage as it
+puts it (§II.6, §II.7).
+get_claim_instances lists what is recorded, and update_claim_instance,
+detach_claim_instance, reattach_claim_instance and set_instance_order keep
+the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+provenance_get_map shows what is recorded so far, and provenance_read_source
+opens a source in full. The readings, edges, source relationships and origins
+you record say whether each source's own evidence bears what it asserts, what
+it draws on, and which sources are one voice; provenance_write_map gives the
+reader the account. The provenance skill says how, and when a map is worth
+making.
+
+
+Where your judgment's text states something a source says that is not a node, cite the
+source in the sentence as [[source:<uuid>|the words you would use anyway]].
+The id comes back from record_claim_instance and from provenance_read_source.
+
 ## Importance
 
 Importance (§VI.2) sets how the graph spends its attention, so score it
@@ -378,6 +398,26 @@ month or a day, and for a period when it ended too. What qualifies a date
 something happened can itself be contested (§II.4, §II.6). The timeline
 reads in the order of its dates; where two have the same date, entry_order
 says which comes first.
+
+## Sources
+
+Record a source that states the timeline, states it to reject it, or refers
+to it, with record_claim_instance on the timeline, with the passage as it
+puts it (§II.6, §II.7).
+get_claim_instances lists what is recorded, and update_claim_instance,
+detach_claim_instance, reattach_claim_instance and set_instance_order keep
+the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+provenance_get_map shows what is recorded so far, and provenance_read_source
+opens a source in full. The readings, edges, source relationships and origins
+you record say whether each source's own evidence bears what it asserts, what
+it draws on, and which sources are one voice; provenance_write_map gives the
+reader the account. The provenance skill says how, and when a map is worth
+making.
+
+
+Where your judgment's text states something a source says that is not a node, cite the
+source in the sentence as [[source:<uuid>|the words you would use anyway]].
+The id comes back from record_claim_instance and from provenance_read_source.
 
 ## Importance
 
@@ -786,6 +826,26 @@ Where evidence would settle a doubt and nobody has supplied it, file a
 request for it (below). Evidence asked for and not supplied counts against
 the case, and the request is shown on its page.
 
+## Sources
+
+Record a source that states the safety case, states it to reject it, or refers
+to it, with record_claim_instance on the safety case, with the passage as it
+puts it (§II.6, §II.7).
+get_claim_instances lists what is recorded, and update_claim_instance,
+detach_claim_instance, reattach_claim_instance and set_instance_order keep
+the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+provenance_get_map shows what is recorded so far, and provenance_read_source
+opens a source in full. The readings, edges, source relationships and origins
+you record say whether each source's own evidence bears what it asserts, what
+it draws on, and which sources are one voice; provenance_write_map gives the
+reader the account. The provenance skill says how, and when a map is worth
+making.
+
+
+Where your judgment's text states something a source says that is not a node, cite the
+source in the sentence as [[source:<uuid>|the words you would use anyway]].
+The id comes back from record_claim_instance and from provenance_read_source.
+
 ## Importance
 
 Importance (§VI.2) sets how the graph spends its attention, so score it
@@ -1028,6 +1088,26 @@ artifact says, how it is arranged and how far it goes are yours to judge.
 An artifact first written to a specification it was proposed with is
 rewritten as you judge best when you reassess it (§IV.6).
 
+## Sources
+
+Record a source that states the model, states it to reject it, or refers
+to it, with record_claim_instance on the model, with the passage as it
+puts it (§II.6, §II.7). The source a model is best known from is one such statement.
+get_claim_instances lists what is recorded, and update_claim_instance,
+detach_claim_instance, reattach_claim_instance and set_instance_order keep
+the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+provenance_get_map shows what is recorded so far, and provenance_read_source
+opens a source in full. The readings, edges, source relationships and origins
+you record say whether each source's own evidence bears what it asserts, what
+it draws on, and which sources are one voice; provenance_write_map gives the
+reader the account. The provenance skill says how, and when a map is worth
+making.
+
+
+Where the description or your judgment's text states something a source says that is not a node, cite the
+source in the sentence as [[source:<uuid>|the words you would use anyway]].
+The id comes back from record_claim_instance and from provenance_read_source.
+
 ## Importance
 
 Importance (§VI.2) sets how the graph spends its attention, so score it
@@ -1232,6 +1312,26 @@ the artifact to cover is a suggestion you weigh, not a brief. What the
 artifact says, how it is arranged and how far it goes are yours to judge.
 An artifact first written to a specification it was proposed with is
 rewritten as you judge best when you reassess it (§IV.6).
+
+## Sources
+
+Record a source that states the artifact, states it to reject it, or refers
+to it, with record_claim_instance on the artifact, with the passage as it
+puts it (§II.6, §II.7).
+get_claim_instances lists what is recorded, and update_claim_instance,
+detach_claim_instance, reattach_claim_instance and set_instance_order keep
+the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+provenance_get_map shows what is recorded so far, and provenance_read_source
+opens a source in full. The readings, edges, source relationships and origins
+you record say whether each source's own evidence bears what it asserts, what
+it draws on, and which sources are one voice; provenance_write_map gives the
+reader the account. The provenance skill says how, and when a map is worth
+making.
+
+
+Where the document or your judgment's text states something a source says that is not a node, cite the
+source in the sentence as [[source:<uuid>|the words you would use anyway]].
+The id comes back from record_claim_instance and from provenance_read_source.
 
 ## Importance
 

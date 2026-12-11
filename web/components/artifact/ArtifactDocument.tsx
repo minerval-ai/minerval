@@ -17,7 +17,9 @@ import styles from "./artifact.module.css";
 // the phrase linked to the node, and [[claim:<uuid>]], or the [claim:<uuid>]
 // documents were first written with, the node's own words linked. On a line
 // of its own, as a saved page sets one out: {{node}}, {{nodes}} and
-// {{decomposition}} show each node with its judgment.
+// {{decomposition}} show each node with its judgment. A source is cited the
+// way an assessment cites one: [[source:<uuid>|phrase]] is the phrase linked
+// to the source's page.
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const BLOCK_RE = new RegExp(
@@ -26,6 +28,9 @@ const BLOCK_RE = new RegExp(
 );
 // A node named in a sentence: [[claim:<uuid>|phrase]], [[claim:<uuid>]], or [claim:<uuid>].
 const NAMED_RE = new RegExp(`\\[\\[claim:(${UUID})(?:\\|([^\\]]*))?\\]\\]|\\[claim:(${UUID})\\]`, "gi");
+
+// A source cited in a sentence: [[source:<uuid>|phrase]], or [[source:<uuid>]].
+const SOURCE_RE = new RegExp(`\\[\\[source:(${UUID})(?:\\|([^\\]]*))?\\]\\]`, "gi");
 
 /** Markdown-safe words for a link's text. */
 const linkWords = (s: string) => s.replace(/([\[\]\\])/g, "\\$1");
@@ -47,6 +52,18 @@ function nameNodes(text: string, nodes: Map<string, PresentedNode>): string {
     const words = phrase?.trim() || node?.text;
     if (!words) return "";
     return node ? `[${linkWords(words)}](/claims/${id} "node")` : linkWords(words);
+  });
+}
+
+/**
+ * Each source cited in a sentence as a plain link to its page. Without a
+ * phrase it is a mark after the words it supports, as a citation is.
+ */
+function citeSources(text: string): string {
+  return text.replace(SOURCE_RE, (_m, id: string, phrase: string | undefined) => {
+    const href = `/sources/${id.toLowerCase()}`;
+    const words = phrase?.trim();
+    return words ? `[${linkWords(words)}](${href})` : `[↗](${href} "source-mark")`;
   });
 }
 
@@ -186,7 +203,7 @@ export function ArtifactDocumentBody({
   return (
     <div className={styles.document}>
       {parts.map((part, i) => {
-        if (part.type === "prose") return <Prose key={i} content={nameNodes(part.text, nodes)} named={named} />;
+        if (part.type === "prose") return <Prose key={i} content={citeSources(nameNodes(part.text, nodes))} named={named} />;
         if (part.type === "figure") return <Figure key={i} svg={part.svg} caption={part.caption} />;
         if (part.type === "nodes") {
           return (

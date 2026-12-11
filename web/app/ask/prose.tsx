@@ -97,6 +97,15 @@ export function Prose({
           </Link>
         );
       }
+      // A source cited with no words of its own: a mark after the words it
+      // supports, as a citation follows its sentence.
+      if (title === "source-mark" && href) {
+        return (
+          <Link href={href} className="open-claim node-mark" title="open this source" aria-label="open this source">
+            ↗&#xFE0E;
+          </Link>
+        );
+      }
       const cited = title === "cite" && href ? byId.get(href.replace("/claims/", "")) : undefined;
       if (cited) {
         const meta = cited.kind === "claim" ? (cited.status ? statusMeta(cited.status) : UNASSESSED_META) : null;

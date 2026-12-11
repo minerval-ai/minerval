@@ -212,9 +212,17 @@ export function applyDocumentEdits(body: string, edits: DocumentEdit[]): string 
   return out;
 }
 
+const CITED_SOURCE = /\[\[source:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\|[^\]]*)?\]\]/gi;
+
+/** The sources a document cites in its sentences, as [[source:<uuid>|words]]. */
+export function citedSourceIds(body: string): string[] {
+  return [...new Set([...body.matchAll(CITED_SOURCE)].map((m) => m[1]!.toLowerCase()))];
+}
+
 /**
  * The Steward writes its artifact's document: the whole body, or edits to
- * the body as it stands. Nothing is written if an edit cannot be applied.
+ * the body as it stands. Nothing is written if an edit cannot be applied,
+ * or if it cites a source the graph does not hold.
  */
 export async function writeArtifactDocument(input: {
   claimId: string;
@@ -235,6 +243,17 @@ export async function writeArtifactDocument(input: {
       );
       if (!current) throw new KindError("This artifact has no document yet: write its whole body first.");
       body = applyDocumentEdits(current.body, input.edits!);
+    }
+    const cited = citedSourceIds(body);
+    if (cited.length > 0) {
+      const held = await tx.query<{ id: string }>(`SELECT id FROM sources WHERE id = ANY($1::uuid[])`, [cited]);
+      const missing = cited.filter((id) => !held.some((r) => r.id === id));
+      if (missing.length > 0) {
+        throw new KindError(
+          `The graph holds no source ${missing.join(", ")}. Cite a source by the id record_claim_instance or ` +
+            "provenance_read_source gave you."
+        );
+      }
     }
     const { revision } = await writeDocumentIn(tx, {
       claimId: input.claimId,
