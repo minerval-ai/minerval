@@ -118,20 +118,34 @@ export function dataSentence(data, loaded) {
     return `The copy's database holds no graph: it starts empty, and the committed corpus clusters under corpus/ are there to load, as the commission asked.`;
   }
   if (!loaded) return `The commission asked for the deployment's graph in it, but it was not copied, since installing the copy's dependencies failed first.`;
-  if (!loaded.ok) return `Copying the deployment's graph into it failed, and the copy holds what was loaded before the failure: ${loaded.message}`;
-  const total = Object.values(loaded.counts).reduce((a, b) => a + b, 0);
-  const top = Object.entries(loaded.counts)
-    .filter(([, n]) => n > 0)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8)
-    .map(([t, n]) => `${t} ${n}`)
-    .join(", ");
+  const total = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
+  const top = (counts) =>
+    Object.entries(counts)
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([t, n]) => `${t} ${n}`)
+      .join(", ");
+  if (!loaded.ok) {
+    return (
+      `Copying the deployment's graph into it failed, and the copy holds none of it (the load is one transaction): ${loaded.message}` +
+      (loaded.counts
+        ? ` What the deployment sent, read at label "${data.label}", is in /work/data, one file of JSON lines a table, ` +
+          `${total(loaded.counts)} rows (${top(loaded.counts)}, and the rest; counts.json has every table's); load.sql there is what loads it.`
+        : ``)
+    );
+  }
   return (
     `The copy's database starts from the deployment's own graph, read at label "${data.label}": ` +
-    `${total} rows (${top}, and the rest). It was built at the deployment's schema and then upgraded by this ` +
+    `${total(loaded.counts)} rows (${top(loaded.counts)}, and the rest; /work/data/counts.json has every table's). It was built at the deployment's schema and then upgraded by this ` +
     `checkout's migrations, as the deployment would be. Left out: credentials and keys, people's names, email ` +
     `addresses, sign-ins and their own conversations with the Assistant and support, payments, event deliveries` +
     (data.run_logs ? `` : `, and the run log's steps`) +
-    ` (src/services/eval-data.ts lists every table). Accounts are there as stubs, with their balances and roles.`
+    ` (src/services/eval-data.ts lists every table). Accounts are there as stubs, with their balances and roles; ` +
+    `each that signs in has the identity eval:<its id> in place of its own, and the copy's API acts as it with the ` +
+    `header x-acting-user: eval:<its id> beside the key in API_KEYS` +
+    (data.commissioner
+      ? `. The person who commissioned you is eval:${data.commissioner}: act as them unless your eval is about another account.`
+      : `.`)
   );
 }

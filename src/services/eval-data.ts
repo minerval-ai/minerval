@@ -262,11 +262,14 @@ export const COPIED: readonly string[] = [
  * takes its place, over the row as `t`. A person's account keeps its id,
  * kind, balance, standing and roles, and loses its name, address, picture
  * and the identity it signs in with; an organization's or an agent's name
- * is not a person's and stays.
+ * is not a person's and stays. An account that signs in is given an identity
+ * of the copy's own in place of its real one, `eval:<its id>`, which says
+ * nothing of the person and lets the session act as any account through the
+ * copy's API (x-acting-user), as the deployment's people act as themselves.
  */
 export const SCRUBBED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   contributors: {
-    external_id: "NULL",
+    external_id: "CASE WHEN t.external_id IS NULL THEN NULL ELSE 'eval:' || t.id::text END",
     email: "NULL",
     avatar_url: "NULL",
     display_name: "CASE WHEN t.kind = 'person' THEN 'Person ' || left(t.id::text, 8) ELSE t.display_name END",

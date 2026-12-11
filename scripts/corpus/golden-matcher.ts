@@ -38,7 +38,7 @@ import { claims, evalRuns } from "../../src/db/schema.js";
 import { inArray } from "drizzle-orm";
 import { loadConfig } from "../../src/config.js";
 import { formatMicroUsd } from "../../src/llm/pricing.js";
-import { runWithUsageContext } from "../../src/llm/usage-context.js";
+import { runWithUsageContext, withAgent } from "../../src/llm/usage-context.js";
 import { generateEmbedding } from "../../src/services/embedding-service.js";
 import { matchClaim } from "../../src/llm/agents/matcher.js";
 import {
@@ -51,7 +51,17 @@ import {
 
 const FIXTURE_PATH = join(CORPUS_ROOT, "golden", "matcher-pairs.json");
 
+/**
+ * The pair's existing claims, as graph nodes with their embeddings. The
+ * embeddings are model calls, so they are made in a run of their own
+ * (docs/run-log.md, "No model call outside a run"), as the Matcher's are in
+ * its run.
+ */
 async function seedClaims(texts: string[]): Promise<string[]> {
+  return withAgent("golden_seed", () => seedClaimsInRun(texts));
+}
+
+async function seedClaimsInRun(texts: string[]): Promise<string[]> {
   const config = loadConfig();
   const rows = await Promise.all(
     texts.map(async (text) => ({

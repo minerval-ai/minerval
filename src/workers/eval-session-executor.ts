@@ -75,15 +75,36 @@ export interface EvalResult {
   transcript_gz_b64?: string | null;
 }
 
-/** The commit `ref` names in the session's repository, or `ref` itself when it cannot be asked. */
-async function resolveCommit(ref: string): Promise<string> {
-  if (/^[0-9a-f]{40}$/.test(ref) || !githubAuthConfigured()) return ref;
+/**
+ * A read of the repository a session's code comes from
+ * (EVAL_SESSION_SOURCE_REPO): with the deployment's GitHub credential where
+ * it has one, and without where that credential does not reach it (a
+ * credential limited to the private repository, reading the public one).
+ */
+async function fromSourceRepo(path: string, accept = "application/vnd.github+json"): Promise<Response> {
   const config = loadConfig();
+  const url = `${config.githubApiBaseUrl}/repos/${config.evalSessionSourceRepo}/${path}`;
+  const bearer = githubAuthConfigured() ? await getGithubBearer().catch(() => "") : "";
+  if (bearer) {
+    const res = await fetch(url, { headers: { authorization: `Bearer ${bearer}`, accept } });
+    if (![401, 403, 404].includes(res.status)) return res;
+  }
+  return fetch(url, { headers: { accept } });
+}
+
+/**
+ * The commit a session checks out. Unless its commission named another
+ * ("HEAD" where it named none), the commit the deployment runs
+ * (build.commit), so the copy runs the code and schema the deployment does;
+ * else the commit `ref` names in the source repository, or `ref` itself when
+ * that cannot be asked.
+ */
+export async function resolveCommit(ref: string, ask: (path: string) => Promise<Response> = fromSourceRepo): Promise<string> {
+  const config = loadConfig();
+  if (ref === "HEAD" && config.gitSha && /^[0-9a-f]{40}$/.test(config.gitSha)) return config.gitSha;
+  if (/^[0-9a-f]{40}$/.test(ref)) return ref;
   try {
-    const bearer = await getGithubBearer();
-    const res = await fetch(`${config.githubApiBaseUrl}/repos/${config.evalSessionRepo}/commits/${encodeURIComponent(ref)}`, {
-      headers: { authorization: `Bearer ${bearer}`, accept: "application/vnd.github+json" },
-    });
+    const res = await ask(`commits/${encodeURIComponent(ref)}`);
     if (!res.ok) return ref;
     const body = (await res.json()) as { sha?: string };
     return body.sha ?? ref;
@@ -133,38 +154,85 @@ export async function graphCopyRefused(label: string, isPrivate: () => Promise<b
   );
 }
 
+/** The source and private repositories on GitHub, as git reaches them. */
+function githubRemotes(bearer: string) {
+  const config = loadConfig();
+  return {
+    source: `https://github.com/${config.evalSessionSourceRepo}.git`,
+    sourceWithCredential: `https://x-access-token:${bearer}@github.com/${config.evalSessionSourceRepo}.git`,
+    target: `https://x-access-token:${bearer}@github.com/${config.evalSessionRepo}.git`,
+  };
+}
+
 /**
- * Push the session's commits as its branch: the checkout's commit fetched,
- * the patches applied on it, the branch pushed with the worker's GitHub
- * credential. The container never held one; this is the only place the
- * branch is written, so it is always under the configured prefix.
+ * Push the session's commits as its branch, to the private repository
+ * (EVAL_SESSION_REPO). The checkout's commit is read from the source
+ * repository, and its tree goes into the private one as the branch's base:
+ * a child of the private repository's main, so that only this tree is
+ * pushed and none of the source's history, with the private repository's
+ * own .github/workflows kept as they are, since GitHub lets no token without
+ * the workflows permission change them (and none of the source's workflows
+ * belongs there: Deploy runs on a push). The session's patches are applied
+ * on it, and the branch is pushed with the worker's GitHub credential. The
+ * container never held one; this is the only place the branch is written,
+ * so it is always under the configured prefix.
  */
 export async function pushSessionBranch(input: {
   sessionId: string;
   baseSha: string;
   patches: Buffer;
+  /** Where the repositories are, given the credential; GitHub's, unless a test names others. */
+  remotes?: (bearer: string) => { source: string; sourceWithCredential: string; target: string };
 }): Promise<{ branch: string; headSha: string }> {
   const config = loadConfig();
   const bearer = await getGithubBearer();
   if (!bearer) throw new Error("No GitHub credential is configured (GITHUB_APP_* or GITHUB_TOKEN), so the branch could not be pushed.");
   const branch = `${config.evalSessionBranchPrefix}${input.sessionId}`;
   const dir = await mkdtemp(join(tmpdir(), "eval-push-"));
-  const remote = `https://x-access-token:${bearer}@github.com/${config.evalSessionRepo}.git`;
+  const remotes = (input.remotes ?? githubRemotes)(bearer);
+  const remote = remotes.target;
+  const { source, sourceWithCredential } = remotes;
   const git = (...args: string[]) =>
     run("git", ["-c", "user.name=Minerval eval session", "-c", "user.email=eval-session@minerval.invalid", ...args], {
       cwd: dir,
       maxBuffer: 64 * 1024 * 1024,
     });
+  const rev = async (ref: string) => (await git("rev-parse", ref)).stdout.trim();
   try {
     await git("init", "-q");
-    await git("fetch", "-q", "--depth=1", remote, input.baseSha);
-    await git("checkout", "-q", "-b", branch, "FETCH_HEAD");
+    // The checkout's commit, from the source repository: public, or else
+    // reached with the credential.
+    await git("fetch", "-q", "--depth=1", source, input.baseSha).catch(() =>
+      git("fetch", "-q", "--depth=1", sourceWithCredential, input.baseSha)
+    );
+    const checkout = await rev("FETCH_HEAD");
+    // The private repository's main, if it has one yet.
+    const main = await git("fetch", "-q", "--depth=1", remote, "main")
+      .then(() => rev("FETCH_HEAD"))
+      .catch(() => null);
+    await git("read-tree", "--reset", checkout);
+    await git("rm", "-r", "-q", "--cached", "--ignore-unmatch", ".github/workflows");
+    if (main && (await git("ls-tree", "-d", main, ".github/workflows")).stdout.trim()) {
+      await git("read-tree", "--prefix=.github/workflows/", `${main}:.github/workflows`);
+    }
+    const tree = (await git("write-tree")).stdout.trim();
+    const base = (
+      await git(
+        "commit-tree",
+        tree,
+        ...(main ? ["-p", main] : []),
+        "-m",
+        `Minerval at ${input.baseSha}, as eval session ${input.sessionId} checked it out\n\n` +
+          `The tree of ${config.evalSessionSourceRepo} at ${input.baseSha}, with this repository's own .github/workflows.`
+      )
+    ).stdout.trim();
+    await git("checkout", "-q", "-f", "-b", branch, base);
     const mbox = join(dir, ".session.patch");
     await writeFile(mbox, input.patches);
     await git("am", "-q", "--keep-cr", mbox);
-    const { stdout } = await git("rev-parse", "HEAD");
+    const headSha = await rev("HEAD");
     await git("push", "-q", remote, `HEAD:refs/heads/${branch}`);
-    return { branch, headSha: stdout.trim() };
+    return { branch, headSha };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => null);
   }
@@ -300,7 +368,14 @@ export const evalSessionKind: SessionKind<EvalSessionRow> = {
           claims,
           graph: { mcp_path: "/mcp" },
           requested_by: session.requested_by,
-          data: { mode: session.data, run_logs: session.run_logs, label: session.sensitivity_label },
+          data: {
+            mode: session.data,
+            run_logs: session.run_logs,
+            label: session.sensitivity_label,
+            // The commissioning person's account, which the session acts as
+            // through the copy's API unless its eval is about another's.
+            commissioner: session.requested_by === "person" ? session.requested_by_user : null,
+          },
           egress: egressMode === "allowlist" ? { mode: egressMode, hosts: await sessionHosts() } : { mode: egressMode },
           ...relayedProviders(),
           // The prices the deployment meters at, so the copy's own spend lines
@@ -332,12 +407,7 @@ export const evalSessionKind: SessionKind<EvalSessionRow> = {
             ? AsyncResource.bind((write: (chunk: string) => Promise<void>) => exportGraphData(write, { runLogs: session.run_logs }))
             : null,
         migrations: deploymentMigrations,
-        checkout: async () => {
-          const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
-          return fetch(`${config.githubApiBaseUrl}/repos/${config.evalSessionRepo}/tarball/${encodeURIComponent(commit)}`, {
-            headers: { ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), accept: "application/vnd.github+json" },
-          });
-        },
+        checkout: () => fromSourceRepo(`tarball/${encodeURIComponent(commit)}`),
         graph: {
           definitions: graphTools.definitions,
           call: AsyncResource.bind(async (name: string, input: Record<string, unknown>) => {

@@ -436,7 +436,8 @@ Eval sessions: Claude Code sessions, commissioned like research, that design and
 |---|---|---|
 | `enabled` | Whether the worker launches sessions. `false`, the starting value: nothing launches a container until someone chooses it. | `EVAL_SESSIONS_ENABLED` |
 | `model` | The Claude model a session runs on unless its commission names another. | `EVAL_SESSION_MODEL` |
-| `repo` | The repository a session checks out and its branch is pushed to, as `owner/name`. | `EVAL_SESSION_REPO` |
+| `repo` | The private repository a session's branch is pushed to, as `owner/name`. None by default, and sessions cannot be switched on until one is named. | `EVAL_SESSION_REPO` |
+| `source_repo` | The repository a session's code is read from, as `owner/name`: the one the deployment was built from. `"minerval-ai/minerval"`, the starting value. | `EVAL_SESSION_SOURCE_REPO` |
 | `launcher` | How sessions are started: `"docker"`, the starting value, a container on the worker's machine, or `"ecs"`, a Fargate task each. | `EVAL_SESSION_LAUNCHER` |
 | `image` | The session image, built from `eval-session/`. | `EVAL_SESSION_IMAGE` |
 | `gateway_url` | The address a session's container reaches the worker's model gateway at. | `EVAL_GATEWAY_URL` |

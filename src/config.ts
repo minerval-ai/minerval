@@ -1186,12 +1186,16 @@ const configSchema = z.object({
   evalSessionLauncher: z.enum(["ecs", "docker"]).default("docker"),
   // The session image (eval-session/Dockerfile).
   evalSessionImage: z.string().default("minerval-eval-session:latest"),
-  // The repository a session checks out and its branch is pushed to, as
-  // owner/name. None by default: a session's commits can quote the
-  // deployment's own material, so each deployment names a private copy of
-  // Minerval's repository of its own, and sessions cannot be switched on
-  // until it does (settingsThatDisagree).
+  // The repository a session's branch is pushed to, as owner/name. None by
+  // default: a session's commits can quote the deployment's own material, so
+  // each deployment names a private repository of its own, and sessions
+  // cannot be switched on until it does (settingsThatDisagree).
   evalSessionRepo: z.string().default(""),
+  // The repository a session's code is read from, as owner/name: the one the
+  // deployment was built from, so that the commit it runs (build.commit),
+  // which a session checks out unless its commission names another, is
+  // there to read.
+  evalSessionSourceRepo: z.string().default("minerval-ai/minerval"),
   // The prefix of the branch a session's changes are pushed to; the session's id follows it.
   evalSessionBranchPrefix: z.string().default("eval/"),
   // The gateway: where the worker listens, and the address a session's
@@ -1957,10 +1961,9 @@ export function settingsThatDisagree(
   }
   if (config.evalSessionsEnabled && !config.evalSessionRepo.trim()) {
     return (
-      "EVAL_SESSIONS_ENABLED is on but EVAL_SESSION_REPO names no repository. A session checks out " +
-      "the code from it and its branch is pushed there, and its commits can quote the deployment's own " +
-      "material: name a private copy of Minerval's repository the deployment's GitHub credential can push " +
-      "to, as owner/name, or turn eval sessions off."
+      "EVAL_SESSIONS_ENABLED is on but EVAL_SESSION_REPO names no repository. A session's branch is " +
+      "pushed there, and its commits can quote the deployment's own material: name a private repository " +
+      "the deployment's GitHub credential can push to, as owner/name, or turn eval sessions off."
     );
   }
   if (config.usageReportUrl && config.usageReportDir) {
@@ -2221,6 +2224,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     evalSessionLauncher: env.EVAL_SESSION_LAUNCHER || undefined,
     evalSessionImage: env.EVAL_SESSION_IMAGE || undefined,
     evalSessionRepo: env.EVAL_SESSION_REPO || undefined,
+    evalSessionSourceRepo: env.EVAL_SESSION_SOURCE_REPO || undefined,
     evalSessionBranchPrefix: env.EVAL_SESSION_BRANCH_PREFIX || undefined,
     evalGatewayPort: env.EVAL_GATEWAY_PORT || undefined,
     evalGatewayUrl: env.EVAL_GATEWAY_URL || undefined,

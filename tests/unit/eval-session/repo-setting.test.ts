@@ -32,7 +32,7 @@ describe("the eval sessions' repository", () => {
 
   it("must be named before sessions are switched on, and the refusal says why", async () => {
     process.env.EVAL_SESSIONS_ENABLED = "true";
-    await expect(load()).rejects.toThrow(/EVAL_SESSION_REPO names no repository.*private copy/);
+    await expect(load()).rejects.toThrow(/EVAL_SESSION_REPO names no repository.*private repository/);
   });
 
   it("lets sessions on once it is named", async () => {

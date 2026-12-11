@@ -69,7 +69,7 @@ describe("the tables an eval session's copy is given", () => {
   it("copies a person's account as a stub, and the rest of a row as it is", () => {
     const accounts = rowExpression("contributors");
     expect(accounts).toMatch(/'email', NULL/);
-    expect(accounts).toMatch(/'external_id', NULL/);
+    expect(accounts).toMatch(/'external_id', CASE WHEN t.external_id IS NULL THEN NULL ELSE 'eval:' \|\| t.id::text END/);
     expect(accounts).toMatch(/'display_name', CASE WHEN t.kind = 'person'/);
     expect(rowExpression("claims")).toBe("to_jsonb(t)");
     for (const [table, columns] of Object.entries(SCRUBBED)) {
