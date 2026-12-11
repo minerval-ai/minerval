@@ -278,8 +278,16 @@ export const SCRUBBED: Readonly<Record<string, Readonly<Record<string, string>>>
   experiment_sessions: { token_hash: "NULL" },
 };
 
-/** How many rows are read at a time. */
-const BATCH = 2000;
+/**
+ * About how much is read at a time, in characters of JSON: the export holds
+ * one batch in memory, and a row can be large (a source's whole text is in
+ * it). A fixed count of rows did not bound it: 2000 sources at once took the
+ * eval worker past its heap on the private deployment. Each table starts at
+ * FIRST_BATCH rows, and each next batch is sized from the rows read so far.
+ */
+const BATCH_CHARS = 8_000_000;
+const FIRST_BATCH = 50;
+const MAX_BATCH = 2000;
 
 /** The expression a table's rows are read as: the row as JSON, with its scrubbed columns replaced. */
 export function rowExpression(table: string): string {
@@ -306,12 +314,20 @@ export async function exportGraphData(
     await tx.query(`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`);
     for (const table of tables) {
       let n = 0;
-      await tx.query(`DECLARE eval_rows NO SCROLL CURSOR FOR SELECT ${rowExpression(table)} AS r FROM "${table}" t`);
+      // Each row as JSON text, which Postgres writes on one line: passed on as
+      // it comes, never parsed into objects and serialised again.
+      await tx.query(`DECLARE eval_rows NO SCROLL CURSOR FOR SELECT (${rowExpression(table)})::text AS r FROM "${table}" t`);
+      const head = `{"t":${JSON.stringify(table)},"r":`;
+      let batch = FIRST_BATCH;
+      let chars = 0;
       for (;;) {
-        const rows = await tx.query<{ r: unknown }>(`FETCH ${BATCH} FROM eval_rows`);
+        const rows = await tx.query<{ r: string }>(`FETCH ${batch} FROM eval_rows`);
         if (rows.length === 0) break;
-        await write(rows.map((row) => JSON.stringify({ t: table, r: row.r })).join("\n") + "\n");
+        const text = rows.map((row) => `${head}${row.r}}`).join("\n") + "\n";
+        await write(text);
         n += rows.length;
+        chars += text.length;
+        batch = Math.max(1, Math.min(MAX_BATCH, Math.floor(BATCH_CHARS / (chars / n))));
       }
       await tx.query(`CLOSE eval_rows`);
       counts[table] = n;

@@ -39,7 +39,7 @@ describe("the deployment's graph, carried into a session's copy", () => {
     const vector = `[${Array.from({ length: 1536 }, (_, i) => (i % 7) / 7).join(",")}]`;
     const [claim] = await rawQuery<{ id: string; embedding: string }>(
       `INSERT INTO claims (text, embedding) VALUES ($1, $2::vector) RETURNING id, embedding::text AS embedding`,
-      [`A claim to carry ${marker}`, vector]
+      [`A claim to carry ${marker}\nacross "two" lines`, vector]
     );
 
     // What the gateway serves: the rows as JSON lines.
@@ -86,7 +86,7 @@ describe("the deployment's graph, carried into a session's copy", () => {
       await copy.connect();
       try {
         const claims = await copy.query(`SELECT text, embedding::text AS embedding FROM claims WHERE id = $1`, [claim!.id]);
-        expect(claims.rows[0]).toEqual({ text: `A claim to carry ${marker}`, embedding: claim!.embedding });
+        expect(claims.rows[0]).toEqual({ text: `A claim to carry ${marker}\nacross "two" lines`, embedding: claim!.embedding });
         const accounts = await copy.query(`SELECT display_name, external_id, email, kind FROM contributors WHERE id = $1`, [person!.id]);
         expect(accounts.rows[0]).toEqual({
           display_name: `Person ${person!.id.slice(0, 8)}`,
