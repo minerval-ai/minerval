@@ -132,6 +132,7 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   fund_request_work: "fund",
   // Spends the person's owls on a session that runs for hours: held.
   commission_eval_session: "fund",
+  commission_experiment_session: "fund",
   fund_release_work: "fund",
   fund_grant: "fund",
   approve_grant_plan: "fund",
@@ -152,6 +153,7 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   cancel_order: "cancel",
   cancel_budget_job: "cancel",
   cancel_eval_session: "cancel",
+  cancel_experiment_session: "cancel",
   cancel_grant: "cancel",
   withdraw_from_mandate: "cancel",
   // A setting decides which model reads the deployment's material and what a
@@ -325,6 +327,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   fund_deep_decomposition: "Fund a deep decomposition",
   fund_request_work: "Fund the work on a request",
   commission_eval_session: "Commission an eval session of Minerval",
+  commission_experiment_session: "Commission an experiment on models",
   fund_release_work: "Pay for the redaction of a page that is to be released, or the check of it",
   fund_grant: "Fund the mandate the Grantmaker drafted",
   approve_grant_plan: "Approve a grant's plan",
@@ -338,6 +341,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   cancel_order: "Cancel an order",
   cancel_budget_job: "Cancel a funded job",
   cancel_eval_session: "Stop an eval session",
+  cancel_experiment_session: "Stop an experiment session",
   cancel_grant: "Cancel a grant",
   withdraw_from_mandate: "Withdraw your funding from a mandate",
   set_setting: "Change one of this deployment's settings",

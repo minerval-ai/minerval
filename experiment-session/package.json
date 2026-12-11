@@ -1,0 +1,10 @@
+{
+  "name": "minerval-experiment-session-runner",
+  "private": true,
+  "type": "module",
+  "description": "The runner inside an experiment session's container (docs/experiment-sessions.md).",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.333",
+    "zod": "4.6.7"
+  }
+}

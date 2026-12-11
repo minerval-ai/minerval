@@ -1829,6 +1829,14 @@ describe("every route that writes, driven against a private target", () => {
       );
       return () => post(both, `/eval-sessions/${session!.id}/cancel`, { reason: "Not now." });
     },
+    "POST /experiment-sessions/:id/cancel": async () => {
+      const [session] = await rawQuery<{ id: string }>(
+        `INSERT INTO experiment_sessions (requested_by, requested_by_user, brief, model, ceiling_micro_usd, status, sensitivity_label)
+         VALUES ('person', $1, 'An experiment session at a, still running.', 'claude-opus-5-5', 1000000, 'running', $2) RETURNING id`,
+        [both.id, A]
+      );
+      return () => post(both, `/experiment-sessions/${session!.id}/cancel`, { reason: "Not now." });
+    },
     "POST /admin/attempts/:id/cancel": async () => {
       const { attemptId } = await prizeClaimAtA();
       return () => post(both, `/admin/attempts/${attemptId}/cancel`);
@@ -1918,6 +1926,9 @@ describe("every route that writes, driven against a private target", () => {
     // Refused where eval sessions are off, as here, after its label was decided.
     "POST /eval-sessions": async () => () =>
       post(both, "/eval-sessions", { brief: "Measure how the Matcher does on the lableak cluster, and why it misses.", budget_owls: 1, label: A }),
+    // Likewise where experiment sessions are off.
+    "POST /experiment-sessions": async () => () =>
+      post(both, "/experiment-sessions", { brief: "Measure whether a model's refusals change when the request is paraphrased.", budget_owls: 1, label: A }),
     "POST /sources": async () => () =>
       post(both, "/sources", { url: `https://example.org/request-labels/sweep/${randomUUID()}`, content: "Text.", label: A }),
     "POST /contributions": async () => () =>
@@ -2009,6 +2020,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /file-sets/:file_set_id/close",
     "PATCH /file-sets/:file_set_id",
     "POST /eval-sessions/:id/cancel",
+    "POST /experiment-sessions/:id/cancel",
   ];
 
   it("has a request here for every rule that takes its label from a row or from the person", () => {

@@ -154,6 +154,8 @@ const MODULE_STATE: Record<string, string> = {
   "src/services/text-analysis-service.ts:pending": "The analyses in flight, kept so that tests can wait for them. Promises of nothing.",
   "src/workers/allocation-scheduler.ts:lastSweepAt": "A time: when the full sweep last ran.",
   "src/workers/engine-executor.ts:fallbackCuratorRuns": "A count of fallback runs, for a cap.",
+  "src/workers/experiment-session-executor.ts:books":
+    "Each live session's pre-registrations and the models it called, keyed by the session and read only by the worker that serves it, to keep on its own row as it closes. Never returned to a reader.",
   "src/workers/local-runner.ts:lastWindowCloserAt": "A time: when the prize windows were last looked at.",
   "src/workers/monitor-scheduler.ts:sweptPeriods": "Which periods the monitor has swept, by number.",
   "src/workers/prize-check-pipeline.ts:inFlightChecks": "The outside checker's id for each prize claim this process submitted, used by the lane that submitted it. Never returned to a reader.",

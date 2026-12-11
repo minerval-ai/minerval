@@ -4,16 +4,20 @@ An agent reads text other people wrote, and some of what it reads is not
 public. An instruction planted in that text can ask the agent to send what
 it has read to a host the planter runs: in an address it fetches, or, where
 the agent runs code, in any request at all. A deployment can hold its
-agents to a list of hosts it trusts. There are two lists, one for the
-agents' fetches and one for eval sessions' containers. Each is on by
-default where it matters, and each can be turned off.
+agents to a list of hosts it trusts. There are three lists, one for the
+agents' fetches, one for eval sessions' containers and one for experiment
+sessions' containers. Each is on by default where it matters, and each can
+be turned off.
 
 The code: `src/services/egress-hosts.ts` (matching, when the fetch list is
 in force, the refusal), `src/egress-lists.ts` (the lists a deployment
 starts with), `src/services/url-guard.ts` (where fetches are held),
 `src/llm/host-list-note.ts` (what a run is told), and, for eval sessions,
-`src/services/eval-gateway.ts`, `src/services/eval-launcher.ts` and
-`eval-session/runner.mjs`.
+`src/services/session-gateway.ts`, `src/services/session-launcher.ts` and
+`eval-session/runner.mjs`. Experiment sessions' containers are held the same
+way, by their own settings (`experiment_sessions.egress`,
+`experiment_sessions.allowed_hosts`) and `experiment-session/runner.mjs`
+(docs/experiment-sessions.md, "Its network").
 
 ## What an entry admits
 

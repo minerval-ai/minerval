@@ -41,6 +41,7 @@ export const SETTING_GROUPS: ReadonlyArray<{ group: string; name: string; about:
   { group: "mathematics", name: "Mathematics", about: "The Lean checker, the solver, bounties and prizes." },
   { group: "email", name: "Email", about: "Email to correspondents' readers, and where it is sent from." },
   { group: "eval_sessions", name: "Eval sessions", about: "Claude Code sessions that evaluate Minerval, and the worker that runs them." },
+  { group: "experiment_sessions", name: "Experiment sessions", about: "Claude Code sessions that run pre-registered experiments on models, and the worker that runs them." },
   { group: "mirror", name: "Mirror", about: "Publishing and following the mirror feed." },
   { group: "queues", name: "Queues", about: "Where the queues are." },
   { group: "build", name: "Build", about: "What the image was built from." },

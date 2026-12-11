@@ -9,6 +9,13 @@ can be measured. Its work is shown in code: the evals it built and ran are
 kept as a branch, and many of them belong in the codebase. It was built for
 #1183.
 
+Experiment sessions (docs/experiment-sessions.md), which run experiments on
+models and need nothing of Minerval's code, are an instrument of their own on
+the same container session harness (`src/workers/session-harness.ts`): the
+ledger, the run, the container and the watch described below are the
+harness's, and what is eval sessions' own (the checkout, the copy of Minerval,
+the branch) is in `src/workers/eval-session-executor.ts`.
+
 It is an instrument in the constitution's sense (Part VII,
 "Instruments"), like the Researcher: funded, briefed, working to a budget
 it can see, owning nothing, deciding nothing about what the graph says, and
@@ -20,10 +27,10 @@ Researcher's. Anyone who runs a deployment can switch it on.
 | part | where |
 |---|---|
 | The record: commissioning, states, how a report reads | `src/services/eval-session-service.ts`, table `eval_sessions` |
-| The worker: takes `eval_session` rows from the ledger, launches, watches, settles | `src/workers/eval-session-executor.ts` (`npm run worker:eval`) |
-| The gateway the session's model calls go through | `src/services/eval-gateway.ts`, in the worker's process |
+| The worker: takes `eval_session` rows from the ledger, launches, watches, settles | `src/workers/eval-session-executor.ts` (`npm run worker:eval`), on `src/workers/session-harness.ts` |
+| The gateway the session's model calls go through | `src/services/session-gateway.ts`, in the worker's process |
 | The relay through the LLM seam | `relayMessages` in `src/llm/client.ts`, `relay` in `src/llm/providers/anthropic.ts` |
-| Starting and stopping containers | `src/services/eval-launcher.ts` (`ecs` or `docker`) |
+| Starting and stopping containers | `src/services/session-launcher.ts` (`ecs` or `docker`) |
 | The session's image and the runner inside it | `eval-session/` |
 | The routes | `src/routes/eval-sessions.ts` |
 | The AWS stack | `infra/lib/eval-session-stack.ts` (`cdk deploy -c evalSessions=true`) |

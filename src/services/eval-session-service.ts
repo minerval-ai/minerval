@@ -21,6 +21,40 @@ import { currentLabel } from "../llm/usage-context.js";
 import { providerForModel } from "../llm/providers/routing.js";
 import { placeCommission, type CommissionPayer } from "./commission-service.js";
 import { microUsdToOwls } from "./owl.js";
+import { sessionLauncher, type ContainerSettings, type SessionLauncher } from "./session-launcher.js";
+
+/** Where and how an eval session's container is started (session-launcher.ts), from the eval_sessions.* settings. */
+export function evalContainerSettings(): ContainerSettings {
+  const c = loadConfig();
+  return {
+    kind: "eval",
+    noun: "Eval sessions",
+    envPrefix: "EVAL",
+    names: {
+      egress: "EVAL_SESSION_EGRESS",
+      gatewayUrl: "EVAL_GATEWAY_URL",
+      ecsCluster: "EVAL_SESSION_ECS_CLUSTER",
+      ecsTaskDefinition: "EVAL_SESSION_ECS_TASK_DEFINITION",
+      ecsPublicIp: "EVAL_SESSION_ECS_PUBLIC_IP",
+      dockerNetwork: "EVAL_SESSION_DOCKER_NETWORK",
+    },
+    doc: "docs/eval-sessions.md",
+    launcher: c.evalSessionLauncher,
+    ecs: {
+      cluster: c.evalSessionEcsCluster,
+      taskDefinition: c.evalSessionEcsTaskDefinition,
+      subnets: c.evalSessionEcsSubnets,
+      securityGroups: c.evalSessionEcsSecurityGroups,
+      publicIp: c.evalSessionEcsPublicIp,
+    },
+    docker: { network: c.evalSessionDockerNetwork, memory: c.evalSessionDockerMemory, cpus: c.evalSessionDockerCpus },
+  };
+}
+
+/** The launcher eval sessions are started with. */
+export function evalLauncher(): SessionLauncher {
+  return sessionLauncher(evalContainerSettings);
+}
 
 export const EVAL_GROUP = (sessionId: string) => `eval:${sessionId}`;
 

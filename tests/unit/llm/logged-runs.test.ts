@@ -31,7 +31,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  */
 
 /** Files that call the LLM client and do not open the run themselves. */
-const CALLS_THE_CLIENT_WITHOUT_OPENING_A_RUN: Record<string, string> = {};
+const CALLS_THE_CLIENT_WITHOUT_OPENING_A_RUN: Record<string, string> = {
+  "src/workers/eval-session-executor.ts":
+    "Its relays are called by the gateway inside the session's run, which the container session harness opens (session-harness.ts, withAgent(kind.agent)).",
+  "src/workers/experiment-session-executor.ts":
+    "Its relays are called by the gateway inside the session's run, which the container session harness opens (session-harness.ts, withAgent(kind.agent)).",
+};
 
 /** Files outside src/llm/providers that import a provider adapter module. */
 const MAY_IMPORT_A_PROVIDER: Record<string, string> = {

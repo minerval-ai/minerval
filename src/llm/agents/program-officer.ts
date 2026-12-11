@@ -21,8 +21,9 @@ import { toolUseLoop } from "../client.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { currentLabel, getUsageContext, runBudget, runWithUsageContext, withAgent, withPassBudget, withSkills } from "../usage-context.js";
-import { evalSessionSentence } from "../tools/spend-tools.js";
+import { commissionKinds, evalSessionSentence, experimentSessionSentence, instrumentKindsDescription } from "../tools/spend-tools.js";
 import { commissionEvalSession } from "../../services/eval-session-service.js";
+import { commissionExperimentSession } from "../../services/experiment-session-service.js";
 import { getProgramOfficerSystemPromptBlocks } from "../prompts/program-officer.js";
 import { getGraphReadToolDefinitions, executeGraphReadTool } from "../tools/graph-read-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
@@ -109,13 +110,15 @@ const DECIDE_PETITIONS: Tool = {
 };
 
 /**
- * The Grantmaker's and officers' commission, built per run: the eval_session
- * kind is offered only where the deployment runs sessions, and research and
- * work on a request only while the Researcher, which carries them out, is
- * switched on (#1338; commissioning either is refused while it is off).
+ * The Grantmaker's and officers' commission, built per run: the
+ * eval_session and experiment_session kinds are offered only where the
+ * deployment runs them, and research and work on a request only while the
+ * Researcher, which carries them out, is switched on (#1338; commissioning
+ * either is refused while it is off).
  */
 export function commissionForMandate(): Tool {
   const evalSessions = loadConfig().evalSessionsEnabled;
+  const experimentSessions = loadConfig().experimentSessionsEnabled;
   const researcher = loadConfig().researcherEnabled;
   return {
   name: "commission",
@@ -151,6 +154,10 @@ export function commissionForMandate(): Tool {
     (evalSessions
       ? " An entry of kind eval_session is paid from the mandate's money like the rest, its brief the session's " +
         "whole task, with target the node it bears on if there is one. " + evalSessionSentence().trim()
+      : "") +
+    (experimentSessions
+      ? " An entry of kind experiment_session is paid from the mandate's money like the rest, its brief the " +
+        "session's whole task, with target the node it bears on if there is one. " + experimentSessionSentence().trim()
       : ""),
   input_schema: {
     type: "object" as const,
@@ -163,10 +170,9 @@ export function commissionForMandate(): Tool {
             item: { type: "string", description: "Optional: the inbox item this answers (i1, i2, …, or its id); it is marked handled." },
             kind: {
               type: "string",
-              enum: ["pass", ...(researcher ? ["research"] : []), ...(evalSessions ? ["eval_session"] : [])],
+              enum: commissionKinds().filter((k) => k !== "research" || researcher),
               description:
-                `pass (the default, with target or action_id)${researcher ? " or research" : ""}.` +
-                (evalSessions ? " eval_session: an instrument that evaluates Minerval." : ""),
+                `pass (the default, with target or action_id)${researcher ? " or research" : ""}.` + instrumentKindsDescription(),
             },
             research_tier: { type: "string", enum: ["cheap", "standard", "strong"], description: "For research: the Researcher's tier." },
             contribution_budget_owls: {
@@ -950,6 +956,33 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           });
         } else {
           results.push({ target: "eval session", ok: false, message: r.message });
+        }
+        continue;
+      }
+      if (e.kind === "experiment_session") {
+        // Like an eval session: the report goes to the mandate's inbox.
+        const r = await commissionExperimentSession({
+          payer: { kind: "grant", grantId: ctx.grant.id },
+          brief: String(e.brief ?? ""),
+          budgetMicroUsd: budget,
+          requestedBy: ctx.decidedBy === "officer" ? "program_officer" : "grantmaker",
+          requesterRunId: getUsageContext().runId ?? null,
+          grantId: ctx.grant.id,
+          deliverToNode: null,
+          claimIds: target ? [target] : [],
+        });
+        if (r.ok) {
+          await markHandled(ctx, e.item ? ctx.labels.get(String(e.item))?.item : undefined);
+          await logDecision(ctx, { itemKind: "commission", decision: "commissioned an experiment session", target: r.sessionId, owls: budget, reason: String(e.reason ?? ""), actionId: r.actionId });
+          results.push({
+            target: `experiment session ${r.sessionId}`,
+            ok: true,
+            message:
+              `Commissioned experiment session ${r.sessionId} at ${owls(budget)} owls. It runs on its own for hours; its ` +
+              `report and pre-registration come to the mandate's inbox` + (target ? `, filed as a source on ${target}` : "") + `.`,
+          });
+        } else {
+          results.push({ target: "experiment session", ok: false, message: r.message });
         }
         continue;
       }

@@ -21,6 +21,7 @@ import { commissionResearch } from "../../services/research-commission-service.j
 import type { ResearchModelTier } from "../../services/research-run-service.js";
 import { figureTiersSentence, researcherToolsSentence, sandboxTiersSentence } from "./research-tools.js";
 import { commissionEvalSession } from "../../services/eval-session-service.js";
+import { commissionExperimentSession } from "../../services/experiment-session-service.js";
 
 type Tool = Anthropic.Tool;
 
@@ -39,6 +40,7 @@ export function getSpendToolDefinitions(): Tool[] {
         sandboxTiersSentence() +
         figureTiersSentence() +
         evalSessionSentence() +
+        experimentSessionSentence() +
         "You set the run's budget: read the costing skill's cost_sheet for " +
         "what such runs cost and use the high end of the range, not the middle, since what the run " +
         "doesn't spend comes back. The budget leaves yours at once. The run's agent is told its " +
@@ -59,10 +61,10 @@ export function getSpendToolDefinitions(): Tool[] {
         properties: {
           kind: {
             type: "string",
-            enum: loadConfig().evalSessionsEnabled ? ["pass", "research", "eval_session"] : ["pass", "research"],
+            enum: commissionKinds(),
             description:
               "pass: a Steward pass on a node. research: a Researcher run, its report returned to you." +
-              (loadConfig().evalSessionsEnabled ? " eval_session: an instrument that evaluates Minerval." : ""),
+              instrumentKindsDescription(),
           },
           target: { type: "string", description: "For a pass: the node's id." },
           budget_owls: {
@@ -229,9 +231,45 @@ export function evalSessionSentence(): string {
   );
 }
 
+/** The commission description's sentence on experiment sessions: said only where the deployment runs them. */
+export function experimentSessionSentence(): string {
+  if (!loadConfig().experimentSessionsEnabled) return "";
+  return (
+    "kind experiment_session: an instrument for experiments on models. It is a Claude Code session in a " +
+    "container of its own with Python, Inspect and its published evals, and the deployment's models to call as " +
+    "models under test: it designs and runs an experiment, or replicates a published one, and pre-registers it " +
+    "before the gateway relays any call to a model under test. Name in the brief the models to test and what " +
+    "the result would bear on. It runs for hours and never waits with you: its report, with its " +
+    "pre-registration, comes to this node's inbox, or the mandate's, and is filed as a source on the node it " +
+    "serves; its code, logs and data are kept beside it. Its budget pays its own calls, the calls to the models " +
+    "under test and its container's hours, so give it tens of owls at least. "
+  );
+}
+
+/** The commission kinds offered here: the instruments only where the deployment runs them. */
+export function commissionKinds(): string[] {
+  const config = loadConfig();
+  return [
+    "pass",
+    "research",
+    ...(config.evalSessionsEnabled ? ["eval_session"] : []),
+    ...(config.experimentSessionsEnabled ? ["experiment_session"] : []),
+  ];
+}
+
+/** What the commission kinds' description adds for the instruments offered. */
+export function instrumentKindsDescription(): string {
+  const config = loadConfig();
+  return (
+    (config.evalSessionsEnabled ? " eval_session: an instrument that evaluates Minerval." : "") +
+    (config.experimentSessionsEnabled ? " experiment_session: an instrument that runs a pre-registered experiment on models." : "")
+  );
+}
+
 export async function executeSpendTool(name: string, input: Record<string, unknown>): Promise<string | null> {
   if (name === COMMISSION && input.kind === "research") return commissionResearchTool(input);
   if (name === COMMISSION && input.kind === "eval_session") return commissionEvalSessionTool(input);
+  if (name === COMMISSION && input.kind === "experiment_session") return commissionExperimentSessionTool(input);
   if (name === COMMISSION) {
     const budget = owlsToMicroUsd(Number(input.budget_owls ?? 0));
     if (!(budget > 0)) return JSON.stringify({ success: false, message: "budget_owls must be above zero." });
@@ -592,5 +630,96 @@ async function commissionEvalSessionTool(input: Record<string, unknown>): Promis
       `. It runs on its own for hours; its report comes to ${nodeId ? "this node's inbox" : "the mandate's inbox"}, ` +
       `filed as a source on ${nodeId ? "this node" : "no node"}, and its code changes go to a branch a person reviews. ` +
       `Carry on without it.`,
+  });
+}
+
+/** commission kind experiment_session: a session paid from this run's budget, its report sent to the node or mandate. */
+function commissionExperimentSessionTool(input: Record<string, unknown>): Promise<string> {
+  const ctx = getUsageContext();
+  const nodeId = ctx.session?.nodeId ?? ctx.claimId ?? null;
+  return commissionExperimentFromRun(input, { nodeIds: nodeId ? [nodeId] : [] });
+}
+
+/** The Researcher's tool for commissioning an experiment session (src/llm/agents/researcher.ts). */
+export const COMMISSION_EXPERIMENT_SESSION_TOOL = "commission_experiment_session";
+
+export function commissionExperimentSessionToolDefinition(): Tool {
+  return {
+    name: COMMISSION_EXPERIMENT_SESSION_TOOL,
+    description:
+      "Commission an experiment session from this run's budget: " + experimentSessionSentence().trim() + " " +
+      "It is filed as a source on the nodes this run bears on, and its report goes to the first one's inbox, " +
+      "for their Stewards to weigh; it does not come back into this run, which ends long before it does. Say " +
+      "in your report that you commissioned it and what it is to find out.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        brief: {
+          type: "string",
+          description:
+            "The session's whole task, readable without your transcript: the question, the models to test, " +
+            "the claims it bears on and how, and what a good answer looks like. The question, never the answer wanted.",
+        },
+        budget_owls: { type: "number", description: "Its whole budget in owls, from this run's: its own calls, the experiment's calls and its container's hours." },
+      },
+      required: ["brief", "budget_owls"],
+    },
+  };
+}
+
+/**
+ * An experiment session paid from the run in hand: filed as a source on
+ * `nodeIds`, its report to the first one's inbox, or to the mandate's
+ * where the run has no node.
+ */
+export async function commissionExperimentFromRun(input: Record<string, unknown>, where: { nodeIds: string[] }): Promise<string> {
+  const budget = owlsToMicroUsd(Number(input.budget_owls ?? 0));
+  if (!(budget > 0)) return JSON.stringify({ success: false, message: "budget_owls must be above zero." });
+  if (!loadConfig().experimentSessionsEnabled) {
+    return JSON.stringify({ success: false, message: "This deployment does not run experiment sessions." });
+  }
+  const payer = runPayer();
+  if (!payer) {
+    return JSON.stringify({ success: false, message: "This run isn't paid in a way that can pay for other work." });
+  }
+  const left = runBudgetLeft();
+  if (left !== null && budget > left) {
+    return JSON.stringify({
+      success: false,
+      message:
+        `A budget of ${owls(budget)} owls is more than this run has left (${owls(left)}). Nothing was ` +
+        `commissioned. Commission with less, or petition for more and commission once it is granted.`,
+    });
+  }
+  const ctx = getUsageContext();
+  const nodeId = where.nodeIds[0] ?? null;
+  const grantId = ctx.passBudget?.funding?.grantId ?? null;
+  if (!nodeId && !grantId) {
+    return JSON.stringify({
+      success: false,
+      message: "An experiment session commissioned from here has no node or mandate to report back to, so nothing was commissioned.",
+    });
+  }
+  const res = await commissionExperimentSession({
+    payer,
+    brief: String(input.brief ?? ""),
+    budgetMicroUsd: budget,
+    requestedBy: ctx.agent ?? "agent",
+    requesterRunId: ctx.runId ?? null,
+    grantId,
+    deliverToNode: nodeId,
+    claimIds: where.nodeIds,
+  });
+  if (!res.ok) return JSON.stringify({ success: false, message: res.message });
+  debitRunBudget(budget);
+  const after = runBudgetLeft();
+  return JSON.stringify({
+    success: true,
+    experiment_session_id: res.sessionId,
+    message:
+      `Commissioned experiment session ${res.sessionId} with a budget of ${owls(budget)} owls from your budget` +
+      (after !== null ? ` (you have ${owls(after)} left)` : "") +
+      `. It runs on its own for hours; its report and pre-registration come to ${nodeId ? "this node's inbox" : "the mandate's inbox"}` +
+      `${nodeId ? ", filed as a source on this node" : ""}. Carry on without it.`,
   });
 }

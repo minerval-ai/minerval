@@ -644,7 +644,7 @@ still fix it. A machine setting always applies at a restart.
 | `processing.queue_stall_minutes` | `QUEUE_STALL_MINUTES` | administrators | restart | `30` | How long any queued work may go without progress before it is given up. |
 | `processing.queue_depth_sample_interval_hours` | `QUEUE_DEPTH_SAMPLE_INTERVAL_HOURS` | administrators | restart | `6` | How many hours apart the queues' depth is recorded. 0 never records it. |
 | `processing.enqueue_events` | `ENQUEUE_EVENTS` | administrators | live | none | Whether each enqueue is recorded: on or off. |
-| `processing.trace_always_agents` | `TRACE_ALWAYS_AGENTS` | administrators | live | `math_solver,eval_session` | Agents whose runs are logged whatever the log's level. |
+| `processing.trace_always_agents` | `TRACE_ALWAYS_AGENTS` | administrators | live | `math_solver,eval_session,experiment_session` | Agents whose runs are logged whatever the log's level. |
 | `processing.label_posture` | `LABEL_POSTURE` | administrators | live | empty | Settings a label changes for its own runs, as JSON from a label's name to them. |
 | `processing.usage_report_interval_seconds` | `USAGE_REPORT_INTERVAL_SECONDS` | administrators | restart | `3600` | How often closed days are looked for to report. |
 
@@ -745,6 +745,28 @@ still fix it. A machine setting always applies at a restart.
 | `eval_sessions.docker_cpus` | `EVAL_SESSION_DOCKER_CPUS` | the machine | restart | `2` | The CPUs a session's container may use, as docker run --cpus takes it. Empty leaves it unlimited. |
 | `eval_sessions.egress` | `EVAL_SESSION_EGRESS` | administrators | live | `allowlist` | Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open). |
 | `eval_sessions.allowed_hosts` | `EVAL_SESSION_ALLOWED_HOSTS` | administrators | live | `registry.npmjs.org,pypi.org,files.pythonhosted.org` | The hosts the gateway tunnels a session's container to, each with every host under it. |
+
+#### `experiment_sessions`
+
+| Setting | Environment variable | Changed by | Applies | Default | What it decides |
+|---|---|---|---|---|---|
+| `experiment_sessions.enabled` | `EXPERIMENT_SESSIONS_ENABLED` | administrators | restart | `false` | Whether the experiment session worker launches commissioned experiment sessions. |
+| `experiment_sessions.model` | `EXPERIMENT_SESSION_MODEL` | administrators | live | `claude-opus-5-5` | The Claude model a session runs on unless its commission names another. |
+| `experiment_sessions.hour_cost_micro_usd` | `EXPERIMENT_SESSION_HOUR_COST_MICRO_USD` | administrators | live | `250000` | What an hour of a session's container is charged at, in millionths of a US dollar. |
+| `experiment_sessions.launcher` | `EXPERIMENT_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started: ecs (a Fargate task each) or docker (a container on this machine). |
+| `experiment_sessions.image` | `EXPERIMENT_SESSION_IMAGE` | the machine | restart | `minerval-experiment-session:latest` | The session image the launcher starts. |
+| `experiment_sessions.gateway_port` | `EXPERIMENT_GATEWAY_PORT` | the machine | restart | `8791` | The port the experiment session worker's gateway listens on. |
+| `experiment_sessions.gateway_url` | `EXPERIMENT_GATEWAY_URL` | the machine | restart | `http://host.docker.internal:8791` | The address a session's container reaches the gateway at. |
+| `experiment_sessions.ecs_cluster` | `EXPERIMENT_SESSION_ECS_CLUSTER` | the machine | restart | empty | The ECS cluster sessions run in. |
+| `experiment_sessions.ecs_task_definition` | `EXPERIMENT_SESSION_ECS_TASK_DEFINITION` | the machine | restart | empty | The task definition a session's task is started from. |
+| `experiment_sessions.ecs_subnets` | `EXPERIMENT_SESSION_ECS_SUBNETS` | the machine | restart | empty | The subnets a session's task is placed in. |
+| `experiment_sessions.ecs_security_groups` | `EXPERIMENT_SESSION_ECS_SECURITY_GROUPS` | the machine | restart | empty | The security groups a session's task is placed in. |
+| `experiment_sessions.ecs_public_ip` | `EXPERIMENT_SESSION_ECS_PUBLIC_IP` | the machine | restart | `false` | Whether a session's task gets a public address, where its subnets have no NAT. |
+| `experiment_sessions.docker_network` | `EXPERIMENT_SESSION_DOCKER_NETWORK` | the machine | restart | empty | The Docker network a session's container joins. |
+| `experiment_sessions.docker_memory` | `EXPERIMENT_SESSION_DOCKER_MEMORY` | the machine | restart | `8g` | The memory a session's container may use, as docker run --memory takes it. Empty leaves it unlimited. |
+| `experiment_sessions.docker_cpus` | `EXPERIMENT_SESSION_DOCKER_CPUS` | the machine | restart | `2` | The CPUs a session's container may use, as docker run --cpus takes it. Empty leaves it unlimited. |
+| `experiment_sessions.egress` | `EXPERIMENT_SESSION_EGRESS` | administrators | live | `allowlist` | Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open). |
+| `experiment_sessions.allowed_hosts` | `EXPERIMENT_SESSION_ALLOWED_HOSTS` | administrators | live | `registry.npmjs.org,pypi.org,files.pythonhosted.org,huggin...` | The hosts the gateway tunnels a session's container to, each with every host under it. |
 
 #### `mirror`
 

@@ -12,10 +12,10 @@
  *     port, and the database publishes none.
  *   - The deployment is a members-only one and nothing in it names a kind
  *     of organization.
- *   - The eval session worker is in files of its own, added where a
- *     deployment names one: its sessions reach the worker's gateway and
- *     nothing else, and the worker is given the Docker socket only where
- *     sessions run on the same machine.
+ *   - The eval and experiment session workers are in files of their own,
+ *     added where a deployment names one: their sessions reach the worker's
+ *     gateway and nothing else, and the worker is given the Docker socket
+ *     only where sessions run on the same machine.
  */
 import { settingByEnv } from "../../../src/settings-registry.js";
 import { describe, it, expect } from "vitest";
@@ -27,6 +27,7 @@ const compose = readFileSync(join(ROOT, "deploy", "compose.yml"), "utf8");
 const example = readFileSync(join(ROOT, "deploy", "env.example"), "utf8");
 const evalLocal = readFileSync(join(ROOT, "deploy", "eval-sessions.yml"), "utf8");
 const evalRemote = readFileSync(join(ROOT, "deploy", "eval-sessions-remote.yml"), "utf8");
+const experimentLocal = readFileSync(join(ROOT, "deploy", "experiment-sessions.yml"), "utf8");
 
 /** One service's block of the Compose file, as text. */
 function service(name: string): string {
@@ -100,7 +101,7 @@ describe("the settings a deployment gives", () => {
   const { interpolated, required, passedThrough } = takenFromDeployment();
   // The eval session files' settings are named in env.example too, commented
   // out: they are needed only where a deployment adds one of those files.
-  const evalTaken = [evalLocal, evalRemote].map((text) => takenFromDeployment(text));
+  const evalTaken = [evalLocal, evalRemote, experimentLocal].map((text) => takenFromDeployment(text));
   const evalNames = new Set(evalTaken.flatMap((t) => [...t.interpolated, ...t.passedThrough]));
 
   it("are each named in env.example", () => {
@@ -268,5 +269,26 @@ describe("the eval session worker", () => {
     expect(script).toContain("docker network create --internal minerval_eval");
     expect(script).toContain("--tlsverify");
     expect(script).toMatch(/rm -f ca-key\.pem/);
+  });
+});
+
+describe("the experiment session worker", () => {
+  const worker = experimentLocal.slice(experimentLocal.indexOf("\n  worker-experiment:\n"), experimentLocal.indexOf("\nnetworks:\n"));
+
+  it("is not in the main Compose file", () => {
+    expect(compose).not.toContain("worker-experiment");
+  });
+
+  it("is not given the database superuser's password", () => {
+    expect(worker).not.toContain("POSTGRES_PASSWORD");
+  });
+
+  it("on this machine: sessions' network has no route out and a fixed name, and the worker publishes nothing", () => {
+    expect(experimentLocal).toMatch(/\n  experiment:\n    name: minerval_experiment\n    internal: true\n/);
+    expect(worker).toContain("networks: !override [data, outside, experiment]");
+    expect(worker).toContain("- EXPERIMENT_SESSION_DOCKER_NETWORK=minerval_experiment");
+    expect(worker).toContain("- EXPERIMENT_GATEWAY_URL=http://worker-experiment:8791");
+    expect(worker).toContain("ports: !reset []");
+    expect(worker).toMatch(/\$\{DOCKER_GID:\?/);
   });
 });

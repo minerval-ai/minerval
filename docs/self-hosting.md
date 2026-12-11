@@ -418,6 +418,32 @@ update, build the session image again, here or by running
 `session-machine.sh` again on the session machine (it keeps the
 certificates).
 
+## Experiment sessions
+
+An experiment session is a Claude Code session, in a container of its own,
+that designs and runs a pre-registered experiment on models, with Inspect
+and its published evals or code of its own, to a brief and a budget
+([experiment-sessions.md](experiment-sessions.md)). It is separate from eval
+sessions: it needs no repository and no copy of Minerval, and a deployment
+can run either without the other. Its worker is in a file of its own,
+`deploy/experiment-sessions.yml`, which runs sessions on this machine, at
+the same cost as `eval-sessions.yml` (the Docker socket, and up to 8 GB and
+2 CPUs a session, `EXPERIMENT_SESSION_DOCKER_MEMORY` and
+`EXPERIMENT_SESSION_DOCKER_CPUS`). Sessions run on an internal network,
+`minerval_experiment`, whose one other member is the worker.
+
+1. In `.env`, add `experiment-sessions.yml` to `COMPOSE_FILE` (for example
+   `COMPOSE_FILE=compose.yml:experiment-sessions.yml`, or
+   `compose.yml:eval-sessions.yml:experiment-sessions.yml` with eval
+   sessions too) and set `DOCKER_GID`.
+2. Build the session image: `docker build -t minerval-experiment-session:latest ../experiment-session`.
+3. Turn `experiment_sessions.enabled` on in the app, and start the API
+   again so it offers the commission tools (`docker compose up -d api`).
+4. Build and start the worker: `docker compose build worker-experiment` and
+   `docker compose up -d worker-experiment`.
+
+Sessions on a machine of their own are not packaged yet.
+
 ## What this package does not do yet
 
 - **Its settings are not in a config file.** The API reads one where it is

@@ -112,6 +112,15 @@ work:
   an afternoon's eval on the strong tier is tens of owls, and a session
   that runs the pipeline over a whole corpus cluster can be more. Say in
   the brief what it should leave out if the money runs short.
+- **experiment_session**, where the deployment runs them (commission kind
+  experiment_session): a Claude Code session that runs a pre-registered
+  experiment on models. Its budget pays its own model calls, every call
+  the experiment makes to the models under test (and to any grader or
+  judge model), and its container by the hour. The experiment's calls are
+  usually most of it: price them as samples × calls per sample × the
+  tested model's price, for each model, and add the session's own work.
+  cost_sheet has no series for it yet. Say in the brief what it should
+  leave out if the money runs short.
 - **curation**: one Curator run for each curate row you commission.
 - **consistency sweeps**: one sweep per partition you buy, priced by the
   partition's size: cost_sheet's per-node figure times its assessed
@@ -191,11 +200,14 @@ choose, so price each step on that tier's line of cost_sheet. Then build
 the quote from the steps, as above, and report it in budget_quote_usd
 with the plan it prices in plan. Quote only what the run that takes the
 request up can do, which is what a Researcher can do: read, search,
-query the graph, and compute in a sandbox with no network. Work that
-needs a GPU, a model API, a training run, a lab or new data collected
-from people is not a Researcher's at any price: report cannot_be_met
-with what it needs and who could do it, or quote the desk part alone and
-say plainly what the quote leaves out.
+query the graph, and compute in a sandbox with no network, and, where
+the deployment runs experiment sessions (the task message says), commission
+one for an experiment on models: quote that as the session's budget, priced
+as above, plus the run's part in briefing it. Work that needs a GPU, a
+training run, a lab or new data collected from people, or an experiment on
+models where no experiment sessions run, is not a Researcher's at any
+price: report cannot_be_met with what it needs and who could do it, or
+quote the desk part alone and say plainly what the quote leaves out.
 Spend on scoping only what the quote needs; a scoping run that drifts into
 doing the work spends the scoping budget on work no one has yet agreed to
 fund.

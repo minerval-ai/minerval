@@ -65,7 +65,8 @@
     "graph:layout": "tsx scripts/graph-layout.ts",
     "worker:solver": "tsx src/workers/solver-executor.ts",
     "worker:mirror-publisher": "tsx src/workers/mirror-publisher.ts",
-    "worker:eval": "tsx src/workers/eval-session-executor.ts"
+    "worker:eval": "tsx src/workers/eval-session-executor.ts",
+    "worker:experiment": "tsx src/workers/experiment-session-executor.ts"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^1.1.3",

@@ -193,7 +193,7 @@ describe("the labels table", () => {
         "claim_state_changes", "claims", "common_notes", "connection_calls", "connection_tools", "connections", "consent_rules", "consistency_flags",
         "consistency_sweeps", "contribution_reviews", "contributions", "correspondent_events", "correspondent_follows", "correspondent_plan_items",
         "correspondent_runs", "correspondent_saved_updates", "correspondent_updates", "correspondents", "curation_requests", "email_subscriptions", "enqueue_events", "eval_sessions", "events", "examination_coverage",
-        "examination_findings", "examinations", "feed_contributions", "feed_request_targets", "feed_requests",
+        "examination_findings", "examinations", "experiment_sessions", "feed_contributions", "feed_request_targets", "feed_requests",
         "file_set_files", "file_set_keeps", "file_sets", "gate_settings", "gates", "given_addresses", "grant_conversations", "grant_sources",
         "grants", "graph_positions", "inbound_contributions", "ingest_focuses", "jobs", "judgment_inputs",
         "label_faces", "lean_checks", "list_entries", "llm_usage", "lookout_events",

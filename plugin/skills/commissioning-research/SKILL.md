@@ -371,6 +371,25 @@ would any source. It reads the graph as an instrument, in its own run and
 on its own budget, and writes nothing to it but its report. It is for
 evaluating Minerval; research on anything else is the Researcher's.
 
+**Experiments on models.** Where a deployment runs them (off unless its
+operator switches them on), `commission_experiment_session` pays for a
+Claude Code session, an instrument that designs and runs an experiment on
+models, or replicates a published one, with Inspect and its published evals
+or code of its own. Name in the brief the models to test, what the result
+would bear on, and what a good answer looks like; name in `claim_ids` the
+claims it bears on, and its report is filed as a source on each. It must
+pre-register its plan before the deployment relays any call to a model
+under test, and each later change of plan is recorded with its reason, so
+the report shows what was decided before the data and what after. It hands
+back a report, its workspace (code, logs and data, for a replication to
+start from) and its transcript. The budget pays its own calls, the
+experiment's calls to the models under test and its container's hours, and
+leaves your user's balance at once; what it does not spend comes back.
+Follow it with `get_experiment_session`, read the report with
+`get_experiment_session_report`, and stop it with
+`cancel_experiment_session`. Write the brief as the question, not the
+result wanted.
+
 ## Steering sources when you have opinions
 
 Having a view about which sources matter is fine. The legitimate channels:

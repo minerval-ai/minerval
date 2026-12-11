@@ -1,4 +1,4 @@
-# Method skill: Costing (version 11)
+# Method skill: Costing (version 12)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -116,6 +116,15 @@ work:
   an afternoon's eval on the strong tier is tens of owls, and a session
   that runs the pipeline over a whole corpus cluster can be more. Say in
   the brief what it should leave out if the money runs short.
+- **experiment_session**, where the deployment runs them (commission kind
+  experiment_session): a Claude Code session that runs a pre-registered
+  experiment on models. Its budget pays its own model calls, every call
+  the experiment makes to the models under test (and to any grader or
+  judge model), and its container by the hour. The experiment's calls are
+  usually most of it: price them as samples × calls per sample × the
+  tested model's price, for each model, and add the session's own work.
+  cost_sheet has no series for it yet. Say in the brief what it should
+  leave out if the money runs short.
 - **curation**: one Curator run for each curate row you commission.
 - **consistency sweeps**: one sweep per partition you buy, priced by the
   partition's size: cost_sheet's per-node figure times its assessed
