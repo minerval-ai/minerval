@@ -2291,7 +2291,14 @@ Design principles, in force in the implementation:
   URL with another focus, or whole, is not refused as a duplicate: it has
   its own ledger group (`INGEST_GROUP(url, focus)`), extracts what the
   earlier reading left out, and adds no second instance for a claim the
-  source already carries (src/services/ingest-focus-service.ts).
+  source already carries (src/services/ingest-focus-service.ts). A
+  reading that left proposals undecided, or with a problem the Extractor
+  reported in the document, is on record but does not cover it
+  (`ingestCoverage`). A fresh ask for that URL and focus (a lookout's
+  `propose_ingest`, or a plan item the materializer meets for the first
+  time) reopens its done ledger row and reads the document again
+  (`ingestReadsAgain`); a plan item asks once, since from then on its
+  standing is the row's.
 - **Every plan item becomes a ledger row or says why it cannot.** The
   plan-to-ledger materializer (`reconcileActions` in
   `src/services/action-service.ts`, on the allocation sweep and again in

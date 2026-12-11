@@ -74,7 +74,7 @@ describe("ingestCoverage: only a complete reading covers (#738, #740)", () => {
 
   it("treats a whole reading that left proposals undecided or could not read the page as not covering", async () => {
     answer([{ focus: null, complete: false }]);
-    expect(await ingestCoverage(URL, null)).toEqual({ covered: false });
+    expect(await ingestCoverage(URL, null)).toEqual({ covered: false, sourceId: "s1" });
     answer([{ focus: null, complete: true }]);
     expect(await ingestCoverage(URL, null)).toMatchObject({ covered: true, by: "whole" });
   });

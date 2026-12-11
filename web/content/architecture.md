@@ -773,7 +773,17 @@ html address), and where an older pair is still two rows, a quotation not in
 its own row's text is checked against the other's, and the reading says so
 (#1047). An ingest of an abs address reads the paper itself, from its pdf
 address and, where arXiv will not serve that, its html one
-(`arxivFullTextAddresses`, #1394); an Extractor that finds it was given only
+(`arxivFullTextAddresses`, #1394). Each reading records the address it
+fetched its text from (`source_extractions.fetched_from`). A source at an abs
+address whose stored text no reading recorded fetching from the paper holds
+the abstract page (an ingest before #1394 stored it, or it was handed over
+with the address); its text is fixed, so an ingest there reads the paper as
+the source at its pdf address. At an abs address only a reading of the
+paper covers it, one recorded as fetched from a full-text address or one of
+the source at such an address (`ingestCoverage`), so a source read at its
+abs address before #1394 is not refused as already in the graph and is read
+whole when someone asks for it. An
+Extractor that finds it was given only
 part of a document reports it as `partial`, and the reading does not count
 as covering the document. One reading
 per instance, replaced in place. `claim_provenance_edges` is the load-bearing
