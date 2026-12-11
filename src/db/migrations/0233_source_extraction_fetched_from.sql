@@ -1,0 +1,1 @@
+ALTER TABLE "source_extractions" ADD COLUMN "fetched_from" text;

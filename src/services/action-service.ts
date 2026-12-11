@@ -51,7 +51,7 @@ import { getMandateAllocationPolicy } from "./allocation-policy-service.js";
 import { reviewPassBudget, type OperatingPolicy } from "./operating-policy-service.js";
 import { capMicroUsd, microUsdToOwls, owlsToMicroUsd } from "./owl.js";
 import { cancelActions, cancelActionsWhere, settleDeadGroups, settleGroupMoney } from "./action-settlement.js";
-import { groupAtLabel, ingestGroup, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
+import { groupAtLabel, ingestCoverage, ingestGroup, INGEST_ON_CONFLICT_SQL, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
 import { oneLabelOnly } from "./judgment-version-service.js";
 import { slotColumnSql } from "./steward-lease.js";
 import {
@@ -192,6 +192,23 @@ export const ASSESS_GROUP = (claimId: string, label?: string) => groupAtLabel(`a
 export const ASSESS_GROUP_SQL = (idSql: string, labelSql: string) =>
   oneLabelOnly() ? `'assess:' || ${idSql}::text` : `minerval_group_at('assess:' || ${idSql}::text, ${labelSql})`;
 export const PLANNING_GROUP = (grantId: string) => `plan:${grantId}`;
+/**
+ * Whether a fresh ask for an ingest whose row is done reads the document
+ * again: the graph holds the source, but no reading of it on record covers
+ * it (ingestCoverage: a proposal left undecided, a problem with the
+ * document, an arXiv abstract read in place of the paper). False when the
+ * row is not done, or when nothing at the address was read.
+ */
+export async function ingestReadsAgain(url: string, focus: string | null): Promise<boolean> {
+  const [row] = await rawQuery<{ status: string }>(
+    `SELECT status FROM actions WHERE exclusion_group = $1 AND variant = 'standard' LIMIT 1`,
+    [INGEST_GROUP(url, focus)]
+  );
+  if (row?.status !== "done") return false;
+  const coverage = await ingestCoverage(url, focus);
+  return !coverage.covered && coverage.sourceId !== undefined;
+}
+
 /** An ingest's group: per URL, and per focus for a scoped ingest (ingest-focus-service.ts). */
 export const INGEST_GROUP = (url: string, focus?: string | null, label?: string) => ingestGroup(url, focus, label);
 export const REVIEW_GROUP = (grantId: string) => `review:${grantId}`;
@@ -1781,6 +1798,9 @@ export async function materializeGrantPlan(
       [INGEST_GROUP(item.url, normalizeFocus(item.focus))]
     );
     if (!closed && !(await ingestDoneAtALabelRead(item.url, normalizeFocus(item.focus)))) break;
+    // An item not yet materialized whose document was read without being
+    // covered is a fresh ask: it reads the document again (materializePlanItem).
+    if (closed && !item.ledger?.action_id && (await ingestReadsAgain(item.url, normalizeFocus(item.focus)))) break;
     cursor++;
   }
   if (cursor !== g.plan_cursor) {
@@ -2096,17 +2116,22 @@ async function materializePlanItem(
     // own escrow (fundGrantSelfActions). The focus is recorded first, so the
     // executor never runs a scoped row without it.
     if (focus) await recordIngestFocus(group, item.url, focus);
+    // An item this sweep meets for the first time, for a document read
+    // without being covered, reads it again (ingestReadsAgain). Once the
+    // item carries its row, its standing is the row's, so it asks once.
+    const again = !item.ledger?.action_id && (await ingestReadsAgain(item.url, focus));
     await rawQuery(
       `INSERT INTO actions
          (kind, exclusion_group, variant, target_ref, label, cost_est_micro_usd, sensitivity_label)
        VALUES ('ingest', $1, 'standard', $2, $3, $4, $5)
-       ON CONFLICT (exclusion_group, variant) DO NOTHING`,
+       ${INGEST_ON_CONFLICT_SQL}`,
       [
         group,
         item.url,
         focus ? `Ingest ${item.url} (focus: ${focus.slice(0, 120)})` : `Ingest ${item.url}`,
         await o.ctx.ingestCostMicroUsd(),
         currentLabel(),
+        again,
       ]
     );
     const row = await groupLedger({ group });

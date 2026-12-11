@@ -35,7 +35,7 @@ import { ensureAssessActions, ASSESS_GROUP, INGEST_GROUP } from "./action-servic
 import { currentLabel } from "../llm/usage-context.js";
 import { enqueueSteward } from "./queue-service.js";
 import { assertPublicHttpUrl, UnsafeUrlError } from "./url-guard.js";
-import { ingestCoverage, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
+import { ingestCoverage, INGEST_ON_CONFLICT_SQL, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
 import { estimateLedgerKindCostMicroUsd } from "./cost-estimate-service.js";
 import { raiseToMandate } from "./mandate-inbox-service.js";
 import { COMMISSION_WINDOW_MAX_HOURS, lookoutWindow, lookoutWindowSentence } from "./lookout-window.js";
@@ -958,19 +958,21 @@ export async function flagIngest(input: {
     };
   }
   // Open the row (or join one another lane opened). The focus is recorded
-  // first, so the executor never runs a scoped row without it.
+  // first, so the executor never runs a scoped row without it. A source the
+  // graph holds that no reading covers is read again: its done row reopens.
   if (focus) await recordIngestFocus(group, url, focus);
   await rawQuery(
     `INSERT INTO actions
        (kind, exclusion_group, variant, target_ref, label, cost_est_micro_usd, sensitivity_label)
      VALUES ('ingest', $1, 'standard', $2, $3, $4, $5)
-     ON CONFLICT (exclusion_group, variant) DO NOTHING`,
+     ${INGEST_ON_CONFLICT_SQL}`,
     [
       group,
       url,
       focus ? `Ingest ${url} (focus: ${focus.slice(0, 120)})` : `Ingest ${url}`,
       await estimateLedgerKindCostMicroUsd("ingest"),
       currentLabel(),
+      coverage.sourceId !== undefined,
     ]
   );
   const [row] = await rawQuery<{ id: string; status: string }>(

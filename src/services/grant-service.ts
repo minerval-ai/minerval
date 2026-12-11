@@ -325,6 +325,11 @@ export const PLAN_KIND_RULES =
   "rest on come in later, through their Stewards' decompositions). Use it " +
   "when the mandate wants one subject from documents that range wider; the " +
   "same URL can be ingested again later for another focus, or whole. " +
+  "An item for a URL whose ingest already ran reads done, unless no reading " +
+  "on record covers the document (one left proposals undecided, the " +
+  "Extractor reported a problem with the document, or, at an arXiv abs " +
+  "address, the abstract page was read rather than the paper): then the " +
+  "item reads it again, once. " +
   "formalize and attempt_proof: mathematical claims; the mathematics " +
   "skill says when each becomes work. " +
   "sweep: a partition, the slug of a topic tag carrying enough live " +
