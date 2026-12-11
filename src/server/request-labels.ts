@@ -177,6 +177,11 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     ),
     orReader: true,
   },
+  "POST /claims/:claim_id/fund": {
+    ...from("claim", "claim_id", "The money stays with this node, for its Steward to spend, at the node's label or at one that reads it."),
+    orReader: true,
+  },
+  "POST /claims/:claim_id/fund/withdraw": from("claim", "claim_id", "Takes back money given to this node's fund."),
   "POST /claims/:claim_id/decompose": {
     ...from(
       "claim",

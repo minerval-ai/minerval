@@ -4660,6 +4660,13 @@ export const actionAllocations = pgTable(
     lookoutId: uuid("lookout_id").references((): AnyPgColumn => lookouts.id, {
       onDelete: "set null",
     }),
+    // The node fund this money was drawn from (node-fund-service.ts): the
+    // fund's group. What a run it paid for leaves unspent goes back to that
+    // fund rather than to the funders, since keeping or refunding it is the
+    // node's Steward's decision. Carried down a chain of runs, so research a
+    // pass commissions with drawn money returns to the same fund. NULL for
+    // everything else.
+    fundGroup: text("fund_group"),
     // The label of the work that placed the money, which is the label its
     // brief and reason are read at (src/labels.ts). The money itself is
     // read and settled whole, whatever the label, through
@@ -4697,7 +4704,10 @@ export const actionAllocations = pgTable(
       .on(
         table.grantId,
         table.exclusionGroup,
-        sql`(COALESCE(${table.actionId}::text, ''))`
+        sql`(COALESCE(${table.actionId}::text, ''))`,
+        // Money a node's fund put on a row is its own placement, so what
+        // the row leaves unspent can go back to the fund (fund_group).
+        sql`(COALESCE(${table.fundGroup}, ''))`
       )
       .where(
         sql`released_at IS NULL AND grant_id IS NOT NULL AND spent_micro_usd < amount_micro_usd`

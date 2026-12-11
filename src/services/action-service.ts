@@ -1602,7 +1602,7 @@ function newMaterializeContext(): MaterializeContext {
 }
 
 /** Whether the claim is one a formal statement is for: the formalize gate. */
-async function formalizeToolGap(claimId: string): Promise<string | null> {
+export async function formalizeToolGap(claimId: string): Promise<string | null> {
   // Lazy: steward-direct pulls the LLM tool registry in, which this
   // mechanism module must not load at import time (queue-service imports
   // us; the registry imports the services).

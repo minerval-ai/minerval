@@ -186,8 +186,15 @@ own, and paying again buys nothing. The owls stay held for it meanwhile. `fund_d
 more) funds a mandate on the claim: a fresh pass on it first, then the
 claims that bear on it, most consequential first, with a tenth of the
 budget for the Grantmaker that plans the work and the rest refunded when
-it is done. Its page shows your user as "a reader". Each spends or escrows
-owls; check `get_account` first.
+it is done. Its page shows your user as "a reader". `fund_node` gives owls
+to the node's own fund, which stays with the node: its Steward decides what
+the money buys (passes on it and on what bears on it, research, ingests,
+work on requests, a formal statement and proof attempts, lookouts), what to
+keep for later passes and what to refund, and is not told who gave it. A
+pass from the fund starts at once when none is underway. `get_node_fund`
+shows what the fund holds and what it was spent on, and
+`withdraw_from_node_fund` takes back what it still holds of your user's.
+Each spends or escrows owls; check `get_account` first.
 
 **What a pass concluded.** A pass that finished is not the same as a pass
 that judged. When it ends, its `outcome` says which: it recorded a new
