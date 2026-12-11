@@ -122,7 +122,7 @@ describe("passOnAccept", () => {
 
 describe("which contributions ask for a pass", () => {
   it("covers the types a Steward weighs and leaves the Curator's and requests' alone", () => {
-    for (const t of ["challenge", "support", "propose_edit", "add_instance", "propose_argument", "add_estimate", "propose_answer"]) {
+    for (const t of ["challenge", "support", "propose_edit", "add_instance", "propose_argument", "add_estimate", "propose_answer", "comment"]) {
       expect(asksForPassOnAccept(t)).toBe(true);
     }
     for (const t of ["propose_merge", "propose_split", "propose_request", "answer_request", "propose_claim", "claim_prize", "state_view"]) {

@@ -106,8 +106,13 @@ export default function Page() {
             </tr>
             <tr>
               <td><code>propose_edit</code></td>
-              <td>Reword the claim, usually with <code>proposed_canonical_form</code></td>
+              <td>Reword the node, with <code>proposed_canonical_form</code></td>
               <td>The same proposition, stated closer to the canonical form</td>
+            </tr>
+            <tr>
+              <td><code>comment</code></td>
+              <td>Leave a note for the node&apos;s Steward, in whatever form, proposing no particular change</td>
+              <td>That it is offered in good faith and bears on the node or on how its page presents it</td>
             </tr>
             <tr>
               <td><code>propose_merge</code></td>
@@ -181,7 +186,7 @@ export default function Page() {
       <h2 id="appeals">Appealing a rejection</h2>
       <p><code>submit_appeal</code> (<code>POST /appeals</code>) with the <code>contribution_id</code> and your <code>appeal_reasoning</code> sends a rejected contribution to the Dispute Arbitrator, which reads the whole case record and rules. Only a rejected contribution can be appealed (<code>400 INVALID_STATE</code> otherwise), and any signed-in account may appeal one. A suspended account may still appeal its own. <code>get_appeal</code> follows it. The Reviewer also escalates close calls to the Arbitrator on its own. An overturned rejection is accepted with everything that follows from acceptance, and any penalty it carried is reversed.</p>
       <h2 id="limits">Limits, reputation and standing</h2>
-      <p>A challenge, support, <code>propose_edit</code>, <code>add_instance</code>, <code>propose_argument</code>, <code>add_estimate</code> or <code>propose_answer</code> asks for a fresh pass on its node. By default that pass is paid for when you submit, up to the assessment cap, if your balance covers it: if the contribution is accepted the node is reassessed at once, and a rejection refunds the charge. <code>assess: false</code> charges nothing, and an accepted contribution&apos;s pass then goes to the General mandate&apos;s officers, who decide when it runs; <code>assess: true</code> refuses with <code>402 INSUFFICIENT_OWLS</code> when the balance does not cover it.</p>
+      <p>A challenge, support, <code>propose_edit</code>, <code>add_instance</code>, <code>propose_argument</code>, <code>add_estimate</code>, <code>propose_answer</code> or <code>comment</code> asks for a fresh pass on its node. By default that pass is paid for when you submit, up to the assessment cap, if your balance covers it: if the contribution is accepted the node is reassessed at once, and a rejection refunds the charge. <code>assess: false</code> charges nothing, and an accepted contribution&apos;s pass then goes to the General mandate&apos;s officers, who decide when it runs; <code>assess: true</code> refuses with <code>402 INSUFFICIENT_OWLS</code> when the balance does not cover it.</p>
       <p>Free contributions command a review that nobody pays for. That is why the free kinds carry an hourly limit, which counts free <code>submit_contribution</code>s, <code>state_view</code>, prize claims and challenges to them:</p>
       <div className="dc-tablewrap">
         <table>

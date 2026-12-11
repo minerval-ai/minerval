@@ -218,6 +218,9 @@ export const contributionTypeEnum = z.enum([
   "propose_edit",
   "add_instance",
   "propose_argument",
+  // A note to the node's Steward, in whatever form it takes: something the
+  // contributor thinks it should weigh, with no particular change proposed.
+  "comment",
   // Kinds and requests (constitution §II.5, Part VII): a source's figure for
   // a quantity, a candidate answer to a question, a request on the node,
   // and material offered to meet one of its requests.

@@ -40,6 +40,10 @@ describe("contribution type enums", () => {
     ]);
   });
 
+  it("takes a comment, a note to the node's Steward that proposes no particular change", () => {
+    expect(contributionTypeEnum.safeParse("comment").success).toBe(true);
+  });
+
   it("state_view is a type of its own that POST /contributions does not accept", () => {
     expect(statedViewContributionTypeEnum.options).toEqual(["state_view"]);
     expect(anyContributionTypeEnum.safeParse("state_view").success).toBe(true);

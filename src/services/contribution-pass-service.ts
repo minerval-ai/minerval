@@ -51,6 +51,7 @@ export const PASS_ON_ACCEPT_TYPES: ReadonlySet<string> = new Set([
   "propose_argument",
   "add_estimate",
   "propose_answer",
+  "comment",
 ]);
 
 /** What the pass a contribution asks for is charged as: one assessment. */

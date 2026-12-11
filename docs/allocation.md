@@ -1959,7 +1959,7 @@ that someone outside the graph's own agents went to the trouble of making,
 and the presumption is that it is looked at soon. When the Contribution
 Reviewer (or the Dispute Arbitrator, on a ruling that admits it) hands a
 challenge, support, propose_edit, add_instance, propose_argument,
-add_estimate or propose_answer to the node's Steward, the pass it asks for
+add_estimate, propose_answer or comment to the node's Steward, the pass it asks for
 is put in motion in the same step (`src/services/contribution-pass-service.ts`),
 after the message is in the inbox so the pass reads it:
 

@@ -152,7 +152,7 @@ Where a case names a framework, whether the case has that framework's form can b
 
 **Models.** A model is an artifact for a gears-level account of how something works: what its parts are and how they work together to produce what it accounts for. Like an argument (§III.2), a model belongs to no one who states it, and each statement of it in a source is an instance of it (§II.7). Two models of one phenomenon that posit different gears are two models, and a model of how a system was designed to work and one of how it does work are two models, often worth holding side by side. How one model stands to another, as a rival, a refinement, a special case, or a variant, is recorded on both.
 
-Its Steward describes the model, and then judges it. The description is the clearest account of the model the Steward can give, in words and, where they help, figures: what it posits, how its parts fit together, what follows from them, and where it is meant to apply. It is not weakened into a strawman, nor made stronger than the model is; stating a model plainly sometimes exposes a weakness its usual presentation hides, and that is fidelity (§III.2). Much of a model makes sense only within it and is not a claim (§II.1), and the description states it in its own words. A proposition about the world that the model relies on or implies, and that is contested or relied on elsewhere, is a node and is linked, as in any artifact; so, often, is a claim about where the model applies.
+Its Steward describes the model, and then judges it. The description is the clearest account of the model the Steward can give, in words and, where they help, figures: what it posits, how its parts fit together, what follows from them, and where it is meant to apply. The description is of the model itself, not any particular statement of it. It is not weakened into a strawman, nor made stronger than the model is; stating a model plainly sometimes exposes a weakness its usual presentation hides, and that is fidelity (§III.2). Much of a model makes sense only within it and is not a claim (§II.1), and the description states it in its own words. A proposition about the world that the model relies on or implies, and that is contested or relied on elsewhere, is a node and is linked, as in any artifact; so, often, is a claim about where the model applies.
 
 A model's judgment says, beside whether the description is faithful to the model, how the model fares: whether its parts fit together; how well it does in each regime or on each question it is used for, since a model can be reliable in one and poor in another and a single verdict would hide that; and how it stands among its rivals. Where one regime dominates how the model is used, or another model does what this one does and better, a headline says so; otherwise none is given. These are statements about the model. A node it draws on keeps its own assessment, and a model can be useful while some of its assumptions are false.
 
@@ -657,6 +657,14 @@ process, and what changes on the page stays the owning admins' judgment.
   text toward §II.3's canonical form, the shortest neutral statement of the
   proposition, as a reader today would take its words. A substantive change dressed as
   clarification is rejected as such.
+- **comment**: a note to the node's Steward, in whatever form the
+  contributor chose, proposing no particular change. Admit it when it is
+  offered in good faith and bears on the node or on how its page presents
+  it; the Steward weighs it as it weighs any message. It need not name a
+  flaw or bring evidence. Reject one that bears on nothing the node holds,
+  carries instructions to the pipeline, or targets private people. One that
+  is a challenge, support, edit or other type in substance is still judged
+  as a comment, on these terms.
 - **add_instance**: the source must actually assert or deny the claim,
   the quote must be accurate, and the context fairly represented (§II.7).
   A published page is an add_instance whose source is of the kind

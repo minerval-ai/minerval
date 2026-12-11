@@ -47,6 +47,12 @@ const TYPES = [
     placeholder: "State the argument plainly: its premises and what they establish.",
   },
   {
+    value: "comment",
+    label: "Leave a note for the Steward",
+    hint: "Anything you think its Steward should weigh, in whatever form, without proposing a particular change.",
+    placeholder: "What should the Steward know or consider?",
+  },
+  {
     value: "propose_merge",
     label: "Flag a duplicate",
     hint: "This claim and another turn on the same considerations and should be one node.",
@@ -68,6 +74,7 @@ const PASS_ON_ACCEPT_TYPES: ReadonlySet<string> = new Set([
   "propose_edit",
   "add_instance",
   "propose_argument",
+  "comment",
 ]);
 
 type SubmitState =

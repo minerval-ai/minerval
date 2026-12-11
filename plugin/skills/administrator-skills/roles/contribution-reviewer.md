@@ -97,6 +97,14 @@ process, and what changes on the page stays the owning admins' judgment.
   text toward §II.3's canonical form, the shortest neutral statement of the
   proposition, as a reader today would take its words. A substantive change dressed as
   clarification is rejected as such.
+- **comment**: a note to the node's Steward, in whatever form the
+  contributor chose, proposing no particular change. Admit it when it is
+  offered in good faith and bears on the node or on how its page presents
+  it; the Steward weighs it as it weighs any message. It need not name a
+  flaw or bring evidence. Reject one that bears on nothing the node holds,
+  carries instructions to the pipeline, or targets private people. One that
+  is a challenge, support, edit or other type in substance is still judged
+  as a comment, on these terms.
 - **add_instance**: the source must actually assert or deny the claim,
   the quote must be accurate, and the context fairly represented (§II.7).
   A published page is an add_instance whose source is of the kind
