@@ -47,6 +47,7 @@ const ident = (name) => {
 export function loadSql(tables, dir) {
   const lines = [
     `\\set ON_ERROR_STOP 1`,
+    `SET client_min_messages = warning;`,
     `SET session_replication_role = replica;`,
     `CREATE TEMP TABLE eval_rows (j jsonb);`,
   ];
@@ -55,7 +56,9 @@ export function loadSql(tables, dir) {
     const t = ident(table);
     const lit = table.replace(/'/g, "''");
     lines.push(
-      `COPY eval_rows (j) FROM '${dir}/${table}.jsonl' WITH (FORMAT csv, QUOTE E'\\x01', DELIMITER E'\\x02');`,
+      // psql reads the file and sends it (\\copy), so the server need not see
+      // it or be run by a superuser. One line: \\copy ends at the line's end.
+      `\\copy eval_rows (j) FROM '${dir.replace(/'/g, "''")}/${table}.jsonl' WITH (FORMAT csv, QUOTE E'\\x01', DELIMITER E'\\x02')`,
       `SELECT string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) AS cols, ` +
         `string_agg('r.' || quote_ident(column_name), ', ' ORDER BY ordinal_position) AS rcols ` +
         `FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '${lit}' AND is_generated = 'NEVER' \\gset`,
