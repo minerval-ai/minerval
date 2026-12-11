@@ -75,7 +75,12 @@ export class HttpStatusError extends Error {
     readonly url: string,
     readonly status: number,
     /** The Retry-After header as sent (seconds or an HTTP date), or null. */
-    readonly retryAfter: string | null
+    readonly retryAfter: string | null,
+    /**
+     * The start of the body the server answered with, where it sent one: an
+     * API says there why it refused (#1382). At most ERROR_BODY_BYTES.
+     */
+    readonly body: string | null = null
   ) {
     super(`Failed to fetch ${url}: ${status}`);
     this.name = "HttpStatusError";
@@ -239,6 +244,31 @@ export interface PublicFetchInit {
   notFromTheRun?: string;
 }
 
+/** How much of a refusal's body HttpStatusError keeps. */
+const ERROR_BODY_BYTES = 4_096;
+
+/** The start of an error response's body as text, or null when it sent none or it could not be read. */
+async function errorBodyOf(response: Response): Promise<string | null> {
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  try {
+    while (received < ERROR_BODY_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+    }
+  } catch {
+    return null;
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  const text = Buffer.concat(chunks).subarray(0, ERROR_BODY_BYTES).toString("utf8").trim();
+  return text === "" ? null : text;
+}
+
 export async function fetchPublicBytes(rawUrl: string, init: PublicFetchInit = {}): Promise<PublicBody> {
   // An address is text too, and a run may have composed it: nothing is
   // fetched for a run at a label the open web is not cleared for.
@@ -269,8 +299,8 @@ export async function fetchPublicBytes(rawUrl: string, init: PublicFetchInit = {
       continue;
     }
     if (!response.ok) {
-      await response.arrayBuffer().catch(() => undefined);
-      throw new HttpStatusError(current, response.status, response.headers.get("retry-after"));
+      const body = await errorBodyOf(response);
+      throw new HttpStatusError(current, response.status, response.headers.get("retry-after"), body);
     }
     const contentType = response.headers.get("content-type");
     const reader = response.body?.getReader();
