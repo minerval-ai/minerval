@@ -28,10 +28,12 @@ import {
 } from "../../services/lookout-service.js";
 import {
   addFeed,
+  feedInbox,
   feedReport,
   getFeed,
   updateFeed,
   FEED_BOUNDS,
+  FEED_ITEM_STATUSES,
   FEED_WAKE_RULES,
   type FeedRuleInput,
 } from "../../services/feed-service.js";
@@ -50,6 +52,7 @@ export const LOOKOUT_MANAGEMENT_TOOL_NAMES = [
   "add_feed",
   "update_feed",
   "feed_report",
+  "feed_items",
   "read_listing",
 ] as const;
 
@@ -213,9 +216,12 @@ export function getLookoutManagementToolDefinitions(): Tool[] {
         "ingest, commissioned at the ingest's cap within the lookout's " +
         "commission limit and otherwise raised to your program officers, " +
         "for a source you already trust wholesale). min_wake_hours spaces wakes " +
-        "out. The first poll records what the feed already carries without " +
-        "queueing it; for the back-catalogue, read it with read_listing and " +
-        "plan what matters. The brief, not the feed, decides relevance: a " +
+        "out. The first poll records what the feed already carries as seen, " +
+        "without queueing it, unless queue_current puts those items in the " +
+        "inbox to be worked as new ones are. feed_items lists a feed's items, " +
+        "the seen ones included, whatever the feed is read through; " +
+        "update_feed with queue_seen queues the seen ones later. The brief, " +
+        "not the feed, decides relevance: a " +
         "topic is a broad feed plus a brief saying what is in scope. When " +
         "you want one subject from a source that writes about many, set " +
         "ingest_focus: its ingests then extract only the claims on that " +
@@ -228,6 +234,13 @@ export function getLookoutManagementToolDefinitions(): Tool[] {
         properties: {
           lookout_id: { type: "string" },
           url: { type: "string" },
+          queue_current: {
+            type: "boolean",
+            description:
+              "Put the items the feed carries now in the lookout's inbox as new, " +
+              "so the wake rule (or auto_ingest) takes them up with what arrives " +
+              "later. Default false: they are recorded as seen.",
+          },
           ...FEED_RULE_PROPERTIES,
         },
         required: ["lookout_id", "url"],
@@ -238,13 +251,16 @@ export function getLookoutManagementToolDefinitions(): Tool[] {
       description:
         "Change a feed's wake rule, cadence, retention, or default focus, " +
         "or remove it (status=removed) or bring it back (status=active). " +
-        "Only the fields you give change.",
+        "Only the fields you give change. queue_seen puts the items recorded " +
+        "as seen at subscription in the lookout's inbox as new, worked under " +
+        "the feed's rule as it stands after this change.",
       input_schema: {
         type: "object" as const,
         properties: {
           lookout_id: { type: "string" },
           feed_id: { type: "string" },
           status: { type: "string", enum: ["active", "removed"] },
+          queue_seen: { type: "boolean" },
           ...FEED_RULE_PROPERTIES,
         },
         required: ["lookout_id", "feed_id"],
@@ -258,10 +274,35 @@ export function getLookoutManagementToolDefinitions(): Tool[] {
         "auto-ingested, skipped, expired unread), and what its ingests " +
         "produced in the graph (sources, claims). The evidence for keeping, " +
         "retuning, or cutting a feed: many expired items mean the lookout " +
-        "cannot keep up; ingests that yield no claims mean the feed is noise.",
+        "cannot keep up; ingests that yield no claims mean the feed is noise. " +
+        "feed_items lists the items themselves.",
       input_schema: {
         type: "object" as const,
         properties: { lookout_id: { type: "string" } },
+        required: ["lookout_id"],
+      },
+    },
+    {
+      name: "feed_items",
+      description:
+        "A lookout's feed items as its feeds recorded them: title, author, " +
+        "date, link, a short summary where the feed gave one, and status " +
+        "(seen: recorded when the feed was first followed; new and deferred: " +
+        "waiting for the lookout; ingested, skipped, expired). These are the " +
+        "poller's own records, so a feed read through a keyed API lists here " +
+        "though read_listing cannot open it. Every status by default; filter " +
+        "by feed_id and statuses, newest first unless you ask for oldest, " +
+        "30 a call (up to 100), paged with offset.",
+      input_schema: {
+        type: "object" as const,
+        properties: {
+          lookout_id: { type: "string" },
+          feed_id: { type: "string" },
+          statuses: { type: "array", items: { type: "string", enum: [...FEED_ITEM_STATUSES] } },
+          order: { type: "string", enum: ["newest", "oldest"] },
+          limit: { type: "number" },
+          offset: { type: "number" },
+        },
         required: ["lookout_id"],
       },
     },
@@ -480,11 +521,12 @@ export async function executeLookoutManagementTool(
       url: String(toolInput.url ?? ""),
       rule: feedRuleFrom(toolInput),
       ...(typeof toolInput.ingest_focus === "string" ? { ingestFocus: toolInput.ingest_focus } : {}),
+      ...(toolInput.queue_current === true ? { queueCurrent: true } : {}),
       createdBy: opts.createdBy,
     });
     return JSON.stringify(res.ok ? { success: true, ...res } : { success: false, code: res.code, problem: res.problem });
   }
-  if (name === "update_feed" || name === "feed_report") {
+  if (name === "update_feed" || name === "feed_report" || name === "feed_items") {
     const lookoutId = String(toolInput.lookout_id ?? "");
     const lookout = UUID_RE.test(lookoutId) ? await getLookout(lookoutId) : null;
     if (!lookout || lookout.grant_id !== grantId) {
@@ -493,6 +535,28 @@ export async function executeLookoutManagementTool(
     if (name === "feed_report") {
       const rows = await feedReport(lookoutId);
       return JSON.stringify({ lookout: { id: lookout.id, title: lookout.title }, feeds: rows.length, rows });
+    }
+    if (name === "feed_items") {
+      const feedId = typeof toolInput.feed_id === "string" && toolInput.feed_id ? toolInput.feed_id : null;
+      if (feedId) {
+        const feed = UUID_RE.test(feedId) ? await getFeed(feedId) : null;
+        if (!feed || feed.lookout_id !== lookoutId) {
+          return JSON.stringify({ success: false, problem: "no such feed on this lookout" });
+        }
+      }
+      const statuses = Array.isArray(toolInput.statuses) && toolInput.statuses.length > 0
+        ? toolInput.statuses.map(String)
+        : [...FEED_ITEM_STATUSES];
+      return JSON.stringify(
+        await feedInbox({
+          lookoutId,
+          feedId,
+          statuses,
+          order: toolInput.order === "oldest" ? "oldest" : "newest",
+          limit: Number(toolInput.limit ?? 30),
+          offset: Number(toolInput.offset ?? 0),
+        })
+      );
     }
     const feed = await getFeed(String(toolInput.feed_id ?? ""));
     if (!feed || feed.lookout_id !== lookoutId) {
@@ -505,8 +569,13 @@ export async function executeLookoutManagementTool(
       rule: feedRuleFrom(toolInput),
       ...(toolInput.status !== undefined ? { status: String(toolInput.status) } : {}),
       ...(typeof toolInput.ingest_focus === "string" ? { ingestFocus: toolInput.ingest_focus } : {}),
+      ...(toolInput.queue_seen === true ? { queueSeen: true } : {}),
     });
-    return JSON.stringify(res.ok ? { success: true, feed_id: res.feed_id } : { success: false, code: res.code, problem: res.problem });
+    return JSON.stringify(
+      res.ok
+        ? { success: true, feed_id: res.feed_id, ...(res.queued !== undefined ? { queued: res.queued } : {}) }
+        : { success: false, code: res.code, problem: res.problem }
+    );
   }
   const listing = await executeReadListing(name, toolInput);
   if (listing !== null) return listing;

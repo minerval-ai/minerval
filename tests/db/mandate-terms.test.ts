@@ -243,5 +243,11 @@ describe("the operations view", () => {
     expect(overview).toMatchObject({
       budget_owls: 50, spent_owls: 8, held_owls: 5, regranted_owls: 4, prizes_owls: 0, remaining_owls: 33,
     });
+    // The workspace is left out unless asked for (#1395).
+    expect(overview).not.toHaveProperty("workspace");
+    expect(overview).toHaveProperty("plan_shown");
+    const withWorkspace = JSON.parse((await executeManagementTool(m.grantId, "grant_overview", { include_workspace: true, states: [] }))!);
+    expect(withWorkspace).toHaveProperty("workspace");
+    expect(withWorkspace.plan).toEqual([]);
   });
 });

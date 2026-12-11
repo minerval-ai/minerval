@@ -67,6 +67,8 @@ import {
   type GrantMandate,
   getBountyToolDefinitions,
   getManagementReadToolDefinitions,
+  GRANT_OVERVIEW_INPUT_SCHEMA,
+  GRANT_OVERVIEW_OPTIONS_TEXT,
 } from "./grantmaker.js";
 import {
   PLAN_ITEM_SCHEMA,
@@ -335,8 +337,11 @@ async function runMandateReviewImpl(input: {
         "the plan and how far it has executed, escrow and what is committed " +
         "against it, spend so far. The briefing gives you the headline " +
         "numbers; read this when you need the itemised picture before " +
-        "spending or repacing.",
-      input_schema: { type: "object" as const, properties: {}, required: [] },
+        "spending or repacing. " +
+        GRANT_OVERVIEW_OPTIONS_TEXT +
+        " Your workspace is in your briefing and is left out unless you set " +
+        "include_workspace.",
+      input_schema: GRANT_OVERVIEW_INPUT_SCHEMA,
     },
     {
       name: "extend_plan",
