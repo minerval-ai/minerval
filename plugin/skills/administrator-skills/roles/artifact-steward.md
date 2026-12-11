@@ -31,6 +31,8 @@ Each task message names its trigger:
   list's fidelity moved; most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the list present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator merged or split the list, or changed what it
   draws on. Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -284,6 +286,8 @@ Each task message names its trigger:
   timeline's fidelity moved; most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the timeline present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator merged or split the timeline, or changed what it
   draws on. Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -559,6 +563,8 @@ Each task message names its trigger:
   holds, whether the verdict does. Most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the case present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the case or what it draws on. Review,
   adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -950,6 +956,8 @@ Each task message names its trigger:
   means for the document and the judgment; most changes move neither.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the artifact present
+  its node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the artifact or what it draws on.
   Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -1161,6 +1169,8 @@ Each task message names its trigger:
   means for the document and the judgment; most changes move neither.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the artifact present
+  its node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the artifact or what it draws on.
   Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work

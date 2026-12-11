@@ -238,10 +238,28 @@ export type ModelOrientation = (typeof MODEL_ORIENTATIONS)[number];
  * different accounts of it; one refines another (the same gears, made more
  * precise or extended); one is a special case of another (it holds where the
  * other's conditions narrow to it); one is a variant of another (the folk
- * of a model that differ in some of its parts).
+ * of a model that differ in some of its parts). A model may also supply a
+ * part of another: one builds on another, taking it as one of its parts or
+ * layers (a circuits model whose representational layer is a superposition
+ * model), and the other is a component of it. These two are one relation
+ * read from its two sides (MODEL_RELATION_CONVERSE), so either model's
+ * Steward may record it, and it is held once, as a rival is.
  */
-export const MODEL_RELATIONS = ["rival", "refines", "special_case_of", "variant_of"] as const;
+export const MODEL_RELATIONS = ["rival", "refines", "special_case_of", "variant_of", "builds_on", "component_of"] as const;
 export type ModelRelation = (typeof MODEL_RELATIONS)[number];
+
+/**
+ * The relations held once whichever side records them, each with the word
+ * it is read by from the other model: a rival is a rival from both sides,
+ * and a model that builds on another is, read from that other, a component
+ * of it. Either Steward may record one of these, and a record from the
+ * second side finds the first.
+ */
+export const MODEL_RELATION_CONVERSE = {
+  rival: "rival",
+  builds_on: "component_of",
+  component_of: "builds_on",
+} as const satisfies Partial<Record<ModelRelation, ModelRelation>>;
 
 /**
  * Whether a model's parts fit together: they do (coherent); they fit only

@@ -48,6 +48,7 @@ import { claimTypeEnum } from "../../schemas/common.js";
 import { TEXT_NODE_KINDS, type QuantityDefinitionInput } from "../../schemas/kinds.js";
 import { knownDomains } from "../prompts/skills.js";
 import { DEFINITION_PROPERTIES, ESTIMATE_SCHEMA } from "./kind-tools.js";
+import { adoptionInstruction } from "./edge-proposal.js";
 
 const RELATION_ENUM = RELATION_TYPES;
 const CLAIM_TYPES = claimTypeEnum.options;
@@ -802,13 +803,20 @@ export async function executeCuratorTool(
 
       case "suggest_edge_to_steward": {
         const parentId = String(input.parent_id);
+        const childId = String(input.child_id);
+        const relation = String(input.relation);
+        // In the tools the parent's Steward has (#1402): an artifact
+        // presents a node and takes no edge of this relation.
+        const adopt = await adoptionInstruction(parentId, childId, relation);
         await enqueueSteward({
           claimId: parentId,
           trigger: "curator_change",
-          context:
-            `The Curator suggests adding claim ${String(input.child_id)} as a ` +
-            `subclaim (${String(input.relation)}): ${String(input.reasoning ?? "")}. ` +
-            `If apt, attach it with add_relationship_edge.`,
+          context: adopt.presents
+            ? `The Curator suggests that your ${adopt.noun} present node ${childId} (as ${relation}): ` +
+              `${String(input.reasoning ?? "")}. ${adopt.instruction}`
+            : `The Curator suggests adding claim ${childId} as a ` +
+              `subclaim (${relation}): ${String(input.reasoning ?? "")}. ` +
+              adopt.instruction,
         });
         return JSON.stringify({
           success: true,

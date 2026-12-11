@@ -136,6 +136,19 @@ a Steward's pass on a node like any other, on the same ledger
   commissions passes: an order, a mandate's plan or lookout, or the General
   mandate's officers where a published verdict rests on what changed.
 
+## A node proposed to an artifact
+
+An artifact holds no decomposition edge: its edges are `draws_on`, kept
+beside what it presents, and `set_edge_relation` refuses to retype one.
+When a Steward proposes its node beneath an artifact (`propose_parent_edge`)
+or the Curator suggests one (`suggest_edge_to_steward`), the artifact's
+Steward is told to present it in the way its kind does (a list's or
+timeline's entry, a case element, an embed in a model's or other
+artifact's document) and to say how the node bears, the proposed relation
+included, in the artifact's own words: the entry's note, the element's
+statement, the document, and for a model its judgment
+(`src/llm/tools/edge-proposal.ts`, #1402).
+
 ## A list's entries
 
 A list's entries are rows of `list_entries` (#1359), written by its Steward
