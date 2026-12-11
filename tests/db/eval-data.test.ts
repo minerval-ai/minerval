@@ -42,6 +42,12 @@ describe("the deployment's graph, carried into a session's copy", () => {
       [`A claim to carry ${marker}\nacross "two" lines`, vector]
     );
 
+    const [judged] = await rawQuery<{ id: string }>(
+      `INSERT INTO assessments (claim_id, status, confidence, claim_credence, reasoning_trace, is_current, assessed_at)
+       VALUES ($1, 'supported', 0.8, 0.8, 'db test', true, now()) RETURNING id`,
+      [claim!.id]
+    );
+
     // What the gateway serves: the rows as JSON lines.
     const rows = new Map<string, string[]>();
     let ended = false;
@@ -61,6 +67,14 @@ describe("the deployment's graph, carried into a session's copy", () => {
     expect(counts.claims).toBeGreaterThan(0);
     expect(rows.has("api_keys")).toBe(false);
     expect(rows.has("agent_steps")).toBe(false);
+
+    // A deployment with more than one label holds a current judgment of one
+    // node at each: the same claim's, at a second label, as such a graph has it.
+    const second = `eval-dbtest-${marker.slice(0, 8)}`;
+    const publicLabel = rows.get("labels")!.map((l) => JSON.parse(l)).find((l) => l.name === "public");
+    rows.get("labels")!.push(JSON.stringify({ ...publicLabel, name: second }));
+    const first = rows.get("assessments")!.map((a) => JSON.parse(a)).find((a) => a.id === judged!.id);
+    rows.get("assessments")!.push(JSON.stringify({ ...first, id: randomUUID(), sensitivity_label: second }));
 
     // What the runner does: a database of the copy's own, at the deployment's schema, loaded.
     const target = `eval_copy_${marker.slice(0, 8)}`;
@@ -87,10 +101,17 @@ describe("the deployment's graph, carried into a session's copy", () => {
       try {
         const claims = await copy.query(`SELECT text, embedding::text AS embedding FROM claims WHERE id = $1`, [claim!.id]);
         expect(claims.rows[0]).toEqual({ text: `A claim to carry ${marker}\nacross "two" lines`, embedding: claim!.embedding });
+        const current = await copy.query(
+          `SELECT sensitivity_label FROM assessments WHERE claim_id = $1 AND is_current ORDER BY sensitivity_label`,
+          [claim!.id]
+        );
+        expect(current.rows.map((r) => r.sensitivity_label)).toEqual([second, "public"].sort());
+        const indexes = await copy.query(`SELECT indexname FROM pg_indexes WHERE tablename = 'assessments' AND indexname LIKE 'idx_assessments_current%'`);
+        expect(indexes.rows.map((r) => r.indexname)).toEqual(["idx_assessments_current_at_label"]);
         const accounts = await copy.query(`SELECT display_name, external_id, email, kind FROM contributors WHERE id = $1`, [person!.id]);
         expect(accounts.rows[0]).toEqual({
           display_name: `Person ${person!.id.slice(0, 8)}`,
-          external_id: null,
+          external_id: `eval:${person!.id}`,
           email: null,
           kind: "person",
         });

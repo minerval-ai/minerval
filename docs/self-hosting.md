@@ -397,10 +397,12 @@ On a machine of their own:
 
 Then, either way:
 
-1. Give the deployment a repository for sessions to check out and push
-   their branches to. A session's commits can quote the deployment's
-   private material, so make it a private copy of Minerval's repository,
-   and give its name as `eval_sessions.repo` in the app. Give a GitHub
+1. Give the deployment a repository for sessions to push their branches
+   to. A session's commits can quote the deployment's private material, so
+   make it a private repository (it may start empty), and give its name as
+   `eval_sessions.repo` in the app. A session's code is read from the
+   repository the deployment was built from, `eval_sessions.source_repo`,
+   `minerval-ai/minerval` unless the deployment runs a fork. Give a GitHub
    credential that can push to it: a fine-grained token limited to that
    repository, with Contents read and write, as
    `outside_services.github_issues.token` on the settings page.

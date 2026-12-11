@@ -15,12 +15,19 @@
  *   npm run corpus:golden -- --model=gpt-5-mini # override MATCHER_MODEL
  *   npm run corpus:golden -- --profile=production  # the production Matcher pin
  *   npm run corpus:golden -- --min-pass=0.9     # exit 1 below this rate
+ *   npm run corpus:golden -- --label=members    # the label the suite works at
  *
  * Needs OPENAI_API_KEY (embeddings) and a key for the Matcher's provider.
  * Runs against the isolated corpus DB; seeds are deleted afterward, but any
  * claims already in the corpus graph WILL be in the Matcher's retrieval pool
  * (a harder, more realistic test — reset or snapshot/restore for a clean run).
  * Results are written to runs/ and registered in eval_runs (kind 'golden').
+ *
+ * The suite works at a label, as the Matcher does inside an ingestion run:
+ * --label, or else the database's base label (minerval_base_label()), the
+ * one a run works at when nothing names another. On a database with more
+ * than one label (an eval session's copy of a split deployment) a write
+ * outside any label is refused, and a read outside one sees only `public`.
  */
 import "./lib.js"; // must be first: pins DATABASE_URL to the corpus DB
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -31,7 +38,7 @@ import { claims, evalRuns } from "../../src/db/schema.js";
 import { inArray } from "drizzle-orm";
 import { loadConfig } from "../../src/config.js";
 import { formatMicroUsd } from "../../src/llm/pricing.js";
-import { runWithUsageContext } from "../../src/llm/usage-context.js";
+import { runWithUsageContext, withAgent } from "../../src/llm/usage-context.js";
 import { generateEmbedding } from "../../src/services/embedding-service.js";
 import { matchClaim } from "../../src/llm/agents/matcher.js";
 import {
@@ -44,7 +51,17 @@ import {
 
 const FIXTURE_PATH = join(CORPUS_ROOT, "golden", "matcher-pairs.json");
 
+/**
+ * The pair's existing claims, as graph nodes with their embeddings. The
+ * embeddings are model calls, so they are made in a run of their own
+ * (docs/run-log.md, "No model call outside a run"), as the Matcher's are in
+ * its run.
+ */
 async function seedClaims(texts: string[]): Promise<string[]> {
+  return withAgent("golden_seed", () => seedClaimsInRun(texts));
+}
+
+async function seedClaimsInRun(texts: string[]): Promise<string[]> {
   const config = loadConfig();
   const rows = await Promise.all(
     texts.map(async (text) => ({
@@ -63,9 +80,27 @@ async function removeClaims(ids: string[]): Promise<void> {
 }
 
 const runMeter = { billedMicroUsd: 0 };
+let suiteLabelUsed: string | undefined;
+
+/** The label the suite works at: --label, else the base label where the database has one. */
+async function suiteLabel(): Promise<string | undefined> {
+  const named = argFlag("label");
+  if (named) return named;
+  try {
+    return (await rawQuery<{ label: string }>(`SELECT minerval_base_label() AS label`))[0]?.label;
+  } catch {
+    return undefined; // a schema older than labels: no label to work at
+  }
+}
 
 async function main(): Promise<void> {
   assertCorpusDb();
+  const label = (suiteLabelUsed = await suiteLabel());
+  if (label) console.log(`label: ${label}`);
+  await runWithUsageContext({ meter: runMeter, label }, run);
+}
+
+async function run(): Promise<void> {
   const fixture = loadGoldenFixture(FIXTURE_PATH);
   const problems = validateGoldenFixture(fixture);
   if (problems.length > 0) {
@@ -140,6 +175,7 @@ async function main(): Promise<void> {
     matcherModel,
     gitCommit: gitCommit(),
     profile: CORPUS_PROFILE,
+    label: suiteLabelUsed ?? null,
     summary,
     costMicroUsd: runMeter.billedMicroUsd,
     results,
@@ -153,6 +189,7 @@ async function main(): Promise<void> {
         pipelineEpoch: config.pipelineEpoch,
         gitCommit: report.gitCommit,
         profile: CORPUS_PROFILE,
+        label: suiteLabelUsed ?? null,
         models: { matcher: matcherModel },
       },
       scorecard: report,
