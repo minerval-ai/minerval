@@ -94,7 +94,7 @@ export async function contributionRoutes(app: FastifyInstance): Promise<void> {
             type: "boolean",
             description:
               "For a contribution that asks for a fresh pass on its node (challenge, support, propose_edit, add_instance, " +
-              "propose_argument, add_estimate, propose_answer): whether to pay for that pass now, up to the assessment cap. " +
+              "propose_argument, add_estimate, propose_answer, comment): whether to pay for that pass now, up to the assessment cap. " +
               "If it is accepted the node is reassessed at once; a rejection refunds the charge. false charges nothing and " +
               "puts the pass to the General mandate's officers on acceptance; true refuses with 402 when the balance does " +
               "not cover it; left out, it is charged when the balance covers it and free otherwise.",

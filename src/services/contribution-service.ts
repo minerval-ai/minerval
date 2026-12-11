@@ -180,6 +180,7 @@ export async function submitMandateContribution(input: {
 export const MANDATE_CONTRIBUTION_TYPES = [
   "challenge",
   "support",
+  "comment",
   "add_instance",
   "add_estimate",
   "propose_argument",

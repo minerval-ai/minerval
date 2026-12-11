@@ -1021,8 +1021,8 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         "exchange is recorded on the claim, and the graph changes only if " +
         "the contribution succeeds. Attributed to your account; returns a " +
         "contribution id for checking the outcome. A challenge, support, " +
-        "propose_edit, add_instance, propose_argument, add_estimate or " +
-        "propose_answer asks for a fresh pass on its node: by default that " +
+        "propose_edit, add_instance, propose_argument, add_estimate, " +
+        "propose_answer or comment asks for a fresh pass on its node: by default that " +
         `pass is paid for now, up to the assessment cap (${passOnAcceptCapOwls()} owls), ` +
         "when your balance covers it, and runs at once if the contribution is " +
         "accepted; a rejection refunds it. " +
@@ -1045,7 +1045,8 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
             "or reasoning for it. add_instance: a source where it appears. " +
             "propose_argument: a named argument for or against it. " +
             "propose_merge (with merge_target_claim_id), propose_split, " +
-            "propose_edit (usually with proposed_canonical_form). About one " +
+            "propose_edit (with proposed_canonical_form: a better wording of the node's canonical form). " +
+            "comment: a note to the node's Steward, in whatever form, proposing no particular change. About one " +
             "of the node's arguments, with argument_id: add_instance (a " +
             "source that makes, attacks or mentions it), propose_split (it " +
             "carries several lines of reasoning), propose_merge (with " +

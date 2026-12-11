@@ -32,6 +32,7 @@ const TYPE_LABELS: Record<string, string> = {
   propose_edit: "Edit proposal",
   add_instance: "Source instance",
   propose_argument: "Argument",
+  comment: "Note to the Steward",
   propose_claim: "Claim proposal",
   propose_source: "Source proposal",
 };

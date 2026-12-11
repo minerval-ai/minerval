@@ -1220,7 +1220,8 @@ Now, by default, wherever the proposal comes from:
 ## Contributing to a node
 
 A contribution that asks for a fresh pass on its node (challenge, support,
-propose_edit, add_instance, propose_argument, add_estimate, propose_answer)
+propose_edit, add_instance, propose_argument, add_estimate, propose_answer,
+comment)
 can pay for that pass when it is made, as a proposal pays for its first
 assessment. If it is accepted, the node is reassessed at once on the express
 lane; if it is rejected, the charge is refunded, so a good-faith contribution

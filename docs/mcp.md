@@ -433,7 +433,9 @@ read is free, an agent which signals allocation turns on.
   merge_target_argument_id?, proposed_canonical_form?,
   request_id?, assess?}` — file any of `contribution_type`'s values: challenge,
   support, add_instance, propose_argument, propose_merge, propose_split,
-  propose_edit, add_estimate (a source's figure for a quantity),
+  propose_edit (a better wording of the node's canonical form), comment (a
+  note to the node's Steward, proposing no particular change), add_estimate
+  (a source's figure for a quantity),
   propose_answer (a candidate answer to a question), propose_request, and
   answer_request. `claim_id` is required for every type but
   `propose_request`, which may bear on several nodes, sources, or something
