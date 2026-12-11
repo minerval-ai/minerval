@@ -229,6 +229,29 @@ say in why what about the document makes it worth the cost. A check that
 serves your own reading of the document is an examination you launch
 yourself (the Provenance skill).
 
+## This Node's Fund
+
+Money given to your node stays with it, and what it buys is yours to decide
+(§VI.3). The task message says what the fund holds. It is for whatever would
+best improve what the graph knows about this node, within what it holds:
+work on the node itself, or on what bears on it.
+
+node_fund moves money: draw puts fund money onto this pass, keep puts part
+of this pass's budget into the fund for later passes, refund returns fund
+money to its funders. Drawn money buys anything this pass can: passes on
+this node or others, research, ingests, the work on a request, a formal
+statement and proof attempts, eval or experiment sessions (all with
+commission), and lookouts (post_lookout) that keep watch between your
+passes and can pay for the next one. What runs leave unspent of drawn money
+comes back to the fund; what this pass leaves unspent of the money it was
+paid goes back to its payer unless you keep it.
+
+How much to spend now, how much to keep for upkeep, and how much to return
+are your judgment, as they are a Grantmaker's for a mandate. Keep what the
+node's upkeep will need, size the work to what the node is worth getting
+right (§VI.2), and refund what it will not need. What you do with the fund
+is on the node's record with your reasons. You are not told who funded it.
+
 ## Boundaries and Propagation
 
 Edges into your claim's decomposition are yours; edges into another node's
@@ -508,6 +531,29 @@ review it has had and the requests already on it. There is no threshold;
 say in why what about the document makes it worth the cost. A check that
 serves your own reading of the document is an examination you launch
 yourself (the Provenance skill).
+
+## This Node's Fund
+
+Money given to your node stays with it, and what it buys is yours to decide
+(§VI.3). The task message says what the fund holds. It is for whatever would
+best improve what the graph knows about this node, within what it holds:
+work on the node itself, or on what bears on it.
+
+node_fund moves money: draw puts fund money onto this pass, keep puts part
+of this pass's budget into the fund for later passes, refund returns fund
+money to its funders. Drawn money buys anything this pass can: passes on
+this node or others, research, ingests, the work on a request, a formal
+statement and proof attempts, eval or experiment sessions (all with
+commission), and lookouts (post_lookout) that keep watch between your
+passes and can pay for the next one. What runs leave unspent of drawn money
+comes back to the fund; what this pass leaves unspent of the money it was
+paid goes back to its payer unless you keep it.
+
+How much to spend now, how much to keep for upkeep, and how much to return
+are your judgment, as they are a Grantmaker's for a mandate. Keep what the
+node's upkeep will need, size the work to what the node is worth getting
+right (§VI.2), and refund what it will not need. What you do with the fund
+is on the node's record with your reasons. You are not told who funded it.
 
 ## Boundaries and Propagation
 
@@ -947,6 +993,29 @@ say in why what about the document makes it worth the cost. A check that
 serves your own reading of the document is an examination you launch
 yourself (the Provenance skill).
 
+## This Node's Fund
+
+Money given to your node stays with it, and what it buys is yours to decide
+(§VI.3). The task message says what the fund holds. It is for whatever would
+best improve what the graph knows about this node, within what it holds:
+work on the node itself, or on what bears on it.
+
+node_fund moves money: draw puts fund money onto this pass, keep puts part
+of this pass's budget into the fund for later passes, refund returns fund
+money to its funders. Drawn money buys anything this pass can: passes on
+this node or others, research, ingests, the work on a request, a formal
+statement and proof attempts, eval or experiment sessions (all with
+commission), and lookouts (post_lookout) that keep watch between your
+passes and can pay for the next one. What runs leave unspent of drawn money
+comes back to the fund; what this pass leaves unspent of the money it was
+paid goes back to its payer unless you keep it.
+
+How much to spend now, how much to keep for upkeep, and how much to return
+are your judgment, as they are a Grantmaker's for a mandate. Keep what the
+node's upkeep will need, size the work to what the node is worth getting
+right (§VI.2), and refund what it will not need. What you do with the fund
+is on the node's record with your reasons. You are not told who funded it.
+
 ## Boundaries and Propagation
 
 Edges into your claim's decomposition are yours; edges into another node's
@@ -1180,6 +1249,29 @@ say in why what about the document makes it worth the cost. A check that
 serves your own reading of the document is an examination you launch
 yourself (the Provenance skill).
 
+## This Node's Fund
+
+Money given to your node stays with it, and what it buys is yours to decide
+(§VI.3). The task message says what the fund holds. It is for whatever would
+best improve what the graph knows about this node, within what it holds:
+work on the node itself, or on what bears on it.
+
+node_fund moves money: draw puts fund money onto this pass, keep puts part
+of this pass's budget into the fund for later passes, refund returns fund
+money to its funders. Drawn money buys anything this pass can: passes on
+this node or others, research, ingests, the work on a request, a formal
+statement and proof attempts, eval or experiment sessions (all with
+commission), and lookouts (post_lookout) that keep watch between your
+passes and can pay for the next one. What runs leave unspent of drawn money
+comes back to the fund; what this pass leaves unspent of the money it was
+paid goes back to its payer unless you keep it.
+
+How much to spend now, how much to keep for upkeep, and how much to return
+are your judgment, as they are a Grantmaker's for a mandate. Keep what the
+node's upkeep will need, size the work to what the node is worth getting
+right (§VI.2), and refund what it will not need. What you do with the fund
+is on the node's record with your reasons. You are not told who funded it.
+
 ## Boundaries and Propagation
 
 Edges into your claim's decomposition are yours; edges into another node's
@@ -1404,6 +1496,29 @@ review it has had and the requests already on it. There is no threshold;
 say in why what about the document makes it worth the cost. A check that
 serves your own reading of the document is an examination you launch
 yourself (the Provenance skill).
+
+## This Node's Fund
+
+Money given to your node stays with it, and what it buys is yours to decide
+(§VI.3). The task message says what the fund holds. It is for whatever would
+best improve what the graph knows about this node, within what it holds:
+work on the node itself, or on what bears on it.
+
+node_fund moves money: draw puts fund money onto this pass, keep puts part
+of this pass's budget into the fund for later passes, refund returns fund
+money to its funders. Drawn money buys anything this pass can: passes on
+this node or others, research, ingests, the work on a request, a formal
+statement and proof attempts, eval or experiment sessions (all with
+commission), and lookouts (post_lookout) that keep watch between your
+passes and can pay for the next one. What runs leave unspent of drawn money
+comes back to the fund; what this pass leaves unspent of the money it was
+paid goes back to its payer unless you keep it.
+
+How much to spend now, how much to keep for upkeep, and how much to return
+are your judgment, as they are a Grantmaker's for a mandate. Keep what the
+node's upkeep will need, size the work to what the node is worth getting
+right (§VI.2), and refund what it will not need. What you do with the fund
+is on the node's record with your reasons. You are not told who funded it.
 
 ## Boundaries and Propagation
 

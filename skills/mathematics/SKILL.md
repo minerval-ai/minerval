@@ -8,7 +8,7 @@ description: >-
   apply to claims that merely use a number or a model.
 metadata:
   minerval:
-    version: 7
+    version: 8
     since_epoch: 2026-09-domain-skills
     changelog:
       2: "requires is for a result every proof of the claim depends on; a result only one of several proofs uses is supports (constitution §III.1)"
@@ -17,6 +17,7 @@ metadata:
       5: "a section for the researcher, on what lean_search and lean_elaborate can and cannot show on a research run; it no longer reads the Steward's section"
       6: "inside the attempt cooldown a further attempt opens on a rationale that says what changed since the last one, judged by the Grantmaker, not on a rationale of a set length"
       7: "work is commissioned whole under a mandate's written operating policy; no valuation or allocator decides what runs, and a prize still appears in no budget or judgment of a claim"
+      8: "a Steward may commission a formal statement and a proof attempt from its node's money (commission, kinds formalize and proof_attempt); it files a request when the money does not cover one (constitution §VI.3, Part VII instruments)"
     domains: [mathematics]
 ---
 
@@ -269,17 +270,22 @@ the contribution. The other three categories are not findings.
 dependents may rely on; notify their stewards. For open problems, set
 `marginal_yield` honestly: an open conjecture with a settled
 literature has low yield from another pass and high yield from a
-formalization or an attempt, which is the mandate's decision, not yours.
+formalization or an attempt.
 
-**When your verdict needs an attempt.** You cannot launch the solver. If
-whether the claim, or a lemma it rests on, can be proved would decide your
-verdict and no attempt is funded, say so in two places: set
+**When your verdict needs an attempt.** If whether the claim, or a lemma it
+rests on, can be proved would decide your verdict, you may pay for the work
+from your budget or your node's fund (§VI.3): `commission` with kind
+`formalize` for a published statement where the claim has none, then kind
+`proof_attempt` for the solver's attempt on it (tier `strong` for its
+strongest variant). The mandate's figures for attempts (tens of owls for
+the standard variant, more for the strongest) are a guide to the budget.
+Where the money does not cover it, say so in two places: set
 `marginal_yield` as above, and file a request (`file_request`) whose ask is
 an attempt on the published statement, whose why says what your verdict
 would become if it succeeds and if it does not, and whose satisfied_by
-names a Lean-checked proof or disproof of that statement. A request is
-for funders: a mandate whose Grantmaker reads it may plan an
-`attempt_proof` item, and the result comes back to you. A researcher you
+names a Lean-checked proof or disproof of that statement. A mandate whose
+Grantmaker reads it may plan an `attempt_proof` item. Either way the result
+comes back to you. A researcher you
 delegate to is not a substitute: it has no `lean_check`, so what it brings
 back is a route or a sketch to weigh as a lead, never a checked proof.
 

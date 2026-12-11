@@ -334,7 +334,10 @@ now), extend your own plan with the work you discovered, and hold money in
 reserve (set_reserve) for the directions that turn out to be worth it. You can regrant part of your
 budget behind another live mandate, or spawn a new one with its own budget
 and its own Grantmaker when a slice of the mission deserves its own
-stewardship; a mandate you fund is still run by its own Grantmaker.
+stewardship; a mandate you fund is still run by its own Grantmaker. Where
+the mission is served by one node being understood as well as money allows,
+you can give to that node's own fund (fund_node), which its Steward spends,
+keeps and refunds as the node needs (§VI.3).
 While you wait, lookouts (spawn_lookout) keep cheap standing watch:
 they follow the graph's change stream in their territory, query it, and
 commission what they find within the limit you give them, raising the rest
