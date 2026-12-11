@@ -244,6 +244,7 @@ vi.mock("../../../src/llm/tools/file-set-tools.js", async (importOriginal) => {
 
 import { runResearcher } from "../../../src/llm/agents/researcher.js";
 import { getConstitution } from "../../../src/llm/prompts/constitution.js";
+import { getInstanceToolDefinitions } from "../../../src/llm/tools/instance-tools.js";
 
 const CLAIM = "aaaaaaaa-0000-4000-8000-000000000001";
 
@@ -670,22 +671,20 @@ describe("a run that takes up a request (#728, #730, #732)", () => {
     expect(task()).toContain("you record no verdict");
   });
 
-  it("records an instance on a node it got through propose_node, and on no other (#1384)", async () => {
-    const MINTED = "dddddddd-0000-4000-8000-000000000004";
-    mocks.proposed = MINTED;
+  it("records an instance on any node a source states, with the tool every agent has (§II.7)", async () => {
+    const ELSEWHERE = "dddddddd-0000-4000-8000-000000000004";
+    mocks.proposed = ELSEWHERE;
     mocks.script.calls = [
-      { name: "record_claim_instance", input: { claim_id: MINTED, source_url: "https://x.org/a", quote: "q", stance: "affirms" } },
-      { name: "propose_node", input: { text: "A proposition the source states." } },
-      { name: "record_claim_instance", input: { claim_id: MINTED, source_url: "https://x.org/a", quote: "q", stance: "affirms" } },
+      { name: "record_claim_instance", input: { claim_id: ELSEWHERE, url: "https://x.org/a", verbatim_text: "q", stance: "affirms" } },
     ];
     await runResearcher(requestInput({ claim: true }));
-    const [before, proposed, after] = mocks.script.outputs;
-    expect(JSON.parse(before!).success).toBe(false);
-    expect(JSON.parse(before!).message).toMatch(/one you got with propose_node/);
-    expect(JSON.parse(proposed!)).toMatchObject({ success: true, node_id: MINTED });
-    expect(JSON.parse(after!).message ?? "").not.toMatch(/one you got with propose_node/);
-    expect(mocks.stewardCalls.at(-1)).toMatchObject({ name: "record_claim_instance", input: { claim_id: MINTED } });
-    expect(mocks.proposalCtx.at(-1)).toMatchObject({ role: "researcher" });
+    // Not one the request bears on, and not proposed in this run.
+    expect(JSON.parse(mocks.script.outputs[0]!)).toMatchObject({ success: true });
+    expect(mocks.stewardCalls.at(-1)).toMatchObject({ name: "record_claim_instance", input: { claim_id: ELSEWHERE } });
+    const tools = mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string }>;
+    for (const name of ["record_claim_instance", "record_question_instance", "record_argument_instance"]) {
+      expect(tools.find((t) => t.name === name)).toEqual(getInstanceToolDefinitions().find((t) => t.name === name));
+    }
   });
 
   it("mints nothing as an instrument: propose_node is a request run's (#1384, §VII.3)", async () => {
@@ -941,12 +940,12 @@ describe("what the researcher may write", () => {
     }
   });
 
-  it("drops claim_id from the researcher's schema and refuses another claim's id", async () => {
+  it("offers the shared tool, and as an instrument refuses another node's id (§VII.3)", async () => {
     await runResearcher(input());
-    const tool = (mocks.toolLoopCalls[0]!.tools as Array<{ name: string; input_schema: { properties: object; required: string[] } }>)
-      .find((t) => t.name === "record_claim_instance")!;
-    expect(Object.keys(tool.input_schema.properties)).not.toContain("claim_id");
-    expect(tool.input_schema.required).toEqual(["url", "verbatim_text", "stance"]);
+    const tool = (mocks.toolLoopCalls[0]!.tools as Array<{ name: string }>).find((t) => t.name === "record_claim_instance")!;
+    expect(tool).toEqual(getInstanceToolDefinitions().find((t) => t.name === "record_claim_instance"));
+    const taskMessage = (mocks.toolLoopCalls[0]!.initialMessages as Array<{ content: string }>)[0]!.content;
+    expect(taskMessage).toMatch(/The instance tools in your toolset record on this node alone/);
 
     mocks.script.calls = [
       { name: "record_claim_instance", input: { ...INSTANCE, claim_id: "bbbbbbbb-0000-4000-8000-000000000002" } },
@@ -954,20 +953,21 @@ describe("what the researcher may write", () => {
     await runResearcher(input());
     expect(JSON.parse(mocks.script.outputs[0]!)).toMatchObject({
       success: false,
-      message: expect.stringMatching(/serves claim aaaaaaaa-0000-4000-8000-000000000001; record_claim_instance records on it alone/),
+      message: expect.stringMatching(/instrument of the Steward of node aaaaaaaa-0000-4000-8000-000000000001, and records instances on that node\s+alone \(§VII\.3\)/),
     });
     expect(mocks.inserted.filter((r) => r.table === "claim_instances")).toEqual([]);
   });
 
   it("records an instance on the run's claim, attributed to the researcher, through the Steward's executor", async () => {
     mocks.script.calls = [
-      { name: "record_claim_instance", input: { ...INSTANCE } },
+      { name: "record_claim_instance", input: { ...INSTANCE, claim_id: CLAIM } },
       { name: "record_claim_instance", input: { ...INSTANCE, claim_id: CLAIM } },
     ];
     await runResearcher(input());
     const first = JSON.parse(mocks.script.outputs[0]!);
     expect(first).toMatchObject({ success: true, instance_id: "instance-1", source_id: "source-1" });
-    expect(first.message).toContain("recorded as yours; the Steward owns the instance set and may correct or detach it");
+    expect(first.message).toContain("recorded as yours");
+    expect(first.message).toContain("The claim's Steward owns the instance set and may correct or detach it");
     expect(JSON.parse(mocks.script.outputs[1]!).success).toBe(true);
     const rows = mocks.inserted.filter((r) => r.table === "claim_instances");
     expect(rows).toHaveLength(2);
@@ -1031,18 +1031,16 @@ describe("a question's instances", () => {
     }
   });
 
-  it("drops question_id from the researcher's schema and refuses another question's id", async () => {
+  it("offers the shared tool, and as an instrument refuses another question's id (§VII.3)", async () => {
     await runResearcher(question());
-    const tool = (mocks.toolLoopCalls[0]!.tools as Array<{ name: string; input_schema: { properties: object; required: string[] } }>)
-      .find((t) => t.name === "record_question_instance")!;
-    expect(Object.keys(tool.input_schema.properties)).not.toContain("question_id");
-    expect(tool.input_schema.required).toEqual(["role"]);
+    const tool = (mocks.toolLoopCalls[0]!.tools as Array<{ name: string }>).find((t) => t.name === "record_question_instance")!;
+    expect(tool).toEqual(getInstanceToolDefinitions().find((t) => t.name === "record_question_instance"));
 
     mocks.script.calls = [{ name: "record_question_instance", input: { ...ASKING, question_id: OTHER } }];
     await runResearcher(question());
     expect(JSON.parse(mocks.script.outputs[0]!)).toMatchObject({
       success: false,
-      message: expect.stringMatching(/serves question aaaaaaaa-0000-4000-8000-000000000001; record_question_instance records on it alone/),
+      message: expect.stringMatching(/records instances on that node\s+alone \(§VII\.3\); record_question_instance named bbbbbbbb/),
     });
     expect(mocks.rawInserts.filter((r) => r.table === "claim_instances")).toEqual([]);
   });
@@ -1051,10 +1049,10 @@ describe("a question's instances", () => {
     mocks.graph.instanceQuestion = { "inst-elsewhere": OTHER };
     mocks.graph.answers = [ANSWER];
     mocks.script.calls = [
-      { name: "record_question_instance", input: { instance_id: "inst-elsewhere", role: "asks" } },
-      { name: "record_question_instance", input: { instance_id: "inst-missing", role: "asks" } },
-      { name: "record_question_instance", input: { ...ASKING, role: "answers", answer_id: OTHER } },
-      { name: "record_question_instance", input: { ...ASKING, role: "asks", answer_id: ANSWER } },
+      { name: "record_question_instance", input: { question_id: CLAIM, instance_id: "inst-elsewhere", role: "asks" } },
+      { name: "record_question_instance", input: { question_id: CLAIM, instance_id: "inst-missing", role: "asks" } },
+      { name: "record_question_instance", input: { ...ASKING, question_id: CLAIM, role: "answers", answer_id: OTHER } },
+      { name: "record_question_instance", input: { ...ASKING, question_id: CLAIM, role: "asks", answer_id: ANSWER } },
     ];
     await runResearcher(question());
     const outs = mocks.script.outputs.map((o) => JSON.parse(o));
@@ -1069,8 +1067,8 @@ describe("a question's instances", () => {
   it("records a question's instance on the run's question, attributed to the researcher", async () => {
     mocks.graph.answers = [ANSWER];
     mocks.script.calls = [
-      { name: "record_question_instance", input: { ...ASKING } },
-      { name: "record_question_instance", input: { ...ASKING, role: "answers", answer_id: ANSWER } },
+      { name: "record_question_instance", input: { ...ASKING, question_id: CLAIM } },
+      { name: "record_question_instance", input: { ...ASKING, question_id: CLAIM, role: "answers", answer_id: ANSWER } },
     ];
     await runResearcher(question());
     const outs = mocks.script.outputs.map((o) => JSON.parse(o));

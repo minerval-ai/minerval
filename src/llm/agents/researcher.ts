@@ -15,7 +15,7 @@
  * turn, one wrap-up notice, an operator pause flag polled every turn, wall
  * and turn caps, and a terminal `report` tool. What the researcher may
  * write: its notebook, the provenance tables through the Provenance skill's
- * tools, the claim's instances through record_claim_instance, and the stored
+ * tools, instances through the instance tools (instance-tools.ts), and the stored
  * copy of a source it fetched, besides the issue reports any agent may raise
  * for the maintainers. Nothing else; a unit test holds that line. A run a Grantmaker launched writes only its
  * notebook: the provenance and examination tools are withheld from it
@@ -83,16 +83,9 @@ import {
 import { createPangramTools } from "../tools/pangram-tools.js";
 import { createReportTools } from "../tools/report-tools.js";
 import { createResearcherReadTools } from "../tools/researcher-read-tools.js";
-import {
-  executeKindTool,
-  getRequestToolDefinitions,
-  getResearcherQuestionInstanceToolDefinition,
-} from "../tools/kind-tools.js";
-import {
-  executeStewardTool,
-  getResearcherInstanceToolDefinition,
-  getResearcherRequestInstanceToolDefinition,
-} from "../tools/steward-tools.js";
+import { rawQuery } from "../../db/client.js";
+import { executeKindTool, getRequestToolDefinitions } from "../tools/kind-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions, INSTANCE_TOOL_NAMES } from "../tools/instance-tools.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition, PROPOSE_NODE_TOOL } from "../tools/node-proposal-tools.js";
 import { REQUEST_OUTCOMES } from "../../schemas/kinds.js";
 import {
@@ -161,29 +154,6 @@ export const SUBMIT_CONTRIBUTION_TOOL: Tool = {
 /** The one request tool a run that takes up a request carries. */
 const FILE_REQUEST_TOOL: Tool = getRequestToolDefinitions("researcher").find((t) => t.name === "file_request")!;
 
-/**
- * The Steward's record_claim_instance, for a run that records on its claim:
- * without the provenance recording tools a new source the researcher finds
- * asserting the claim could only go in its report, since every one of them
- * needs an instance to record on. claim_id is filled from the run.
- */
-const RECORD_INSTANCE_TOOL: Tool = getResearcherInstanceToolDefinition();
-
-/** The same for a run taking up a request: claim_id names the claim (#1384). */
-const REQUEST_RECORD_INSTANCE_TOOL: Tool = getResearcherRequestInstanceToolDefinition();
-
-/** The same, on a question: record_question_instance, question_id filled from the run. */
-const RECORD_QUESTION_INSTANCE_TOOL: Tool = getResearcherQuestionInstanceToolDefinition();
-
-/**
- * record_argument_instance (#541), on the run's node's arguments: a claim's
- * or a quantity's, since a question has no arguments of its own (§II.5).
- */
-const RECORD_ARGUMENT_INSTANCE_TOOL: Tool = getResearcherArgumentInstanceToolDefinition();
-import {
-  executeArgumentInstanceTool,
-  getResearcherArgumentInstanceToolDefinition,
-} from "../tools/argument-instance-tools.js";
 import {
   executeGraphReadTool,
   getGraphReadToolDefinitions,
@@ -473,9 +443,10 @@ export interface ResearcherInput {
   };
   /**
    * The node the run serves. kind is the node's kind; absent is read as
-   * "claim". A claim's instances are recorded with record_claim_instance and
-   * a question's with record_question_instance; a quantity's figures are not
-   * recorded by this run (record_estimate stays the Steward's).
+   * "claim". It decides which instance tools an instrument run is offered:
+   * record_claim_instance on a claim or an artifact, record_question_instance
+   * on a question, record_argument_instance on a claim or a quantity. A
+   * quantity's figures are not recorded by this run (record_estimate).
    */
   claim: { id: string; text: string; domains: string[]; kind?: string } | null;
   /**
@@ -541,6 +512,39 @@ export async function runResearcher(input: ResearcherInput): Promise<ResearcherR
   // (tools/file-set-tools.ts).
   return withAgent(RESEARCHER_AGENT, () => withRunScratch(() => runResearcherImpl(input)));
 }
+
+/**
+ * For a Researcher launched as a Steward's instrument: the refusal for an
+ * instance tool call that names a node other than its admin's, or null
+ * (§VII.3; the toolset comment in runResearcherImpl says why). An id that
+ * names nothing is left to the tool, whose own refusal says so.
+ */
+async function instrumentNodeRefusal(
+  name: string,
+  toolInput: Record<string, unknown>,
+  node: string
+): Promise<string | null> {
+  const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+  let target = "";
+  if (name === "record_claim_instance") target = str(toolInput.claim_id);
+  else if (name === "record_question_instance") target = str(toolInput.question_id);
+  else {
+    const argumentId = str(toolInput.argument_id);
+    if (!UUID_PATTERN.test(argumentId)) return null;
+    const [row] = await rawQuery<{ claim_id: string }>(`SELECT claim_id FROM arguments WHERE id = $1`, [argumentId]);
+    target = row?.claim_id ?? "";
+  }
+  if (!target || target.toLowerCase() === node.toLowerCase()) return null;
+  return JSON.stringify({
+    success: false,
+    message:
+      `Not recorded: this run is an instrument of the Steward of node ${node}, and records instances on that node ` +
+      `alone (§VII.3); ${name} named ${target}. What you found on another node goes in your report, for the Steward ` +
+      `that launched you.`,
+  });
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResult> {
   const config = loadConfig();
@@ -639,17 +643,31 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   // every agent carries, for a tool that failed or misled it (#743).
   const readTools = createResearcherReadTools({ requests: runsRequest });
   const reportTools = createReportTools({ model });
-  // An instance is recorded on the run's node on exactly the runs that get
-  // the provenance recording tools: a launcher that writes the graph, and a
-  // run scoped to a node. A claim proper takes record_claim_instance, a
-  // question record_question_instance; a quantity neither.
+  // The instance tools (instance-tools.ts), on the runs that write the
+  // graph. On its own account, taking up a request, the Researcher records
+  // what a source states on whichever node it states it about, as any
+  // reader does (§II.7). As a Steward's instrument it records on its
+  // admin's node alone: it "answers only to the admin that launched it",
+  // and what it finds "enters the graph only as something the admin
+  // reasoned about and recorded" (§VII.3). The Steward reads what is
+  // recorded on its own node and owns that set; an instance on another
+  // node would enter the graph with no admin of the instrument's behind it.
+  // So the instrument is offered the tools its node's kind takes, and a call
+  // naming another node is refused (instrumentNodeRefusal), which the task
+  // message and the tool result both say.
   const nodeKind = input.claim ? (input.claim.kind ?? "claim") : null;
-  const recordsInstances = graphWrites && nodeKind === "claim" && !proposesNodes;
-  // A run taking up a request records a claim's instances on any claim it
-  // may record on, naming it (#1384).
-  const recordsNamedInstances = proposesNodes;
-  const recordsQuestionInstances = graphWrites && nodeKind === "question";
-  const recordsArgumentInstances = graphWrites && (nodeKind === "claim" || nodeKind === "quantity");
+  const instrumentNode = graphWrites && !takesUpRequest && input.claim ? input.claim.id : null;
+  const instanceTools = !graphWrites || (!input.claim && !takesUpRequest)
+    ? []
+    : instrumentNode
+      ? getInstanceToolDefinitions().filter((t) =>
+          t.name === "record_question_instance"
+            ? nodeKind === "question"
+            : t.name === "record_claim_instance"
+              ? nodeKind === "claim" || nodeKind === "artifact"
+              : nodeKind === "claim" || nodeKind === "quantity"
+        )
+      : getInstanceToolDefinitions();
   const submitsContributions =
     run.requested_by === "grantmaker" && !!run.grant_id && (run.contribution_budget_micro_usd ?? 0) > 0;
 
@@ -689,11 +707,8 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     ...fileSetTools.definitions,
     ...skillLoader.definitions,
     ...skillTools,
-    ...(recordsInstances ? [RECORD_INSTANCE_TOOL] : []),
-    ...(recordsNamedInstances ? [REQUEST_RECORD_INSTANCE_TOOL] : []),
+    ...instanceTools,
     ...(proposesNodes ? [getNodeProposalToolDefinition()] : []),
-    ...(recordsQuestionInstances ? [RECORD_QUESTION_INSTANCE_TOOL] : []),
-    ...(recordsArgumentInstances ? [RECORD_ARGUMENT_INSTANCE_TOOL] : []),
     ...reportTools.definitions,
     NOTEBOOK_WRITE_TOOL,
     NOTEBOOK_READ_TOOL,
@@ -833,64 +848,17 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
         onNode: (id) => recordable.add(id.toLowerCase()),
       }))!;
     }
-    if (name === REQUEST_RECORD_INSTANCE_TOOL.name && recordsNamedInstances) {
-      // A claim this run may record on, named or the run's own (#1384).
-      const named = typeof toolInput.claim_id === "string" ? toolInput.claim_id.trim() : "";
-      const claimId = named || (input.claim && (input.claim.kind ?? "claim") === "claim" ? input.claim.id : "");
-      if (!claimId || !recordable.has(claimId.toLowerCase())) {
-        return JSON.stringify({
-          success: false,
-          message:
-            `${name} records on a claim this request bears on or one you got with propose_node in this run: name it in claim_id` +
-            (recordable.size > 0 ? ` (${[...recordable].join(", ")}).` : "."),
-        });
+    if (INSTANCE_TOOL_NAMES.has(name)) {
+      if (instrumentNode) {
+        const refused = await instrumentNodeRefusal(name, toolInput, instrumentNode);
+        if (refused) return refused;
       }
-      return executeStewardTool(
-        name,
-        { ...toolInput, claim_id: claimId },
-        { trigger: "research", context: run.task, model, recordedBy: RESEARCHER_AGENT }
-      );
-    }
-    if (name === RECORD_INSTANCE_TOOL.name && input.claim) {
-      // The run's claim and no other: the schema has no claim_id, and one
-      // the model supplies anyway that names a different claim is refused.
-      const named = typeof toolInput.claim_id === "string" ? toolInput.claim_id.trim() : "";
-      if (named && named !== input.claim.id) {
-        return JSON.stringify({
-          success: false,
-          message: `This investigation serves claim ${input.claim.id}; record_claim_instance records on it alone.`,
-        });
-      }
-      return executeStewardTool(
-        name,
-        { ...toolInput, claim_id: input.claim.id },
-        { trigger: "research", context: run.task, model, recordedBy: RESEARCHER_AGENT }
-      );
-    }
-    if (name === RECORD_ARGUMENT_INSTANCE_TOOL.name && input.claim && recordsArgumentInstances) {
-      // The run's node's arguments and no other: the executor refuses an
-      // argument on another node.
-      return (await executeArgumentInstanceTool(name, toolInput, {
-        recordedBy: RESEARCHER_AGENT,
-        nodeId: input.claim.id,
+      return (await executeInstanceTool(name, toolInput, {
+        role: "researcher",
+        model,
+        trigger: "research",
+        context: run.task,
       }))!;
-    }
-    if (name === RECORD_QUESTION_INSTANCE_TOOL.name && input.claim) {
-      // The run's question and no other, as for a claim's instances; the
-      // executor checks that an instance_id is this question's and that an
-      // answer_id is in its answer set.
-      const named = typeof toolInput.question_id === "string" ? toolInput.question_id.trim() : "";
-      if (named && named !== input.claim.id) {
-        return JSON.stringify({
-          success: false,
-          message: `This investigation serves question ${input.claim.id}; record_question_instance records on it alone.`,
-        });
-      }
-      return (await executeKindTool(
-        name,
-        { ...toolInput, question_id: input.claim.id },
-        { role: "researcher", claimId: input.claim.id, model, trigger: "research", context: run.task }
-      ))!;
     }
     if (name === SUBMIT_CONTRIBUTION_TOOL.name) {
       const submitted = await submitMandateContribution({ researchRunId: run.id, input: toolInput });

@@ -124,35 +124,38 @@ import {
  * (steward-ownership.ts) and that a node of this kind cannot take: offered,
  * it could only refuse, or record on the node what its kind does not hold.
  * Each set below says why. A tool that writes to another node (record_estimate
- * and record_quantity_reading on any quantity, propose_parent_edge, the
- * lateral links, the request tools) is every Steward's.
+ * and record_quantity_reading on any quantity, the instance tools on any
+ * node (instance-tools.ts), propose_parent_edge, the lateral links, the
+ * request tools) is every Steward's.
  */
 
 /**
  * Withheld from a question's Steward: a question has no verdict of a
- * claim's kind and no arguments of its own, and its instances ask or answer
- * it (§II.5, §III.2); its own tools take their place.
+ * claim's kind and no arguments of its own (§II.5, §III.2); its own tools
+ * take their place. The instance tools are not here: each records on the
+ * node it names, whatever this run stewards (instance-tools.ts), so a
+ * question's Steward records a claim's or an argument's instance it meets
+ * as any reader does.
  */
 const CLAIM_ONLY_TOOLS = new Set([
   "update_claim_assessment",
-  "record_claim_instance",
   "add_argument",
   "write_argument",
   "evaluate_argument",
   "ungroup_subclaim",
   "revise_argument",
   "retire_argument",
-  "record_argument_instance",
   "place_argument_passage",
 ]);
 
 /**
- * Withheld from a quantity's Steward: both always refuse a quantity, whose
- * verdict is an estimate (update_quantity_estimate) and whose sources state
- * figures (record_estimate). Its arguments stay: an argument about a
- * quantity records what it shows (§III.2).
+ * Withheld from a quantity's Steward: it always refuses a quantity, whose
+ * verdict is an estimate (update_quantity_estimate). Its arguments stay: an
+ * argument about a quantity records what it shows (§III.2). Its sources
+ * state figures (record_estimate); record_claim_instance stays, for a claim
+ * a source it reads states.
  */
-const PROPOSITION_ONLY_TOOLS = new Set(["update_claim_assessment", "record_claim_instance"]);
+const PROPOSITION_ONLY_TOOLS = new Set(["update_claim_assessment"]);
 
 /**
  * Withheld from an artifact's Steward (§II.6). An artifact has no verdict of
@@ -165,12 +168,12 @@ const PROPOSITION_ONLY_TOOLS = new Set(["update_claim_assessment", "record_claim
  * (add_decomposition_edge, add_relationship_edge) or mint a parent above it
  * (add_parent_claim) are not its. Its sources are recorded as any node's
  * are: a source that states the artifact or mentions it is an instance of
- * it (§II.6, §II.7), so record_claim_instance stays. propose_parent_edge
- * stays too: another artifact may present this one (a list of models), and
- * the tool refuses a parent that is not an artifact.
+ * it (§II.6, §II.7), with record_claim_instance like every instance tool.
+ * propose_parent_edge stays too: another artifact may present this one (a
+ * list of models), and the tool refuses a parent that is not an artifact.
  */
 const ARTIFACT_WITHHELD_TOOLS = new Set([
-  ...[...CLAIM_ONLY_TOOLS].filter((t) => t !== "record_claim_instance"),
+  ...CLAIM_ONLY_TOOLS,
   "add_decomposition_edge",
   "add_relationship_edge",
   "add_parent_claim",
@@ -970,6 +973,12 @@ async function runClaimStewardImpl(input: {
     ...(kind === "question" || kind === "artifact"
       ? getQuantityToolDefinitions().filter((t) => ANY_QUANTITY_TOOLS.has(t.name))
       : []),
+    // A source that asks or answers a question is recorded on the question,
+    // whatever this run stewards (instance-tools.ts); the question's own
+    // Steward has it with the rest of the question set below.
+    ...(kind === "question"
+      ? []
+      : getQuestionToolDefinitions().filter((t) => t.name === "record_question_instance")),
     ...(kind === "question"
       ? getQuestionToolDefinitions()
       : isCase

@@ -132,14 +132,14 @@ to quote, and the dead ends.
 
 When the provenance tools are in your toolset,
 record only what you actually read, by the Provenance skill's rules: load
-it before you record anything. When record_claim_instance is in your
-toolset too, you may also record, as you read, the instances you find: a
-source that asserts, denies or poses the claim in its own voice. On a
-question, record_question_instance does the same for a source that asks
-or answers it. When record_argument_instance is in your toolset, record a
-source that makes, attacks or mentions one of the node's arguments, matched
-by its inference, not its wording. The Steward owns the instance set and
-may correct or detach what you record.
+it before you record anything. The instance tools in your toolset
+(record_claim_instance, record_question_instance, record_argument_instance)
+record, as you read, where a source states a node, on the node the call
+names (§II.7); an argument instance is matched by its inference, not its
+wording. Each node's Steward owns its instance set and may correct or
+detach what you record. Launched by a Steward, you record on its node
+alone (§VII.3), and the task message says so: what you find bearing on
+another node goes in your report.
 
 Your report and notebook go only to the administrator. What you record on
 the graph is shown to readers: provenance notes, examination findings, and
@@ -390,6 +390,9 @@ const LAUNCHER_NAMES: Record<string, string> = {
 };
 
 /** The user message: who launched the run, the brief, the claim, the budget, and the toolset. */
+/** The instance tools (tools/instance-tools.ts). */
+const INSTANCE_TOOLS = ["record_claim_instance", "record_question_instance", "record_argument_instance"];
+
 export function buildResearcherTaskMessage(input: ResearcherTaskInput): string {
   const launcher = LAUNCHER_NAMES[input.requestedBy] ?? "an administrator of the graph";
   const has = (n: string) => input.toolNames.includes(n);
@@ -415,7 +418,10 @@ export function buildResearcherTaskMessage(input: ResearcherTaskInput): string {
     : input.requestedBy === "curator" || input.requestedBy === "audit"
     ? `This investigation serves the ${input.requestedBy === "curator" ? "Curator's work on the graph's structure" : "Audit Agent's review of a decision"}. It writes nothing to the graph, so the provenance and examination tools are not in your toolset: what you find goes back in your report, as evidence for its judgment.`
     : input.claim
-    ? `The claim this investigation serves, as the graph states it:\n"${input.claim.text}"\n(claim id ${input.claim.id}; read its record with get_claim and get_decomposition.)`
+    ? `The claim this investigation serves, as the graph states it:\n"${input.claim.text}"\n(claim id ${input.claim.id}; read its record with get_claim and get_decomposition.)` +
+      (INSTANCE_TOOLS.some(has)
+        ? ` The instance tools in your toolset record on this node alone (id ${input.claim.id}): you are an instrument of its Steward (§VII.3), and a call naming another node is refused.`
+        : "")
     : input.examination
       ? "This investigation serves a mandate rather than one claim, so the provenance tools that record on a claim are not in your toolset; provenance_read_source is, for reading the document."
       : "This investigation serves a mandate rather than one claim, so the provenance tools, which record on a claim, are not in your toolset.";
@@ -454,9 +460,9 @@ Tools in this run: ${input.toolNames.join(", ")}. ${sandboxLine}${notebookNote}`
 }
 
 /**
- * What a run taking up a request may record (#728): provenance and
- * instances on the nodes it bears on and on the nodes it gets through
- * propose_node (#1384), and sources it reads whole in every case; never a
+ * What a run taking up a request may record (#728): provenance on the nodes
+ * it bears on and on the nodes it gets through propose_node (#1384),
+ * instances on any node, and sources it reads whole in every case; never a
  * verdict.
  */
 /**
@@ -487,11 +493,11 @@ function requestRunLine(input: ResearcherTaskInput, has: (n: string) => boolean)
     underQuote +
     experimentSessionsLine(has, "request");
   const recordsProvenance = has("provenance_record_reading");
-  const instance = has("record_claim_instance")
-    ? " and the instances you find (record_claim_instance)"
-    : has("record_question_instance")
-      ? " and the sources that ask or answer it (record_question_instance)"
-      : "";
+  // The instance tools record on any node a source states, naming it
+  // (instance-tools.ts), whichever nodes the provenance tools reach.
+  const instances = INSTANCE_TOOLS.some(has)
+    ? " The instance tools (record_claim_instance, record_question_instance, record_argument_instance) record where a source you read states any node the graph holds, naming it in the call; that node's Steward owns its instances."
+    : "";
   // A run that may mint (#1384): what a source states that the graph does
   // not hold, it gets or mints through the Matcher, and records on.
   const proposes = has("propose_node");
@@ -501,31 +507,32 @@ function requestRunLine(input: ResearcherTaskInput, has: (n: string) => boolean)
   if (input.claim && recordsProvenance) {
     return (
       `${opening} It bears on one node, the ${input.claim.kind ?? "claim"} "${input.claim.text}" (id ${input.claim.id}; read its record with get_claim and get_decomposition). ` +
-      `You may record what you read on it with the provenance tools${instance}, by the Provenance skill's rules; you record no verdict.${minted}`
+      `You may record what you read on it with the provenance tools, by the Provenance skill's rules; you record no verdict.${minted}${instances}`
     );
   }
   if ((input.requestNodes?.length ?? 0) > 0 && recordsProvenance) {
     return (
       `${opening} It bears on several nodes: ${input.requestNodes!.map((n) => `the ${n.kind} "${n.text}" (${n.id})`).join("; ")}. ` +
-      `You may record what you read on any of them with the provenance tools${instance}, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}`
+      `You may record what you read on any of them with the provenance tools, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}${instances}`
     );
   }
   if (input.examination?.scope === "document") {
     return (
       `${opening} It bears on one document and on no node, so it asks for a review of that document: provenance_read_source reads it, and the examination tools record what you examine and find on its page.` +
       (proposes && recordsProvenance
-        ? ` The provenance tools${instance} record on the nodes you get with propose_node, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}`
-        : " The provenance tools that record on a node are not in your toolset.")
+        ? ` The provenance tools record on the nodes you get with propose_node, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}${instances}`
+        : ` The provenance tools that record on a node are not in your toolset.${instances}`)
     );
   }
   if (proposes && recordsProvenance) {
     return (
-      `${opening} It bears on no node the graph holds. You may record what you read with the provenance tools${instance} on the nodes you get with propose_node, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}`
+      `${opening} It bears on no node the graph holds. You may record what you read with the provenance tools on the nodes you get with propose_node, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}${instances}`
     );
   }
   return (
     `${opening} It bears on no node the graph holds, so the provenance tools that record on a node are not in your toolset` +
-    (has("provenance_read_source") ? "; provenance_read_source is, for reading a source whole." : ".")
+    (has("provenance_read_source") ? "; provenance_read_source is, for reading a source whole." : ".") +
+    instances
   );
 }
 

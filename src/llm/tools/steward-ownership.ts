@@ -15,7 +15,15 @@ import { getUsageContext } from "../usage-context.js";
 /** Where each Steward write tool names its target node. */
 const TARGET: Record<string, { field: string; via?: "argument" | "instance" | "passage" }> = {
   update_claim_assessment: { field: "claim_id" },
-  record_claim_instance: { field: "claim_id" },
+  // record_claim_instance, record_question_instance and
+  // record_argument_instance are absent on purpose: an instance is created
+  // whenever a statement in a source is matched to a node, however the
+  // source came to be read, and which instances a node's page carries is
+  // its Steward's judgment (§II.7). So whoever reads a source records what
+  // it states on the node it states it about, and the Steward curates the
+  // set with the tools below. Correcting an instance already recorded
+  // through those record tools (instance_id) is the Steward's, checked in
+  // each tool with instanceSetRefusal.
   update_claim_instance: { field: "instance_id", via: "instance" },
   detach_claim_instance: { field: "instance_id", via: "instance" },
   reattach_claim_instance: { field: "instance_id", via: "instance" },
@@ -23,7 +31,6 @@ const TARGET: Record<string, { field: string; via?: "argument" | "instance" | "p
   update_canonical_form: { field: "claim_id" },
   add_argument: { field: "claim_id" },
   write_argument: { field: "argument_id", via: "argument" },
-  record_argument_instance: { field: "argument_id", via: "argument" },
   place_argument_passage: { field: "instance_id", via: "passage" },
   evaluate_argument: { field: "argument_id", via: "argument" },
   add_relationship_edge: { field: "parent_id" },
@@ -48,8 +55,10 @@ const TARGET: Record<string, { field: string; via?: "argument" | "instance" | "p
   remove_answer: { field: "question_id" },
   set_answer_relation: { field: "question_id" },
   update_question_assessment: { field: "claim_id" },
-  record_question_instance: { field: "question_id" },
 };
+
+/** The agent name a Steward's run carries (claim-steward.ts, withAgent). */
+const STEWARD_AGENT = "steward";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,15 +82,48 @@ export function notYourNode(nodeId: string, what: string): string | null {
       `Steward writes to it (Part VII). If you think its judgment or structure is wrong, say so ` +
       `in your reasoning and route it there: propose an edge into it with propose_parent_edge, ` +
       `file a request on it (file_request), or raise a structural concern with ` +
-      `escalate_to_curator. A figure or a reading you met in a source goes on any quantity with ` +
+      `escalate_to_curator. A source's statement of a node is recorded on it whoever met the source: ` +
+      `record_claim_instance, record_question_instance, record_argument_instance, and on a quantity ` +
       `record_estimate or record_quantity_reading.`,
   });
 }
 
 /**
+ * Who an instance is recorded as (claim_instances.created_by): the agent
+ * recording it, "claim_steward" for a Steward (the column's value for one
+ * since #278), the agent's own name for any other.
+ */
+export function instanceRecorder(): string {
+  const agent = getUsageContext().agent;
+  return !agent || agent === STEWARD_AGENT ? "claim_steward" : agent;
+}
+
+/**
+ * The refusal for correcting an instance already recorded on `nodeId` (its
+ * stance, its role, its reading), or null. Which instances a node's page
+ * carries, and how each reads its source, is the node's Steward's judgment
+ * (§II.7): recording one is open to whoever read the source, correcting one
+ * is the Steward's, as update_claim_instance and detach_claim_instance are.
+ * A run of any other agent is refused, and a Steward's run on another node.
+ */
+export function instanceSetRefusal(nodeId: string, what: string): string | null {
+  const agent = getUsageContext().agent;
+  if (agent && agent !== STEWARD_AGENT) {
+    return JSON.stringify({
+      success: false,
+      message:
+        `Not changed: ${what} is already recorded on node ${nodeId}, and correcting a node's instances is ` +
+        `its Steward's (§II.7). Nothing was written.`,
+    });
+  }
+  return notYourNode(nodeId, what);
+}
+
+/**
  * The refusal for `toolName` writing to a node other than the run's own, or
  * null. Tools not in the table (reads, escalate_to_curator, the request
- * tools, record_estimate, record_quantity_reading) are never refused here.
+ * tools, record_estimate, record_quantity_reading, the instance record
+ * tools) are never refused here.
  */
 export async function ownershipRefusal(toolName: string, input: Record<string, unknown>): Promise<string | null> {
   const target = TARGET[toolName];

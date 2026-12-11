@@ -33,6 +33,7 @@ import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { createWebSearch, WEB_SEARCH_TOOL_NAME } from "../tools/web-search-tool.js";
 import { executeReadPage, getReadPageToolDefinition } from "../tools/read-page-tool.js";
@@ -112,6 +113,9 @@ async function runContributionReviewImpl(input: {
     getSqlToolDefinition(),
     getFeedItemsToolDefinition(),
     getNodeProposalToolDefinition(),
+    // The instance tools: a source this run reads that states a node is
+    // recorded on that node, and its Steward curates the set (instance-tools.ts).
+    ...getInstanceToolDefinitions(),
     ...researchTools.definitions,
     ...skillLoader.definitions,
     // The tools the skills declare for this role (a price list, say), in
@@ -178,6 +182,8 @@ ${turnBudgetLine(REVIEW_MAX_TURNS)}${skillLoader.pointerNote}`;
       if (research !== null) return research;
       const node = await executeNodeProposalTool(name, toolInput, { role: "contribution_reviewer" });
       if (node !== null) return node;
+      const instance = await executeInstanceTool(name, toolInput, { role: "contribution_reviewer", model, trigger: "contribution_review" });
+      if (instance !== null) return instance;
       const connection = await connectionTools.execute(name, toolInput);
       if (connection !== null) return connection;
       const finding = await findingTools.execute(name, toolInput);

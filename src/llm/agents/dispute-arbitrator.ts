@@ -25,6 +25,7 @@ import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { listSkills } from "../prompts/skills.js";
 import {
@@ -101,6 +102,9 @@ async function runArbitrationImpl(input: {
     getSqlToolDefinition(),
     getFeedItemsToolDefinition(),
     getNodeProposalToolDefinition(),
+    // The instance tools: a source this run reads that states a node is
+    // recorded on that node, and its Steward curates the set (instance-tools.ts).
+    ...getInstanceToolDefinitions(),
     ...researchTools.definitions,
     webSearch.tool,
     ...skillLoader.definitions,
@@ -170,6 +174,8 @@ ${turnBudgetLine(ARBITRATION_MAX_TURNS)}${skillLoader.pointerNote}`;
       if (research !== null) return research;
       const node = await executeNodeProposalTool(name, toolInput, { role: "dispute_arbitrator" });
       if (node !== null) return node;
+      const instance = await executeInstanceTool(name, toolInput, { role: "dispute_arbitrator", model, trigger: "dispute_arbitration" });
+      if (instance !== null) return instance;
       const connection = await connectionTools.execute(name, toolInput);
       if (connection !== null) return connection;
       const finding = await findingTools.execute(name, toolInput);

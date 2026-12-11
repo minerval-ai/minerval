@@ -19,6 +19,8 @@ import { rawQuery } from "../../src/db/client.js";
 import { seedClaim } from "./helpers.js";
 import { executeGovernanceTool } from "../../src/llm/tools/governance-tools.js";
 import { executeStewardTool } from "../../src/llm/tools/steward-tools.js";
+import { executeInstanceTool } from "../../src/llm/tools/instance-tools.js";
+import { runWithUsageContext } from "../../src/llm/usage-context.js";
 import { getClaimInstances } from "../../src/services/claim-service.js";
 import { getProvenanceStory } from "../../src/services/provenance-story-service.js";
 import { getClaimSourceMap, recordInstanceReading } from "../../src/services/source-map-service.js";
@@ -391,5 +393,79 @@ describe("a mention: a source that refers to the claim without taking a side", (
       posing_instances: 0,
       mentioning_instances: 1,
     });
+  });
+});
+
+describe("an instance is recorded on the claim a source states, whoever reads it (§II.7)", () => {
+  const atRun = <T>(ctx: { claimId?: string; agent: string }, fn: () => Promise<T>) =>
+    runWithUsageContext(ctx, fn);
+
+  it("a Steward's run on node A records on claim B; correcting or detaching it stays B's Steward's", async () => {
+    const a = await seedClaim("the node the run stewards");
+    const b = await seedClaim("another claim a source states");
+    const s = await source("A report that states B", "news_article");
+
+    const recorded = await atRun({ claimId: a, agent: "steward" }, () =>
+      steward("record_claim_instance", { claim_id: b, url: s.url, verbatim_text: "B holds.", stance: "affirms" })
+    );
+    expect(recorded).toMatchObject({ success: true });
+    const [row] = await rawQuery<{ claim_id: string; created_by: string }>(
+      `SELECT claim_id, created_by FROM claim_instances WHERE id = $1`,
+      [recorded.instance_id]
+    );
+    expect(row).toEqual({ claim_id: b, created_by: "claim_steward" });
+    expect(recorded.message).toMatch(/The claim's Steward owns the instance set and may correct or detach it/);
+
+    // A's run may not curate B's instances.
+    const update = await atRun({ claimId: a, agent: "steward" }, () =>
+      steward("update_claim_instance", { claim_id: b, instance_id: recorded.instance_id, stance: "denies", reasoning: "x" })
+    );
+    expect(update).toMatchObject({ success: false });
+    expect(update.message).toMatch(/Not written/);
+    const detach = await atRun({ claimId: a, agent: "steward" }, () =>
+      steward("detach_claim_instance", { claim_id: b, instance_id: recorded.instance_id, reason: "x" })
+    );
+    expect(detach).toMatchObject({ success: false });
+    const order = await atRun({ claimId: a, agent: "steward" }, () =>
+      steward("set_instance_order", { claim_id: b, instance_ids: [recorded.instance_id] })
+    );
+    expect(order).toMatchObject({ success: false });
+    const [after] = await rawQuery<{ stance: string; detached_at: Date | null; display_rank: number | null }>(
+      `SELECT stance, detached_at, display_rank FROM claim_instances WHERE id = $1`,
+      [recorded.instance_id]
+    );
+    expect(after).toEqual({ stance: "affirms", detached_at: null, display_rank: null });
+
+    // B's own Steward may.
+    const own = await atRun({ claimId: b, agent: "steward" }, () =>
+      steward("detach_claim_instance", { claim_id: b, instance_id: recorded.instance_id, reason: "states another proposition" })
+    );
+    expect(own).toMatchObject({ success: true });
+  });
+
+  it("any other agent records on any claim, as itself, and is told the Steward's tools for a detached one", async () => {
+    const b = await seedClaim("a claim the Curator meets in a source");
+    const s = await source("A paper the Curator read", "journal_article");
+    const first = await atRun({ agent: "curator" }, () =>
+      executeInstanceTool("record_claim_instance", { claim_id: b, url: s.url, verbatim_text: "B, as the paper puts it.", stance: "affirms" }, { role: "curator" })
+    );
+    const recorded = JSON.parse(first!);
+    expect(recorded).toMatchObject({ success: true });
+    const [row] = await rawQuery<{ created_by: string }>(`SELECT created_by FROM claim_instances WHERE id = $1`, [
+      recorded.instance_id,
+    ]);
+    expect(row!.created_by).toBe("curator");
+
+    await atRun({ claimId: b, agent: "steward" }, () =>
+      steward("detach_claim_instance", { claim_id: b, instance_id: recorded.instance_id, reason: "misreads the paper" })
+    );
+    const again = JSON.parse(
+      (await atRun({ agent: "audit" }, () =>
+        executeInstanceTool("record_claim_instance", { claim_id: b, url: s.url, verbatim_text: "B again.", stance: "affirms" }, { role: "audit" })
+      ))!
+    );
+    expect(again).toMatchObject({ success: false, deduplicated: true, instance_id: recorded.instance_id });
+    expect(again.message).toMatch(/reattach_claim_instance/);
+    expect(again.message).toMatch(/claim's\s+Steward's/);
   });
 });
