@@ -25,6 +25,7 @@ import { loadConfig } from "../config.js";
 import { getRedactorSystemPromptBlocks } from "../llm/prompts/redactor.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../llm/prompts/turn-budget.js";
 import { getRedactorToolDefinitions } from "../llm/tools/redactor-tools.js";
+import { createRedactorReadTools } from "../llm/agents/redactor.js";
 import { getUsageContext, runAtLabel, runWithUsageContext, withAgent, withPassBudget, withSkills } from "../llm/usage-context.js";
 import { withSystemClearance } from "../db/clearance.js";
 import { publishedLabel } from "../labels.js";
@@ -269,8 +270,14 @@ export function trialPage(input: {
   return { execute, outcome };
 }
 
-/** The tools a trial offers: the Redactor's own, without the report tools a real run has for raising issues about real work. */
-const trialTools = (): ToolUnion[] => getRedactorToolDefinitions();
+/**
+ * The tools a trial offers: the Redactor's own at the gate, acting on the
+ * page in memory, and the tools every agent has that read and write nothing
+ * (createRedactorReadTools). A trial records nothing outside the page in
+ * memory, which is why it has none of a real run's writers: no report or
+ * finding about real work, no propose_node, no skill tool that records.
+ */
+const trialTools = (readTools: ToolUnion[]): ToolUnion[] => [...getRedactorToolDefinitions(), ...readTools];
 
 /**
  * Run the Redactor on a sample under a boundary's policy, or a draft of the
@@ -344,16 +351,18 @@ export async function tryTheRedactor(input: {
           withAgent("redactor", async () => {
             runId = (getUsageContext() as { runId?: string }).runId ?? null;
             const config = loadConfig();
+            const model = config.redactorModel || config.stewardModel;
+            const readTools = createRedactorReadTools(model);
             await withSkills([], () =>
               toolUseLoop({
-                initialMessages: [{ role: "user", content: trialTaskMessage() }],
-                tools: trialTools(),
+                initialMessages: [{ role: "user", content: trialTaskMessage() + readTools.pointerNote }],
+                tools: trialTools(readTools.definitions),
                 system: getRedactorSystemPromptBlocks(),
-                model: config.redactorModel || config.stewardModel,
+                model,
                 maxTokens: 16384,
                 maxIterations: RUN_TURN_GUARD,
                 onFinalTool: () => (page.outcome().finished ? { note: "The trial is finished." } : null),
-                executeTool: (name, args) => page.execute(name, args),
+                executeTool: async (name, args) => (await readTools.execute(name, args)) ?? page.execute(name, args),
               })
             );
           })

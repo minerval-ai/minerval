@@ -452,6 +452,7 @@ still fix it. A machine setting always applies at a restart.
 |---|---|---|---|---|---|
 | `fetches.allowlist` | `FETCH_ALLOWLIST` | administrators | live | `auto` | Whether an agent's fetches are held to the list of hosts: auto (where the deployment holds private material), on or off. |
 | `fetches.allowed_hosts` | `FETCH_ALLOWED_HOSTS` | administrators | live | `doi.org,crossref.org,openalex.org,semanticscholar.org,ope...` | The hosts an agent's fetches may go to, each with every host under it, where the list is in force. |
+| `fetches.web_tools_off_for` | `WEB_TOOLS_OFF_FOR` | administrators | live | empty | Agent roles whose runs are offered no web search and no tool that reads the open web, by agent key (redactor, steward, audit, ...). Empty, every role has them. |
 | `fetches.proxy_checks_addresses` | `FETCH_PROXY_CHECKS_ADDRESSES` | the machine | restart | `false` | Whether the proxy in HTTPS_PROXY and HTTP_PROXY resolves each host itself and refuses a non-public address, so a fetch through it leaves the name to the proxy. |
 
 #### `publishing`

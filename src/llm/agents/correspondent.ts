@@ -37,6 +37,7 @@ import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.
 import { createResearchTools } from "../tools/research-tools.js";
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { toolUseLoop } from "../client.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
@@ -221,7 +222,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
   }
   const changesDef = graphChangeDefinition("agent");
 
-  const researchTools = createResearchTools({ requestedBy: "correspondent" });
+  const researchTools = createResearchTools();
   const tools: Tool[] = [
     ...reportTools.definitions,
     ...findingTools.definitions,
@@ -238,6 +239,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
     ...researchTools.definitions,
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
     { name: changesDef.name, description: changesDef.description, input_schema: changesDef.input_schema },
     {
       name: "publish_update",
@@ -479,6 +481,8 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
         if (research !== null) return research;
         const sql = await executeSqlTool(name, toolInput);
         if (sql !== null) return sql;
+        const feedItems = await executeFeedItemsTool(name, toolInput);
+        if (feedItems !== null) return feedItems;
         if (name === changesDef.name) {
           const res = await runGraphChanges(toolInput);
           return JSON.stringify(res.ok ? res.payload : { error: res.message, code: res.code });

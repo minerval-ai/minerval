@@ -45,12 +45,8 @@ import { createWebTools } from "../tools/web-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
-import {
-  GET_RESEARCH_RUN_TOOL_NAME,
-  getResearchRunReadToolDefinition,
-  readResearchRun,
-} from "../tools/research-tools.js";
 import { rawQuery } from "../../db/client.js";
 
 // Tag every LLM call in this agent for the per-token meter (#70); the
@@ -93,11 +89,8 @@ async function runCuratorImpl(input: {
   const reportTools = createReportTools({ model });
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model });
-  // The researcher, for an identity or structure call that turns on what a
-  // literature does (Part VII, Instruments), paid from this pass's budget;
-  // what it finds comes back as a report and writes nothing to the graph.
-  // Offered only when the pass has a budget and the researcher is enabled.
-  const researchTools = createResearchTools({ requestedBy: "curator" });
+  // get_research_run: any research run this label reads (research-tools.ts).
+  const researchTools = createResearchTools();
 
   const claimContextNames = new Set(claimContextTools.map((t) => t.name));
 
@@ -139,15 +132,11 @@ async function runCuratorImpl(input: {
     ...getSpendToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
     // Kinds and requests (§II.1, §II.5, Part VII): correcting a node's kind, and
     // keeping the requests that bear on several nodes or on none.
     getChangeKindToolDefinition(),
     ...getRequestToolDefinitions("curator"),
-    // The full report of work returned on a request it keeps (#718), even
-    // where the researcher is off and the research bundle offers nothing.
-    ...(researchTools.definitions.some((t) => t.name === GET_RESEARCH_RUN_TOOL_NAME)
-      ? []
-      : [getResearchRunReadToolDefinition()]),
     ...skillLoader.definitions,
     // The tools the skills declare for this role (a price list, say), in
     // the toolset whether or not the run loads the skill.
@@ -218,7 +207,6 @@ ${turnBudgetLine(CURATOR_MAX_TURNS, { canSpend: true })}${skillLoader.pointerNot
       const web = await webTools.execute(name, toolInput);
       if (web !== null) return web;
       if (isSkillTool(name)) return executeSkillTool(name, toolInput, { role: "curator" });
-      if (name === GET_RESEARCH_RUN_TOOL_NAME) return readResearchRun(toolInput, { curator: true, role: "curator" });
       // The report channel first (#366): null means "not my tool".
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
@@ -234,6 +222,8 @@ ${turnBudgetLine(CURATOR_MAX_TURNS, { canSpend: true })}${skillLoader.pointerNot
       if (spend !== null) return spend;
       const sqlOut = await executeSqlTool(name, toolInput);
       if (sqlOut !== null) return sqlOut;
+      const feedItems = await executeFeedItemsTool(name, toolInput);
+      if (feedItems !== null) return feedItems;
       // The Matcher receives the domains its caller knows.
       if (name === "match_claim") {
         return executeMatcherTool(name, toolInput, { domains: claimDomains });

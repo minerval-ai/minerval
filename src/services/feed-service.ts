@@ -911,7 +911,8 @@ export type UpdateFeedResult =
  * Change a feed's rule or status. `by: 'grantmaker'` may set any rule
  * (auto_ingest included) and remove or reactivate the feed; `by: 'lookout'`
  * may set its own feed's wake rule and cadence either way, except to or
- * from auto_ingest, which is the Grantmaker's decision.
+ * from auto_ingest, which is the Grantmaker's decision. Either may queue the
+ * items recorded as seen (queueSeen).
  */
 export async function updateFeed(input: {
   lookoutId: string;
@@ -921,7 +922,7 @@ export async function updateFeed(input: {
   status?: string;
   /** Grantmaker only: the feed's default ingest focus; "" or null clears it. */
   ingestFocus?: string | null;
-  /** Grantmaker only: put the items recorded as seen at subscription in the inbox as new (queueSeenItems). */
+  /** Put the items recorded as seen at subscription in the inbox as new (queueSeenItems), whoever asks. */
   queueSeen?: boolean;
 }): Promise<UpdateFeedResult> {
   const feed = await getFeed(input.feedId);
@@ -951,13 +952,6 @@ export async function updateFeed(input: {
       ok: false,
       code: "FOCUS",
       problem: "The feed's default focus is your Grantmaker's; give a focus per item when you triage instead.",
-    };
-  }
-  if (input.queueSeen && input.by !== "grantmaker") {
-    return {
-      ok: false,
-      code: "QUEUE_SEEN",
-      problem: "Triage the seen items yourself: feed_inbox lists them with statuses ['seen'].",
     };
   }
   if (input.queueSeen && status === "removed") {
@@ -996,7 +990,7 @@ export async function updateFeed(input: {
  * back-catalogue to work, not only what arrives later. They expire after
  * the feed's retention from now, and are worked as new items are: an
  * auto_ingest feed ingests them, any other wakes its lookout when its rule
- * says (an item the Grantmaker queued counts as arrived now). A Common
+ * says (an item queued here counts as arrived now). A Common
  * Notes post that was listed without its text is read whole here, through
  * the same API the poller reads.
  */

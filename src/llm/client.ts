@@ -52,6 +52,7 @@ import { ENDPOINT_ID_PREFIX, endpointProviderName, resolveProvider, speaksMessag
 import { withRunDate } from "./run-date.js";
 import { featuresOffNote, withLeadingNote } from "./features-off-note.js";
 import { unclearedServicesNote, withoutUnclearedTools } from "./uncleared-services-note.js";
+import { webToolsOffNote, withoutWebToolsOffHere } from "./web-tools-off.js";
 import { assertProviderCleared, freshenProviderClearance } from "./provider-clearance.js";
 import {
   LABEL_NOTE_HEADING,
@@ -132,14 +133,18 @@ const LONG_RUN_MAX_TOKENS = 128_000;
 async function withRunBrief(
   messages: MessageParam[],
   model: string,
-  tools?: readonly object[]
+  tools?: readonly object[],
+  /** The open-web tools taken out for this run's role (web-tools-off.ts). */
+  webToolsOff: readonly string[] = []
 ): Promise<MessageParam[]> {
   // The passage and the toolset the caller builds next read which services
   // are cleared from this process's copy of the administrators' choice,
   // which is read again here when it is old (provider-clearance.ts).
   await freshenProviderClearance();
   if (!getUsageContext().agent) return messages;
-  const brief = [featuresOffNote(), unclearedServicesNote(model)].filter((note) => note.length > 0);
+  const brief = [featuresOffNote(), unclearedServicesNote(model), webToolsOffNote(webToolsOff)].filter(
+    (note) => note.length > 0
+  );
   // A run that reads material that is not public and has a tool that takes
   // an address is told which addresses its tools take (fetch-rule-note.ts).
   // It is added before the label note, which then stands ahead of it.
@@ -470,13 +475,14 @@ export async function completeWithTools(options: {
   checkBudget();
   const model = options.model ?? DEFAULT_MODEL;
   const adapter = await clearedAdapter(model);
+  const webOffOne = withoutWebToolsOffHere(withoutUnclearedTools(options.tools));
   options = {
     ...options,
     system: withRunDate(options.system),
     // The loop that calls this turn by turn passes the toolset it was
     // briefed with, so the first message is found already briefed.
-    messages: await withRunBrief(options.messages, model, options.tools),
-    tools: withoutUnclearedTools(options.tools),
+    messages: await withRunBrief(options.messages, model, options.tools, webOffOne.removed),
+    tools: webOffOne.tools,
   };
   return adapter.completeWithTools({
     ...options,
@@ -759,11 +765,14 @@ export async function toolUseLoop(options: {
   // held to addresses the deployment was given, and resolve_identifier is
   // offered beside the tools that take one (address-rule.ts). The same
   // toolset and executor come back everywhere else.
-  const addressRule = await underAddressRule(withoutUnclearedTools(options.tools), options.executeTool);
+  // A role an administrator kept off the open web is offered none of its
+  // tools, and told so in the brief (web-tools-off.ts).
+  const webOff = withoutWebToolsOffHere(withoutUnclearedTools(options.tools));
+  const addressRule = await underAddressRule(webOff.tools, options.executeTool);
   options = {
     ...options,
     system: withRunDate(options.system),
-    initialMessages: await withRunBrief(options.initialMessages, streamModel, addressRule.tools),
+    initialMessages: await withRunBrief(options.initialMessages, streamModel, addressRule.tools, webOff.removed),
     tools: addressRule.tools,
     executeTool: addressRule.executeTool,
   };
@@ -1149,11 +1158,12 @@ export async function longRunToolLoop(options: {
   // toolUseLoop.
   // Held to given addresses where the run reads material that is not
   // public, as in toolUseLoop (address-rule.ts).
-  const addressRule = await underAddressRule(withoutUnclearedTools(options.tools), options.executeTool);
+  const webOffLong = withoutWebToolsOffHere(withoutUnclearedTools(options.tools));
+  const addressRule = await underAddressRule(webOffLong.tools, options.executeTool);
   options = {
     ...options,
     system: withRunDate(options.system),
-    initialMessages: await withRunBrief(options.initialMessages, model, addressRule.tools),
+    initialMessages: await withRunBrief(options.initialMessages, model, addressRule.tools, webOffLong.removed),
     tools: addressRule.tools,
     executeTool: addressRule.executeTool,
   };

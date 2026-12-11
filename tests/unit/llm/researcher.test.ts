@@ -435,9 +435,12 @@ describe("toolset by model", () => {
     expect(names.filter((n) => n.startsWith("examination_"))).toEqual([
       "examination_outline", "examination_record_coverage", "examination_record_finding",
     ]);
-    // Reading the document, yes; recording on a claim, no.
-    expect(names.filter((n) => n.startsWith("provenance_"))).toEqual(["provenance_read_source"]);
-    expect(names).not.toContain("record_source_interest");
+    // Reading the document; and, taken up on its own account like any
+    // request, the node tools for a node it gets with propose_node.
+    expect(names.filter((n) => n.startsWith("provenance_"))).toEqual([
+      "provenance_get_map", "provenance_read_source", "provenance_record_reading", "provenance_record_edge",
+    ]);
+    expect(names).toContain("propose_node");
     expect(names).not.toContain("examination_note_finding");
     const task = (mocks.toolLoopCalls.at(-1)!.initialMessages as Array<{ content: string }>)[0]!.content;
     expect(task).toContain(

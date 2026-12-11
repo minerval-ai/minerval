@@ -446,6 +446,14 @@ describe("steward propose_parent_edge into other kinds", () => {
     expect(enqueueSteward).not.toHaveBeenCalled();
   });
 
+  it("refuses an artifact under a claim, quantity or question: only another artifact presents one", async () => {
+    selectRows.push([{ id: PARENT_ID, kind: "claim" }], [{ kind: "artifact" }]);
+    const out = JSON.parse(await propose({ relation: "supports" }));
+    expect(out.success).toBe(false);
+    expect(out.message).toMatch(/an artifact is not a subclaim, subquestion or answer of one/);
+    expect(enqueueSteward).not.toHaveBeenCalled();
+  });
+
   it("proposes into a quantity with the ordinary edge tool", async () => {
     selectRows.push([{ id: PARENT_ID, kind: "quantity" }], [{ kind: "claim" }]);
     const out = JSON.parse(await propose({ relation: "supports" }));

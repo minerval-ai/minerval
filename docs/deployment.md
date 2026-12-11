@@ -366,6 +366,7 @@ Where an agent's fetches may go ([egress.md](egress.md)).
 |---|---|---|
 | `allowlist` | Whether every page, document, feed or file an agent's run fetches, each redirect included, must be from a host on `allowed_hosts`. `"auto"`, the starting value: where the deployment holds material at a label other than `public`, and not on the public graph. `"on"` and `"off"` say so whatever it holds. Independent of `private_runs.fetches`, which says which addresses a run may use. | `FETCH_ALLOWLIST` |
 | `allowed_hosts` | The hosts, each with every host under it. Left out, a starter list of scholarly, reference and official hosts (`src/egress-lists.ts`); an empty list allows none. | `FETCH_ALLOWED_HOSTS` |
+| `web_tools_off_for` | The agent roles, by their key (`redactor`, `steward`, `audit`, ...), whose runs are offered no web search and no tool that reads the open web ([egress.md](egress.md), "Roles kept off the open web"). Empty, the starting value: every role has them. | `WEB_TOOLS_OFF_FOR` |
 
 #### Each label's own posture
 
@@ -489,13 +490,16 @@ decides.
   the same way.
 - **The web app's own settings**, below.
 
-Four things an installer might look for have no setting at all today:
+Four things an installer might look for have no deployment-wide setting
+today:
 
-- **Open-web search** has no off switch. Agents that search do so through
-  Anthropic's API when their model is one Anthropic searches for, and
-  through OpenRouter otherwise.
-- **Page reading** has no off switch and needs no key. Agents and the
-  source workers fetch public pages, and ask Crossref and the Wayback
+- **Open-web search** has no deployment-wide off switch;
+  `fetches.web_tools_off_for` keeps the roles it names off it. Agents that
+  search do so through Anthropic's API when their model is one Anthropic
+  searches for, and through OpenRouter otherwise.
+- **Page reading** has no deployment-wide off switch and needs no key;
+  `fetches.web_tools_off_for` keeps the roles it names off it. Agents and
+  the source workers fetch public pages, and ask Crossref and the Wayback
   Machine about them, directly from the server.
 - **Embeddings** cannot be switched off or pointed elsewhere. They are made
   by OpenAI and need `OPENAI_API_KEY`.
@@ -600,7 +604,7 @@ at that label does not run at all.
 | `embeddings` | `OPENAI_API_KEY` is set. | no |
 | `embeddings_clearance` | For each label besides `public`, whether embeddings are cleared for it. Where they are not, it passes and says what that label goes without: rows written there have no vector, and a search there matches on keywords. | no |
 | `web_search` | Every role that searches the web has what its search needs: models Anthropic does not search for go through OpenRouter and need its key. | no |
-| `page_reading` | Nothing to configure; it says that page reading has no off switch. | no |
+| `page_reading` | Nothing to configure; it says that page reading needs no key. | no |
 | `elicit`, `pangram` | The service is off, or on with its key. Switched on with no key fails. | no |
 | `outside_service_clearance` | For each label besides `public`, which of open-web search through OpenRouter, page reading, Elicit and Pangram are cleared for it, which are not, and which are not in use at all. It passes either way and says what runs at the label go without, and that roles on models Anthropic searches for still search the web under Anthropic's clearance. | no |
 | `payments` | Payments are off, or on with both Stripe keys. One key without the other, or a secret key that is not a Stripe key, fails. | no |

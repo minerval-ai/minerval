@@ -837,6 +837,7 @@ export const WEB_SEARCH_AGENT_MODELS: Readonly<Record<string, readonly string[]>
   "mandate-review.ts": ["grantmakerModel"],
   "lookout.ts": ["lookoutModel"],
   "program-officer.ts": ["programOfficerModel"],
+  "redactor.ts": ["redactorModel"],
   "researcher.ts": ["researcherStrongModel", "researcherStandardModel", "researcherCheapModel"],
 };
 
@@ -849,24 +850,24 @@ function checkWebSearch({ config }: PreflightFacts): Outcome {
   const inside = searching.length - viaOpenRouter.length;
   if (viaOpenRouter.length === 0) {
     return pass(
-      `Open-web search runs inside Anthropic's API for all ${searching.length} roles that search; it has no off switch.`
+      `Open-web search runs inside Anthropic's API for all ${searching.length} roles that search; fetches.web_tools_off_for turns it off for the roles it names.`
     );
   }
   if (config.openrouterApiKey.length === 0) {
     return fail(
       `Open-web search for ${viaOpenRouter.join(", ")} goes through OpenRouter, and OPENROUTER_API_KEY is not set, ` +
-        "so those searches fail; open-web search has no off switch."
+        "so those searches fail; fetches.web_tools_off_for turns it off for the roles it names."
     );
   }
   return pass(
     `Open-web search runs inside Anthropic's API for ${plural(inside, "role")} and through OpenRouter for ` +
-      `${viaOpenRouter.join(", ")}, and OPENROUTER_API_KEY is set; it has no off switch.`
+      `${viaOpenRouter.join(", ")}, and OPENROUTER_API_KEY is set; fetches.web_tools_off_for turns it off for the roles it names.`
   );
 }
 
 function checkPageReading(): Outcome {
   return notApplicable(
-    "Agents read public web pages by fetching them directly, which needs no key; page reading has no off switch."
+    "Agents read public web pages by fetching them directly, which needs no key; fetches.web_tools_off_for turns it off for the roles it names."
   );
 }
 

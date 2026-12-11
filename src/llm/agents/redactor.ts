@@ -7,12 +7,31 @@
  * its task message, like every agent, and works under no other limit: how
  * many passages it removes and how many times a page comes back from Audit
  * are bounded by what the work is paid.
+ *
+ * Besides its tools at the gate it has the tools every agent has (CLAUDE.md,
+ * "Constraints on agents"): the open web, the graph's reads and SQL, skills,
+ * the issue and finding channels, research runs, feed items and
+ * propose_node. It reads text at the page's label, as every agent at that
+ * label does. An administrator who wants its runs kept off the open web
+ * names the role in fetches.web_tools_off_for (web-tools-off.ts), which
+ * holds any role's runs, this one's among them.
  */
+import type { ToolUnion } from "@anthropic-ai/sdk/resources/messages.js";
 import { toolUseLoop } from "../client.js";
 import { loadConfig } from "../../config.js";
 import { getRedactorSystemPromptBlocks } from "../prompts/redactor.js";
+import { listSkills } from "../prompts/skills.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createFindingTools } from "../tools/finding-tools.js";
+import { createResearchTools } from "../tools/research-tools.js";
+import { createWebTools } from "../tools/web-tools.js";
+import { createSkillLoadTools } from "../tools/skill-load-tools.js";
+import { executeSkillTool, getActiveSkillToolDefinitions, isSkillTool } from "../tools/skill-tools.js";
+import { executeGovernanceTool, getGovernanceToolDefinitions } from "../tools/governance-tools.js";
+import { executeSqlTool, getSqlToolDefinition } from "../tools/sql-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { executeRedactorTool, getRedactorToolDefinitions } from "../tools/redactor-tools.js";
 import { withAgent, withSkills } from "../usage-context.js";
@@ -35,6 +54,47 @@ export function redactorTaskMessage(input: { round: number }): string {
   );
 }
 
+/**
+ * The tools every agent has that read and write nothing: the open web, the
+ * graph's reads and SQL, feed items, research runs and load_skill. Shared by
+ * the run below and a trial of the Redactor (redactor-trial-service.ts),
+ * which records nothing and so has these and its tools at the gate alone.
+ */
+export function createRedactorReadTools(model: string): {
+  definitions: ToolUnion[];
+  pointerNote: string;
+  execute: (name: string, input: Record<string, unknown>) => Promise<string | null>;
+} {
+  const webTools = createWebTools(model);
+  const skillLoader = createSkillLoadTools("redactor");
+  // Read only: get_research_run; with no mandate it funds nothing.
+  const researchTools = createResearchTools();
+  const governanceNames = new Set(getGovernanceToolDefinitions().map((t) => t.name));
+  return {
+    definitions: [
+      ...webTools.definitions,
+      ...getGovernanceToolDefinitions(),
+      getSqlToolDefinition(),
+      getFeedItemsToolDefinition(),
+      ...researchTools.definitions,
+      ...skillLoader.definitions,
+    ],
+    pointerNote: skillLoader.pointerNote,
+    async execute(name, input) {
+      const web = await webTools.execute(name, input);
+      if (web !== null) return web;
+      const loaded = await skillLoader.execute(name, input);
+      if (loaded !== null) return loaded;
+      if (governanceNames.has(name)) return executeGovernanceTool(name, input);
+      const sql = await executeSqlTool(name, input);
+      if (sql !== null) return sql;
+      const feedItems = await executeFeedItemsTool(name, input);
+      if (feedItems !== null) return feedItems;
+      return researchTools.execute(name, input);
+    },
+  };
+}
+
 export function runRedactor(input: { pageId: string; model?: string }): Promise<void> {
   return withAgent("redactor", async () => {
     const config = loadConfig();
@@ -47,6 +107,9 @@ export function runRedactor(input: { pageId: string; model?: string }): Promise<
     const page = await releasePage(input.pageId);
     if (!page) throw new Error(`No page ${input.pageId} is read at this run's label.`);
     const reportTools = createReportTools({ model });
+    const findingTools = createFindingTools({ model });
+    const readTools = createRedactorReadTools(model);
+    const skillTools = getActiveSkillToolDefinitions(listSkills(), "redactor");
     // A connection's reading tools only where an administrator ticked the
     // Redactor on it: a new connection is not offered to it, since it
     // decides what leaves and works from the page and the sources it rests
@@ -55,8 +118,16 @@ export function runRedactor(input: { pageId: string; model?: string }): Promise<
     let finished = false;
     await withSkills([], () =>
       toolUseLoop({
-        initialMessages: [{ role: "user", content: redactorTaskMessage({ round: page.round }) }],
-        tools: [...getRedactorToolDefinitions(), ...reportTools.definitions, ...connectionTools.definitions],
+        initialMessages: [{ role: "user", content: redactorTaskMessage({ round: page.round }) + readTools.pointerNote }],
+        tools: [
+          ...getRedactorToolDefinitions(),
+          ...readTools.definitions,
+          getNodeProposalToolDefinition(),
+          ...skillTools,
+          ...reportTools.definitions,
+          ...findingTools.definitions,
+          ...connectionTools.definitions,
+        ],
         system: withConnectionsBlock(getRedactorSystemPromptBlocks(), connectionTools),
         model,
         maxTokens: 16384,
@@ -66,6 +137,13 @@ export function runRedactor(input: { pageId: string; model?: string }): Promise<
         executeTool: async (name, toolInput) => {
           const report = await reportTools.execute(name, toolInput);
           if (report !== null) return report;
+          const finding = await findingTools.execute(name, toolInput);
+          if (finding !== null) return finding;
+          const read = await readTools.execute(name, toolInput);
+          if (read !== null) return read;
+          if (isSkillTool(name)) return executeSkillTool(name, toolInput, { role: "redactor" });
+          const node = await executeNodeProposalTool(name, toolInput, { role: "redactor" });
+          if (node !== null) return node;
           const connection = await connectionTools.execute(name, toolInput);
           if (connection !== null) return connection;
           return executeRedactorTool(name, toolInput, { pageId: input.pageId, model, onFinished: () => (finished = true) });

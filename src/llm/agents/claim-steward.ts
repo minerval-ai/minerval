@@ -64,6 +64,7 @@ import {
   stewardLookoutNote,
 } from "../tools/steward-lookout-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executePolicyReadTool, getPolicyReadToolDefinition } from "../tools/policy-read-tool.js";
 import { executeLeaveStandingTool, getLeaveStandingToolDefinition, LEAVE_STANDING_TOOL_NAME } from "../tools/leave-standing-tool.js";
 import { oneLabelOnly } from "../../services/judgment-version-service.js";
@@ -121,10 +122,20 @@ import {
   type PriorJudgment,
 } from "./pass-outcome.js";
 
+/*
+ * Every Steward, whatever the kind of its node, is offered every Steward
+ * tool, except one that writes only to the node the run stewards
+ * (steward-ownership.ts) and that a node of this kind cannot take: offered,
+ * it could only refuse, or record on the node what its kind does not hold.
+ * Each set below says why. A tool that writes to another node (record_estimate
+ * and record_quantity_reading on any quantity, propose_parent_edge, the
+ * lateral links, the request tools) is every Steward's.
+ */
+
 /**
- * The Steward's tools that belong to propositions and quantities, withheld
- * from a question's Steward: a question has no verdict, no arguments of its
- * own, and its instances ask or answer it (§II.5).
+ * Withheld from a question's Steward: a question has no verdict of a
+ * claim's kind and no arguments of its own, and its instances ask or answer
+ * it (§II.5, §III.2); its own tools take their place.
  */
 const CLAIM_ONLY_TOOLS = new Set([
   "update_claim_assessment",
@@ -140,32 +151,43 @@ const CLAIM_ONLY_TOOLS = new Set([
 ]);
 
 /**
- * The proposition tools withheld from a quantity's Steward: both always
- * refuse a quantity, whose verdict is an estimate (update_quantity_estimate)
- * and whose sources state figures (record_estimate). Its arguments stay: an
- * argument about a quantity records what it shows (§III.2).
+ * Withheld from a quantity's Steward: both always refuse a quantity, whose
+ * verdict is an estimate (update_quantity_estimate) and whose sources state
+ * figures (record_estimate). Its arguments stay: an argument about a
+ * quantity records what it shows (§III.2).
  */
 const PROPOSITION_ONLY_TOOLS = new Set(["update_claim_assessment", "record_claim_instance"]);
 
 /**
- * The Steward's tools withheld from an artifact's Steward (§II.6): an
- * artifact has no verdict of a claim's kind and no arguments of its own; its
- * judgment has its own tool. A decomposition edge joins claims, quantities
- * and questions (§III.1), and an artifact is none of those, so the edge tools
- * that would make it rest on a node, or a node rest on it, are not its. Its
- * sources are recorded as any node's are: a source that states the artifact
- * or mentions it is an instance of it (§II.6, §II.7), so the instance tools
- * stay.
+ * Withheld from an artifact's Steward (§II.6). An artifact has no verdict of
+ * a claim's kind and no arguments of its own (§III.2 gives arguments to
+ * claims and quantities); its judgment has its own tool. A decomposition
+ * edge joins claims, quantities and questions (§III.1), and an artifact is
+ * none of those: it presents the nodes it draws on through its document,
+ * entries or case, each kept as a 'draws_on' edge, and no other edge from
+ * it. So the edge tools that would give the artifact a subclaim
+ * (add_decomposition_edge, add_relationship_edge) or mint a parent above it
+ * (add_parent_claim) are not its. Its sources are recorded as any node's
+ * are: a source that states the artifact or mentions it is an instance of
+ * it (§II.6, §II.7), so record_claim_instance stays. propose_parent_edge
+ * stays too: another artifact may present this one (a list of models), and
+ * the tool refuses a parent that is not an artifact.
  */
 const ARTIFACT_WITHHELD_TOOLS = new Set([
   ...[...CLAIM_ONLY_TOOLS].filter((t) => t !== "record_claim_instance"),
   "add_decomposition_edge",
   "add_relationship_edge",
   "add_parent_claim",
-  "propose_parent_edge",
-  "add_related_claim",
-  "set_related_link",
 ]);
+
+/**
+ * The quantity tools that write to the quantity the call names, whichever
+ * node the run stewards (steward-ownership.ts leaves them out of its table):
+ * a figure or a reading met in a source belongs on the quantity it bears
+ * on, whoever meets it. Offered to the Steward of a question or an artifact
+ * as well, whose own tools are not the quantity set.
+ */
+const ANY_QUANTITY_TOOLS = new Set(["record_estimate", "record_quantity_reading"]);
 
 /** What a node is called to its Steward. */
 function nounOf(kind: NodeKind, subtype: ArtifactSubtype | null): string {
@@ -912,13 +934,8 @@ async function runClaimStewardImpl(input: {
   const reportTools = createReportTools({ model });
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model });
-  // The delegation channel (#298): the researcher, launched from this run
-  // on this claim and paid from this pass's budget. The bundle counts the
-  // runs it launches for the record; money, not the count, bounds them.
-  const researchTools = createResearchTools({
-    requestedBy: "claim_steward",
-    claimId: input.claimId,
-  });
+  // get_research_run: any research run this label reads (research-tools.ts).
+  const researchTools = createResearchTools();
 
   // The code-execution sandbox, for the Steward's own analysis (§IV.1): an
   // Anthropic server tool, so present only when this run's model is
@@ -942,6 +959,7 @@ async function runClaimStewardImpl(input: {
     ...getStewardLookoutToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
     // Where a page may be shown below its label, the policy it would be
     // shown under (label-note.ts). Not on the public graph.
     ...(oneLabelOnly() ? [] : [getPolicyReadToolDefinition()]),
@@ -949,6 +967,12 @@ async function runClaimStewardImpl(input: {
     // outcome on a node at a label it reads (label-note.ts). Not on the
     // public graph.
     ...(oneLabelOnly() ? [] : [getLeaveStandingToolDefinition()]),
+    // A figure or a reading met in a source goes on its quantity, whatever
+    // this run stewards (ANY_QUANTITY_TOOLS); the rest of the quantity set
+    // is offered below with the kinds whose node is a claim or a quantity.
+    ...(kind === "question" || kind === "artifact"
+      ? getQuantityToolDefinitions().filter((t) => ANY_QUANTITY_TOOLS.has(t.name))
+      : []),
     ...(kind === "question"
       ? getQuestionToolDefinitions()
       : isCase
@@ -1231,6 +1255,8 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
     if (spendOutput !== null) return spendOutput;
     const lookoutOutput = await executeStewardLookoutTool(name, toolInput);
     if (lookoutOutput !== null) return lookoutOutput;
+    const feedItems = await executeFeedItemsTool(name, toolInput);
+    if (feedItems !== null) return feedItems;
     const sqlOutput = await executeSqlTool(name, toolInput);
     if (sqlOutput !== null) return sqlOutput;
     const policyOutput = await executePolicyReadTool(name, toolInput);
