@@ -1568,7 +1568,12 @@ engine executor runs on its own, paid whole from the launcher's budget;
 nobody blocks on it. Its report returns into the launcher's session, shown
 in its next tool result or resuming it if it has paused, or, with no
 session waiting, into the node's inbox (docs/allocation.md, "Sessions that
-pause and resume"). `delegate_research`, which ran the researcher inside
+pause and resume"). It arrives as text with each field of the report once
+(the answer, the findings with their evidence, the sources and whether each
+was read whole, then caveats and the rest; `renderResearchReport`,
+services/research-commission-service.ts, #1396), and `get_research_run`,
+which every agent that can commission research carries, reads the report
+as recorded with the run's notebook. `delegate_research`, which ran the researcher inside
 the launcher's turn and blocked it, is retired. It answers only to its launcher, owns nothing, and cannot
 launch instruments of its own. The report opens with an outcome (answered,
 partly answered, not answered, ill posed) and gives each finding with its

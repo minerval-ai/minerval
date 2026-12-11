@@ -108,7 +108,11 @@ and what they spent, verdicts moving, requests filed. Changes wake you at
 most once every 15 minutes, so a burst is read together rather than one run
 each. An entry listed to you is not listed again once your run ends, so read
 what matters now; entries beyond the list wait for your next run, which reads
-on from the last one shown. query_sql answers what
+on from the last one shown. A message that arrived is listed with where it
+stands now: whether a pass has read and answered it, and whether the node's
+judgment in force was recorded before or after it arrived; get_claim with
+include judgment_inputs says which nodes and sources that judgment was made
+against. query_sql answers what
 the list doesn't show (what a node has waiting, what similar work cost, what
 the mandate has already funded nearby); the sql skill lists the views.
 

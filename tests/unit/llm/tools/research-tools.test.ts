@@ -222,4 +222,15 @@ describe("research the Curator and the Audit Agent commissioned", () => {
     mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: CLAIM, grant_id: null, requested_by: "claim_steward", tools: [], notebook: {} });
     expect(JSON.parse((await curator.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(false);
   });
+  it("is how a Consistency Checker or a Correspondent rereads research it commissioned (#1396)", async () => {
+    for (const role of ["consistency_checker", "correspondent"]) {
+      const tools = createResearchTools({ requestedBy: role });
+      expect(tools.definitions.map((t) => t.name)).toEqual(["get_research_run"]);
+      // Its research is anchored on a node, and still reads as its role's.
+      mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: CLAIM, grant_id: null, requested_by: role, tools: [], notebook: {} });
+      expect(JSON.parse((await tools.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(true);
+      mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: CLAIM, grant_id: null, requested_by: "claim_steward", tools: [], notebook: {} });
+      expect(JSON.parse((await tools.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(false);
+    }
+  });
 });
