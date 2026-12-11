@@ -52,8 +52,8 @@ graph's agents. Its first pass is commissioned like any node's.
 
 A point in an artifact that is properly a claim, quantity or question
 (§II.6) is stated as one with `propose_node`
-(`src/llm/tools/node-proposal-tools.ts`), which every Steward, the Curator
-and a Researcher taking up a request carry. It runs the Matcher itself: a
+(`src/llm/tools/node-proposal-tools.ts`), which every agent carries but
+those its header names, each with the reason. It runs the Matcher itself: a
 match names the node the graph holds (as itself or its negation) and
 nothing is made; a node found new is minted under the Matcher's wording,
 with the importance, domains and optional seed the caller gives, and

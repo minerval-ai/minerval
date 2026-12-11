@@ -93,7 +93,7 @@ describe("Audit toolset without a domain", () => {
     // Every skill's audit-agent tools are offered, loaded or not: the
     // costing skill's price list, the Mathematics reads and the Provenance reads, with the attributed note
     // on an examination's finding (#507).
-    expect(names.slice(-13)).toEqual([
+    expect(names.slice(-14)).toEqual([
       "load_skill",
       // The costing skill's price list, which commission budgets from.
       "cost_sheet",
@@ -108,6 +108,8 @@ describe("Audit toolset without a domain", () => {
       "get_issue",
       "note_finding",
       "search_findings",
+      // Any research run this label reads (research-tools.ts).
+      "get_research_run",
     ]);
     expect(names.filter((n) => n.startsWith("provenance_record") || n === "provenance_write_map")).toEqual([]);
     // No skill is spliced, and none is pointed to.

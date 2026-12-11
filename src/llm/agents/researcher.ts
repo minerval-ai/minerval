@@ -190,6 +190,7 @@ import {
 } from "../tools/graph-read-tools.js";
 import { leanCheckerConfigured } from "../../services/lean-checker-client.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import {
   COMMISSION_EXPERIMENT_SESSION_TOOL,
   commissionExperimentFromRun,
@@ -592,10 +593,9 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   // A Researcher working as an instrument mints nothing: what it finds
   // enters the graph as its admin records it (§VII.3).
   const recordable = new Set<string>([...(input.claim ? [input.claim.id] : []), ...requestNodeIds].map((id) => id.toLowerCase()));
-  // A review of one document for its own sake records on the document's
-  // examination and on no node (When You Review a Document), so it has no
-  // node to mint.
-  const proposesNodes = takesUpRequest && graphWrites && examination?.scope !== "document";
+  // On its own account it may get or mint a node (propose_node) and record
+  // on it; as an instrument it mints nothing (§VII.3, above).
+  const proposesNodes = takesUpRequest && graphWrites;
   // On a request with no node of its own the run records only on nodes it
   // proposes, so its node tools name the node, as on a request on several.
   const namesNodes = (proposesNodes || onRequestNodes) && !input.claim;
@@ -676,6 +676,7 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     // itself, an experiment on models, from its own budget where the
     // deployment runs them (docs/experiment-sessions.md).
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
     ...(config.experimentSessionsEnabled ? [commissionExperimentSessionToolDefinition()] : []),
     getReadPageToolDefinition(),
     // What read_page cannot give: a figure looked at, and the source arXiv
@@ -904,6 +905,8 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     if (read !== null) return read;
     const sql = await executeSqlTool(name, toolInput);
     if (sql !== null) return sql;
+    const feedItems = await executeFeedItemsTool(name, toolInput);
+    if (feedItems !== null) return feedItems;
     const issue = await reportTools.execute(name, toolInput);
     if (issue !== null) return issue;
     if (isElicitTool(name)) return executeElicitTool(name, toolInput, config);

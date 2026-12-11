@@ -1577,8 +1577,8 @@ pause and resume"). It arrives as text with each field of the report once
 (the answer, the findings with their evidence, the sources and whether each
 was read whole, then caveats and the rest; `renderResearchReport`,
 services/research-commission-service.ts, #1396), and `get_research_run`,
-which every agent that can commission research carries, reads the report
-as recorded with the run's notebook. `delegate_research`, which ran the researcher inside
+which every agent carries, reads the report as recorded with the run's
+notebook, for any run at a label the reading run reads. `delegate_research`, which ran the researcher inside
 the launcher's turn and blocked it, is retired. It answers only to its launcher, owns nothing, and cannot
 launch instruments of its own. The report opens with an outcome (answered,
 partly answered, not answered, ill posed) and gives each finding with its
@@ -1648,15 +1648,14 @@ request (`launcherWritesGraph`, `src/services/research-run-service.ts`).
 Research the Curator or the Audit Agent launches reads and reports in the
 same way: the Curator owns structure, not sources, and the Audit Agent
 judges the record rather than adding to it. Both pay from their run's own
-action budget, as the Steward does from its pass's, and read back the runs
-their role launched with `get_research_run`. A run that takes up a request
+action budget, as the Steward does from its pass's, and read back runs
+with `get_research_run`. A run that takes up a request
 records as Part VII has the Researcher record, since its brief is the
 request as filed and whoever funded it adds nothing: on a request bearing
 on one node it runs with that node (its provenance, its instances, its
 domain skills); on one bearing on several, its node provenance tools take a
 `claim_id` limited to those nodes; and it has `provenance_read_source`
-whatever the request bears on. Unless it reviews one document for its own
-sake, it also has `propose_node` (`src/llm/tools/node-proposal-tools.ts`),
+whatever the request bears on. It also has `propose_node` (`src/llm/tools/node-proposal-tools.ts`),
 which gets or mints through the Matcher the node a source states that the
 graph does not hold, and it may record instances (`record_claim_instance`,
 naming the claim) and provenance on each node it gets that way as on the
@@ -1747,8 +1746,8 @@ sends one now.
 **The record.** Each launch is a `research_runs` row: the brief, the model
 and tier, the ceiling, the spend, the turns, how the run ended (a run that
 ends on its own without calling report is `no_report`), the report, and the
-notebook. A launcher rereads its own runs with `get_research_run`: a
-Steward those on its claim, a Grantmaker those its mandate launched. On the
+notebook. `get_research_run` rereads any run at a label the reading run
+reads, whoever launched it (`src/llm/tools/research-tools.ts`). On the
 claim page the runs are disclosed like solver attempts, with the model and
 the cost, and with the brief when the Steward launched the run; a
 Grantmaker's brief is on its mandate's work (`GET /mandates/:id/work`). The

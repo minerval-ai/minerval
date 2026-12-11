@@ -27,6 +27,7 @@ import { commissionExperimentSession } from "../../services/experiment-session-s
 import { getProgramOfficerSystemPromptBlocks } from "../prompts/program-officer.js";
 import { getGraphReadToolDefinitions, executeGraphReadTool } from "../tools/graph-read-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { createReportTools } from "../tools/report-tools.js";
 import { createWebTools } from "../tools/web-tools.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
@@ -211,14 +212,12 @@ export function commissionForMandate(): Tool {
 const HOLD: Tool = {
   name: "hold",
   description:
-    "Hold a petition or an item for perspective rather than decide it now: until a time, or until named runs " +
-    "on the ledger settle (whichever comes first), saying what you are waiting to learn. Use it when related " +
-    "work is under way and its results would change the decision: deciding the third depth petition on a branch " +
-    "once the first two passes there report, say. It comes back to you then, with your criteria and what the runs you named came to (an ingest's extraction " +
-    "and the nodes its source now carries among them); it is never " +
-    "refused by the time passing. The asking run is told at once, without being woken, that its answer will come " +
-    "later and why. Where a run waits on the petition, the hold must end before that run's session gives up " +
-    "waiting; the brief states that latest time for each petition. Holding is a decision: it is recorded with " +
+    "Hold a petition or an item undecided until a time, or until named runs on the ledger settle, whichever comes " +
+    "first. It comes back to you then, with your criteria and, for each run named, how it ended, what it spent and " +
+    "what came of it (for an ingest, its extraction and the nodes its source now carries). The time passing is " +
+    "never a ground of refusal. The asking run is told at once, without being woken, that its answer will come " +
+    "later and why. Where a run waits on the petition, the hold must end before that run's session stops " +
+    "waiting; the brief gives that latest time for each petition. The hold is recorded as a decision, with " +
     "your criteria.",
   input_schema: {
     type: "object" as const,
@@ -226,7 +225,7 @@ const HOLD: Tool = {
       item: { type: "string", description: "The petition or item: its label from your brief (p1, i1, …) or its id." },
       in_hours: { type: "number", description: "Hold at most this many hours." },
       until: { type: "string", description: "Or: hold at most until this time (ISO 8601, UTC)." },
-      until_runs: { type: "array", items: { type: "string" }, description: "Optional: action ids of runs whose results you are waiting on. Name them to have their results in front of you when it comes back." },
+      until_runs: { type: "array", items: { type: "string" }, description: "Optional: action ids of runs to wait on; the item comes back when they settle, with what they came to." },
       criteria: { type: "string", description: "What you are waiting to learn, and what would decide it." },
     },
     required: ["item", "criteria"],
@@ -336,7 +335,7 @@ export const WRITE_OPERATING_POLICY: Tool = {
 
 export function getOfficerToolDefinitions(role: Role): Tool[] {
   const costing = getActiveSkillToolDefinitions(listSkills(), "program-officer");
-  const base = [DECIDE_PETITIONS, commissionForMandate(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), ...costing];
+  const base = [DECIDE_PETITIONS, commissionForMandate(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), getFeedItemsToolDefinition(), ...costing];
   return role === "officer" ? [...base, ESCALATE] : [...base, WRITE_OPERATING_POLICY];
 }
 
@@ -1039,6 +1038,8 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
   if (graph !== null) return graph;
   const sqlOut = await executeSqlTool(name, input);
   if (sqlOut !== null) return sqlOut;
+  const feedItems = await executeFeedItemsTool(name, input);
+  if (feedItems !== null) return feedItems;
   if (name === "cost_sheet") return executeSkillTool(name, input, { role: "program-officer" });
 
   if (name === "decide_petitions") {

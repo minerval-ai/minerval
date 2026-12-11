@@ -512,8 +512,10 @@ function requestRunLine(input: ResearcherTaskInput, has: (n: string) => boolean)
   }
   if (input.examination?.scope === "document") {
     return (
-      `${opening} It bears on one document and on no node, so it asks for a review of that document, and the provenance tools that record on a node are not in your toolset; ` +
-      "provenance_read_source is, for reading it, and the examination tools, for recording what you examine and find on its page."
+      `${opening} It bears on one document and on no node, so it asks for a review of that document: provenance_read_source reads it, and the examination tools record what you examine and find on its page.` +
+      (proposes && recordsProvenance
+        ? ` The provenance tools${instance} record on the nodes you get with propose_node, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}`
+        : " The provenance tools that record on a node are not in your toolset.")
     );
   }
   if (proposes && recordsProvenance) {

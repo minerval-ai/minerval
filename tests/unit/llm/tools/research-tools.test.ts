@@ -121,10 +121,10 @@ beforeEach(() => {
 });
 
 describe("definitions", () => {
-  it("offers reading runs to every launcher and funding requests to the Grantmaker; nothing launches research inline", () => {
+  it("offers reading runs to every agent and funding requests with a mandate; nothing launches research inline", () => {
     expect(getResearchToolDefinitions().map((t) => t.name)).toEqual(["get_research_run"]);
-    expect(createResearchTools({ requestedBy: "claim_steward", claimId: CLAIM }).definitions.map((t) => t.name)).toEqual(["get_research_run"]);
-    expect(createResearchTools({ requestedBy: "grantmaker", grantId: "g-1" }).definitions.map((t) => t.name)).toEqual([
+    expect(createResearchTools().definitions.map((t) => t.name)).toEqual(["get_research_run"]);
+    expect(createResearchTools({ grantId: "g-1" }).definitions.map((t) => t.name)).toEqual([
       "get_research_run",
       "fund_request",
     ]);
@@ -151,86 +151,30 @@ describe("definitions", () => {
 });
 
 describe("get_research_run", () => {
-  it("returns the run with its report and notebook, and refuses another claim's or mandate's run", async () => {
+  it("returns any run the label reads, with its report and notebook, whoever asks", async () => {
     mocks.getResearchRun.mockResolvedValue({
       id: RUN, claim_id: CLAIM, grant_id: null, requested_by: "claim_steward", task: BRIEF, model: "m", model_tier: "cheap",
       status: "completed", spent_micro_usd: 123_456, turns: 3, tools: ["report"], started_at: new Date(0),
       finished_at: new Date(1), report: { answer: "a" }, notebook: { n: "x" }, error: null,
     });
-    const tools = createResearchTools({ requestedBy: "claim_steward", claimId: CLAIM });
+    const tools = createResearchTools();
     const out = JSON.parse((await tools.execute("get_research_run", { research_run_id: RUN }))!);
     expect(out.success).toBe(true);
     expect(out.research_run.spent_usd).toBe(0.12);
     expect(out.research_run.report).toEqual({ answer: "a" });
     expect(out.research_run.notebook).toEqual({ n: "x" });
-    const other = createResearchTools({ requestedBy: "claim_steward", claimId: "bbbbbbbb-0000-4000-8000-000000000001" });
-    expect(JSON.parse((await other.execute("get_research_run", { research_run_id: RUN }))!).message).toMatch(/another claim, mandate or role/);
-    // A Grantmaker reads only what its mandate launched.
-    const grantmaker = createResearchTools({ requestedBy: "grantmaker", grantId: "grant-1" });
-    expect(JSON.parse((await grantmaker.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(false);
-    mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: null, grant_id: "grant-1", tools: [], notebook: {} });
+    // A mandate's agent reads the same run, and another node's Steward reads it as this one does.
+    const grantmaker = createResearchTools({ grantId: "grant-1" });
     expect(JSON.parse((await grantmaker.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(true);
+    expect(JSON.parse(await readResearchRun({ research_run_id: RUN })).success).toBe(true);
     // A malformed id is refused before it reaches the database.
     const calls = mocks.getResearchRun.mock.calls.length;
     expect(JSON.parse((await tools.execute("get_research_run", { research_run_id: "x" }))!).message).toMatch(/not a research run id/);
     expect(mocks.getResearchRun.mock.calls.length).toBe(calls);
+    // A run the label does not read is not found.
     mocks.getResearchRun.mockResolvedValueOnce(null);
-    expect(JSON.parse((await tools.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(false);
-  });
-  it("serves a request's run to its keeper and to the Steward of each node it bears on, and to no one else (#718)", async () => {
-    const OTHER = "bbbbbbbb-0000-4000-8000-000000000001";
-    const REQUEST = "dddddddd-0000-4000-8000-000000000001";
-    mocks.getResearchRun.mockResolvedValue({
-      id: RUN, claim_id: null, grant_id: null, request_id: REQUEST, requested_by: "request", task: BRIEF,
-      model: "m", model_tier: "strong", status: "completed", spent_micro_usd: 1, turns: 3, tools: [],
-      started_at: new Date(0), finished_at: new Date(1), report: { answer: "a" }, notebook: {}, error: null,
-    });
-    // The request is the Curator's, and bears on CLAIM but not on OTHER.
-    mocks.rawQuery.mockImplementation(async (sql: string, params?: unknown[]) =>
-      sql.includes("FROM requests r")
-        ? [{ keeper_kind: "curator", keeper_claim_id: null, bears: params?.[1] === CLAIM }]
-        : []
-    );
-    const bearsOn = createResearchTools({ requestedBy: "claim_steward", claimId: CLAIM });
-    const read = JSON.parse((await bearsOn.execute("get_research_run", { research_run_id: RUN }))!);
-    expect(read.success).toBe(true);
-    expect(read.research_run.request_id).toBe(REQUEST);
-    expect(read.research_run.report).toEqual({ answer: "a" });
-    const elsewhere = createResearchTools({ requestedBy: "claim_steward", claimId: OTHER });
-    expect(JSON.parse((await elsewhere.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(false);
-    // The Curator reads it because it keeps the request.
-    expect(JSON.parse(await readResearchRun({ research_run_id: RUN }, { curator: true })).success).toBe(true);
-    // A Grantmaker does not, whoever funded the work.
-    const gm = createResearchTools({ requestedBy: "grantmaker", grantId: "grant-1" });
-    expect(JSON.parse((await gm.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(false);
-    // The Steward that keeps a request reads it too.
-    mocks.rawQuery.mockImplementation(async (sql: string) =>
-      sql.includes("FROM requests r") ? [{ keeper_kind: "steward", keeper_claim_id: OTHER, bears: false }] : []
-    );
-    expect(JSON.parse((await elsewhere.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(true);
-    expect(JSON.parse(await readResearchRun({ research_run_id: RUN }, { curator: true })).message).toMatch(/request you keep/);
-  });
-});
-
-describe("research the Curator and the Audit Agent commissioned", () => {
-  it("reads back the runs its role launched, and no other role's", async () => {
-    const curator = createResearchTools({ requestedBy: "curator" });
-    mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: null, grant_id: null, requested_by: "curator", tools: [], notebook: {} });
-    expect(JSON.parse((await curator.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(true);
-    mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: null, grant_id: null, requested_by: "audit", tools: [], notebook: {} });
-    expect(JSON.parse((await curator.execute("get_research_run", { research_run_id: RUN }))!).message).toMatch(/another claim, mandate or role/);
-    mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: CLAIM, grant_id: null, requested_by: "claim_steward", tools: [], notebook: {} });
-    expect(JSON.parse((await curator.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(false);
-  });
-  it("is how a Consistency Checker or a Correspondent rereads research it commissioned (#1396)", async () => {
-    for (const role of ["consistency_checker", "correspondent"]) {
-      const tools = createResearchTools({ requestedBy: role });
-      expect(tools.definitions.map((t) => t.name)).toEqual(["get_research_run"]);
-      // Its research is anchored on a node, and still reads as its role's.
-      mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: CLAIM, grant_id: null, requested_by: role, tools: [], notebook: {} });
-      expect(JSON.parse((await tools.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(true);
-      mocks.getResearchRun.mockResolvedValueOnce({ id: RUN, claim_id: CLAIM, grant_id: null, requested_by: "claim_steward", tools: [], notebook: {} });
-      expect(JSON.parse((await tools.execute("get_research_run", { research_run_id: RUN }))!).success).toBe(false);
-    }
+    const missing = JSON.parse((await tools.execute("get_research_run", { research_run_id: RUN }))!);
+    expect(missing.success).toBe(false);
+    expect(missing.message).toMatch(/read at this run's label/);
   });
 });

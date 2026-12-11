@@ -53,6 +53,7 @@ type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
 import { GRAPH_CHANGE_KINDS, listGraphChanges, messageStandings } from "../../services/graph-change-service.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 
 /** How many change-stream entries one run reads; the rest wait for the next. */
 const GRAPH_FEED_PER_RUN = 60;
@@ -326,6 +327,7 @@ async function runLookoutImpl(input: {
     ...reportTools.definitions,
     ...getGraphReadToolDefinitions(),
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
     ...contributionTools.definitions,
     ...mandateTools.definitions,
     ...connectionTools.definitions,
@@ -690,6 +692,8 @@ async function runLookoutImpl(input: {
           if (graphRead !== null) return graphRead;
           const sqlOut = await executeSqlTool(name, toolInput);
           if (sqlOut !== null) return sqlOut;
+          const feedItems = await executeFeedItemsTool(name, toolInput);
+          if (feedItems !== null) return feedItems;
 
           const mandateTool = await mandateTools.execute(name, toolInput);
           if (mandateTool !== null) return mandateTool;

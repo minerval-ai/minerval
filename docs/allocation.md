@@ -572,9 +572,12 @@ retention counted from then, and are worked as arriving items are, an
 `auto_ingest` feed ingesting them and any other waking its lookout when
 its rule is met, counting them as arrived when queued (#1366). For a
 Common Notes feed the queued posts' text is read then, through the same
-API. `feed_items` lists a lookout's items for the Grantmaker, the seen
-ones included, from the poller's own records, so a feed read through a
-keyed API (which `read_listing` cannot open) can be planned from too.
+API. A lookout queues its own feed's seen items the same way, with
+`queue_seen` on `set_feed_rule`. `feed_items`, which every agent carries
+(`src/llm/tools/feed-items-tool.ts`), lists any lookout's items given its
+id, the seen ones included, from the poller's own records, so a feed read
+through a keyed API (which `read_listing` cannot open) can be planned from
+too.
 Each feed's **wake rule** says when waiting items are
 worth a funded run:
 

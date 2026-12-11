@@ -69,6 +69,26 @@ the model providers are not held to it: each is a host an administrator
 chose for its own purpose ([connections.md](connections.md), and
 `[provider_labels]` in [deployment.md](deployment.md)).
 
+## Roles kept off the open web
+
+Every agent is offered `web_search` and the tools that read the open web
+(`read_page`, `view_image`, `read_arxiv_source`, `read_listing`,
+`check_doi`, `recent_retractions`). A deployment can keep a role's runs off
+the open web altogether, so that nothing they read leaves in a search or a
+fetch: whatever the lists above admit, those runs are offered none of these
+tools.
+
+| Setting | | Environment variable |
+|---|---|---|
+| `fetches.web_tools_off_for` | The roles, by agent key (the key a run is recorded under: `redactor`, `steward` for every Steward, `audit`, `curator`, ...). Empty, the starting value: every role has the open web. | `WEB_TOOLS_OFF_FOR` |
+
+It is the administrators' to change on the Settings page, and is read at
+each run's start. The toolset is filtered in the LLM client
+(`src/llm/web-tools-off.ts`, called from `src/llm/client.ts`), as for a
+service not cleared for a run's label, so no agent's code has to know. A run
+of a role named here is told, in its first message, which tools it lacks
+and why.
+
 ## Eval sessions' containers
 
 An eval session runs code its own model writes, so a list on its fetches

@@ -125,6 +125,9 @@ export const ROLE_VIEW = {
   // mathematics standard ("a checked proof against any status other than
   // verified ... is a coherence failure") is exactly its reading (#742).
   "consistency-checker": ["For every administrator", "Standards for judging"],
+  // The Redactor works at a gate and writes no verdict: the section
+  // addressed to everyone, as the other roles that write none receive.
+  redactor: ["For every administrator"],
 } as const satisfies Record<string, readonly SkillSection[]>;
 
 export type SkillRole = keyof typeof ROLE_VIEW;

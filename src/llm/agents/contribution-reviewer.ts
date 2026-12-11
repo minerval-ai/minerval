@@ -30,6 +30,9 @@ import { createReportTools } from "../tools/report-tools.js";
 import { executeSqlTool, getSqlToolDefinition } from "../tools/sql-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
+import { createResearchTools } from "../tools/research-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { createWebSearch, WEB_SEARCH_TOOL_NAME } from "../tools/web-search-tool.js";
 import { executeReadPage, getReadPageToolDefinition } from "../tools/read-page-tool.js";
@@ -95,6 +98,7 @@ async function runContributionReviewImpl(input: {
   // Read, never kept: a judgment that should rest on a reading is recorded
   // by an agent that keeps it (tools/connection-tools.ts).
   const connectionTools = await createConnectionTools({ config, role: "contribution_reviewer", keeps: false });
+  const researchTools = createResearchTools();
   const tools = [
     ...connectionTools.definitions,
     ...getGovernanceToolDefinitions(),
@@ -106,6 +110,9 @@ async function runContributionReviewImpl(input: {
     // The graph's views, as every agent reads them (skills/sql): a
     // contributor's record, or how a claim's history ran, is a query.
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
+    getNodeProposalToolDefinition(),
+    ...researchTools.definitions,
     ...skillLoader.definitions,
     // The tools the skills declare for this role (a price list, say), in
     // the toolset whether or not the run loads the skill.
@@ -165,6 +172,12 @@ ${turnBudgetLine(REVIEW_MAX_TURNS)}${skillLoader.pointerNote}`;
       if (report !== null) return report;
       const sql = await executeSqlTool(name, toolInput);
       if (sql !== null) return sql;
+      const feedItems = await executeFeedItemsTool(name, toolInput);
+      if (feedItems !== null) return feedItems;
+      const research = await researchTools.execute(name, toolInput);
+      if (research !== null) return research;
+      const node = await executeNodeProposalTool(name, toolInput, { role: "contribution_reviewer" });
+      if (node !== null) return node;
       const connection = await connectionTools.execute(name, toolInput);
       if (connection !== null) return connection;
       const finding = await findingTools.execute(name, toolInput);
