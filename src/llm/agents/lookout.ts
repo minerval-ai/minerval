@@ -40,11 +40,11 @@
  * (lookout-service.ts).
  *
  * A node's Steward may post a lookout too (lookout-fund.ts). It runs the
- * same way with three differences, each said in its briefing and tools: it
- * is paid from the fund its Steward put up, not a mandate's escrow; what it
- * raises and does not pay for itself goes to its Steward's inbox, not to
- * program officers; and it has no feeds and no paid contribution review,
- * which are a mandate's.
+ * same way, feeds included, with three differences, each said in its
+ * briefing and tools: it is paid from the fund its Steward put up, not a
+ * mandate's escrow; what it raises and does not pay for itself goes to its
+ * Steward's inbox, not to program officers; and it has no paid
+ * contribution review, which a mandate's escrow pays for (§VI.3).
  */
 import { keepGrantmakingPromise } from "../private-grantmaking.js";
 import { RUN_TURN_GUARD, runBudgetSentence } from "../prompts/turn-budget.js";
@@ -277,19 +277,17 @@ async function runLookoutImpl(input: {
   let flagsRaised = 0;
   let ingestsProposed = 0;
   let notesLeft = 0;
-  // Feeds are a mandate's (their ingests are its plan's); a Steward's
-  // lookout has read_listing alone.
-  const feedTools = grantId
-    ? createLookoutFeedTools({
-        lookoutId: lookout.id,
-        grantId,
-        commissionLimitMicroUsd: Number(lookout.commission_limit_micro_usd ?? 0),
-        onIngested: (n) => {
-          ingestsProposed += n;
-          flagsRaised += n;
-        },
-      })
-    : null;
+  // A mandate's lookout and a node's follow feeds alike; an ingest from one
+  // is paid from the money behind it, or raised to whoever posted it.
+  const feedTools = createLookoutFeedTools({
+    lookoutId: lookout.id,
+    grantId,
+    commissionLimitMicroUsd: Number(lookout.commission_limit_micro_usd ?? 0),
+    onIngested: (n) => {
+      ingestsProposed += n;
+      flagsRaised += n;
+    },
+  });
 
   // Contributions through the Reviewer, paid from the mandate's escrow (§VI.3).
   // A Steward's lookout brings evidence to its Steward instead (leave_note).
@@ -409,7 +407,7 @@ async function runLookoutImpl(input: {
       },
     },
     // read_listing is every lookout's; the inbox tools only matter with feeds.
-    ...(feedTools && feeds.length > 0 ? feedTools.definitions : [getReadListingToolDefinition()]),
+    ...(feeds.length > 0 ? feedTools.definitions : [getReadListingToolDefinition()]),
     {
       name: "flag_reassessment",
       description:
@@ -583,9 +581,12 @@ async function runLookoutImpl(input: {
   const windowLine =
     commissionWindow && commissionWindow.windowMicroUsd > 0
       ? `- Across items, you may commit at most ${commissionWindow.windowMicroUsd / 1_000_000} owls on your own in any ` +
-        `${commissionWindow.hours} hours. ${lookoutWindowSentence(commissionWindow)} An item that would take you past it goes to the ` +
-        `program officers with its budget, as one above the per-item limit does: several small items in a short ` +
-        `time add up to a large call on the funder's money, and that is the officers' to weigh.\n`
+        `${commissionWindow.hours} hours. ${lookoutWindowSentence(commissionWindow)} An item that would take you past it goes to ` +
+        (stewardNode
+          ? `your Steward's inbox with its budget, as one above the per-item limit does: several small items in a short ` +
+            `time add up to a large call on your fund, and that is your Steward's to weigh.\n`
+          : `the program officers with its budget, as one above the per-item limit does: several small items in a short ` +
+            `time add up to a large call on the funder's money, and that is the officers' to weigh.\n`)
       : "";
   const owls = (micro: number) => Math.round(micro / 10_000) / 100;
   const mandateBounds = (): string =>
@@ -614,7 +615,8 @@ async function runLookoutImpl(input: {
       (stewardLimit > 0
         ? `- You may commission work yourself up to ${owls(stewardLimit)} owls for each item (name budget_owls), paid ` +
           `from the same fund, so every owl you commission is a run fewer of watching. Anything above the limit, ` +
-          `or raised without a budget, goes to your Steward's inbox for its next pass, and your Steward decides.\n`
+          `or raised without a budget, goes to your Steward's inbox for its next pass, and your Steward decides.\n` +
+          windowLine
         : `- Your commission limit is 0: everything you raise goes to your Steward's inbox for its next pass, ` +
           `and your Steward decides what is worth its money.\n`);
   const briefing =
@@ -751,8 +753,8 @@ async function runLookoutImpl(input: {
             if ("ok" in page) return JSON.stringify(page);
             return JSON.stringify({ days, ...page });
           }
-          // A Steward's lookout has no feed tools but is offered read_listing (#1339).
-          const feedResult = feedTools
+          // read_listing is every lookout's; the inbox tools are offered with feeds (#1339).
+          const feedResult = feeds.length > 0
             ? await feedTools.execute(name, toolInput)
             : await executeReadListing(name, toolInput);
           if (feedResult !== null) return feedResult;

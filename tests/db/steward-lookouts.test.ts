@@ -1,15 +1,35 @@
 /**
  * A Steward's own lookout over real SQL (lookout-fund.ts,
- * steward-lookout-tools.ts): the fund leaves the Steward's pass and keeps
+ * lookout-tools.ts): the fund leaves the Steward's pass and keeps
  * its payer; each run is paid from it at the run's estimate and gives back
  * what it did not spend; a fund that cannot pay for a run pauses the
  * lookout and tells the node's inbox, and a top-up resumes it; what the
  * lookout raises and does not pay for goes to its Steward's inbox, and what
  * it commissions within its limit comes out of the fund; retiring it
- * returns what is left. Only the node's own Steward amends it.
+ * returns what is left. It follows feeds as a mandate's lookout does, and
+ * GET /lookouts/:id/feed-items reads what they brought. Only the node's own
+ * Steward changes it or its feeds; a mandate's lookouts are refused to it.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { randomUUID } from "node:crypto";
+
+const net = vi.hoisted(() => ({ pages: new Map<string, string>(), fetched: [] as string[] }));
+
+vi.mock("../../src/services/url-guard.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../src/services/url-guard.js")>();
+  return {
+    ...real,
+    assertPublicHttpUrl: async (raw: string) => new URL(raw),
+    fetchPublicUrl: async (url: string) => {
+      net.fetched.push(url);
+      const body = net.pages.get(url);
+      if (body === undefined) throw new Error(`Failed to fetch ${url}: 404`);
+      return body;
+    },
+  };
+});
+
 import { rawQuery } from "../../src/db/client.js";
 import { ASSESS_GROUP, completeAction, openDueAgentRuns } from "../../src/services/action-service.js";
 import { commissionNodePass } from "../../src/services/commission-service.js";
@@ -21,9 +41,22 @@ import {
   lookoutRunCostMicroUsd,
 } from "../../src/services/lookout-fund.js";
 import { flagNote, flagReassessment, getLookout } from "../../src/services/lookout-service.js";
-import { executeStewardLookoutTool, stewardLookoutNote } from "../../src/llm/tools/steward-lookout-tools.js";
+import { executeLookoutTool, nodeLookoutNote as stewardLookoutNote } from "../../src/llm/tools/lookout-tools.js";
 import { getUsageContext, runWithUsageContext, withPassBudget } from "../../src/llm/usage-context.js";
+import { feedPollTick } from "../../src/workers/lookout-triggers.js";
 import { OWL, creditOwls, owlBalance, seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
+
+/** The lookout tools as a Steward's run calls them: the poster is the node the run is on. */
+const executeStewardLookoutTool = async (name: string, input: Record<string, unknown>) => {
+  const nodeId = getUsageContext().claimId!;
+  return executeLookoutTool(name, input, { poster: { kind: "node", nodeId }, createdBy: `steward:${nodeId}` });
+};
+
+function rss(site: string, ids: string[]): string {
+  return `<?xml version="1.0"?><rss version="2.0"><channel><title>Feed at ${site}</title><link>${site}</link>
+    ${ids.map((i) => `<item><title>Post ${i}</title><link>${site}/p/${i}</link><guid>${site}/p/${i}</guid><description>About ${i}</description></item>`).join("")}
+  </channel></rss>`;
+}
 
 const BRIEF =
   "Watch the two trials this verdict rests on for retractions, corrections and failed replications.";
@@ -104,6 +137,7 @@ describe("a Steward's own lookout", () => {
     expect(await owlBalance(s.user)).toBe(balanceBefore);
     expect(await lookoutFundLeftMicroUsd(lookout.id)).toBe(OWL);
     expect(await stewardLookoutNote(s.node)).toContain(`${lookout.id} "Trial watch" (active): fund 1 owls`);
+    expect(await stewardLookoutNote(s.node)).toContain("update_lookout changes, tops up, pauses or retires one");
   });
 
   it("pays each run from the fund at its estimate and takes back what the run did not spend", async () => {
@@ -150,7 +184,7 @@ describe("a Steward's own lookout", () => {
     expect(m!.sender_kind).toBe("lookout");
     expect(m!.body).toContain("has paused: its fund holds");
 
-    const topped = await s.call("amend_lookout", { lookout_id: id, add_budget_owls: 1 });
+    const topped = await s.call("update_lookout", { lookout_id: id, add_budget_owls: 1 });
     expect(topped.success).toBe(true);
     expect(await getLookout(id)).toMatchObject({ status: "active", paused_for_fund: false });
   });
@@ -205,11 +239,11 @@ describe("a Steward's own lookout", () => {
     const s = await stewardPass("user");
     const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF, budget_owls: 1 });
     const stranger = await seedClaim("another node");
-    const refused = await s.call("amend_lookout", { lookout_id: id, status: "retired" }, stranger);
+    const refused = await s.call("update_lookout", { lookout_id: id, status: "retired" }, stranger);
     expect(refused.success).toBe(false);
 
     const balance = await owlBalance(s.user);
-    const retired = await s.call("amend_lookout", { lookout_id: id, status: "retired" });
+    const retired = await s.call("update_lookout", { lookout_id: id, status: "retired" });
     expect(retired.success).toBe(true);
     expect(retired.message).toContain("1 owls left in its fund went back");
     expect(await owlBalance(s.user)).toBe(balance + OWL);
@@ -261,5 +295,89 @@ describe("a Steward's own lookout", () => {
     } finally {
       await app.close();
     }
+  });
+  it("follows a feed its Steward adds, which the tick polls, and GET /lookouts/:id/feed-items reads", async () => {
+    const s = await stewardPass("user");
+    const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF, budget_owls: 1 });
+    const site = `https://blog-${randomUUID().slice(0, 8)}.example`;
+    net.pages.set(`${site}/feed`, rss(site, []));
+    const added = await s.call("add_feed", { lookout_id: id, url: `${site}/feed` });
+    expect(added).toMatchObject({ success: true });
+    const [row] = await rawQuery<{ lookout_id: string }>(`SELECT lookout_id FROM lookout_feeds WHERE id = $1`, [added.feed_id]);
+    expect(row!.lookout_id).toBe(id);
+
+    net.pages.set(`${site}/feed`, rss(site, ["a", "b"]));
+    await rawQuery(`UPDATE lookout_feeds SET next_poll_at = now() - interval '1 minute' WHERE id = $1`, [added.feed_id]);
+    net.fetched.length = 0;
+    await feedPollTick({ maxFeeds: 1000 });
+    expect(net.fetched).toContain(`${site}/feed`);
+
+    const tuned = await s.call("update_feed", { lookout_id: id, feed_id: added.feed_id, auto_ingest: true });
+    expect(tuned).toMatchObject({ success: true });
+    const report = await s.call("feed_report", { lookout_id: id });
+    expect(report.feeds).toBe(1);
+
+    const { buildApp } = await import("../../src/server/app.js");
+    const app: FastifyInstance = await buildApp();
+    try {
+      const res = await app.inject({ method: "GET", url: `/lookouts/${id}/feed-items` });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.lookout).toMatchObject({ id, node_id: s.node, mandate_id: null });
+      expect(JSON.stringify(body)).toContain(`${site}/p/a`);
+      const one = await app.inject({ method: "GET", url: `/lookouts/${id}/feed-items?feed_id=${added.feed_id}&status=new,seen` });
+      expect(one.statusCode).toBe(200);
+      const bad = await app.inject({ method: "GET", url: `/lookouts/${id}/feed-items?status=nonsense` });
+      expect(bad.statusCode).toBe(400);
+      const otherFeed = await app.inject({ method: "GET", url: `/lookouts/${id}/feed-items?feed_id=${randomUUID()}` });
+      expect(otherFeed.statusCode).toBe(404);
+      const missing = await app.inject({ method: "GET", url: `/lookouts/${randomUUID()}/feed-items` });
+      expect(missing.statusCode).toBe(404);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("refuses a Steward another node's lookout and a mandate's, and their feeds", async () => {
+    const s = await stewardPass("user");
+    const other = await stewardPass("user");
+    const { lookout_id: theirs } = await other.call("post_lookout", { title: "Their watch", brief: BRIEF, budget_owls: 1 });
+    const site = `https://blog-${randomUUID().slice(0, 8)}.example`;
+    net.pages.set(`${site}/feed`, rss(site, []));
+    const theirFeed = await other.call("add_feed", { lookout_id: theirs, url: `${site}/feed` });
+    expect(theirFeed.success).toBe(true);
+
+    const funder = await seedUser("mandate funder");
+    const { grantId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 10 * OWL });
+    const [m] = await rawQuery<{ id: string }>(
+      `INSERT INTO lookouts (grant_id, title, brief, heartbeat_hours, triggers)
+       VALUES ($1, 'Mandate watch', $2, 24, '["manual"]'::jsonb) RETURNING id`,
+      [grantId, BRIEF]
+    );
+    const mandates = m!.id;
+
+    for (const lookoutId of [theirs, mandates]) {
+      for (const [name, input] of [
+        ["update_lookout", { brief: BRIEF + " Also corrections.", status: "paused" }],
+        ["add_feed", { url: `${site}/feed` }],
+        ["update_feed", { feed_id: theirFeed.feed_id, status: "removed" }],
+        ["poke_lookout", { note: "Look again." }],
+        ["lookout_report", {}],
+        ["feed_report", {}],
+      ] as const) {
+        const r = await s.call(name, { lookout_id: lookoutId, ...input });
+        expect(r, `${name} on ${lookoutId === theirs ? "another node's" : "a mandate's"} lookout`).toMatchObject({
+          success: false,
+          code: "NOT_FOUND",
+        });
+      }
+    }
+    expect(await getLookout(theirs)).toMatchObject({ status: "active" });
+    expect(await getLookout(mandates)).toMatchObject({ status: "active" });
+    const [feed] = await rawQuery<{ status: string }>(`SELECT status FROM lookout_feeds WHERE id = $1`, [theirFeed.feed_id]);
+    expect(feed!.status).toBe("active");
+    const listed = await s.call("list_lookouts", {});
+    expect(JSON.stringify(listed)).not.toContain(theirs);
+    expect(JSON.stringify(listed)).not.toContain(mandates);
   });
 });

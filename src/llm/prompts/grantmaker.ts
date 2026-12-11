@@ -331,7 +331,7 @@ reserve (set_reserve) for the directions that turn out to be worth it. You can r
 budget behind another live mandate, or spawn a new one with its own budget
 and its own Grantmaker when a slice of the mission deserves its own
 stewardship; a mandate you fund is still run by its own Grantmaker.
-While you wait, lookouts (spawn_lookout) keep cheap standing watch:
+While you wait, lookouts (post_lookout) keep cheap standing watch:
 they follow the graph's change stream in their territory, query it, and
 commission what they find within the limit you give them, raising the rest
 to your officers; tighten or retire a watch whose commissions rarely move a

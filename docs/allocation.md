@@ -164,7 +164,7 @@ mission would need:
   mission** (complete_mandate): an exhausted plan is a waypoint, not an
   end; only the agent's judgment (or the funder) completes an
   agent-stewarded mandate;
-- **keep watch between sittings** (spawn_lookout, list_lookouts,
+- **keep watch between sittings** (post_lookout, list_lookouts,
   update_lookout, poke_lookout — "Lookouts" below): the briefing lists
   every lookout the mandate funds, its precision, and every flag raised
   since the last fresh briefing.
@@ -406,7 +406,7 @@ and expensive to have missed: a retracted source under an assessed
 claim, a replication that failed, a dependency whose verdict changed. A
 **lookout** is the mandate's answer: the cheapest agent in the system
 with the narrowest question — *has anything happened, in the scope of my
-brief, that warrants work?* — posted by the Grantmaker (`spawn_lookout`,
+brief, that warrants work?* — posted by the Grantmaker (`post_lookout`,
 in the owner's chat or on a review pass) with a brief in its own words
 (scope, where to look, what to look out for, what to leave alone), a set
 of triggers, and a bounded, delegated slice of the mandate's spending:
@@ -414,7 +414,31 @@ the most it may commission alone for one item (`commission_limit_owls`)
 and, if the Grantmaker sets one, across items in a rolling window
 (`commission_window_owls` per `commission_window_hours`), the rest raised
 to the mandate's program officers (llm/agents/lookout.ts,
-services/lookout-service.ts, services/lookout-window.ts).
+services/lookout-service.ts, services/lookout-window.ts). A node's Steward
+posts lookouts with the same tools ("A Steward's own lookout", below).
+
+**One set of tools, whoever posts.** `post_lookout`, `update_lookout`,
+`add_feed`, `update_feed`, `feed_report`, `read_listing`, `list_lookouts`,
+`lookout_report` and `poke_lookout` (llm/tools/lookout-tools.ts) behave the
+same for every agent that has them. The lookouts a run acts on are its
+poster's: the mandate, on a mandate's run, or the node, on a Steward's pass.
+A mandate's lookouts are its Grantmaker's to post and change, and a node's
+are its own Steward's (Part VII: only the owner writes): a Steward is
+refused another node's lookout and every mandate's, and a mandate's agents
+every node's. The money follows the poster. A mandate's lookout runs from
+its escrow run by run, within its pace, and has no fund (`budget_owls` is
+refused); a node's runs on a fund put up from the pass that posts it,
+because a pass's budget ends with the pass. Program officers have the
+reads (`list_lookouts`, `lookout_report`, `feed_report`) on their
+mandate's lookouts and not the writes, since only the Grantmaker changes
+its mandate. Other agents have none of them: a lookout needs an inbox for
+what it raises and does not pay for, a mandate's or a node's, and the runs
+of the Curator, the Consistency Checker, Audit, the Contribution Reviewer,
+the Dispute Arbitrator, the Redactor, the Researcher, the Matcher, the
+Extractor and the Request Matcher have neither; a Correspondent's mandate's
+lookouts are its Grantmaker's. `feed_items`, which every agent has, reads
+any lookout's items by its id, and so does `GET /lookouts/:id/feed-items`
+(MCP `get_lookout_feed_items`).
 
 Scope is the brief's words, as a mandate's is. "This claim and what it
 turns on" is one shape; "the retraction record behind the nutrition
@@ -423,7 +447,7 @@ the brief is the lookout's judgment, never a keyword filter's.
 
 **Limits are the stored fields, not the brief.** The heartbeat, the
 per-item commission limit and the window a lookout is held to are the ones set on
-`spawn_lookout`/`update_lookout`. The tool's description and result say
+`post_lookout`/`update_lookout`. The tool's description and result say
 so, and each run's task message states them under "Your delegated bounds"
 as the figures that govern wherever the brief names another (a lookout of
 2026-11-13 was briefed "commission at most about 4 owls in a day on your
@@ -552,7 +576,7 @@ earns its runs or loses them; nothing else polices its noise.
 A recurring ingestion pipeline is **a lookout with feeds** (#305). A feed
 is any RSS or Atom feed — an author's blog, a publication, a LessWrong
 user or tag, an arXiv category — added from whatever URL is to hand
-(`add_feed`, or `feeds` on `spawn_lookout`): the URL itself if it is a
+(`add_feed`, or `feeds` on `post_lookout`): the URL itself if it is a
 feed, else the feed the page advertises, else `/feed` or `/rss` on the
 site (services/feed-service.ts). There is no per-platform code and no
 relevance filter, with one exception: on the public graph,
@@ -565,7 +589,7 @@ topic is a broad feed with a brief that says what is in scope.
 fetches each due feed through the URL guard and records its new items in
 the lookout's inbox (`lookout_feed_items`, unique per feed, so a re-poll
 never duplicates). The first poll records what the feed already carries
-as `seen` and queues nothing, unless the Grantmaker asks for those items
+as `seen` and queues nothing, unless the lookout's poster asks for those items
 to be worked (`queue_current` on `add_feed`, or `queue_seen` on
 `update_feed` afterwards): they then become `new`, with the feed's
 retention counted from then, and are worked as arriving items are, an
@@ -594,14 +618,18 @@ worth a funded run:
 queues one `feed` event on the lookout, never one per item, and not again
 while that one waits; items the lookout was already woken for and left
 untriaged wait for its next run without waking it again. A feed may carry
-an `ingest_focus`, set by the Grantmaker: every ingest from it
+an `ingest_focus`: every ingest from it
 (`auto_ingest`, and the lookout's triage unless it gives its own focus)
 then extracts only the claims on that subject, which is how "this
 author's posts on one subject" works from a feed of everything the author
-writes. `auto_ingest` is
-the Grantmaker's alone to set: it is a decision to trust a source
-wholesale. The lookout may retune its other feeds in either direction
-(`set_feed_rule`), and says why in a note.
+writes. A feed's rule, focus and status are set by the lookout's poster
+(`update_feed`) or by the lookout itself (`set_feed_rule`, with a note
+saying why), `auto_ingest` and removing the feed included. `auto_ingest` is
+a decision to trust a source wholesale, and what it commissions is held to
+the lookout's per-item limit and window and to the money behind it, exactly
+as what the lookout commissions by triage is; so the money bounds it
+whoever sets the rule, and the poster bounds a lookout's total with the
+window.
 
 **The lookout reads as it judges right.** `feed_inbox` lists what is
 waiting; `read_item` reads an item as a lead (opening text, headings,
@@ -616,7 +644,7 @@ defer, and skips the rest of a feed in one call. Untriaged items expire
 after the feed's `retain_days`, and expired items are counted, never
 hidden.
 
-**Feeds are on the record.** `feed_report` gives the Grantmaker, per feed,
+**Feeds are on the record.** `feed_report` gives the lookout's poster, per feed,
 the rule, poll health, how items fared (seen at subscribe, waiting,
 deferred, ingested, auto-ingested, skipped, expired unread), and what the
 ingests yielded in the graph; many expired items mean the lookout cannot
@@ -638,13 +666,15 @@ ledger).
 A Steward's attention ends with its pass, and the things its judgment
 rests on can move after it: a trial it weighed is retracted, a
 replication it waited for lands, a subclaim's verdict changes. So every
-kind of Steward (of a claim, a question, a quantity or a list) can post a
-lookout of its own (`post_lookout`, llm/tools/steward-lookout-tools.ts),
-and the node's later passes read its lookouts in their task message, with
-each one's fund, runs and flags and what those flags came to, and may
-amend, top up, pause or retire them (`amend_lookout`). Only the node's
-own Steward does: a lookout posted for a node belongs to the node, not to
-the pass that posted it.
+kind of Steward (of a claim, a question, a quantity or an artifact) can
+post a lookout of its own with the lookout tools a Grantmaker has
+(`post_lookout`, llm/tools/lookout-tools.ts), feeds included, and the
+node's later passes read its lookouts in their task message, with each
+one's fund, runs and flags and what those flags came to, and may change,
+top up, pause or retire them, and add, tune or remove their feeds
+(`update_lookout`, `add_feed`, `update_feed`). Only the node's own Steward
+does: a lookout posted for a node belongs to the node, not to the pass that
+posted it.
 
 **It runs on a fund.** A Steward holds no escrow; it holds the budget of
 the pass it is running. Posting a lookout puts up a **fund** from that
@@ -669,21 +699,24 @@ of runs: the fund is the bound, and the lookout and its Steward both see
 it.
 
 **What it raises goes to its Steward.** It has the mandate lookout's
-reading tools and its triggers less feeds (`retraction`, `graph`, `manual`),
-and a territory that defaults to its own node with everything beneath
-it. Within the per-item limit its Steward set (`commission_limit_owls`,
-0 by default) it commissions a pass or an ingest from its fund; anything
-else it raises, and every note it leaves, goes to its Steward's inbox as
-a message, free, for the node's next pass. A pass it flags on its own node
-leaves its brief in that inbox already. It has no feeds and no paid
-contribution review, which are a mandate's: evidence it finds goes to its
-Steward with `leave_note`. Its role prompt and briefing say which kind of
-lookout it is and what follows.
+reading tools, triggers and feeds, and a territory that defaults to its own
+node with everything beneath it. Within the per-item limit its Steward set
+(`commission_limit_owls`, 0 by default), and the window if it set one, it
+commissions a pass or an ingest from its fund, an ingest from a feed among
+them; anything else it raises, and every note it leaves, goes to its
+Steward's inbox as a message, free, for the node's next pass. A pass it
+flags on its own node leaves its brief in that inbox already. The window is
+checked behind the fund's rows as a mandate's is behind its lock
+(commission-service.ts). It has no paid contribution review, which a
+mandate's escrow pays for: evidence it finds goes to its Steward with
+`leave_note`. Its role prompt and briefing say which kind of lookout it is
+and what follows.
 
 **On the record.** A node's lookouts are public with the node, as a
 mandate's are with its mandate: `GET /claims/:id/lookouts` (MCP
 `get_node_lookouts`) gives each one's brief, status, cadence, triggers,
-fund, commission limit, workspace, last note, precision and recent flags.
+fund, commission limit, workspace, last note, precision and recent flags,
+and `GET /lookouts/:id/feed-items` its feeds' items.
 Who put up the fund is not shown; the Steward is not told either.
 
 ## Correspondents: making things from the graph

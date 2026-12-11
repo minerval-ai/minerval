@@ -138,7 +138,7 @@ vi.mock("../../../src/services/lookout-service.js", () => ({
 }));
 vi.mock("../../../src/services/feed-service.js", () => ({
   FEED_ITEM_STATUSES: ["new", "deferred", "seen", "ingested", "skipped", "expired"],
-  LOOKOUT_SETTABLE_WAKE_RULES: ["batch", "each", "heartbeat", "paused"],
+  FEED_WAKE_RULES: ["batch", "each", "heartbeat", "paused", "auto_ingest"],
   READ_VIEWS: ["lead", "outline", "section", "full"],
   TRIAGE_DECISIONS: ["ingest", "skip", "defer"],
   feedInbox: vi.fn(async () => ({ total: 0, offset: 0, next_offset: null, rows: [] })),
@@ -323,7 +323,7 @@ describe("runLookout", () => {
     expect(state.loop!.model).toBe("openai/gpt-6-luna");
   });
 
-  it("runs read_listing for a Steward's lookout, which has no feed tools (#1339)", async () => {
+  it("runs read_listing for a Steward's lookout, one with no feeds (#1339)", async () => {
     state.lookout = lookout({ grant_id: null });
     state.script = [{ name: "read_listing", input: { url: "https://example.org/archive" } }];
     await runLookout({ lookoutId: LOOKOUT });

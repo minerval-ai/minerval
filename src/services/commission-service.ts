@@ -644,6 +644,20 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
             FOR UPDATE OF al`,
       [fund ? LOOKOUT_FUND_GROUP(payer.lookoutId) : payer.actionId]
     );
+    // A node's lookout's window (#1043), read behind the fund's row locks,
+    // as a mandate's is behind its lock: the fund bounds what it may spend
+    // in all, the window what it may commit alone in a short time.
+    if (fund && input.lookoutId) {
+      const w = await lookoutWindow(input.lookoutId, tx);
+      if (w && w.windowMicroUsd > 0 && budget > w.leftMicroUsd) {
+        return {
+          ok: false,
+          code: "OVER_LOOKOUT_WINDOW",
+          message: lookoutWindowRefusal(w, budget),
+          roomMicroUsd: w.leftMicroUsd,
+        } as const;
+      }
+    }
     const available = sources.reduce((s, r) => s + Number(r.unspent), 0);
     if (available < budget) {
       return {

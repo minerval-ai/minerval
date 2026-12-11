@@ -178,7 +178,7 @@ const AGENTS: AgentMeta[] = [
     invokedWhen: "A funder starts a granting conversation, and autonomously on each active mandate's periodic review pass.",
     model: modelLabel(MODELS.frontier), fn: getGrantmakerSystemPrompt },
   { key: "lookout", name: "Lookout", stage: 9, group: "governance",
-    tagline: "A standing watch a mandate funds: the cheapest agent with the narrowest question. Woken by a heartbeat or a trigger (the retraction poll, a poke), it reads its brief, the graph, the retraction record, and the open web, and raises candidates — a claim to reassess, a source to ingest, a note for its Grantmaker. Others decide on what it raises: it can neither write an assessment nor move money.",
+    tagline: "A standing watch a mandate or a node's Steward posts and funds: the cheapest agent with the narrowest question. Woken by a heartbeat or a trigger (the retraction poll, a feed, a poke), it reads its brief, the graph, the retraction record, its feeds and the open web. It commissions what it finds within the limit its poster gave it and raises the rest (a claim to reassess, a source to ingest, a note) to its poster. It writes no assessment.",
     invokedWhen: "A mandate's Grantmaker posts one with a brief; the ledger then funds a run from the mandate's escrow whenever the lookout is due (its heartbeat) or an input has been queued for it.",
     model: modelLabel(OPENROUTER_MODELS.flash), fn: getLookoutSystemPrompt },
   { key: "program-officer", name: "Program Officer", stage: 9, group: "governance",

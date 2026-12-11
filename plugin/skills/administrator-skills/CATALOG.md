@@ -83,7 +83,7 @@ Designs and stewards funded mandates: surveys the territory, writes its mandate'
 
 ### Lookout (`roles/lookout.md`)
 
-A standing watch a mandate funds: the cheapest agent with the narrowest question. Woken by a heartbeat or a trigger (the retraction poll, a poke), it reads its brief, the graph, the retraction record, and the open web, and raises candidates — a claim to reassess, a source to ingest, a note for its Grantmaker. Others decide on what it raises: it can neither write an assessment nor move money.
+A standing watch a mandate or a node's Steward posts and funds: the cheapest agent with the narrowest question. Woken by a heartbeat or a trigger (the retraction poll, a feed, a poke), it reads its brief, the graph, the retraction record, its feeds and the open web. It commissions what it finds within the limit its poster gave it and raises the rest (a claim to reassess, a source to ingest, a note) to its poster. It writes no assessment.
 
 ### Program Officer (`roles/program-officer.md`)
 

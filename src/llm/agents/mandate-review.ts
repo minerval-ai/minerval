@@ -105,7 +105,8 @@ import {
   mandateClosureBlockers,
   closureBlockedMessage,
 } from "../../services/bounty-service.js";
-import { getLookoutManagementToolDefinitions } from "../tools/lookout-management-tools.js";
+import { getLookoutToolDefinitions } from "../tools/lookout-tools.js";
+import { getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { getCorrespondentManagementToolDefinitions } from "../tools/correspondent-management-tools.js";
 import { listCorrespondents } from "../../services/correspondent-service.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
@@ -492,7 +493,8 @@ async function runMandateReviewImpl(input: {
     // The lookout tools (docs/allocation.md, "Lookouts"): the standing
     // watches this mandate funds. Same implementation as the management
     // chat, through executeManagementTool below.
-    ...getLookoutManagementToolDefinitions(),
+    ...getLookoutToolDefinitions(),
+    getFeedItemsToolDefinition(),
     // The Correspondent tools (#563), through executeManagementTool too.
     ...getCorrespondentManagementToolDefinitions(),
     {
@@ -584,7 +586,7 @@ async function runMandateReviewImpl(input: {
           .join("\n");
   const lookoutText =
     lookouts.length === 0
-      ? `(none. spawn_lookout posts a cheap standing watch over part of the ` +
+      ? `(none. post_lookout posts a cheap standing watch over part of the ` +
         `mission: a retraction watch over your sources, a new-results watch ` +
         `on a live crux, feeds to follow such as an author, a publication, or a topic.)`
       : lookouts

@@ -58,11 +58,7 @@ import { withAgent, runWithUsageContext, withSkills, budgetRefusal, markCurrentR
 import { turnBudgetLine } from "../prompts/turn-budget.js";
 import { getInboxToolDefinitions, executeInboxTool } from "../tools/inbox-tools.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
-import {
-  executeStewardLookoutTool,
-  getStewardLookoutToolDefinitions,
-  stewardLookoutNote,
-} from "../tools/steward-lookout-tools.js";
+import { executeLookoutTool, getLookoutToolDefinitions, nodeLookoutNote } from "../tools/lookout-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executePolicyReadTool, getPolicyReadToolDefinition } from "../tools/policy-read-tool.js";
@@ -955,8 +951,9 @@ async function runClaimStewardImpl(input: {
     ...getStewardToolDefinitions().filter((t) => !withheldFor(kind).has(t.name)),
     ...getInboxToolDefinitions(),
     ...getSpendToolDefinitions(),
-    // Every kind of Steward may keep watch after its pass (#300 follow-up).
-    ...getStewardLookoutToolDefinitions(),
+    // Every kind of Steward may keep watch after its pass, with the lookout
+    // tools every poster has (lookout-tools.ts), on its own node's lookouts.
+    ...getLookoutToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
     getFeedItemsToolDefinition(),
@@ -1084,8 +1081,8 @@ a cent.`
   // own context, when it has one, still comes first.
   const inbox = await openInbox(input.claimId);
   // The watches earlier passes posted on this node, with their funds and
-  // what they raised (steward-lookout-tools.ts). Nothing when there are none.
-  const lookoutNote = await stewardLookoutNote(input.claimId).catch(() => "");
+  // what they raised (lookout-tools.ts). Nothing when there are none.
+  const lookoutNote = await nodeLookoutNote(input.claimId).catch(() => "");
 
   const userMessage = `You have been triggered to steward a ${noun}.
 
@@ -1253,7 +1250,10 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
     if (sessionOutput !== null) return sessionOutput;
     const spendOutput = await executeSpendTool(name, toolInput);
     if (spendOutput !== null) return spendOutput;
-    const lookoutOutput = await executeStewardLookoutTool(name, toolInput);
+    const lookoutOutput = await executeLookoutTool(name, toolInput, {
+      poster: { kind: "node", nodeId: input.claimId },
+      createdBy: `${getUsageContext().agent ?? "steward"}:${input.claimId}`,
+    });
     if (lookoutOutput !== null) return lookoutOutput;
     const feedItems = await executeFeedItemsTool(name, toolInput);
     if (feedItems !== null) return feedItems;

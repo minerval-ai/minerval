@@ -314,7 +314,8 @@ export async function createLookout(input: {
 }
 
 /**
- * Amend a lookout the mandate owns. Only the fields given change; the same
+ * Amend a lookout its poster owns: the mandate, or the node whose Steward
+ * posted it (llm/tools/lookout-tools.ts). Only the fields given change; the same
  * bounds apply. Retiring is final; pausing keeps the record and the
  * workspace for a later resume.
  */
@@ -1193,6 +1194,9 @@ export interface LookoutSummary {
   pending_events: number;
   precision: LookoutPrecision;
   feeds: LookoutFeedSummary[];
+  /** A node's lookout: what its fund holds, in owls, and whether it paused for want of money; null for a mandate's. */
+  fund_owls: number | null;
+  paused_for_fund: boolean;
   created_by: string | null;
   created_at: string;
 }
@@ -1246,9 +1250,18 @@ export async function lookoutFeedSummaries(lookoutId: string): Promise<LookoutFe
   }));
 }
 
-/** The mandate page's lookouts section, and the Grantmaker's list tool. */
+/** The mandate page's lookouts section, and list_lookouts on a mandate's run. */
 export async function summarizeLookouts(grantId: string): Promise<LookoutSummary[]> {
-  const rows = await listLookouts(grantId);
+  return summarizeRows(await listLookouts(grantId));
+}
+
+/** list_lookouts on a pass on a node: the lookouts its Steward posted, retired ones left out. */
+export async function summarizeNodeLookouts(nodeId: string): Promise<LookoutSummary[]> {
+  return summarizeRows((await listNodeLookouts(nodeId)).filter((l) => l.status !== "retired"));
+}
+
+async function summarizeRows(rows: LookoutRow[]): Promise<LookoutSummary[]> {
+  const { lookoutFundLeftMicroUsd } = await import("./lookout-fund.js");
   const out: LookoutSummary[] = [];
   for (const l of rows) {
     const [pending] = await rawQuery<{ n: number }>(
@@ -1280,6 +1293,8 @@ export async function summarizeLookouts(grantId: string): Promise<LookoutSummary
       pending_events: Number(pending?.n ?? 0),
       precision: await lookoutPrecision(l.id),
       feeds: await lookoutFeedSummaries(l.id),
+      fund_owls: l.node_id ? Math.round((await lookoutFundLeftMicroUsd(l.id)) / 10_000) / 100 : null,
+      paused_for_fund: Boolean(l.paused_for_fund),
       created_by: l.created_by,
       created_at: new Date(l.created_at).toISOString(),
     });
