@@ -773,7 +773,9 @@ html address), and where an older pair is still two rows, a quotation not in
 its own row's text is checked against the other's, and the reading says so
 (#1047). An ingest of an abs address reads the paper itself, from its pdf
 address and, where arXiv will not serve that, its html one
-(`arxivFullTextAddresses`, #1394). Each reading records the address it
+(`arxivFullTextAddresses`, #1394); so does an ingest of the paper's arXiv
+DOI (`doi.org/10.48550/arXiv.<id>`), which resolves to the abs page, and it
+is treated as the abs address throughout. Each reading records the address it
 fetched its text from (`source_extractions.fetched_from`). A source at an abs
 address whose stored text no reading recorded fetching from the paper holds
 the abstract page (an ingest before #1394 stored it, or it was handed over

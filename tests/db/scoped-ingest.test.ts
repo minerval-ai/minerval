@@ -179,6 +179,18 @@ describe("what an ingest would only repeat", () => {
     expect(await ingestCoverage(abs, null)).toMatchObject({ covered: true, by: "whole" });
   });
 
+  it("at an arXiv DOI address, covers as at the abs address", async () => {
+    const id = arxivId();
+    const doi = `https://doi.org/10.48550/arXiv.${id}`;
+    const source = await seedSource(doi, "<html>the abstract page</html>");
+    await recordExtraction({ sourceId: source, focus: null, claimsExtracted: 2, claimsCreated: 2, claimsMatched: 0 });
+    expect(await ingestCoverage(doi, null)).toEqual({ covered: false, sourceId: source });
+    // Read whole as the source at the paper's pdf address.
+    const pdf = await seedSource(`https://arxiv.org/pdf/${id}`, "The paper.");
+    await recordExtraction({ sourceId: pdf, focus: null, claimsExtracted: 9, claimsCreated: 7, claimsMatched: 2 });
+    expect(await ingestCoverage(doi, null)).toMatchObject({ covered: true, by: "whole" });
+  });
+
   it("flagIngest reads again a source whose done ingest did not cover it, once", async () => {
     const funder = await seedUser("reread-flag");
     const { grantId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 50_000_000 });
@@ -360,6 +372,18 @@ describe("the extraction worker", () => {
     const again = await createJob("url_extraction", { sourceId, url: abs });
     await handleUrlExtraction({ sourceId, jobId: again.id, url: abs });
     expect(fake.extractInputs[0]).toMatchObject({ content: "The paper, whole." });
+  });
+
+  it("at an arXiv DOI address, reads the paper, not the abstract page it resolves to", async () => {
+    const id = arxivId();
+    const doi = `https://dx.doi.org/10.48550/ARXIV.${id}`;
+    const sourceId = await seedSource(doi);
+    fake.pages[`https://arxiv.org/pdf/${id}`] = "The paper.";
+    const job = await createJob("url_extraction", { sourceId, url: doi });
+    await handleUrlExtraction({ sourceId, jobId: job.id, url: doi });
+    expect(fake.fetched).toEqual([`https://arxiv.org/pdf/${id}`]);
+    expect(fake.extractInputs[0]).toMatchObject({ content: "The paper." });
+    expect(await ingestCoverage(doi, null)).toMatchObject({ covered: true, by: "whole" });
   });
 
   it("at an arXiv abs address with no text yet, stores the paper there and records where from", async () => {

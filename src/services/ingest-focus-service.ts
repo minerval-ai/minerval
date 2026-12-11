@@ -23,7 +23,7 @@ import { createHash } from "node:crypto";
 import { rawQuery } from "../db/client.js";
 import { baseLabel } from "../labels.js";
 import { currentLabel } from "../llm/usage-context.js";
-import { arxivFullTextAddresses, arxivPaperAddress, arxivPaperAddresses } from "./paper-files.js";
+import { arxivAbstractKey, arxivFullTextAddresses, arxivPaperAddress, arxivPaperAddresses } from "./paper-files.js";
 
 export const FOCUS_MAX_CHARS = 1_000;
 
@@ -212,7 +212,7 @@ export type IngestCoverage =
  * ingest of a source with no records is not covered when nothing was ever
  * extracted from it. Only a complete reading covers: one that left no
  * proposal undecided and reported no problem with the document. At an
- * arXiv abstract address, only a reading of the paper's full text covers
+ * arXiv abstract address (abs, or the paper's arXiv DOI), only a reading of the paper's full text covers
  * it: one of the source at the address, recorded as fetched from the
  * paper's pdf or html address, or one of the source at such an address
  * (the worker reads the paper there when the abs source holds the abstract
@@ -261,8 +261,8 @@ export async function ingestCoverage(url: string, focus: string | null): Promise
   return { covered: true, sourceId: source.id, title: source.title, by: "legacy" };
 }
 
-/** Every spelling of the pdf and html addresses of the paper an arXiv address names. */
+/** Every spelling of the pdf and html addresses of the paper an arXiv abs address or DOI names. */
 function paperSpellings(url: string): string[] {
-  const paper = arxivPaperAddress(url);
-  return paper ? arxivPaperAddresses(paper.key).filter((a) => arxivPaperAddress(a)?.rendering !== "abs") : [];
+  const key = arxivAbstractKey(url);
+  return key ? arxivPaperAddresses(key).filter((a) => arxivPaperAddress(a)?.rendering !== "abs") : [];
 }
