@@ -55,7 +55,7 @@ const GROUPS: { key: string; title: string; test: RegExp }[] = [
   // Asking for help with an account, and a supporter's tools (docs/support.md).
   { key: "help", title: "Help and support", test: /^support_|help|^get_my_support_acts$|^get_support_record$/ },
   { key: "organizations", title: "Organizations", test: /organization|account_conversion/ },
-  { key: "requests", title: "Requests", test: /request/ },
+  { key: "requests", title: "Requests", test: /request|capability_note/ },
   { key: "fund", title: "Commissioning work", test: /^(order_assessment|fund_claim_assessment|fund_deep_decomposition|cost_sheet)$|_orders?$|budget_job|eval_session|experiment_session/ },
   { key: "federation", title: "Published pages and mandates", test: /publish/ },
   { key: "grants", title: "Grants and mandates", test: /grant|mandate/ },

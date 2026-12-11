@@ -155,6 +155,7 @@ describe("the index's view", () => {
       tag: "ai-safety",
       stands: "met",
       asked: "named",
+      for: null,
       waiting: true,
       order: "recent",
       page: 3,
@@ -164,10 +165,15 @@ describe("the index's view", () => {
       tag: null,
       stands: "live",
       asked: null,
+      for: null,
       waiting: false,
       order: null,
       page: 1,
     });
+    expect(parseRequestsView({ for: "me" }).for).toBe("me");
+    expect(parseRequestsView({ for: "mandate:3f2a9c1e-7b4d-4e8a-9c21-5d6e7f809a1b" }).for).toBe("mandate:3f2a9c1e-7b4d-4e8a-9c21-5d6e7f809a1b");
+    expect(parseRequestsView({ for: "mandate:nope" }).for).toBeNull();
+    expect(parseRequestsView({ for: "everyone" }).for).toBeNull();
   });
 
   it("puts the most important first, or the closest under a search", () => {

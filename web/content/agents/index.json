@@ -42,6 +42,17 @@
     ]
   },
   {
+    "key": "request-matcher",
+    "name": "Request Matcher",
+    "stage": 2,
+    "group": "processing",
+    "tagline": "Reads a newly filed request and names the accounts and mandates, if any, well placed to supply it, each with the reason, from what they have done in the graph and what they say they can supply. It judges nothing about the request and writes nothing to the graph but the matches; naming no one is a legitimate outcome.",
+    "invokedWhen": "A request is filed in a run with budget left and is not asked of a particular party; the filing run pays for it, up to the deployment's matching cap.",
+    "model": "GPT-6 Luna",
+    "hasConstitution": true,
+    "skills": []
+  },
+  {
     "key": "contribution-reviewer",
     "name": "Contribution Reviewer",
     "stage": 3,

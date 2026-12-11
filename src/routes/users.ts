@@ -2,6 +2,7 @@
  * Account routes (#70). One identity: these operate on the `contributors`
  * table, which is both the API consumer and the graph contributor.
  */
+import { CAPABILITY_NOTE_MAX_CHARS, setAccountCapabilityNote } from "../services/request-matching-service.js";
 import type { FastifyInstance } from "fastify";
 import type { Contributor } from "../db/schema.js";
 import { provisionSignIn, getContributorById, listSignIns } from "../services/contributor-service.js";
@@ -56,6 +57,8 @@ export function serializeUser(user: Contributor) {
     spending_hold: user.spendingHeldAt
       ? { held_at: user.spendingHeldAt.toISOString(), reason: user.spendingHoldReason ?? null }
       : null,
+    // What the account says it holds or can do (request-matching-service.ts); public on its page.
+    capability_note: user.capabilityNote ?? null,
     created_at: user.createdAt?.toISOString(),
     last_active_at: user.lastActiveAt?.toISOString(),
   };
@@ -214,6 +217,19 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
   // for a claimant, its prize claims with where the winner's steps stand
   // (docs/mathematics.md §8.7). A failure in the prize query is logged and
   // must not hide the account.
+  app.put<{ Body: { note: string | null } }>("/me/capability-note", {
+    schema: {
+      tags: ["users"],
+      summary:
+        "Write what you hold or can do that a request might need: data, access, methods, an instrument, standing to ask. " +
+        "Shown on your public profile and read by the request matcher, which may then match requests with you; they are " +
+        `listed for you at GET /requests?for=me. At most ${CAPABILITY_NOTE_MAX_CHARS} characters; null or empty clears it`,
+      body: { type: "object", required: ["note"], properties: { note: { type: "string", nullable: true, maxLength: CAPABILITY_NOTE_MAX_CHARS } } },
+    },
+    preHandler: [app.authenticate, app.requireUser],
+    handler: async (request, reply) => reply.send(await setAccountCapabilityNote(request.auth!.userId!, request.body.note)),
+  });
+
   app.get("/me", {
     schema: {
       tags: ["users"],

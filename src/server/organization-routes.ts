@@ -60,6 +60,8 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "POST /experiment-sessions/:id/cancel": { member: "spend" },
   "POST /grants/:id/approve": spend,
   "POST /grants/:id/topup": spend,
+  // What a mandate the organization funds is placed to take up: said publicly in its name.
+  "PUT /grants/:id/capability-note": speak,
   "POST /grants/:id/cancel": spend,
   "POST /mandates/:id/contribute": spend,
   "POST /mandates/:id/raise": spend,
@@ -227,6 +229,8 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "POST /help-requests/:id/close": HELP,
 
   "PUT /assistant/allowance": "What the Assistant may do without asking is the person's own choice, wherever they are acting.",
+  "PUT /users/me/capability-note":
+    "An organization's capability note is written by its admins at PUT /organizations/:id/capability-note, not by a person acting as it.",
 
   "POST /claims/:claim_id/prize-claims": PRIZES,
   "POST /prize-claims/:id/attachments": PRIZES,
@@ -245,6 +249,7 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "POST /organizations/:id/domains": MANAGING,
   "POST /organizations/:id/oidc-clients": MANAGING,
   "PUT /organizations/:id/naming": MANAGING,
+  "PUT /organizations/:id/capability-note": MANAGING,
   "DELETE /organizations/:id/oidc-clients/:client_id": MANAGING,
   "POST /organizations/:id/domains/:domain_id/check": MANAGING,
   "DELETE /organizations/:id/domains/:domain_id": MANAGING,

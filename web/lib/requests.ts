@@ -276,6 +276,11 @@ export interface RequestsView {
   stands: RequestsStands;
   /** me: asked of the signed-in reader or an organization they are a member of. */
   asked: "anyone" | "named" | "me" | null;
+  /**
+   * The requests for the signed-in reader ("me") or a mandate
+   * ("mandate:<id>"): asked of them, then matched with them.
+   */
+  for: string | null;
   /** Only those whose work waits for a funder. */
   waiting: boolean;
   /** Null is the default: closest first under a search, most important otherwise. */
@@ -298,6 +303,7 @@ function one(v: string | string[] | undefined): string | null {
 export function parseRequestsView(sp: Params): RequestsView {
   const stands = one(sp.stands);
   const asked = one(sp.asked);
+  const forWhom = one(sp.for);
   const order = one(sp.order);
   const page = Number(one(sp.page));
   return {
@@ -305,6 +311,7 @@ export function parseRequestsView(sp: Params): RequestsView {
     tag: one(sp.tag)?.slice(0, 120) ?? null,
     stands: stands === "any" || STATES.includes(stands as RequestState) ? (stands as RequestsStands) : "live",
     asked: asked === "anyone" || asked === "named" || asked === "me" ? asked : null,
+    for: forWhom === "me" || (forWhom && /^mandate:[0-9a-f-]{36}$/i.test(forWhom)) ? forWhom : null,
     waiting: one(sp.waiting) === "1",
     order: order === "importance" || order === "recent" || order === "relevance" ? order : null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
@@ -318,7 +325,7 @@ export function requestsOrderInForce(view: RequestsView): RequestsOrder {
 }
 
 export function hasRequestFilters(view: RequestsView): boolean {
-  return !!(view.q || view.tag || view.stands !== "live" || view.asked || view.waiting);
+  return !!(view.q || view.tag || view.stands !== "live" || view.asked || view.for || view.waiting);
 }
 
 /**
@@ -332,6 +339,7 @@ export function requestsHref(
     tag: string | null;
     stands: RequestsStands;
     asked: "anyone" | "named" | "me" | null;
+    for: string | null;
     waiting: boolean;
     order: RequestsOrder | null;
     page: number;
@@ -343,6 +351,7 @@ export function requestsHref(
   if (next.tag) p.set("tag", next.tag);
   if (next.stands !== "live") p.set("stands", next.stands);
   if (next.asked) p.set("asked", next.asked);
+  if (next.for) p.set("for", next.for);
   if (next.waiting) p.set("waiting", "1");
   if (next.order) p.set("order", next.order);
   if (next.page > 1) p.set("page", String(next.page));
@@ -362,6 +371,7 @@ export function requestsApiQuery(view: RequestsView): URLSearchParams {
   if (view.q) p.set("q", view.q);
   if (view.tag) p.set("tag", view.tag);
   if (view.asked) p.set("asked", view.asked);
+  if (view.for) p.set("for", view.for);
   if (view.waiting) p.set("waiting", "true");
   return p;
 }

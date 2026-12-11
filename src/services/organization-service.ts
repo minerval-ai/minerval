@@ -309,6 +309,23 @@ export async function renameOrganization(input: { organizationId: string; name: 
   });
 }
 
+/**
+ * Write or clear the organization's capability note (its admins): what it
+ * holds or can do that a request might need, shown on its public page and
+ * read by the request matcher (request-matching-service.ts).
+ */
+export async function setOrganizationCapabilityNote(input: { organizationId: string; note: string | null; by: string }): Promise<{ capability_note: string | null }> {
+  await inTransaction(async (tx) => {
+    const org = await lockOrganization(tx, input.organizationId);
+    const role = await roleOf(tx, org.id, input.by);
+    if (!role) throw NOT_FOUND();
+    if (role !== "admin") throw ADMINS_ONLY();
+    await log(tx, { organizationId: org.id, actorId: input.by, kind: "capability_note", detail: { cleared: !input.note?.trim() } });
+  });
+  const { setAccountCapabilityNote } = await import("./request-matching-service.js");
+  return setAccountCapabilityNote(input.organizationId, input.note);
+}
+
 // ---- members ----------------------------------------------------------------
 
 export async function listMembers(organizationId: string, readerId: string): Promise<MemberView[]> {

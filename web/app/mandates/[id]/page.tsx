@@ -496,6 +496,17 @@ function MandateSection({ mandate, sections }: { mandate: MandateDetailView; sec
         {mandate.objective ? <Prose text={mandate.objective} /> : <p className="acct-note">No objective is written yet.</p>}
       </div>
       <p className="acct-note mnd-tagline">A mandate decides which work gets done, not how it comes out.</p>
+      {mandate.capability_note && (
+        <div>
+          <div className="sc mnd-sub">What it is placed to take up</div>
+          <Prose text={mandate.capability_note} />
+          <p className="acct-note">In its funder&rsquo;s words. The request matcher reads it beside the mandate&rsquo;s terms.</p>
+        </div>
+      )}
+      <p className="acct-note">
+        <a href={`/requests?for=mandate:${mandate.id}`}>Requests for this mandate</a>: those the request matcher judged it
+        well placed to take up, each with the reason.
+      </p>
       {sections.length > 0 && (
         <details className="mnd-fold">
           <summary>

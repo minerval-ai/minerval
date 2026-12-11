@@ -122,6 +122,9 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   take_up_request: "submit",
   decline_taken_up_request: "submit",
   say_request_sent: "submit",
+  // A public statement under the user's name, as say_request_sent is.
+  set_my_capability_note: "submit",
+  set_mandate_capability_note: "submit",
   ask_mandate_for_assessment: "fund",
   state_view: "submit",
   submit_appeal: "submit",
@@ -318,6 +321,8 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   take_up_request: "Say on a request's record, under your name, that you are taking it up",
   decline_taken_up_request: "Say on a request's record that you will not do the work you took up",
   say_request_sent: "Say on a request's record that you sent it to the party it is asked of, who is not on Minerval",
+  set_my_capability_note: "Write, on your public profile, what you hold or can do that a request might need",
+  set_mandate_capability_note: "Write, on a mandate you fund, what it is placed to take up",
   ask_mandate_for_assessment: "Ask a mandate you fund to pay for a fresh assessment of a node",
   state_view: "State your view on a node, under your name",
   submit_appeal: "Appeal a decision",

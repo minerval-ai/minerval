@@ -565,6 +565,51 @@ not listed with the work.
 Revising `addressed_to` replaces the whole address with what the revision
 says; an addressee given alone says which party the present name is.
 
+### Who could supply a request
+
+An account (a person or an organization) and a mandate are treated alike
+here. Each may write a **capability note**: what it holds or can do that a
+request might need (data, records, access, a method, an instrument, standing
+to ask; for a mandate, the work its mission would pay for). An account
+writes its own (`PUT /users/me/capability-note`), an organization's admins
+write its (`PUT /organizations/:id/capability-note`), and a mandate's funder
+writes the mandate's (`PUT /grants/:id/capability-note`). The note is shown
+on the account's or mandate's public page, at most 2,000 characters, and
+embedded for retrieval (`contributors.capability_note`,
+`grants.capability_note`).
+
+When a request is filed in a run that has a budget, the **request matcher**
+(`src/llm/agents/request-matcher.ts`, its prompt in
+`src/llm/prompts/request-matcher.ts`) reads it, on the Matcher's model and
+with the constitution. It is shown the accounts with accepted contributions
+to the nodes the request bears on and the mandates scoped to them, searches
+the capability notes by meaning and mandates' terms by keyword
+(`search_candidates`), reads candidates (`get_candidate`), and names, with
+`submit_matches`, those it judges well placed to supply what would satisfy
+the request, each with a reason of at most 400 characters. Retrieval finds
+candidates and never decides (§VII.4). Whoever filed the request is never
+offered or named, nor a suspended or guest account, nor a mandate that has
+ended. What it names is written on the request (`requests.matches`,
+`matched_at`, `matched_run_id`), so the matches keep the request's label,
+and each request's read carries `matches` with names: null until a matching
+run has read it, empty when it named no one.
+
+The filing run pays (`src/services/request-matching-service.ts`,
+`matchWithinRun`): the matcher's budget is `budgets.cap_request_matching_owls`
+or what the filing run has left, whichever is less, and what it spends is
+counted against the filing run, which `file_request` tells. A request a
+contribution proposed is filed in the Contribution Reviewer's run, which
+its proposer paid for. A request filed outside any run with a budget, or
+when the setting is 0, is left unmatched. Either way it is open to anyone.
+
+`GET /requests?for=me` lists the requests for the signed-in account: those
+asked of it or of an organization it is a live member of, and those matched
+with it or with such an organization. `for=mandate:<id>` lists those matched
+with a mandate. Nothing is scored: for an account, what is asked of it comes
+first, then the order asked for. Each item carries `for_reader`, whether it
+is asked of the reader and whether it was matched with them, and the
+reader's own matches with their reasons.
+
 ### Formal statements and machine-checked arguments
 
 A mathematical claim may carry a **formal statement**: the graph's own

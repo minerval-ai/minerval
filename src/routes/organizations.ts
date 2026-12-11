@@ -38,6 +38,7 @@ import {
   readInvitation,
   removeMember,
   renameOrganization,
+  setOrganizationCapabilityNote,
   revokeOldKey,
   setRole,
   withdrawGrant,
@@ -61,6 +62,7 @@ async function answer<T>(reply: FastifyReply, fn: () => Promise<T>, status = 200
 import { nextFeedBatch, receivedUsageReports, uploadUsageReport } from "../services/organization-carried.js";
 import { addDomain, checkDomain, listDomains, removeDomain, shownDomain } from "../services/organization-domains.js";
 import { namesPeople, setNamesPeople } from "../services/named-person.js";
+import { CAPABILITY_NOTE_MAX_CHARS } from "../services/request-matching-service.js";
 
 export async function organizationRoutes(app: FastifyInstance): Promise<void> {
   const reader = [app.authenticate, app.requireUser];
@@ -114,6 +116,21 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
     preHandler: session,
     handler: (request, reply) =>
       answer(reply, () => setNamesPeople({ organizationId: request.params.id, on: request.body.names_people, by: me(request) })),
+  });
+
+  app.put<{ Params: { id: string }; Body: { note: string | null } }>("/organizations/:id/capability-note", {
+    schema: {
+      tags: TAGS,
+      summary:
+        "Write what the organization holds or can do that a request might need (its admins, from a signed-in session): data, " +
+        "access, methods, standing to ask. Shown on its public page and read by the request matcher, which may then match " +
+        `requests with it. At most ${CAPABILITY_NOTE_MAX_CHARS} characters; null or empty clears it`,
+      params: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+      body: { type: "object", required: ["note"], properties: { note: { type: "string", nullable: true, maxLength: CAPABILITY_NOTE_MAX_CHARS } } },
+    },
+    preHandler: session,
+    handler: (request, reply) =>
+      answer(reply, () => setOrganizationCapabilityNote({ organizationId: request.params.id, note: request.body.note, by: me(request) })),
   });
 
   // ---- a verified domain (docs/organizations.md, "A verified domain") ----

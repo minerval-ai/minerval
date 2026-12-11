@@ -211,6 +211,8 @@ export interface AccountUser {
   is_suspended: boolean;
   /** A supporter's hold on spending and contributing (docs/support.md); absent from an older API. */
   spending_hold?: { held_at: string; reason: string | null } | null;
+  /** What the account says it holds or can do, shown on its public profile; absent from an older API. */
+  capability_note?: string | null;
   created_at: string;
   last_active_at: string;
   // Owls granted as prizes (docs/mathematics.md §8.7), kept apart from
@@ -719,6 +721,15 @@ export async function getGrant(
   return r.grant;
 }
 
+/** Write or clear the account's own capability note (always as the person: an organization's is its admins'). */
+export async function setCapabilityNote(externalId: string, note: string | null): Promise<{ capability_note: string | null }> {
+  return accountFetch<{ capability_note: string | null }>(`/users/me/capability-note`, {
+    method: "PUT",
+    body: { note },
+    actingUser: externalId,
+  });
+}
+
 export async function approveGrant(
   externalId: string,
   grantId: string,
@@ -1183,6 +1194,8 @@ export interface MandateLookoutView {
 }
 
 export interface MandateDetailView extends MandateSummaryView {
+  /** What the mandate is placed to take up, in its funder's words; absent from an older API. */
+  capability_note?: string | null;
   strategy: string | null;
   text?: MandateTextView;
   notes: string | null;

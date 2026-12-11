@@ -26,6 +26,8 @@ const listRequestsParams = z.object({
   keeper: z.enum(["curator", "steward"]).optional(),
   tag: z.string().min(1).max(120).optional(),
   asked: z.enum(["anyone", "named", "me"]).optional(),
+  // The requests for an account or a mandate: "me", or "mandate:<id>".
+  for: z.union([z.literal("me"), z.string().regex(/^mandate:[0-9a-f-]{36}$/i)]).optional(),
   waiting: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
   q: z.string().max(500).optional(),
   order: z.enum(["recent", "importance", "relevance"]).optional(),
@@ -54,6 +56,41 @@ export const REQUEST_SCHEMA = {
   type: "object",
   properties: {
     id: { type: "string", format: "uuid" },
+    // Who the request matcher judged well placed to supply it, each with its reason; null until matched.
+    matches: {
+      type: "array",
+      nullable: true,
+      items: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: ["account", "mandate"] },
+          id: { type: "string", format: "uuid" },
+          name: { type: "string" },
+          reason: { type: "string" },
+        },
+      },
+    },
+    // On the list for an account or a mandate (for=): asked of it, matched with it, or both.
+    for_reader: {
+      type: "object",
+      properties: {
+        asked: { type: "boolean" },
+        matched: { type: "boolean" },
+        // The reader's own matches (theirs, an organization's they are in, or the mandate's), each with its reason.
+        matches: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string" },
+              id: { type: "string", format: "uuid" },
+              name: { type: "string" },
+              reason: { type: "string" },
+            },
+          },
+        },
+      },
+    },
     ask: { type: "string" },
     why: { type: "string" },
     satisfied_by: { type: "string" },
@@ -252,6 +289,14 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
                 "Only requests open to anyone; only those put to a particular party (named in words, or a mandate another graph published); " +
                 "or (me, signed in) only those asked of your account or of an organization you are a member of",
             },
+            for: {
+              type: "string",
+              description:
+                "The requests for you (me, signed in) or for a mandate (mandate:<id>): those asked of you or of an " +
+                "organization you are a member of, then those the request matcher judged you or it well placed to " +
+                "supply, each with its reason (matches) and which it is (for_reader). Nothing here is scored: " +
+                "what is asked of you comes first, then the order asked for",
+            },
             waiting: {
               type: "string",
               enum: ["true", "false"],
@@ -326,6 +371,15 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
         if (params.asked === "me" && !accountId) {
           return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "asked=me lists what is asked of you, so sign in" } });
         }
+        if (params.for === "me" && !accountId) {
+          return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "for=me lists the requests for you, so sign in" } });
+        }
+        const forReader =
+          params.for === "me"
+            ? { accountId: accountId! }
+            : params.for
+              ? { mandateId: params.for.slice("mandate:".length) }
+              : undefined;
         const { items, total, facets } = await listRequests({
           state: params.state === "live" ? undefined : params.state,
           live: params.state === "live",
@@ -335,6 +389,7 @@ export async function requestRoutes(app: FastifyInstance): Promise<void> {
           tag: params.tag,
           asked: params.asked,
           accountId,
+          forReader,
           waiting: params.waiting,
           q: params.q,
           order: params.order,

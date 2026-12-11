@@ -49,6 +49,8 @@ export type PricedOp =
   | "text_analysis"
   | "lookout_run"
   | "correspondent_run"
+  // Matching a filed request to who is well placed to supply it (request-matching-service.ts).
+  | "request_matching"
   | "consistency_sweep"
   // Read-only SQL past a caller's daily allowance, priced by database time (sql-service.ts).
   | "sql_query"
@@ -131,6 +133,8 @@ export function capListOwls(): Record<PricedOp, number> {
     lookout_run: c.capLookoutRunOwls,
     // One run of a mandate's Correspondent: change stream + graph, one update.
     correspondent_run: c.capCorrespondentRunOwls,
+    // One request matcher run on a filed request, on the Matcher's tier.
+    request_matching: c.capRequestMatchingOwls,
     // One consistency sweep on the cheap model: the ceiling of a row priced
     // by its partition's size (action-service consistencySweepPrice).
     consistency_sweep: c.capConsistencySweepOwls,

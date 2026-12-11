@@ -32,7 +32,8 @@ import {
 import { getFundingLabelForJob } from "./grant-service.js";
 import { enqueueSteward } from "./queue-service.js";
 import { mergedAliasRefusals } from "./claim-alias-service.js";
-import { currentLabel } from "../llm/usage-context.js";
+import { currentLabel, getUsageContext } from "../llm/usage-context.js";
+import { matchedWithAccountSql, matchedWithMandateSql, matchViews, type MatchOutcome, type MatchView, type StoredMatch } from "./request-matching-service.js";
 import { recordEvent } from "./event-service.js";
 import {
   ADDRESSEE_COLUMNS,
@@ -137,7 +138,7 @@ export async function fileRequest(input: {
    * it at this one.
    */
   askedOf?: { faceId: string; as: "work" | "mandate"; budgetMicroUsd: number } | null;
-}): Promise<{ id: string }> {
+}): Promise<{ id: string; matching?: MatchOutcome }> {
   for (const [field, v] of [["ask", input.ask], ["why", input.why], ["satisfied_by", input.satisfiedBy]] as const) {
     if (!v.trim()) throw new RequestError(`A request states its ${field}`);
   }
@@ -246,7 +247,18 @@ export async function fileRequest(input: {
   // priced and offered to the platform lane at once. One asked of a label
   // above is that label's work and has no row here.
   if (!input.askedOf) await openRequestWork(filed.id);
-  return filed;
+  // Matched with who is well placed to supply it, paid by whoever filed it
+  // from the budget of the run that filed it (request-matching-service.ts).
+  // Filed outside any run with a budget, it is left unmatched. One asked of
+  // a label above is that label's to match.
+  if (input.askedOf || !getUsageContext().passBudget) return filed;
+  const { matchingOn, matchWithinRun } = await import("./request-matching-service.js");
+  if (!matchingOn()) return filed;
+  const matching = await matchWithinRun(filed.id).catch((err: unknown): MatchOutcome => {
+    console.error(`[requests] matching request ${filed.id} failed:`, err instanceof Error ? err.message : String(err));
+    return { ran: false, reason: "Matching failed; the request is filed, open to anyone, and unmatched." };
+  });
+  return { ...filed, matching };
 }
 
 /** Open the request's next row on the ledger and let the platform lane price it now. */
@@ -710,6 +722,18 @@ export interface RequestView {
    * below: that label. The run that does the work is told (requestBrief).
    */
   paid_from_below?: { label: string };
+  /**
+   * The accounts and mandates the request matcher judged well placed to
+   * supply what it asks for, each with its reason
+   * (request-matching-service.ts). Null until a matching run has read it;
+   * empty when it found no one.
+   */
+  matches: MatchView[] | null;
+  /**
+   * Why it is in the list "for" an account or a mandate, on that list
+   * alone: asked of it, matched with it, or both.
+   */
+  for_reader?: { asked: boolean; matched: boolean; matches: MatchView[] };
 }
 
 interface RequestRowJoined extends AddresseeRow {
@@ -736,6 +760,7 @@ interface RequestRowJoined extends AddresseeRow {
   asked_as: "work" | "mandate" | null;
   asked_budget_micro_usd: string | null;
   asked_face_name: string | null;
+  matches: StoredMatch[] | null;
 }
 
 const AGENT_LABELS: Record<string, string> = {
@@ -769,7 +794,7 @@ const REQUEST_SELECT = `
   SELECT r.id, r.ask, r.why, r.satisfied_by, r.who_could, r.addressed_to, r.bears_on_text,
          r.filer_kind, r.filer_agent, fc.display_name AS contributor_name,
          r.keeper_kind, kc.kind AS keeper_node_kind, r.state, r.state_note, r.created_at,
-         r.budget_micro_usd, r.asked_of_face_id, r.asked_as, r.asked_budget_micro_usd, lf.name AS asked_face_name,
+         r.budget_micro_usd, r.matches, r.asked_of_face_id, r.asked_as, r.asked_budget_micro_usd, lf.name AS asked_face_name,
          lf.publisher_account_id AS asked_publisher_id, pc.display_name AS asked_publisher_name, lf.withdrawn_at AS asked_face_withdrawn_at,
          ${ADDRESSEE_COLUMNS}
     FROM requests r${ADDRESSEE_JOINS}
@@ -856,7 +881,7 @@ async function assemble(rows: RequestRowJoined[]): Promise<RequestView[]> {
       [ids]
     ),
   ]);
-  const [takenUp, sent] = await Promise.all([takenUpOn(ids), sentStatements(ids)]);
+  const [takenUp, sent, matched] = await Promise.all([takenUpOn(ids), sentStatements(ids), matchViews(rows)]);
   // Read as the caller, like everything here: a take-up at a label the
   // reader does not read is not returned by the database.
   const adoptions = await rawQuery<{
@@ -982,6 +1007,7 @@ async function assemble(rows: RequestRowJoined[]): Promise<RequestView[]> {
         ...(from?.from_paid && from.from_label ? { paid_from_below: { label: from.from_label } } : {}),
       };
     })(),
+    matches: r.matches == null ? null : (matched.get(r.id) ?? []),
   }));
 }
 
@@ -1152,6 +1178,13 @@ export interface ListRequestsOptions {
   asked?: "anyone" | "named" | "me";
   /** The reader, for asked: "me" and the count of what is asked of them. */
   accountId?: string | null;
+  /**
+   * The requests for an account or a mandate: asked of the account (or an
+   * organization it is a member of), or matched with it by the request
+   * matcher (request-matching-service.ts). What is asked of it comes first,
+   * then the order asked for; each item says which it is (for_reader).
+   */
+  forReader?: { accountId: string } | { mandateId: string };
   /** Keep the ones whose work is open on the ledger with nothing yet behind it. */
   waiting?: boolean;
   /**
@@ -1202,7 +1235,7 @@ async function requestWhere(
   opts: ListRequestsOptions,
   embedding: number[] | null,
   without?: RequestFilterKey
-): Promise<{ where: string[]; params: unknown[]; similarity: string | null; tsq: string | null }> {
+): Promise<{ where: string[]; params: unknown[]; similarity: string | null; tsq: string | null; forParam: string | null }> {
   const where: string[] = [];
   const params: unknown[] = [];
   if (without !== "state") {
@@ -1244,6 +1277,13 @@ async function requestWhere(
       where.push(opts.asked === "named" ? NAMED_SQL : `NOT ${NAMED_SQL}`);
     }
   }
+  let forParam: string | null = null;
+  if (opts.forReader) {
+    params.push("accountId" in opts.forReader ? opts.forReader.accountId : opts.forReader.mandateId);
+    forParam = `$${params.length}`;
+    const { asked, matched } = forReaderSql(opts.forReader, forParam);
+    where.push(`(${asked} OR ${matched})`);
+  }
   if (opts.waiting && without !== "waiting") where.push(waitingSql());
   // A search works as claim search does (search-service.ts): keyword OR
   // semantic match for recall. Without an embedding of the query it falls
@@ -1262,7 +1302,7 @@ async function requestWhere(
       where.push(await requestTextMatch("r", tsq));
     }
   }
-  return { where, params, similarity, tsq };
+  return { where, params, similarity, tsq, forParam };
 }
 
 const whereClause = (where: string[]) => (where.length ? `WHERE ${where.join(" AND ")}` : "");
@@ -1335,7 +1375,7 @@ export async function listRequests(
       );
     }
   }
-  const { where, params, similarity, tsq } = await requestWhere(opts, queryEmbedding);
+  const { where, params, similarity, tsq, forParam } = await requestWhere(opts, queryEmbedding);
   // Under a search: cosine similarity to the query, then keyword rank (the
   // ask weighs most; see requests.text_search), then recency; a request with
   // no embedding ranks after every scored one. Without one, newest first.
@@ -1347,12 +1387,18 @@ export async function listRequests(
       ? `COALESCE(${similarity}, 0) DESC, ts_rank(r.text_search, ${tsq}) DESC, ${recent}`
       : `ts_rank(r.text_search, ${tsq}) DESC, ${recent}`
     : recent;
+  // For an account, what is asked of it comes before what it was matched with; neither is scored.
+  const askedFirst =
+    opts.forReader && "accountId" in opts.forReader && forParam
+      ? `(${forReaderSql(opts.forReader, forParam).asked}) DESC, `
+      : "";
   const order =
-    opts.order === "importance"
+    askedFirst +
+    (opts.order === "importance"
       ? `${requestImportanceSql()} DESC NULLS LAST, ${relevance}`
       : opts.order === "recent"
         ? recent
-        : relevance;
+        : relevance);
   const clause = whereClause(where);
   const [[count], facets] = await Promise.all([
     rawQuery<{ n: number }>(`SELECT count(*)::int AS n FROM requests r ${clause}`, params),
@@ -1363,7 +1409,53 @@ export async function listRequests(
     `${REQUEST_SELECT} ${clause} ORDER BY ${order} LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
-  return { items: await assemble(rows), total: count?.n ?? 0, facets };
+  const items = await assemble(rows);
+  if (opts.forReader && items.length > 0) {
+    const { asked, matched } = forReaderSql(opts.forReader, "$2");
+    const flags = await rawQuery<{ id: string; asked: boolean; matched: boolean }>(
+      `SELECT r.id, (${asked}) AS asked, (${matched}) AS matched FROM requests r WHERE r.id = ANY($1::uuid[])`,
+      [items.map((i) => i.id), "accountId" in opts.forReader ? opts.forReader.accountId : opts.forReader.mandateId]
+    );
+    const byId = new Map(flags.map((f) => [f.id, f]));
+    // Which of its matches are the reader's own: the account and its organizations, or the mandate.
+    const own = new Set(
+      "mandateId" in opts.forReader
+        ? [opts.forReader.mandateId]
+        : [
+            opts.forReader.accountId,
+            ...(
+              await rawQuery<{ organization_id: string }>(
+                `SELECT organization_id FROM organization_members WHERE account_id = $1 AND removed_at IS NULL`,
+                [opts.forReader.accountId]
+              )
+            ).map((m) => m.organization_id),
+          ]
+    );
+    for (const item of items) {
+      const f = byId.get(item.id);
+      item.for_reader = {
+        asked: Boolean(f?.asked),
+        matched: Boolean(f?.matched),
+        matches: (item.matches ?? []).filter((m) => own.has(m.id)),
+      };
+    }
+  }
+  return { items, total: count?.n ?? 0, facets };
+}
+
+/**
+ * SQL for whether request `r` is asked of, and matched with, an account (or
+ * an organization it is a member of) or a mandate, given as a parameter.
+ * A mandate is never an addressee here, so nothing is asked of it.
+ */
+function forReaderSql(reader: { accountId: string } | { mandateId: string }, param: string): { asked: string; matched: string } {
+  if ("mandateId" in reader) return { asked: "false", matched: matchedWithMandateSql("r", param) };
+  return {
+    asked: `COALESCE(${askedOfAccountSql("r", param)}, false)`,
+    matched: `EXISTS (SELECT 1 FROM (SELECT ${param}::uuid AS id UNION SELECT organization_id FROM organization_members
+                       WHERE account_id = ${param}::uuid AND removed_at IS NULL) m
+                WHERE ${matchedWithAccountSql("r", "m.id")})`,
+  };
 }
 
 /**

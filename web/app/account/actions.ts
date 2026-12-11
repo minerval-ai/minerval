@@ -12,6 +12,7 @@ import {
   approveGrant,
   topUpGrant,
   cancelGrant,
+  setCapabilityNote,
   AccountApiError,
 } from "../../lib/account-api";
 
@@ -135,6 +136,24 @@ export async function cancelJobAction(formData: FormData): Promise<void> {
     console.error("[account] job cancel failed:", err);
   }
   revalidatePath(`/account/jobs/${jobId}`);
+}
+
+export interface CapabilityNoteState {
+  saved?: boolean;
+  error?: string;
+}
+
+export async function saveCapabilityNoteAction(_prev: CapabilityNoteState, formData: FormData): Promise<CapabilityNoteState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "Sign in first." };
+  const note = String(formData.get("note") ?? "").trim();
+  try {
+    await setCapabilityNote(session.externalId, note || null);
+  } catch (err) {
+    return { error: err instanceof AccountApiError ? err.message : "It could not be saved. Try again." };
+  }
+  revalidatePath("/account");
+  return { saved: true };
 }
 
 export async function approveGrantAction(formData: FormData): Promise<void> {

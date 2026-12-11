@@ -185,6 +185,7 @@ export function RequestListItem({
       <div className="fnd-body">
         <IndexHeadline r={r} />
         <BearsOnLine r={r} cards={cards} />
+        {r.for_reader && <ForReaderLine r={r} mandate={view.for?.startsWith("mandate:") ?? false} />}
         {r.who_could && (
           <p className={styles.who}>
             <span className="sc">Who could</span> {r.who_could}
@@ -222,6 +223,27 @@ export function RequestListItem({
         </p>
       </div>
     </article>
+  );
+}
+
+/** Why a request is on the list for a reader or a mandate: asked of them, and each match with its reason. */
+function ForReaderLine({ r, mandate }: { r: RequestItem; mandate: boolean }) {
+  const f = r.for_reader!;
+  return (
+    <div className={styles.who}>
+      {f.asked && (
+        <p>
+          <span className="sc">Asked of you</span> {r.addressed_to}
+        </p>
+      )}
+      {f.matches.map((m) => (
+        <p key={`${m.kind}:${m.id}`}>
+          <span className="sc">{mandate ? "Matched" : m.kind === "mandate" ? "Matched with a mandate" : "Matched with"}</span>{" "}
+          {!mandate && <>{m.name}: </>}
+          {m.reason}
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -334,6 +356,9 @@ export function RequestIndex({
       href: requestsHref(view, { asked: null }),
     });
   }
+  if (view.for) {
+    active.push({ label: view.for === "me" ? "For you" : "For a mandate", href: requestsHref(view, { for: null }) });
+  }
   if (view.waiting) active.push({ label: "Waiting for a funder", href: requestsHref(view, { waiting: false }) });
 
   const shownTo = (view.page - 1) * REQUESTS_PER_PAGE + requests.length;
@@ -370,6 +395,29 @@ export function RequestIndex({
               <span className="sc">Filter</span>
               {hasRequestFilters(view) && <Link href="/requests">Clear all</Link>}
             </div>
+
+            {(facets?.asked.mine != null || view.for) && (
+              <div className="fnd-facet" role="group" aria-label="For">
+                <div className="sc">For</div>
+                <FacetLink
+                  label="All requests"
+                  count={null}
+                  on={!view.for}
+                  href={requestsHref(view, { for: null })}
+                />
+                <FacetLink
+                  label={view.for && view.for !== "me" ? "This mandate" : "You"}
+                  count={null}
+                  on={!!view.for}
+                  href={requestsHref(view, { for: view.for ?? "me" })}
+                />
+                <p className="fnd-facet-note">
+                  {view.for && view.for !== "me" ? "Asked of it, or" : "Asked of you or an organization you are in, or"} judged
+                  by the request matcher well placed to supply, each with the reason. Nothing here is scored.{" "}
+                  {(!view.for || view.for === "me") && <Link href="/account#capability-note">Say what you can supply</Link>}
+                </p>
+              </div>
+            )}
 
             <div className="fnd-facet" role="group" aria-label="Where it stands">
               <div className="sc">Where it stands</div>
@@ -460,6 +508,7 @@ export function RequestIndex({
               {view.tag && <input type="hidden" name="tag" value={view.tag} />}
               {view.stands !== "live" && <input type="hidden" name="stands" value={view.stands} />}
               {view.asked && <input type="hidden" name="asked" value={view.asked} />}
+              {view.for && <input type="hidden" name="for" value={view.for} />}
               {view.waiting && <input type="hidden" name="waiting" value="1" />}
               <label htmlFor="req-q" className="visually-hidden">
                 Search the requests
@@ -556,6 +605,7 @@ function indexQueryForAgents(view: RequestsView): string {
   if (view.q) p.set("q", view.q);
   if (view.tag) p.set("tag", view.tag);
   if (view.asked) p.set("asked", view.asked);
+  if (view.for) p.set("for", view.for);
   if (view.waiting) p.set("waiting", "true");
   return p.toString();
 }
@@ -732,6 +782,24 @@ export function RequestView({ r, cards }: { r: RequestItem; cards: Map<string, C
               </>
             )}
           </section>
+
+          {r.matches && r.matches.length > 0 && (
+            <section>
+              <h2>Who may be well placed</h2>
+              <p className={styles.intro}>
+                The request matcher, one of the graph&rsquo;s agents, judged these well placed to supply what would
+                satisfy it, from what each says it holds or can do and its public work. It is an invitation, not an
+                assignment: anyone may still take the request up.
+              </p>
+              <ul>
+                {r.matches.map((m) => (
+                  <li key={`${m.kind}:${m.id}`}>
+                    <a href={m.kind === "account" ? `/contributors/${m.id}` : `/mandates/${m.id}`}>{m.name}</a>: {m.reason}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {r.address && (
             <section>

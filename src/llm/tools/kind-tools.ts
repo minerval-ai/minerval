@@ -20,6 +20,7 @@
  * model's call into a service call and a refusal into a message the agent
  * can act on. `executeKindTool` returns null for a name it does not own.
  */
+import type { MatchOutcome } from "../../services/request-matching-service.js";
 import { CUT_RULE } from "../../services/quote-elision.js";
 import { recordedQuoteProblem } from "../../services/source-map-service.js";
 import { oneSourceForAddressSql } from "../../services/layer-service.js";
@@ -529,7 +530,11 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
         "and join one that asks for the same thing. " +
         "budget_usd: what doing it should cost, if you can say (the costing skill says how to " +
         "estimate it); it is the price funders see and bounds the run that takes it up. Leave it " +
-        "out when you cannot, and a cheap scoping pass will quote it before anyone pays for the work.",
+        "out when you cannot, and a cheap scoping pass will quote it before anyone pays for the work. " +
+        "Filing also runs the request matcher, which names the accounts and mandates here well placed " +
+        "to supply what it asks for. It is paid from this run's budget: at most the deployment's matching " +
+        "cap (the setting budgets.cap_request_matching_owls, half a dollar unless changed) or what the run " +
+        "has left, whichever is less, and the result says whom it named and what it spent.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -1303,7 +1308,7 @@ async function executeKindToolImpl(
         ...(await Promise.all(claimIds.map((c) => listRequests({ claimId: c, live: true, limit: 20 })))).flatMap((r) => r.items),
         ...(await Promise.all(sourceIds.map((sid) => listRequests({ sourceId: sid, live: true, limit: 20 })))).flatMap((r) => r.items),
       ];
-      const { id } = await fileRequest({
+      const { id, matching } = await fileRequest({
         ask: str(input.ask),
         why: str(input.why),
         satisfiedBy: str(input.satisfied_by),
@@ -1331,8 +1336,12 @@ async function executeKindToolImpl(
           ? " It bears on one document alone, so whoever takes it up reviews the document, and what they examine and find goes on its page."
           : "";
       return ok(
-        `Request ${id} filed.` + review + (others.length ? duplicateNote : ""),
-        { request_id: id, ...(others.length ? { open_requests: others.map((r) => ({ id: r.id, ask: r.ask })) } : {}) }
+        `Request ${id} filed.` + review + (others.length ? duplicateNote : "") + matchingNote(matching),
+        {
+          request_id: id,
+          ...(others.length ? { open_requests: others.map((r) => ({ id: r.id, ask: r.ask })) } : {}),
+          ...(matching?.ran ? { matched_with: matching.matches.map((m) => ({ kind: m.kind, id: m.id, name: m.name })) } : {}),
+        }
       );
     }
 
@@ -1508,4 +1517,13 @@ async function executeKindToolImpl(
     }
   }
   return `Error: Unknown kind tool: ${name}`;
+}
+
+/** What file_request says of the matching run that followed the filing. */
+function matchingNote(matching: MatchOutcome | undefined): string {
+  if (!matching) return "";
+  if (!matching.ran) return ` Not matched: ${matching.reason}`;
+  const spent = ` Matching spent ${(matching.spentMicroUsd / 1_000_000).toFixed(2)} USD of this run's budget.`;
+  if (matching.matches.length === 0) return ` The matcher found no account or mandate here well placed to supply it.${spent}`;
+  return ` Matched with ${matching.matches.map((m) => `${m.name} (${m.kind})`).join(", ")}.${spent}`;
 }

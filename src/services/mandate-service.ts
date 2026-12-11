@@ -72,6 +72,7 @@ export interface MandateSummary {
 
 interface GrantRow {
   id: string;
+  capability_note: string | null;
   name: string;
   status: string;
   directed_in_public: boolean;
@@ -117,7 +118,7 @@ const GRANT_SELECT = `
   SELECT g.id, g.name, g.status, g.is_platform, g.scope_claim_id,
          g.scope_query, g.plan, g.plan_cursor, g.mandate, g.budget_job_id,
          g.funder_user_id, g.skills, g.platform_approval, g.sensitivity_label AS label, g.created_at,
-         g.directed_in_public, g.workspace,
+         g.directed_in_public, g.workspace, g.capability_note,
          j.budget_micro_usd, j.status AS job_status,
          COALESCE(c.display_name, 'a Minerval user') AS manager_name
     FROM grants g
@@ -619,6 +620,11 @@ export interface MandateText {
 
 export interface MandateDetail extends MandateSummary {
   strategy: string | null;
+  /**
+   * What the mandate is placed to take up, in its funder's words: read by
+   * the request matcher beside its terms (request-matching-service.ts).
+   */
+  capability_note: string | null;
   /** The sections beyond objective and strategy, for the page to render in full. */
   text: MandateText;
   notes: string | null;
@@ -861,6 +867,7 @@ export async function getPublicMandate(
     notes: row.mandate?.notes ?? null,
     scope_claim_id: row.scope_claim_id,
     scope_query: row.scope_query,
+    capability_note: row.capability_note ?? null,
     budget_status: row.job_status,
     // The public approval a platform-funded mandate was funded under
     // (#529): the reviewed pull request, who merged it, and the granting

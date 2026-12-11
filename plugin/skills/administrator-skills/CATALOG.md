@@ -45,6 +45,10 @@ Surfaces the claims, quantities and questions a source asserts or relies on, sta
 
 The single decider of claim identity: does this proposition already exist (as itself, a rewording, or its negation)? Searches the graph itself.
 
+### Request Matcher (`roles/request-matcher.md`)
+
+Reads a newly filed request and names the accounts and mandates, if any, well placed to supply it, each with the reason, from what they have done in the graph and what they say they can supply. It judges nothing about the request and writes nothing to the graph but the matches; naming no one is a legitimate outcome.
+
 ### Contribution Reviewer (`roles/contribution-reviewer.md`)
 
 Evaluates incoming contributions against policy — accept, reject, or escalate.
