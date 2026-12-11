@@ -106,7 +106,7 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
         "`claim_id` of the node the note cites, which may be one the passage implies or bears on. With an " +
         "`instance_id`, `claim_id` may name a different node. " +
         `\`passage\` is the exact text of the post the note sits beside, at least ${COMMON_NOTES_LIMITS.passageMinChars} ` +
-        "characters. `note` is what readers see (40 to " +
+        "characters. `note` is what readers see (at most " +
         `${COMMON_NOTES_LIMITS.noteMaxChars} characters). The node's page is added as the first source; \`sources\` adds up to ` +
         `${COMMON_NOTES_LIMITS.sourcesMax - 1} more, each {url, quote, explanation}. ` +
         "Refused where a note is already held or posted on the passage.",
