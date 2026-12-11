@@ -89,6 +89,17 @@ export default async function ContributorPage({
         }
       />
 
+      {c.capability_note && (
+        <section>
+          <h2>What {c.kind === "organization" ? "it" : "they"} can supply</h2>
+          <p style={{ whiteSpace: "pre-line" }}>{c.capability_note}</p>
+          <p style={{ color: "var(--ink-soft)", fontSize: "0.9em" }}>
+            In {c.kind === "organization" ? "its" : "their"} own words. The request matcher reads it to judge who is
+            well placed to supply what a request asks for.
+          </p>
+        </section>
+      )}
+
       <section>
         <h2>Standing</h2>
         <div className="usage-chips">

@@ -44,6 +44,7 @@ import { MODELS, OPENROUTER_MODELS } from "../src/llm/models.js";
 
 import { getExtractorSystemPrompt } from "../src/llm/prompts/extractor.js";
 import { getMatcherSystemPrompt } from "../src/llm/prompts/matcher.js";
+import { getRequestMatcherSystemPrompt } from "../src/llm/prompts/request-matcher.js";
 import { getContributionReviewerSystemPrompt } from "../src/llm/prompts/contribution-reviewer.js";
 import { getClaimStewardSystemPrompt } from "../src/llm/prompts/claim-steward.js";
 import { getQuestionStewardSystemPrompt } from "../src/llm/prompts/question-steward.js";
@@ -140,6 +141,10 @@ const AGENTS: AgentMeta[] = [
     tagline: "The single decider of claim identity: does this proposition already exist (as itself, a rewording, or its negation)? Searches the graph itself.",
     invokedWhen: "For every new claim and subclaim — at ingestion, and as a tool the Steward and Curator call before creating anything.",
     model: modelLabel(OPENROUTER_MODELS.flash), fn: getMatcherSystemPrompt },
+  { key: "request-matcher", name: "Request Matcher", stage: 2, group: "processing",
+    tagline: "Reads a newly filed request and names the accounts and mandates, if any, well placed to supply it, each with the reason, from what they have done in the graph and what they say they can supply. It judges nothing about the request and writes nothing to the graph but the matches; naming no one is a legitimate outcome.",
+    invokedWhen: "A request is filed in a run with budget left and is not asked of a particular party; the filing run pays for it, up to the deployment's matching cap.",
+    model: modelLabel(OPENROUTER_MODELS.flash), fn: getRequestMatcherSystemPrompt },
   { key: "contribution-reviewer", name: "Contribution Reviewer", stage: 3, group: "governance",
     tagline: "Evaluates incoming contributions against policy — accept, reject, or escalate.",
     invokedWhen: "Anyone submits a contribution (a challenge, support, a new instance, an argument, a merge, split or edit, a source's figure for a quantity, an answer to a question, a request or material for one) or a proposal (a new claim, question or source).",

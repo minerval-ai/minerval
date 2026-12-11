@@ -13,6 +13,7 @@
  *   POST /grants/:id/topup   — add budget (delegates to the budget job).
  *   POST /grants/:id/cancel  — stop the mandate, refund unspent budget.
  */
+import { CAPABILITY_NOTE_MAX_CHARS, MatchingError, setMandateCapabilityNote } from "../services/request-matching-service.js";
 import type { FastifyInstance } from "fastify";
 import {
   createGrant,
@@ -162,6 +163,33 @@ export async function grantRoutes(app: FastifyInstance): Promise<void> {
           .send({ error: "Grant not found", code: "NOT_FOUND" });
       }
       return reply.send({ grant: await serializeGrant(grant, request.query) });
+    },
+  });
+
+  app.put<{ Params: { id: string }; Body: { note: string | null } }>("/:id/capability-note", {
+    schema: {
+      tags: ["grants"],
+      summary:
+        "Write what this mandate is placed to take up (its funder): the kinds of work its mission would pay for, what it holds. " +
+        "Shown on its public page and read by the request matcher beside its terms, which may then match requests with it; " +
+        `they are listed at GET /requests?for=mandate:<id>. At most ${CAPABILITY_NOTE_MAX_CHARS} characters; null or empty clears it`,
+      params: { type: "object", properties: { id: { type: "string", format: "uuid" } } },
+      body: { type: "object", required: ["note"], properties: { note: { type: "string", nullable: true, maxLength: CAPABILITY_NOTE_MAX_CHARS } } },
+    },
+    preHandler: [app.authenticate, app.requireUser],
+    handler: async (request, reply) => {
+      try {
+        return reply.send(
+          await setMandateCapabilityNote({ mandateId: request.params.id, accountId: request.auth!.userId!, note: request.body.note })
+        );
+      } catch (err) {
+        if (err instanceof MatchingError) {
+          // A mandate someone else funds reads as one that does not exist, as GET /grants/:id does.
+          const status = err.statusCode === 403 ? 404 : err.statusCode;
+          return reply.code(status).send({ error: status === 404 ? "Grant not found" : err.message, code: status === 404 ? "NOT_FOUND" : "INVALID" });
+        }
+        throw err;
+      }
     },
   });
 

@@ -185,7 +185,7 @@ export async function loadRequestsPage(view: RequestsView, externalId?: string |
     const page =
       externalId && accountApiConfigured()
         ? await fetchRequestsPageAs(externalId, requestsApiQuery(view))
-        : view.asked === "me"
+        : view.asked === "me" || view.for === "me"
           ? { requests: [], total: 0, facets: null }
           : await fetchRequestsPage(requestsApiQuery(view));
     return { ...page, failed: false, source: "live" };

@@ -2857,6 +2857,13 @@ export const contributors = pgTable("contributors", {
   // and lifted only through support_acts, which keeps who and why.
   spendingHeldAt: timestamp("spending_held_at", { withTimezone: true }),
   spendingHoldReason: text("spending_hold_reason"),
+  // What the account says it holds or can do that a request might need
+  // (request-matching-service.ts): data, access, methods, a lab, standing
+  // to ask. Written by the account (an organization's by its admins), shown
+  // on its public page, and read by the request matcher as a candidate's own
+  // account of itself. The embedding retrieves candidates; it never decides.
+  capabilityNote: text("capability_note"),
+  capabilityNoteEmbedding: vector("capability_note_embedding"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -4875,6 +4882,12 @@ export const grants = pgTable(
     // made under a promise that their funder's words were private, and keep
     // it (migration 0183). The platform's own mandates were always public.
     directedInPublic: boolean("directed_in_public").notNull().default(true),
+    // What the mandate is placed to take up, as an account's capability
+    // note says it for a person (request-matching-service.ts): written by
+    // its funder, shown on its page, read by the request matcher beside the
+    // mandate's terms. Null: the matcher reads its terms alone.
+    capabilityNote: text("capability_note"),
+    capabilityNoteEmbedding: vector("capability_note_embedding"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -8926,6 +8939,14 @@ export const requests = pgTable(
     addresseeAccountId: uuid("addressee_account_id").references((): AnyPgColumn => contributors.id, { onDelete: "set null" }),
     addresseePartyId: uuid("addressee_party_id").references((): AnyPgColumn => parties.id, { onDelete: "set null" }),
     addresseeIdentifier: text("addressee_identifier"),
+    // Who the request matcher judged well placed to supply what it asks for
+    // (request-matching-service.ts): [{account_id | mandate_id, reason}],
+    // accounts and mandates alike, each with its reason in plain words.
+    // Part of the request's record, at its label. Null until a matching run
+    // has read it; an empty list is a run that found no one.
+    matches: jsonb("matches"),
+    matchedAt: timestamp("matched_at", { withTimezone: true }),
+    matchedRunId: uuid("matched_run_id"),
     // The label of the run or request that filed it (src/labels.ts). The
     // ledger rows for its work are opened at it.
     sensitivityLabel: sensitivityLabelColumn(),
@@ -8935,6 +8956,7 @@ export const requests = pgTable(
     index("idx_requests_state").on(table.state, table.createdAt),
     index("idx_requests_text_search").using("gin", table.textSearch),
     index("idx_requests_keeper").on(table.keeperClaimId),
+    index("idx_requests_matches").using("gin", sql`${table.matches} jsonb_path_ops`),
     check("ck_requests_filer_kind", sql`${table.filerKind} IN ('admin', 'contributor', 'mandate')`),
     check("ck_requests_keeper_kind", sql`${table.keeperKind} IN ('steward', 'curator')`),
     check(

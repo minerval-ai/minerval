@@ -28,6 +28,7 @@ import { getMathSolverSystemPromptBlocks } from "./math-solver.js";
 import { getQuestionStewardSystemPromptBlocks } from "./question-steward.js";
 import { getArtifactStewardSystemPromptBlocks, getCaseStewardSystemPromptBlocks } from "./artifact-steward.js";
 import { getRedactorSystemPromptBlocks } from "./redactor.js";
+import { getRequestMatcherSystemPromptBlocks } from "./request-matcher.js";
 import { getResearcherSystemPromptBlocks } from "./researcher.js";
 import { getTaggerSystemPrompt } from "./tagger.js";
 
@@ -57,6 +58,7 @@ export const KNOWN_ROLES: readonly KnownRole[] = [
   { name: "math-solver", sourcePath: "src/llm/prompts/math-solver.ts", blocks: getMathSolverSystemPromptBlocks },
   { name: "researcher", sourcePath: "src/llm/prompts/researcher.ts", blocks: () => getResearcherSystemPromptBlocks({ includeConstitution: true }) },
   { name: "researcher", sourcePath: "src/llm/prompts/researcher.ts", blocks: () => getResearcherSystemPromptBlocks({ includeConstitution: false }) },
+  { name: "request-matcher", sourcePath: "src/llm/prompts/request-matcher.ts", blocks: getRequestMatcherSystemPromptBlocks },
   { name: "tagger", sourcePath: "src/llm/prompts/tagger.ts", blocks: () => [getTaggerSystemPrompt()] },
   // Not an administrator: the agent that works for a user (#646). Its
   // prompt is published like the rest.

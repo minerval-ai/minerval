@@ -1311,9 +1311,23 @@ export interface RequestFacets {
   waiting: number;
 }
 
+/** One account or mandate the request matcher judged well placed to supply a request, with its reason. */
+export interface RequestMatch {
+  kind: "account" | "mandate";
+  id: string;
+  name: string;
+  reason: string;
+}
+
 export interface RequestItem {
   id: string;
   ask: string;
+  // Who the request matcher judged well placed to supply it; null until a
+  // matching run has read it, absent from an older API.
+  matches?: RequestMatch[] | null;
+  // On the list for a reader or a mandate (for=): asked of them, matched
+  // with them, and their own matches with the reasons.
+  for_reader?: { asked: boolean; matched: boolean; matches: RequestMatch[] };
   // What the judgments it bears on would become under its possible outcomes.
   why: string;
   satisfied_by: string;
@@ -1652,6 +1666,8 @@ export interface ContributorProfile {
     /** An organization's verified domain, where one is shown: it controls DNS for it, and nothing more. */
     domain?: { domain: string; confirmed_at: string; unconfirmed_since: string | null } | null;
     avatar_url: string | null;
+    /** What the account says it holds or can do that a request might need; absent from an older API. */
+    capability_note?: string | null;
     member_since: string;
     reputation_score: number;
     trust_level: string;

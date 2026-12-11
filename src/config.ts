@@ -444,6 +444,13 @@ const configSchema = z.object({
   // is (5 owls): enough to read the constitution and the assessments
   // behind what it writes. What is not spent goes back to the mandate.
   capCorrespondentRunOwls: z.coerce.number().default(5),
+  // One matching run on a filed request (request-matching-service.ts): the
+  // request matcher reads the request, searches the notes of accounts and
+  // mandates near it, and records whom it judges well placed, on the
+  // Matcher's tier. Whoever filed the request pays, from the filing run's
+  // budget or, for a person, from their owls, and the matcher is shown this
+  // ceiling (or what the filing run has left, if less) as its budget.
+  capRequestMatchingOwls: z.coerce.number().default(0.5),
   // The ceiling of one consistency sweep (kind 'consistency_sweep', #330,
   // #756), a ceiling only: a partition's row is priced by its size, at the
   // variant's expected cost per assessed node (observed once its sweeps have
@@ -2092,6 +2099,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     capTextAnalysisOwls: env.CAP_TEXT_ANALYSIS_OWLS,
     capLookoutRunOwls: env.CAP_LOOKOUT_RUN_OWLS,
     capCorrespondentRunOwls: env.CAP_CORRESPONDENT_RUN_OWLS,
+    capRequestMatchingOwls: env.CAP_REQUEST_MATCHING_OWLS,
     capConsistencySweepOwls: env.CAP_CONSISTENCY_SWEEP_OWLS,
     capConsistencySweepStrongOwls: env.CAP_CONSISTENCY_SWEEP_STRONG_OWLS,
     paidAssessmentBudgetOwls: env.PAID_ASSESSMENT_BUDGET_OWLS,

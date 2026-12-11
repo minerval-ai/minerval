@@ -24,6 +24,7 @@ import {
   type UsageSummary,
 } from "../../lib/account-api";
 import { BuyOwls } from "./BuyOwls";
+import { CapabilityNote } from "./CapabilityNote";
 import { KeyCreator } from "./KeyCreator";
 import { OwlMark } from "../../components/OwlMark";
 import { OwlHistory, type JobName } from "../../components/account/OwlHistory";
@@ -789,6 +790,21 @@ export default async function AccountPage({
           )}
         </section>
       )}
+
+      <section className="acct-section" id="capability-note">
+        <div className="acct-head">
+          <h2>What you can supply</h2>
+          <nav className="acct-links" aria-label="Requests for you">
+            <a href="/requests?for=me">Requests for you →</a>
+          </nav>
+        </div>
+        <p className="acct-prose acct-measure acct-quiet">
+          Say what you hold or can do that a request might need. It is shown on your public profile, and the request
+          matcher reads it when a request is filed: where it judges you well placed to supply what the request asks
+          for, the request is listed for you with its reason. Being matched obliges you to nothing.
+        </p>
+        <CapabilityNote note={user.capability_note ?? null} />
+      </section>
 
       <section className="acct-section" id="contributions">
         <div className="acct-head">

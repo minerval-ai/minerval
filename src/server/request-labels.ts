@@ -231,6 +231,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /grants": { rule: "chosen", why: "A mandate created directly is new." },
   "POST /grants/:id/approve": from("mandate", "id", "Approves this mandate's plan."),
   "POST /grants/:id/topup": from("mandate", "id", "Adds to this mandate's budget."),
+  "PUT /grants/:id/capability-note": from("mandate", "id", "Writes on this mandate's own row."),
   "POST /grants/:id/cancel": from("mandate", "id", "Stops this mandate."),
   "POST /mandates/:id/contribute": from("mandate", "id", "Backs this mandate."),
   "POST /mandates/:id/withdraw": from("mandate", "id", "Takes a funder's share back from this mandate."),
@@ -303,6 +304,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     "Runs or declines an action the Assistant prepared in this conversation, at the conversation's label."
   ),
   "PUT /assistant/allowance": { rule: "none", why: ACCOUNT },
+  "PUT /users/me/capability-note": { rule: "none", why: ACCOUNT },
   "POST /pages": {
     rule: "from",
     carrier: "page",
@@ -425,6 +427,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /organizations/:id/domains": { rule: "none", why: ORGANIZATION },
   "POST /organizations/:id/oidc-clients": { rule: "none", why: ORGANIZATION },
   "PUT /organizations/:id/naming": { rule: "none", why: ORGANIZATION },
+  "PUT /organizations/:id/capability-note": { rule: "none", why: ORGANIZATION },
   "DELETE /organizations/:id/oidc-clients/:client_id": { rule: "none", why: ORGANIZATION },
   "POST /oidc/token": { rule: "none", why: "The OpenID Connect provider's code exchange, on sign-in requests that carry no label." },
   "POST /oidc/requests/:request_id/approve": { rule: "none", why: "A person signing in to a deployment, on sign-in requests that carry no label." },

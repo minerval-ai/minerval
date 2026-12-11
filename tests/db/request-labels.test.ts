@@ -1669,6 +1669,10 @@ describe("every route that writes, driven against a private target", () => {
       const { grantId } = await mandateAt(A, both);
       return () => post(both, `/grants/${grantId}/topup`, { owls: 2 });
     },
+    "PUT /grants/:id/capability-note": async () => {
+      const { grantId } = await mandateAt(A, both);
+      return () => as(both, { method: "PUT", url: `/grants/${grantId}/capability-note`, payload: { note: "It pays for replications." } });
+    },
     "POST /grants/:id/cancel": async () => {
       const { grantId } = await mandateAt(A, both);
       return () => post(both, `/grants/${grantId}/cancel`);
@@ -2002,6 +2006,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /common-notes/:id/decision",
     "DELETE /orders/:id",
     "POST /budget-jobs/:id/topup",
+    "PUT /grants/:id/capability-note",
     "POST /grants/:id/topup",
     "POST /grants/:id/cancel",
     "POST /mandates/:id/contribute",

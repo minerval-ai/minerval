@@ -406,6 +406,7 @@ export const SETTINGS: readonly Setting[] = [
   live("budgets.arbitration_usd", "ARBITRATION_BUDGET_USD", "number", "arbitrationBudgetUsd", "What one arbitration may spend, in US dollars.", T),
   live("budgets.cap_lookout_run_owls", "CAP_LOOKOUT_RUN_OWLS", "number", "capLookoutRunOwls", "The most one lookout run costs.", T),
   live("budgets.cap_correspondent_run_owls", "CAP_CORRESPONDENT_RUN_OWLS", "number", "capCorrespondentRunOwls", "The most one Correspondent run costs.", T),
+  live("budgets.cap_request_matching_owls", "CAP_REQUEST_MATCHING_OWLS", "number", "capRequestMatchingOwls", "The most one matching run on a filed request costs.", T),
   live("budgets.cap_consistency_sweep_owls", "CAP_CONSISTENCY_SWEEP_OWLS", "number", "capConsistencySweepOwls", "The most one standard consistency sweep costs.", T),
   live("budgets.cap_consistency_sweep_strong_owls", "CAP_CONSISTENCY_SWEEP_STRONG_OWLS", "number", "capConsistencySweepStrongOwls", "The most one strong consistency sweep costs.", T),
   live("budgets.background_daily_owls", "BACKGROUND_DAILY_BUDGET_OWLS", "number", "backgroundDailyBudgetOwls", "The background lane's spend a day. 0 is uncapped.", T),

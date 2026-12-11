@@ -108,6 +108,8 @@ export async function contributorRoutes(app: FastifyInstance): Promise<void> {
                   },
                 },
                 avatar_url: { type: "string", nullable: true },
+                // What the account says it holds or can do, in its own words (request-matching-service.ts).
+                capability_note: { type: "string", nullable: true },
                 member_since: { type: "string", format: "date-time" },
                 reputation_score: { type: "number" },
                 trust_level: { type: "string" },
@@ -201,6 +203,7 @@ export async function contributorRoutes(app: FastifyInstance): Promise<void> {
           display_name: contributor.displayName,
           domain,
           avatar_url: contributor.avatarUrl,
+          capability_note: contributor.capabilityNote ?? null,
           member_since: contributor.createdAt.toISOString(),
           reputation_score: contributor.reputationScore,
           trust_level: trustLevelFor(

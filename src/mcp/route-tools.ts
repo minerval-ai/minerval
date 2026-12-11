@@ -695,6 +695,14 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "decline_taken_up_request",
     note: "Public at once under your account's name. Free. Ask your user first.",
   },
+  "PUT /users/me/capability-note": {
+    name: "set_my_capability_note",
+    note: "Public on your profile at once, and read by the request matcher, which may match requests with you. Free. Ask your user first.",
+  },
+  "PUT /grants/:id/capability-note": {
+    name: "set_mandate_capability_note",
+    note: "Only on a mandate your account funds. Public on its page at once. Free. Ask your user first.",
+  },
   "POST /requests/:request_id/sent": {
     name: "say_request_sent",
     note: "Only after you or your user actually sent it. Public at once under your account's name. Free. Ask your user first.",
@@ -1052,6 +1060,7 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "POST /organizations/:id/domains": ORGANIZATION_SESSION,
   "POST /organizations/:id/oidc-clients": ORGANIZATION_SESSION,
   "PUT /organizations/:id/naming": ORGANIZATION_SESSION,
+  "PUT /organizations/:id/capability-note": ORGANIZATION_SESSION,
   "DELETE /organizations/:id/oidc-clients/:client_id": ORGANIZATION_SESSION,
   "POST /organizations/:id/domains/:domain_id/check": ORGANIZATION_SESSION,
   "DELETE /organizations/:id/domains/:domain_id": ORGANIZATION_SESSION,
