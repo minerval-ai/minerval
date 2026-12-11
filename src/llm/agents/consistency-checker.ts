@@ -37,11 +37,11 @@ import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import type Anthropic from "@anthropic-ai/sdk";
-type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
 import { loadConfig } from "../../config.js";
 import { getUsageContext, withAgent } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createWebTools } from "../tools/web-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
@@ -191,7 +191,12 @@ async function runConsistencyCheckerImpl(input: {
 
   const kinds = [...CONSISTENCY_FLAG_KINDS];
   const { listingTextChars, listingSummaryChars, rationaleChars, noteChars } = CONSISTENCY_BOUNDS;
-  const tools: Tool[] = [
+  // The open web, to read what two assessments cite where they read it
+  // differently (web-tools.ts). Every agent has it; the Checker had no
+  // reason written for going without.
+  const webTools = createWebTools(model);
+  const tools: Anthropic.Messages.ToolUnion[] = [
+    ...webTools.definitions,
     ...connectionTools.definitions,
     ...reportTools.definitions,
     ...findingTools.definitions,
@@ -410,6 +415,8 @@ async function runConsistencyCheckerImpl(input: {
       }
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const web = await webTools.execute(name, toolInput);
+      if (web !== null) return web;
       const connection = await connectionTools.execute(name, toolInput);
       if (connection !== null) return connection;
       const finding = await findingTools.execute(name, toolInput);

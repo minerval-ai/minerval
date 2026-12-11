@@ -65,6 +65,8 @@ export interface PetitionRow {
   done_so_far?: string | null;
   held_until?: string | null;
   hold_reason?: string | null;
+  /** The runs a hold named (until_runs), kept when the petition comes back. */
+  hold_refs?: string[] | null;
 }
 
 /**
@@ -74,7 +76,7 @@ export interface PetitionRow {
 export const PETITION_COLUMNS = `id, grant_id, kind, asked_micro_usd, plan, why, if_refused, requester_agent,
   requester_action_id, requester_node_id, chain, waiting, status, granted_micro_usd, decided_by, reason,
   follow_up_commissioned_at, created_at, decided_at, reply_to_session, done_so_far,
-  held_until::text AS held_until, hold_reason`;
+  held_until::text AS held_until, hold_reason, hold_refs`;
 
 /** The chain of runs that led to `actionId`, root first. */
 export async function runChain(actionId: string): Promise<ChainLink[]> {

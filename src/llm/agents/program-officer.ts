@@ -28,6 +28,8 @@ import { getProgramOfficerSystemPromptBlocks } from "../prompts/program-officer.
 import { getGraphReadToolDefinitions, executeGraphReadTool } from "../tools/graph-read-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createWebTools } from "../tools/web-tools.js";
+import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { listSkills } from "../prompts/skills.js";
 import { executeSkillTool, getActiveSkillToolDefinitions } from "../tools/skill-tools.js";
@@ -57,6 +59,7 @@ import {
 } from "../../services/operating-policy-service.js";
 import { microUsdToOwls, owlsToMicroUsd } from "../../services/owl.js";
 import { contestationSql, importanceSql } from "../../services/overlay-service.js";
+import { outcomeClause, type PassOutcome } from "./pass-outcome.js";
 
 type Tool = Anthropic.Tool;
 type Role = "officer" | "grantmaker";
@@ -211,7 +214,8 @@ const HOLD: Tool = {
     "Hold a petition or an item for perspective rather than decide it now: until a time, or until named runs " +
     "on the ledger settle (whichever comes first), saying what you are waiting to learn. Use it when related " +
     "work is under way and its results would change the decision: deciding the third depth petition on a branch " +
-    "once the first two passes there report, say. It comes back to you then, with your criteria; it is never " +
+    "once the first two passes there report, say. It comes back to you then, with your criteria and what the runs you named came to (an ingest's extraction " +
+    "and the nodes its source now carries among them); it is never " +
     "refused by the time passing. The asking run is told at once, without being woken, that its answer will come " +
     "later and why. Where a run waits on the petition, the hold must end before that run's session gives up " +
     "waiting; the brief states that latest time for each petition. Holding is a decision: it is recorded with " +
@@ -222,7 +226,7 @@ const HOLD: Tool = {
       item: { type: "string", description: "The petition or item: its label from your brief (p1, i1, …) or its id." },
       in_hours: { type: "number", description: "Hold at most this many hours." },
       until: { type: "string", description: "Or: hold at most until this time (ISO 8601, UTC)." },
-      until_runs: { type: "array", items: { type: "string" }, description: "Optional: action ids of runs whose results you are waiting on." },
+      until_runs: { type: "array", items: { type: "string" }, description: "Optional: action ids of runs whose results you are waiting on. Name them to have their results in front of you when it comes back." },
       criteria: { type: "string", description: "What you are waiting to learn, and what would decide it." },
     },
     required: ["item", "criteria"],
@@ -336,6 +340,42 @@ export function getOfficerToolDefinitions(role: Role): Tool[] {
   return role === "officer" ? [...base, ESCALATE] : [...base, WRITE_OPERATING_POLICY];
 }
 
+/**
+ * The tools every agent has that the officer's own set does not carry
+ * (CLAUDE.md, "Constraints on agents"): web_search, read_page and
+ * load_skill. The operating policy may ask an officer to open a source and
+ * see that it is the named work, whole, before commissioning its ingest,
+ * and a sitting had no way to (#1389, #1406): read_page, the reader every
+ * mandate agent has, and web_search to find a fuller copy (web-tools.ts).
+ * Both are metered against the sitting's budget, as the rest of its
+ * reading is. The role
+ * prompt's Skills section and query_sql's description send the officer to
+ * load_skill, which it lacked (#1412); the mandate's own skills
+ * (grants.skills) are pointed to in the brief, as for its lookouts. The
+ * mandate's workspace (update_workspace) is the Grantmaker's own working
+ * memory, read back to it whole each pass, and is not offered here.
+ */
+export function createOfficerGenericTools(
+  model: string,
+  mandateSkills: readonly string[] | null
+): {
+  definitions: Anthropic.Messages.ToolUnion[];
+  execute: (name: string, input: Record<string, unknown>) => Promise<string | null>;
+  pointerNote: string;
+} {
+  const web = createWebTools(model);
+  const skillLoader = createSkillLoadTools("program-officer", { names: mandateSkills ?? [] });
+  return {
+    definitions: [...web.definitions, ...skillLoader.definitions],
+    pointerNote: skillLoader.pointerNote,
+    async execute(name, input) {
+      const loaded = await skillLoader.execute(name, input);
+      if (loaded !== null) return loaded;
+      return web.execute(name, input);
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The brief
 // ---------------------------------------------------------------------------
@@ -347,6 +387,8 @@ interface GrantRow {
   budget_job_id: string;
   funder_user_id: string;
   escrow: number;
+  /** The skills the mandate names (grants.skills): pointed to, never loaded, in the brief. */
+  skills: string[] | null;
 }
 
 interface InboxItem {
@@ -362,6 +404,8 @@ interface InboxItem {
   node_text: string | null;
   importance: number | null;
   contestation: number | null;
+  /** The runs a hold named (until_runs), kept when the item comes back. */
+  hold_refs?: string[] | null;
 }
 
 const owls = (micro: number | string | null | undefined) => microUsdToOwls(Number(micro ?? 0));
@@ -374,7 +418,7 @@ function ago(iso: string): string {
 async function loadGrant(grantId: string): Promise<GrantRow | null> {
   const [g] = await rawQuery<GrantRow>(
     `SELECT g.id, g.mandate->>'title' AS title, g.mandate->>'objective' AS objective,
-            g.budget_job_id, g.funder_user_id,
+            g.budget_job_id, g.funder_user_id, g.skills,
             j.budget_micro_usd AS escrow
        FROM grants g JOIN budget_jobs j ON j.id = g.budget_job_id
       WHERE g.id = $1`,
@@ -401,7 +445,7 @@ async function petitionsFor(grantId: string, role: Role): Promise<PetitionRow[]>
 async function itemsFor(grantId: string, role: Role): Promise<InboxItem[]> {
   return rawQuery<InboxItem>(
     `SELECT i.id, i.kind, i.target_node_id, i.target_ref, i.source, i.summary, i.detail,
-            i.created_at, i.escalation_note, c.text AS node_text, ${importanceSql("c")} AS importance, ${contestationSql("c")} AS contestation
+            i.created_at, i.escalation_note, i.hold_refs, c.text AS node_text, ${importanceSql("c")} AS importance, ${contestationSql("c")} AS contestation
        FROM mandate_inbox i LEFT JOIN claims c ON c.id = i.target_node_id
       WHERE i.grant_id = $1 AND i.handled_at IS NULL AND i.held_until IS NULL
         AND (i.escalated_at IS ${role === "officer" ? "NULL" : "NOT NULL"})
@@ -504,6 +548,7 @@ async function describePetition(p: PetitionRow, label: string): Promise<string> 
     ...(p.if_refused ? [`  If refused: ${p.if_refused}`] : []),
     ...(p.status === "escalated" && p.reason ? [`  The officer's note: ${p.reason}`] : []),
     ...(p.status === "pending" && p.reason?.startsWith("Held until") ? [`  ${p.reason}`] : []),
+    ...(p.reason?.startsWith("Held until") ? [(await heldRunsText(p.hold_refs)).replace(/^\n/, "")].filter(Boolean) : []),
     ...(siblings.length
       ? [
           `  Its neighbours (other premises of the same parent): ` +
@@ -525,7 +570,108 @@ async function describePetition(p: PetitionRow, label: string): Promise<string> 
   ].join("\n");
 }
 
-function describeItem(i: InboxItem, label: string): string {
+/**
+ * What the runs a hold waited on came to, for a petition or item back from
+ * its hold (#1412). The hold named them (until_runs) because their results
+ * would decide it, and the returned item carried only the criteria: an
+ * officer deciding a held item after its ingest settled could not see what
+ * the ingest produced. For each run: what it was, how it ended, what it
+ * spent, and what came of it (a Steward pass's outcome, a cancelled row's
+ * reason). For an ingest, its extraction: the source, how many claims it
+ * drew and matched, any problem the Extractor reported with the document
+ * (an abstract only, a partial copy), and the nodes the source now carries,
+ * most important first, by id for get_claim. "" when the hold named no run.
+ */
+export async function heldRunsText(refs: readonly string[] | null | undefined): Promise<string> {
+  const ids = [...new Set((refs ?? []).map(String))].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  if (ids.length === 0) return "";
+  const runs = await rawQuery<{
+    id: string; kind: string; label: string; status: string; claim_id: string | null; target_ref: string | null;
+    metered_cost_micro_usd: number | null; outcome: PassOutcome | null; closed_reason: string | null; node_text: string | null;
+  }>(
+    `SELECT a.id, a.kind, a.label, a.status, a.claim_id, a.target_ref, a.metered_cost_micro_usd, a.outcome,
+            a.closed_reason, left(c.text, 120) AS node_text
+       FROM actions a LEFT JOIN claims c ON c.id = a.claim_id
+      WHERE a.id = ANY($1::uuid[])`,
+    [ids]
+  );
+  const lines: string[] = [];
+  for (const id of ids) {
+    const a = runs.find((r) => r.id === id);
+    if (!a) {
+      lines.push(`  - ${id}: no run with this id is on the ledger at this label.`);
+      continue;
+    }
+    const what =
+      `${a.label} (${a.kind}` +
+      (a.claim_id ? ` on ${a.claim_id}${a.node_text ? ` "${a.node_text}"` : ""}` : a.target_ref ? ` · ${a.target_ref}` : "") +
+      `, ${a.id})`;
+    const ended =
+      a.status === "done"
+        ? `done, spending ${owls(a.metered_cost_micro_usd)} owls`
+        : a.status === "cancelled"
+          ? `cancelled${a.closed_reason ? `: ${a.closed_reason}` : ""}`
+          : a.status;
+    lines.push(`  - ${what}: ${ended}.` + (a.outcome ? ` It ${outcomeClause(a.outcome)}` : ""));
+    if (a.kind === "ingest") lines.push(...(await ingestResultLines(a.id)));
+  }
+  return `\n  What the runs it was held for came to:\n${lines.join("\n")}`;
+}
+
+/** An ingest run's extraction, as heldRunsText reports it. */
+async function ingestResultLines(actionId: string): Promise<string[]> {
+  const [x] = await rawQuery<{
+    job_status: string; source_id: string | null; title: string | null; url: string | null;
+    claims_extracted: number | null; claims_created: number | null; claims_matched: number | null;
+    claims_undecided: number | null; document_problem: string | null; document_problem_note: string | null;
+  }>(
+    `SELECT j.status AS job_status, s.id AS source_id, s.title, s.url,
+            e.claims_extracted, e.claims_created, e.claims_matched, e.claims_undecided,
+            e.document_problem, e.document_problem_note
+       FROM jobs j
+       LEFT JOIN sources s ON s.id::text = j.input->>'sourceId'
+       LEFT JOIN source_extractions e ON e.job_id = j.id
+      WHERE j.action_id = $1
+      ORDER BY j.created_at DESC LIMIT 1`,
+    [actionId]
+  );
+  if (!x) return ["    No extraction was submitted for it."];
+  const out = [
+    `    Source ${x.source_id ?? "?"}${x.title ? ` ("${x.title.slice(0, 120)}")` : ""}${x.url ? ` at ${x.url}` : ""}; ` +
+      `extraction ${x.job_status}` +
+      (x.claims_extracted != null
+        ? `: ${x.claims_extracted} proposition(s) drawn, ${x.claims_created ?? 0} new node(s), ${x.claims_matched ?? 0} matched to nodes ` +
+          `the graph held${x.claims_undecided ? `, ${x.claims_undecided} left undecided by the Matcher` : ""}.`
+        : "."),
+  ];
+  if (x.document_problem) {
+    out.push(`    The Extractor reported a problem with the document (${x.document_problem})${x.document_problem_note ? `: ${x.document_problem_note}` : "."}`);
+  }
+  if (x.source_id) {
+    const nodes = await rawQuery<{ id: string; text: string; importance: number | null }>(
+      `SELECT c.id, left(c.text, 100) AS text, ${importanceSql("c")} AS importance
+         FROM claims c
+        WHERE c.state = 'active'
+          AND c.id IN (SELECT ci.claim_id FROM claim_instances ci WHERE ci.source_id = $1 AND ci.detached_at IS NULL)
+        ORDER BY ${importanceSql("c")} DESC NULLS LAST
+        LIMIT ${HELD_INGEST_NODES_SHOWN}`,
+      [x.source_id]
+    );
+    if (nodes.length) {
+      out.push(
+        `    Nodes the source now carries, most important first (open any with get_claim): ` +
+          nodes.map((n) => `${n.id} ("${n.text}", importance ${n.importance ?? "?"})`).join("; ") +
+          `.`
+      );
+    }
+  }
+  return out;
+}
+
+/** How many of an ingested source's nodes a returned hold lists; query_sql reads the rest. */
+const HELD_INGEST_NODES_SHOWN = 10;
+
+async function describeItem(i: InboxItem, label: string): Promise<string> {
   const detail = Object.entries(i.detail ?? {})
     .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
     .join("; ");
@@ -538,7 +684,8 @@ function describeItem(i: InboxItem, label: string): string {
         : "") +
     `\n  ${i.summary}` +
     (detail ? `\n  ${detail}` : "") +
-    (i.escalation_note ? `\n  The officer's note: ${i.escalation_note}` : "")
+    (i.escalation_note ? `\n  The officer's note: ${i.escalation_note}` : "") +
+    (await heldRunsText(i.hold_refs))
   );
 }
 
@@ -639,11 +786,12 @@ async function buildBrief(
     labels.set(label, { petition: p });
     petitionText.push(await describePetition(p, label));
   }
-  const itemText = items.map((it, i) => {
+  const itemText: string[] = [];
+  for (const [i, it] of items.entries()) {
     const label = `i${i + 1}`;
     labels.set(label, { item: it });
-    return describeItem(it, label);
-  });
+    itemText.push(await describeItem(it, label));
+  }
   const waiting = petitions.filter((p) => p.waiting).length;
 
   const head =
@@ -774,14 +922,22 @@ async function runRole(grant: GrantRow, role: Role): Promise<{ ran: boolean }> {
           // administrator offered them to program officers: a petition or
           // an item may turn on what they hold. Read, never kept.
           const connectionTools = await createConnectionTools({ config, role: "program_officer", keeps: false });
+          const generic = createOfficerGenericTools(model, grant.skills);
           await withSkills([], () =>
             toolUseLoop({
-              initialMessages: [{ role: "user", content: brief }],
-              tools: [...getOfficerToolDefinitions(role), ...reportTools.definitions, ...connectionTools.definitions],
+              initialMessages: [{ role: "user", content: brief + generic.pointerNote }],
+              tools: [
+                ...getOfficerToolDefinitions(role),
+                ...generic.definitions,
+                ...reportTools.definitions,
+                ...connectionTools.definitions,
+              ],
               system: withConnectionsBlock(system, connectionTools),
               model,
               maxIterations: RUN_TURN_GUARD,
               executeTool: async (name, input) => {
+                const general = await generic.execute(name, input);
+                if (general !== null) return general;
                 const report = await reportTools.execute(name, input);
                 if (report !== null) return report;
                 const connection = await connectionTools.execute(name, input);
@@ -1354,7 +1510,7 @@ export async function escalationDigest(grantId: string): Promise<{ text: string 
   }
   for (const i of items) {
     labels.set(i.id, { item: i });
-    parts.push(describeItem(i, i.id));
+    parts.push(await describeItem(i, i.id));
   }
   const waiting = petitions.filter((p) => p.waiting).length;
   return {

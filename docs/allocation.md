@@ -1831,7 +1831,12 @@ latest time for each. When its time comes or its runs settle,
 `releaseHolds` (petition-service.ts, on the executor's tick) returns it to
 whoever placed it: an officer's to the officers, the Grantmaker's to its
 session as an escalation, which wakes it. A held decision is never refused
-by time passing.
+by time passing. It comes back with what the runs it named came to
+(`heldRunsText`, program-officer.ts, #1412): for each, how it ended, what
+it spent and what came of it (a Steward pass's outcome, a cancelled row's
+reason), and for an ingest its extraction, the problem the Extractor
+reported with the document if any, and the nodes the source now carries,
+most important first.
 
 **Applying.** A grant of more budget to a running run is a commission from
 the deciding mandate on the running row, settled with the run like any
@@ -1899,7 +1904,11 @@ folded into the earlier one. An officer runs on the cheap tier
   moved: information gained, not a verdict the money bought), and, where
   a run waits on it, the latest time a hold may end.
 
-It decides each item (`decide_petitions`, `commission`, `hold`, `decline`,
+Beside its own tools it has those every agent has: the graph reads,
+`query_sql`, `load_skill` (with the skills the mandate names pointed to in
+the brief), `web_search` and `read_page` (to open a source before
+commissioning its ingest, #1389), and `raise_issue`. It decides each item
+(`decide_petitions`, `commission`, `hold`, `decline`,
 `escalate`, `log_note`), up to its limit; what is past the limit or what
 the policy does not settle goes to the Grantmaker's session, where it is
 decided on the strong tier and, where the policy did not settle it, the
