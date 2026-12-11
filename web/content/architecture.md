@@ -771,7 +771,11 @@ one of them takes a row already recorded at another for the same id and
 version, the one with the most stored text (never an abs row for a pdf or
 html address), and where an older pair is still two rows, a quotation not in
 its own row's text is checked against the other's, and the reading says so
-(#1047). One reading
+(#1047). An ingest of an abs address reads the paper itself, from its pdf
+address and, where arXiv will not serve that, its html one
+(`arxivFullTextAddresses`, #1394); an Extractor that finds it was given only
+part of a document reports it as `partial`, and the reading does not count
+as covering the document. One reading
 per instance, replaced in place. `claim_provenance_edges` is the load-bearing
 edge: from one source's assertion of the claim (an instance) to the document
 that assertion draws on (a source, which need not assert the claim itself;
@@ -1369,7 +1373,8 @@ work: something people who hold a question would be better for knowing,
 because what most of them believe is wrong, or missing, or true for reasons
 the record now supplies. A finding is written in the graph's voice, rests on
 typed refs into the graph (claim, assessment, a question's standing, a
-quantity's estimate, argument, contribution, check, attempt, formalization)
+quantity's estimate, an artifact's judgment, argument, contribution, check,
+attempt, formalization)
 that are checked to exist on write, carries an
 importance of its own from 1 to 10, and is published as written on the
 public findings page (`/findings`), where the platform's later writing draws
@@ -1383,8 +1388,8 @@ passes `joins` to `note_finding` and its account is added as a sighting,
 counted and kept in its own words, rather than a new finding. Findings live in
 `agent_findings` with the same no-FK attribution snapshot as reports, so a
 note outlives the trace it came from; the read side computes a `stale`
-flag when a cited assessment, standing or estimate is no longer the node's
-current one. An account links what it names inline, as assessment prose
+flag when a cited assessment, standing, estimate or artifact judgment is no
+longer the node's current one. An account links what it names inline, as assessment prose
 does: a node as `[[claim:<uuid>|phrase]]`, and an argument or a source the
 same way (`[[argument:…]]`, `[[source:…]]`); the tool's description says so
 in a sentence and asks for no more linking than a reader would follow. The
@@ -1568,7 +1573,12 @@ engine executor runs on its own, paid whole from the launcher's budget;
 nobody blocks on it. Its report returns into the launcher's session, shown
 in its next tool result or resuming it if it has paused, or, with no
 session waiting, into the node's inbox (docs/allocation.md, "Sessions that
-pause and resume"). `delegate_research`, which ran the researcher inside
+pause and resume"). It arrives as text with each field of the report once
+(the answer, the findings with their evidence, the sources and whether each
+was read whole, then caveats and the rest; `renderResearchReport`,
+services/research-commission-service.ts, #1396), and `get_research_run`,
+which every agent that can commission research carries, reads the report
+as recorded with the run's notebook. `delegate_research`, which ran the researcher inside
 the launcher's turn and blocked it, is retired. It answers only to its launcher, owns nothing, and cannot
 launch instruments of its own. The report opens with an outcome (answered,
 partly answered, not answered, ill posed) and gives each finding with its
@@ -1645,7 +1655,14 @@ request as filed and whoever funded it adds nothing: on a request bearing
 on one node it runs with that node (its provenance, its instances, its
 domain skills); on one bearing on several, its node provenance tools take a
 `claim_id` limited to those nodes; and it has `provenance_read_source`
-whatever the request bears on. A scoping run does not do the work and
+whatever the request bears on. Unless it reviews one document for its own
+sake, it also has `propose_node` (`src/llm/tools/node-proposal-tools.ts`),
+which gets or mints through the Matcher the node a source states that the
+graph does not hold, and it may record instances (`record_claim_instance`,
+naming the claim) and provenance on each node it gets that way as on the
+request's own (#1384). It records no assessment: a node it mints is
+assessed by its own Steward in a pass someone commissions. A Researcher
+launched as an instrument mints nothing (§VII.3). A scoping run does not do the work and
 records nothing. Each run on a request opens with the latest earlier run's
 notebook and report, so a programme carried out in stages begins each
 stage where the last stopped.

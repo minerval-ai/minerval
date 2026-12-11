@@ -116,6 +116,14 @@ describe("fetchPublicBytes", () => {
     expect(err).toMatchObject({ status: 429, retryAfter: "2", message: "Failed to fetch http://8.8.8.8/busy: 429" });
   });
 
+  it("keeps the start of a refusal's body, where an API says why it refused (#1382)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => respond(`{"message":"bad filter"}${" ".repeat(10_000)}x`, { status: 400 })));
+    const err = await fetchPublicBytes("http://8.8.8.8/api").catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 400, body: '{"message":"bad filter"}' });
+    vi.stubGlobal("fetch", vi.fn(async () => respond("", { status: 404 })));
+    expect(await fetchPublicBytes("http://8.8.8.8/gone").catch((e: unknown) => e)).toMatchObject({ status: 404, body: null });
+  });
+
   it("names a body over its cap as such, and holds a document to 50 MiB (#1068)", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => respond(new Uint8Array(2048))));
     const err = await fetchPublicBytes("http://8.8.8.8/big", { maxBytes: 1024 }).catch((e: unknown) => e);

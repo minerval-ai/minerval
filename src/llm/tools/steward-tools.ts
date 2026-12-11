@@ -103,6 +103,7 @@ import {
   setInstanceOrder,
 } from "../../services/claim-instance-service.js";
 import { ownershipRefusal } from "./steward-ownership.js";
+import { adoptionInstruction } from "./edge-proposal.js";
 import { SOURCE_KIND_PROPERTY, applyStatedSourceKind, sourceKindRefusal } from "./source-kind.js";
 import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
 import { malformedIdRefusal, writeIdCandidates } from "./id-repair.js";
@@ -243,7 +244,7 @@ export function importanceAtALabelMessage(
   );
 }
 
-function clampUnit(value: unknown): number | undefined {
+export function clampUnit(value: unknown): number | undefined {
   if (value === undefined || value === null) return undefined;
   const n = Number(value);
   if (!Number.isFinite(n)) return undefined;
@@ -253,14 +254,14 @@ function clampUnit(value: unknown): number | undefined {
 // The claim_type values update_canonical_form accepts: the shared enum,
 // which carries `mathematical`, the type the Mathematics skill assigns to
 // propositions of mathematics (docs/mathematics.md §2.1).
-const CLAIM_TYPE_VALUES: readonly string[] = [...claimTypeEnum.options];
+export const CLAIM_TYPE_VALUES: readonly string[] = [...claimTypeEnum.options];
 
 /**
  * Validate a `domains` tool argument against the closed list of domains the
  * skills define. Returns the cleaned list, or a message naming what was
  * rejected so the agent can correct the call.
  */
-function parseDomains(value: unknown): { domains: string[] } | { error: string } {
+export function parseDomains(value: unknown): { domains: string[] } | { error: string } {
   if (!Array.isArray(value)) {
     return { error: "domains must be an array of domain names." };
   }
@@ -315,6 +316,40 @@ export function getResearcherInstanceToolDefinition(): Tool {
       type: "object" as const,
       properties,
       required: schema.required.filter((r) => r !== "claim_id"),
+    },
+  };
+}
+
+/**
+ * record_claim_instance for a Researcher taking up a request (#1384): it
+ * names the claim, which is the run's own, one the request bears on, or one
+ * the run got through propose_node. The researcher checks which.
+ */
+export function getResearcherRequestInstanceToolDefinition(): Tool {
+  const tool = getResearcherInstanceToolDefinition();
+  const schema = tool.input_schema as { type: "object"; properties: Record<string, unknown>; required: string[] };
+  return {
+    name: tool.name,
+    description:
+      "Record a source for a claim: one you read that asserts the claim, denies it, poses it as an open question, or " +
+      "mentions it without taking a side, with the passage as it states it. The claim is one this request bears on, or " +
+      "one you got with propose_node in this run because the source states something the graph did not hold. Record a " +
+      "mention when a reader should see it: prominent, an origin, or telling about how the claim is used, not every " +
+      "passing occurrence; a mention is never counted as affirming or denying. A source quoting someone is an instance " +
+      "whose speaker is the person quoted. One instance per (claim, source, speaker): re-recording is deduplicated. Set " +
+      "speaker on each. The instance is recorded as yours, and each claim's Steward owns its instance set: it may " +
+      "correct or detach what you record. List what you recorded in your report.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        claim_id: {
+          type: "string",
+          description:
+            "The claim this instance is of. Omit it on a request that bears on one claim, to record on that claim.",
+        },
+        ...schema.properties,
+      },
+      required: schema.required,
     },
   };
 }
@@ -995,7 +1030,7 @@ export function getStewardToolDefinitions(): Tool[] {
           claim_id: { type: "string", description: "The UUID of the claim you steward" },
           other_claim_id: {
             type: "string",
-            description: "The UUID of the related claim (an existing claim; match_claim first)",
+            description: "The UUID of the related claim (find it with match_claim, or mint it with propose_node)",
           },
           kind: {
             type: "string",
@@ -3481,35 +3516,32 @@ export async function executeStewardTool(
         if (relationError) {
           return JSON.stringify({ success: false, message: relationError });
         }
-        // The tool the parent's Steward attaches it with: a question's own
-        // tools for its answers, subquestions and presuppositions, the
-        // ordinary edge tool otherwise.
-        const attachWith =
-          parentKind !== "question"
-            ? "add_relationship_edge"
-            : relation === "answers"
-              ? `add_answer (answer_id ${claimId}, with the basis you judge)`
-              : relation === "part_of"
-                ? `add_subquestion (subquestion_id ${claimId})`
-                : relation === "assumes"
-                  ? `add_presupposition (claim_id ${claimId})`
-                  : "add_relationship_edge";
+        // How the parent's Steward would adopt it, in the tools its role
+        // has: a question's own tools, an artifact's way of presenting a
+        // node (which takes no edge of this relation), the ordinary edge
+        // tool otherwise (#1402).
+        const adopt = await adoptionInstruction(parentId, claimId, relation, { kind: parentKind });
         // The same handoff the Curator's suggest_edge_to_steward makes: the
         // parent's Steward is enqueued with the case and decides; nothing is
         // written across the boundary (Part VII, "Working Together").
         await enqueueSteward({
           claimId: parentId,
           trigger: "edge_proposal",
-          context:
-            `The Steward of ${childKind} ${claimId} proposes ` +
-            `that it be attached beneath your ${parentKind} (${relation}): ${reasoning}. ` +
-            `If apt, attach it with ${attachWith}.`,
+          context: adopt.presents
+            ? `The Steward of ${childKind} ${claimId} proposes that your ${adopt.noun} present it (as ${relation}): ` +
+              `${reasoning}. ${adopt.instruction}`
+            : `The Steward of ${childKind} ${claimId} proposes ` +
+              `that it be attached beneath your ${adopt.noun} (${relation}): ${reasoning}. ` +
+              adopt.instruction,
         });
         return JSON.stringify({
           success: true,
-          message:
-            `Proposed the edge ${parentId} -> ${claimId} (${relation}) to the ` +
-            `Steward of ${parentId}; it decides whether to adopt it.`,
+          message: adopt.presents
+            ? `Proposed to the Steward of ${adopt.noun} ${parentId} that it present ${claimId}; it decides whether to. ` +
+              `A ${adopt.noun} presents a node rather than taking it as a subclaim, so no edge will record ` +
+              `"${relation}": its Steward is asked to say how your node bears in the ${adopt.noun}'s own words.`
+            : `Proposed the edge ${parentId} -> ${claimId} (${relation}) to the ` +
+              `Steward of ${parentId}; it decides whether to adopt it.`,
         });
       }
 

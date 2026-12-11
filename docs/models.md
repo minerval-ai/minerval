@@ -13,7 +13,7 @@ Artifact Steward in the model role.
 | `claims` (kind `artifact`) | The model's node: its title, which is its identity (§II.6) |
 | `artifact_specs` (subtype `model`) | The title as `statement`. `phenomenon`, `orientation`, `held_by` and `not_covered` are kept from models first proposed with a specification, as history; nothing shows or writes them |
 | `artifact_documents` | The Steward's description of the model: markdown with a page's embeds and SVG figures; the body it replaced is kept in `history` |
-| `model_relations` | Its relations to other models: `rival`, `refines`, `special_case_of`, `variant_of`, each with a note |
+| `model_relations` | Its relations to other models: `rival`, `refines`, `special_case_of`, `variant_of`, `builds_on`, `component_of`, each with a note |
 | `artifact_assessments` | Its judgment (below) |
 
 The description is the model as the graph presents it. A figure is a
@@ -36,6 +36,19 @@ known from is one such statement; the description is of the model itself.
 
 The Matcher decides whether two titles name one model, searching only
 models.
+
+## Relations to other models
+
+A relation is read "model relation other" and recorded by the first
+model's Steward with `set_model_relation`; the other model's Steward is
+told, and both pages show it. `refines`, `special_case_of` and `variant_of`
+are recorded by the model they describe and read from the other side as
+`refined_by`, `has_special_case` and `has_variant`. `rival`, and `builds_on`
+(this model takes the other as one of its parts or layers) with its
+converse `component_of`, are held once whichever side records them: a
+record from the second side finds the first and writes nothing
+(`MODEL_RELATION_CONVERSE` in `src/schemas/kinds.ts`), and either Steward
+may take it back.
 
 ## The judgment
 

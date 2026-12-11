@@ -23,6 +23,7 @@
 import { loadConfig } from "../config.js";
 import { rawQuery } from "../db/client.js";
 import { resolveTagBySlug } from "./tag-service.js";
+import { JUDGED_CTE } from "./judgment-inputs-service.js";
 
 /** Who is reading; only the description's last sentence differs. */
 export type GraphChangeAudience = "caller" | "agent";
@@ -539,6 +540,60 @@ async function listVerdictChanges(
     next_cursor: encodeChangeCursor(posAt, posId),
     has_more: !exhausted,
   };
+}
+
+/**
+ * Where a message in the change stream stands now, against the node it went
+ * to (#1391): whether it has been read and answered, and when the node's
+ * judgment in force was recorded, before or after the message arrived. The
+ * stream records that a message arrived; a reader acting on one (a lookout
+ * that might raise the same point) needs to know whether a pass has already
+ * taken it in, without reading the node's record whole. What the judgment
+ * was made against, source by source, is get_claim's `judgment_inputs`.
+ * Keyed by message id; a message the reader's label cannot see is absent.
+ */
+export async function messageStandings(messageIds: string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(messageIds.filter((id) => ID_RE.test(id)))];
+  const out = new Map<string, string>();
+  if (ids.length === 0) return out;
+  const rows = await rawQuery<{
+    id: string;
+    created_at: Date;
+    read_at: Date | null;
+    answered_at: Date | null;
+    outcome: string | null;
+    judged_at: Date | null;
+  }>(
+    `WITH msgs AS (SELECT id, node_id, created_at, read_at, answered_at, outcome
+                     FROM node_messages WHERE id = ANY($2::uuid[])),
+          ${JUDGED_CTE}
+     SELECT m.id, m.created_at, m.read_at, m.answered_at, m.outcome, j.assessed_at AS judged_at
+       FROM msgs m LEFT JOIN judged j ON j.node_id = m.node_id`,
+    [await nodeIdsOf(ids), ids]
+  );
+  const minute = (d: Date) => new Date(d).toISOString().slice(0, 16).replace("T", " ");
+  for (const r of rows) {
+    const read = r.answered_at
+      ? `answered ${minute(r.answered_at)}${r.outcome ? ` (${r.outcome.replace(/_/g, " ")})` : ""}`
+      : r.read_at
+        ? `read ${minute(r.read_at)}, not yet answered`
+        : "not yet read";
+    const judged = r.judged_at
+      ? `the node's judgment in force was recorded ${minute(r.judged_at)}, ` +
+        (new Date(r.judged_at).getTime() >= new Date(r.created_at).getTime() ? "after" : "before") +
+        " this message arrived"
+      : "the node has no judgment in force";
+    out.set(r.id, `now ${read}; ${judged}`);
+  }
+  return out;
+}
+
+async function nodeIdsOf(messageIds: string[]): Promise<string[]> {
+  const rows = await rawQuery<{ node_id: string }>(
+    `SELECT DISTINCT node_id FROM node_messages WHERE id = ANY($1::uuid[])`,
+    [messageIds]
+  );
+  return rows.map((r) => r.node_id);
 }
 
 /** Resolve tag slugs to ids; an unknown slug resolves to nothing. */

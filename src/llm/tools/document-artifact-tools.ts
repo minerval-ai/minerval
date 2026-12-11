@@ -60,6 +60,8 @@ const RELATION_PHRASE: Record<ModelRelation, string> = {
   refines: "refines",
   special_case_of: "is a special case of",
   variant_of: "is a variant of",
+  builds_on: "builds on",
+  component_of: "is a component of",
 };
 
 export const WRITE_DOCUMENT_TOOL = "write_artifact_document";
@@ -150,8 +152,11 @@ export function getModelToolDefinitions(): Tool[] {
     {
       name: "set_model_relation",
       description:
-        "Record how this model stands to another the graph holds: rival (recorded once, read from both sides), refines, " +
-        "special_case_of or variant_of. Recording again for the same model replaces it. Its Steward is told.",
+        "Record how this model stands to another the graph holds: rival, refines, special_case_of, variant_of, " +
+        "builds_on (this model takes the other as one of its parts or layers) or component_of (this model supplies " +
+        "one of the other's parts or layers). A rival, and builds_on with component_of, is one relation held once " +
+        "and read from both sides, so either model's Steward may record it. Recording again for the same model " +
+        "replaces it. Its Steward is told.",
       input_schema: {
         type: "object",
         properties: {
@@ -292,7 +297,21 @@ async function executeImpl(name: string, input: Record<string, unknown>, ctx: Do
     case "set_model_relation": {
       const otherId = str(input.other_model_id);
       const relation = str(input.relation) as ModelRelation;
-      await setModelRelation({ modelId: id, otherModelId: otherId, relation, note: str(input.note), createdBy: "artifact_steward" });
+      const { existing } = await setModelRelation({
+        modelId: id,
+        otherModelId: otherId,
+        relation,
+        note: str(input.note),
+        createdBy: "artifact_steward",
+      });
+      // Held once and already recorded from the other side: nothing new to
+      // tell its Steward, who wrote it.
+      if (existing) {
+        return ok(
+          `Already recorded: the Steward of ${otherId} recorded this relation from its side, and both pages show it. ` +
+            `Its note stands; if you read the relation differently, tell that Steward with notify_steward.`
+        );
+      }
       // The relation shows on both models' pages, and the other is not this
       // Steward's to write (§VII.4): its Steward is told, and says so if it
       // reads the two models differently.

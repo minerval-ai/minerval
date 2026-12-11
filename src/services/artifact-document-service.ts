@@ -93,7 +93,7 @@ export async function checkDocumentEmbeds(tx: TxQuery, body: string): Promise<st
   const missing = embeds.ids.filter((id) => byId.get(id)?.state !== "active");
   if (missing.length > 0) {
     throw new KindError(
-      `The document embeds nodes the graph does not hold as active: ${missing.join(", ")}. Find or propose each with match_claim, or take it out.`
+      `The document embeds nodes the graph does not hold as active: ${missing.join(", ")}. Find each with match_claim or mint it with propose_node, or take it out.`
     );
   }
   return embeds.ids;

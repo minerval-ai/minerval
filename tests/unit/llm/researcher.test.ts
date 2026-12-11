@@ -62,6 +62,11 @@ const mocks = vi.hoisted(() => ({
       execute: (name: string, input: Record<string, unknown>) => Promise<string | null>;
     },
   },
+  // What propose_node names (#1384), the contexts it was called with, and
+  // the Steward-tool calls the run made.
+  proposed: null as string | null,
+  proposalCtx: [] as Array<Record<string, unknown>>,
+  stewardCalls: [] as Array<{ name: string; input: Record<string, unknown> }>,
   config: {
     researcherRequestMaxWallMinutes: 240,
     leanCheckerUrl: "",
@@ -179,6 +184,34 @@ vi.mock("../../../src/services/source-service.js", async (importOriginal) => {
   };
 });
 
+// propose_node runs the Matcher: here it names the node the test chose.
+vi.mock("../../../src/llm/tools/node-proposal-tools.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../src/llm/tools/node-proposal-tools.js")>();
+  return {
+    ...original,
+    executeNodeProposalTool: vi.fn(async (name: string, _input: Record<string, unknown>, ctx: { onNode?: (id: string) => void }) => {
+      if (name !== original.PROPOSE_NODE_TOOL) return null;
+      mocks.proposalCtx.push(ctx as Record<string, unknown>);
+      ctx.onNode?.(mocks.proposed!);
+      return JSON.stringify({ success: true, outcome: "created", node_id: mocks.proposed });
+    }),
+  };
+});
+// An instance on the node propose_node named is recorded here; every other
+// call goes through.
+vi.mock("../../../src/llm/tools/steward-tools.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../src/llm/tools/steward-tools.js")>();
+  return {
+    ...original,
+    executeStewardTool: vi.fn(async (name: string, input: Record<string, unknown>, ctx: never) => {
+      if (mocks.proposed && input.claim_id === mocks.proposed) {
+        mocks.stewardCalls.push({ name, input });
+        return JSON.stringify({ success: true });
+      }
+      return original.executeStewardTool(name, input, ctx);
+    }),
+  };
+});
 vi.mock("../../../src/llm/tools/elicit-tools.js", () => ({
   elicitConfigured: () => false,
   getElicitToolDefinitions: async () => [],
@@ -254,6 +287,9 @@ beforeEach(() => {
   mocks.connections.bundle = null;
   mocks.fileSets.asked = 0;
   mocks.fileSets.bundle = null;
+  mocks.proposed = null;
+  mocks.proposalCtx.length = 0;
+  mocks.stewardCalls.length = 0;
 });
 
 const FORBIDDEN_TABLES = [
@@ -588,7 +624,7 @@ describe("a run that takes up a request (#728, #730, #732)", () => {
     expect(task()).not.toContain("writes nothing to the graph");
   });
 
-  it("limits the node provenance tools to the nodes a request on several bears on", async () => {
+  it("limits the node provenance tools to the nodes a request on several bears on, and those it proposes (#1384)", async () => {
     mocks.script.calls = [
       { name: "provenance_record_reading", input: { instance_id: "i1", support: "supports" } },
       { name: "provenance_record_reading", input: { claim_id: "cccccccc-0000-4000-8000-000000000009", instance_id: "i1" } },
@@ -599,7 +635,10 @@ describe("a run that takes up a request (#728, #730, #732)", () => {
     await runResearcher(requestInput({ nodes: true }));
     const tools = mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string; input_schema: { properties: Record<string, { enum?: string[] }>; required?: string[] } }>;
     const reading = tools.find((t) => t.name === "provenance_record_reading")!;
-    expect(reading.input_schema.properties.claim_id!.enum).toEqual([CLAIM, OTHER]);
+    // No enum: a node the run gets through propose_node is recordable too,
+    // and the executor holds the line.
+    expect(reading.input_schema.properties.claim_id!.enum).toBeUndefined();
+    expect(JSON.stringify(reading.input_schema.properties.claim_id)).toContain(OTHER);
     expect(reading.input_schema.required).toContain("claim_id");
     // Sources need no node.
     const read = tools.find((t) => t.name === "provenance_read_source")!;
@@ -607,22 +646,50 @@ describe("a run that takes up a request (#728, #730, #732)", () => {
     // An interest may be scoped to one of the nodes or to the source alone,
     // so its claim_id is limited to the nodes and not required.
     const stake = tools.find((t) => t.name === "record_source_interest")!;
-    expect(stake.input_schema.properties.claim_id!.enum).toEqual([CLAIM, OTHER]);
+    expect(stake.input_schema.properties.claim_id!.enum).toBeUndefined();
     expect(stake.input_schema.required).not.toContain("claim_id");
-    // No instance tool: an instance is recorded on one node a run serves.
-    expect(names()).not.toContain("record_claim_instance");
+    // Instances on a claim it names, and nodes minted through the Matcher.
+    expect(names()).toEqual(expect.arrayContaining(["record_claim_instance", "propose_node"]));
     for (const out of mocks.script.outputs) {
-      expect(JSON.parse(out).message).toMatch(/one of the nodes this request bears on/);
+      expect(JSON.parse(out).message).toMatch(/a node this request bears on or one you got with propose_node/);
     }
     expect(task()).toContain("It bears on several nodes");
     expect(task()).toContain(OTHER);
   });
 
-  it("reads sources whole on a request that bears on no node, and records nothing on one", async () => {
+  it("reads sources whole on a request that bears on no node, and records only on nodes it proposes (#1384)", async () => {
     await runResearcher(requestInput());
-    expect(names().filter((n) => n.startsWith("provenance_"))).toEqual(["provenance_read_source"]);
-    expect(names()).not.toContain("record_source_interest");
+    expect(names()).toEqual(expect.arrayContaining(["provenance_read_source", "provenance_record_reading", "propose_node", "record_claim_instance"]));
+    const tools = mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string; input_schema: { required?: string[] } }>;
+    expect(tools.find((t) => t.name === "provenance_record_reading")!.input_schema.required).toContain("claim_id");
     expect(task()).toContain("bears on no node the graph holds");
+    expect(task()).toContain("propose_node");
+    expect(task()).toContain("you record no verdict");
+  });
+
+  it("records an instance on a node it got through propose_node, and on no other (#1384)", async () => {
+    const MINTED = "dddddddd-0000-4000-8000-000000000004";
+    mocks.proposed = MINTED;
+    mocks.script.calls = [
+      { name: "record_claim_instance", input: { claim_id: MINTED, source_url: "https://x.org/a", quote: "q", stance: "affirms" } },
+      { name: "propose_node", input: { text: "A proposition the source states." } },
+      { name: "record_claim_instance", input: { claim_id: MINTED, source_url: "https://x.org/a", quote: "q", stance: "affirms" } },
+    ];
+    await runResearcher(requestInput({ claim: true }));
+    const [before, proposed, after] = mocks.script.outputs;
+    expect(JSON.parse(before!).success).toBe(false);
+    expect(JSON.parse(before!).message).toMatch(/one you got with propose_node/);
+    expect(JSON.parse(proposed!)).toMatchObject({ success: true, node_id: MINTED });
+    expect(JSON.parse(after!).message ?? "").not.toMatch(/one you got with propose_node/);
+    expect(mocks.stewardCalls.at(-1)).toMatchObject({ name: "record_claim_instance", input: { claim_id: MINTED } });
+    expect(mocks.proposalCtx.at(-1)).toMatchObject({ role: "researcher" });
+  });
+
+  it("mints nothing as an instrument: propose_node is a request run's (#1384, §VII.3)", async () => {
+    await runResearcher(input());
+    const launched = (mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string }>).map((t) => t.name);
+    expect(launched).not.toContain("propose_node");
+    expect(launched).toContain("record_claim_instance");
   });
 
   it("records nothing on a scoping run, names the tier the full work runs on, and asks for the plan", async () => {
@@ -632,6 +699,7 @@ describe("a run that takes up a request (#728, #730, #732)", () => {
     expect(names().filter((n) => n.startsWith("provenance_"))).toEqual([]);
     expect(names()).not.toContain("record_source_interest");
     expect(names()).not.toContain("record_claim_instance");
+    expect(names()).not.toContain("propose_node");
     expect(task()).toContain("The full work will run on the strong tier (claude-opus-5-5, high effort)");
     const report = (mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string; input_schema: { properties: Record<string, unknown> } }>)
       .find((t) => t.name === "report")!;
@@ -1024,6 +1092,8 @@ describe("the budget guide", () => {
       toolNames: ["elicit_search_papers", "report"], sandbox: false, notebook: {},
     });
     expect(guide).toContain("each elicit_ search costs $2.00");
+    // #1396: the budget is there to be used for the work, as every other agent is told.
+    expect(guide).toContain("Use what the work needs: a run that stops short to save money leaves the work for another run");
     expect(guide).not.toContain("capped at");
   });
 

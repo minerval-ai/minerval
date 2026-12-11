@@ -299,6 +299,19 @@ export function arxivPaperAddresses(key: string): string[] {
   return out;
 }
 
+/**
+ * Where an ingest of an arXiv abstract page reads the paper itself: its PDF,
+ * which arXiv serves for every paper, and then its HTML rendering, which it
+ * serves for most recent ones. The abs page holds the abstract, so an ingest
+ * that read it read the abstract and not the paper (#1394). The version
+ * the abs address names, or none, is kept. Null for any other address.
+ */
+export function arxivFullTextAddresses(url: string): string[] | null {
+  const paper = arxivPaperAddress(url);
+  if (!paper || paper.rendering !== "abs") return null;
+  return [`https://arxiv.org/pdf/${paper.key}`, `https://arxiv.org/html/${paper.key}`];
+}
+
 export function arxivEprintUrl(id: string): string {
   return `https://arxiv.org/e-print/${id}`;
 }

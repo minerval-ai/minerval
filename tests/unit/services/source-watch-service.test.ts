@@ -146,6 +146,71 @@ describe("recentRetractions", () => {
   });
 });
 
+// Crossref refuses a whole request that selects a field it does not list
+// as selectable (#1382: `source` was named, and every notice search came
+// back 400). The fields here are Crossref's documented selectable ones.
+const CROSSREF_SELECTABLE = new Set([
+  "DOI", "ISBN", "ISSN", "URL", "abstract", "accepted", "alternative-id", "approved", "archive",
+  "article-number", "assertion", "author", "chair", "clinical-trial-number", "container-title",
+  "content-created", "content-domain", "created", "degree", "deposited", "editor", "event", "funder",
+  "group-title", "indexed", "is-referenced-by-count", "issn-type", "issue", "issued", "license", "link",
+  "member", "original-title", "page", "posted", "prefix", "published", "published-online",
+  "published-print", "publisher", "publisher-location", "reference", "references-count", "relation",
+  "resource", "score", "short-container-title", "short-title", "standards-body", "subject", "subtitle",
+  "title", "translator", "type", "update-policy", "update-to", "updated-by", "volume",
+]);
+
+describe("the Crossref notice URL", () => {
+  it("builds a seven-day query search Crossref accepts: filter, query, paging, sort, selectable fields", async () => {
+    state.responses.set("https://api.crossref.org/works?", JSON.stringify({ message: { items: [] } }));
+    await recentRetractionsPage({
+      since: new Date("2026-12-04T09:30:00Z"),
+      query: "AI language model",
+      types: ["retraction", "correction", "expression_of_concern"],
+      rows: 50,
+      offset: 0,
+    });
+    const url = new URL(state.fetched[0]!);
+    expect(url.origin + url.pathname).toBe("https://api.crossref.org/works");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      filter:
+        "update-type:retraction,update-type:correction,update-type:expression_of_concern," +
+        "from-update-date:2026-12-04",
+      query: "AI language model",
+      rows: "50",
+      offset: "0",
+      sort: "updated",
+      order: "desc",
+      select: "DOI,title,type,update-to,deposited",
+    });
+  });
+
+  it("selects only fields Crossref lists as selectable, in every notice read", async () => {
+    state.responses.set("https://api.crossref.org/works", JSON.stringify({ message: { items: [] } }));
+    await recentRetractionsPage({ since: new Date("2026-09-01T00:00:00Z") });
+    await retractionNoticesSince({ since: new Date("2026-09-01T00:00:00Z"), types: ["retraction"] });
+    await checkDoi("10.1000/paper");
+    const selects = state.fetched.map((u) => new URL(u).searchParams.get("select")).filter((s) => s !== null);
+    expect(selects).toHaveLength(3);
+    for (const sel of selects) {
+      for (const field of sel!.split(",")) expect(CROSSREF_SELECTABLE).toContain(field);
+    }
+  });
+
+  it("takes which of publisher and Retraction Watch recorded a notice from its update-to entry", async () => {
+    state.responses.set(
+      "https://api.crossref.org/works?filter=",
+      JSON.stringify({
+        message: {
+          items: [{ DOI: "10.2/N", "update-to": [{ DOI: "10.2/P", type: "retraction", source: "retraction-watch" }] }],
+        },
+      })
+    );
+    const rows = await recentRetractions({ since: new Date("2026-09-01T00:00:00Z") });
+    expect(rows[0]).toMatchObject({ notice_doi: "10.2/n", source: "retraction-watch" });
+  });
+});
+
 describe("recentRetractionsPage", () => {
   it("passes the offset and reports the total and where the next page starts", async () => {
     state.responses.set(
@@ -260,6 +325,24 @@ describe("Crossref retries", () => {
       expect(state.fetched).toHaveLength(1);
       expect(page).toMatchObject({ ok: false, retryable, attempts: 1 });
     }
+  });
+
+  it("gives the agent Crossref's own words when it refuses a request", async () => {
+    const { fetchPublicUrl } = await import("../../../src/services/url-guard.js");
+    const body = JSON.stringify({
+      status: "failed",
+      "message-type": "validation-failure",
+      message: [{ value: "bogus", message: "Field bogus specified in select is not supported", type: "select-field-not-supported" }],
+    });
+    vi.mocked(fetchPublicUrl).mockImplementationOnce(
+      failWith(new HttpStatusError("https://api.crossref.org/works", 400, null, body))
+    );
+    const page = await settle(recentRetractionsPage({ since }));
+    expect(state.fetched).toHaveLength(1);
+    expect(page).toMatchObject({ ok: false, retryable: false, attempts: 1 });
+    expect((page as { problem: string }).problem).toContain(
+      "Crossref refused the request (HTTP 400: Field bogus specified in select is not supported)"
+    );
   });
 
   it("marks a DOI check whose read failed, so not-found is not taken as a finding", async () => {

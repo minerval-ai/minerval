@@ -48,6 +48,9 @@ import {
   fetchPublicUrl,
 } from "../services/url-guard.js";
 import { refreshSourceFactsOnce } from "../services/source-facts-service.js";
+import { arxivFullTextAddresses, arxivPaperAddress } from "../services/paper-files.js";
+import { addressForRun, fetchRuleApplies } from "../services/given-addresses.js";
+import { parseArxivIdStrict } from "../services/identifiers.js";
 import { segmentSourceOnce } from "../services/source-segment-service.js";
 import { normalizeFocus, recordExtraction, type UndecidedProposal } from "../services/ingest-focus-service.js";
 import { recordArgumentPassages } from "../services/argument-passage-service.js";
@@ -678,7 +681,7 @@ async function processUrlExtraction(
     }
 
     // A document the Extractor could not read (#740) is recorded as such.
-    // Unreadable or the wrong page: the cached text is dropped, so the next
+    // Unreadable, partial (#1394) or the wrong page: the cached text is dropped, so the next
     // ingest fetches the document afresh rather than re-reading the same
     // paywall. Injected instructions: the text is kept as the evidence, and
     // Audit is asked to look (the constitution assigns injected instructions
@@ -868,7 +871,7 @@ function clampUnit(value: unknown): number | undefined {
   return Math.min(1, Math.max(0, n));
 }
 
-async function fetchUrlContent(url: string): Promise<string> {
+export async function fetchUrlContent(url: string): Promise<string> {
   // SSRF-guarded: ingest URLs come from user proposals, grant plans, and
   // the review agent's own web research — every hop must be public
   // (src/services/url-guard.ts). A refused URL fails the job like any
@@ -876,11 +879,48 @@ async function fetchUrlContent(url: string): Promise<string> {
   // under the document cap, not the page-sized one (#1068), and one over it
   // fails the job with a reason the mandate's agents can act on.
   try {
+    const fullText = await arxivFullTextFor(url);
+    if (fullText) return await fetchFirstOf(fullText);
     return await fetchPublicUrl(url, { maxBytes: DOCUMENT_MAX_DOWNLOAD_BYTES });
   } catch (err) {
     if (err instanceof ResponseTooLargeError) throw new Error(tooLargeToIngest(err.url));
     throw err;
   }
+}
+
+/**
+ * The paper's own text for an arXiv abstract address (#1394): the abs page
+ * holds only the abstract. Where a run is held to addresses it was given,
+ * the abs address must be one, and the id must be one arXiv could have
+ * issued; then the PDF and HTML addresses built from it are the same
+ * paper's (given-addresses.ts, identifiers.ts). Null for any other address.
+ */
+async function arxivFullTextFor(url: string): Promise<string[] | null> {
+  const addresses = arxivFullTextAddresses(url);
+  if (!addresses) return null;
+  if (await fetchRuleApplies()) {
+    await addressForRun(url);
+    const key = arxivPaperAddress(url)?.key ?? "";
+    if (parseArxivIdStrict(key) === null) return null;
+  }
+  return addresses;
+}
+
+/** The first of `urls` that serves a body; a refusal at every one throws the first refusal. */
+async function fetchFirstOf(urls: string[]): Promise<string> {
+  let refused: HttpStatusError | null = null;
+  for (const at of urls) {
+    try {
+      return await fetchPublicUrl(at, {
+        maxBytes: DOCUMENT_MAX_DOWNLOAD_BYTES,
+        notFromTheRun: "the full text of an arXiv paper whose abs address the ingest was given, built here from its id",
+      });
+    } catch (err) {
+      if (!(err instanceof HttpStatusError)) throw err;
+      refused ??= err;
+    }
+  }
+  throw refused!;
 }
 
 /**

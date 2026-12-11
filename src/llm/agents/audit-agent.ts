@@ -32,6 +32,7 @@ import { loadConfig } from "../../config.js";
 import { markCurrentRunPrivate, withAgent, withSkills } from "../usage-context.js";
 import { REDACTION_CHECK_REASON } from "../run-visibility.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createWebTools } from "../tools/web-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
@@ -101,7 +102,12 @@ async function runAuditImpl(input: {
   // Read, never kept: a judgment that should rest on a reading is recorded
   // by an agent that keeps it (tools/connection-tools.ts).
   const connectionTools = await createConnectionTools({ config, role: "audit", keeps: false });
+  // The open web, to check what a decision cites against the page itself
+  // (web-tools.ts). Every agent has it; Audit had no reason written for
+  // going without.
+  const webTools = createWebTools(model);
   const tools = [
+    ...webTools.definitions,
     ...connectionTools.definitions,
     ...getGovernanceToolDefinitions(),
     // Less the prize tools while the prizes feature is off (src/features.ts).
@@ -150,6 +156,8 @@ ${turnBudgetLine(AUDIT_MAX_TURNS, { canSpend: true })}`;
     executeTool: async (name, toolInput) => {
       const loaded = await skillLoader.execute(name, toolInput);
       if (loaded !== null) return loaded;
+      const web = await webTools.execute(name, toolInput);
+      if (web !== null) return web;
       // The report channel first (#366): null means "not my tool".
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;

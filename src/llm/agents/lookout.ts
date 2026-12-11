@@ -51,7 +51,7 @@ import { RUN_TURN_GUARD, runBudgetSentence } from "../prompts/turn-budget.js";
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
-import { GRAPH_CHANGE_KINDS, listGraphChanges } from "../../services/graph-change-service.js";
+import { GRAPH_CHANGE_KINDS, listGraphChanges, messageStandings } from "../../services/graph-change-service.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 
 /** How many change-stream entries one run reads; the rest wait for the next. */
@@ -250,6 +250,12 @@ async function runLookoutImpl(input: {
         limit: GRAPH_FEED_PER_RUN,
       })
     : null;
+  // A message that arrived is shown with where it stands now (#1391): whether
+  // a pass has read and answered it, and whether the node's judgment in force
+  // came before or after it, so a point already taken in is not raised again.
+  const standings = graphFeed
+    ? await messageStandings(graphFeed.changes.filter((c) => c.kind === "message_arrived").map((c) => c.change_id))
+    : new Map<string, string>();
   const graphFeedText = graphFeed
     ? graphFeed.changes.length === 0
       ? "(nothing new in your territory)"
@@ -257,7 +263,8 @@ async function runLookoutImpl(input: {
           .map(
             (c, i) =>
               `[c${i + 1}] ${c.kind} · ${c.claim_id} ("${c.claim_text.slice(0, 100)}") · ${c.at.slice(0, 16).replace("T", " ")}` +
-              (c.summary ? ` · ${c.summary}` : c.status ? ` · ${c.prev_status ? `${c.prev_status} → ` : ""}${c.status}` : "")
+              (c.summary ? ` · ${c.summary}` : c.status ? ` · ${c.prev_status ? `${c.prev_status} → ` : ""}${c.status}` : "") +
+              (standings.has(c.change_id) ? ` · ${standings.get(c.change_id)}` : "")
           )
           .join("\n") +
         (graphFeed.has_more ? `\n(more changes wait; the next run reads on from the last one here)` : "")

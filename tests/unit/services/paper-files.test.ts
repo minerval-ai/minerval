@@ -37,6 +37,7 @@ import {
   fetchViewable,
   imageProblem,
   imageTokenEstimate,
+  arxivFullTextAddresses,
   arxivPaperAddress,
   arxivPaperAddresses,
   parseArxivId,
@@ -126,6 +127,18 @@ describe("classifyViewable / fetchViewable", () => {
       ok: false,
       problem: "Refusing 10.0.0.5: resolves to non-public address 10.0.0.5",
     });
+  });
+});
+
+describe("arxivFullTextAddresses", () => {
+  it("gives an abs address's PDF and then HTML addresses, and nothing for any other address (#1394)", () => {
+    expect(arxivFullTextAddresses("https://export.arxiv.org/abs/hep-th/9901001v1")).toEqual([
+      "https://arxiv.org/pdf/hep-th/9901001v1",
+      "https://arxiv.org/html/hep-th/9901001v1",
+    ]);
+    expect(arxivFullTextAddresses("https://arxiv.org/pdf/2401.01234")).toBeNull();
+    expect(arxivFullTextAddresses("https://arxiv.org/html/2401.01234")).toBeNull();
+    expect(arxivFullTextAddresses("https://example.org/abs/2401.01234")).toBeNull();
   });
 });
 

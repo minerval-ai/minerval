@@ -1449,6 +1449,7 @@ export interface FindingRef {
     | "assessment"
     | "question_assessment"
     | "quantity_estimate"
+    | "artifact_assessment"
     | "argument"
     | "contribution"
     | "lean_check"
@@ -2585,7 +2586,16 @@ export interface ArtifactAssessment {
 export type ModelCoherence = "coherent" | "strained" | "incoherent";
 export type ModelAdequacy = "reliable" | "useful_approximation" | "contested" | "poor" | "untested";
 export type ModelHeadline = ModelAdequacy | "superseded";
-export type ModelRelationWord = "rival" | "refines" | "special_case_of" | "variant_of" | "refined_by" | "has_special_case" | "has_variant";
+export type ModelRelationWord =
+  | "rival"
+  | "refines"
+  | "special_case_of"
+  | "variant_of"
+  | "builds_on"
+  | "component_of"
+  | "refined_by"
+  | "has_special_case"
+  | "has_variant";
 
 export interface ModelRelation {
   id: string;

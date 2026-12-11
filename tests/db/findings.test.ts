@@ -76,6 +76,16 @@ async function seedQuantityEstimate(claimId: string): Promise<string> {
   return id;
 }
 
+async function seedArtifactAssessment(claimId: string): Promise<string> {
+  const id = randomUUID();
+  await rawQuery(
+    `INSERT INTO artifact_assessments (id, claim_id, fidelity, reasoning_trace)
+     VALUES ($1, $2, 'faithful', 'trace')`,
+    [id, claimId]
+  );
+  return id;
+}
+
 function base(claimId: string, assessmentId: string) {
   return {
     headline: "Moderate drinking does not lower cardiovascular risk once abstainer bias is corrected for.",
@@ -262,6 +272,31 @@ describe("noteFinding on a real database", () => {
     await rawQuery(`UPDATE quantity_estimates SET is_current = false WHERE id = $1`, [estimateId]);
     await seedQuantityEstimate(quantity);
     expect((await getFindingById(estimateFinding))!.stale).toBe(true);
+  });
+
+  it("cites an artifact's judgment as artifact_assessment, not as assessment, and flags it stale once re-judged (#1393)", async () => {
+    const artifact = await seedClaim("finding artifact");
+    const judgmentId = await seedArtifactAssessment(artifact);
+    embedMock.next.push(axis(32));
+    const noted = await noteFinding({
+      ...base(artifact, judgmentId),
+      refs: [
+        { kind: "artifact_assessment", id: judgmentId },
+        // An artifact's judgment is not a claim's assessment.
+        { kind: "assessment", id: judgmentId },
+      ],
+    });
+    expect(noted.outcome).toBe("recorded");
+    if (noted.outcome !== "recorded") return;
+    expect(noted.droppedRefs).toEqual([{ kind: "assessment", id: judgmentId }]);
+    let row = await getFindingById(noted.findingId);
+    expect(row!.refs).toEqual([{ kind: "artifact_assessment", id: judgmentId }]);
+    expect(row!.stale).toBe(false);
+
+    await rawQuery(`UPDATE artifact_assessments SET is_current = false WHERE id = $1`, [judgmentId]);
+    await seedArtifactAssessment(artifact);
+    row = await getFindingById(noted.findingId);
+    expect(row!.stale).toBe(true);
   });
 
   it("refuses the importance range and the status vocabulary at the constraint", async () => {

@@ -118,3 +118,55 @@ export function describePlanCounts(counts: PlanItemCounts): string {
   return `${counts.total} item${counts.total === 1 ? "" : "s"}` +
     (parts.length > 0 ? `: ${parts.join(", ")}` : "");
 }
+
+/** The states grant_overview lists when none are asked for: the items not yet done or cancelled. */
+export const PLAN_ITEM_STATES_OPEN: readonly PlanItemState[] = ["current", "queued", "waiting", "blocked"];
+
+/** How many items one grant_overview call lists when no limit is given. */
+export const PLAN_ITEMS_PAGE = 40;
+
+/**
+ * The plan items one grant_overview call returns (#1395): those in the
+ * states asked for (by default the ones not yet done or cancelled; an empty
+ * list for none, counts and money only), from an index on, up to a limit.
+ * `shown` says what was left out and where the next page starts, so the
+ * reader can ask for the rest.
+ */
+export function selectPlanItems<T extends { index: number; state: PlanItemState }>(
+  items: readonly T[],
+  input: { states?: unknown; from_index?: unknown; to_index?: unknown; limit?: unknown }
+): {
+  items: T[];
+  shown: {
+    states: PlanItemState[];
+    from_index: number;
+    to_index: number | null;
+    matching: number;
+    returned: number;
+    next_from_index: number | null;
+  };
+} {
+  const states: PlanItemState[] = Array.isArray(input.states)
+    ? input.states.map(String).filter((s): s is PlanItemState => (PLAN_ITEM_STATES as readonly string[]).includes(s))
+    : [...PLAN_ITEM_STATES_OPEN];
+  const int = (v: unknown): number | null =>
+    v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.floor(Number(v)));
+  const from = int(input.from_index) ?? 0;
+  const to = int(input.to_index);
+  const limit = Math.max(1, int(input.limit) ?? PLAN_ITEMS_PAGE);
+  const matching = items.filter(
+    (it) => states.includes(it.state) && it.index >= from && (to === null || it.index <= to)
+  );
+  const page = matching.slice(0, limit);
+  return {
+    items: page,
+    shown: {
+      states,
+      from_index: from,
+      to_index: to,
+      matching: matching.length,
+      returned: page.length,
+      next_from_index: matching.length > page.length ? matching[page.length]!.index : null,
+    },
+  };
+}

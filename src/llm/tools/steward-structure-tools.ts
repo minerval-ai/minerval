@@ -19,6 +19,7 @@ type Tool = Anthropic.Tool;
 import { getDb, rawQuery, withTransaction } from "../../db/client.js";
 import { auditLog } from "../../db/schema.js";
 import { CLAIM_LINK_GUIDANCE, CLAIM_LINK_KINDS, RELATION_TYPES, RELATION_GUIDANCE } from "../../schemas/common.js";
+import { DRAWS_ON } from "../../schemas/kinds.js";
 import { getLinksBetween, isClaimLinkKind, reviseLink, type HeldLink } from "../../services/claim-link-service.js";
 import {
   getArgument,
@@ -418,6 +419,17 @@ export async function executeStewardStructureTool(
         return refuse(
           `A ${edge.relation_type} edge is part of a question's structure (§II.5); it changes through ` +
             `the question tools, not by retyping.`
+        );
+      }
+      // An artifact's edge says only that it presents the node, and is kept
+      // beside its document, entries or case structure (DRAWS_ON). Retyped,
+      // it would be a decomposition edge an artifact does not hold (§III.1),
+      // and the next write would add the presenting edge again (#1402).
+      if (edge.relation_type === DRAWS_ON) {
+        return refuse(
+          "That edge says only that your artifact presents the node; it follows what the artifact presents and has " +
+            "no relation to change. Say how the node bears on the artifact in its own words: where it presents the " +
+            "node, and, for a model, in its judgment."
         );
       }
       // An edge at a layer below this run's label keeps its relation and
