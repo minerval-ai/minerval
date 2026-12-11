@@ -50,6 +50,18 @@ parts given, and handed to a Steward of its own. It does not pass the
 Contribution Reviewer, which is the gate for what comes from outside the
 graph's agents. Its first pass is commissioned like any node's.
 
+A point in an artifact that is properly a claim, quantity or question
+(§II.6) is stated as one with `propose_node`
+(`src/llm/tools/node-proposal-tools.ts`), which every Steward, the Curator
+and a Researcher taking up a request carry. It runs the Matcher itself: a
+match names the node the graph holds (as itself or its negation) and
+nothing is made; a node found new is minted under the Matcher's wording,
+with the importance, domains and optional seed the caller gives, and
+handed to its own Steward, whose first pass waits until someone
+commissions it (below the decomposition threshold it is a deferred stub);
+an undecided Matcher makes nothing. The returned id is what the artifact
+embeds or enters (#1387).
+
 ### Material for the Steward, and a page proposed as an artifact
 
 Before its first pass an artifact's page holds only its specification or

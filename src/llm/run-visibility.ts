@@ -262,6 +262,7 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   list_lookouts: { reads: "public", why: "lookout records, public on the mandate's lookout route" },
   list_my_updates: { reads: "public", why: "correspondent updates and plans, public on GET /correspondents/:id" },
   propose_artifact: { reads: "public", why: "the Matcher's decision and the id and words of the artifact it names or mints" },
+  propose_node: { reads: "public", why: "the Matcher's decision and the id and words of the node it names or mints" },
   list_partition_claims: { reads: "public", why: "claims and assessments, public on the claim routes" },
   list_reconciliation_events: { reads: "private", why: "curation history no route serves; private until it has one" },
   list_requests: { reads: "public", why: "graph reads that unauthenticated routes also serve" },

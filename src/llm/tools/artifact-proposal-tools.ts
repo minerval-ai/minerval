@@ -59,7 +59,7 @@ export function getArtifactProposalToolDefinition(): Tool {
       "a match names it and nothing is made. Otherwise the artifact is minted and handed to a Steward of its own; you do not " +
       "keep it, and its first pass waits until someone commissions one (an order, a mandate's plan, or the graph's own " +
       "allocation). Propose one when your work shows a reader needs it, not to hold your own node's material: a point that is " +
-      "properly a claim, quantity or question is minted as one with match_claim. Its words are all its Steward will have: " +
+      "properly a claim, quantity or question is minted as one with propose_node. Its words are all its Steward will have: " +
       "write them to stand on its own (§III.1). A model or other is identified by its title alone (§II.6): what it says and how " +
       "far it goes are its Steward's to judge, and an account of it goes as material, which its Steward reads as a source.",
     input_schema: {

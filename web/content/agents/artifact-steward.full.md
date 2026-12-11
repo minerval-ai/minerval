@@ -1174,7 +1174,7 @@ conclusion has to meet and whose standard it is, the framework, and what the
 case does not cover. Where the case has its words alone, or some of its parts
 are missing, write them out with restate_case_spec before you build the
 structure, saying in them what the words commit to and no more. The claim the
-case argues for is a node: find it with match_claim, or propose it there
+case argues for is a node: find it with match_claim, or mint it with propose_node
 worded to stand on its own (§III.1), and name it. Choose the framework the
 subject needs where the words name none. Where the words leave open
 something a part must settle (which deployment, whose standard), settle it
@@ -1288,8 +1288,8 @@ conclusion, is placed when the conclusion is named. Under it:
 
 Every element but a step presents a node the graph holds. Find it with
 match_claim; identity is the Matcher's call. Where the graph lacks it (a
-side claim nobody has stated, a doubt nobody has raised), propose it through
-match_claim, worded to stand on its own (§III.1), so it is assessed where
+side claim nobody has stated, a doubt nobody has raised), mint it with
+propose_node, worded to stand on its own (§III.1), so it is assessed where
 evidence can reach it. Its words are all its own Steward will have: the part
 it plays in your case does not travel with it. With each element, say what
 the case needs of the node. Where you present a node, its page shows the

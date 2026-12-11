@@ -98,6 +98,7 @@ import {
   OTHER_ASSESSMENT_TOOL,
 } from "../tools/document-artifact-tools.js";
 import { executeArtifactProposalTool, getArtifactProposalToolDefinition } from "../tools/artifact-proposal-tools.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { CASE_ASSESSMENT_TOOL, executeCaseTool, getCaseToolDefinitions } from "../tools/case-tools.js";
 import { artifactSubtypeOf } from "../../services/safety-case-service.js";
 import { executeListTool, getListToolDefinitions, LIST_ASSESSMENT_TOOL, TIMELINE_ASSESSMENT_TOOL } from "../tools/list-tools.js";
@@ -963,6 +964,10 @@ async function runClaimStewardImpl(input: {
               : getQuantityToolDefinitions()),
     // Every Steward may propose an artifact its work shows the graph needs (#1324).
     getArtifactProposalToolDefinition(),
+    // ...and get or mint, through the Matcher, a node its work needs with no
+    // edge of its own to hang it on (#1387): what an artifact states as a
+    // node (§II.6), a rival to link laterally.
+    getNodeProposalToolDefinition(),
     ...getRequestToolDefinitions(kindRole),
     getMatcherToolDefinition(),
     ...elicitTools,
@@ -1299,6 +1304,12 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
     }
     const proposalOutput = await executeArtifactProposalTool(name, toolInput, { role: kindRole, claimId: input.claimId });
     if (proposalOutput !== null) return proposalOutput;
+    const nodeOutput = await executeNodeProposalTool(name, toolInput, {
+      role: kindRole,
+      claimId: input.claimId,
+      domains: claimDomains,
+    });
+    if (nodeOutput !== null) return nodeOutput;
     const kindOutput = await executeKindTool(name, toolInput, {
       role: kindRole,
       claimId: input.claimId,
