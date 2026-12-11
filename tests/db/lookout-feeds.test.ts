@@ -146,6 +146,50 @@ describe("following a feed", () => {
     expect(n).toBe(1);
   });
 
+  it("queue_current puts the items present at subscription in the inbox and wakes on them; queue_seen does it later (#1366)", async () => {
+    const { grantId, lookoutId, site } = await seedLookout();
+    net.pages.set(`${site}/feed`, rss(site, [{ id: "a" }, { id: "b" }]));
+    const res = await addFeed({
+      grantId, lookoutId, url: `${site}/feed`, createdBy: "x", queueCurrent: true,
+      rule: { wake: "batch", batchSize: 2, minWakeHours: 0 },
+    });
+    expect(res).toMatchObject({ ok: true, items_now: 2, queued: 2 });
+    const items = await rawQuery<{ status: string; expires_at: Date | null }>(
+      `SELECT status, expires_at FROM lookout_feed_items WHERE lookout_id = $1`,
+      [lookoutId]
+    );
+    expect(items.map((i) => i.status)).toEqual(["new", "new"]);
+    expect(items.every((i) => i.expires_at !== null)).toBe(true);
+    const events = await feedEvents(lookoutId);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.payload).toMatchObject({ new_items: 2, waiting: 2 });
+
+    // A feed followed without it: the seen items are listed, and queued
+    // later; they count as arrived now, though the feed woke before.
+    const other = await seedLookout();
+    net.pages.set(`${other.site}/feed`, rss(other.site, [{ id: "x" }, { id: "y" }, { id: "z" }]));
+    const plain = await addFeed({
+      grantId: other.grantId, lookoutId: other.lookoutId, url: `${other.site}/feed`, createdBy: "x",
+      rule: { wake: "batch", batchSize: 3, minWakeHours: 0 },
+    });
+    if (!plain.ok) throw new Error(plain.problem);
+    expect(plain.queued).toBe(0);
+    await rawQuery(`UPDATE lookout_feeds SET last_woke_at = now() - interval '1 hour' WHERE id = $1`, [plain.feed_id]);
+    const listed = await feedInbox({ lookoutId: other.lookoutId, statuses: ["seen"] });
+    expect(listed.total).toBe(3);
+    expect(listed.rows[0]).toMatchObject({ status: "seen", url: expect.stringContaining(other.site) });
+
+    const byLookout = await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, by: "lookout", queueSeen: true });
+    expect(byLookout).toMatchObject({ ok: false, code: "QUEUE_SEEN" });
+    const queued = await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, by: "grantmaker", queueSeen: true });
+    expect(queued).toEqual({ ok: true, feed_id: plain.feed_id, queued: 3 });
+    expect((await feedInbox({ lookoutId: other.lookoutId })).total).toBe(3);
+    expect(await feedEvents(other.lookoutId)).toHaveLength(1);
+    // Nothing left to queue the second time.
+    expect(await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, by: "grantmaker", queueSeen: true }))
+      .toMatchObject({ ok: true, queued: 0 });
+  });
+
   it("refuses a lookout of another mandate", async () => {
     const a = await seedLookout();
     const b = await seedLookout();

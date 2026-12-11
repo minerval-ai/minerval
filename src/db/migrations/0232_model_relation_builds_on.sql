@@ -1,0 +1,2 @@
+ALTER TABLE "model_relations" DROP CONSTRAINT "ck_model_relations_relation";--> statement-breakpoint
+ALTER TABLE "model_relations" ADD CONSTRAINT "ck_model_relations_relation" CHECK ("model_relations"."relation" IN ('rival', 'refines', 'special_case_of', 'variant_of', 'builds_on', 'component_of'));

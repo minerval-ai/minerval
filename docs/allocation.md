@@ -479,7 +479,12 @@ nothing about relevance.
 nodes (each with everything beneath it) and tags. Each run reads what
 changed there since its cursor, up to 60 entries a run, verdicts and the
 ledger and message kinds alike (below, "The change stream"), and may query
-the graph with `query_sql`. A mandate whose scope is the whole graph may
+the graph with `query_sql`. A `message_arrived` entry is shown with where
+the message stands at the time of the run (`messageStandings`,
+services/graph-change-service.ts, #1391): read, answered and with what
+outcome, and whether the node's judgment in force was recorded before or
+after it arrived, so a lookout can tell a point a pass has already taken in
+without reading the node's record whole. The stream itself is unchanged. A mandate whose scope is the whole graph may
 leave the territory empty and follow everything; a scoped mandate's feed
 names what it follows. The General mandate is seeded with two lookouts:
 "Known problems", on the whole graph's feed with a 3-owl limit, and a
@@ -560,8 +565,17 @@ topic is a broad feed with a brief that says what is in scope.
 fetches each due feed through the URL guard and records its new items in
 the lookout's inbox (`lookout_feed_items`, unique per feed, so a re-poll
 never duplicates). The first poll records what the feed already carries
-and queues nothing; a back-catalogue is planned deliberately, with
-`read_listing`. Each feed's **wake rule** says when waiting items are
+as `seen` and queues nothing, unless the Grantmaker asks for those items
+to be worked (`queue_current` on `add_feed`, or `queue_seen` on
+`update_feed` afterwards): they then become `new`, with the feed's
+retention counted from then, and are worked as arriving items are, an
+`auto_ingest` feed ingesting them and any other waking its lookout when
+its rule is met, counting them as arrived when queued (#1366). For a
+Common Notes feed the queued posts' text is read then, through the same
+API. `feed_items` lists a lookout's items for the Grantmaker, the seen
+ones included, from the poller's own records, so a feed read through a
+keyed API (which `read_listing` cannot open) can be planned from too.
+Each feed's **wake rule** says when waiting items are
 worth a funded run:
 
 - `batch` (default): `batch_size` new items since the last wake, or the
@@ -603,7 +617,8 @@ hidden.
 the rule, poll health, how items fared (seen at subscribe, waiting,
 deferred, ingested, auto-ingested, skipped, expired unread), and what the
 ingests yielded in the graph; many expired items mean the lookout cannot
-keep up, ingests that yield no claims mean the feed is noise. A feed that
+keep up, ingests that yield no claims mean the feed is noise. `feed_items`
+lists the items themselves. A feed that
 fails to poll backs off exponentially and is marked broken after a run of
 failures.
 
@@ -1831,7 +1846,12 @@ latest time for each. When its time comes or its runs settle,
 `releaseHolds` (petition-service.ts, on the executor's tick) returns it to
 whoever placed it: an officer's to the officers, the Grantmaker's to its
 session as an escalation, which wakes it. A held decision is never refused
-by time passing.
+by time passing. It comes back with what the runs it named came to
+(`heldRunsText`, program-officer.ts, #1412): for each, how it ended, what
+it spent and what came of it (a Steward pass's outcome, a cancelled row's
+reason), and for an ingest its extraction, the problem the Extractor
+reported with the document if any, and the nodes the source now carries,
+most important first.
 
 **Applying.** A grant of more budget to a running run is a commission from
 the deciding mandate on the running row, settled with the run like any
@@ -1899,7 +1919,11 @@ folded into the earlier one. An officer runs on the cheap tier
   moved: information gained, not a verdict the money bought), and, where
   a run waits on it, the latest time a hold may end.
 
-It decides each item (`decide_petitions`, `commission`, `hold`, `decline`,
+Beside its own tools it has those every agent has: the graph reads,
+`query_sql`, `load_skill` (with the skills the mandate names pointed to in
+the brief), `web_search` and `read_page` (to open a source before
+commissioning its ingest, #1389), and `raise_issue`. It decides each item
+(`decide_petitions`, `commission`, `hold`, `decline`,
 `escalate`, `log_note`), up to its limit; what is past the limit or what
 the policy does not settle goes to the Grantmaker's session, where it is
 decided on the strong tier and, where the policy did not settle it, the
@@ -2280,7 +2304,11 @@ Design principles, in force in the implementation:
   Grantmaker's `grant_overview` read the same standing, so a slow queue
   and a dead one never look alike (#416), and the plan's executed count
   (the review briefing, `grant_overview`'s `plan_counts`) is the number of
-  items whose work ran, never the cursor's position (#427). Per kind:
+  items whose work ran, never the cursor's position (#427).
+  `grant_overview` counts every item but lists by default only those not
+  yet done or cancelled, 40 at a time, and leaves out the workspace the
+  review briefing already carries; `states`, `from_index`, `to_index`,
+  `limit` and `include_workspace` ask for the rest (#1395). Per kind:
   `propose` needs a kind and a wording, files its contribution once the
   mandate is active, waits on the review, and is done when the proposal is
   a node;

@@ -21,6 +21,7 @@ vi.mock("../../../../src/services/finding-service.js", () => ({
     "assessment",
     "question_assessment",
     "quantity_estimate",
+    "artifact_assessment",
     "argument",
     "contribution",
     "lean_check",
@@ -72,6 +73,9 @@ describe("note_finding tool", () => {
     );
     expect(props.refs.description).toContain("`question.assessment.id`");
     expect(props.refs.description).toContain("`quantity.assessed.id`");
+    // An artifact's judgment too, by the id its update tool returns (#1393).
+    expect(props.refs.items.properties.kind.enum).toContain("artifact_assessment");
+    expect(props.refs.description).toContain("artifact_assessment");
     expect(props.importance.minimum).toBe(1);
     expect(props.importance.maximum).toBe(10);
     // The limits note_finding enforces are stated to the agent writing it.

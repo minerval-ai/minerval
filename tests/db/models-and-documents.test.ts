@@ -148,6 +148,52 @@ describe("a model", () => {
     expect((await getModelDetail(rival)).relations[0]).toMatchObject({ relation: "rival", other: { id: model } });
   });
 
+  it("records building on another model once, from either side, and reads it from both (#1397)", async () => {
+    const circuits = await mintModel();
+    const superposition = await mintModel();
+    const tell = { subtype: "model" as const };
+    const recorded = JSON.parse(
+      (await executeDocumentArtifactTool(
+        "set_model_relation",
+        { other_model_id: circuits, relation: "component_of", note: "it is the representational layer" },
+        { claimId: superposition, ...tell }
+      ))!
+    );
+    expect(recorded).toMatchObject({ success: true });
+    expect(recorded.message).toMatch(/is a component of/);
+    expect((await inbox(circuits)).some((m) => m.trigger === "steward_note" && /is a component of this model/.test(m.body))).toBe(true);
+
+    // From the other side it is the same relation, already held.
+    const again = JSON.parse(
+      (await executeDocumentArtifactTool(
+        "set_model_relation",
+        { other_model_id: superposition, relation: "builds_on", note: "its features layer" },
+        { claimId: circuits, ...tell }
+      ))!
+    );
+    expect(again).toMatchObject({ success: true });
+    expect(again.message).toMatch(/Already recorded/);
+    const rows = await rawQuery<{ model_id: string; relation: string }>(
+      `SELECT model_id::text, relation FROM model_relations WHERE model_id IN ($1, $2) OR other_model_id IN ($1, $2)`,
+      [circuits, superposition]
+    );
+    expect(rows).toEqual([{ model_id: superposition, relation: "component_of" }]);
+
+    expect((await getModelDetail(circuits)).relations[0]).toMatchObject({ relation: "builds_on", other: { id: superposition } });
+    expect((await getModelDetail(superposition)).relations[0]).toMatchObject({ relation: "component_of", other: { id: circuits } });
+
+    // Either Steward may take it back.
+    const removed = JSON.parse(
+      (await executeDocumentArtifactTool(
+        "remove_model_relation",
+        { other_model_id: superposition, reason: "read again, they are rivals" },
+        { claimId: circuits, ...tell }
+      ))!
+    );
+    expect(removed).toMatchObject({ success: true });
+    expect((await getModelDetail(circuits)).relations).toHaveLength(0);
+  });
+
   it("is kept through its Steward's tools, which answer with refusals it can act on", async () => {
     const model = await mintModel();
     const other = await mintModel();

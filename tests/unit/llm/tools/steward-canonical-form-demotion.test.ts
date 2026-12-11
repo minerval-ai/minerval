@@ -48,7 +48,8 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("../../../../src/services/formalization-service.js", () => ({
+vi.mock("../../../../src/services/formalization-service.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../src/services/formalization-service.js")>()),
   demotePublishedFormalization: (claimId: string, opts: { reason: string }) => {
     demotions.push({ claimId, reason: opts.reason });
     return mocks.demote(claimId, opts);

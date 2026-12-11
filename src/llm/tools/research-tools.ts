@@ -55,8 +55,9 @@ export interface ResearchTools {
 export interface ResearchToolsOptions {
   /**
    * The agent key recorded as the launcher: claim_steward, grantmaker,
-   * curator or audit (RESEARCH_LAUNCHERS). Only a Steward's research writes
-   * to the graph; the others read and report.
+   * curator, audit, consistency_checker or correspondent
+   * (RESEARCH_LAUNCHERS). Only a Steward's research writes to the graph;
+   * the others read and report.
    */
   requestedBy: string;
   /** The claim the launcher serves; a Grantmaker passes none and may name one per call. */
@@ -344,8 +345,6 @@ export function createResearchTools(options: ResearchToolsOptions): ResearchTool
   const config = loadConfig();
   // Only a mandate's Grantmaker funds requests: a Steward files them.
   const fundsRequests = options.requestedBy === "grantmaker";
-  const launcher =
-    options.requestedBy === "curator" || options.requestedBy === "audit" ? options.requestedBy : ("grantmaker" as const);
   // A deployment with the researcher off offers nothing: a tool that only
   // refuses would cost every launcher's prompt and invite wasted calls.
   const definitions = config.researcherEnabled
@@ -429,8 +428,10 @@ export function createResearchTools(options: ResearchToolsOptions): ResearchTool
     readResearchRun(input, {
       claimId: options.claimId ?? null,
       grantId: options.grantId ?? null,
-      // The Curator and the Audit Agent read the runs their role launched.
-      role: launcher !== "grantmaker" ? options.requestedBy : null,
+      // A role that serves no one node or mandate (the Curator, the Audit
+      // Agent, the Consistency Checker, a Correspondent) reads the runs its
+      // role launched.
+      role: options.requestedBy === "grantmaker" || options.requestedBy === "claim_steward" ? null : options.requestedBy,
       curator: options.requestedBy === "curator",
     });
 

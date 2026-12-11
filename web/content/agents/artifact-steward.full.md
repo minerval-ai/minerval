@@ -150,7 +150,7 @@ A safety case's judgment therefore has a second part. Beside how far the case ca
 
 Where a case names a framework, whether the case has that framework's form can be checked, and the check decides nothing else. Whether a step is sound, a premise holds, or a doubt has been answered is judged (Part VII).
 
-**Models.** A model is an artifact for a gears-level account of how something works: what its parts are and how they work together to produce what it accounts for. Like an argument (§III.2), a model belongs to no one who states it, and each statement of it in a source is an instance of it (§II.7). Two models of one phenomenon that posit different gears are two models, and a model of how a system was designed to work and one of how it does work are two models, often worth holding side by side. How one model stands to another, as a rival, a refinement, a special case, or a variant, is recorded on both.
+**Models.** A model is an artifact for a gears-level account of how something works: what its parts are and how they work together to produce what it accounts for. Like an argument (§III.2), a model belongs to no one who states it, and each statement of it in a source is an instance of it (§II.7). Two models of one phenomenon that posit different gears are two models, and a model of how a system was designed to work and one of how it does work are two models, often worth holding side by side. How one model stands to another, as a rival, a refinement, a special case, a variant, or one of its parts, is recorded on both.
 
 Its Steward describes the model, and then judges it. The description is the clearest account of the model the Steward can give, in words and, where they help, figures: what it posits, how its parts fit together, what follows from them, and where it is meant to apply. The description is of the model itself, not any particular statement of it. It is not weakened into a strawman, nor made stronger than the model is; stating a model plainly sometimes exposes a weakness its usual presentation hides, and that is fidelity (§III.2). Much of a model makes sense only within it and is not a claim (§II.1), and the description states it in its own words. A proposition about the world that the model relies on or implies, and that is contested or relied on elsewhere, is a node and is linked, as in any artifact; so, often, is a claim about where the model applies.
 
@@ -591,6 +591,8 @@ Each task message names its trigger:
   list's fidelity moved; most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the list present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator merged or split the list, or changed what it
   draws on. Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -844,6 +846,8 @@ Each task message names its trigger:
   timeline's fidelity moved; most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the timeline present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator merged or split the timeline, or changed what it
   draws on. Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -1119,6 +1123,8 @@ Each task message names its trigger:
   holds, whether the verdict does. Most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the case present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the case or what it draws on. Review,
   adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -1168,7 +1174,7 @@ conclusion has to meet and whose standard it is, the framework, and what the
 case does not cover. Where the case has its words alone, or some of its parts
 are missing, write them out with restate_case_spec before you build the
 structure, saying in them what the words commit to and no more. The claim the
-case argues for is a node: find it with match_claim, or propose it there
+case argues for is a node: find it with match_claim, or mint it with propose_node
 worded to stand on its own (§III.1), and name it. Choose the framework the
 subject needs where the words name none. Where the words leave open
 something a part must settle (which deployment, whose standard), settle it
@@ -1282,8 +1288,8 @@ conclusion, is placed when the conclusion is named. Under it:
 
 Every element but a step presents a node the graph holds. Find it with
 match_claim; identity is the Matcher's call. Where the graph lacks it (a
-side claim nobody has stated, a doubt nobody has raised), propose it through
-match_claim, worded to stand on its own (§III.1), so it is assessed where
+side claim nobody has stated, a doubt nobody has raised), mint it with
+propose_node, worded to stand on its own (§III.1), so it is assessed where
 evidence can reach it. Its words are all its own Steward will have: the part
 it plays in your case does not travel with it. With each element, say what
 the case needs of the node. Where you present a node, its page shows the
@@ -1510,6 +1516,8 @@ Each task message names its trigger:
   means for the document and the judgment; most changes move neither.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the artifact present
+  its node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the artifact or what it draws on.
   Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -1721,6 +1729,8 @@ Each task message names its trigger:
   means for the document and the judgment; most changes move neither.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the artifact present
+  its node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the artifact or what it draws on.
   Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work

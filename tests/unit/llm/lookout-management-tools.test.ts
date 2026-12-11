@@ -18,6 +18,7 @@ const { state } = vi.hoisted(() => ({
     feedsAdded: [] as Array<Record<string, unknown>>,
     feedUpdates: [] as Array<Record<string, unknown>>,
     feed: null as null | Record<string, unknown>,
+    inboxCalls: [] as Array<Record<string, unknown>>,
   },
 }));
 
@@ -34,6 +35,7 @@ vi.mock("../../../src/services/feed-service.js", () => ({
   LOOKOUT_SETTABLE_WAKE_RULES: ["batch", "each", "heartbeat", "paused"],
   READ_VIEWS: ["lead", "outline", "section", "full"],
   TRIAGE_DECISIONS: ["ingest", "skip", "defer"],
+  FEED_ITEM_STATUSES: ["new", "deferred", "seen", "ingested", "skipped", "expired"],
   addFeed: vi.fn(async (input: Record<string, unknown>) => {
     state.feedsAdded.push(input);
     return { ok: true, feed_id: "feed-1", feed_url: `${input.url}/feed`, title: "T", wake: "batch", items_now: 3, latest: [], note: "" };
@@ -45,7 +47,10 @@ vi.mock("../../../src/services/feed-service.js", () => ({
   getFeed: vi.fn(async () => state.feed),
   feedReport: vi.fn(async () => [{ feed_id: "feed-1" }]),
   readListing: vi.fn(async (url: string) => ({ ok: true, url, kind: "page", rows: [] })),
-  feedInbox: vi.fn(),
+  feedInbox: vi.fn(async (input: Record<string, unknown>) => {
+    state.inboxCalls.push(input);
+    return { total: 1, offset: 0, next_offset: null, rows: [{ item_id: "i-1", title: "Post", url: "https://p.example/1", status: "seen" }] };
+  }),
   readItem: vi.fn(),
   triageItems: vi.fn(),
 }));
@@ -95,6 +100,7 @@ describe("lookout management tools", () => {
       "add_feed",
       "update_feed",
       "feed_report",
+      "feed_items",
       "read_listing",
       "list_lookouts",
       "lookout_report",
@@ -192,6 +198,38 @@ describe("lookout management tools", () => {
     const report = JSON.parse((await executeLookoutManagementTool("g-1", "feed_report", { lookout_id: L1 }, { createdBy: "x" }))!);
     expect(report).toMatchObject({ success: false });
     expect(state.feedUpdates).toHaveLength(1);
+  });
+
+  it("feed_items lists a mandate's lookout's items, every status by default, and only its own feeds (#1366)", async () => {
+    state.lookout = { id: L1, grant_id: "g-1", title: "Watch" };
+    state.inboxCalls = [];
+    const F1 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    state.feed = { id: F1, lookout_id: L1 };
+    const out = JSON.parse((await executeLookoutManagementTool("g-1", "feed_items", { lookout_id: L1, feed_id: F1 }, { createdBy: "x" }))!);
+    expect(out).toMatchObject({ total: 1, rows: [{ title: "Post", status: "seen" }] });
+    expect(state.inboxCalls[0]).toMatchObject({
+      lookoutId: L1, feedId: F1, statuses: ["new", "deferred", "seen", "ingested", "skipped", "expired"], order: "newest",
+    });
+    await executeLookoutManagementTool("g-1", "feed_items", { lookout_id: L1, statuses: ["seen"], order: "oldest" }, { createdBy: "x" });
+    expect(state.inboxCalls[1]).toMatchObject({ feedId: null, statuses: ["seen"], order: "oldest" });
+
+    state.feed = { id: "feed-2", lookout_id: "someone-else" };
+    const foreign = JSON.parse((await executeLookoutManagementTool("g-1", "feed_items", { lookout_id: L1, feed_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }, { createdBy: "x" }))!);
+    expect(foreign).toMatchObject({ success: false });
+    state.lookout = { id: L1, grant_id: "g-other" };
+    const other = JSON.parse((await executeLookoutManagementTool("g-1", "feed_items", { lookout_id: L1 }, { createdBy: "x" }))!);
+    expect(other).toMatchObject({ success: false });
+    expect(state.inboxCalls).toHaveLength(2);
+  });
+
+  it("add_feed's queue_current and update_feed's queue_seen reach the service (#1366)", async () => {
+    state.lookout = { id: L1, grant_id: "g-1" };
+    await executeLookoutManagementTool("g-1", "add_feed", { lookout_id: L1, url: "https://commonnotes.net", queue_current: true }, { createdBy: "x" });
+    expect(state.feedsAdded.at(-1)).toMatchObject({ queueCurrent: true });
+    await executeLookoutManagementTool("g-1", "add_feed", { lookout_id: L1, url: "https://b.example" }, { createdBy: "x" });
+    expect(state.feedsAdded.at(-1)).not.toHaveProperty("queueCurrent");
+    await executeLookoutManagementTool("g-1", "update_feed", { lookout_id: L1, feed_id: "feed-1", queue_seen: true }, { createdBy: "x" });
+    expect(state.feedUpdates.at(-1)).toMatchObject({ queueSeen: true });
   });
 
   it("read_listing is the Grantmaker's too", async () => {

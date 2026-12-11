@@ -756,6 +756,8 @@ export type AddFeedResult =
       title: string | null;
       wake: FeedWakeRule;
       items_now: number;
+      /** With queueCurrent: the items put in the lookout's inbox as new. */
+      queued: number;
       latest: Array<{ title: string | null; url: string | null; published: string | null }>;
       note: string;
     }
@@ -765,7 +767,9 @@ export type AddFeedResult =
  * Follow a feed on a lookout the mandate owns. `url` may be the feed or
  * any page that leads to one (resolveFeed). The feed is polled at once:
  * that first poll records what is already there (status `seen`) and
- * queues nothing. Re-adding a removed feed reactivates it, seeded afresh.
+ * queues nothing, unless `queueCurrent` asks for those items to be worked
+ * as new ones are (queueSeenItems, #1366). Re-adding a removed feed
+ * reactivates it, seeded afresh.
  */
 export async function addFeed(input: {
   grantId: string;
@@ -774,6 +778,8 @@ export async function addFeed(input: {
   rule?: FeedRuleInput;
   /** Read this feed's items for one subject (a scoped ingest); omit for whole documents. */
   ingestFocus?: string | null;
+  /** Put the items the feed carries now in the lookout's inbox as new, rather than recording them as seen. */
+  queueCurrent?: boolean;
   createdBy: string;
 }): Promise<AddFeedResult> {
   if (!isUuid(input.lookoutId)) return { ok: false, code: "NOT_FOUND", problem: "No such lookout on this mandate" };
@@ -817,7 +823,12 @@ export async function addFeed(input: {
     const unavailable = commonNotesUnavailable();
     if (unavailable) return { ok: false, code: "NO_FEED", problem: unavailable };
     try {
-      resolved = { ok: true, feedUrl: commonNotesFeedUrl(), feed: await readCommonNotesFeed({ withText: () => false }) };
+      // Items to be worked are read whole now, as a later poll reads a new post.
+      resolved = {
+        ok: true,
+        feedUrl: commonNotesFeedUrl(),
+        feed: await readCommonNotesFeed({ withText: () => input.queueCurrent === true, maxTexts: FEED_BOUNDS.itemsPerPoll }),
+      };
     } catch (err) {
       return { ok: false, code: "NO_FEED", problem: `Common Notes could not be read: ${err instanceof Error ? err.message : String(err)}` };
     }
@@ -867,6 +878,7 @@ export async function addFeed(input: {
   );
   const feed = await getFeed(row!.id);
   if (feed) await pollFeed(feed, { parsed: resolved.feed });
+  const queued = feed && input.queueCurrent ? (await queueSeenItems(feed)).queued : 0;
 
   return {
     ok: true,
@@ -875,20 +887,25 @@ export async function addFeed(input: {
     title: resolved.feed.title,
     wake: rule.wake,
     items_now: resolved.feed.items.length,
+    queued,
     latest: resolved.feed.items.slice(0, 5).map((i) => ({
       title: i.title,
       url: i.url,
       published: i.published?.toISOString() ?? null,
     })),
-    note:
-      `Following. The ${resolved.feed.items.length} item(s) the feed carries now are recorded ` +
-      `as already seen; new ones land in the lookout's inbox, and the wake rule ` +
-      `(${rule.wake}) decides when they are worth a run. To ingest the back-catalogue, ` +
-      `read it with read_listing and plan what matters.`,
+    note: input.queueCurrent
+      ? `Following. ${queued} item(s) the feed carries now are in the lookout's inbox as new, ` +
+        `with what arrives later; the wake rule (${rule.wake}) decides when they are worth a run.`
+      : `Following. The ${resolved.feed.items.length} item(s) the feed carries now are recorded ` +
+        `as already seen; new ones land in the lookout's inbox, and the wake rule ` +
+        `(${rule.wake}) decides when they are worth a run. feed_items lists the seen ones; ` +
+        `update_feed with queue_seen puts them in the inbox too.`,
   };
 }
 
-export type UpdateFeedResult = { ok: true; feed_id: string } | { ok: false; code: string; problem: string };
+export type UpdateFeedResult =
+  | { ok: true; feed_id: string; queued?: number }
+  | { ok: false; code: string; problem: string };
 
 /**
  * Change a feed's rule or status. `by: 'grantmaker'` may set any rule
@@ -904,6 +921,8 @@ export async function updateFeed(input: {
   status?: string;
   /** Grantmaker only: the feed's default ingest focus; "" or null clears it. */
   ingestFocus?: string | null;
+  /** Grantmaker only: put the items recorded as seen at subscription in the inbox as new (queueSeenItems). */
+  queueSeen?: boolean;
 }): Promise<UpdateFeedResult> {
   const feed = await getFeed(input.feedId);
   if (!feed || feed.lookout_id !== input.lookoutId) {
@@ -934,6 +953,16 @@ export async function updateFeed(input: {
       problem: "The feed's default focus is your Grantmaker's; give a focus per item when you triage instead.",
     };
   }
+  if (input.queueSeen && input.by !== "grantmaker") {
+    return {
+      ok: false,
+      code: "QUEUE_SEEN",
+      problem: "Triage the seen items yourself: feed_inbox lists them with statuses ['seen'].",
+    };
+  }
+  if (input.queueSeen && status === "removed") {
+    return { ok: false, code: "QUEUE_SEEN", problem: "The feed is removed; bring it back (status=active) to queue its items." };
+  }
   const ingestFocus = input.ingestFocus === undefined ? feed.ingest_focus : normalizeFocus(input.ingestFocus);
   const reactivated = status === "active" && feed.status !== "active";
   await rawQuery(
@@ -952,7 +981,62 @@ export async function updateFeed(input: {
       ingestFocus,
     ]
   );
+  if (input.queueSeen) {
+    // Read back so the wake and auto_ingest below follow the rule just set.
+    const updated = await getFeed(feed.id);
+    const res = updated ? await queueSeenItems(updated) : { queued: 0 };
+    return { ok: true, feed_id: feed.id, queued: res.queued };
+  }
   return { ok: true, feed_id: feed.id };
+}
+
+/**
+ * Put a feed's items recorded as seen at subscription in its lookout's
+ * inbox as new (#1366): a mandate that starts on a feed then has its
+ * back-catalogue to work, not only what arrives later. They expire after
+ * the feed's retention from now, and are worked as new items are: an
+ * auto_ingest feed ingests them, any other wakes its lookout when its rule
+ * says (an item the Grantmaker queued counts as arrived now). A Common
+ * Notes post that was listed without its text is read whole here, through
+ * the same API the poller reads.
+ */
+export async function queueSeenItems(
+  feed: FeedRow,
+  opts: { now?: Date } = {}
+): Promise<{ queued: number; auto_ingested: number; woke: boolean }> {
+  const now = opts.now ?? new Date();
+  return runAtLookoutLabel(feed.lookout_id, async () => {
+      const rows = await rawQuery<{ id: string; item_key: string; body: string | null }>(
+      `UPDATE lookout_feed_items
+          SET status = 'new', expires_at = $2::timestamptz + make_interval(days => $3)
+        WHERE feed_id = $1 AND status = 'seen'
+        RETURNING id, item_key, body`,
+      [feed.id, now, feed.retain_days]
+    );
+    if (rows.length === 0) return { queued: 0, auto_ingested: 0, woke: false };
+    if (feed.kind === "common_notes" && !commonNotesUnavailable()) {
+      // As a later poll reads a new post, and read_item one it has not read.
+      const client = commonNotesClientFromConfig();
+      for (const r of rows.filter((x) => x.body === null).slice(0, FEED_BOUNDS.itemsPerPoll)) {
+        const text = await client
+          .post(r.item_key)
+          .then((p) => (typeof p.text === "string" && p.text.trim() ? p.text.slice(0, FEED_BOUNDS.bodyChars) : null))
+          .catch(() => null);
+        if (!text) continue; // read_item reads it when the lookout does
+        await rawQuery(
+          `UPDATE lookout_feed_items
+              SET body = $2, content = COALESCE(content, $2), summary = COALESCE(summary, $3), fetched_at = $4
+            WHERE id = $1 AND body IS NULL`,
+          [r.id, text, text.slice(0, FEED_BOUNDS.summaryChars), now]
+        );
+      }
+    }
+    if (feed.wake === "auto_ingest") {
+      return { queued: rows.length, auto_ingested: await autoIngest(feed, now), woke: false };
+    }
+    const woke = await maybeWake(feed, now, rows.map((r) => r.id));
+    return { queued: rows.length, auto_ingested: 0, woke };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1135,14 +1219,22 @@ export async function expireItems(opts: { feedId?: string; now?: Date } = {}): P
   return rows.length;
 }
 
-async function maybeWake(feed: FeedRow, now: Date): Promise<boolean> {
+/**
+ * `queuedNow`: items put in the inbox just now that were first seen
+ * earlier (queueSeenItems); they count as fresh, arrived at `now`.
+ */
+async function maybeWake(feed: FeedRow, now: Date, queuedNow: string[] = []): Promise<boolean> {
   const [w] = await rawQuery<{ fresh: number; oldest: Date | null; waiting: number }>(
-    `SELECT COUNT(*) FILTER (WHERE first_seen_at > COALESCE($2::timestamptz, '-infinity'))::int AS fresh,
-            MIN(first_seen_at) FILTER (WHERE first_seen_at > COALESCE($2::timestamptz, '-infinity')) AS oldest,
+    `WITH f AS (
+       SELECT CASE WHEN id = ANY($3::uuid[]) THEN $4::timestamptz ELSE first_seen_at END AS arrived
+         FROM lookout_feed_items
+        WHERE feed_id = $1 AND status = 'new'
+     )
+     SELECT COUNT(*) FILTER (WHERE arrived > COALESCE($2::timestamptz, '-infinity'))::int AS fresh,
+            MIN(arrived) FILTER (WHERE arrived > COALESCE($2::timestamptz, '-infinity')) AS oldest,
             COUNT(*)::int AS waiting
-       FROM lookout_feed_items
-      WHERE feed_id = $1 AND status = 'new'`,
-    [feed.id, feed.last_woke_at]
+       FROM f`,
+    [feed.id, feed.last_woke_at, queuedNow, now]
   );
   const fresh = Number(w?.fresh ?? 0);
   if (!feedWakeDue(feed, { fresh, oldestFreshAt: w?.oldest ?? null }, now.getTime())) return false;
@@ -1251,7 +1343,9 @@ export interface InboxRow {
   first_seen: string;
 }
 
-const INBOX_STATUSES = ["new", "deferred", "seen", "ingested", "skipped", "expired"];
+/** Every status a feed item can stand at; `seen` is an item recorded at subscription. */
+export const FEED_ITEM_STATUSES = ["new", "deferred", "seen", "ingested", "skipped", "expired"] as const;
+const INBOX_STATUSES: readonly string[] = FEED_ITEM_STATUSES;
 
 export async function feedInbox(input: {
   lookoutId: string;

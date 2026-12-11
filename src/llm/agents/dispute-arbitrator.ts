@@ -19,6 +19,7 @@ import {
 import { loadConfig } from "../../config.js";
 import { withAgent, withDefaultPassBudget, withSkills } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { executeSqlTool, getSqlToolDefinition } from "../tools/sql-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
@@ -91,6 +92,9 @@ async function runArbitrationImpl(input: {
     ...getGovernanceToolDefinitions(),
     ...getArbitratorToolDefinitions(),
     getReadPageToolDefinition(),
+    // The graph's views, as every agent reads them (skills/sql): a
+    // contributor's record, or how a claim's history ran, is a query.
+    getSqlToolDefinition(),
     webSearch.tool,
     ...skillLoader.definitions,
     ...getActiveSkillToolDefinitions(listSkills(), "dispute-arbitrator"),
@@ -151,6 +155,8 @@ ${turnBudgetLine(ARBITRATION_MAX_TURNS)}${skillLoader.pointerNote}`;
       // The report channel first (#366): null means "not my tool".
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const sql = await executeSqlTool(name, toolInput);
+      if (sql !== null) return sql;
       const connection = await connectionTools.execute(name, toolInput);
       if (connection !== null) return connection;
       const finding = await findingTools.execute(name, toolInput);

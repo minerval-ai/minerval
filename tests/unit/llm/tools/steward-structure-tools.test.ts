@@ -211,6 +211,21 @@ describe("steward structure tools", () => {
     expect(audit).toHaveLength(0);
   });
 
+  it("refuse to retype the edge an artifact presents a node by (#1402)", async () => {
+    vi.mocked(getEdgesBetween).mockResolvedValue([edge("draws_on")]);
+    const out = await run("set_edge_relation", {
+      parent_id: OWN,
+      child_id: CHILD,
+      relation: "contradicts",
+      reasoning: "the result counts against the model",
+    });
+    expect(out.success).toBe(false);
+    expect(out.message).toMatch(/presents the node/);
+    expect(retypeEdge).not.toHaveBeenCalled();
+    expect(setEdgeReasoning).not.toHaveBeenCalled();
+    expect(audit).toHaveLength(0);
+  });
+
   it("refuse an unknown relation", async () => {
     const out = await run("set_edge_relation", { parent_id: OWN, child_id: CHILD, relation: "related", reasoning: "x" });
     expect(out.success).toBe(false);

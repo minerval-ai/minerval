@@ -16,6 +16,7 @@ import {
   ARTIFACT_FIDELITIES,
   MODEL_COHERENCES,
   MODEL_HEADLINES,
+  MODEL_RELATION_CONVERSE,
   MODEL_RELATIONS,
   modelRegimesSchema,
   type ArtifactFidelity,
@@ -73,8 +74,10 @@ async function requireModel(tx: TxQuery, modelId: string): Promise<void> {
 
 /**
  * Record how this model stands to another: rival, refines, special case
- * of, variant of. A rival is one relation read from both sides, so one
- * recorded from the other side is not recorded again.
+ * of, variant of, builds on, component of. A rival, and a model building on
+ * another (its component), is one relation read from both sides
+ * (MODEL_RELATION_CONVERSE), so one recorded from the other side is not
+ * recorded again: `existing` says the other model's Steward recorded it.
  */
 export async function setModelRelation(input: {
   modelId: string;
@@ -82,7 +85,7 @@ export async function setModelRelation(input: {
   relation: ModelRelation;
   note: string;
   createdBy: string;
-}): Promise<{ id: string }> {
+}): Promise<{ id: string; existing: boolean }> {
   if (!(MODEL_RELATIONS as readonly string[]).includes(input.relation)) {
     throw new KindError(`Unknown relation "${input.relation}"; one of ${MODEL_RELATIONS.join(", ")}.`);
   }
@@ -98,12 +101,13 @@ export async function setModelRelation(input: {
     if (!other || other.subtype !== "model") {
       throw new KindError(`Node ${input.otherModelId} is not a model the graph holds. Find it with search_claims, or propose it (propose_artifact).`);
     }
-    if (input.relation === "rival") {
+    const converse = conversePair(input.relation);
+    if (converse) {
       const [reverse] = await tx.query<{ id: string }>(
-        `SELECT id FROM model_relations WHERE model_id::text = $1 AND other_model_id = $2 AND relation = 'rival'`,
-        [input.otherModelId, input.modelId]
+        `SELECT id FROM model_relations WHERE model_id::text = $1 AND other_model_id = $2 AND relation = $3`,
+        [input.otherModelId, input.modelId, converse]
       );
-      if (reverse) return { id: reverse.id };
+      if (reverse) return { id: reverse.id, existing: true };
     }
     const [row] = writtenAtOwnLabel(
       await tx.query<{ id: string }>(
@@ -117,19 +121,28 @@ export async function setModelRelation(input: {
       ),
       "this relation between models"
     );
-    return { id: row!.id };
+    return { id: row!.id, existing: false };
   });
 }
 
-/** Take back a relation this model's Steward recorded at its label. */
+/** The relation as the other model records it, for a relation held once from either side; null otherwise. */
+function conversePair(relation: ModelRelation): ModelRelation | null {
+  return (MODEL_RELATION_CONVERSE as Partial<Record<ModelRelation, ModelRelation>>)[relation] ?? null;
+}
+
+/**
+ * Take back a relation between this model and another, at this work's
+ * label: one this model recorded, or a relation held once from either side
+ * (a rival, building on or component of) that the other model recorded.
+ */
 export async function removeModelRelation(input: { modelId: string; otherModelId: string }): Promise<boolean> {
   return withTransaction(async (tx) => {
     await requireModel(tx, input.modelId);
     const rows = await tx.query(
       `DELETE FROM model_relations
-        WHERE ((model_id = $1 AND other_model_id::text = $2) OR (model_id::text = $2 AND other_model_id = $1 AND relation = 'rival'))
+        WHERE ((model_id = $1 AND other_model_id::text = $2) OR (model_id::text = $2 AND other_model_id = $1 AND relation = ANY($4::text[])))
           AND sensitivity_label = $3 AND origin = 'local' RETURNING id`,
-      [input.modelId, input.otherModelId, currentLabel()]
+      [input.modelId, input.otherModelId, currentLabel(), Object.keys(MODEL_RELATION_CONVERSE)]
     );
     if (rows.length === 0) throw new KindError(`No relation to ${input.otherModelId} was written at this work's label.`);
     return true;
@@ -229,7 +242,12 @@ export async function recordModelAssessment(input: {
 
 export interface ModelRelationView {
   id: string;
-  /** Read from this model's side: "rival", "refines", "special_case_of", "variant_of", or the converse of the last three where the other model recorded it. */
+  /**
+   * Read from this model's side: the relation this model recorded, or, where
+   * the other model recorded it, its converse: "refined_by",
+   * "has_special_case", "has_variant", and "component_of" for "builds_on"
+   * and the reverse. A rival reads the same from both sides.
+   */
   relation: ModelRelation | "refined_by" | "has_special_case" | "has_variant";
   other: { id: string; title: string; headline: ModelHeadline | null; fidelity: ArtifactFidelity | null; page_url: string };
   note: string;
@@ -262,6 +280,8 @@ const CONVERSE: Record<ModelRelation, ModelRelationView["relation"]> = {
   refines: "refined_by",
   special_case_of: "has_special_case",
   variant_of: "has_variant",
+  builds_on: "component_of",
+  component_of: "builds_on",
 };
 
 export async function getModelDetail(claimId: string, opts: { pageUrl?: (id: string) => string } = {}): Promise<ModelDetailView> {

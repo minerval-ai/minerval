@@ -57,8 +57,8 @@ export function getCaseToolDefinitions(): Tool[] {
         "Write this case's specification out in its parts, or restate it in clearer words, for the same system, " +
         "deployment and standard (§II.6). A case proposed without its parts has its words alone: write the parts those words " +
         "commit to, no more. The specification is the case's identity. The claim it argues for and the framework are " +
-        "set once: name them here where the specification does not yet (find or propose the conclusion with " +
-        "match_claim first), and they are not restated after. A case for another conclusion is another case; say so " +
+        "set once: name them here where the specification does not yet (find the conclusion with " +
+        "match_claim, or mint it with propose_node), and they are not restated after. A case for another conclusion is another case; say so " +
         "with escalate_to_curator.",
       input_schema: {
         type: "object",
@@ -95,8 +95,8 @@ export function getCaseToolDefinitions(): Tool[] {
         "hangs under and is one of the framework's building blocks; a side claim hangs under its step and says why " +
         "the step is legitimate; a claim hangs under the step it is a premise of, or under the defeater its subcase " +
         "answers; evidence hangs under an evidence incorporation step; a defeater hangs under what it doubts and " +
-        "starts open. Every element but a step presents a node the graph holds: find or propose it with match_claim " +
-        "first. The answer lists where the case's form now fails; nothing is refused for a failure of form.",
+        "starts open. Every element but a step presents a node the graph holds: find it with match_claim, or mint it " +
+        "with propose_node. The answer lists where the case's form now fails; nothing is refused for a failure of form.",
       input_schema: {
         type: "object",
         properties: {

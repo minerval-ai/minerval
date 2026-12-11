@@ -352,15 +352,17 @@ export async function readResearcherPaused(): Promise<boolean> {
 }
 
 /**
- * Who opens research runs, as `research_runs.requested_by`: the four
- * administrators that may commission the researcher, and
- * the ledger's request runs.
+ * Who opens research runs, as `research_runs.requested_by`: the agents
+ * that may commission the researcher (every agent that carries
+ * `commission`), and the ledger's request runs.
  */
 export const RESEARCH_LAUNCHERS = [
   "claim_steward",
   "grantmaker",
   "curator",
   "audit",
+  "consistency_checker",
+  "correspondent",
   "request",
   "request_scope",
 ] as const;

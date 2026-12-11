@@ -37,6 +37,14 @@ import { sniffImage } from "./paper-files.js";
 import { readHtml } from "./html-text.js";
 
 const CROSSREF = "https://api.crossref.org";
+/**
+ * The fields a notice list asks Crossref for. Only the fields Crossref
+ * lists as selectable may be named: one it does not list (`source` was
+ * one) makes it refuse the whole request with a 400 (#1382). Which of
+ * publisher and Retraction Watch recorded a notice is on each `update-to`
+ * entry.
+ */
+export const NOTICE_SELECT = "DOI,title,type,update-to,deposited";
 const USER_AGENT = "Minerval/1.0 (lookout; mailto:hello@minerval.ai)";
 
 /** DOIs as they appear in text and URLs (the 10.<registrant>/<suffix> form). */
@@ -87,13 +95,24 @@ type CrossrefWork = {
   DOI?: string;
   title?: string[];
   type?: string;
-  "update-to"?: Array<{ DOI?: string; type?: string; label?: string; updated?: { "date-time"?: string } }>;
+  /**
+   * The works this notice updates. Each entry carries its own `source`
+   * ("publisher" or "retraction-watch"): which of the two recorded it.
+   */
+  "update-to"?: Array<{
+    DOI?: string;
+    type?: string;
+    label?: string;
+    source?: string;
+    updated?: { "date-time"?: string };
+  }>;
   "is-referenced-by-count"?: number;
   author?: Array<{ given?: string; family?: string; name?: string }>;
   publisher?: string;
   "container-title"?: string[];
   issued?: { "date-parts"?: number[][] };
   published?: { "date-parts"?: number[][] };
+  /** On a full record, "Crossref"; `select` cannot ask for it (#1382). */
   source?: string;
   /** When the record was last deposited; Crossref's `updated` sort and filter use it. */
   deposited?: { "date-time"?: string };
@@ -111,7 +130,7 @@ function updatesOf(w: CrossrefWork): CrossrefUpdate[] {
     type: u.type ?? "update",
     label: u.label ?? null,
     updated: u.updated?.["date-time"] ?? null,
-    source: w.source ?? null,
+    source: u.source ?? w.source ?? null,
   }));
 }
 
@@ -174,6 +193,30 @@ function isTimeout(err: unknown): boolean {
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
+ * What Crossref said when it refused a request, from the body it sent: its
+ * validation failures read `{"status":"failed","message":[{"message":
+ * "..."}]}`, other refusals a plain string. Null when it said nothing.
+ */
+export function crossrefSaid(body: string | null): string | null {
+  if (!body) return null;
+  let said: string;
+  try {
+    const parsed = JSON.parse(body) as { message?: unknown };
+    const m = parsed.message;
+    if (typeof m === "string") said = m;
+    else if (Array.isArray(m)) {
+      said = m
+        .map((x) => (typeof x === "string" ? x : typeof x?.message === "string" ? x.message : JSON.stringify(x)))
+        .join("; ");
+    } else said = body;
+  } catch {
+    said = body;
+  }
+  said = said.replace(/\s+/g, " ").trim();
+  return said === "" ? null : said.slice(0, 500);
+}
+
+/**
  * Read one Crossref JSON path, asking again on a failure that may pass
  * (#1034): a 429, a 5xx or a network error is retried after a short
  * pause, or after the server's Retry-After when that is short. Anything
@@ -202,9 +245,13 @@ async function crossrefJson<T>(path: string): Promise<CrossrefRead<T>> {
         };
       }
       if (!isTransient(err)) {
+        const said = err instanceof HttpStatusError ? crossrefSaid(err.body) : null;
         return {
           ok: false,
-          problem: `Crossref could not be read (${messageOf(err)}); asking again will not change that.`,
+          problem: said
+            ? `Crossref refused the request (HTTP ${(err as HttpStatusError).status}: ${said}); ` +
+              "asking again in the same form will not change that."
+            : `Crossref could not be read (${messageOf(err)}); asking again will not change that.`,
           retryable: false,
           attempts,
         };
@@ -274,7 +321,7 @@ export async function checkDoi(rawDoi: string): Promise<DoiCheck> {
   const [work, notices] = await Promise.all([
     crossrefJson<{ message?: CrossrefWork }>(`/works/${encodeURIComponent(doi)}`),
     crossrefJson<{ message?: { items?: CrossrefWork[] } }>(
-      `/works?filter=updates:${encodeURIComponent(doi)}&rows=10&select=DOI,title,type,update-to,source`
+      `/works?filter=updates:${encodeURIComponent(doi)}&rows=10&select=${NOTICE_SELECT}`
     ),
   ]);
   const failed = !work.ok ? work : !notices.ok ? notices : null;
@@ -335,7 +382,6 @@ function retractionFilter(since: Date, types: RetractionType[] | undefined): str
   return [...ts.map((t) => `update-type:${t}`), `from-update-date:${day}`].join(",");
 }
 
-const NOTICE_SELECT = "DOI,title,type,update-to,source,deposited";
 
 function toNotice(n: CrossrefWork): RetractionNotice {
   const ups = updatesOf(n);
@@ -345,7 +391,7 @@ function toNotice(n: CrossrefWork): RetractionNotice {
     type: ups[0]?.type ?? "retraction",
     title: n.title?.[0] ?? null,
     updated: ups[0]?.updated ?? null,
-    source: n.source ?? null,
+    source: ups[0]?.source ?? null,
   };
 }
 

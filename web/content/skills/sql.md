@@ -164,8 +164,10 @@ unknown.
   standing_reason, accepted_by, acceptance, departure, raised_in_published,
   position
 - `model_relations`: id, model_id, other_model_id, relation (rival,
-  refines, special_case_of, variant_of: model_id refines other_model_id;
-  a rival pair is one row, read from both sides), note, created_at
+  refines, special_case_of, variant_of, builds_on, component_of: model_id
+  refines other_model_id; a rival pair is one row, read from both sides, and
+  so is a model building on another, recorded as builds_on or as its
+  converse component_of from whichever side recorded it), note, created_at
 - `artifact_documents`: a model's description, or the document an artifact of another kind keeps.
   node_id, body (markdown with page embeds and svg figures, written by the
   artifact's Steward), revision, updated_at

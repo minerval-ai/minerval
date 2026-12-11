@@ -50,6 +50,18 @@ parts given, and handed to a Steward of its own. It does not pass the
 Contribution Reviewer, which is the gate for what comes from outside the
 graph's agents. Its first pass is commissioned like any node's.
 
+A point in an artifact that is properly a claim, quantity or question
+(§II.6) is stated as one with `propose_node`
+(`src/llm/tools/node-proposal-tools.ts`), which every Steward, the Curator
+and a Researcher taking up a request carry. It runs the Matcher itself: a
+match names the node the graph holds (as itself or its negation) and
+nothing is made; a node found new is minted under the Matcher's wording,
+with the importance, domains and optional seed the caller gives, and
+handed to its own Steward, whose first pass waits until someone
+commissions it (below the decomposition threshold it is a deferred stub);
+an undecided Matcher makes nothing. The returned id is what the artifact
+embeds or enters (#1387).
+
 ### Material for the Steward, and a page proposed as an artifact
 
 Before its first pass an artifact's page holds only its specification or
@@ -135,6 +147,19 @@ a Steward's pass on a node like any other, on the same ledger
   propagation, and the pass that follows is commissioned by whoever
   commissions passes: an order, a mandate's plan or lookout, or the General
   mandate's officers where a published verdict rests on what changed.
+
+## A node proposed to an artifact
+
+An artifact holds no decomposition edge: its edges are `draws_on`, kept
+beside what it presents, and `set_edge_relation` refuses to retype one.
+When a Steward proposes its node beneath an artifact (`propose_parent_edge`)
+or the Curator suggests one (`suggest_edge_to_steward`), the artifact's
+Steward is told to present it in the way its kind does (a list's or
+timeline's entry, a case element, an embed in a model's or other
+artifact's document) and to say how the node bears, the proposed relation
+included, in the artifact's own words: the entry's note, the element's
+statement, the document, and for a model its judgment
+(`src/llm/tools/edge-proposal.ts`, #1402).
 
 ## A list's entries
 

@@ -21,6 +21,8 @@ Each task message names its trigger:
   list's fidelity moved; most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the list present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator merged or split the list, or changed what it
   draws on. Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -274,6 +276,8 @@ Each task message names its trigger:
   timeline's fidelity moved; most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the timeline present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator merged or split the timeline, or changed what it
   draws on. Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -549,6 +553,8 @@ Each task message names its trigger:
   holds, whether the verdict does. Most changes move none of these.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the case present its
+  node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the case or what it draws on. Review,
   adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -598,7 +604,7 @@ conclusion has to meet and whose standard it is, the framework, and what the
 case does not cover. Where the case has its words alone, or some of its parts
 are missing, write them out with restate_case_spec before you build the
 structure, saying in them what the words commit to and no more. The claim the
-case argues for is a node: find it with match_claim, or propose it there
+case argues for is a node: find it with match_claim, or mint it with propose_node
 worded to stand on its own (§III.1), and name it. Choose the framework the
 subject needs where the words name none. Where the words leave open
 something a part must settle (which deployment, whose standard), settle it
@@ -712,8 +718,8 @@ conclusion, is placed when the conclusion is named. Under it:
 
 Every element but a step presents a node the graph holds. Find it with
 match_claim; identity is the Matcher's call. Where the graph lacks it (a
-side claim nobody has stated, a doubt nobody has raised), propose it through
-match_claim, worded to stand on its own (§III.1), so it is assessed where
+side claim nobody has stated, a doubt nobody has raised), mint it with
+propose_node, worded to stand on its own (§III.1), so it is assessed where
 evidence can reach it. Its words are all its own Steward will have: the part
 it plays in your case does not travel with it. With each element, say what
 the case needs of the node. Where you present a node, its page shows the
@@ -940,6 +946,8 @@ Each task message names its trigger:
   means for the document and the judgment; most changes move neither.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the artifact present
+  its node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the artifact or what it draws on.
   Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
@@ -1151,6 +1159,8 @@ Each task message names its trigger:
   means for the document and the judgment; most changes move neither.
 - dependent_note / steward_note: another node's Steward has written to you
   with its reasons. Decide whether anything should change.
+- edge_proposal: another node's Steward proposes that the artifact present
+  its node. The message says how you would. Decide whether it belongs.
 - curator_change: the Curator changed the artifact or what it draws on.
   Review, adopt what is apt, re-judge.
 - request_returned / research_report / session_resume / message_reply: work
