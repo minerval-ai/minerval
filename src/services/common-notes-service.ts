@@ -334,7 +334,13 @@ export function findPassage(text: string, passage: string): string | null {
 
 export type ProposeResult =
   | { ok: true; id: string; status: "held"; note: string }
-  | { ok: false; code: string; problem: string };
+  | {
+      ok: false;
+      code: string;
+      problem: string;
+      /** On a passage Common Notes' copy does not hold: that copy, so the proposer can see what readers see. */
+      common_notes_text?: string;
+    };
 
 /**
  * Propose a note on a passage the graph recorded. Checked against Common
@@ -415,8 +421,11 @@ export async function proposeCommonNote(input: {
       ok: false,
       code: "PASSAGE",
       problem:
-        "The passage is not in Common Notes' copy of the post, which is what readers see beside the note. " +
-        "Copy a passage from the post's text as Common Notes holds it (read_page on the post may show more than it does).",
+        "The passage is not in Common Notes' copy of the post, which is what readers see beside the note; that copy " +
+        "is common_notes_text. It can differ from the page the graph read, for one an earlier version saved before " +
+        "the author edited the post. Copy a passage from it. Where what the note answers is not in it, readers of " +
+        "Common Notes never see it, and there is nothing there for the note to sit beside.",
+      ...(postText ? { common_notes_text: postText } : {}),
     };
   }
   passage = exact;
@@ -523,6 +532,8 @@ export async function getCommonNote(id: string): Promise<CommonNoteRow | null> {
 
 export async function listCommonNotes(opts: {
   correspondentId?: string;
+  /** The mandate whose correspondents proposed them. */
+  grantId?: string;
   status?: string;
   limit?: number;
   offset?: number;
@@ -530,12 +541,14 @@ export async function listCommonNotes(opts: {
   return rawQuery<CommonNoteRow>(
     `SELECT ${NOTE_COLUMNS} FROM common_notes
       WHERE ($1::uuid IS NULL OR correspondent_id = $1) AND ($2::text IS NULL OR status = $2)
+        AND ($5::uuid IS NULL OR grant_id = $5)
       ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
     [
       opts.correspondentId ?? null,
       opts.status ?? null,
       Math.min(Math.max(opts.limit ?? 50, 1), 200),
       Math.max(opts.offset ?? 0, 0),
+      opts.grantId ?? null,
     ]
   );
 }

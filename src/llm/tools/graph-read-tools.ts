@@ -39,6 +39,8 @@ import { describeIdShape, isMalformedIdError } from "../seen-ids.js";
 import { repairRead, type IdTarget } from "./id-repair.js";
 import { overlaid } from "../../services/overlay-service.js";
 import { annotateOpenActions } from "../../services/open-actions-service.js";
+import { listCommonNotes, staleness } from "../../services/common-notes-service.js";
+import { noteOut } from "./common-notes-tools.js";
 
 export const GRAPH_READ_TOOL_NAMES = [
   "search_claims",
@@ -193,7 +195,57 @@ export function getGraphReadToolDefinitions(): Tool[] {
     description: d.name === "search_claims" ? d.description : d.description + ID_REPAIR_NOTE,
     input_schema: d.input_schema,
   }));
-  return [search!, getClaimToolDefinition(), decomposition!, dependents!, getArgumentToolDefinition()];
+  return [search!, getClaimToolDefinition(), decomposition!, dependents!, getArgumentToolDefinition(), listCommonNotesToolDefinition()];
+}
+
+/**
+ * The notes Correspondents proposed for Common Notes, as the public API lists
+ * them: what each said beside which passage, what became of it, and the
+ * manager's reason where one was held back. A Grantmaker reads back its
+ * mandate's here; any agent may read them.
+ */
+export function listCommonNotesToolDefinition(): Tool {
+  return {
+    name: "list_common_notes",
+    description:
+      "Notes Correspondents proposed for Common Notes, newest first: the post, the passage, the node the note " +
+      "cites with the graph's judgment when it was proposed, the note's text, and its status: held for the " +
+      "mandate's manager, posted (with readers' votes), not_posted (Common Notes refused it; `outcome` says why) " +
+      "or declined (`decision_note` is the manager's reason). A note whose node the graph now judges differently " +
+      "is marked stale. Narrow with `mandate_id`, `correspondent_id` or `status`.",
+    input_schema: {
+      type: "object",
+      properties: {
+        mandate_id: { type: "string" },
+        correspondent_id: { type: "string" },
+        status: { type: "string", enum: ["held", "posted", "not_posted", "declined"] },
+        limit: { type: "number", description: "Default 20, at most 100." },
+        offset: { type: "number" },
+      },
+    },
+  };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function listCommonNotesRead(input: Record<string, unknown>): Promise<string> {
+  const id = (v: unknown, field: string): string | undefined | { error: string } => {
+    if (v === undefined || v === null || v === "") return undefined;
+    return typeof v === "string" && UUID_RE.test(v) ? v : { error: `${field} is not an id: ${String(v)}` };
+  };
+  const grantId = id(input.mandate_id, "mandate_id");
+  const correspondentId = id(input.correspondent_id, "correspondent_id");
+  for (const v of [grantId, correspondentId]) if (typeof v === "object") return JSON.stringify(v);
+  const status = typeof input.status === "string" && input.status ? input.status : undefined;
+  const notes = await listCommonNotes({
+    grantId: grantId as string | undefined,
+    correspondentId: correspondentId as string | undefined,
+    status,
+    limit: Math.min(100, Math.max(1, Number(input.limit ?? 20) || 20)),
+    offset: Math.max(0, Number(input.offset ?? 0) || 0),
+  });
+  const stale = await staleness(notes);
+  return JSON.stringify({ notes: notes.map((n) => noteOut(n, stale.get(n.id))) });
 }
 
 /** The id each read takes, and what it names. */
@@ -290,6 +342,7 @@ async function executeGraphReadToolUnchecked(
   name: string,
   input: Record<string, unknown>
 ): Promise<string | null> {
+  if (name === "list_common_notes") return listCommonNotesRead(input);
   if (name === "get_claim") {
     const view = await getClaimView(String(input.claim_id ?? ""), {
       include: Array.isArray(input.include) ? input.include.map(String) : [],

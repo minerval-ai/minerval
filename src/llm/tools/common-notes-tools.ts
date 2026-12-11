@@ -33,16 +33,20 @@ function judgmentLine(j: NoteJudgment | null): string {
   return `${j.status ?? "not assessed"}${j.credence !== null ? ` (credence ${j.credence})` : ""}`;
 }
 
-function noteOut(n: CommonNoteRow, now: NoteJudgment | null | undefined) {
+export function noteOut(n: CommonNoteRow, now: NoteJudgment | null | undefined) {
   return {
     id: n.id,
+    correspondent_id: n.correspondent_id,
+    mandate_id: n.grant_id,
     status: n.status,
     post_url: n.post_url,
+    post_title: n.post_title,
     passage: n.passage,
     claim_id: n.claim_id,
     judgment_when_proposed: n.judgment,
     ...(now !== undefined && now !== null ? { judgment_now: now, stale: true } : {}),
     note: n.note,
+    decided_at: n.decided_at,
     decision_note: n.decision_note,
     outcome: n.outcome,
     posted_at: n.posted_at,
@@ -106,7 +110,7 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
         "`claim_id` of the node the note cites, which may be one the passage implies or bears on. With an " +
         "`instance_id`, `claim_id` may name a different node. " +
         `\`passage\` is the exact text of the post the note sits beside, at least ${COMMON_NOTES_LIMITS.passageMinChars} ` +
-        "characters. `note` is what readers see (40 to " +
+        "characters. `note` is what readers see (at most " +
         `${COMMON_NOTES_LIMITS.noteMaxChars} characters). The node's page is added as the first source; \`sources\` adds up to ` +
         `${COMMON_NOTES_LIMITS.sourcesMax - 1} more, each {url, quote, explanation}. ` +
         "Refused where a note is already held or posted on the passage.",

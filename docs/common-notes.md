@@ -90,6 +90,13 @@ run:
 
 Its feed updates, plan and workspace work as for any correspondent.
 
+Every agent that carries the graph reads (`src/llm/tools/graph-read-tools.ts`),
+the Grantmaker among them, also has `list_common_notes`: the notes of any
+mandate or correspondent, with each one's status, the manager's reason for a
+note held back, Common Notes' answer for one it refused, readers' votes, and
+whether the graph's judgment has moved since. A Grantmaker reads back its
+mandate's notes and the manager's decisions there.
+
 ### What a note may be
 
 A note goes where a typical reader of the piece is likely to be misled by
@@ -113,7 +120,9 @@ where:
 - the passage is at least 20 characters and is in Common Notes' copy of
   the post, read from its API when the note is proposed (compared with
   case, runs of space, curly quotes and dashes folded); the passage is
-  stored as that copy has it (`findPassage`);
+  stored as that copy has it (`findPassage`). A passage not in it is
+  refused with the copy itself (`common_notes_text`), which can be an
+  earlier version of the post than the page the graph read;
 - the note is at most 1,000 characters, with at most eight sources;
 - no note on the same passage of the post is already held or posted.
 

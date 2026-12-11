@@ -254,6 +254,7 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   lift_suspension: { reads: "public", why: "confirms the run's own decision, with public reputation figures" },
   link_claims: { reads: "public", why: "confirms the run's own write to public graph records" },
   list_my_common_notes: { reads: "public", why: "a Correspondent's notes for Common Notes, public on GET /common-notes" },
+  list_common_notes: { reads: "public", why: "the notes Correspondents proposed for Common Notes, public on GET /common-notes" },
   list_correspondents: { reads: "public", why: "correspondent updates and plans, public on GET /correspondents/:id" },
   list_documents_for_review: { reads: "public", why: "figures about sources, public on GET /sources/:id/context and the claim routes" },
   list_figure_and_answer_checks: { reads: "public", why: "claims and assessments, public on the claim routes" },

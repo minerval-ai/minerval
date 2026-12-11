@@ -91,6 +91,7 @@ import {
   staleness,
 } from "../../src/services/common-notes-service.js";
 import { createCorrespondent } from "../../src/services/correspondent-service.js";
+import { executeGraphReadTool } from "../../src/llm/tools/graph-read-tools.js";
 import { getOrCreateSource, pageHashOf } from "../../src/services/source-service.js";
 import { getRecordedPage, resetRecordedPages } from "../../src/services/recorded-page-service.js";
 
@@ -237,7 +238,27 @@ describe("proposing and deciding a note", () => {
     // Common Notes' copy of the post no longer carries the passage.
     cn.posts[0]!.text = "A shorter copy of the post, without the sentence about coffee.";
     const res = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
-    expect(res).toMatchObject({ ok: false, code: "PASSAGE" });
+    // The refusal carries the copy readers see, so the proposer can tell an
+    // earlier version from a misquote.
+    expect(res).toMatchObject({
+      ok: false,
+      code: "PASSAGE",
+      common_notes_text: "A shorter copy of the post, without the sentence about coffee.",
+    });
+  });
+
+  it("lets any agent read a mandate's notes, with the manager's reason for one held back", async () => {
+    const t = await withPost("contradicted");
+    const res = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
+    const id = (res as { id: string }).id;
+    await decideCommonNote({ id, accountId: t.funder, decision: "decline", reason: "The post already corrects this." });
+    const c = { grant_id: t.grantId };
+    const out = JSON.parse(
+      (await executeGraphReadTool("list_common_notes", { mandate_id: c!.grant_id }))!
+    ) as { notes: { id: string; status: string; decision_note: string | null }[] };
+    expect(out.notes).toEqual([expect.objectContaining({ id, status: "declined", decision_note: "The post already corrects this." })]);
+    const other = JSON.parse((await executeGraphReadTool("list_common_notes", { mandate_id: randomUUID() }))!) as { notes: unknown[] };
+    expect(other.notes).toEqual([]);
   });
 
   it("refuses a passage that is not the post's own text", async () => {
