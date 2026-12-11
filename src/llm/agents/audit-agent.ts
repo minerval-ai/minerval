@@ -36,6 +36,8 @@ import { createWebTools } from "../tools/web-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
@@ -91,11 +93,8 @@ async function runAuditImpl(input: {
   const reportTools = createReportTools({ model });
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model });
-  // The researcher, for checking what a decision rests on further than a
-  // run should read inline (Part VII, Instruments), paid from this run's
-  // budget; it reads and reports and writes nothing to the graph. Offered
-  // only when the run has a budget and the researcher is enabled.
-  const researchTools = createResearchTools({ requestedBy: "audit" });
+  // get_research_run: any research run this label reads (research-tools.ts).
+  const researchTools = createResearchTools();
 
   // The systems this deployment is connected to, where an administrator
   // offered them to this role. Audit may check the record against what a system holds now, where an administrator offered it.
@@ -119,6 +118,8 @@ async function runAuditImpl(input: {
     ...getSpendToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
+    getNodeProposalToolDefinition(),
     ...skillLoader.definitions,
     ...skillTools,
     ...reportTools.definitions, ...findingTools.definitions,
@@ -173,6 +174,10 @@ ${turnBudgetLine(AUDIT_MAX_TURNS, { canSpend: true })}`;
       if (spend !== null) return spend;
       const sql = await executeSqlTool(name, toolInput);
       if (sql !== null) return sql;
+      const feedItems = await executeFeedItemsTool(name, toolInput);
+      if (feedItems !== null) return feedItems;
+      const node = await executeNodeProposalTool(name, toolInput, { role: "audit" });
+      if (node !== null) return node;
       const governanceTools = getGovernanceToolDefinitions().map((t) => t.name);
       if (governanceTools.includes(name)) {
         return executeGovernanceTool(name, toolInput);

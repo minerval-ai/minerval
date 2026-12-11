@@ -244,9 +244,12 @@ cap_text_analysis_owls = 0.1
 # list holds where the deployment holds material at a label other than
 # public), "on" or "off". allowed_hosts names each host with every host under
 # it; left out, the starter list (src/egress-lists.ts), an empty list, none.
+# web_tools_off_for names agent roles (redactor, steward, audit, ...) whose
+# runs are offered no web search and no tool that reads the open web.
 # [fetches]
 # allowlist = "auto"
 # allowed_hosts = ["doi.org", "arxiv.org", "ncbi.nlm.nih.gov", "wikipedia.org"]
+# web_tools_off_for = []
 
 # Releasing pages outside. hosting says where this deployment runs
 # (own_machines, minerval or third_party) and is stated in every package.

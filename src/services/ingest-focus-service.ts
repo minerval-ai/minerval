@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { rawQuery } from "../db/client.js";
 import { baseLabel } from "../labels.js";
 import { currentLabel } from "../llm/usage-context.js";
+import { arxivAbstractKey, arxivFullTextAddresses, arxivPaperAddress, arxivPaperAddresses } from "./paper-files.js";
 
 export const FOCUS_MAX_CHARS = 1_000;
 
@@ -65,6 +66,21 @@ export function urlOfIngestGroup(group: string): string {
   const focus = bare.indexOf("#focus:");
   return (focus === -1 ? bare : bare.slice(0, focus)).replace(/^ingest:/, "");
 }
+
+/**
+ * The conflict clause of an ingest row's upsert (SQL). The upsert's $6 says
+ * whether to read the document again. A finished ingest stays finished,
+ * except that a done one reopens when asked to read again
+ * (ingestReadsAgain in action-service.ts): its reading is on record but does not cover the
+ * document.
+ */
+export const INGEST_ON_CONFLICT_SQL = `ON CONFLICT (exclusion_group, variant) DO UPDATE
+       SET status = 'open',
+           cost_est_micro_usd = EXCLUDED.cost_est_micro_usd,
+           label = EXCLUDED.label,
+           target_ref = EXCLUDED.target_ref,
+           updated_at = now()
+     WHERE $6::boolean AND actions.status = 'done'`;
 
 /** Record the focus behind a scoped ingest group, for the executor to read. */
 export async function recordIngestFocus(group: string, url: string, focus: string): Promise<void> {
@@ -119,13 +135,16 @@ export async function recordExtraction(input: {
   claimsMatched: number;
   undecided?: UndecidedProposal[];
   documentProblem?: { kind: string; note: string } | null;
+  /** The address the reading fetched its text from, when it fetched it. */
+  fetchedFrom?: string | null;
 }): Promise<void> {
   const undecided = input.undecided ?? [];
   await rawQuery(
     `INSERT INTO source_extractions
        (source_id, focus, grant_id, job_id, claims_extracted, claims_created, claims_matched,
-        claims_undecided, undecided, document_problem, document_problem_note, sensitivity_label)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        claims_undecided, undecided, document_problem, document_problem_note, sensitivity_label,
+        fetched_from)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [
       input.sourceId,
       normalizeFocus(input.focus),
@@ -141,6 +160,7 @@ export async function recordExtraction(input: {
       // The extraction runs at its job's label, and this is its record: it
       // carries that label, whatever the document's (src/labels.ts).
       currentLabel(),
+      input.fetchedFrom ?? null,
     ]
   );
 }
@@ -179,7 +199,8 @@ export async function sourceExtractions(sourceId: string): Promise<ExtractionRec
 }
 
 export type IngestCoverage =
-  | { covered: false }
+  /** sourceId: the graph holds the source, but no reading of it on record covers it. */
+  | { covered: false; sourceId?: string }
   | { covered: true; sourceId: string; title: string; by: "whole" | "same_focus" | "legacy" };
 
 /**
@@ -190,7 +211,14 @@ export type IngestCoverage =
  * scoped ingest: a source in the graph was not ingested twice). A scoped
  * ingest of a source with no records is not covered when nothing was ever
  * extracted from it. Only a complete reading covers: one that left no
- * proposal undecided and reported no problem with the document.
+ * proposal undecided and reported no problem with the document. At an
+ * arXiv abstract address (abs, or the paper's arXiv DOI), only a reading of the paper's full text covers
+ * it: one of the source at the address, recorded as fetched from the
+ * paper's pdf or html address, or one of the source at such an address
+ * (the worker reads the paper there when the abs source holds the abstract
+ * page, url-extraction.ts). Until #1394 an ingest there read the abstract
+ * page, and nothing but where its text was fetched from tells such a
+ * reading apart.
  */
 export async function ingestCoverage(url: string, focus: string | null): Promise<IngestCoverage> {
   const [source] = await rawQuery<{ id: string; title: string }>(
@@ -201,10 +229,16 @@ export async function ingestCoverage(url: string, focus: string | null): Promise
   // A reading that left proposals undecided or could not read the document
   // is on record but does not cover it (#738, #740): the next ingest reads
   // it again, and the Matcher links what is already there.
+  const fullText = arxivFullTextAddresses(url);
   const records = await rawQuery<{ focus: string | null; complete: boolean }>(
-    `SELECT focus, (claims_undecided = 0 AND document_problem IS NULL) AS complete
-       FROM source_extractions WHERE source_id = $1`,
-    [source.id]
+    `SELECT focus, (claims_undecided = 0 AND document_problem IS NULL
+                    AND ($2::text[] IS NULL OR fetched_from = ANY($2::text[]))) AS complete
+       FROM source_extractions WHERE source_id = $1
+     UNION ALL
+     SELECT e.focus, (e.claims_undecided = 0 AND e.document_problem IS NULL) AS complete
+       FROM source_extractions e JOIN sources s ON s.id = e.source_id
+      WHERE s.url = ANY($3::text[]) AND s.id <> $1`,
+    [source.id, fullText, fullText ? paperSpellings(url) : []]
   );
   const complete = records.filter((r) => r.complete);
   const f = normalizeFocus(focus);
@@ -212,7 +246,7 @@ export async function ingestCoverage(url: string, focus: string | null): Promise
   if (f && complete.some((r) => r.focus === f)) {
     return { covered: true, sourceId: source.id, title: source.title, by: "same_focus" };
   }
-  if (records.length > 0) return { covered: false };
+  if (records.length > 0 || fullText) return { covered: false, sourceId: source.id };
   if (f) {
     // No records: covered only when something was extracted from it before.
     const [extracted] = await rawQuery<{ n: number }>(
@@ -225,4 +259,10 @@ export async function ingestCoverage(url: string, focus: string | null): Promise
       : { covered: false };
   }
   return { covered: true, sourceId: source.id, title: source.title, by: "legacy" };
+}
+
+/** Every spelling of the pdf and html addresses of the paper an arXiv abs address or DOI names. */
+function paperSpellings(url: string): string[] {
+  const key = arxivAbstractKey(url);
+  return key ? arxivPaperAddresses(key).filter((a) => arxivPaperAddress(a)?.rendering !== "abs") : [];
 }

@@ -68,8 +68,12 @@ Two kinds of actor have them, and each has all of them:
 - **The Redactor**, a run at the item's label working under the boundary's
   policy (`src/llm/prompts/redactor.ts`). Its tools are `redact`,
   `restore`, `hold_part`, `delay_part`, `lift_hold`, `refer_to_person` and
-  `finish_redaction`. What it does not hold, delay or refer it lets
-  through.
+  `finish_redaction`, beside the tools every agent has (the open web, the
+  graph's reads and SQL, skills, research runs, feed items, `propose_node`,
+  the issue and finding channels; `src/llm/agents/redactor.ts`). An
+  administrator keeps its runs off the open web by naming `redactor` in
+  `fetches.web_tools_off_for` ([egress.md](egress.md)). What it does not
+  hold, delay or refer it lets through.
 - **A person** the gate's authorities put there: someone who holds
   `consent` for a party the item rests on. They act through
   `decide_at_gate` (`POST /gate/decisions`), with `consent`,
@@ -291,8 +295,9 @@ released, each removal with its category and note, each hold, delay and
 referral with what the Redactor would do, and what it was least sure of.
 The run is the Redactor's own prompt and tools, at the label the
 boundary's pages are written at, so it reads that label's policy and
-destination as a real run does; its tools act on a page held in memory
-(`src/services/redactor-trial-service.ts`). Nothing is released, recorded
+destination as a real run does; its tools at the gate act on a page held
+in memory, and of the tools every agent has it is offered those that write
+nothing (`src/services/redactor-trial-service.ts`). Nothing is released, recorded
 at the gate or saved as a policy, and a draft is checked as a save would
 check it. It is open to an administrator or a holder of `consent` who
 reads the label the pages are written at, on the run log at that label,

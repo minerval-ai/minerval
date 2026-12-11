@@ -709,7 +709,7 @@ describe("what a reader is shown", () => {
       ["get_issue", () => reports.execute("get_issue", { report_id: ids.reportId }), ids.tag],
       ["search_issues", () => reports.execute("search_issues", { query: ids.title }), ids.reportId],
       ["search_findings", () => findings.execute("search_findings", { query: ids.tag, claim_id: ids.claim }), "findings"],
-      ["get_research_run", () => readResearchRun({ research_run_id: ids.researchRunId }, { claimId: ids.claim, role: "claim_steward" } as never), ids.tag],
+      ["get_research_run", () => readResearchRun({ research_run_id: ids.researchRunId }), ids.tag],
       ["the claim page's research runs", async () => JSON.stringify(await listResearchRunsForClaim(ids.claim)), ids.researchRunId],
     ];
     for (const [tool, read, shows] of reads) {

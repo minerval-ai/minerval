@@ -166,7 +166,10 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
         "min_wake_hours spaces wakes out; poll_hours is how often it is " +
         "checked; retain_days is how long an untriaged item waits before it " +
         "expires. A feed your Grantmaker set to auto_ingest is theirs to " +
-        "change. Say why in note: it reaches your Grantmaker with the change.",
+        "change. queue_seen puts the items recorded as seen when the feed was " +
+        "first followed in your inbox as new, worked under the feed's rule as " +
+        "it stands after this change; the result says how many were queued. " +
+        "A note of 10 characters or more reaches your Grantmaker with the change.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -177,6 +180,7 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
           min_wake_hours: { type: "number" },
           poll_hours: { type: "number" },
           retain_days: { type: "number" },
+          queue_seen: { type: "boolean" },
           note: { type: "string" },
         },
         required: ["feed_id"],
@@ -270,6 +274,7 @@ export function createLookoutFeedTools(ctx: {
             pollHours: input.poll_hours,
             retainDays: input.retain_days,
           },
+          ...(input.queue_seen === true ? { queueSeen: true } : {}),
         });
         // The why reaches the Grantmaker with the change.
         const note = typeof input.note === "string" ? input.note.trim() : "";

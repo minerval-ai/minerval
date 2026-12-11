@@ -111,14 +111,15 @@ export function getFindingToolDefinitions(options: { mandate?: boolean } = {}): 
           refs: {
             type: "array",
             description:
-              "The records the finding rests on, by id; at least one. Cite " +
-              "the assessment itself (its id is `assessment.id` in " +
-              "get_claim; on a question, a question_assessment, " +
-              "`question.assessment.id`; on a quantity, a quantity_estimate, " +
-              "`quantity.assessed.id`; on a list, safety case, model or other " +
-              "artifact, an artifact_assessment, `<kind>.assessment.id`), not only its node, so the finding " +
-              "still points at what it rested on after a reassessment. An id " +
-              "that does not resolve is dropped and named in the reply.",
+              "The records the finding rests on, by id; at least one. An " +
+              "assessment is cited by its own id: `assessment.id` in get_claim; " +
+              "on a question, a question_assessment, `question.assessment.id`; " +
+              "on a quantity, a quantity_estimate, `quantity.assessed.id`; on a " +
+              "list, safety case, model or other artifact, an " +
+              "artifact_assessment, `<kind>.assessment.id`. Such a ref keeps " +
+              "pointing at that judgment after a reassessment, which a ref to " +
+              "the node does not. An id that does not resolve is dropped and " +
+              "named in the reply.",
             items: {
               type: "object",
               properties: {

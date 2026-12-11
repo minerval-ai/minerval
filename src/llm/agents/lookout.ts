@@ -53,6 +53,7 @@ type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
 import { GRAPH_CHANGE_KINDS, listGraphChanges, messageStandings } from "../../services/graph-change-service.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 
 /** How many change-stream entries one run reads; the rest wait for the next. */
 const GRAPH_FEED_PER_RUN = 60;
@@ -326,6 +327,7 @@ async function runLookoutImpl(input: {
     ...reportTools.definitions,
     ...getGraphReadToolDefinitions(),
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
     ...contributionTools.definitions,
     ...mandateTools.definitions,
     ...connectionTools.definitions,
@@ -456,7 +458,10 @@ async function runLookoutImpl(input: {
           : "it is commissioned at once, and otherwise it is raised to the " +
             "mandate's program officers. Refused for a URL already in the graph, already on " +
             "the plan, or already ingested; one you raised that still waits is ") +
-        "a repeat. A focus scopes the ingest: the " +
+        "a repeat. A source the graph holds whose readings on record do not cover it (one " +
+        "left proposals undecided, the Extractor reported a problem with the document, or, " +
+        "at an arXiv abs address, the abstract page was read rather than the paper) is not " +
+        "refused: it is read again. A focus scopes the ingest: the " +
         "extractor reads the whole document but proposes only the claims " +
         "bearing on that subject. Use one when your brief wants one subject " +
         "from a document that ranges wider. " +
@@ -690,6 +695,8 @@ async function runLookoutImpl(input: {
           if (graphRead !== null) return graphRead;
           const sqlOut = await executeSqlTool(name, toolInput);
           if (sqlOut !== null) return sqlOut;
+          const feedItems = await executeFeedItemsTool(name, toolInput);
+          if (feedItems !== null) return feedItems;
 
           const mandateTool = await mandateTools.execute(name, toolInput);
           if (mandateTool !== null) return mandateTool;

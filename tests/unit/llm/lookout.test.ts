@@ -137,6 +137,7 @@ vi.mock("../../../src/services/lookout-service.js", () => ({
   lookoutFeedSummaries: vi.fn(async () => state.feeds),
 }));
 vi.mock("../../../src/services/feed-service.js", () => ({
+  FEED_ITEM_STATUSES: ["new", "deferred", "seen", "ingested", "skipped", "expired"],
   LOOKOUT_SETTABLE_WAKE_RULES: ["batch", "each", "heartbeat", "paused"],
   READ_VIEWS: ["lead", "outline", "section", "full"],
   TRIAGE_DECISIONS: ["ingest", "skip", "defer"],
@@ -298,6 +299,7 @@ describe("runLookout", () => {
       "raise_issue",
       "search_claims", "get_claim", "get_decomposition", "get_dependents",
       "query_sql",
+      "feed_items",
       "submit_contribution",
       "read_page", "scope_sources", "check_doi", "recent_retractions",
       "read_listing",

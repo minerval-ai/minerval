@@ -37,6 +37,7 @@ import {
   fetchViewable,
   imageProblem,
   imageTokenEstimate,
+  arxivAbstractKey,
   arxivFullTextAddresses,
   arxivPaperAddress,
   arxivPaperAddresses,
@@ -139,6 +140,38 @@ describe("arxivFullTextAddresses", () => {
     expect(arxivFullTextAddresses("https://arxiv.org/pdf/2401.01234")).toBeNull();
     expect(arxivFullTextAddresses("https://arxiv.org/html/2401.01234")).toBeNull();
     expect(arxivFullTextAddresses("https://example.org/abs/2401.01234")).toBeNull();
+  });
+
+  it("gives the same for the paper's arXiv DOI, which resolves to its abs page", () => {
+    const paper = ["https://arxiv.org/pdf/2401.01234", "https://arxiv.org/html/2401.01234"];
+    expect(arxivFullTextAddresses("https://doi.org/10.48550/arXiv.2401.01234")).toEqual(paper);
+    expect(arxivFullTextAddresses("http://dx.doi.org/10.48550/ARXIV.2401.01234")).toEqual(paper);
+    expect(arxivFullTextAddresses("https://doi.org/10.48550/arxiv.2401.01234/")).toEqual(paper);
+    expect(arxivFullTextAddresses("https://doi.org/10.48550/arXiv.2401.01234v3")).toEqual([
+      "https://arxiv.org/pdf/2401.01234v3",
+      "https://arxiv.org/html/2401.01234v3",
+    ]);
+    expect(arxivFullTextAddresses("https://doi.org/10.48550/arXiv.hep-th%2F9901001")).toEqual([
+      "https://arxiv.org/pdf/hep-th/9901001",
+      "https://arxiv.org/html/hep-th/9901001",
+    ]);
+    expect(arxivFullTextAddresses("https://doi.org/10.48550/arXiv.hep-th/9901001")).toEqual([
+      "https://arxiv.org/pdf/hep-th/9901001",
+      "https://arxiv.org/html/hep-th/9901001",
+    ]);
+    // Another registrant's DOI, or one whose suffix is no arXiv id, is not the paper's.
+    expect(arxivFullTextAddresses("https://doi.org/10.1103/PhysRevD.1.1")).toBeNull();
+    expect(arxivFullTextAddresses("https://doi.org/10.48550/arXiv.notanid")).toBeNull();
+    expect(arxivFullTextAddresses("https://example.org/10.48550/arXiv.2401.01234")).toBeNull();
+  });
+});
+
+describe("arxivAbstractKey", () => {
+  it("keys an abs address and an arXiv DOI alike, and no full-text address", () => {
+    expect(arxivAbstractKey("https://arxiv.org/abs/2401.01234v2")).toBe("2401.01234v2");
+    expect(arxivAbstractKey("https://doi.org/10.48550/arXiv.2401.01234v2")).toBe("2401.01234v2");
+    expect(arxivAbstractKey("https://arxiv.org/pdf/2401.01234v2")).toBeNull();
+    expect(arxivAbstractKey("https://doi.org/10.48550/arXiv.%E0%A4%A")).toBeNull();
   });
 });
 

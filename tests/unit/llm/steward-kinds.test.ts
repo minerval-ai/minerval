@@ -187,6 +187,28 @@ describe("an artifact's Steward keeps its sources (§II.6, §II.7)", () => {
     expect(opts.system[0]).toContain("## Sources");
     expect(opts.system[0]).toContain("[[source:<uuid>|");
   });
+
+  it("has the tools that act beyond its own node, and every agent's, as the other Stewards do", async () => {
+    const opts = await run("artifact");
+    const names = opts.tools.map((t) => t.name);
+    for (const t of [
+      "propose_parent_edge", "add_related_claim", "set_related_link", "record_estimate", "record_quantity_reading",
+      "propose_node", "feed_items", "get_research_run", "query_sql", "web_search", "read_page",
+    ]) {
+      expect(names, t).toContain(t);
+    }
+    // Tools that write only to the Steward's own node, of a shape an artifact does not hold.
+    for (const t of ["add_relationship_edge", "add_parent_claim", "set_quantity_definition", "update_quantity_estimate", "record_cut"]) {
+      expect(names, t).not.toContain(t);
+    }
+  });
+
+  it("gives a question's Steward the quantity tools that act on any quantity", async () => {
+    const names = (await run("question")).tools.map((t) => t.name);
+    expect(names).toContain("record_estimate");
+    expect(names).toContain("record_quantity_reading");
+    expect(names).not.toContain("update_quantity_estimate");
+  });
 });
 
 describe("the pass note says what the node has (#883)", () => {

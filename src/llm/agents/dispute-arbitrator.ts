@@ -22,6 +22,9 @@ import { createReportTools } from "../tools/report-tools.js";
 import { executeSqlTool, getSqlToolDefinition } from "../tools/sql-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
+import { createResearchTools } from "../tools/research-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { listSkills } from "../prompts/skills.js";
 import {
@@ -87,6 +90,7 @@ async function runArbitrationImpl(input: {
   // Read, never kept: a judgment that should rest on a reading is recorded
   // by an agent that keeps it (tools/connection-tools.ts).
   const connectionTools = await createConnectionTools({ config, role: "dispute_arbitrator", keeps: false });
+  const researchTools = createResearchTools();
   const tools = [
     ...connectionTools.definitions,
     ...getGovernanceToolDefinitions(),
@@ -95,6 +99,9 @@ async function runArbitrationImpl(input: {
     // The graph's views, as every agent reads them (skills/sql): a
     // contributor's record, or how a claim's history ran, is a query.
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
+    getNodeProposalToolDefinition(),
+    ...researchTools.definitions,
     webSearch.tool,
     ...skillLoader.definitions,
     ...getActiveSkillToolDefinitions(listSkills(), "dispute-arbitrator"),
@@ -157,6 +164,12 @@ ${turnBudgetLine(ARBITRATION_MAX_TURNS)}${skillLoader.pointerNote}`;
       if (report !== null) return report;
       const sql = await executeSqlTool(name, toolInput);
       if (sql !== null) return sql;
+      const feedItems = await executeFeedItemsTool(name, toolInput);
+      if (feedItems !== null) return feedItems;
+      const research = await researchTools.execute(name, toolInput);
+      if (research !== null) return research;
+      const node = await executeNodeProposalTool(name, toolInput, { role: "dispute_arbitrator" });
+      if (node !== null) return node;
       const connection = await connectionTools.execute(name, toolInput);
       if (connection !== null) return connection;
       const finding = await findingTools.execute(name, toolInput);

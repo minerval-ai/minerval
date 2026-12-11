@@ -301,17 +301,11 @@ export function getResearcherInstanceToolDefinition(): Tool {
   return {
     name: tool.name,
     description:
-      "Record a source for the claim this investigation serves: one you read " +
-      "that asserts the claim, denies it, poses it as an open question, or " +
-      "mentions it without taking a side, with the passage as it states it. " +
-      "Record a mention when a reader should see it: prominent, an origin, or " +
-      "telling about how the claim is used, not every passing occurrence; a " +
-      "mention is never counted as affirming or denying. A source quoting " +
-      "someone is an instance whose speaker is the person quoted. One instance " +
-      "per (claim, source, speaker): re-recording is deduplicated. Set speaker " +
-      "on each. The instance is recorded as yours, and the Steward owns the " +
-      "claim's instance set: it may correct or detach " +
-      "what you record. List what you recorded in your report.",
+      "Record a source for the claim this run serves: a source that asserts the claim, denies it, poses it as an " +
+      "open question, or mentions it without taking a side, with the passage as it states it. A mention is never " +
+      "counted as affirming or denying. A source quoting someone is an instance whose speaker is the person quoted. " +
+      "One instance per (claim, source, speaker): re-recording is deduplicated. The instance is recorded as yours; " +
+      "the claim's Steward owns its instance set and may correct or detach it.",
     input_schema: {
       type: "object" as const,
       properties,
@@ -331,14 +325,12 @@ export function getResearcherRequestInstanceToolDefinition(): Tool {
   return {
     name: tool.name,
     description:
-      "Record a source for a claim: one you read that asserts the claim, denies it, poses it as an open question, or " +
-      "mentions it without taking a side, with the passage as it states it. The claim is one this request bears on, or " +
-      "one you got with propose_node in this run because the source states something the graph did not hold. Record a " +
-      "mention when a reader should see it: prominent, an origin, or telling about how the claim is used, not every " +
-      "passing occurrence; a mention is never counted as affirming or denying. A source quoting someone is an instance " +
-      "whose speaker is the person quoted. One instance per (claim, source, speaker): re-recording is deduplicated. Set " +
-      "speaker on each. The instance is recorded as yours, and each claim's Steward owns its instance set: it may " +
-      "correct or detach what you record. List what you recorded in your report.",
+      "Record a source for a claim: a source that asserts the claim, denies it, poses it as an open question, or " +
+      "mentions it without taking a side, with the passage as it states it. The claim is one this request bears on " +
+      "or one you got with propose_node in this run. A mention is never counted as affirming or denying. A source " +
+      "quoting someone is an instance whose speaker is the person quoted. One instance per (claim, source, speaker): " +
+      "re-recording is deduplicated. The instance is recorded as yours; each claim's Steward owns its instance set " +
+      "and may correct or detach it.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -1264,13 +1256,13 @@ export function getStewardToolDefinitions(): Tool[] {
     {
       name: "propose_parent_edge",
       description:
-        "Propose that an EXISTING node of any kind adopt yours beneath it: " +
-        "the claim your node is an argument for, about, or a special case " +
-        "of, the quantity it bears on, or the question it answers, is part " +
-        "of, or is presupposed by, when match_claim found it already in the " +
-        "graph but the edge is missing. Edges into another node's " +
-        "decomposition are its Steward's to write (Part VII), so this " +
-        "enqueues that Steward with your case; it writes nothing itself.",
+        "Propose that an existing node take yours beneath it with the " +
+        "relation you name: a claim or quantity as a subclaim, a question as " +
+        "an answer, a subquestion or a presupposition, an artifact by " +
+        "presenting it. Writes no edge: it enqueues the parent's Steward with " +
+        "your reasoning and how its tools would adopt the node, and that " +
+        "Steward decides. An artifact of yours is proposed only to another " +
+        "artifact; a claim, quantity or question parent is refused.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -3512,6 +3504,16 @@ export async function executeStewardTool(
           .where(eq(claims.id, claimId))
           .limit(1);
         const childKind = ((child?.kind as NodeKind | undefined) ?? "claim") as NodeKind;
+        // An artifact is no node's subclaim (§III.1): only another artifact
+        // presents it.
+        if (childKind === "artifact" && parentKind !== "artifact") {
+          return JSON.stringify({
+            success: false,
+            message:
+              `Not proposed: ${parentId} is a ${parentKind}, and an artifact is not a subclaim, subquestion or ` +
+              `answer of one (§III.1). Only another artifact presents an artifact.`,
+          });
+        }
         const relationError = upwardRelationError(parentKind, childKind, relation);
         if (relationError) {
           return JSON.stringify({ success: false, message: relationError });

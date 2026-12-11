@@ -13,7 +13,6 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
-import { loadConfig } from "../../config.js";
 import {
   contributionBudgetLine,
   mandateContributionBudget,
@@ -27,7 +26,6 @@ import {
   RESEARCH_MODEL_TIERS,
   getResearchRun,
   modelForTier,
-  type ResearchRunRow,
 } from "../../services/research-run-service.js";
 import { type ResearcherInput, type ResearcherResult } from "../agents/researcher.js";
 import { allocateMandateToRequest } from "../../services/allocation-service.js";
@@ -54,15 +52,11 @@ export interface ResearchTools {
 
 export interface ResearchToolsOptions {
   /**
-   * The agent key recorded as the launcher: claim_steward, grantmaker,
-   * curator, audit, consistency_checker or correspondent
-   * (RESEARCH_LAUNCHERS). Only a Steward's research writes to the graph;
-   * the others read and report.
+   * The mandate the caller serves, where it serves one: fund_request and
+   * decline_asked_request spend or answer for that mandate, and are offered
+   * only with one, since no one but a mandate's own agents decides what its
+   * money buys (§VI.3).
    */
-  requestedBy: string;
-  /** The claim the launcher serves; a Grantmaker passes none and may name one per call. */
-  claimId?: string | null;
-  /** The mandate the launcher serves, when it serves one. */
   grantId?: string | null;
   /** Test seam: the researcher entry point. */
   runResearcher?: (input: ResearcherInput) => Promise<ResearcherResult>;
@@ -225,11 +219,9 @@ export function getResearchRunReadToolDefinition(): Tool {
   return {
     name: GET_RESEARCH_RUN_TOOL_NAME,
     description:
-      "Read a research run: its brief, model, status, spend, report, and notebook. Use it " +
-      "to reread a report from an earlier pass, to see what a run that ended without " +
-      "reporting had written to its notebook, or to read in full the work a Researcher " +
-      "returned on a request you keep or that bears on your node (the work's research_run_id, " +
-      "in list_requests or in the message that told you of it).",
+      "Read a research run by its id: who launched it and on what node or request, its brief, model, status, " +
+      "spend, the tools it was offered, its report and its notebook, as recorded. Any run at a label this run " +
+      "reads.",
     input_schema: {
       type: "object",
       properties: {
@@ -241,60 +233,17 @@ export function getResearchRunReadToolDefinition(): Tool {
   };
 }
 
-/** Who is reading a run: a node's Steward, a mandate's Grantmaker, the Curator or the Audit Agent. */
-export interface ResearchRunReader {
-  /**
-   * The launcher role of a reader that serves no one node or mandate (the
-   * Curator, the Audit Agent): it reads the runs its role launched, so a
-   * later pass picks up an earlier one's thread.
-   */
-  role?: string | null;
-  /** The node the reader stewards. */
-  claimId?: string | null;
-  /** The mandate the reader serves. */
-  grantId?: string | null;
-  /** The Curator, keeper of the requests that bear on several nodes or none. */
-  curator?: boolean;
-}
-
 /**
- * Whether `reader` may read `row`. A launcher reads its own runs: a Steward
- * those on its node, a Grantmaker those its mandate launched, the Curator
- * and the Audit Agent those their role launched. A run on a
- * request is the request's (Part VII: what it finds goes to the keeper and
- * to the Steward of each node it bears on), so its keeper and those
- * Stewards read it too.
+ * get_research_run's result. Every agent reads every run its label reads
+ * (db/clearance.ts holds the label): a run's record is evidence about the
+ * work it did, and none is kept from one role and shown to another.
  */
-async function mayReadRun(row: ResearchRunRow, reader: ResearchRunReader): Promise<boolean> {
-  if (reader.claimId && row.claim_id === reader.claimId) return true;
-  if (!reader.claimId && reader.grantId && row.grant_id === reader.grantId) return true;
-  if (!reader.claimId && !reader.grantId && reader.role && row.requested_by === reader.role) return true;
-  if (!row.request_id || !(reader.claimId || reader.curator)) return false;
-  const [req] = await rawQuery<{ keeper_kind: string; keeper_claim_id: string | null; bears: boolean }>(
-    `SELECT r.keeper_kind, r.keeper_claim_id,
-            EXISTS (SELECT 1 FROM request_targets t
-                     WHERE t.request_id = r.id AND t.claim_id = $2) AS bears
-       FROM requests r WHERE r.id = $1`,
-    [row.request_id, reader.claimId ?? null]
-  );
-  if (!req) return false;
-  if (reader.curator) return req.keeper_kind === "curator";
-  return req.keeper_claim_id === reader.claimId || req.bears;
-}
-
-/** get_research_run's result for `reader`. */
-export async function readResearchRun(input: Record<string, unknown>, reader: ResearchRunReader): Promise<string> {
+export async function readResearchRun(input: Record<string, unknown>): Promise<string> {
   const id = str(input.research_run_id);
   if (!id) return refuse("research_run_id is required.");
   if (!UUID_RE.test(id)) return refuse(`"${id}" is not a research run id.`);
   const row = await getResearchRun(id);
-  if (!row) return refuse(`No research run ${id} exists.`);
-  if (!(await mayReadRun(row, reader))) {
-    return refuse(
-      "That run was launched for another claim, mandate or role, and was not on a request " +
-        (reader.curator ? "you keep." : "you keep or that bears on your node.")
-    );
-  }
+  if (!row) return refuse(`No research run ${id} is read at this run's label.`);
   return JSON.stringify({
     success: true,
     research_run: {
@@ -341,22 +290,20 @@ async function contributionReviews(runId: string, budgetMicroUsd: number): Promi
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function createResearchTools(options: ResearchToolsOptions): ResearchTools {
-  const config = loadConfig();
-  // Only a mandate's Grantmaker funds requests: a Steward files them.
-  const fundsRequests = options.requestedBy === "grantmaker";
-  // A deployment with the researcher off offers nothing: a tool that only
-  // refuses would cost every launcher's prompt and invite wasted calls.
-  const definitions = config.researcherEnabled
-    ? [
-        getResearchRunReadToolDefinition(),
-        ...(fundsRequests ? [getFundRequestToolDefinition()] : []),
-        ...(fundsRequests && !oneLabelOnly() ? [getDeclineAskedRequestToolDefinition()] : []),
-      ]
-    : [];
+export function createResearchTools(options: ResearchToolsOptions = {}): ResearchTools {
+  // Funding and declining a request spend or answer for a mandate, so they
+  // come with one (ResearchToolsOptions.grantId).
+  const fundsRequests = !!options.grantId;
+  // Reading a run is offered whether or not new runs may be launched
+  // (researcher.enabled): the runs already recorded can still be read.
+  const definitions = [
+    getResearchRunReadToolDefinition(),
+    ...(fundsRequests ? [getFundRequestToolDefinition()] : []),
+    ...(fundsRequests && !oneLabelOnly() ? [getDeclineAskedRequestToolDefinition()] : []),
+  ];
 
   const decline = async (input: Record<string, unknown>): Promise<string> => {
-    if (!fundsRequests || !options.grantId) return refuse("Only a mandate's Grantmaker declines a request asked of its mandate.");
+    if (!options.grantId) return refuse("decline_asked_request answers for a mandate, and this run serves none.");
     const requestId = str(input.request_id);
     if (!UUID_RE.test(requestId)) return refuse(`"${requestId}" is not a request id.`);
     const { declineFromBelow } = await import("../../services/request-adoption-service.js");
@@ -382,8 +329,7 @@ export function createResearchTools(options: ResearchToolsOptions): ResearchTool
   };
 
   const fund = async (input: Record<string, unknown>): Promise<string> => {
-    if (!fundsRequests) return refuse("Only a mandate's Grantmaker funds requests.");
-    if (!options.grantId) return refuse("There is no mandate here to fund a request from.");
+    if (!options.grantId) return refuse("fund_request spends a mandate's money, and this run serves none.");
     let requestId = str(input.request_id);
     if (!UUID_RE.test(requestId)) return refuse(`"${requestId}" is not a request id.`);
     const budgetUsd = Number(input.budget_usd);
@@ -424,19 +370,8 @@ export function createResearchTools(options: ResearchToolsOptions): ResearchTool
     });
   };
 
-  const get = (input: Record<string, unknown>): Promise<string> =>
-    readResearchRun(input, {
-      claimId: options.claimId ?? null,
-      grantId: options.grantId ?? null,
-      // A role that serves no one node or mandate (the Curator, the Audit
-      // Agent, the Consistency Checker, a Correspondent) reads the runs its
-      // role launched.
-      role: options.requestedBy === "grantmaker" || options.requestedBy === "claim_steward" ? null : options.requestedBy,
-      curator: options.requestedBy === "curator",
-    });
-
   const execute = async (name: string, input: Record<string, unknown>): Promise<string | null> => {
-    if (name === GET_RESEARCH_RUN_TOOL_NAME) return get(input);
+    if (name === GET_RESEARCH_RUN_TOOL_NAME) return readResearchRun(input);
     if (name === FUND_REQUEST_TOOL_NAME) return fund(input);
     if (name === DECLINE_ASKED_REQUEST_TOOL_NAME) return decline(input);
     return null;

@@ -24,22 +24,29 @@
  * attributed to the caller's own node, so only a caller with one may give
  * them.
  *
- * Offered to every Steward (of a claim, quantity, question or artifact), to
- * the Curator, and to the Researcher when it takes up a request, working on
- * its own account (§VII.2). Not offered to:
+ * Offered to every agent (CLAUDE.md, "Constraints on agents"): every
+ * Steward, the Curator, the Consistency Checker, the Contribution Reviewer,
+ * the Dispute Arbitrator, the Redactor, Audit, and the Researcher on its own
+ * account (§VII.2). Not offered to:
  * - the Researcher as an instrument (a Steward's, or a mandate's, Curator's
- *   or Audit's): an instrument decides nothing about what the graph holds,
- *   and what it finds enters the graph as its admin records it (§VII.3);
- *   the admin that launched it has this call;
- * - the Extractor, which proposes, and the Matcher, which decides identity:
- *   ingestion mints what they settle;
- * - the Contribution Reviewer, Dispute Arbitrator, Consistency Checker,
- *   Redactor and Audit, which judge what others did and write no node;
+ *   or Audit's): "It produces evidence and analysis; it decides nothing
+ *   about what the graph says. What it finds enters the graph only as
+ *   something the admin reasoned about and recorded" (§VII.3). The admin
+ *   that launched it has this call;
  * - a mandate's agents (Grantmaker, program officers, lookouts,
- *   correspondents), which write nothing to the graph directly and
- *   contribute through the Contribution Reviewer (§VI.3);
- * - the Assistant, whose user proposes a node through the Reviewer
- *   (propose_claim over MCP).
+ *   correspondents): they "write nothing to the graph directly, except that
+ *   they may note a finding", and contribute through the Contribution
+ *   Reviewer (§VI.3), so that what a mandate's money buys is not judged by
+ *   those who spend it;
+ * - the Assistant, which acts for a person outside the graph's
+ *   administration: a node proposed from outside passes the Contribution
+ *   Reviewer (§II.6, Part VII), which its user reaches with propose_claim;
+ * - the Matcher: this call runs the Matcher, and the Matcher decides
+ *   identity, not whether a node is needed (§VII.2); it is kept lean
+ *   (agents/matcher.ts);
+ * - the Extractor, whose record tool is how what it reads becomes nodes:
+ *   ingestion sends each proposal through the Matcher with the source's
+ *   instance attached (§II.7), and a node minted here would carry none.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { loadConfig } from "../../config.js";
@@ -60,7 +67,17 @@ export const PROPOSE_NODE_TOOL = "propose_node";
 
 /** Who is proposing: the role, recorded as the new node's creator. */
 export interface NodeProposalContext {
-  role: "claim_steward" | "question_steward" | "artifact_steward" | "curator" | "researcher";
+  role:
+    | "claim_steward"
+    | "question_steward"
+    | "artifact_steward"
+    | "curator"
+    | "researcher"
+    | "consistency_checker"
+    | "contribution_reviewer"
+    | "dispute_arbitrator"
+    | "audit"
+    | "redactor";
   /** The caller's own node, where it has one: excluded from the match, and the source of a seed. */
   claimId?: string | null;
   /** The domains the caller knows (its node's tags), for the Matcher's skills. */
@@ -76,15 +93,14 @@ export function getNodeProposalToolDefinition(): Tool {
   return {
     name: PROPOSE_NODE_TOOL,
     description:
-      "Get the node for a claim, quantity or question your work needs, minting it if the graph does not hold it. The " +
-      "Matcher decides first, as match_claim does (you need not call match_claim before this): where the graph holds the " +
-      "proposition under any wording or as its negation, the result names that node (instance_stance denies when it is " +
-      "held as the denial of what you wrote) and nothing is made. Where it is new, the node is minted under the " +
-      "Matcher's canonical wording and returned with its id, for you to link, embed or record on; it has a Steward of " +
-      "its own, whose first pass waits until someone commissions it, and you do not keep it. Undecided or unavailable " +
-      "makes nothing. Where one of your tools mints a node together with its place in your node's structure (a subclaim, " +
-      "a parent, an answer, a presupposition), use that tool instead. The node must meet the bar of §II.1 on its own " +
-      "terms, and its words are all its Steward will have (§III.1).",
+      "Get or mint a claim, quantity or question. The Matcher decides first, as match_claim does: where the graph " +
+      "holds the proposition under any wording or as its negation, the result names that node (instance_stance " +
+      "denies when it is held as the denial of what you wrote) and nothing is made. Where it is new, the node is " +
+      "minted under the Matcher's canonical wording, with the importance, contestation and domains given, and " +
+      "returned with its id; it has a Steward of its own, and its first pass waits on the ledger until someone " +
+      "commissions it, or it is left a deferred stub where its importance is below the decomposition threshold. " +
+      "Where the Matcher judges it another kind, or reaches no verdict, or is unavailable, nothing is made and the " +
+      "result says which. A seed is attributed to the node the run stewards, and is refused where there is none.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -124,9 +140,8 @@ export function getNodeProposalToolDefinition(): Tool {
         seed_credence: {
           type: "number",
           description:
-            "Optional, for a claim, where you steward a node: your prior credence (0..1) that it is true as worded. A " +
-            "seed, not an assessment: the page marks it preliminary and names your node, and the node's own Steward " +
-            "supersedes it. Omit it where one number would be false precision.",
+            "Optional, for a claim, where you steward a node: a prior credence (0..1) that it is true as worded. The " +
+            "page shows it as preliminary, naming your node, until the node's own Steward judges it.",
         },
         seed_note: {
           type: "string",

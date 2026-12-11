@@ -42,6 +42,12 @@ const WEB_PAGE_TOOLS: ReadonlySet<string> = new Set([
   "recent_retractions",
 ]);
 
+/** Whether a tool exists to reach the open web: web_search, or one of WEB_PAGE_TOOLS. */
+export function isOpenWebTool(tool: object): boolean {
+  const name = (tool as { name?: unknown }).name;
+  return typeof name === "string" && (name === WEB_SEARCH_TOOL_NAME || WEB_PAGE_TOOLS.has(name));
+}
+
 /**
  * The outside service a tool sends text to, or null for a tool that sends
  * none. A web_search with no input schema is the model provider's server

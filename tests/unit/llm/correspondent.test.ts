@@ -203,6 +203,8 @@ describe("runCorrespondent", () => {
         "wait_for_answers",
         // commission's description sends it here before it sets a budget.
         "cost_sheet",
+        "feed_items",
+        "get_research_run",
       ].sort()
     );
   });

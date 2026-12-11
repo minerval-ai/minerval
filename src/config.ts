@@ -1843,6 +1843,14 @@ const configSchema = z.object({
     .string()
     .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
     .prefault(STARTER_FETCH_HOSTS.join(",")),
+  // Agent roles whose runs are offered no open-web tool (web_search,
+  // read_page and the rest: llm/web-tools-off.ts, docs/egress.md), by agent
+  // key (redactor, steward, audit, ...). Empty, the starting value: every
+  // role has the open web.
+  webToolsOffFor: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(""),
   // Who may act on the public graph in the organization's name from inside
   // this deployment: take a request up, open or fund a public mandate, fund
   // a public node (docs/outward-acts.md). The holders of one permission,
@@ -2386,6 +2394,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     fetchAllowlist: env.FETCH_ALLOWLIST || undefined,
     fetchProxyChecksAddresses: env.FETCH_PROXY_CHECKS_ADDRESSES,
     fetchAllowedHosts: env.FETCH_ALLOWED_HOSTS,
+    webToolsOffFor: env.WEB_TOOLS_OFF_FOR,
     retiredKeysSet: ["PUBLIC_GRAPH_API_KEY", "MIRROR_FEED_API_KEY", "USAGE_REPORT_API_KEY"].filter((k) => (env[k] ?? "").trim() !== "").join(","),
     minervalHostingToken: env.MINERVAL_HOSTING_TOKEN,
     oidcSigningKey: env.OIDC_SIGNING_KEY,

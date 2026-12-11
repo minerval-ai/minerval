@@ -536,7 +536,38 @@
     "invokedWhen": "In a deployment that holds material at more than one label: when a page a flow covers has a new version, when work on a request taken up from another label has a result, when a message from another label is answered, or when a mandate or its funding is offered to a gate, unless the gate is open for it. Each run is a ledger action paid from the budget of the work whose result is going down. The public graph has one label and no Redactor runs there.",
     "model": "Claude Opus 5.5 (the Steward's model, unless REDACTOR_MODEL names another)",
     "hasConstitution": true,
-    "skills": []
+    "skills": [
+      {
+        "name": "costing",
+        "sections": [
+          "For every administrator"
+        ]
+      },
+      {
+        "name": "mathematics",
+        "sections": [
+          "For every administrator"
+        ]
+      },
+      {
+        "name": "provenance",
+        "sections": [
+          "For every administrator"
+        ]
+      },
+      {
+        "name": "search",
+        "sections": [
+          "For every administrator"
+        ]
+      },
+      {
+        "name": "sql",
+        "sections": [
+          "For every administrator"
+        ]
+      }
+    ]
   },
   {
     "key": "math-solver",

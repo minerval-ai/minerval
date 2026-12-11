@@ -121,7 +121,8 @@ export function getStewardStructureToolDefinitions(): Tool[] {
         "rather than correct the first. If an edge of the new relation already exists, the two " +
         "become one. Your reasoning becomes the edge's reasoning note, so pass the edge's current " +
         "relation to correct a note that misdescribes the subclaim while the relation stays right. " +
-        "Logged with your reasoning.",
+        "An artifact's draws_on edge, which records that it presents the node, has no relation to change and is " +
+        "refused. Logged with your reasoning.",
       input_schema: {
         type: "object" as const,
         properties: {

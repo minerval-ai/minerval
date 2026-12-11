@@ -146,7 +146,7 @@ describe("following a feed", () => {
     expect(n).toBe(1);
   });
 
-  it("queue_current puts the items present at subscription in the inbox and wakes on them; queue_seen does it later (#1366)", async () => {
+  it("queue_current puts the items present at subscription in the inbox and wakes on them; queue_seen does it later, for the Grantmaker or the lookout (#1366)", async () => {
     const { grantId, lookoutId, site } = await seedLookout();
     net.pages.set(`${site}/feed`, rss(site, [{ id: "a" }, { id: "b" }]));
     const res = await addFeed({
@@ -179,9 +179,8 @@ describe("following a feed", () => {
     expect(listed.total).toBe(3);
     expect(listed.rows[0]).toMatchObject({ status: "seen", url: expect.stringContaining(other.site) });
 
-    const byLookout = await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, by: "lookout", queueSeen: true });
-    expect(byLookout).toMatchObject({ ok: false, code: "QUEUE_SEEN" });
-    const queued = await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, by: "grantmaker", queueSeen: true });
+    // The lookout queues its own feed's seen items as the Grantmaker may.
+    const queued = await updateFeed({ lookoutId: other.lookoutId, feedId: plain.feed_id, by: "lookout", queueSeen: true });
     expect(queued).toEqual({ ok: true, feed_id: plain.feed_id, queued: 3 });
     expect((await feedInbox({ lookoutId: other.lookoutId })).total).toBe(3);
     expect(await feedEvents(other.lookoutId)).toHaveLength(1);

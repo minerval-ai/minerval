@@ -1,5 +1,5 @@
 {
-  "id": "6b182b4a-91a0-469b-b84a-596693b5309b",
+  "id": "89241a98-08a8-4d60-a85e-dc1c0868da2e",
   "prevId": "e051612c-0b03-41cf-99eb-618f2c92d897",
   "version": "7",
   "dialect": "postgresql",
@@ -12178,18 +12178,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "capability_note": {
-          "name": "capability_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "capability_note_embedding": {
-          "name": "capability_note_embedding",
-          "type": "vector(1536)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -18130,18 +18118,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "capability_note": {
-          "name": "capability_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "capability_note_embedding": {
-          "name": "capability_note_embedding",
-          "type": "vector(1536)",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -32989,24 +32965,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "matches": {
-          "name": "matches",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "matched_at": {
-          "name": "matched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "matched_run_id": {
-          "name": "matched_run_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "sensitivity_label": {
           "name": "sensitivity_label",
           "type": "text",
@@ -33065,21 +33023,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "idx_requests_matches": {
-          "name": "idx_requests_matches",
-          "columns": [
-            {
-              "expression": "\"matches\" jsonb_path_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },
@@ -34297,6 +34240,12 @@
         },
         "document_problem_note": {
           "name": "document_problem_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fetched_from": {
+          "name": "fetched_from",
           "type": "text",
           "primaryKey": false,
           "notNull": false

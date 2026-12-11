@@ -58,6 +58,8 @@ import {
   type CurationDefect,
 } from "../../services/curation-service.js";
 import { getConsistencyCheckerSystemPromptBlocks } from "../prompts/consistency-checker.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import {
   executeGraphReadTool,
   getGraphReadToolDefinitions,
@@ -192,7 +194,7 @@ async function runConsistencyCheckerImpl(input: {
 
   const kinds = [...CONSISTENCY_FLAG_KINDS];
   const { listingTextChars, listingSummaryChars, rationaleChars, noteChars } = CONSISTENCY_BOUNDS;
-  const researchTools = createResearchTools({ requestedBy: "consistency_checker" });
+  const researchTools = createResearchTools();
   // The open web, to read what two assessments cite where they read it
   // differently (web-tools.ts). Every agent has it; the Checker had no
   // reason written for going without.
@@ -211,6 +213,9 @@ async function runConsistencyCheckerImpl(input: {
     ...researchTools.definitions,
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
+    getFeedItemsToolDefinition(),
+    // A dry run leaves the graph as it found it, so it mints nothing.
+    ...(input.dryRun ? [] : [getNodeProposalToolDefinition()]),
     {
       name: "list_partition_claims",
       description:
@@ -438,6 +443,12 @@ async function runConsistencyCheckerImpl(input: {
       if (research !== null) return research;
       const sql = await executeSqlTool(name, toolInput);
       if (sql !== null) return sql;
+      const feedItems = await executeFeedItemsTool(name, toolInput);
+      if (feedItems !== null) return feedItems;
+      if (!input.dryRun) {
+        const node = await executeNodeProposalTool(name, toolInput, { role: "consistency_checker" });
+        if (node !== null) return node;
+      }
       if (isSkillTool(name)) return executeSkillTool(name, toolInput, { role: "consistency-checker" });
 
       if (name === "list_partition_claims") {

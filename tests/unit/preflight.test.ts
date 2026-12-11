@@ -682,18 +682,18 @@ describe("outside services", () => {
     const anthropicOnly = { ...cheapRoles, lookoutModel: MODELS.sonnet, researcherCheapModel: MODELS.sonnet };
     expect(check("web_search", { config: config(anthropicOnly) })).toMatchObject({
       status: "pass",
-      message: "Open-web search runs inside Anthropic's API for all 14 roles that search; it has no off switch.",
+      message: "Open-web search runs inside Anthropic's API for all 14 roles that search; fetches.web_tools_off_for turns it off for the roles it names.",
     });
     const mixed = { ...cheapRoles, lookoutModel: OPENROUTER_MODELS.flash, researcherCheapModel: MODELS.sonnet };
     expect(check("web_search", { config: config(mixed) }).message).toBe(
       "Open-web search runs inside Anthropic's API for 13 roles and through OpenRouter for lookout, " +
-        "and OPENROUTER_API_KEY is set; it has no off switch."
+        "and OPENROUTER_API_KEY is set; fetches.web_tools_off_for turns it off for the roles it names."
     );
     expect(check("web_search", { config: config({ ...mixed, openrouterApiKey: "" }) })).toMatchObject({
       status: "fail",
       message:
         "Open-web search for lookout goes through OpenRouter, and OPENROUTER_API_KEY is not set, " +
-        "so those searches fail; open-web search has no off switch.",
+        "so those searches fail; fetches.web_tools_off_for turns it off for the roles it names.",
     });
   });
 
@@ -709,7 +709,7 @@ describe("outside services", () => {
     expect(check("page_reading")).toMatchObject({
       status: "not_applicable",
       message:
-        "Agents read public web pages by fetching them directly, which needs no key; page reading has no off switch.",
+        "Agents read public web pages by fetching them directly, which needs no key; fetches.web_tools_off_for turns it off for the roles it names.",
     });
   });
 
