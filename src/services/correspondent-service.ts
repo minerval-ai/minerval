@@ -36,6 +36,7 @@ import {
 } from "./graph-change-service.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
 import { commonNotesUnavailable } from "./common-notes-service.js";
+import { nextDueAfterHeartbeat } from "./heartbeat.js";
 
 /** Inputs a correspondent can wake on, beyond its heartbeat. */
 export const CORRESPONDENT_TRIGGER_KINDS = [
@@ -379,6 +380,9 @@ export async function updateCorrespondent(input: {
   if (input.heartbeatHours !== undefined) {
     heartbeat = clampInt(input.heartbeatHours, B.heartbeatHours.min, B.heartbeatHours.max, current.heartbeat_hours);
     set("heartbeat_hours", heartbeat);
+    if (heartbeat !== current.heartbeat_hours) {
+      set("next_due_at", nextDueAfterHeartbeat(heartbeat, current.last_run_at), "::timestamptz");
+    }
   }
   if (heartbeat === 0 && triggers.length === 0) {
     return { ok: false, code: "NEVER_WAKES", message: "A correspondent with no heartbeat and no triggers would never run" };
