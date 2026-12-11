@@ -677,7 +677,8 @@ does: a lookout posted for a node belongs to the node, not to the pass that
 posted it.
 
 **It runs on a fund.** A Steward holds no escrow; it holds the budget of
-the pass it is running. Posting a lookout puts up a **fund** from that
+the pass it is running, and may draw on its node's fund ("A node's fund",
+below) to put more on it. Posting a lookout puts up a **fund** from that
 budget (`budget_owls`), which leaves the pass at once and keeps its payer:
 the money is moved off the allocations paying for the pass, funder by
 funder, as a commission from a run is (services/lookout-fund.ts,
@@ -718,6 +719,67 @@ mandate's are with its mandate: `GET /claims/:id/lookouts` (MCP
 fund, commission limit, workspace, last note, precision and recent flags,
 and `GET /lookouts/:id/feed-items` its feeds' items.
 Who put up the fund is not shown; the Steward is not told either.
+
+## A node's fund
+
+Money can be given to a node, and it stays with the node: its Steward
+decides what it buys, what to keep for the node's later passes, and what to
+return, as a Grantmaker does with a mandate's money (constitution §VI.3).
+The Steward is not told who funded it (invariant 6d), and the fund carries
+no terms but the node, so there is nothing for a funder to steer.
+src/services/node-fund-service.ts.
+
+**Where it is.** The fund is allocations on the group `node-fund:<id>`
+(one per node per label, `NODE_FUND_GROUP`), with no ledger row, so nothing
+runs on it and nothing counts it as cover, as a lookout's fund is. The
+money keeps its payer: a mandate's share is committed against its escrow
+while it is in the fund, and stops counting once the mandate closes; a
+person's owls have left their balance.
+
+**Putting money in.** A person gives with `POST /claims/:id/fund` (MCP
+`fund_node`); a Grantmaker with its `fund_node` tool, under the same
+per-pass move cap as a regrant in a review pass; the node's Steward keeps
+part of the budget of the pass it is running (`node_fund`, action `keep`).
+Money given from outside starts a pass from the fund, at the
+paid-assessment figure or what the fund holds if less, when the node has
+none underway, with the trigger `node_funded`; otherwise the node's inbox
+is told.
+
+**Spending it.** Every pass is told what the fund holds, how many funders
+it has and what runs paid from it still hold (`nodeFundNote`), even when it
+is empty. The Steward draws on it onto its pass (`node_fund`, action
+`draw`), which raises the pass's ceiling, and spends from there with the
+tools every agent with a budget has: `commission` (a pass on any node,
+research, an eval or experiment session, and the ledger kinds `ingest`,
+`request`, `formalize` and `proof_attempt`, src/llm/tools/commission-
+ledger.ts) and `post_lookout`, whose lookout can then pay for the node's
+next pass between the Steward's own. Money drawn records the fund on its
+allocation (`action_allocations.fund_group`), and the record travels down
+the chain of runs it pays for: what any of them leaves unspent goes back to
+the fund at settlement (`returnUnspentToNodeFund`), not to the funders. A
+mandate's money drawn onto a row it also paid for directly is a placement
+of its own (the live-placement index includes `fund_group`), so the two
+settle to their own places. What a pass leaves unspent of the money it was
+paid goes back to its payer as always, unless the Steward kept it.
+
+**Taking it out.** The Steward refunds what the node will not need
+(`node_fund`, action `refund`), pro rata to everyone with money in it. A
+funder takes back what the fund still holds of theirs at any time
+(`POST /claims/:id/fund/withdraw`, MCP `withdraw_from_node_fund`; a
+Grantmaker's `fund_node` with `take_back`), and the node's inbox is told.
+Money out in runs is not in the fund; it comes back as far as the runs
+leave it unspent, and can be taken back then. A node merged into another
+hands its fund to the survivor, at the same label; a node retired returns
+its fund to its funders (`settleOrphanNodeFunds`, on the executor's tick).
+
+**On the record.** `GET /claims/:id/fund` (MCP `get_node_fund`) gives what
+the fund holds, how many funders, what runs hold, and its history: money
+added, drawn onto runs, returned unspent and refunded, each with the reason
+recorded, never who. Each refund or withdrawal is a released allocation of
+its own (`commissioned_by` `node_fund_refund`).
+
+There is no count of draws, keeps or refunds and no floor on what a fund
+must keep: the fund is the bound, and the Steward sees it.
 
 ## Correspondents: making things from the graph
 

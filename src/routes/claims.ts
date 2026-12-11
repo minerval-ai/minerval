@@ -2308,6 +2308,113 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
+  // POST /claims/:claim_id/fund — give owls to this node's own fund
+  // (node-fund-service.ts). They stay with the node: its Steward decides
+  // what they buy, what is kept for later passes and what is refunded. A
+  // pass from the fund starts when none is underway, so the Steward hears
+  // of it. The funder may take back what the fund still holds of theirs.
+  app.post<{ Params: { claim_id: string }; Body: { owls: number } }>(
+    "/:claim_id/fund",
+    {
+      schema: {
+        tags: ["claims"],
+        summary:
+          "Give owls to this node's fund: its Steward spends them on whatever would best improve what the graph " +
+          "knows about the node, keeps what later passes need and refunds the rest; you may take back what the " +
+          "fund still holds of yours at any time",
+        params: {
+          type: "object",
+          properties: { claim_id: { type: "string", format: "uuid" } },
+        },
+        body: {
+          type: "object",
+          required: ["owls"],
+          properties: { owls: { type: "number", exclusiveMinimum: 0 } },
+        },
+      },
+      preHandler: [app.authenticate, app.requireUser, requirePermission("fund")],
+      handler: async (request, reply) => {
+        await refusePublicWorkOnMirroredNode(request.params.claim_id);
+        const { fundNode } = await import("../services/node-fund-service.js");
+        const { owlsToMicroUsd, microUsdToOwls } = await import("../services/owl.js");
+        const result = await fundNode({
+          nodeId: request.params.claim_id,
+          payer: { kind: "user", userId: request.auth!.userId! },
+          amountMicroUsd: owlsToMicroUsd(request.body.owls),
+          reason: "Given by a reader.",
+        });
+        if (!result.ok) {
+          const status =
+            result.code === "NOT_FOUND" ? 404 : result.code === "INSUFFICIENT_OWLS" ? 402 : result.code === "PUBLIC_GRAPH_NODE" ? 409 : 400;
+          return reply.code(status).send({ error: result.message, code: result.code });
+        }
+        return reply.send({
+          fund_owls: microUsdToOwls(result.leftMicroUsd),
+          pass: result.pass,
+          pass_budget_owls: microUsdToOwls(result.passBudgetMicroUsd),
+        });
+      },
+    }
+  );
+
+  // GET /claims/:claim_id/fund — what the node's fund holds and its history:
+  // amounts and reasons, never who.
+  app.get<{ Params: { claim_id: string } }>(
+    "/:claim_id/fund",
+    {
+      schema: {
+        tags: ["claims"],
+        summary:
+          "This node's fund: what it holds, how many funders it has, what runs paid from it still hold, and its " +
+          "history (money added, drawn onto runs, returned unspent, refunded), with the reasons recorded",
+        params: {
+          type: "object",
+          properties: { claim_id: { type: "string", format: "uuid" } },
+        },
+      },
+      handler: async (request, reply) => {
+        const node = await getClaimById(request.params.claim_id);
+        if (!node) {
+          return reply.code(404).send({ error: { code: "NOT_FOUND", message: "Claim not found", request_id: request.id } });
+        }
+        const { nodeFundState, nodeFundHistory } = await import("../services/node-fund-service.js");
+        const { microUsdToOwls } = await import("../services/owl.js");
+        const [state, history] = await Promise.all([nodeFundState(node.id), nodeFundHistory(node.id)]);
+        return reply.send({
+          fund_owls: microUsdToOwls(state.leftMicroUsd),
+          funders: state.funders,
+          held_by_runs_owls: microUsdToOwls(state.outInRunsMicroUsd),
+          history,
+        });
+      },
+    }
+  );
+
+  // POST /claims/:claim_id/fund/withdraw — take back what this node's fund
+  // still holds of yours.
+  app.post<{ Params: { claim_id: string } }>(
+    "/:claim_id/fund/withdraw",
+    {
+      schema: {
+        tags: ["claims"],
+        summary:
+          "Take back what this node's fund still holds of the owls you gave it; money its Steward has drawn onto " +
+          "runs comes back to the fund as far as they leave it unspent, and can be taken back then",
+        params: {
+          type: "object",
+          properties: { claim_id: { type: "string", format: "uuid" } },
+        },
+      },
+      preHandler: [app.authenticate, app.requireUser],
+      handler: async (request, reply) => {
+        const { withdrawFromNodeFund } = await import("../services/node-fund-service.js");
+        const { microUsdToOwls } = await import("../services/owl.js");
+        const res = await withdrawFromNodeFund({ nodeId: request.params.claim_id, funder: { userId: request.auth!.userId! } });
+        return reply.send({ returned_owls: microUsdToOwls(res.returnedMicroUsd), fund_owls: microUsdToOwls(res.leftMicroUsd) });
+      },
+    }
+  );
+
   // POST /claims/:claim_id/decompose — fund a decomposition of this claim:
   // a mandate on it (claim-mandate-service.ts). The owls escrow now (that
   // is the act of funding); its Grantmaker plans the work, opening with a

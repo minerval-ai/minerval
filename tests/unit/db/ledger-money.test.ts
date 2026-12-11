@@ -46,6 +46,12 @@ const ON_THE_TABLE: Record<string, string[]> = {
   "src/services/mandate-service.ts": [
     "FROM action_allocations: a mandate's commissions as a reader is shown them, each with its reason. A listing with text, so it shows the rows the reader's clearance reads.",
   ],
+  "src/services/node-fund-service.ts": [
+    "FROM action_allocations: a node's fund's history as a reader is shown it: what was added, returned and refunded, each with its reason. A listing with text, so it shows the rows the reader's clearance reads.",
+    "FROM action_allocations: the same history's draws onto runs, each with its reason.",
+    "INTO action_allocations: the record of a refund or a withdrawal, a released row at the fund's label.",
+    "INTO action_allocations: money into a node's fund (unspent by a run, or moved from a merged node's fund), at the fund's label, with a fixed reason.",
+  ],
   "src/services/prize-claim-service.ts": ["INTO action_allocations: a prize reserve's money on a review, added at the label of the work in progress."],
   "src/services/regrant-service.ts": [
     "FROM regrants: the note of a regrant into this mandate, read at the labels the reader holds.",

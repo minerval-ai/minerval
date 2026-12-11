@@ -38,6 +38,7 @@ import { stewardPark, stewardParkNote, type StewardPark } from "./steward-park-r
 import { faultWaitSentence, type FaultWait } from "./deployment-fault.js";
 import { mergedAliasRefusal } from "./claim-alias-service.js";
 import { LOOKOUT_FUND_GROUP } from "./lookout-fund-group.js";
+import { NODE_FUND_PREFIX } from "./node-fund-group.js";
 import { RESEARCHER_KINDS, RESEARCHER_PAUSED_NOTE, researcherOffMessage, researcherState } from "./researcher-availability.js";
 
 export type CommissionPayer =
@@ -49,7 +50,13 @@ export type CommissionPayer =
    * A Steward's lookout paying from the fund its Steward put up
    * (lookout-fund.ts): its runs, and what it commissions within its limit.
    */
-  | { kind: "fund"; lookoutId: string };
+  | { kind: "fund"; lookoutId: string }
+  /**
+   * A node's own fund (node-fund-service.ts), drawn on by its Steward:
+   * `group` is the fund's group. Money drawn from it records the fund, so
+   * what the run it pays for leaves unspent goes back there.
+   */
+  | { kind: "node_fund"; group: string };
 
 export type CommissionTier = "standard" | "strong";
 
@@ -152,6 +159,8 @@ export type CommissionResult =
         | "OVER_RUN_BUDGET"
         /** More than a Steward's lookout has left in its fund (lookout-fund.ts). */
         | "OVER_LOOKOUT_FUND"
+        /** More than a node's fund holds (node-fund-service.ts). */
+        | "OVER_NODE_FUND"
         | "PAYER_INACTIVE"
         /** The Researcher, which carries the work out, is switched off here (researcher-availability.ts). */
         | "RESEARCHER_OFF";
@@ -569,7 +578,7 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
            (exclusion_group, action_id, claim_id, grant_id, amount_micro_usd,
             commissioned_by, brief, reason, sensitivity_label, lookout_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (grant_id, exclusion_group, (COALESCE(action_id::text, '')))
+         ON CONFLICT (grant_id, exclusion_group, (COALESCE(action_id::text, '')), (COALESCE(fund_group, '')))
            WHERE released_at IS NULL AND grant_id IS NOT NULL AND spent_micro_usd < amount_micro_usd
          DO UPDATE SET amount_micro_usd = action_allocations.amount_micro_usd + EXCLUDED.amount_micro_usd
          RETURNING id`,
@@ -614,14 +623,20 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
   return withTransaction(async (tx) => {
     const live = await liveInGroup(tx);
     if (live) return { ok: false, live } as const;
-    const fund = payer.kind === "fund";
+    const fund = payer.kind === "fund" || payer.kind === "node_fund";
+    const fundGroup = payer.kind === "fund" ? LOOKOUT_FUND_GROUP(payer.lookoutId) : payer.kind === "node_fund" ? payer.group : null;
+    // Money placed into a node's fund is the fund's own: it records no fund
+    // to return to (it is already there).
+    const intoNodeFund = input.group.startsWith(NODE_FUND_PREFIX);
     const sources = await tx.query<{
       id: string; grant_id: string | null; user_id: string | null; unspent: number; created_at: Date;
+      fund_group: string | null;
     }>(
       fund
-        ? // The fund's rows (lookout-fund.ts), less a mandate's that has
-          // since closed: its money is not the lookout's to spend any more.
-          `SELECT al.id, al.grant_id, al.user_id, al.created_at,
+        ? // The fund's rows (lookout-fund.ts, node-fund-service.ts), less a
+          // mandate's that has since closed: its money is not the fund's to
+          // spend any more.
+          `SELECT al.id, al.grant_id, al.user_id, al.created_at, al.fund_group,
                   (al.amount_micro_usd - al.spent_micro_usd)::bigint AS unspent
              FROM minerval_whole.allocation_money al
             WHERE al.exclusion_group = $1
@@ -632,7 +647,7 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
                    OR EXISTS (SELECT 1 FROM grants g WHERE g.id = al.grant_id AND g.status = 'active'))
             ORDER BY al.created_at
             FOR UPDATE OF al`
-        : `SELECT al.id, al.grant_id, al.user_id, al.created_at,
+        : `SELECT al.id, al.grant_id, al.user_id, al.created_at, al.fund_group,
                   (al.amount_micro_usd - al.spent_micro_usd)::bigint AS unspent
              FROM minerval_whole.allocation_money al
              JOIN actions a ON a.id = $1
@@ -642,7 +657,7 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
               AND al.spent_micro_usd < al.amount_micro_usd
             ORDER BY al.created_at
             FOR UPDATE OF al`,
-      [fund ? LOOKOUT_FUND_GROUP(payer.lookoutId) : payer.actionId]
+      [fund ? fundGroup : payer.actionId]
     );
     // A node's lookout's window (#1043), read behind the fund's row locks,
     // as a mandate's is behind its lock: the fund bounds what it may spend
@@ -662,10 +677,13 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
     if (available < budget) {
       return {
         ok: false,
-        code: fund ? "OVER_LOOKOUT_FUND" : "OVER_RUN_BUDGET",
-        message: fund
-          ? `A budget of ${owls(budget)} owls is more than your fund holds (${owls(available)} owls).`
-          : `A budget of ${owls(budget)} owls is more than the paying run holds (${owls(available)} owls).`,
+        code: payer.kind === "node_fund" ? "OVER_NODE_FUND" : fund ? "OVER_LOOKOUT_FUND" : "OVER_RUN_BUDGET",
+        message:
+          payer.kind === "node_fund"
+            ? `${owls(budget)} owls is more than the node's fund holds (${owls(available)} owls).`
+            : fund
+              ? `A budget of ${owls(budget)} owls is more than your fund holds (${owls(available)} owls).`
+              : `A budget of ${owls(budget)} owls is more than the paying run holds (${owls(available)} owls).`,
         roomMicroUsd: available,
       } as const;
     }
@@ -695,18 +713,22 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
       // Money drawn from a fund keeps the time it was placed: its funder's
       // pace counted it when the Steward put it up, and a run it pays for
       // weeks later is not a new placement in that funder's window.
+      // Where unspent money goes when the new row settles: drawn from a
+      // node's fund, back to that fund; moved from a run that was paid from
+      // one, to the same fund, down the chain.
+      const returnTo = intoNodeFund ? null : payer.kind === "node_fund" ? payer.group : payer.kind === "run" ? src.fund_group : null;
       const [row] = await tx.query<{ id: string }>(
         `INSERT INTO action_allocations
            (exclusion_group, action_id, claim_id, grant_id, user_id, amount_micro_usd,
-            commissioned_by, brief, reason, parent_action_id, sensitivity_label, lookout_id, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, COALESCE($13::timestamptz, now()))
-         ON CONFLICT (grant_id, exclusion_group, (COALESCE(action_id::text, '')))
+            commissioned_by, brief, reason, parent_action_id, sensitivity_label, lookout_id, created_at, fund_group)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, COALESCE($13::timestamptz, now()), $14)
+         ON CONFLICT (grant_id, exclusion_group, (COALESCE(action_id::text, '')), (COALESCE(fund_group, '')))
            WHERE released_at IS NULL AND grant_id IS NOT NULL AND spent_micro_usd < amount_micro_usd
          DO UPDATE SET amount_micro_usd = action_allocations.amount_micro_usd + EXCLUDED.amount_micro_usd
          RETURNING id`,
         [input.group, input.actionId, input.claimId, src.grant_id, src.user_id, take,
          input.commissionedBy, input.brief, input.reason, fund ? null : payer.actionId, currentLabel(),
-         input.lookoutId ?? null, fund ? src.created_at : null]
+         input.lookoutId ?? null, fund ? src.created_at : null, returnTo]
       );
       first ??= row!.id;
       left -= take;

@@ -1633,9 +1633,10 @@ the statement.
 
 `researcher` (`src/llm/agents/researcher.ts`, #298) is the general
 instrument, of which the solver is the special case (special too in how it
-starts: no administrator launches it; an attempt is funded through a
-mandate's plan and its result goes to the claim's Steward, which files a
-request when it needs one no plan funds; docs/mathematics.md 7.2, #768). An administrator (the
+starts: an attempt is a ledger row, funded through a mandate's plan or
+commissioned by a Steward from its node's money (`commission`, kind
+`proof_attempt`), and its result goes to the claim's Steward, which files a
+request when it needs one nothing funds; docs/mathematics.md 7.2, #768). An administrator (the
 Claim Steward on its claim, a Grantmaker on a funded mandate, the Curator
 on the graph's structure, the Audit Agent on a decision under review)
 commissions it (`commission`, kind `research`; the Grantmaker through its

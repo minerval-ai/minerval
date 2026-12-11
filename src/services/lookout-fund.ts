@@ -214,7 +214,7 @@ export async function returnUnspentToFund(
        (exclusion_group, action_id, claim_id, grant_id, user_id, amount_micro_usd,
         commissioned_by, reason, sensitivity_label, created_at)
      VALUES ($1, NULL, $2, $3, $4, $5, $6, 'Unspent by a run of the lookout, back in its fund.', $7, $8)
-     ON CONFLICT (grant_id, exclusion_group, (COALESCE(action_id::text, '')))
+     ON CONFLICT (grant_id, exclusion_group, (COALESCE(action_id::text, '')), (COALESCE(fund_group, '')))
        WHERE released_at IS NULL AND grant_id IS NOT NULL AND spent_micro_usd < amount_micro_usd
      DO UPDATE SET amount_micro_usd = action_allocations.amount_micro_usd + EXCLUDED.amount_micro_usd`,
     [LOOKOUT_FUND_GROUP(lookoutId), r.claim_id, r.grant_id, r.user_id, Number(r.unspent),

@@ -233,6 +233,14 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "fund_claim_assessment",
     note: ESCROWS_OWLS,
   },
+  "POST /claims/:claim_id/fund": {
+    name: "fund_node",
+    note:
+      "Moves owls from your balance into the node's fund, which its Steward spends, keeps or refunds; " +
+      "withdraw_from_node_fund takes back what it still holds of yours.",
+  },
+  "GET /claims/:claim_id/fund": { name: "get_node_fund" },
+  "POST /claims/:claim_id/fund/withdraw": { name: "withdraw_from_node_fund" },
   "POST /claims/:claim_id/decompose": {
     name: "fund_deep_decomposition",
     note: ESCROWS_OWLS,

@@ -899,32 +899,13 @@ export async function flagIngest(input: {
   /** The ingest's budget, when the lookout names one; 0 raises it to the officers. */
   budgetMicroUsd: number;
 }): Promise<FlagResult> {
-  const focus = normalizeFocus(input.focus);
   const rationale = String(input.rationale ?? "").trim().slice(0, LOOKOUT_BOUNDS.rationaleChars);
   if (rationale.length < 10) {
     return { ok: false, code: "RATIONALE", problem: "Say why, in a sentence or two" };
   }
-  let url: string;
-  try {
-    url = (await assertPublicHttpUrl(String(input.url ?? "").trim())).toString();
-  } catch (err) {
-    return {
-      ok: false,
-      code: "URL",
-      problem: err instanceof UnsafeUrlError ? err.message : "Not a fetchable public URL",
-    };
-  }
-  const coverage = await ingestCoverage(url, focus);
-  if (coverage.covered) {
-    return {
-      ok: false,
-      code: "ALREADY_IN_GRAPH",
-      problem:
-        coverage.by === "same_focus"
-          ? `That source was already read for this focus ("${coverage.title}", ${coverage.sourceId}). A different focus, or the whole document, can still be proposed.`
-          : `That source is already in the graph, read in full ("${coverage.title}", ${coverage.sourceId}). If it changed materially, flag the claims that rest on it for reassessment instead.`,
-    };
-  }
+  const checked = await checkIngestAddress(input.url, input.focus);
+  if (!checked.ok) return checked;
+  const { url, focus, coverage } = checked;
   const [planned] = !input.grantId ? [] : await rawQuery<{ id: string }>(
     `SELECT id FROM grants
       WHERE id = $1 AND status = 'active'
@@ -958,9 +939,85 @@ export async function flagIngest(input: {
         `waiting on the ledger; counted as a repeat, nothing rewritten.`,
     };
   }
-  // Open the row (or join one another lane opened). The focus is recorded
-  // first, so the executor never runs a scoped row without it. A source the
-  // graph holds that no reading covers is read again: its done row reopens.
+  const opened = await insertIngestRow(url, focus, coverage);
+  if (!opened.ok) return opened;
+  const row = { id: opened.actionId };
+  const acted = await actOnFind({
+    lookoutId: input.lookoutId,
+    grantId: input.grantId,
+    actionId: row.id,
+    claimId: null,
+    url,
+    rationale,
+    budgetMicroUsd: Math.max(0, Math.round(input.budgetMicroUsd || 0)),
+    commissionLimitMicroUsd: Math.max(0, Number(input.commissionLimitMicroUsd) || 0),
+  });
+  const [flag] = await rawQuery<{ id: string }>(
+    `INSERT INTO lookout_flags (lookout_id, kind, url, action_id, rationale, urgency, value_written, sensitivity_label)
+     VALUES ($1, 'ingest', $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [input.lookoutId, url, row.id, rationale, null, null, currentLabel()]
+  );
+  return {
+    ok: true,
+    flag_id: flag!.id,
+    duplicate: false,
+    action_id: row.id,
+    value_written: null,
+    note: `Recorded. The source${focus ? ` (scoped to "${focus}")` : ""} is open work on the ledger. ${acted.note}`,
+  };
+}
+
+/**
+ * The checks before an ingest of an address is opened: a fetchable public
+ * URL, and not a document the graph already holds read for this focus or in
+ * full. Shared by a lookout's propose_ingest and the commission tool's
+ * ingest kind.
+ */
+export async function checkIngestAddress(
+  rawUrl: unknown,
+  rawFocus: unknown
+): Promise<
+  | { ok: true; url: string; focus: string | null; coverage: Awaited<ReturnType<typeof ingestCoverage>> }
+  | { ok: false; code: string; problem: string }
+> {
+  const focus = normalizeFocus(typeof rawFocus === "string" ? rawFocus : null);
+  let url: string;
+  try {
+    url = (await assertPublicHttpUrl(String(rawUrl ?? "").trim())).toString();
+  } catch (err) {
+    return {
+      ok: false,
+      code: "URL",
+      problem: err instanceof UnsafeUrlError ? err.message : "Not a fetchable public URL",
+    };
+  }
+  const coverage = await ingestCoverage(url, focus);
+  if (coverage.covered) {
+    return {
+      ok: false,
+      code: "ALREADY_IN_GRAPH",
+      problem:
+        coverage.by === "same_focus"
+          ? `That source was already read for this focus ("${coverage.title}", ${coverage.sourceId}). A different focus, or the whole document, can still be proposed.`
+          : `That source is already in the graph, read in full ("${coverage.title}", ${coverage.sourceId}). If it changed materially, flag the claims that rest on it for reassessment instead.`,
+    };
+  }
+  return { ok: true, url, focus, coverage };
+}
+
+/**
+ * Open the ingest row for an address that passed checkIngestAddress (or join
+ * one another lane opened). The focus is recorded first, so the executor
+ * never runs a scoped row without it. A source the graph holds that no
+ * reading covers is read again: its done row reopens. The row is open work
+ * on the ledger; nothing pays for it here.
+ */
+export async function insertIngestRow(
+  url: string,
+  focus: string | null,
+  coverage: Awaited<ReturnType<typeof ingestCoverage>>
+): Promise<{ ok: true; actionId: string } | { ok: false; code: string; problem: string }> {
+  const group = INGEST_GROUP(url, focus);
   if (focus) await recordIngestFocus(group, url, focus);
   await rawQuery(
     `INSERT INTO actions
@@ -992,29 +1049,7 @@ export async function flagIngest(input: {
           : "The ledger has already closed an ingest of that URL (it ran, or was retired as unreadable); it cannot be raised again.",
     };
   }
-  const acted = await actOnFind({
-    lookoutId: input.lookoutId,
-    grantId: input.grantId,
-    actionId: row.id,
-    claimId: null,
-    url,
-    rationale,
-    budgetMicroUsd: Math.max(0, Math.round(input.budgetMicroUsd || 0)),
-    commissionLimitMicroUsd: Math.max(0, Number(input.commissionLimitMicroUsd) || 0),
-  });
-  const [flag] = await rawQuery<{ id: string }>(
-    `INSERT INTO lookout_flags (lookout_id, kind, url, action_id, rationale, urgency, value_written, sensitivity_label)
-     VALUES ($1, 'ingest', $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [input.lookoutId, url, row.id, rationale, null, null, currentLabel()]
-  );
-  return {
-    ok: true,
-    flag_id: flag!.id,
-    duplicate: false,
-    action_id: row.id,
-    value_written: null,
-    note: `Recorded. The source${focus ? ` (scoped to "${focus}")` : ""} is open work on the ledger. ${acted.note}`,
-  };
+  return { ok: true, actionId: row.id };
 }
 
 /**

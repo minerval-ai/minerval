@@ -23,7 +23,7 @@ import { loadConfig } from "../config.js";
 import { microUsdToOwls, owlsToMicroUsd } from "./owl.js";
 import { REQUEST_GROUP, ensureRequestActions } from "./action-service.js";
 import { researcherOffMessage, researcherState } from "./researcher-availability.js";
-import { commissionAction, commissionNodePass, commissionNoteField } from "./commission-service.js";
+import { commissionAction, commissionNodePass, commissionNoteField, type CommissionPayer } from "./commission-service.js";
 import {
   POLICY_BOUNDS,
   getEffectiveAllocationPolicy,
@@ -229,6 +229,28 @@ export async function allocateMandateToRequest(input: {
   requestId: string;
   microUsd: number;
 }): Promise<MandateRequestAllocateResult> {
+  return commissionRequestWork({
+    payer: { kind: "grant", grantId: input.grantId },
+    requestId: input.requestId,
+    microUsd: input.microUsd,
+    reason: "The mandate's Grantmaker commissioned it.",
+    commissionedBy: "grantmaker",
+  });
+}
+
+/**
+ * Commission the work on a request whole from any payer: a mandate, or a
+ * running agent from its own budget (the commission tool's kind request,
+ * which is how a Steward pays for work on a request from its node's money).
+ * The request is the brief; the payer decides whether and how much.
+ */
+export async function commissionRequestWork(input: {
+  payer: CommissionPayer;
+  requestId: string;
+  microUsd: number;
+  reason: string;
+  commissionedBy: string;
+}): Promise<MandateRequestAllocateResult> {
   if (!(input.microUsd > 0)) return { ok: false, code: "BAD_AMOUNT", message: "Commission it with a positive budget" };
   const state = await requestState(input.requestId);
   if (!state.ok) return state;
@@ -236,11 +258,11 @@ export async function allocateMandateToRequest(input: {
   const row = await openRequestRow(input.requestId);
   if (!row) return { ok: false, code: "COVERED", message: "Work on this request is underway; nothing is open to commission" };
   const result = await commissionAction({
-    payer: { kind: "grant", grantId: input.grantId },
+    payer: input.payer,
     actionId: row.id,
     budgetMicroUsd: Math.round(input.microUsd),
-    reason: "The mandate's Grantmaker commissioned it.",
-    commissionedBy: "grantmaker",
+    reason: input.reason,
+    commissionedBy: input.commissionedBy,
   });
   if (!result.ok) {
     const code = result.code === "BAD_AMOUNT" || result.code === "RESEARCHER_OFF" ? result.code : ("NO_ROOM" as const);

@@ -59,6 +59,7 @@ import { turnBudgetLine } from "../prompts/turn-budget.js";
 import { getInboxToolDefinitions, executeInboxTool } from "../tools/inbox-tools.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
 import { executeLookoutTool, getLookoutToolDefinitions, nodeLookoutNote } from "../tools/lookout-tools.js";
+import { executeNodeFundTool, getNodeFundToolDefinition, nodeFundNote } from "../tools/node-fund-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executePolicyReadTool, getPolicyReadToolDefinition } from "../tools/policy-read-tool.js";
@@ -954,6 +955,8 @@ async function runClaimStewardImpl(input: {
     ...getStewardToolDefinitions().filter((t) => !withheldFor(kind).has(t.name)),
     ...getInboxToolDefinitions(),
     ...getSpendToolDefinitions(),
+    // The node's own money, which every kind of Steward holds (node-fund-tools.ts).
+    getNodeFundToolDefinition(),
     // Every kind of Steward may keep watch after its pass, with the lookout
     // tools every poster has (lookout-tools.ts), on its own node's lookouts.
     ...getLookoutToolDefinitions(),
@@ -1092,6 +1095,8 @@ a cent.`
   // The watches earlier passes posted on this node, with their funds and
   // what they raised (lookout-tools.ts). Nothing when there are none.
   const lookoutNote = await nodeLookoutNote(input.claimId).catch(() => "");
+  // The node's fund: what it holds, always stated (node-fund-tools.ts).
+  const fundNote = await nodeFundNote(input.claimId).catch(() => "");
 
   const userMessage = `You have been triggered to steward a ${noun}.
 
@@ -1100,7 +1105,7 @@ Trigger: ${input.trigger}
 ${kind === "artifact" ? noun.charAt(0).toUpperCase() + noun.slice(1) : kind === "claim" ? "Claim" : kind === "quantity" ? "Quantity" : "Question"} ID: ${input.claimId}
 ${input.context.trim() ? `Context: ${input.context}\n\n` : ""}${inbox.brief ? `${inbox.brief}\n\n` : ""}${turnBudgetLine(iterationBudget, { canSpend: true })}
 
-${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookoutNote ? `\n\n${lookoutNote}` : ""}${elicitNote}${pangramNote}${sandboxNote}${connectionTools.note ? `\n\n${connectionTools.note}` : ""}${fileSetTools.note ? `\n\n${fileSetTools.note}` : ""}${skillsNote}`;
+${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${changesNote ? `\n\n${changesNote}` : ""}${lookoutNote ? `\n\n${lookoutNote}` : ""}${elicitNote}${pangramNote}${sandboxNote}${connectionTools.note ? `\n\n${connectionTools.note}` : ""}${fileSetTools.note ? `\n\n${fileSetTools.note}` : ""}${skillsNote}`;
 
   // One cached block for the constitution and role; skills arrive as tool
   // results when the run loads them.
@@ -1259,6 +1264,8 @@ ${task.text}\n\n${PAYER_TOLD}${changesNote ? `\n\n${changesNote}` : ""}${lookout
     if (sessionOutput !== null) return sessionOutput;
     const spendOutput = await executeSpendTool(name, toolInput);
     if (spendOutput !== null) return spendOutput;
+    const fundOutput = await executeNodeFundTool(name, toolInput);
+    if (fundOutput !== null) return fundOutput;
     const lookoutOutput = await executeLookoutTool(name, toolInput, {
       poster: { kind: "node", nodeId: input.claimId },
       createdBy: `${getUsageContext().agent ?? "steward"}:${input.claimId}`,

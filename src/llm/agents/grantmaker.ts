@@ -16,6 +16,7 @@
  * prompt: the integrity of the claim graph and the truth outrank the
  * funder, and ideology-warping mandates are declined outright.
  */
+import { FUND_NODE_TOOL, executeFundNode } from "../../services/node-fund-service.js";
 import { isOpenLabel } from "../../labels.js";
 import { membersOnly } from "../../permissions.js";
 import { grantmakingPromisedPrivate, PRIVATE_GRANTMAKING_REASON } from "../private-grantmaking.js";
@@ -739,6 +740,7 @@ async function runGrantmakerTurnImpl(input: {
           ...getMandateOperationsToolDefinitions({ chat: true }),
           adjustTool,
           regrantTool,
+          FUND_NODE_TOOL,
           spawnTool,
           ...bountyTools,
           ...lookoutTools,
@@ -1454,6 +1456,9 @@ export async function executeManagementTool(
       [grantId]
     );
     return JSON.stringify(row ?? { claims: 0 });
+  }
+  if (name === "fund_node") {
+    return executeFundNode(grantId, toolInput);
   }
   if (name === "regrant") {
     const { createRegrant } = await import(
