@@ -771,7 +771,11 @@ one of them takes a row already recorded at another for the same id and
 version, the one with the most stored text (never an abs row for a pdf or
 html address), and where an older pair is still two rows, a quotation not in
 its own row's text is checked against the other's, and the reading says so
-(#1047). One reading
+(#1047). An ingest of an abs address reads the paper itself, from its pdf
+address and, where arXiv will not serve that, its html one
+(`arxivFullTextAddresses`, #1394); an Extractor that finds it was given only
+part of a document reports it as `partial`, and the reading does not count
+as covering the document. One reading
 per instance, replaced in place. `claim_provenance_edges` is the load-bearing
 edge: from one source's assertion of the claim (an instance) to the document
 that assertion draws on (a source, which need not assert the claim itself;

@@ -94,7 +94,7 @@ vi.mock("../../../src/config.js", () => ({
   loadConfig: () => ({ pipelineEpoch: 1 }),
 }));
 
-import { handleUrlExtraction, statedFigures } from "../../../src/workers/url-extraction.js";
+import { fetchUrlContent, handleUrlExtraction, statedFigures } from "../../../src/workers/url-extraction.js";
 import { claims, claimInstances } from "../../../src/db/schema.js";
 import { recordExtraction } from "../../../src/services/ingest-focus-service.js";
 import { requestCuration } from "../../../src/services/curation-service.js";
@@ -104,6 +104,7 @@ import { matchClaim } from "../../../src/llm/agents/matcher.js";
 import { recordSourceKind } from "../../../src/services/source-service.js";
 import {
   DOCUMENT_MAX_DOWNLOAD_BYTES,
+  HttpStatusError,
   ResponseTooLargeError,
   fetchPublicUrl,
 } from "../../../src/services/url-guard.js";
@@ -154,6 +155,41 @@ beforeEach(() => {
   h.attempt = 1;
   h.holdsFor = Infinity;
   h.rawContent = "the text";
+});
+
+describe("fetching an arXiv paper from its abstract address (#1394)", () => {
+  const fetched = () => vi.mocked(fetchPublicUrl).mock.calls.map((c) => c[0]);
+
+  it("reads the paper's PDF, not the abstract page, version kept", async () => {
+    vi.mocked(fetchPublicUrl).mockReset().mockResolvedValueOnce("the paper");
+    expect(await fetchUrlContent("https://arxiv.org/abs/2407.05694v2")).toBe("the paper");
+    expect(fetched()).toEqual(["https://arxiv.org/pdf/2407.05694v2"]);
+  });
+
+  it("falls back to the HTML rendering when arXiv will not serve the PDF, and names the PDF's refusal when neither is served", async () => {
+    vi.mocked(fetchPublicUrl)
+      .mockReset()
+      .mockRejectedValueOnce(new HttpStatusError("https://arxiv.org/pdf/2507.07765", 404, null))
+      .mockResolvedValueOnce("the html paper");
+    expect(await fetchUrlContent("https://www.arxiv.org/abs/2507.07765")).toBe("the html paper");
+    expect(fetched()).toEqual(["https://arxiv.org/pdf/2507.07765", "https://arxiv.org/html/2507.07765"]);
+
+    vi.mocked(fetchPublicUrl)
+      .mockReset()
+      .mockRejectedValueOnce(new HttpStatusError("https://arxiv.org/pdf/2507.07765", 404, null))
+      .mockRejectedValueOnce(new HttpStatusError("https://arxiv.org/html/2507.07765", 404, null));
+    await expect(fetchUrlContent("https://arxiv.org/abs/2507.07765")).rejects.toMatchObject({
+      url: "https://arxiv.org/pdf/2507.07765",
+    });
+  });
+
+  it("fetches any other address, an arXiv pdf address included, as given", async () => {
+    vi.mocked(fetchPublicUrl).mockReset().mockResolvedValue("text");
+    await fetchUrlContent("https://arxiv.org/pdf/2505.23836");
+    await fetchUrlContent("https://example.org/abs/2505.23836");
+    expect(fetched()).toEqual(["https://arxiv.org/pdf/2505.23836", "https://example.org/abs/2505.23836"]);
+    vi.mocked(fetchPublicUrl).mockReset();
+  });
 });
 
 describe("fetching the document (#1068)", () => {

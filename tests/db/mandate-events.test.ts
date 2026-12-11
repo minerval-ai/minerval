@@ -114,6 +114,27 @@ describe("collecting a mandate's events", () => {
     expect(await collectMandateEvents(grantId)).toBe(0);
   });
 
+  it("says what the Extractor reported of a document it read only part of (#1394)", async () => {
+    const { grantId } = await mandate();
+    const [src] = await rawQuery<{ id: string }>(`INSERT INTO sources (title, url) VALUES ('Abs', 'https://arxiv.org/abs/2407.05694') RETURNING id`);
+    const [job] = await rawQuery<{ id: string }>(
+      `INSERT INTO jobs (type, status, input, result, completed_at) VALUES ('url_extraction', 'completed', '{}', $1::jsonb, now()) RETURNING id`,
+      [JSON.stringify({ claims_extracted: 1, document_problem: { kind: "partial", note: "The abstract page, not the paper." } })]
+    );
+    await rawQuery(
+      `INSERT INTO grant_sources (grant_id, source_id, url, job_id, created_at) VALUES ($1, $2, 'https://arxiv.org/abs/2407.05694', $3, now() - interval '10 seconds')`,
+      [grantId, src!.id, job!.id]
+    );
+    expect(await collectMandateEvents(grantId)).toBe(1);
+    const { events } = await pendingMandateEvents(grantId);
+    expect(events[0]!.payload).toMatchObject({ document_problem: "partial", document_problem_note: "The abstract page, not the paper." });
+    expect(describeMandateEvent(events[0]!)).toBe(
+      "Ingested https://arxiv.org/abs/2407.05694: extraction completed and found no claims; no nodes linked to it. " +
+        'The Extractor reported the document as partial ("The abstract page, not the paper."). A reading with a ' +
+        "document problem does not count as covering the document."
+    );
+  });
+
   it("says a failed extraction failed, and tells a mandate attributed to an extracted source so", async () => {
     const { grantId } = await mandate();
     const [bad] = await rawQuery<{ id: string }>(`INSERT INTO sources (title, url) VALUES ('Gone', 'https://example.org/gone') RETURNING id`);
