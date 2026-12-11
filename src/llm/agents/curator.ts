@@ -41,6 +41,7 @@ import {
 import { loadConfig } from "../../config.js";
 import { withAgent, withSkills } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createWebTools } from "../tools/web-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
@@ -121,7 +122,12 @@ async function runCuratorImpl(input: {
   // Read, never kept: a judgment that should rest on a reading is recorded
   // by an agent that keeps it (tools/connection-tools.ts).
   const connectionTools = await createConnectionTools({ config, role: "curator", keeps: false });
+  // The open web, for an identity or placement call that turns on what a
+  // source or a literature says (web-tools.ts). Every agent has it; the
+  // Curator had no reason written for going without.
+  const webTools = createWebTools(model);
   const tools = [
+    ...webTools.definitions,
     ...connectionTools.definitions,
     ...claimContextTools,
     getMatcherToolDefinition(),
@@ -209,6 +215,8 @@ ${turnBudgetLine(CURATOR_MAX_TURNS, { canSpend: true })}${skillLoader.pointerNot
     executeTool: async (name, toolInput) => {
       const loaded = await skillLoader.execute(name, toolInput);
       if (loaded !== null) return loaded;
+      const web = await webTools.execute(name, toolInput);
+      if (web !== null) return web;
       if (isSkillTool(name)) return executeSkillTool(name, toolInput, { role: "curator" });
       if (name === GET_RESEARCH_RUN_TOOL_NAME) return readResearchRun(toolInput, { curator: true, role: "curator" });
       // The report channel first (#366): null means "not my tool".

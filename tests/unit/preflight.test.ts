@@ -678,14 +678,15 @@ describe("outside services", () => {
   });
 
   it("web search fails when a searching role's model is searched through OpenRouter and its key is missing", () => {
-    const anthropicOnly = { lookoutModel: MODELS.sonnet, researcherCheapModel: MODELS.sonnet };
+    const cheapRoles = { programOfficerModel: MODELS.sonnet, consistencyModel: MODELS.sonnet };
+    const anthropicOnly = { ...cheapRoles, lookoutModel: MODELS.sonnet, researcherCheapModel: MODELS.sonnet };
     expect(check("web_search", { config: config(anthropicOnly) })).toMatchObject({
       status: "pass",
-      message: "Open-web search runs inside Anthropic's API for all 9 roles that search; it has no off switch.",
+      message: "Open-web search runs inside Anthropic's API for all 14 roles that search; it has no off switch.",
     });
-    const mixed = { lookoutModel: OPENROUTER_MODELS.flash, researcherCheapModel: MODELS.sonnet };
+    const mixed = { ...cheapRoles, lookoutModel: OPENROUTER_MODELS.flash, researcherCheapModel: MODELS.sonnet };
     expect(check("web_search", { config: config(mixed) }).message).toBe(
-      "Open-web search runs inside Anthropic's API for 8 roles and through OpenRouter for lookout, " +
+      "Open-web search runs inside Anthropic's API for 13 roles and through OpenRouter for lookout, " +
         "and OPENROUTER_API_KEY is set; it has no off switch."
     );
     expect(check("web_search", { config: config({ ...mixed, openrouterApiKey: "" }) })).toMatchObject({
@@ -699,7 +700,7 @@ describe("outside services", () => {
   it("lists the agents that are given web search as the code has them", () => {
     const agents = join(SRC, "llm", "agents");
     const withSearch = readdirSync(agents)
-      .filter((file) => readFileSync(join(agents, file), "utf8").includes("createWebSearch("))
+      .filter((file) => /createWeb(Search|Tools)\(/.test(readFileSync(join(agents, file), "utf8")))
       .sort();
     expect(Object.keys(WEB_SEARCH_AGENT_MODELS).sort()).toEqual(withSearch);
   });

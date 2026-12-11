@@ -819,19 +819,24 @@ function checkEmbeddings({ config }: PreflightFacts): Outcome {
 
 /**
  * The roles whose agents are given web_search, by the config field of the
- * model each runs (the callers of createWebSearch in src/llm/agents).
+ * model each runs (the callers of createWebSearch or createWebTools in
+ * src/llm/agents).
  * tests/unit/preflight.test.ts fails when an agent file gains or loses the
  * tool, so this list is revisited when that changes.
  */
 export const WEB_SEARCH_AGENT_MODELS: Readonly<Record<string, readonly string[]>> = {
+  "audit-agent.ts": ["auditModel"],
   "claim-steward.ts": ["stewardModel", "stewardStrongModel"],
+  "consistency-checker.ts": ["consistencyModel", "consistencyStrongModel"],
   "contribution-reviewer.ts": ["governanceModel"],
   "correspondent.ts": ["correspondentModel"],
+  "curator.ts": ["curatorModel"],
   "dispute-arbitrator.ts": ["arbitrationModel"],
   "grantmaker.ts": ["grantmakerModel"],
   "grantor.ts": ["grantmakerModel"],
   "mandate-review.ts": ["grantmakerModel"],
   "lookout.ts": ["lookoutModel"],
+  "program-officer.ts": ["programOfficerModel"],
   "researcher.ts": ["researcherStrongModel", "researcherStandardModel", "researcherCheapModel"],
 };
 
