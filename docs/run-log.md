@@ -316,4 +316,7 @@ the copy of Minerval each one runs, is no exception: it reaches the
 provider through the eval session worker's gateway, which relays it with
 `relayMessages`, or `relayOpenAiDialect` for the copy's other providers,
 inside the session's own run, so it is metered and logged there like any
-other call (docs/eval-sessions.md, "The gateway").
+other call (docs/eval-sessions.md, "The gateway"). So is an experiment
+session's: its Claude Code's calls and its experiment's calls to the models
+under test, the latter logged with `under_test: true` and the model that
+served them (docs/experiment-sessions.md, "Two kinds of model call").

@@ -321,3 +321,23 @@ cap_text_analysis_owls = 0.1
 # tunnels to allowed_hosts) or "open" (docs/eval-sessions.md, "Its network").
 # egress = "allowlist"
 # allowed_hosts = ["registry.npmjs.org", "pypi.org", "files.pythonhosted.org"]
+
+# Experiment sessions (docs/experiment-sessions.md): Claude Code sessions that
+# design and run experiments on models, pre-registered before any model under
+# test is called. A worker of their own: npm run worker:experiment.
+# [experiment_sessions]
+# enabled = false
+# model = "claude-opus-5-5"
+# launcher = "docker"
+# image = "minerval-experiment-session:latest"
+# gateway_url = "http://host.docker.internal:8791"
+# ecs_cluster = "minerval-experiment"
+# ecs_task_definition = "minerval-experiment-session"
+# ecs_subnets = ["subnet-0123"]
+# ecs_security_groups = ["sg-0123"]
+# ecs_public_ip = false
+# docker_network = "minerval_experiment"
+# docker_memory = "8g"
+# docker_cpus = "2"
+# egress = "allowlist"
+# allowed_hosts = ["registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "huggingface.co", "hf.co", "github.com", "githubusercontent.com"]

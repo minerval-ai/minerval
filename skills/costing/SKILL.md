@@ -7,7 +7,7 @@ description: >-
   worth doing is a separate judgment.
 metadata:
   minerval:
-    version: 11
+    version: 12
     since_epoch: 2026-09-domain-skills
     changelog:
       3: Consistency sweeps are on cost_sheet and fundable as plan items (#831), so the Grantmaker prices one by its partition's size.
@@ -19,6 +19,7 @@ metadata:
       8: "A plan item is standard unless it names strong (#956); a deepen item orders first assessments for unassessed children only (#961); a waiting order no longer holds later ones; an order can be amended or withdrawn until its pass runs, and extend_plan previews what items would commission."
       9: "A mandate is paced as needed or steady, not by a daily rate, and its Grantmaker holds a reserve; the Grantmaker runs in one long session whose sittings re-read the conversation; research is commissioned."
       11: "An eval session (commission kind eval_session, where a deployment runs them) is priced by its model calls and its container's hours together; there is no cost_sheet series for it yet."
+      12: "An experiment session (commission kind experiment_session, where a deployment runs them) is priced like an eval session: its own calls, the experiment's calls to the models under test and its container's hours; there is no cost_sheet series for it yet."
       10: "Budgets are set at what the work needs, with cost_sheet's figures read as a floor (they are what past runs spent under their budgets); a first pass on a node with no sources, or on a live story, usually needs $3 to $5; petition as soon as a run sees it needs more."
     kind: method
 ---
@@ -137,6 +138,15 @@ work:
   an afternoon's eval on the strong tier is tens of owls, and a session
   that runs the pipeline over a whole corpus cluster can be more. Say in
   the brief what it should leave out if the money runs short.
+- **experiment_session**, where the deployment runs them (commission kind
+  experiment_session): a Claude Code session that runs a pre-registered
+  experiment on models. Its budget pays its own model calls, every call
+  the experiment makes to the models under test (and to any grader or
+  judge model), and its container by the hour. The experiment's calls are
+  usually most of it: price them as samples × calls per sample × the
+  tested model's price, for each model, and add the session's own work.
+  cost_sheet has no series for it yet. Say in the brief what it should
+  leave out if the money runs short.
 - **curation**: one Curator run for each curate row you commission.
 - **consistency sweeps**: one sweep per partition you buy, priced by the
   partition's size: cost_sheet's per-node figure times its assessed
@@ -216,11 +226,14 @@ choose, so price each step on that tier's line of cost_sheet. Then build
 the quote from the steps, as above, and report it in budget_quote_usd
 with the plan it prices in plan. Quote only what the run that takes the
 request up can do, which is what a Researcher can do: read, search,
-query the graph, and compute in a sandbox with no network. Work that
-needs a GPU, a model API, a training run, a lab or new data collected
-from people is not a Researcher's at any price: report cannot_be_met
-with what it needs and who could do it, or quote the desk part alone and
-say plainly what the quote leaves out.
+query the graph, and compute in a sandbox with no network, and, where
+the deployment runs experiment sessions (the task message says), commission
+one for an experiment on models: quote that as the session's budget, priced
+as above, plus the run's part in briefing it. Work that needs a GPU, a
+training run, a lab or new data collected from people, or an experiment on
+models where no experiment sessions run, is not a Researcher's at any
+price: report cannot_be_met with what it needs and who could do it, or
+quote the desk part alone and say plainly what the quote leaves out.
 Spend on scoping only what the quote needs; a scoping run that drifts into
 doing the work spends the scoping budget on work no one has yet agreed to
 fund.

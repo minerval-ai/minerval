@@ -1,8 +1,10 @@
 /**
- * The launchers' check, where eval sessions are held to a list of hosts
- * (src/services/eval-launcher.ts, docs/eval-sessions.md, "Its network"): a
+ * The launchers' check, where sessions are held to a list of hosts
+ * (src/services/session-launcher.ts, docs/eval-sessions.md, "Its network"): a
  * container the launcher can see would reach more than the gateway is never
- * started, and the refusal says how to set the network up or turn the list off.
+ * started, and the refusal says how to set the network up or turn the list off,
+ * naming the settings of the instrument whose session it is. Shown here with
+ * eval sessions' settings (evalContainerSettings).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -29,7 +31,13 @@ async function launchers(env: Partial<Record<(typeof KEYS)[number], string>>) {
     else process.env[k] = env[k];
   }
   vi.resetModules();
-  return import("../../../src/services/eval-launcher.js");
+  const mod = await import("../../../src/services/session-launcher.js");
+  const { evalContainerSettings } = await import("../../../src/services/eval-session-service.js");
+  return {
+    ...mod,
+    ecsLauncher: () => mod.ecsLauncher(evalContainerSettings),
+    dockerLauncher: () => mod.dockerLauncher(evalContainerSettings),
+  };
 }
 
 describe("held to the list", () => {
@@ -54,8 +62,14 @@ describe("held to the list", () => {
   it("tells the container whether it is held to the list", async () => {
     const mod = await launchers({});
     const spec = { sessionId: "s1", token: "t", gatewayUrl: "http://gw:8790", image: "i" };
-    expect(mod.containerEnvironment({ ...spec, egress: "allowlist" }).EVAL_EGRESS).toBe("allowlist");
-    expect(mod.containerEnvironment({ ...spec, egress: "open" }).EVAL_EGRESS).toBe("open");
+    expect(mod.containerEnvironment({ ...spec, egress: "allowlist" }, "EVAL").EVAL_EGRESS).toBe("allowlist");
+    expect(mod.containerEnvironment({ ...spec, egress: "open" }, "EVAL").EVAL_EGRESS).toBe("open");
+    expect(mod.containerEnvironment({ ...spec, egress: "open" }, "EXPERIMENT")).toEqual({
+      EXPERIMENT_GATEWAY_URL: "http://gw:8790",
+      EXPERIMENT_SESSION_ID: "s1",
+      EXPERIMENT_SESSION_TOKEN: "t",
+      EXPERIMENT_EGRESS: "open",
+    });
   });
 });
 

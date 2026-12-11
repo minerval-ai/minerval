@@ -5,7 +5,6 @@ import {
   LIST_FIDELITY,
   MODEL_ADEQUACY,
   MODEL_COHERENCE,
-  MODEL_ORIENTATION,
   MODEL_RELATION,
   isFidelity,
   isModelAdequacy,
@@ -24,10 +23,13 @@ import listStyles from "@/components/list/list.module.css";
 import docStyles from "@/components/artifact/artifact.module.css";
 import styles from "./model.module.css";
 
-// A model's page (constitution §II.6, #488): the model itself first, as its
-// Steward describes it, then its assessment (how faithful the description
-// is, whether the model coheres, how it does in each regime it is used for)
-// and how it stands to other models. Its specification is in the rail.
+// A model's page (constitution §II.6, #488). Under its title, the judgment
+// in brief, as a claim's page gives its verdict there: the headline or the
+// description's fidelity, whether the model coheres, who judged it when, and
+// how it fares in each regime. Then the model itself, as its Steward
+// describes it; then the assessment in full and how it stands to other
+// models. A model is identified by its title (§II.6): it has no
+// specification to show.
 
 function fmtDate(iso: string) {
   const d = new Date(iso);
@@ -44,21 +46,62 @@ export function AdequacyMark({ value, size = "sm" }: { value: ModelHeadline | st
   );
 }
 
+function CoherenceMark({ value }: { value: NonNullable<ModelDetail["assessment"]>["coherence"] }) {
+  if (!value) return null;
+  return (
+    <Term gloss={MODEL_COHERENCE[value].def} href={DEFINED_IN.artifact} className={`${styles.mark} ${styles[`c_${value}`] ?? ""}`}>
+      {MODEL_COHERENCE[value].label}
+    </Term>
+  );
+}
+
+/**
+ * The judgment in brief, under the title: what a reader looks for first, as
+ * a claim's page gives its verdict and who reached it before anything else.
+ */
+function InBrief({ m }: { m: ModelDetail }) {
+  const a = m.assessment;
+  const regimes = a?.regimes ?? [];
+  return (
+    <div className={styles.inBrief}>
+      <div className="claim-assess">
+        <span className="verdict-pair">
+          {m.headline ? <AdequacyMark value={m.headline} size="lg" /> : <FidelityBadge fidelity={m.fidelity} size="lg" of="model" />}
+          {a?.coherence && <CoherenceMark value={a.coherence} />}
+        </span>
+        {a ? (
+          <span className="assess-when">
+            last judged {fmtDate(a.assessed_at)}
+            {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
+            {m.stale ? " · stale" : ""}
+          </span>
+        ) : (
+          <span className="assess-when">not yet judged</span>
+        )}
+      </div>
+      {regimes.length > 0 && (
+        <ul className={styles.briefRegimes} aria-label="How it fares, regime by regime">
+          {regimes.map((r) => (
+            <li key={r.regime}>
+              <AdequacyMark value={r.adequacy} />
+              <span>{r.regime}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {a && (
+        <p className={styles.briefMore}>
+          <a href="#assessment">the assessment in full ↓</a>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Judgments({ m }: { m: ModelDetail }) {
   const a = m.assessment;
   return (
     <>
-      <div className="claim-assess">
-        <span className="verdict-pair">
-          {m.headline ? <AdequacyMark value={m.headline} size="lg" /> : <FidelityBadge fidelity={m.fidelity} size="lg" of="model" />}
-        </span>
-        {a && (
-          <span className="assess-when">
-            last judged {fmtDate(a.assessed_at)}
-            {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
-          </span>
-        )}
-      </div>
       {a && (
         <dl className={styles.judgments}>
           <dt>Description</dt>
@@ -69,13 +112,7 @@ function Judgments({ m }: { m: ModelDetail }) {
             <>
               <dt>Coherence</dt>
               <dd>
-                <Term
-                  gloss={MODEL_COHERENCE[a.coherence].def}
-                  href={DEFINED_IN.artifact}
-                  className={`${styles.mark} ${styles[`c_${a.coherence}`] ?? ""}`}
-                >
-                  {MODEL_COHERENCE[a.coherence].label}
-                </Term>
+                <CoherenceMark value={a.coherence} />
                 {a.coherence_basis && <span className={styles.basis}>{a.coherence_basis}</span>}
               </dd>
             </>
@@ -190,6 +227,8 @@ export function ModelView({ detail, fixture = false }: { detail: ClaimDetail; fi
         title={claim.text}
       />
 
+      <InBrief m={m} />
+
       <section id="description" aria-label="The model">
         {m.document ? (
           <>
@@ -260,13 +299,11 @@ export function ModelView({ detail, fixture = false }: { detail: ClaimDetail; fi
   );
 }
 
-// The left margin of a model's page: its headline or fidelity, a jump-list,
-// and its specification.
+// The left margin of a model's page: its headline or fidelity and a
+// jump-list. The map card and the history link follow it (ClaimMargins).
 export function ModelRail({ detail }: { detail: ClaimDetail }) {
   const m = detail.model!;
   const f = isFidelity(m.fidelity) ? LIST_FIDELITY[m.fidelity] : null;
-  const spec = m.spec;
-  const words = spec?.statement && spec.statement.trim() !== detail.claim.text.trim() ? spec.statement : null;
   return (
     <aside className={listStyles.rail} aria-label="Model">
       <span className="sc">Model</span>
@@ -284,16 +321,6 @@ export function ModelRail({ detail }: { detail: ClaimDetail }) {
           <li><a href="#related"><span className={listStyles.railN}>{m.relations.length}</span> other models</a></li>
         )}
       </ul>
-      {spec && (
-        <dl id="specification" className={listStyles.railSpec} aria-label="Which model this is">
-          {words && (<><dt>Specification</dt><dd>{words}</dd></>)}
-          <dt>Accounts for</dt>
-          {spec.phenomenon ? <dd>{spec.phenomenon}</dd> : <dd className={listStyles.unwritten}>not yet written out</dd>}
-          {spec.orientation && (<><dt>Orientation</dt><dd>{MODEL_ORIENTATION[spec.orientation]}</dd></>)}
-          {spec.held_by && (<><dt>Used by</dt><dd>{spec.held_by}</dd></>)}
-          {spec.not_covered && (<><dt>Not covered</dt><dd>{spec.not_covered}</dd></>)}
-        </dl>
-      )}
     </aside>
   );
 }

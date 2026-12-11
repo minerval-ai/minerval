@@ -1098,15 +1098,6 @@ export const SIR_MODEL: ClaimDetail = {
   // A model has no status; its judgment is model.assessment.
   assessment: null,
   model: {
-    spec: {
-      subtype: "model",
-      statement:
-        "The susceptible–infectious–recovered (SIR) compartmental model of an epidemic's course in a population, first set out by Kermack and McKendrick (1927).",
-      phenomenon: "The rise, peak and end of an epidemic of an infection that confers lasting immunity, in a closed population.",
-      orientation: "descriptive",
-      held_by: "Mathematical epidemiology, as its base model, and outbreak response.",
-      not_covered: "Infections with a long latent period, waning immunity, vaccination, and spatial or age structure, each of which its refinements add.",
-    },
     document: {
       body: `The SIR model follows an epidemic of an infection that confers immunity through a closed population of N people. It divides the population into three compartments and describes how people move between them.
 
@@ -1378,12 +1369,6 @@ export const FLU_GUIDE: ClaimDetail = {
   formalization: null, verification: null, bounty: null, attempts: [], prize_claims: [], research_runs: [],
   assessment: null,
   artifact: {
-    spec: {
-      subtype: "other",
-      statement:
-        "A guide for a general reader to the explanations offered for the 1918 pandemic's unusual killing of adults aged 20 to 40, and how far the graph holds each, in the order a reader new to it would want them.",
-      not_covered: "When and where the pandemic's waves ran, which the graph's timeline of the pandemic covers.",
-    },
     document: null,
     nodes: [
       { id: GUIDE_NODES.spring, text: "The first wave of the 1918 influenza pandemic, in spring 1918, had a case fatality rate below 1% in most places recorded.", kind: "claim", status: "supported", credence: null, standing: null, estimate: null, unit: null, changed_since: false },

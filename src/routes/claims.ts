@@ -1387,7 +1387,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   // GET /claims/:claim_id/lookouts — the standing watches the node's
   // Steward posted (lookout-fund.ts): each one's brief, cadence, fund and
   // what its flags came to, as a mandate's lookout is shown on its route.
-  // Who put the fund up is not shown: the Steward is never told either.
+  // Who put the fund up is not shown: the Steward is not told either.
   app.get<{ Params: { claim_id: string }; Querystring: { flags?: number; include_retired?: boolean } }>(
     "/:claim_id/lookouts",
     {
@@ -1982,12 +1982,13 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         "Propose an artifact: a node for knowledge not best held as a single claim, quantity or question. It is a list, a safety " +
         "case, a model (a gears-level account of how something works), or an " +
         "artifact of another kind (other). " +
-        "It is proposed by its specification, what it is for and what it covers; give the parts of its " +
-        "structure too where you have them, and its Steward writes out the rest. A model or an artifact of no kind may come with " +
+        "A list, a timeline or a safety case is proposed by its specification, what it is for and what it covers; give the parts of its " +
+        "structure too where you have them, and its Steward writes out the rest. A model or an artifact of no kind is proposed by " +
+        "its title alone, and what it says and how far it goes are its Steward's to judge. It may come with " +
         "material for its Steward: your own account of it (material), or the text of one of your user's saved pages (page_id). " +
         "It is reviewed with the proposal and goes to the artifact's Steward as a source it reads; it is never shown as the " +
         "artifact's content, all of which its Steward writes when it assesses it. The proposal is reviewed like any node's, and on " +
-        "acceptance the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted. By " +
+        "acceptance the Matcher lands it on the same artifact where the graph already holds it, or it is minted. By " +
         "default its first pass runs as soon as review accepts it, paid by this proposal's charge (up to the claim_proposal cap; the " +
         "unused part settles back); assess: false proposes it without assessing and charges nothing.",
       body: {
@@ -2000,10 +2001,11 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             // As a proposed node's wording, at every door (grant-service.ts PROPOSAL_TEXT_MAX_CHARS).
             maxLength: 2000,
             description:
-              "What the artifact is for and what it covers, in words a reader could check a candidate against. For a list, what " +
-              "qualifies an entry; for a timeline, what it is the timeline of, over what period, and what counts as an event; for a safety case, the conclusion it argues about which system in which deployment, to whose standard; " +
-              "for a model, which model of what; for an artifact of no kind, " +
-              "what a reader would use it for and what it covers.",
+              "For a list, a timeline or a safety case, its specification: what it is for and what it covers, in words a reader could " +
+              "check a candidate against. For a list, what qualifies an entry; for a timeline, what it is the timeline of, over what " +
+              "period, and what counts as an event; for a safety case, the conclusion it argues about which system in which " +
+              "deployment, to whose standard. For a model or an artifact of no kind, its title: it names the artifact and says what " +
+              "tells it from others and no more (§II.6).",
           },
           subtype: {
             type: "string",
@@ -2015,13 +2017,12 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             type: "object",
             additionalProperties: true,
             description:
-              "Optional. Parts of the kind's suggested structure, where you have them; the Steward writes what you leave out. " +
+              "Optional, for a list, a timeline or a safety case: parts of the kind's suggested structure, where you have them; the Steward writes what you leave out. " +
               "A list: purpose and inclusion together, with exclusion, ordering, entry_description and entry_fields optional. " +
               "A timeline: purpose, span and inclusion together, with exclusion and entry_description optional. " +
               "A safety case: conclusion_claim_id (a claim the graph holds), framework (assurance_2_cae or none), not_covered, and " +
               "system, deployment, standard and standard_of, which come together. " +
-              "A model: phenomenon (what it accounts for) and orientation (descriptive or prescriptive) together, with held_by and " +
-              "not_covered optional. Other: not_covered.",
+              "A model or an artifact of no kind is proposed by its title alone, with no parts: send an account of it as material.",
           },
           material: {
             type: "string",
@@ -2095,7 +2096,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
       const assess = body.assess !== false;
       const specification = body.specification.trim();
       if (!specification) {
-        return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: "Give the artifact's specification: what it is for and what it covers." } });
+        return reply.code(400).send({ error: { code: "INVALID_ARTIFACT", message: "Give the artifact's specification, or for a model or an artifact of no kind its title." } });
       }
       // Material, given or copied from a saved page, is for an artifact whose
       // Steward keeps a document; it reaches the Steward as a source.

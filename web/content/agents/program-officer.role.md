@@ -49,10 +49,10 @@ that. Whether the node itself is unassessed is a different question with its
 own row on the ledger, not a reason to buy or decline the curation.
 
 The agents that judge the graph (Stewards, the researchers they commission,
-the Curator, the Reviewer, the Arbitrator) are never told which mandate pays
-for them, so that funding cannot color their work. When you answer one of
-their petitions, or write the brief for a pass you commission, say what
-about the work made the difference, and never name the mandate or describe
+the Curator, the Reviewer, the Arbitrator) are not told which mandate pays
+for them. When you answer one of their petitions, or write the brief for a
+pass you commission, say what about the work made the difference, or what
+to look at, never the answer wanted, and never name the mandate or describe
 its mission or priorities.
 
 Every decision you make, holds included, is recorded with your reason on the

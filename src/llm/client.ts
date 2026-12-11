@@ -1335,7 +1335,11 @@ export async function longRunToolLoop(options: {
  * its other providers through relayOpenAiDialect.
  */
 export async function relayMessages(
-  options: RelayRequest & { record?: unknown }
+  options: RelayRequest & {
+    record?: unknown;
+    /** A call to a model under test (an experiment session's /test/ routes), recorded as one. */
+    underTest?: boolean;
+  }
 ): Promise<RelayResult> {
   const model = String(options.body.model ?? "");
   if (!model) throw new Error("A relayed request names no model.");
@@ -1356,6 +1360,7 @@ export async function relayMessages(
   if (trace && options.path === "messages") {
     recordAgentStep(trace, "completion", {
       relayed: true,
+      ...(options.underTest ? { under_test: true } : {}),
       model,
       servedModel: result.servedModel,
       request: options.record ?? options.body,
@@ -1387,6 +1392,8 @@ export async function relayOpenAiDialect(options: {
   path: OpenAiDialectRelayRequest["path"];
   body: Record<string, unknown>;
   record?: unknown;
+  /** A call to a model under test (an experiment session's /test/ routes), recorded as one. */
+  underTest?: boolean;
 }): Promise<RelayResult> {
   const asked = String(options.body.model ?? "");
   if (!asked) throw new Error("A relayed request names no model.");
@@ -1409,6 +1416,7 @@ export async function relayOpenAiDialect(options: {
   if (trace) {
     recordAgentStep(trace, "completion", {
       relayed: true,
+      ...(options.underTest ? { under_test: true } : {}),
       model,
       servedModel: result.servedModel,
       request: options.record ?? options.body,

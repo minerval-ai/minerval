@@ -32,6 +32,10 @@ export const PAGE_VERSIONS_KEPT = 20;
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const INLINE_RE = new RegExp(`\\[claim:(${UUID})\\]`, "gi");
+// A node named in prose with a phrase of the writer's own, as an argument's
+// written form names one (an artifact's document uses it): [[claim:<uuid>|phrase]].
+// The bare [[claim:<uuid>]] is caught by INLINE_RE.
+const PHRASE_RE = new RegExp(`\\[\\[claim:(${UUID})\\|[^\\]]*\\]\\]`, "gi");
 const BLOCK_RE = new RegExp(
   `^[ \\t]*\\{\\{\\s*(node|nodes|decomposition)\\s+((?:${UUID}[\\s,]*)+)\\}\\}[ \\t]*$`,
   "gim"
@@ -53,6 +57,7 @@ export function pageEmbeds(body: string): PageEmbeds {
     if (!list.includes(lower)) list.push(lower);
   };
   for (const m of body.matchAll(INLINE_RE)) add(ids, m[1]!);
+  for (const m of body.matchAll(PHRASE_RE)) add(ids, m[1]!);
   for (const m of body.matchAll(BLOCK_RE)) {
     for (const id of m[2]!.match(UUID_RE) ?? []) {
       add(ids, id);

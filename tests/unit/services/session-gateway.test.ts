@@ -17,7 +17,7 @@ import {
   tunnelTarget,
   type Gateway,
   type GatewaySession,
-} from "../../../src/services/eval-gateway.js";
+} from "../../../src/services/session-gateway.js";
 
 let gateway: Gateway | null = null;
 afterEach(async () => {
@@ -28,6 +28,7 @@ afterEach(async () => {
 function session(over: Partial<GatewaySession> = {}, spent = 0, ceiling = 1_000_000): GatewaySession {
   return {
     id: "s1",
+    noun: "eval session",
     start: async () => ({ brief: "measure the matcher" }),
     spend: () => ({ spentMicroUsd: spent, ceilingMicroUsd: ceiling, hostingMicroUsd: 0 }),
     relay: async (input) => {
@@ -311,6 +312,97 @@ function connectThrough(base: string, target: string, token: string | null): Pro
     req.end();
   });
 }
+
+describe("the routes for a model under test", () => {
+  const call = (base: string, path: string) =>
+    fetch(`${base}${path}`, {
+      method: "POST",
+      headers: { "x-api-key": "evs_tok" },
+      body: JSON.stringify({ model: "claude-haiku-5-5", messages: [], max_tokens: 10 }),
+    });
+
+  it("are not served to a session whose instrument offers none", async () => {
+    const base = await up(session());
+    const res = await call(base, "/test/v1/messages");
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toContain("no routes for a model under test");
+  });
+
+  it("are held with the instrument's reason while it refuses, and relayed as calls under test once it does not", async () => {
+    let refusal: string | null = "Pre-register first.";
+    const seen: Array<{ path: string; underTest?: boolean }> = [];
+    const base = await up(
+      session({
+        underTest: { refusal: () => refusal },
+        relay: async (input) => {
+          seen.push({ path: input.path, underTest: input.underTest });
+          return { body: { id: "msg_1", content: [] }, usage: null, servedModel: "claude-haiku-5-5" };
+        },
+        relayOpenAiDialect: async (input) => {
+          seen.push({ path: input.path, underTest: input.underTest });
+          return { body: { id: "resp_1" }, usage: null, servedModel: String(input.body.model) };
+        },
+      })
+    );
+    const held = await call(base, "/test/v1/messages");
+    expect(held.status).toBe(403);
+    expect(((await held.json()) as { error: { message: string } }).error.message).toBe("Pre-register first.");
+    // The session's own calls are never held.
+    expect((await call(base, "/v1/messages")).status).toBe(200);
+
+    refusal = null;
+    expect((await call(base, "/test/v1/messages")).status).toBe(200);
+    expect((await call(base, "/test/openai/v1/responses")).status).toBe(200);
+    expect(seen).toEqual([
+      { path: "messages", underTest: false },
+      { path: "messages", underTest: true },
+      { path: "responses", underTest: true },
+    ]);
+  });
+
+  it("carry no other route: the runner's, the checkout and the services are on the ordinary routes alone", async () => {
+    const base = await up(session({ underTest: { refusal: () => null } }));
+    for (const path of ["/test/session", "/test/session/checkout", "/test/openai/v1/embeddings"]) {
+      const res = await fetch(`${base}${path}`, { method: path.endsWith("embeddings") ? "POST" : "GET", headers: { "x-api-key": "evs_tok" }, body: path.endsWith("embeddings") ? "{}" : undefined });
+      expect(res.status, path).toBe(404);
+    }
+  });
+});
+
+describe("an instrument's own routes", () => {
+  it("are served with the JSON body, and answered as the instrument answers", async () => {
+    const bodies: unknown[] = [];
+    const base = await up(
+      session({
+        routes: {
+          "/session/preregistration": async (body) => {
+            bodies.push(body);
+            return body.plan ? { status: 200, body: { n: 1 } } : { status: 400, body: { error: "A plan is needed." } };
+          },
+        },
+      })
+    );
+    const post = (body: unknown) =>
+      fetch(`${base}/session/preregistration`, { method: "POST", headers: { "x-api-key": "evs_tok" }, body: JSON.stringify(body) });
+    const ok = await post({ plan: "Run it." });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ n: 1 });
+    const refused = await post({});
+    expect(refused.status).toBe(400);
+    expect(bodies).toEqual([{ plan: "Run it." }, {}]);
+  });
+
+  it("are held until a session held to the list shows it is confined", async () => {
+    const base = await up(
+      session({
+        egress: { mode: "allowlist", hosts: async () => [], probed: () => {}, note: () => {} },
+        routes: { "/session/preregistration": async () => ({ status: 200, body: { n: 1 } }) },
+      })
+    );
+    const res = await fetch(`${base}/session/preregistration`, { method: "POST", headers: { "x-api-key": "evs_tok" }, body: "{}" });
+    expect(res.status).toBe(403);
+  });
+});
 
 describe("the deployment's outside services", () => {
   it("sends the copy's call on with the deployment's credential, in place of the session's token, and charges it", async () => {

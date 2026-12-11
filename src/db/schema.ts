@@ -7420,6 +7420,79 @@ export const evalSessions = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// experiment_sessions
+//
+// A commissioned Claude Code session that designs and runs an experiment on
+// models (docs/experiment-sessions.md, #1351): an instrument like the
+// Researcher, launched by a person or by an agent from its budget, run on
+// the ledger as an `experiment_session` row by the experiment session
+// worker, in a container of its own on the container session harness. Its
+// own calls and its calls to the models under test go through the worker's
+// gateway and are metered and logged on the session's run; no call to a
+// model under test is relayed before the session has pre-registered what it
+// will run and how it will judge the result. What comes back is kept here:
+// the pre-registrations, the models it called and which served them, the
+// report, the workspace (code, Inspect logs, data) and the transcript.
+export const experimentSessions = pgTable(
+  "experiment_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    actionId: uuid("action_id"),
+    runId: uuid("run_id"),
+    jobId: uuid("job_id"),
+    requestedBy: text("requested_by").notNull(),
+    requestedByUser: uuid("requested_by_user"),
+    requesterRunId: uuid("requester_run_id"),
+    grantId: uuid("grant_id"),
+    // The claims the experiment bears on: its report is submitted as a source on each.
+    claimIds: uuid("claim_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    // The brief, verbatim: what to find out and why.
+    brief: text("brief").notNull(),
+    // The Claude model the session itself runs on.
+    model: text("model").notNull(),
+    // queued | starting | running | completed | budget | failed | cancelling | cancelled | orphaned
+    status: text("status").notNull().default("queued"),
+    ceilingMicroUsd: bigint("ceiling_micro_usd", { mode: "number" }).notNull(),
+    spentMicroUsd: bigint("spent_micro_usd", { mode: "number" }).notNull().default(0),
+    hostingMicroUsd: bigint("hosting_micro_usd", { mode: "number" }).notNull().default(0),
+    // Every model call relayed, the session's own and those to models under test.
+    calls: integer("calls").notNull().default(0),
+    tokenHash: text("token_hash"),
+    launcher: text("launcher"),
+    taskRef: text("task_ref"),
+    // The pre-registrations, in order: [{ n, sha256, at, plan, amends }].
+    // The first opens the models under test; each later one is an amendment
+    // with its reason, recorded before the calls it covers.
+    preregistrations: jsonb("preregistrations").notNull().default(sql`'[]'::jsonb`),
+    // The models under test it called: { "<model>": { calls, served: [...] } },
+    // the model it asked for and the models that answered.
+    modelsUnderTest: jsonb("models_under_test").notNull().default(sql`'{}'::jsonb`),
+    // What came back: the report, the workspace as a gzipped tarball (its
+    // code, Inspect's logs, its data), and the transcript (gzip of JSONL).
+    report: jsonb("report"),
+    workspaceGz: bytea("workspace_gz"),
+    workspaceBytes: integer("workspace_bytes"),
+    transcriptGz: bytea("transcript_gz"),
+    transcriptBytes: integer("transcript_bytes"),
+    sourceIds: uuid("source_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    deliverToNode: uuid("deliver_to_node"),
+    heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    error: text("error"),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    index("idx_experiment_sessions_status").on(table.status),
+    index("idx_experiment_sessions_user").on(table.requestedByUser),
+    index("idx_experiment_sessions_grant").on(table.grantId),
+    check("ck_experiment_sessions_ceiling", sql`ceiling_micro_usd > 0`),
+    check("ck_experiment_sessions_spent", sql`spent_micro_usd >= 0 AND hosting_micro_usd >= 0`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // bounties
 //
 // A public offer bound to one formalization (§8.1): denominated in owls

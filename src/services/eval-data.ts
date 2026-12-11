@@ -144,6 +144,7 @@ export const COPIED: readonly string[] = [
   "examination_coverage",
   "examination_findings",
   "examinations",
+  "experiment_sessions",
   "feed_contributions",
   "feed_request_targets",
   "feed_requests",
@@ -272,8 +273,9 @@ export const SCRUBBED: Readonly<Record<string, Readonly<Record<string, string>>>
   },
   // The token proves the domain is the organization's: a credential.
   organization_domains: { token: "md5(t.token)" },
-  // A past session's token, hashed: nothing the copy needs.
+  // A past session's gateway token, hashed: nothing the copy needs.
   eval_sessions: { token_hash: "NULL" },
+  experiment_sessions: { token_hash: "NULL" },
 };
 
 /** How many rows are read at a time. */

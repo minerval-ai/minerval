@@ -15,8 +15,8 @@ import { ensureEnforcement } from "../../src/db/enforcement.js";
 import { noteStoredSettings } from "../../src/config.js";
 import { runAtLabel } from "../../src/llm/usage-context.js";
 import { commissionEvalSession, getEvalSession } from "../../src/services/eval-session-service.js";
-import { startGateway, type Gateway } from "../../src/services/eval-gateway.js";
-import type { EvalLauncher } from "../../src/services/eval-launcher.js";
+import { startGateway, type Gateway } from "../../src/services/session-gateway.js";
+import type { EvalLauncher } from "../../src/services/session-launcher.js";
 import { processNextEvalAction } from "../../src/workers/eval-session-executor.js";
 import { OWL, creditOwls, seedUser } from "./helpers.js";
 

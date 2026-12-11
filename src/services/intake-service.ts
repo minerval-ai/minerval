@@ -44,6 +44,7 @@ import { createOrder } from "./order-service.js";
 import { rawQuery } from "../db/client.js";
 import {
   ARTIFACT_NOUNS,
+  namedByTitle,
   proposedArtifactSchema,
   type NodeKind,
   type ProposedArtifact,
@@ -51,7 +52,6 @@ import {
 } from "../schemas/kinds.js";
 import { artifactIdentityText, listSpecLines } from "./artifact-service.js";
 import { mintArtifact, sendProposalMaterial } from "./artifact-mint.js";
-import { modelSpecLines } from "./model-service.js";
 import { caseSpecLines, conclusionOf } from "./safety-case-service.js";
 import { namedPerson } from "./named-person.js";
 
@@ -466,7 +466,7 @@ async function materializeProposedArtifact(contribution: {
   }
   const statement = contribution.proposedCanonicalForm?.trim();
   if (!statement) throw new Error(`propose_artifact contribution ${contribution.id} has no specification`);
-  const parsed = proposedArtifactSchema.safeParse(contribution.proposedArtifact);
+  const parsed = proposedArtifactSchema.safeParse(withoutRetiredParts(contribution.proposedArtifact));
   if (!parsed.success) {
     throw new Error(`propose_artifact contribution ${contribution.id} has no valid subtype: ${parsed.error.message}`);
   }
@@ -494,13 +494,13 @@ async function materializeProposedArtifact(contribution: {
   if (match.is_match && match.matched_claim_id) {
     await db.update(contributions).set({ claimId: match.matched_claim_id }).where(eq(contributions.id, contribution.id));
     // Its Steward hears what was proposed, in case the words say something
-    // its specification should absorb in clearer form.
+    // its specification or its title should absorb in clearer form.
     await enqueueSteward({
       claimId: match.matched_claim_id,
       trigger: "contribution_accepted",
       context:
         `An accepted propose_artifact contribution matched this ${ARTIFACT_NOUNS[proposed.subtype]}. ` +
-        `Proposed specification: "${statement}"` +
+        `${namedByTitle(proposed.subtype) ? "Proposed as" : "Proposed specification"}: "${statement}"` +
         (parts.length > 0 ? `\n${parts.join("\n")}` : ""),
     });
     await sendProposalMaterial({
@@ -574,9 +574,9 @@ export function artifactPartLines(proposed: ProposedArtifact, conclusionText: st
     case "safety_case":
       return caseSpecLines(proposed.parts, conclusionText);
     case "model":
-      return modelSpecLines(proposed.parts);
     case "other":
-      return proposed.parts?.not_covered ? [`Does not cover: ${proposed.parts.not_covered}`] : [];
+      // Identified by the title alone (§II.6): no parts.
+      return [];
   }
 }
 
@@ -611,4 +611,17 @@ async function materializeProposedSource(contribution: {
   });
 
   return { action: "enqueued_extraction", jobId: job.id };
+}
+
+/**
+ * A proposal for a model or an artifact of no kind filed while those still
+ * took parts: its parts are dropped, since such an artifact is identified by
+ * its title alone (§II.6), and what they said is in the proposal's record.
+ */
+function withoutRetiredParts(stored: unknown): unknown {
+  if (!stored || typeof stored !== "object") return stored;
+  const p = stored as { subtype?: unknown; parts?: unknown };
+  if ((p.subtype !== "model" && p.subtype !== "other") || p.parts === undefined) return stored;
+  const { parts: _parts, ...rest } = p;
+  return rest;
 }

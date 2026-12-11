@@ -4,31 +4,18 @@
  * through. Its own process (`npm run worker:eval`), like the solver's, since
  * a session lasts hours.
  *
- * Per session: the ledger row claimed, the session's run opened
- * (withAgent("eval_session")) under the budget its commissioner paid, a
- * token minted for it and registered with the gateway, its container
- * started by the launcher (eval-launcher.ts), and then a watch every
- * WATCH_MS until it ends: the container's hours charged to the budget, the
- * spend written to the row, the ledger row stamped, a cancellation looked
- * for. When the session hands back its result, its changes are pushed as a
- * branch, its report is filed as a source on the claims it bears on, the
- * row is closed, the action completed with what was spent (the rest goes
- * back), and the report delivered to the agent or mandate that asked.
- *
- * Every limit is money. The session is told its budget up front and its
- * spend as it goes (the runner's hooks read GET /session/spend); the
- * gateway relays nothing once it is spent. The container's hours are
- * charged against the same budget, so there is no clock limit: an idle
- * session spends its budget on hours and ends. Two waits are the worker's
- * own and bound no agent: how long a container that has spent its budget
- * has to hand back its result (RESULT_GRACE_MS, so a container that is not
- * reporting is not left running unpaid), and how long a container that
- * stopped has for its result to land.
+ * The ledger, the run, the container and the watch are the container session
+ * harness's (session-harness.ts), which experiment sessions share. What is
+ * eval sessions' own is here: the commit the checkout starts from, the copy of
+ * Minerval the session runs (its providers, settings, outside services,
+ * embeddings and prices, relayed through the gateway), the graph's read
+ * tools, and what is done with what comes back: its changes pushed as a
+ * branch, its report filed as a source on the claims it bears on, and the
+ * report delivered to the agent or mandate that asked.
  */
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { AsyncResource } from "node:async_hooks";
-import { randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -39,30 +26,16 @@ import { rawQuery, closeDb } from "../db/client.js";
 import { loadConfig, storedSettings } from "../config.js";
 import { isOpenLabel } from "../labels.js";
 import { startStoredSettings } from "../services/settings-service.js";
-import { withSystemClearance } from "../db/clearance.js";
 import { relayMessages, relayOpenAiDialect } from "../llm/client.js";
 import { SETTINGS } from "../settings-registry.js";
-import { getUsageContext, runAtLabel, runWithUsageContext, withAgent, withPassBudget } from "../llm/usage-context.js";
-import { recordAgentStep } from "../services/trace-service.js";
-import { meterExternalUsage } from "../services/usage-service.js";
 import {
-  claimAction,
-  completeAction,
-  largestActionFunder,
-  nextRunnableAction,
-  actionBudgetMicroUsd,
-  type RunnableAction,
-} from "../services/action-service.js";
-import { cancelActions } from "../services/action-settlement.js";
-import {
-  EVAL_SESSION_CLOSED,
+  evalLauncher,
   getEvalSession,
   renderEvalReport,
   type EvalSessionRow,
-  type EvalSessionStatus,
 } from "../services/eval-session-service.js";
-import { evalLauncher, type EvalLauncher } from "../services/eval-launcher.js";
-import { RequestDeltas, startGateway, tokenHash, type Gateway, type GatewaySession } from "../services/eval-gateway.js";
+import type { SessionLauncher } from "../services/session-launcher.js";
+import { RequestDeltas, startGateway, type Gateway } from "../services/session-gateway.js";
 import { getGithubBearer, githubAuthConfigured } from "../services/github-app-auth.js";
 import { createEvalGraphTools } from "../services/eval-graph-tools.js";
 import { embedTexts } from "../services/embedding-service.js";
@@ -73,38 +46,24 @@ import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
 import { getOrCreateSource } from "../services/source-service.js";
+import {
+  prefixedLogger,
+  processNextSession,
+  runWorker,
+  startNextSession,
+  traceStep,
+  type Logger,
+  type ProcessResult,
+  type SessionKind,
+} from "./session-harness.js";
 
 const run = promisify(execFile);
 
 export const EVAL_AGENT = "eval_session";
-/** How often a live session is watched: its hours charged, its row stamped, a cancellation looked for. */
-const WATCH_MS = 30_000;
-/** How long a container whose budget is spent has to hand back its result before it is stopped. */
-const RESULT_GRACE_MS = 10 * 60_000;
-/** How long the result of a container that stopped has to land before the session closes without one. */
-const STOPPED_GRACE_MS = 2 * 60_000;
 
-interface Logger {
-  info: (...a: unknown[]) => void;
-  warn: (...a: unknown[]) => void;
-  error: (...a: unknown[]) => void;
-}
+const consoleLogger: Logger = prefixedLogger("[eval]");
 
-const consoleLogger: Logger = {
-  info: (...a) => console.log("[eval]", ...a),
-  warn: (...a) => console.warn("[eval]", ...a),
-  error: (...a) => console.error("[eval]", ...a),
-};
-
-export type EvalDrainStatus = "processed" | "empty" | "disabled" | "skipped";
-
-export interface EvalProcessResult {
-  status: EvalDrainStatus;
-  sessionId?: string;
-  sessionStatus?: EvalSessionStatus;
-  spentMicroUsd?: number;
-  error?: string;
-}
+export type EvalProcessResult = ProcessResult;
 
 /** What the runner hands back (POST /session/result). */
 export interface EvalResult {
@@ -114,16 +73,6 @@ export interface EvalResult {
   diff_stat?: string | null;
   /** The session's transcript: its JSONL files, concatenated and gzipped, base64. */
   transcript_gz_b64?: string | null;
-}
-
-/** The funder a session's spend is attributed to, as the engine finds it for any row. */
-async function funderOf(action: RunnableAction): Promise<{ jobId: string | null; userId: string | null; grantId: string | null }> {
-  const funder: { jobId?: string; userId?: string; grantId?: string } = await largestActionFunder(action.id).catch(() => ({}));
-  if (funder.grantId) {
-    const [grant] = await rawQuery<{ funder_user_id: string }>(`SELECT funder_user_id FROM grants WHERE id = $1`, [funder.grantId]);
-    return { jobId: funder.jobId ?? null, userId: grant?.funder_user_id ?? null, grantId: funder.grantId };
-  }
-  return { jobId: funder.jobId ?? null, userId: funder.userId ?? null, grantId: null };
 }
 
 /** The commit `ref` names in the session's repository, or `ref` itself when it cannot be asked. */
@@ -279,158 +228,43 @@ async function deliver(session: EvalSessionRow): Promise<void> {
   }
 }
 
-/** Close a session a dead worker left running: its container stopped, what it spent settled. */
-async function closeOrphan(action: RunnableAction, session: EvalSessionRow, launcher: EvalLauncher, logger: Logger): Promise<EvalProcessResult> {
-  if (session.task_ref) await launcher.stop(session.task_ref, "the worker running it stopped").catch(() => null);
-  await rawQuery(
-    `UPDATE eval_sessions SET status = 'orphaned', finished_at = now(),
-            error = coalesce(error, 'the worker running it stopped before it ended') WHERE id = $1`,
-    [session.id]
-  );
-  await completeAction(action.id, Number(session.spent_micro_usd)).catch((err) =>
-    logger.error(`completeAction failed for ${action.id}:`, err instanceof Error ? err.message : err)
-  );
-  logger.warn(`session ${session.id} was left running by a stopped worker; closed as orphaned`);
-  return { status: "processed", sessionId: session.id, sessionStatus: "orphaned" };
-}
-
 /**
- * Take the next covered `eval_session` row, if any, and start serving it:
- * null when there is none to take, else the session's id and a promise of
- * how it ended. Sessions run side by side, each paid for by its own
- * commission, so nothing here counts how many are live.
+ * Eval sessions as the container session harness serves them: the
+ * checkout's commit resolved, the copy of Minerval's providers, settings,
+ * services, embeddings and prices given to the runner and relayed, the
+ * graph's read tools served, and what comes back kept and filed.
  */
-export async function startNextEvalAction(
-  gateway: Gateway,
-  opts: { logger?: Logger; launcher?: EvalLauncher; watchMs?: number } = {}
-): Promise<{ disabled: true } | { disabled?: false; done: Promise<EvalProcessResult> } | null> {
-  const logger = opts.logger ?? consoleLogger;
-  if (!loadConfig().evalSessionsEnabled) return { disabled: true };
-  // The row is found and claimed under system clearance: a session
-  // commissioned at a label other than public is not visible outside it.
-  // The session then runs at its row's label, as every ledger lane's work
-  // does (local-runner.ts).
-  const action = await withSystemClearance(
-    "The eval worker finds commissioned sessions at every label and claims one; the session then runs at the label of its own row.",
-    async () => {
-      const next = await nextRunnableAction(["eval_session"]);
-      if (!next) return null;
-      return (await claimAction(next.id, next.sensitivity_label)) ? next : null;
+export const evalSessionKind: SessionKind<EvalSessionRow> = {
+  ledgerKind: "eval_session",
+  agent: EVAL_AGENT,
+  table: "eval_sessions",
+  noun: "eval session",
+  doc: "docs/eval-sessions.md",
+  containerUsage: "eval_container",
+  enabled: () => loadConfig().evalSessionsEnabled,
+  get: getEvalSession,
+  launcher: evalLauncher,
+  async prepare(session, ceiling, launcher) {
+    const config = loadConfig();
+    // Before anything is spent: a copy of the graph goes only where it may (graphCopyRefused).
+    if (session.data === "graph") {
+      const refused = await graphCopyRefused(session.sensitivity_label);
+      if (refused) throw new Error(refused);
     }
-  );
-  if (!action) return null;
-  const done = runAtLabel(action.sensitivity_label, `ledger action ${action.id}`, () =>
-    serveAction(action, gateway, opts.launcher ?? evalLauncher(), logger, opts.watchMs ?? WATCH_MS)
-  );
-  return { done };
-}
-
-/** Take the next row and serve it to its end (tests, a harness). */
-export async function processNextEvalAction(
-  gateway: Gateway,
-  opts: { logger?: Logger; launcher?: EvalLauncher; watchMs?: number } = {}
-): Promise<EvalProcessResult> {
-  const started = await startNextEvalAction(gateway, opts);
-  if (!started) return { status: "empty" };
-  if (started.disabled) return { status: "disabled" };
-  return started.done;
-}
-
-/** Serve one claimed row. */
-async function serveAction(
-  action: RunnableAction,
-  gateway: Gateway,
-  launcher: EvalLauncher,
-  logger: Logger,
-  watchMs: number
-): Promise<EvalProcessResult> {
-  const session = action.target_ref ? await getEvalSession(action.target_ref) : null;
-  if (!session) {
-    await cancelActions({ group: action.exclusion_group, reason: "the eval session it would run no longer exists" }).catch(() => null);
-    return { status: "skipped" };
-  }
-  if (EVAL_SESSION_CLOSED.includes(session.status)) {
-    await completeAction(action.id, Number(session.spent_micro_usd)).catch(() => null);
-    return { status: "skipped", sessionId: session.id };
-  }
-  if (session.status !== "queued") return closeOrphan(action, session, launcher, logger);
-
-  const funder = await funderOf(action);
-  const ceiling = actionBudgetMicroUsd(action);
-  let billed = 0;
-  let failure: unknown = null;
-  try {
-    const metered = await runWithUsageContext({ userId: funder.userId, jobId: funder.jobId }, () =>
-      withPassBudget(
-        { microUsd: ceiling, source: "the budget whoever commissioned this eval session paid", funding: { actionId: action.id } },
-        () => withAgent(EVAL_AGENT, () => serveSession(session, action, ceiling, gateway, launcher, logger, watchMs))
-      )
-    );
-    billed = metered.billedMicroUsd;
-  } catch (err) {
-    failure = err;
-    logger.error(`session ${session.id} failed:`, err instanceof Error ? err.message : err);
-    const [row] = await rawQuery<{ spent_micro_usd: number }>(
-      `UPDATE eval_sessions SET status = CASE WHEN status IN ('completed','budget','cancelled') THEN status ELSE 'failed' END,
-              error = coalesce(error, $2), finished_at = coalesce(finished_at, now())
-        WHERE id = $1 RETURNING spent_micro_usd::float8 AS spent_micro_usd`,
-      [session.id, err instanceof Error ? err.message : String(err)]
-    ).catch(() => []);
-    billed = Number(row?.spent_micro_usd ?? 0);
-  }
-  await completeAction(action.id, billed, { meteredJobId: funder.jobId }).catch((err) =>
-    logger.error(`completeAction failed for ${action.id}:`, err instanceof Error ? err.message : err)
-  );
-  const closed = await getEvalSession(session.id);
-  if (closed && (closed.deliver_to_node || closed.grant_id)) {
-    await deliver(closed).catch((err) => logger.error(`delivering ${session.id} failed:`, err instanceof Error ? err.message : err));
-  }
-  return {
-    status: "processed",
-    sessionId: session.id,
-    sessionStatus: closed?.status,
-    spentMicroUsd: billed,
-    ...(failure ? { error: failure instanceof Error ? failure.message : String(failure) } : {}),
-  };
-}
-
-/** One session, inside its run: launch, watch, take its result, close. */
-async function serveSession(
-  session: EvalSessionRow,
-  action: RunnableAction,
-  ceiling: number,
-  gateway: Gateway,
-  launcher: EvalLauncher,
-  logger: Logger,
-  watchMs: number
-): Promise<void> {
-  const config = loadConfig();
-  const ctx = getUsageContext();
-  const meter = ctx.meter ?? { billedMicroUsd: 0 };
-  if (session.data === "graph") {
-    const refused = await graphCopyRefused(session.sensitivity_label);
-    if (refused) throw new Error(refused);
-  }
-  const commit = await resolveCommit(session.commit_ref);
-  const branch = `${config.evalSessionBranchPrefix}${session.id}`;
-  const token = `evs_${randomBytes(32).toString("base64url")}`;
-  const hourCost = config.evalSessionHourCostMicroUsd;
-  // Where the container may reach (docs/eval-sessions.md, "Its network"):
-  // the mode is the session's from its start; the list is read again at
-  // each tunnel, so a host an administrator adds is open at once.
-  const egressMode = config.evalSessionEgress;
-  const tunnels = new Map<string, { opened: number; refused: number }>();
-  let probe: { confined: boolean; reached: string[] } | null = null;
-
-  // The graph, as the session reads it: the Researcher's read tools, each
-  // call in this run, at its label, on its budget (eval-graph-tools.ts).
-  const graphTools = createEvalGraphTools({ model: session.model });
-  const claims = session.claim_ids.length
-    ? await rawQuery<{ id: string; text: string }>(`SELECT id, text FROM claims WHERE id = ANY($1::uuid[])`, [session.claim_ids])
-    : [];
-
-  if (ctx.trace) {
-    recordAgentStep(ctx.trace, "prompt", {
+    const commit = await resolveCommit(session.commit_ref);
+    const branch = `${config.evalSessionBranchPrefix}${session.id}`;
+    const hourCost = config.evalSessionHourCostMicroUsd;
+    // Where the container may reach (docs/eval-sessions.md, "Its network"):
+    // the mode is the session's from its start; the list is read again at
+    // each tunnel, so a host an administrator adds is open at once.
+    const egressMode = config.evalSessionEgress;
+    // The graph, as the session reads it: the Researcher's read tools, each
+    // call in this run, at its label, on its budget (eval-graph-tools.ts).
+    const graphTools = createEvalGraphTools({ model: session.model });
+    const claims = session.claim_ids.length
+      ? await rawQuery<{ id: string; text: string }>(`SELECT id, text FROM claims WHERE id = ANY($1::uuid[])`, [session.claim_ids])
+      : [];
+    traceStep("prompt", {
       instrument: "eval_session",
       session_id: session.id,
       brief: session.brief,
@@ -447,271 +281,161 @@ async function serveSession(
       egress: egressMode,
       ...(egressMode === "allowlist" ? { allowed_hosts: await sessionHosts() } : {}),
     });
-  }
-
-  let result: EvalResult | null = null;
-  let calls = 0;
-  const deltas = new RequestDeltas();
-  const handle: GatewaySession = {
-    id: session.id,
-    start: AsyncResource.bind(async () => ({
-      session_id: session.id,
-      brief: session.brief,
-      model: session.model,
-      repo: config.evalSessionRepo,
-      commit,
-      branch,
-      budget: { ceiling_micro_usd: ceiling, hour_cost_micro_usd: hourCost },
-      claims,
-      graph: { mcp_path: "/mcp" },
-      requested_by: session.requested_by,
-      data: { mode: session.data, run_logs: session.run_logs, label: session.sensitivity_label },
-      egress: egressMode === "allowlist" ? { mode: egressMode, hosts: await sessionHosts() } : { mode: egressMode },
-      ...relayedProviders(),
-      // The prices the deployment meters at, so the copy's own spend lines
-      // and cost rows are priced as the deployment's (model-price-service.ts).
-      model_prices: await storedModelPrices().catch(() => null),
-    })),
-    spend: () => ({ spentMicroUsd: meter.billedMicroUsd, ceilingMicroUsd: ceiling, hostingMicroUsd: hosting }),
-    relay: AsyncResource.bind(async (input) => {
-      if (input.path === "messages") calls += 1;
-      return relayMessages({ ...input, record: input.path === "messages" ? deltas.record(input.body) : undefined });
-    }),
-    relayOpenAiDialect: AsyncResource.bind(async (input) => {
-      calls += 1;
-      return relayOpenAiDialect(input);
-    }),
-    // The deployment's outside services, each call in the session's run, at
-    // its label and on its budget (eval-services.ts).
-    services: Object.fromEntries(
-      Object.entries(evalServices()).map(([name, service]) => [
-        name,
-        {
-          ...service,
-          clear: AsyncResource.bind(service.clear),
-          meterRequest: AsyncResource.bind(service.meterRequest),
-          meterResponse: AsyncResource.bind(service.meterResponse),
-        },
-      ])
-    ),
-    // In the session's run, at its label, so the provider is cleared for it.
-    embed: AsyncResource.bind(async (texts: string[]) => {
-      calls += 1;
-      return embedTexts(texts);
-    }),
-    // The deployment's graph at the session's label, read in its run
-    // (eval-data.ts), where the commission asked for it.
-    data:
-      session.data === "graph"
-        ? AsyncResource.bind((write: (chunk: string) => Promise<void>) => exportGraphData(write, { runLogs: session.run_logs }))
-        : null,
-    migrations: deploymentMigrations,
-    checkout: async () => {
-      const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
-      return fetch(`${config.githubApiBaseUrl}/repos/${config.evalSessionRepo}/tarball/${encodeURIComponent(commit)}`, {
-        headers: { ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), accept: "application/vnd.github+json" },
-      });
-    },
-    result: async (payload) => {
-      result = payload as unknown as EvalResult;
-    },
-    egress: {
-      mode: egressMode,
-      hosts: sessionHosts,
-      probed: (r) => {
-        probe = r;
-      },
-      note: (host, opened) => {
-        const t = tunnels.get(host) ?? { opened: 0, refused: 0 };
-        if (opened) t.opened += 1;
-        else t.refused += 1;
-        tunnels.set(host, t);
-      },
-    },
-    graph: {
-      definitions: graphTools.definitions,
-      call: AsyncResource.bind(async (name: string, input: Record<string, unknown>) => {
-        const output = await graphTools.call(name, input);
-        if (ctx.trace) recordAgentStep(ctx.trace, "tool_results", { results: [{ name, input, output }] });
-        return output;
-      }),
-    },
-  };
-
-  let hosting = 0;
-  let status: EvalSessionStatus = "running";
-  let error: string | null = null;
-  let taskRef: string | null = null;
-  await rawQuery(
-    `UPDATE eval_sessions SET status = 'starting', run_id = $2, job_id = $3, token_hash = $4, commit_ref = $5,
-            launcher = $6, branch = NULL, started_at = now(), heartbeat_at = now() WHERE id = $1`,
-    [session.id, ctx.runId ?? null, ctx.jobId ?? null, tokenHash(token), commit, launcher.name]
-  );
-  gateway.register(token, handle);
-  try {
-    // Held to the list, a container this launcher can see would reach more
-    // than the gateway is never started (eval-launcher.ts).
-    if (egressMode === "allowlist") await launcher.assertConfined();
-    taskRef = await launcher.start({
-      sessionId: session.id,
-      token,
-      gatewayUrl: config.evalGatewayUrl,
+    const deltas = new RequestDeltas();
+    return {
       image: config.evalSessionImage,
-      egress: egressMode,
-    });
-    await rawQuery(`UPDATE eval_sessions SET status = 'running', task_ref = $2 WHERE id = $1`, [session.id, taskRef]);
-    logger.info(`session ${session.id} started as ${taskRef}`);
-
-    let last = Date.now();
-    let spentAt: number | null = null;
-    let stoppedAt: number | null = null;
-    const chargeHours = AsyncResource.bind(async (ms: number) => {
-      // Hours are charged up to the budget and no further: past it the
-      // container is only waiting to hand back its result.
-      const room = Math.max(0, ceiling - meter.billedMicroUsd);
-      const cost = Math.min(room, Math.round((hourCost * ms) / 3_600_000));
-      if (cost <= 0) return;
-      hosting += cost;
-      await meterExternalUsage({
-        provider: "eval_container",
-        model: `eval-session/${launcher.name}`,
-        units: Math.round(ms / 1000),
-        unitKind: "container_seconds",
-        costMicroUsd: cost,
-      });
-    });
-    for (;;) {
-      await new Promise((r) => setTimeout(r, watchMs));
-      const now = Date.now();
-      await chargeHours(now - last);
-      last = now;
-      const [row] = await rawQuery<{ status: string }>(
-        `UPDATE eval_sessions SET spent_micro_usd = $2, hosting_micro_usd = $3, calls = $4, heartbeat_at = now()
-          WHERE id = $1 RETURNING status`,
-        [session.id, Math.round(meter.billedMicroUsd), hosting, calls]
-      );
-      await rawQuery(`UPDATE actions SET updated_at = now() WHERE id = $1 AND status = 'running'`, [action.id]);
-      if (row?.status === "cancelling") {
-        status = "cancelled";
-        break;
-      }
-      // The container reached the internet without the gateway: it was given
-      // nothing (the gateway holds the brief, the checkout, the graph and
-      // model calls until a probe passes), and it is stopped now.
-      const probed = probe as { confined: boolean; reached: string[] } | null;
-      if (egressMode === "allowlist" && probed && !probed.confined) {
-        status = "failed";
-        error =
-          `the session's container reached the internet without the gateway (${probed.reached.join(", ") || "a public address"}), ` +
-          `so it was stopped before it was told its brief. Its network must reach nothing but the gateway; ` +
-          `docs/eval-sessions.md, "Its network", says how`;
-        break;
-      }
-      if (result) {
-        const r = result as EvalResult;
-        status = r.report?.ended_without_report ? "failed" : meter.billedMicroUsd >= ceiling ? "budget" : "completed";
-        if (r.report?.ended_without_report && typeof r.report.outcome === "string") error = r.report.outcome;
-        break;
-      }
-      if (meter.billedMicroUsd >= ceiling) {
-        spentAt ??= now;
-        if (now - spentAt > RESULT_GRACE_MS) {
-          status = "budget";
-          error = "the budget was spent and the session handed nothing back";
-          break;
-        }
-      }
-      const state = await launcher.state(taskRef).catch(() => "unknown" as const);
-      if (state === "stopped") {
-        stoppedAt ??= now;
-        if (now - stoppedAt > STOPPED_GRACE_MS) {
-          status = meter.billedMicroUsd >= ceiling ? "budget" : "failed";
-          error = "the container stopped without handing back a result";
-          break;
-        }
-      }
-    }
-  } catch (err) {
-    status = "failed";
-    error = err instanceof Error ? err.message : String(err);
-  } finally {
-    gateway.unregister(token);
-    if (taskRef) await launcher.stop(taskRef, `eval session ${status}`).catch(() => null);
-  }
-
-  // What came back.
-  const back = result as EvalResult | null;
-  let pushed: { branch: string; headSha: string } | null = null;
-  if (back?.patches_b64) {
-    const patches = Buffer.from(back.patches_b64, "base64");
-    if (patches.length > 0) {
-      pushed = await pushSessionBranch({ sessionId: session.id, baseSha: commit, patches }).catch((err) => {
-        error = `${error ? `${error}; ` : ""}its changes could not be pushed: ${err instanceof Error ? err.message : err}`;
-        return null;
-      });
-    }
-  }
-  let transcript: Buffer | null = null;
-  if (back?.transcript_gz_b64) {
-    transcript = Buffer.from(back.transcript_gz_b64, "base64");
-  }
-  let transcriptBytes: number | null = null;
-  if (transcript) {
-    try {
-      transcriptBytes = gunzipSync(transcript).length;
-    } catch {
-      transcriptBytes = null;
-    }
-  }
-  await rawQuery(
-    `UPDATE eval_sessions SET status = $2, report = $3::jsonb, branch = $4, head_sha = $5, diff_stat = $6,
-            transcript_gz = $7, transcript_bytes = $8, spent_micro_usd = $9, hosting_micro_usd = $10, calls = $11,
-            error = coalesce($12, error), finished_at = now()
-      WHERE id = $1`,
-    [
-      session.id,
-      status,
-      back?.report ? JSON.stringify(back.report) : null,
-      pushed?.branch ?? null,
-      pushed?.headSha ?? null,
-      back?.diff_stat ?? null,
-      transcript,
-      transcriptBytes,
-      Math.round(meter.billedMicroUsd),
-      hosting,
-      calls,
-      error,
-    ]
-  );
-  const closed = await getEvalSession(session.id);
-  if (closed?.report) {
-    const sourceIds = await fileAsSources(closed).catch((err) => {
-      logger.error(`filing ${session.id} as a source failed:`, err instanceof Error ? err.message : err);
-      return [] as string[];
-    });
-    if (sourceIds.length) await rawQuery(`UPDATE eval_sessions SET source_ids = $2::uuid[] WHERE id = $1`, [session.id, sourceIds]);
-  }
-  if (ctx.trace) {
-    recordAgentStep(ctx.trace, "completion", {
-      instrument: "eval_session",
-      closed: status,
-      error,
-      egress: {
-        mode: egressMode,
-        probe,
-        tunnels: Object.fromEntries(tunnels),
+      gatewayUrl: config.evalGatewayUrl,
+      hourCostMicroUsd: hourCost,
+      egress: { mode: egressMode, hosts: sessionHosts },
+      startColumns: { commit_ref: commit, branch: null },
+      handle: {
+        start: async () => ({
+          session_id: session.id,
+          brief: session.brief,
+          model: session.model,
+          repo: config.evalSessionRepo,
+          commit,
+          branch,
+          budget: { ceiling_micro_usd: ceiling, hour_cost_micro_usd: hourCost },
+          claims,
+          graph: { mcp_path: "/mcp" },
+          requested_by: session.requested_by,
+          data: { mode: session.data, run_logs: session.run_logs, label: session.sensitivity_label },
+          egress: egressMode === "allowlist" ? { mode: egressMode, hosts: await sessionHosts() } : { mode: egressMode },
+          ...relayedProviders(),
+          // The prices the deployment meters at, so the copy's own spend lines
+          // and cost rows are priced as the deployment's (model-price-service.ts).
+          model_prices: await storedModelPrices().catch(() => null),
+        }),
+        relay: async (input) =>
+          relayMessages({ ...input, record: input.path === "messages" ? deltas.record(input.body) : undefined }),
+        relayOpenAiDialect: async (input) => relayOpenAiDialect(input),
+        // The deployment's outside services, each call in the session's run, at
+        // its label and on its budget (eval-services.ts).
+        services: Object.fromEntries(
+          Object.entries(evalServices()).map(([name, service]) => [
+            name,
+            {
+              ...service,
+              clear: AsyncResource.bind(service.clear),
+              meterRequest: AsyncResource.bind(service.meterRequest),
+              meterResponse: AsyncResource.bind(service.meterResponse),
+            },
+          ])
+        ),
+        // In the session's run, at its label, so the provider is cleared for it.
+        embed: async (texts: string[]) => embedTexts(texts),
+        // The deployment's graph at the session's label, read in its run
+        // (eval-data.ts), where the commission asked for it.
+        data:
+          session.data === "graph"
+            ? AsyncResource.bind((write: (chunk: string) => Promise<void>) => exportGraphData(write, { runLogs: session.run_logs }))
+            : null,
+        migrations: deploymentMigrations,
+        checkout: async () => {
+          const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
+          return fetch(`${config.githubApiBaseUrl}/repos/${config.evalSessionRepo}/tarball/${encodeURIComponent(commit)}`, {
+            headers: { ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), accept: "application/vnd.github+json" },
+          });
+        },
+        graph: {
+          definitions: graphTools.definitions,
+          call: AsyncResource.bind(async (name: string, input: Record<string, unknown>) => {
+            const output = await graphTools.call(name, input);
+            traceStep("tool_results", { results: [{ name, input, output }] });
+            return output;
+          }),
+        },
       },
+    };
+  },
+  async finish(session, outcome) {
+    // What came back.
+    const back = outcome.result as EvalResult | null;
+    let error = outcome.error;
+    const commit = (await getEvalSession(session.id))?.commit_ref ?? session.commit_ref;
+    let pushed: { branch: string; headSha: string } | null = null;
+    if (back?.patches_b64) {
+      const patches = Buffer.from(back.patches_b64, "base64");
+      if (patches.length > 0) {
+        pushed = await pushSessionBranch({ sessionId: session.id, baseSha: commit, patches }).catch((err) => {
+          error = `${error ? `${error}; ` : ""}its changes could not be pushed: ${err instanceof Error ? err.message : err}`;
+          return null;
+        });
+      }
+    }
+    const transcript = back?.transcript_gz_b64 ? Buffer.from(back.transcript_gz_b64, "base64") : null;
+    let transcriptBytes: number | null = null;
+    if (transcript) {
+      try {
+        transcriptBytes = gunzipSync(transcript).length;
+      } catch {
+        transcriptBytes = null;
+      }
+    }
+    await rawQuery(
+      `UPDATE eval_sessions SET status = $2, report = $3::jsonb, branch = $4, head_sha = $5, diff_stat = $6,
+              transcript_gz = $7, transcript_bytes = $8, spent_micro_usd = $9, hosting_micro_usd = $10, calls = $11,
+              error = coalesce($12, error), finished_at = now()
+        WHERE id = $1`,
+      [
+        session.id,
+        outcome.status,
+        back?.report ? JSON.stringify(back.report) : null,
+        pushed?.branch ?? null,
+        pushed?.headSha ?? null,
+        back?.diff_stat ?? null,
+        transcript,
+        transcriptBytes,
+        outcome.spentMicroUsd,
+        outcome.hostingMicroUsd,
+        outcome.calls,
+        error,
+      ]
+    );
+    const closed = await getEvalSession(session.id);
+    if (closed?.report) {
+      const sourceIds = await fileAsSources(closed).catch((err) => {
+        consoleLogger.error(`filing ${session.id} as a source failed:`, err instanceof Error ? err.message : err);
+        return [] as string[];
+      });
+      if (sourceIds.length) await rawQuery(`UPDATE eval_sessions SET source_ids = $2::uuid[] WHERE id = $1`, [session.id, sourceIds]);
+    }
+    traceStep("completion", {
+      instrument: "eval_session",
+      closed: outcome.status,
+      error,
+      egress: outcome.egress,
       report: back?.report ?? null,
       branch: pushed?.branch ?? null,
       head_sha: pushed?.headSha ?? null,
       diff_stat: back?.diff_stat ?? null,
       transcript_bytes: transcriptBytes,
-      spent_micro_usd: Math.round(meter.billedMicroUsd),
-      hosting_micro_usd: hosting,
-      calls,
+      spent_micro_usd: outcome.spentMicroUsd,
+      hosting_micro_usd: outcome.hostingMicroUsd,
+      calls: outcome.calls,
     });
-  }
-  logger.info(`session ${session.id} closed ${status} at ${(meter.billedMicroUsd / 1e6).toFixed(2)} USD`);
+  },
+  deliver,
+};
+
+/**
+ * Take the next covered `eval_session` row, if any, and start serving it:
+ * null when there is none to take, else a promise of how it ended.
+ */
+export async function startNextEvalAction(
+  gateway: Gateway,
+  opts: { logger?: Logger; launcher?: SessionLauncher; watchMs?: number } = {}
+): Promise<{ disabled: true } | { disabled?: false; done: Promise<EvalProcessResult> } | null> {
+  return startNextSession(evalSessionKind, gateway, { ...opts, logger: opts.logger ?? consoleLogger });
+}
+
+/** Take the next row and serve it to its end (tests, a harness). */
+export async function processNextEvalAction(
+  gateway: Gateway,
+  opts: { logger?: Logger; launcher?: SessionLauncher; watchMs?: number } = {}
+): Promise<EvalProcessResult> {
+  return processNextSession(evalSessionKind, gateway, { ...opts, logger: opts.logger ?? consoleLogger });
 }
 
 /** The process: the gateway, and a loop over the ledger that starts each session it can take. */
@@ -723,31 +447,7 @@ async function main(): Promise<void> {
     return;
   }
   const gateway = startGateway(config.evalGatewayPort, consoleLogger.info);
-  let stopping = false;
-  const stop = () => {
-    stopping = true;
-  };
-  process.on("SIGTERM", stop);
-  process.on("SIGINT", stop);
-  const live = new Set<Promise<unknown>>();
-  while (!stopping) {
-    const started = await startNextEvalAction(gateway).catch((err) => {
-      consoleLogger.error("tick failed:", err instanceof Error ? err.message : err);
-      return null;
-    });
-    if (started?.disabled) break;
-    if (started) {
-      const p = started.done
-        .catch((err) => consoleLogger.error("session failed:", err instanceof Error ? err.message : err))
-        .finally(() => live.delete(p));
-      live.add(p);
-      continue;
-    }
-    await new Promise((r) => setTimeout(r, 15_000));
-  }
-  // A stopping worker leaves its sessions' rows running; the worker that
-  // next takes them closes them as orphaned and stops their containers.
-  await gateway.close();
+  await runWorker(evalSessionKind, gateway, consoleLogger);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

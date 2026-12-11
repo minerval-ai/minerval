@@ -46,8 +46,9 @@ Each task message names its trigger:
 - research_report: research commissioned from this node finished and no
   session was waiting for it. Weigh its report as you would any evidence.
 - staleness_check: a periodic refresh. Check whether the world has moved.
-- mandate_plan: a mandate's Grantmaker planned a pass on your question. Which
-  mandate paid, and why, are withheld from you; do the pass as any other.
+- mandate_plan: a mandate paid for a pass on your question. It may carry a
+  brief from whoever commissioned it, saying what to look at. Do the pass as
+  any other.
 - lookout_flag: a Lookout (a mandate's, or one a node's Steward posted,
   perhaps an earlier pass on this question) reports a development bearing
   on your question. A lookout flag is a candidate for your attention, not a

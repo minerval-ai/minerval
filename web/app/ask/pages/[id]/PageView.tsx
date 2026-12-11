@@ -130,7 +130,7 @@ function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () =>
       <div className="kept-propose" role="status">
         <p>
           Proposed. The Contribution Reviewer reads the proposal and this page with it; once it is accepted, the graph
-          either finds an artifact it already holds with the same specification or makes a new one. Its Steward receives
+          either finds the artifact it already holds under that title or makes a new one. Its Steward receives
           this page as material and writes the artifact when it assesses it.{" "}
           {sent && <Link href={`/contributions/${sent}`}>Follow the proposal</Link>}
         </p>
@@ -146,7 +146,7 @@ function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () =>
       <p className="order-caption">
         Propose an artifact from this page: knowledge not best held as one claim, quantity or question. The page goes to
         the artifact&rsquo;s Steward as material, read as a source; the Steward writes everything the artifact says when it
-        assesses it, and until then the artifact is the specification you write here. The page itself stays yours and
+        assesses it, as it judges best, and until then the artifact is the title you write here. The page itself stays yours and
         private.
       </p>
       <fieldset className="kept-propose-kind">
@@ -157,20 +157,20 @@ function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () =>
         </label>
         <label>
           <input type="radio" name="subtype" checked={subtype === "other"} onChange={() => setSubtype("other")} /> Another
-          artifact: a timeline, a reading of a debate, a primer, a comparison
+          artifact: a reading of a debate, a primer, a comparison
         </label>
       </fieldset>
       <label className="kept-propose-spec">
-        <span>{subtype === "model" ? "Which model, of what" : "What it is for and what it covers"}</span>
+        <span>Its title: which {subtype === "model" ? "model" : "artifact"} it is, and no more</span>
         <textarea
           value={specification}
           onChange={(e) => setSpecification(e.target.value)}
-          rows={3}
+          rows={2}
           maxLength={2000}
           placeholder={
             subtype === "model"
-              ? "The New Keynesian account of inflation dynamics, as held in central-bank research"
-              : "A timeline of the evidence on X from 1990 to now, for a reader who wants to see how the consensus moved"
+              ? "The New Keynesian model of inflation"
+              : "The debate over the replication of ego depletion"
           }
         />
       </label>

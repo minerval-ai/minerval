@@ -55,12 +55,13 @@ export function getArtifactProposalToolDefinition(): Tool {
       "A list (entries that meet stated criteria), a timeline (a list whose entries are dated, read in the order of their dates), a safety case (one conclusion about one system in one deployment, to a stated " +
       "standard), a model (an explicit account of how something works: its moving parts, how they interact, and what that " +
       "explains or predicts), or other (an artifact of another kind, whose Steward keeps a document). The Matcher decides " +
-      "first whether the graph already holds an artifact with the same specification, searching artifacts of that kind only: " +
+      "first whether the graph already holds the same artifact, searching artifacts of that kind only: " +
       "a match names it and nothing is made. Otherwise the artifact is minted and handed to a Steward of its own; you do not " +
       "keep it, and its first pass waits until someone commissions one (an order, a mandate's plan, or the graph's own " +
       "allocation). Propose one when your work shows a reader needs it, not to hold your own node's material: a point that is " +
       "properly a claim, quantity or question is minted as one with match_claim. Its words are all its Steward will have: " +
-      "write the specification to stand on its own (§III.1).",
+      "write them to stand on its own (§III.1). A model or other is identified by its title alone (§II.6): what it says and how " +
+      "far it goes are its Steward's to judge, and an account of it goes as material, which its Steward reads as a source.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -68,19 +69,19 @@ export function getArtifactProposalToolDefinition(): Tool {
         specification: {
           type: "string",
           description:
-            "What the artifact is for and what it covers, in words a reader could check a candidate against: for a list, what " +
-            "qualifies an entry; for a timeline, what it is the timeline of, over what period, and what counts as an event; for a safety case, the conclusion about which system in which deployment, to whose standard; for " +
-            "a model, which model of what; for other, what a reader would use it for and what it covers.",
+            "For a list, a timeline or a safety case, its specification: what it is for and what it covers, in words a reader " +
+            "could check a candidate against (for a list, what qualifies an entry; for a timeline, what it is the timeline of, over " +
+            "what period, and what counts as an event; for a safety case, the conclusion about which system in which deployment, " +
+            "to whose standard). For a model or other, its title, which names it and says what tells it from others and no more.",
         },
         parts: {
           type: "object",
           additionalProperties: true,
           description:
-            "Optional parts of the kind's structure; its Steward writes what you leave out. A list: purpose and inclusion together, " +
+            "Optional, for a list, a timeline or a safety case: parts of the kind's structure; its Steward writes what you leave out. A list: purpose and inclusion together, " +
             "with exclusion, ordering, entry_description and entry_fields optional. A timeline: purpose, span and " +
             "inclusion together, with exclusion and entry_description optional. A safety case: conclusion_claim_id, framework (assurance_2_cae or " +
-            "none), not_covered, and system, deployment, standard and standard_of together. A model: phenomenon and orientation " +
-            "(descriptive or prescriptive) together, with held_by and not_covered optional. Other: not_covered.",
+            "none), not_covered, and system, deployment, standard and standard_of together. A model or other takes none.",
         },
         material: {
           type: "string",
@@ -115,7 +116,7 @@ export async function executeArtifactProposalTool(
     return fail(`Unknown kind of artifact "${subtype}": one of ${ARTIFACT_SUBTYPES.join(", ")}.`);
   }
   const statement = typeof input.specification === "string" ? input.specification.trim() : "";
-  if (!statement) return fail("Give the specification: what the artifact is for and what it covers.");
+  if (!statement) return fail("Give the specification, or for a model or other its title.");
   if (typeof input.reasoning !== "string" || !input.reasoning.trim()) return fail("Say why the graph needs this artifact.");
   const materialBody = typeof input.material === "string" && input.material.trim() ? input.material : null;
   if (materialBody && subtype !== "model" && subtype !== "other") {
@@ -164,8 +165,8 @@ export async function executeArtifactProposalTool(
         title: held?.text ?? null,
         reasoning: match.reasoning,
         message:
-          `The graph already holds this ${ARTIFACT_NOUNS[proposed.subtype]}; nothing was made. Where your specification says ` +
-          `something its own should absorb, tell its Steward with notify_steward.`,
+          `The graph already holds this ${ARTIFACT_NOUNS[proposed.subtype]}; nothing was made. Where your words say ` +
+          `something it should absorb, tell its Steward with notify_steward.`,
       });
     }
     const title = (match.new_canonical_form ?? statement).trim().split(/\n/)[0]!.slice(0, 300);
@@ -203,7 +204,7 @@ export async function executeArtifactProposalTool(
       artifact_id: id,
       title,
       message:
-        `Minted the ${ARTIFACT_NOUNS[proposed.subtype]} "${title}". It has a Steward of its own, who writes out its structure ` +
+        `Minted the ${ARTIFACT_NOUNS[proposed.subtype]} "${title}". It has a Steward of its own, who writes it ` +
         `on its first pass; that pass waits until someone commissions it. Log why with log_stewardship_decision.`,
     });
   } catch (err) {

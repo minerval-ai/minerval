@@ -95,3 +95,16 @@ export const DEFAULT_EVAL_SESSION_HOSTS: readonly string[] = [
   "pypi.org",
   "files.pythonhosted.org",
 ];
+
+/**
+ * The experiment session list a deployment starts with: the package
+ * registries, and where the published evals and their datasets are fetched
+ * from (Hugging Face, GitHub). The model calls come through the gateway.
+ */
+export const DEFAULT_EXPERIMENT_SESSION_HOSTS: readonly string[] = [
+  ...DEFAULT_EVAL_SESSION_HOSTS,
+  "huggingface.co",
+  "hf.co",
+  "github.com",
+  "githubusercontent.com",
+];

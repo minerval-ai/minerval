@@ -974,13 +974,16 @@ checker's memory is per region.
 
 **Sweeps are ledger actions.** A partition is due when it has never been
 swept or something in it was re-assessed since its last sweep, and not
-within a day of its last sweep; the reconcile sweep opens an exclusive
+within a day of its last sweep. Where a mirror of the public graph is held
+(docs/mirror.md), a partition holding only mirrored nodes is not due at
+the label they are mirrored at: their assessments are the public graph's,
+and so is their sweep. The reconcile sweep opens an exclusive
 set of two `consistency_sweep` rows (`consistency:<tag_id|residual>`)
 for every due partition: a standard variant on the cheap tier
 (`CONSISTENCY_MODEL`) and a strong one (`CONSISTENCY_STRONG_MODEL`). The
 General mandate commissions one of the two from its escrow within its
 pace like a review pass, with no count of sweeps (`CONSISTENCY_SWEEPS_ENABLED`
-is a deployment switch, off by default).
+is a deployment switch, on by default).
 
 **Mandates buy sweeps too** (#831). Coverage of a region is something a
 funder may want for its own sake, sooner than the platform's lane would
@@ -1304,6 +1307,27 @@ mandate's off its escrow. Work that stopped short reports
 keeper sets the budget to that, which reopens the full row at the new
 price. Each stage is a fresh decision for whoever pays, never a commitment
 to finish what someone began.
+
+**While the Researcher is off.** The work on a request, like research an
+agent commissions, is a Researcher run, and a commission buys a run that
+starts at once. Where an administrator has switched the Researcher off
+(`researcher.enabled`), that work is not sold
+(src/services/researcher-availability.ts, #1338): a commission on a
+`request` or `research` row is refused with the reason
+(`RESEARCHER_OFF`), on every path (`commissionAction`,
+`commissionResearch`, `fund_request_work`), and nothing is placed; no
+request row opens, so none is put to the General mandate's officers; and
+the Grantmaker's and officers' `commission` does not offer research or
+work on a request. A request is still filed and stays open for anyone who
+can meet it. Rows commissioned before the switch went off are closed by
+the reconcile sweep with the reason, which returns their money as any
+closed row does ("A commission ends with its row", below), and a research
+run waiting on one is closed and its commissioner told. Once the
+Researcher is on again, the sweep opens the next row of each request
+whose row was closed that way and puts it to the officers afresh. The
+operator's pause (`researcher_paused`) is a brake on runs in flight, not
+a choice about the deployment: a commission placed while it is set is
+held and waits, and its result says so, as with a platform fault.
 
 **Pricing.** The Costing skill (`skills/costing`) says how to estimate a
 budget from the steps of the work, and its `cost_sheet` tool gives the
@@ -1772,8 +1796,8 @@ budget cannot cover it, and what it will conclude if the answer is no.
 covering the run, followed back along `parent_action_id`, since a
 commission's money keeps its payer down a chain of runs. A run a person
 paid for is answered by the General mandate. The chain of runs that led to
-the petitioner travels with it. The agent is never told which mandate it
-is: its work serves the graph, not its funder.
+the petitioner travels with it. The agent is not told which mandate it
+is.
 
 **Deciding.** Every petition starts a sitting at once. A sitting takes the
 mandate's inbox lease (`grants.officer_lease_until`), pauses
@@ -1892,7 +1916,7 @@ by its per-decision limit, the pace and the escrow, and the brief states the
 two figures apart so the one is not read as a cap on the other (#1049).
 The scheduler also holds sittings for inboxes no run is waiting on
 (`workWaitingInboxes`), when `OFFICER_SITTINGS_ENABLED` is true; it is a
-deployment switch, off by default, since sittings run models.
+deployment switch, on by default; what sittings spend is the mandate's money.
 
 **The terms.** A mandate's title and objective are what its funder approved
 by funding it. They change only when the funder asks for it or agrees, in
@@ -2303,7 +2327,7 @@ Design principles, in force in the implementation:
   the bottom of the claim page that a funded mandate paid for it, names
   the mandate by that title and links to its page, with the explanation
   that funding buys scheduling and nothing else. The agents that judge
-  are never told who paid, or that anyone did.
+  are not told who paid.
 - **Subsidy, not command.** A mandate's money pays for runs on the ledger;
   it never touches importance or an assessment.
 
@@ -2360,8 +2384,8 @@ the mandate (`funder_named`, `funder_stake`) and on its public page.
   its funder's display name, as it always did.
 
 Disclosure is for readers. A Steward, a request's keeper, and the
-Researcher are not told who funded their work, or that anyone did: the
-agents that judge serve the graph, and the funder is not their principal.
+Researcher are not told who funded their work: they have no principal
+but the graph.
 
 ## Deep decomposition: a mandate on one claim
 
@@ -2784,8 +2808,9 @@ and legitimate — but the unit economics must stay visible
 6c. No formula decides what runs. Whether work is worth its cost is a
     judgment, logged with its reason, by an agent or a person who can be
     asked why.
-6d. The agents that judge the graph are never told which mandate pays for
-    their work.
+6d. The agents that judge the graph are not told which mandate pays for
+    their work. A pass's brief says what to look at, never the answer
+    wanted, the mandate or its mission.
 7. A bounty is not a commission: it funds nothing and reduces nothing a
    run holds.
 8. Prize money never enters a budget decision's reasoning about a claim,

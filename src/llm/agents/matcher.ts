@@ -231,10 +231,12 @@ async function matchClaimImpl(input: {
     name: "search_similar_claims",
     description: artifact
       ? `Search the graph's ${ARTIFACT_PLURALS[artifact.subtype]}, and nothing else. \`query\` is matched by ` +
-        "meaning against each one's title and specification; each hit carries its specification's words " +
-        "(statement). Results are retrieval for your judgment, not a decision: search several framings of " +
-        "what it is for and what it covers before concluding it is new. `keywords` adds a search on the " +
-        "words of titles and specifications."
+        (artifact.subtype === "model" || artifact.subtype === "other"
+          ? "meaning against each one's title, which is its identity (§II.6). "
+          : "meaning against each one's title and specification; each hit carries its specification's words " +
+            "(statement). ") +
+        "Results are retrieval for your judgment, not a decision: search several framings " +
+        "before concluding it is new. `keywords` adds a search on the words of titles and specifications."
       : "Search existing nodes (claims, quantities, questions). `query` is " +
       "matched by meaning: results are ranked by similarity, scoring at " +
       `least ${SIMILAR_CLAIMS_FLOOR}, a low floor that only trims noise, as ` +
@@ -287,7 +289,7 @@ async function matchClaimImpl(input: {
     kind?: NodeKind;
     /** How the hit was found when not by meaning alone (#725). */
     found_by?: "keywords";
-    /** An artifact's specification in words, which is its identity (§II.6). */
+    /** A list's, timeline's or safety case's specification in words, its identity (§II.6). */
     statement?: string;
   };
   const searchLog: Array<{ query: string; results: SearchHit[] }> = [];
@@ -559,7 +561,9 @@ async function matchClaimImpl(input: {
           byId.set(r.id, {
             id: r.id,
             canonical_form: r.text,
-            statement: r.statement,
+            // A model or an artifact of another kind is its title (§II.6): the
+            // words some were first proposed with are not its identity.
+            ...(artifact.subtype === "model" || artifact.subtype === "other" ? {} : { statement: r.statement }),
             score: Number(r.similarity_score.toFixed(3)),
             kind: "artifact",
             ...(r.foundBy ? { found_by: r.foundBy } : {}),

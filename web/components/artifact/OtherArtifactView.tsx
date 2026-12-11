@@ -15,8 +15,9 @@ import { ArtifactDocumentBody } from "./ArtifactDocument";
 import styles from "./artifact.module.css";
 
 // The page of an artifact of another kind (constitution §II.6, #1324):
-// the artifact first, then how far it can be relied on. Its specification is
-// in the rail.
+// under its title, its judgment in a line and who reached it; then the
+// artifact itself, then the judgment in full. It is identified by its title
+// (§II.6): it has no specification to show.
 
 function fmtDate(iso: string) {
   const d = new Date(iso);
@@ -30,7 +31,6 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
   const texts = buildClaimTextMap(detail.tree);
   const nodes = new Map<string, PresentedNode>(art.nodes.map((n) => [n.id, n]));
   for (const n of art.nodes) texts.set(n.id, n.text);
-  const words = art.spec?.statement && art.spec.statement.trim() !== claim.text.trim() ? art.spec.statement : null;
 
   return (
     <article className="col">
@@ -55,6 +55,23 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
         variant="statement"
         title={claim.text}
       />
+
+      <div className="claim-assess" style={{ margin: "0.2rem 0 1.4rem" }}>
+        <span className="verdict-pair">
+          {a ? <FidelityBadge fidelity={art.fidelity} size="lg" of="artifact" /> : null}
+        </span>
+        <span className="assess-when">
+          {a ? (
+            <>
+              last judged {fmtDate(a.assessed_at)}
+              {a.model ? ` · ${modelDisplayName(a.model)}` : ""}
+              {art.stale ? " · stale" : ""} · <a href="#assessment">the assessment ↓</a>
+            </>
+          ) : (
+            "not yet judged"
+          )}
+        </span>
+      </div>
 
       <section id="document" aria-label="The artifact">
         {art.document ? (
@@ -124,7 +141,7 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
       <p className={listStyles.foot}>
         Created by {claim.created_by} · {fmtDate(claim.created_at)}.{" "}
         <Term
-          gloss="An artifact holds knowledge not best held as a single claim, quantity or question. Its Steward writes it under its specification and judges how far it can be relied on (constitution §II.6)."
+          gloss="An artifact holds knowledge not best held as a single claim, quantity or question. Its Steward writes it and judges how far it can be relied on (constitution §II.6)."
           href={DEFINED_IN.artifact}
         >
           What an artifact is
@@ -138,7 +155,6 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
 export function OtherArtifactRail({ detail }: { detail: ClaimDetail }) {
   const art = detail.artifact!;
   const f = isFidelity(art.fidelity) ? LIST_FIDELITY[art.fidelity] : null;
-  const words = art.spec?.statement && art.spec.statement.trim() !== detail.claim.text.trim() ? art.spec.statement : null;
   return (
     <aside className={listStyles.rail} aria-label="Artifact">
       <span className="sc">Artifact</span>
@@ -151,12 +167,6 @@ export function OtherArtifactRail({ detail }: { detail: ClaimDetail }) {
         <li><a href="#assessment">assessment</a></li>
       </ul>
       <SeveralCounted n={severalAmong(art.nodes)} of="nodes presented" />
-      {(words || art.spec?.not_covered) && (
-        <dl id="specification" className={listStyles.railSpec} aria-label="What the artifact is">
-          {words && (<><dt>Specification</dt><dd>{words}</dd></>)}
-          {art.spec?.not_covered && (<><dt>Not covered</dt><dd>{art.spec.not_covered}</dd></>)}
-        </dl>
-      )}
     </aside>
   );
 }

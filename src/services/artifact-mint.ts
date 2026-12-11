@@ -93,9 +93,10 @@ export async function mintArtifact(input: MintArtifactInput): Promise<{ id: stri
         input.createdBy
       );
     } else if (p.subtype === "model") {
-      await writeModelSpec(tx, id, statement, p.parts ?? null, input.createdBy);
+      // Identified by its title (§II.6): its record's words are the title.
+      await writeModelSpec(tx, id, title, input.createdBy);
     } else {
-      await writeOtherSpec(tx, id, statement, p.parts?.not_covered ?? null, input.createdBy);
+      await writeOtherSpec(tx, id, title, input.createdBy);
     }
     return { id };
   });
@@ -130,6 +131,6 @@ export async function sendProposalMaterial(input: {
         : `A proposal that matched this ${noun} came with material from its proposer`) +
       (p.material.page_id ? `, the text of a page they saved` : "") +
       `. It is a source, not a draft.\n` +
-      `Specification proposed: "${input.specification}"\n\n---\n\n${p.material.body}`,
+      `Proposed as: "${input.specification}"\n\n---\n\n${p.material.body}`,
   });
 }

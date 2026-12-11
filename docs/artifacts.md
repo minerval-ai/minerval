@@ -18,22 +18,24 @@ An artifact proposed from outside the graph's own agents is a suggestion,
 not a write, as a proposed claim is. It is stored as a pending contribution
 (`propose_artifact`), the Contribution Reviewer decides whether to admit
 it, and on acceptance the Matcher decides whether the graph already holds
-an artifact with the same specification. Only then is one minted
+the same artifact: for a list, a timeline or a safety case, one with the
+same specification; for a model or an artifact of no kind, one with the
+same title (constitution §II.6). Only then is one minted
 (`src/services/intake-service.ts`, `src/services/artifact-mint.ts`).
 
 | Step | What happens |
 | --- | --- |
-| Proposal | `POST /claims/propose-artifact` (MCP `propose_artifact`, the Assistant's, held for the user under "propose"), or a mandate's plan item or contribution (below). The proposal carries the specification's words in `proposed_canonical_form`, and its subtype and any parts it gave in `contributions.proposed_artifact` |
-| Review | The Contribution Reviewer judges the specification against §II.6: does it say what the artifact is for and what it covers, clearly enough that a reader could tell what belongs in it; is it an artifact and not a claim, quantity or question in another form; is its scope about the world and not a private person; and can a fair specification be recovered from it. Missing parts of the suggested structure are never a ground to reject. A rejected good-faith proposal is refunded |
-| Identity | The Matcher, given the specification and its kind, searches only artifacts of that kind (`searchArtifacts`) and decides whether one has the same specification. It names a new artifact's title. A "new" it reaches on balance opens a curation request on each near-miss it names, as at ingestion |
-| Mint or land | A match lands the proposal on that artifact and tells its Steward what was proposed. Otherwise the artifact is minted with the specification's words and the parts given, and handed to its Steward |
+| Proposal | `POST /claims/propose-artifact` (MCP `propose_artifact`, the Assistant's, held for the user under "propose"), or a mandate's plan item or contribution (below). The proposal carries the specification's words, or a model's or an artifact of no kind's title, in `proposed_canonical_form`, and its subtype and any parts it gave in `contributions.proposed_artifact`. A model or an artifact of no kind takes no parts: a proposal that sends them is refused |
+| Review | The Contribution Reviewer judges the specification, or the title, against §II.6: does it say what the artifact is for and what it covers, clearly enough that a reader could tell what belongs in it; is it an artifact and not a claim, quantity or question in another form; is its scope about the world and not a private person; and can a fair specification be recovered from it. Missing parts of the suggested structure are never a ground to reject. A rejected good-faith proposal is refunded |
+| Identity | The Matcher, given the specification or title and its kind, searches only artifacts of that kind (`searchArtifacts`) and decides whether one is the same. It names a new artifact's title; a model's or an artifact of no kind's is the one it was proposed with unless that fails §II.3. A "new" it reaches on balance opens a curation request on each near-miss it names, as at ingestion |
+| Mint or land | A match lands the proposal on that artifact and tells its Steward what was proposed. Otherwise the artifact is minted with the specification's words (a model's or an artifact of no kind's title) and the parts given, and handed to its Steward |
 
 Two consequences follow from the Matcher being the identity gate. An
 artifact is never matched against a claim, quantity or question, nor they
 against it: the Matcher's search for a text node excludes artifacts
 (`excludeArtifacts`), and its search for an artifact returns only artifacts
 of the proposal's kind. And the identity of an artifact is a judgment about
-its specification, never a similarity threshold.
+its specification or its title, never a similarity threshold.
 
 ### Proposed by the graph's own agents
 
@@ -50,7 +52,8 @@ graph's agents. Its first pass is commissioned like any node's.
 
 ### Material for the Steward, and a page proposed as an artifact
 
-Before its first pass an artifact's page holds only its specification: as
+Before its first pass an artifact's page holds only its specification or
+its title: as
 the Contribution Reviewer admitted it, or as an agent of the graph proposed
 it. Everything else it says, a model's description or an
 artifact of no kind's document, is written by its Steward when it assesses
@@ -64,13 +67,21 @@ reads it with the proposal, and it is part of the proposal's record. Once
 the artifact exists the material waits in its inbox as a message
 (`sendProposalMaterial` in `src/services/artifact-mint.ts`), read on its
 next pass as a source; it is never written to the artifact's document or
-shown on its page. A saved page stays the person's and private; what goes
+shown on its page. The Steward weighs it as a suggestion: what the artifact
+says, how it is arranged and how far it goes are the Steward's to judge.
+A saved page stays the person's and private; what goes
 with the proposal is a copy of its text as it was then. An agent of the
 graph proposing an artifact may send material the same way.
 
 ## The specification and its parts
 
-Every artifact's specification is held in words
+A model and an artifact of no kind have no specification: each is the one
+its title names (§II.6). Its `artifact_specs` row holds the title as its
+`statement`, so that its subtype is known and the Matcher can search it;
+the specification columns some were first proposed with are kept as
+history and shown nowhere.
+
+A list's, a timeline's or a safety case's specification is held in words
 (`artifact_specs.statement`): what it is for and what it covers; for a list,
 for example, "Every randomized trial of rent control that reports effects on
 housing supply". The parts of a kind's suggested structure (a
@@ -98,7 +109,8 @@ written, and says where they are not written yet.
 
 A Grantmaker plans an artifact as it plans a claim the graph does not
 hold: a `propose` item of kind `artifact`, with `artifact_subtype` and the
-specification in `text`, and `artifact_parts` where it has them
+specification (a model's or an artifact of no kind's title) in `text`, and
+`artifact_parts` where a list, a timeline or a case has them
 (`src/services/grant-service.ts`). Once the mandate is live the item is
 filed as a `propose_artifact` contribution, its review paid from the
 escrow, and items that name its `ref` bind to the artifact it becomes. A
@@ -170,17 +182,15 @@ with `propose_artifact`, and the Curator merges the old artifact into it.
 
 ## An artifact of another kind
 
-An artifact of subtype `other` is its specification's words (with what it
-does not cover, where it says) and a document: markdown with a page's
+An artifact of subtype `other` is its title and a document: markdown with a page's
 embeds, kept in `artifact_documents` by its Steward
 (`src/services/artifact-document-service.ts`). Whoever reads it sees each
 embedded node as the graph holds it then. Every embedded node is a
 `draws_on` edge, so a change in one reaches the Steward. Its Steward is the
 Artifact Steward in the role for artifacts of no kind, with
-`restate_artifact_spec`, `write_artifact_document` and
+`update_canonical_form` for its title, `write_artifact_document` and
 `update_artifact_assessment`; its judgment is the fidelity every artifact
-has, whether the document is a faithful account of what its specification
-says it covers. A model keeps its description in the same table
+has, whether the document is a faithful account of what its title names. A model keeps its description in the same table
 ([models.md](models.md)).
 
 ## Read with SQL

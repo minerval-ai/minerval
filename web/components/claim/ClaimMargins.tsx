@@ -7,6 +7,7 @@ import { DecompositionCompass, DecompositionState } from "./DecompositionCompass
 import { MapCard } from "./MapCard";
 import { DependentsRail } from "./DependentsRail";
 import { RelatedRail } from "./RelatedRail";
+import { StickyRail } from "./StickyRail";
 import { QuestionView, QuestionRail } from "@/components/question/QuestionView";
 import { ListView, ListRail } from "@/components/list/ListView";
 import { TimelineView, TimelineRail } from "@/components/timeline/TimelineView";
@@ -109,7 +110,7 @@ export function ClaimMargins({
       <div className={styles.grid}>
         {/* LEFT — decomposition compass, with the map view as its structural
             counterpart: the same decomposition seen as a navigable figure */}
-        <div className={styles.leftRail}>
+        <StickyRail className={styles.leftRail}>
           {isList ? (
             <ListRail detail={detail} />
           ) : isTimeline ? (
@@ -151,7 +152,7 @@ export function ClaimMargins({
               view history →
             </Link>
           </p>
-        </div>
+        </StickyRail>
 
         {/* CENTRE — the reading column */}
         <div className={styles.center}>
@@ -197,14 +198,14 @@ export function ClaimMargins({
         </div>
 
         {/* RIGHT — what depends on this claim */}
-        <div className={styles.rightRail}>
+        <StickyRail className={styles.rightRail}>
           <WaitingMessagesRail messages={detail.waiting_messages ?? []} />
           <DependentsRail dependents={detail.dependents ?? []} />
           {/* Requests appear where the API serves them (or offline); a page
               with none says so only once requests exist at all. */}
           {detail.requests && <RequestsRail requests={detail.requests} />}
           <RelatedRail related={detail.related ?? []} />
-        </div>
+        </StickyRail>
       </div>
     </div>
   );

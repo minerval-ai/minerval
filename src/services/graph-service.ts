@@ -20,6 +20,8 @@
  * node's page, away from its verdict (§VI.3).
  */
 import { rawQuery } from "../db/client.js";
+import { COMMISSIONED_SQL } from "./action-service.js";
+import { STEWARD_LEASE_STALE_MINUTES } from "./steward-lease.js";
 import { importanceSql, notSetAsideSql } from "./overlay-service.js";
 import { oneTagForSlugSql } from "./layer-service.js";
 import { resolveTagBySlug } from "./tag-service.js";
@@ -154,9 +156,18 @@ function judgment(at: At | null): { joins: string; status: string; layer: string
   };
 }
 
-/** Work under way on the node: a Steward run on it now, or work open on the ledger for it. */
-const WORK_SQL = `(c.steward_state = 'running' OR EXISTS (
-    SELECT 1 FROM actions w WHERE w.claim_id = c.id AND w.status IN ('open', 'running')))`;
+/**
+ * Work under way on the node: a Steward run on it now (its lease fresh), an
+ * action on it running, an open action on it that a live commission pays
+ * for, which an executor will pick (nextRunnableAction), or an order for it
+ * queued or running (assessmentUnderWay). An open row nobody has paid for is
+ * work the ledger keeps open and visible, which may wait indefinitely
+ * (constitution §VI.3), and is not under way.
+ */
+const WORK_SQL = `((c.steward_state = 'running' AND c.stewarded_at > now() - interval '${STEWARD_LEASE_STALE_MINUTES} minutes')
+    OR EXISTS (SELECT 1 FROM actions a WHERE a.claim_id = c.id
+                AND (a.status = 'running' OR (a.status = 'open' AND ${COMMISSIONED_SQL})))
+    OR EXISTS (SELECT 1 FROM assessment_orders o WHERE o.claim_id = c.id AND o.status IN ('pending', 'running')))`;
 
 /** The edges between drawn nodes, once each whatever layers record them, none set aside. */
 const edgesSql = (at: At | null) => `

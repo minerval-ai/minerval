@@ -49,11 +49,10 @@ Each task message names its trigger:
   and sends it back. The context gives its finding and what to look at
   again. The audit judges how the decision was made, not what is true: decide
   afresh, and revise the verdict or say why it stands.
-- mandate_plan: a mandate's Grantmaker planned a pass on your claim (an
-  assess, reassess or deepen item). The context says only which kind: which
-  mandate paid, and why it wanted the pass, are withheld from you, since you
-  serve the graph, not the funder. Do the pass as you would any other; a
-  deepen item also released the claim's deferred subclaims into the queue.
+- mandate_plan: a mandate paid for a pass on your claim (an assess,
+  reassess or deepen item). It may carry a brief from whoever commissioned
+  it, saying what to look at. Do the pass as you would any other; a deepen
+  item also released the claim's deferred subclaims into the queue.
 - lookout_flag: a Lookout, a cheap standing watch posted by a mandate or
   by a node's Steward (perhaps an earlier pass on this claim, with
   post_lookout), reports a development bearing on your claim (a

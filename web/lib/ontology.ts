@@ -1,7 +1,7 @@
 import type {
   ArgumentVerdict, AssessmentStatus, CheckKind, ClaimType, LeanCheckSummary,
   QuestionStanding, RelationType, RequestOutcome, RequestState, Stance, TreeNode, ValueShown,
-  SetAside, ListFidelity, CaseVerdict, ModelCoherence, ModelHeadline, ModelRelationWord, ModelOrientation,
+  SetAside, ListFidelity, CaseVerdict, ModelCoherence, ModelHeadline, ModelRelationWord,
 } from "./types";
 import { orderByMention } from "./claim-links";
 
@@ -911,11 +911,6 @@ export const MODEL_RELATION: Record<ModelRelationWord, string> = {
   has_special_case: "Has as a special case",
   variant_of: "A variant of",
   has_variant: "Has as a variant",
-};
-
-export const MODEL_ORIENTATION: Record<ModelOrientation, string> = {
-  descriptive: "Describes how it works",
-  prescriptive: "Describes how it was designed or is meant to work",
 };
 
 // A request's life and what came back from work on it (Part VII, Requests;

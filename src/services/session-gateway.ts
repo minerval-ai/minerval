@@ -1,34 +1,37 @@
 /**
- * The eval session gateway (docs/eval-sessions.md, "The gateway").
+ * The session gateway: what a container session's container talks to
+ * instead of the world (docs/eval-sessions.md, "The gateway";
+ * docs/experiment-sessions.md). The instruments that run Claude Code in a
+ * container of its own share it: each worker starts one and registers its
+ * live sessions on it, each with what that instrument offers.
  *
- * A session's container sends its model calls here instead of to Anthropic:
- * the Claude Code session itself, and the copy of Minerval it runs, both
- * with ANTHROPIC_BASE_URL pointing at this server and the session's token
- * as their key. Each call is relayed through the LLM seam
- * (client.ts relayMessages) inside the session's own run, which the worker
- * opened with withAgent: so the call is metered on the session's budget and
+ * A session's model calls come here with the session's token as their key.
+ * Each is relayed through the LLM seam (client.ts relayMessages and
+ * relayOpenAiDialect) inside the session's own run, which the worker opened
+ * with withAgent: so the call is metered on the session's budget and
  * recorded as a step of its run, and "no model call outside a run" holds
- * with no exception (docs/run-log.md).
+ * with no exception (docs/run-log.md). Calls on the /test/ routes are calls
+ * to a model under test, which an instrument that offers them can hold
+ * (an experiment session's pre-registration) and records apart from the
+ * session's own.
  *
- * The gateway also answers the session's runner: the brief and what it
- * needs to start (GET /session), its spend (GET /session/spend), the
- * checkout of the commit it works on (GET /session/checkout, fetched with
- * the worker's GitHub credential, so the container holds none), and what it
- * hands back when it ends (POST /session/result). And it serves the session
- * the graph, as an MCP server at /mcp: the Researcher's read tools, each
- * call run inside the session's run (eval-graph-tools.ts).
+ * The gateway also answers the session's runner: what it needs to start
+ * (GET /session), its spend (GET /session/spend), and what it hands back
+ * when it ends (POST /session/result); and, where the instrument offers
+ * them, a checkout (GET /session/checkout), the graph as an MCP server at
+ * /mcp, embeddings, the deployment's outside services, and routes of the
+ * instrument's own (GatewaySession.routes).
  *
  * It is also the container's only way to the open internet, where the
- * deployment holds sessions to a list of hosts (EVAL_SESSION_EGRESS,
- * "allowlist", the default; docs/eval-sessions.md, "Its network"). The
+ * instrument holds sessions to a list of hosts ("allowlist"). The
  * container's network reaches nothing but the gateway, and the gateway
  * answers CONNECT as an HTTPS proxy: it opens a tunnel only to port 443 of
- * a host on EVAL_SESSION_ALLOWED_HOSTS that resolves to public addresses,
- * and refuses anything else. Before the container is told its brief or
- * given the checkout, the graph or a model call, its runner reports whether
- * it could reach the internet without the gateway (POST
- * /session/egress-probe); until it reports that it could not, those routes
- * are refused, and a container that could is stopped by the worker.
+ * a host on the session's list that resolves to public addresses, and
+ * refuses anything else. Before the container is told its brief or given
+ * anything private, its runner reports whether it could reach the internet
+ * without the gateway (POST /session/egress-probe); until it reports that it
+ * could not, those routes are refused, and a container that could is
+ * stopped by the worker.
  *
  * It lives in the worker's process, not the API's: a run is a context of
  * the process that opened it, and the worker is the one that holds it open
@@ -60,6 +63,8 @@ import type { EvalService } from "./eval-services.js";
 /** What the gateway knows of one live session. Every function runs inside the session's run. */
 export interface GatewaySession {
   id: string;
+  /** What the session is called where the gateway answers it: "eval session", "experiment session". */
+  noun: string;
   /** What GET /session returns to the runner. */
   start(): Promise<Record<string, unknown>>;
   /** Spent, ceiling and what is left, in micro-USD. */
@@ -69,35 +74,44 @@ export interface GatewaySession {
     body: Record<string, unknown>;
     betas: string[];
     onEvent?: (event: { type: string; data: unknown }) => void;
+    /** True on the /test/ routes: a call to a model under test, not the session's own. */
+    underTest?: boolean;
   }): Promise<RelayResult>;
   /** An OpenAI-dialect call from the copy of Minerval the session runs (client.ts relayOpenAiDialect). */
   relayOpenAiDialect(input: {
     provider: OpenAiDialectProvider;
     path: OpenAiDialectRelayRequest["path"];
     body: Record<string, unknown>;
+    underTest?: boolean;
   }): Promise<RelayResult>;
+  /**
+   * Where the instrument offers the /test/ routes (calls to a model under
+   * test): why such a call is refused now, or null when it may go. Without
+   * it the /test/ routes are not served.
+   */
+  underTest?: { refusal(): string | null };
   /**
    * Embeddings for the copy of Minerval the session runs: the deployment's
    * one embedding model (embedding-model.ts), cleared for the session's
    * label. Not metered, as nowhere in Minerval: they are too cheap to count.
    */
-  embed(texts: string[]): Promise<{ vectors: number[][]; tokens: number }>;
+  embed?(texts: string[]): Promise<{ vectors: number[][]; tokens: number }>;
   /**
    * The deployment's outside services the copy may call through the gateway
    * (eval-services.ts), by name; each function runs inside the session's run.
    */
-  services: Partial<Record<string, EvalService>>;
+  services?: Partial<Record<string, EvalService>>;
   /**
    * The deployment's graph for the copy to start from, as JSON lines written
    * through `write` (eval-data.ts), read in the session's run at its label;
-   * null where the session starts from the fixtures. Returns the rows
-   * written per table.
+   * null or absent where the session starts from the fixtures or the
+   * instrument runs no copy of Minerval. Returns the rows written per table.
    */
-  data: ((write: (chunk: string) => Promise<void>) => Promise<Record<string, number>>) | null;
+  data?: ((write: (chunk: string) => Promise<void>) => Promise<Record<string, number>>) | null;
   /** The deployment's own migrations, by path, so the copy's database is built at the deployment's schema. */
-  migrations(): Record<string, string>;
-  /** The tarball of the commit the session works on. */
-  checkout(): Promise<Response>;
+  migrations?(): Record<string, string>;
+  /** The tarball of the commit the session works on, where the instrument has one. */
+  checkout?(): Promise<Response>;
   /** What the runner hands back when the session ends. */
   result(payload: Record<string, unknown>): Promise<void>;
   /**
@@ -119,14 +133,20 @@ export interface GatewaySession {
     note(host: string, opened: boolean): void;
   };
   /** The graph's tools, as MCP serves them to the session; each call runs in the session's run. */
-  graph: {
+  graph?: {
     definitions: { name: string; description?: string; input_schema: unknown }[];
     call(name: string, input: Record<string, unknown>): Promise<string>;
   };
+  /**
+   * POST routes of the instrument's own, by path (e.g. "/session/preregistration"):
+   * each takes the JSON body and answers with JSON or a refusal. Held until
+   * the container is shown to be confined, like everything private.
+   */
+  routes?: Record<string, (body: Record<string, unknown>) => Promise<{ status: number; body: Record<string, unknown> }>>;
 }
 
 /** Serve one MCP request (stateless, JSON responses) with the session's graph tools. */
-async function serveGraph(session: GatewaySession, req: IncomingMessage, res: ServerResponse, body: unknown): Promise<void> {
+async function serveGraph(session: GatewaySession & { graph: NonNullable<GatewaySession["graph"]> }, req: IncomingMessage, res: ServerResponse, body: unknown): Promise<void> {
   const server = new McpServer({ name: "minerval-graph", version: "1.0.0" }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: session.graph.definitions.map((t) => ({
@@ -261,6 +281,16 @@ export function openAiDialectRoute(
   return null;
 }
 
+/** The prefix of the routes for a model under test: /test/v1/messages, /test/openai/v1/responses, ... */
+export const UNDER_TEST_PREFIX = "/test";
+
+/** The route without its /test prefix, and whether it had one. */
+export function underTestRoute(pathname: string): { pathname: string; underTest: boolean } {
+  return pathname.startsWith(`${UNDER_TEST_PREFIX}/`)
+    ? { pathname: pathname.slice(UNDER_TEST_PREFIX.length), underTest: true }
+    : { pathname, underTest: false };
+}
+
 /** The routes that serve a session something it must not have before it is shown to be confined. */
 const HELD_UNTIL_CONFINED = new Set([
   "/session",
@@ -272,8 +302,12 @@ const HELD_UNTIL_CONFINED = new Set([
   "/v1/messages/count_tokens",
   "/openai/v1/embeddings",
 ]);
-const heldUntilConfined = (pathname: string): boolean =>
-  HELD_UNTIL_CONFINED.has(pathname) || openAiDialectRoute(pathname) !== null || pathname.startsWith("/services/");
+const heldUntilConfined = (pathname: string, session: GatewaySession): boolean =>
+  pathname.startsWith(`${UNDER_TEST_PREFIX}/`) ||
+  HELD_UNTIL_CONFINED.has(pathname) ||
+  openAiDialectRoute(pathname) !== null ||
+  pathname.startsWith("/services/") ||
+  Boolean(session.routes && pathname in session.routes);
 
 /** The headers a relayed request or answer does not carry on: the hop's own, and the copy's key. */
 const HOP_HEADERS = new Set([
@@ -401,7 +435,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     };
     const token = proxyToken(req);
     const session = token ? sessions.get(token) : undefined;
-    if (!session) return deny(407, "This proxy serves live eval sessions only, with the session's token.");
+    if (!session) return deny(407, "This proxy serves live sessions only, with the session's token.");
     if (session.egress.mode !== "allowlist") return deny(403, "This session is not held to a list of hosts; the gateway proxies nothing for it.");
     let target: URL;
     try {
@@ -433,10 +467,11 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.url?.startsWith("http://")) return forwardHttp(req, res);
     const url = new URL(req.url ?? "/", "http://gateway");
+    const asked = url.pathname;
     if (req.method === "GET" && url.pathname === "/health") return sendJson(res, 200, { ok: true, sessions: sessions.size });
     const token = presentedToken(req);
     const session = token ? sessions.get(token) : undefined;
-    if (!session) return apiError(res, 401, "authentication_error", "This token names no live eval session.");
+    if (!session) return apiError(res, 401, "authentication_error", "This token names no live session.");
 
     if (req.method === "POST" && url.pathname === "/session/egress-probe") {
       let body: { confined?: unknown; reached?: unknown };
@@ -451,7 +486,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       session.egress.probed({ confined: ok, reached });
       return sendJson(res, 200, { ok: true, confined: ok });
     }
-    if (session.egress.mode === "allowlist" && heldUntilConfined(url.pathname) && confined.get(token!) !== true) {
+    if (session.egress.mode === "allowlist" && heldUntilConfined(asked, session) && confined.get(token!) !== true) {
       return apiError(
         res,
         403,
@@ -462,6 +497,19 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
               "(POST /session/egress-probe), so nothing is served to it yet."
       );
     }
+
+    // A call to a model under test: the same relays, on the /test/ routes,
+    // where the instrument offers them and does not hold them now.
+    const route = underTestRoute(asked);
+    if (route.underTest) {
+      if (!session.underTest) {
+        return apiError(res, 404, "not_found_error", `This ${session.noun} has no routes for a model under test.`);
+      }
+      const refusal = session.underTest.refusal();
+      if (refusal) return apiError(res, 403, "permission_error", refusal);
+      url.pathname = route.pathname;
+    }
+    const underTest = route.underTest;
 
     if (req.method === "POST" && (url.pathname === "/v1/messages" || url.pathname === "/v1/messages/count_tokens")) {
       const path = url.pathname.endsWith("count_tokens") ? "count_tokens" : "messages";
@@ -484,7 +532,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
             res,
             400,
             "invalid_request_error",
-            `This eval session's budget is spent (${usd(spentMicroUsd)} of ${usd(ceilingMicroUsd)}), so the gateway ` +
+            `This ${session.noun}'s budget is spent (${usd(spentMicroUsd)} of ${usd(ceilingMicroUsd)}), so the gateway ` +
               `relays no more model calls. The session ends here; what it handed back is kept.`
           );
         }
@@ -495,6 +543,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
           path,
           body,
           betas,
+          underTest,
           onEvent: streamed
             ? (event) => {
                 if (!res.headersSent) {
@@ -531,7 +580,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     // Embeddings, on OpenAI's API, for the deployment's one embedding model:
     // every vector in a graph must come from the same model, so the copy is
     // given no other (embedding-model.ts).
-    if (req.method === "POST" && url.pathname === "/openai/v1/embeddings") {
+    if (req.method === "POST" && url.pathname === "/openai/v1/embeddings" && session.embed && !underTest) {
       let body: Record<string, unknown>;
       try {
         body = JSON.parse((await readBody(req)).toString("utf8")) as Record<string, unknown>;
@@ -552,7 +601,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       }
       const { spentMicroUsd, ceilingMicroUsd } = session.spend();
       if (spentMicroUsd >= ceilingMicroUsd) {
-        return apiError(res, 400, "invalid_request_error", "This eval session's budget is spent, so the gateway relays no more model calls.");
+        return apiError(res, 400, "invalid_request_error", `This ${session.noun}'s budget is spent, so the gateway relays no more model calls.`);
       }
       try {
         const { vectors, tokens } = await session.embed(input as string[]);
@@ -578,16 +627,16 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     // The deployment's outside services (eval-services.ts): sent on to the
     // deployment's own address with its credential, in the session's run,
     // and charged to the session's budget as the deployment charges for them.
-    const serviceRoute = /^\/services\/([a-z_]+)(\/.*)?$/.exec(url.pathname);
+    const serviceRoute = underTest ? null : /^\/services\/([a-z_]+)(\/.*)?$/.exec(url.pathname);
     if (serviceRoute) {
       const name = serviceRoute[1]!;
-      const service = session.services[name];
+      const service = session.services?.[name];
       if (!service) {
         return apiError(res, 404, "not_found_error", `The deployment has no ${name} service, so the copy goes without it, as the deployment does.`);
       }
       const { spentMicroUsd, ceilingMicroUsd } = session.spend();
       if (spentMicroUsd >= ceilingMicroUsd) {
-        return apiError(res, 400, "invalid_request_error", "This eval session's budget is spent, so the gateway relays no more calls.");
+        return apiError(res, 400, "invalid_request_error", `This ${session.noun}'s budget is spent, so the gateway relays no more calls.`);
       }
       const raw = req.method === "GET" || req.method === "HEAD" ? null : await readBody(req);
       let body: unknown = null;
@@ -656,7 +705,8 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
         404,
         "not_found_error",
         "The gateway relays these calls only, each on the API Minerval's own adapter speaks: POST /openai/v1/responses, " +
-          "POST /openai/v1/embeddings, POST /openrouter/v1/chat/completions and POST /endpoints/<name>/v1/chat/completions."
+          "POST /openrouter/v1/chat/completions and POST /endpoints/<name>/v1/chat/completions" +
+          (session.embed ? ", and POST /openai/v1/embeddings." : ".")
       );
     }
     if (dialect) {
@@ -668,10 +718,10 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       }
       const { spentMicroUsd, ceilingMicroUsd } = session.spend();
       if (spentMicroUsd >= ceilingMicroUsd) {
-        return apiError(res, 400, "invalid_request_error", "This eval session's budget is spent, so the gateway relays no more model calls.");
+        return apiError(res, 400, "invalid_request_error", `This ${session.noun}'s budget is spent, so the gateway relays no more model calls.`);
       }
       try {
-        const result = await session.relayOpenAiDialect({ ...dialect, body });
+        const result = await session.relayOpenAiDialect({ ...dialect, body, underTest });
         return sendJson(res, 200, result.body);
       } catch (err) {
         const failure = failureOf(err);
@@ -681,6 +731,8 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       }
     }
 
+    // The /test/ routes carry calls to a model under test and nothing else.
+    if (underTest) return apiError(res, 404, "not_found_error", `No route ${req.method} ${asked}.`);
     if (req.method === "GET" && url.pathname === "/session") return sendJson(res, 200, await session.start());
     if (req.method === "GET" && url.pathname === "/session/spend") {
       const s = session.spend();
@@ -691,7 +743,9 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
         remaining_micro_usd: Math.max(0, s.ceilingMicroUsd - s.spentMicroUsd),
       });
     }
-    if (req.method === "GET" && url.pathname === "/session/migrations") return sendJson(res, 200, session.migrations());
+    if (req.method === "GET" && url.pathname === "/session/migrations" && session.migrations) {
+      return sendJson(res, 200, session.migrations());
+    }
     if (req.method === "GET" && url.pathname === "/session/data") {
       if (!session.data) return apiError(res, 404, "not_found_error", "This session starts from the fixtures, not the deployment's graph.");
       res.writeHead(200, { "content-type": "application/x-ndjson", "content-encoding": "gzip" });
@@ -706,13 +760,13 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       } catch (err) {
         // The answer has begun, so no error can follow it: it is cut short,
         // and the runner, finding no end line, tells the session the copy failed.
-        console.error(`[eval-gateway] the graph's export for session ${session.id} failed:`, err);
+        console.error(`[session-gateway] the graph's export for session ${session.id} failed:`, err);
         gz.destroy();
         res.destroy();
       }
       return;
     }
-    if (req.method === "GET" && url.pathname === "/session/checkout") {
+    if (req.method === "GET" && url.pathname === "/session/checkout" && session.checkout) {
       const upstream = await session.checkout();
       if (!upstream.ok || !upstream.body) {
         return apiError(res, 502, "api_error", `The checkout could not be fetched (${upstream.status}).`);
@@ -727,7 +781,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       res.end();
       return;
     }
-    if (url.pathname === "/mcp") {
+    if (url.pathname === "/mcp" && session.graph) {
       if (req.method !== "POST") {
         res.writeHead(405, { allow: "POST" });
         res.end();
@@ -739,7 +793,18 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
       } catch {
         return apiError(res, 400, "invalid_request_error", "The request body is not JSON.");
       }
-      return serveGraph(session, req, res, body);
+      return serveGraph(session as GatewaySession & { graph: NonNullable<GatewaySession["graph"]> }, req, res, body);
+    }
+    const own = req.method === "POST" ? session.routes?.[url.pathname] : undefined;
+    if (own) {
+      let body: Record<string, unknown>;
+      try {
+        body = JSON.parse((await readBody(req)).toString("utf8")) as Record<string, unknown>;
+      } catch {
+        return apiError(res, 400, "invalid_request_error", "The request body is not JSON.");
+      }
+      const answer = await own(body);
+      return sendJson(res, answer.status, answer.body);
     }
     if (req.method === "POST" && url.pathname === "/session/result") {
       let payload: Record<string, unknown>;
@@ -765,7 +830,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     client.on("error", () => undefined);
     const token = proxyToken(req);
     const session = token ? sessions.get(token) : undefined;
-    if (!session) return refuse(407, "This proxy serves live eval sessions only, with the session's token.");
+    if (!session) return refuse(407, "This proxy serves live sessions only, with the session's token.");
     if (session.egress.mode !== "allowlist") return refuse(403, "This session is not held to a list of hosts; the gateway proxies nothing for it.");
     const target = req.url ?? "";
     void session.egress

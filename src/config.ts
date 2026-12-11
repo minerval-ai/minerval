@@ -18,7 +18,7 @@ import { parseModelEndpoints } from "./llm/providers/endpoint-config.js";
 import { parseProviderLabels, providerSettingProblems } from "./provider-labels.js";
 import { parseLabelPosture } from "./label-posture.js";
 import { parseModelPrices } from "./llm/model-prices.js";
-import { DEFAULT_EVAL_SESSION_HOSTS, STARTER_FETCH_HOSTS } from "./egress-lists.js";
+import { DEFAULT_EVAL_SESSION_HOSTS, DEFAULT_EXPERIMENT_SESSION_HOSTS, STARTER_FETCH_HOSTS } from "./egress-lists.js";
 
 /**
  * Requests per minute one IP address may make without credentials. The one
@@ -521,11 +521,14 @@ const configSchema = z.object({
   // waits for room. Stated to the Grantmaker in its briefing.
   reviewPassFloorOwls: z.coerce.number().positive().default(1),
   // Whether the scheduler holds program officer sittings for inboxes no run
-  // is waiting on. A deployment off-switch, like the lookout and review ones.
+  // is waiting on. A deployment off-switch, like the lookout and review ones,
+  // and on by default as they are: without sittings nothing but a waiting
+  // petition is decided, and the General mandate funds nothing it is asked.
+  // What a sitting spends is the mandate's money, not a count.
   officerSittingsEnabled: z
     .string()
     .transform((s) => s === "true")
-    .prefault("false"),
+    .prefault("true"),
   // Read-only SQL (sql-service.ts). Each audience has its own login role,
   // with nothing but SELECT on the public_read views; callers' points at a
   // read replica. Unset, the SQL tools say they aren't configured.
@@ -1226,6 +1229,57 @@ const configSchema = z.object({
     .string()
     .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
     .prefault(DEFAULT_EVAL_SESSION_HOSTS.join(",")),
+  // Experiment sessions (docs/experiment-sessions.md, #1351): commissioned
+  // Claude Code sessions that design and run experiments on models (Inspect
+  // and the like), pre-registered before any model under test is called.
+  // An instrument of their own, on the container session harness eval
+  // sessions also run on; nothing about them needs a copy of Minerval. Off
+  // by default, like eval sessions. The worker (npm run worker:experiment)
+  // reads it as it starts.
+  experimentSessionsEnabled: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
+  // The Claude model the session itself runs on, unless its commission
+  // names another. The models it experiments on are any the deployment's
+  // providers serve.
+  experimentSessionModel: z.string().default(MODELS.strong),
+  // What an hour of a session's container is charged at, in micro-USD, on
+  // the session's own budget beside its model calls.
+  experimentSessionHourCostMicroUsd: z.coerce.number().int().min(0).default(250_000),
+  // How sessions are started: "ecs" or "docker" (session-launcher.ts).
+  experimentSessionLauncher: z.enum(["ecs", "docker"]).default("docker"),
+  // The session image (experiment-session/Dockerfile).
+  experimentSessionImage: z.string().default("minerval-experiment-session:latest"),
+  // The gateway: where the worker listens, and the address a session's container reaches it at.
+  experimentGatewayPort: z.coerce.number().int().min(1).max(65535).default(8791),
+  experimentGatewayUrl: z.string().default("http://host.docker.internal:8791"),
+  experimentSessionEcsCluster: z.string().default(""),
+  experimentSessionEcsTaskDefinition: z.string().default(""),
+  experimentSessionEcsSubnets: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(""),
+  experimentSessionEcsSecurityGroups: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(""),
+  experimentSessionEcsPublicIp: z
+    .string()
+    .transform((s) => s === "true")
+    .prefault("false"),
+  experimentSessionDockerNetwork: z.string().default(""),
+  experimentSessionDockerMemory: z.string().default("8g"),
+  experimentSessionDockerCpus: z.string().default("2"),
+  // Where a session's container may reach (docs/experiment-sessions.md,
+  // "Its network"), as for eval sessions: "allowlist" by default.
+  experimentSessionEgress: z.enum(["allowlist", "open"]).default("allowlist"),
+  // The hosts the gateway tunnels to: the package registries, Hugging Face
+  // and GitHub unless set.
+  experimentSessionAllowedHosts: z
+    .string()
+    .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
+    .prefault(DEFAULT_EXPERIMENT_SESSION_HOSTS.join(",")),
   // The researcher (#298): the instrument an administrator launches for one
   // bounded investigation. The launcher picks a tier; these say what each
   // tier runs. Strong: the long-run loop (effort, streaming), for work
@@ -1251,13 +1305,15 @@ const configSchema = z.object({
   researcherStandardModel: modelId(MODELS.sonnet),
   researcherCheapModel: modelId(OPENROUTER_MODELS.flash),
   // Kill switch for launching new runs; a run in flight also polls the
-  // researcher_paused platform flag each turn. Off by default, as the
-  // solver is, so no deployment starts spending on delegated research
-  // without someone choosing that.
+  // researcher_paused platform flag each turn. On by default: a research
+  // run spends only what someone commissioned it with, so money already
+  // bounds it, and with it off every request on the graph has no one to
+  // take it up. While it is off, request and research work is not offered
+  // and its commissions are refused (src/services/researcher-availability.ts).
   researcherEnabled: z
     .string()
     .transform((s) => s === "true")
-    .prefault("false"),
+    .prefault("true"),
   // What a researcher run may spend is its ceiling, the budget its
   // commission placed (from the commissioning run's budget, or from a
   // mandate's money when its Grantmaker commissions it). Beside it remain
@@ -1293,7 +1349,9 @@ const configSchema = z.object({
   // (comma-separated). The solver's transcript is the evidence a prize
   // review may rely on, so an operator switching TRACE_LEVEL off elsewhere
   // does not switch it off here; an eval session's run is the record of
-  // every model call it made (docs/eval-sessions.md), so it is kept too.
+  // every model call it made (docs/eval-sessions.md), so it is kept too,
+  // and an experiment session's run is the record that its pre-registration
+  // came before its data (docs/experiment-sessions.md).
   traceAlwaysAgents: z
     .string()
     .transform((s) =>
@@ -1302,7 +1360,7 @@ const configSchema = z.object({
         .map((a) => a.trim())
         .filter((a) => a.length > 0)
     )
-    .prefault("math_solver,eval_session"),
+    .prefault("math_solver,eval_session,experiment_session"),
 
   // --- Mathematics: bounties (§8.1) ---
   // A bounty is denominated in owls (stored, like every owl amount, as
@@ -1537,12 +1595,12 @@ const configSchema = z.object({
   // capConsistencySweepOwls or its strong variant's cap as the ceiling). A deployment off-switch only, as
   // lookoutRunsEnabled is: how many sweeps run is the General mandate's
   // escrow and day room, with the re-sweep interval (CONSISTENCY_BOUNDS.
-  // resweepHours) keeping a partition to one sweep a day (#749). Off by
-  // default, as before: "true" turns sweeps on.
+  // resweepHours) keeping a partition to one sweep a day (#749). On by
+  // default: off, the Consistency Checker never runs.
   consistencySweepsEnabled: z
     .string()
     .transform((s) => s === "true")
-    .prefault("false"),
+    .prefault("true"),
   // A tag is a sweep partition only when it carries at least this many live
   // claims; every claim no such tag covers falls in the residual bucket.
   consistencyMinTagClaims: z.coerce.number().int().min(1).default(10),
@@ -2145,6 +2203,23 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     evalSessionDockerCpus: env.EVAL_SESSION_DOCKER_CPUS,
     evalSessionEgress: env.EVAL_SESSION_EGRESS || undefined,
     evalSessionAllowedHosts: env.EVAL_SESSION_ALLOWED_HOSTS,
+    experimentSessionsEnabled: env.EXPERIMENT_SESSIONS_ENABLED,
+    experimentSessionModel: env.EXPERIMENT_SESSION_MODEL || undefined,
+    experimentSessionHourCostMicroUsd: env.EXPERIMENT_SESSION_HOUR_COST_MICRO_USD || undefined,
+    experimentSessionLauncher: env.EXPERIMENT_SESSION_LAUNCHER || undefined,
+    experimentSessionImage: env.EXPERIMENT_SESSION_IMAGE || undefined,
+    experimentGatewayPort: env.EXPERIMENT_GATEWAY_PORT || undefined,
+    experimentGatewayUrl: env.EXPERIMENT_GATEWAY_URL || undefined,
+    experimentSessionEcsCluster: env.EXPERIMENT_SESSION_ECS_CLUSTER,
+    experimentSessionEcsTaskDefinition: env.EXPERIMENT_SESSION_ECS_TASK_DEFINITION,
+    experimentSessionEcsSubnets: env.EXPERIMENT_SESSION_ECS_SUBNETS,
+    experimentSessionEcsSecurityGroups: env.EXPERIMENT_SESSION_ECS_SECURITY_GROUPS,
+    experimentSessionEcsPublicIp: env.EXPERIMENT_SESSION_ECS_PUBLIC_IP,
+    experimentSessionDockerNetwork: env.EXPERIMENT_SESSION_DOCKER_NETWORK,
+    experimentSessionDockerMemory: env.EXPERIMENT_SESSION_DOCKER_MEMORY,
+    experimentSessionDockerCpus: env.EXPERIMENT_SESSION_DOCKER_CPUS,
+    experimentSessionEgress: env.EXPERIMENT_SESSION_EGRESS || undefined,
+    experimentSessionAllowedHosts: env.EXPERIMENT_SESSION_ALLOWED_HOSTS,
     researcherStrongModel: env.RESEARCHER_STRONG_MODEL,
     researcherStandardModel: env.RESEARCHER_STANDARD_MODEL,
     researcherCheapModel: env.RESEARCHER_CHEAP_MODEL,

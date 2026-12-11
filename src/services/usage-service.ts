@@ -115,8 +115,9 @@ export interface ExternalUsage {
    * (docs/mathematics.md §6.3), `sandbox`: a command's time in the
    * deployment's own sandbox (docs/file-sets.md), or `connection`: a call
    * through a connection to a tool its administrator priced
-   * (docs/connections.md, "Costs and limits"), or `eval_container`: an eval
-   * session's container by the hour (docs/eval-sessions.md).
+   * (docs/connections.md, "Costs and limits"), or `eval_container` and
+   * `experiment_container`: an eval session's or an experiment session's
+   * container by the hour (docs/eval-sessions.md, docs/experiment-sessions.md).
    */
   provider:
     | "lean"
@@ -126,7 +127,8 @@ export interface ExternalUsage {
     | "anthropic_web_search"
     | "sandbox"
     | "connection"
-    | "eval_container";
+    | "eval_container"
+    | "experiment_container";
   /** The pinned identity, e.g. `lean-checker/mathlib-v4.33.0` or `elicit/search_papers`. */
   model: string;
   units: number;

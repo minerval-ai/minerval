@@ -213,13 +213,15 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
       "An artifact (constitution §II.6) is a node for knowledge not best held as a single claim, quantity or question: a list " +
       "of entries that meet stated criteria, judged for fidelity to them rather than for truth, or a safety case arguing one " +
       "conclusion about one system in one deployment to a stated standard, a model of how something works, or one of another " +
-      "kind. Propose it by its specification, which may be one " +
+      "kind. Propose a list, a timeline or a safety case by its specification, which may be one " +
       "sentence: say what it is for and what it covers clearly enough that a reader could check a candidate against it, whichever " +
-      "way it points. The proposal is reviewed by the Contribution Reviewer before anything enters the graph, and on acceptance " +
-      "the Matcher lands it on an artifact the graph already holds with the same specification, or it is minted and handed to " +
-      "its Steward, who writes out whatever parts of its structure you did not give. For a model or one of no kind you may send " +
-      "material for its Steward, your own account or a saved page: it is read as a source, never shown as the artifact's, " +
-      "whose text its Steward writes when it assesses it. Track it with get_contribution_status, " +
+      "way it points. Propose a model or one of no kind by its title alone, which names it and says what tells it from others " +
+      "and no more (constitution §II.6); what it says and how far it goes are its Steward's to judge. The proposal is reviewed " +
+      "by the Contribution Reviewer before anything enters the graph, and on acceptance the Matcher lands it on the same " +
+      "artifact where the graph already holds it, or it is minted and handed to its Steward, who writes out whatever parts of " +
+      "its structure you did not give. For a model or one of no kind you may send material for its Steward, your own account " +
+      "or a saved page: it is read as a source, never shown as the artifact's, and never a brief for it. Track it with " +
+      "get_contribution_status, " +
       "which returns became_claim_id and page_url once it is accepted. " +
       SPENDS_OWLS +
       " A rejected good-faith proposal refunds.",
@@ -346,6 +348,20 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /eval-sessions/:id": { name: "get_eval_session" },
   "GET /eval-sessions/:id/report": { name: "get_eval_session_report" },
   "POST /eval-sessions/:id/cancel": { name: "cancel_eval_session" },
+
+  // ---- experiment sessions (docs/experiment-sessions.md) ----
+  "POST /experiment-sessions": {
+    name: "commission_experiment_session",
+    note:
+      "The whole budget leaves your balance at once and what the session does not spend comes back when it " +
+      "closes. Name the models to experiment on in the brief. A session runs for hours; follow it with " +
+      "get_experiment_session. " +
+      SPENDS_OWLS,
+  },
+  "GET /experiment-sessions": { name: "list_experiment_sessions" },
+  "GET /experiment-sessions/:id": { name: "get_experiment_session" },
+  "GET /experiment-sessions/:id/report": { name: "get_experiment_session_report" },
+  "POST /experiment-sessions/:id/cancel": { name: "cancel_experiment_session" },
 
   // ---- sources ----
   "POST /sources": {
@@ -895,6 +911,10 @@ const OUTWARD_SESSION =
 export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "GET /eval-sessions/:id/transcript":
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_eval_session and get_eval_session_report carry what an agent needs.",
+  "GET /experiment-sessions/:id/transcript":
+    "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_experiment_session and get_experiment_session_report carry what an agent needs.",
+  "GET /experiment-sessions/:id/workspace":
+    "A gzipped tarball of the session's code, logs and data, for a person or a replication to download and unpack; get_experiment_session_report carries what an agent needs to read.",
   "POST /outside/mandates": OUTWARD_WORDS,
   "POST /outside/mandates/conversations/:conversation_id/messages": OUTWARD_WORDS,
   "POST /outside/assistant/conversations": OUTWARD_ASSISTANT,

@@ -22,8 +22,8 @@ import {
   getEvalTranscript,
 } from "../../src/services/eval-session-service.js";
 import { processNextEvalAction } from "../../src/workers/eval-session-executor.js";
-import { startGateway, type Gateway } from "../../src/services/eval-gateway.js";
-import { EgressNotConfinedError, type EvalLauncher, type LaunchSpec } from "../../src/services/eval-launcher.js";
+import { startGateway, type Gateway } from "../../src/services/session-gateway.js";
+import { EgressNotConfinedError, type SessionLauncher, type LaunchSpec } from "../../src/services/session-launcher.js";
 import { OWL, creditOwls, owlBalance, seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
 
 const BRIEF =
@@ -53,7 +53,7 @@ afterAll(async () => {
 function fakeLauncher(
   behave: (spec: LaunchSpec, url: string) => Promise<void>,
   opts: { reached?: string[]; unconfinable?: string } = {}
-): EvalLauncher & { stopped: string[]; started: string[] } {
+): SessionLauncher & { stopped: string[]; started: string[] } {
   const stopped: string[] = [];
   const started: string[] = [];
   const running = new Set<string>();

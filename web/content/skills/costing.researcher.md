@@ -1,4 +1,4 @@
-# Method skill: Costing (version 11)
+# Method skill: Costing (version 12)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -87,11 +87,14 @@ choose, so price each step on that tier's line of cost_sheet. Then build
 the quote from the steps, as above, and report it in budget_quote_usd
 with the plan it prices in plan. Quote only what the run that takes the
 request up can do, which is what a Researcher can do: read, search,
-query the graph, and compute in a sandbox with no network. Work that
-needs a GPU, a model API, a training run, a lab or new data collected
-from people is not a Researcher's at any price: report cannot_be_met
-with what it needs and who could do it, or quote the desk part alone and
-say plainly what the quote leaves out.
+query the graph, and compute in a sandbox with no network, and, where
+the deployment runs experiment sessions (the task message says), commission
+one for an experiment on models: quote that as the session's budget, priced
+as above, plus the run's part in briefing it. Work that needs a GPU, a
+training run, a lab or new data collected from people, or an experiment on
+models where no experiment sessions run, is not a Researcher's at any
+price: report cannot_be_met with what it needs and who could do it, or
+quote the desk part alone and say plainly what the quote leaves out.
 Spend on scoping only what the quote needs; a scoping run that drifts into
 doing the work spends the scoping budget on work no one has yet agreed to
 fund.

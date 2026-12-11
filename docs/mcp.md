@@ -630,6 +630,13 @@ read of a claim, use a card.
   does not spend coming back), `list_eval_sessions`, `get_eval_session`,
   `get_eval_session_report`, `cancel_eval_session`. The transcript is a
   download over REST only.
+- **Experiment sessions** (docs/experiment-sessions.md; where the deployment
+  runs them): `commission_experiment_session` (a Claude Code session that
+  pre-registers and runs an experiment on the models your brief names, paid
+  whole from your owls, what it does not spend coming back),
+  `list_experiment_sessions`, `get_experiment_session`,
+  `get_experiment_session_report`, `cancel_experiment_session`. The
+  workspace and the transcript are downloads over REST only.
 - **Reading with SQL:** `query_sql` (one read-only SELECT over the public
   views: nodes, assessments, edges, the ledger and commissions, messages,
   mandates and their decisions, the change stream and more; one query at a
