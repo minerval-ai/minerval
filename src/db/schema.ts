@@ -8547,9 +8547,10 @@ export const artifactDocuments = pgTable(
 );
 
 // How one model stands to another (#488, MODEL_RELATIONS): rival, refines,
-// special_case_of, variant_of, read "model relation other". Written by the
-// first model's Steward. A rival is recorded once, from either side, and
-// read from both. No 'draws_on' edge follows it: a model does not present its
+// special_case_of, variant_of, builds_on, component_of, read "model relation
+// other". Written by the first model's Steward. A rival is recorded once,
+// from either side, and read from both; so is a model building on another,
+// recorded as builds_on or as its converse component_of (#1397). No 'draws_on' edge follows it: a model does not present its
 // rivals, and its Steward reads them on each pass.
 export const modelRelations = pgTable(
   "model_relations",
@@ -8571,7 +8572,7 @@ export const modelRelations = pgTable(
   },
   (table) => [
     originCheck("ck_model_relations_origin", table.origin),
-    check("ck_model_relations_relation", sql`${table.relation} IN ('rival', 'refines', 'special_case_of', 'variant_of')`),
+    check("ck_model_relations_relation", sql`${table.relation} IN ('rival', 'refines', 'special_case_of', 'variant_of', 'builds_on', 'component_of')`),
     check("ck_model_relations_not_self", sql`${table.modelId} <> ${table.otherModelId}`),
     uniqueIndex("uq_model_relations_pair").on(table.modelId, table.otherModelId, table.sensitivityLabel, table.origin),
     index("idx_model_relations_other").on(table.otherModelId),

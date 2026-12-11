@@ -103,6 +103,7 @@ import {
   setInstanceOrder,
 } from "../../services/claim-instance-service.js";
 import { ownershipRefusal } from "./steward-ownership.js";
+import { adoptionInstruction } from "./edge-proposal.js";
 import { SOURCE_KIND_PROPERTY, applyStatedSourceKind, sourceKindRefusal } from "./source-kind.js";
 import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
 import { malformedIdRefusal, writeIdCandidates } from "./id-repair.js";
@@ -3475,35 +3476,32 @@ export async function executeStewardTool(
         if (relationError) {
           return JSON.stringify({ success: false, message: relationError });
         }
-        // The tool the parent's Steward attaches it with: a question's own
-        // tools for its answers, subquestions and presuppositions, the
-        // ordinary edge tool otherwise.
-        const attachWith =
-          parentKind !== "question"
-            ? "add_relationship_edge"
-            : relation === "answers"
-              ? `add_answer (answer_id ${claimId}, with the basis you judge)`
-              : relation === "part_of"
-                ? `add_subquestion (subquestion_id ${claimId})`
-                : relation === "assumes"
-                  ? `add_presupposition (claim_id ${claimId})`
-                  : "add_relationship_edge";
+        // How the parent's Steward would adopt it, in the tools its role
+        // has: a question's own tools, an artifact's way of presenting a
+        // node (which takes no edge of this relation), the ordinary edge
+        // tool otherwise (#1402).
+        const adopt = await adoptionInstruction(parentId, claimId, relation, { kind: parentKind });
         // The same handoff the Curator's suggest_edge_to_steward makes: the
         // parent's Steward is enqueued with the case and decides; nothing is
         // written across the boundary (Part VII, "Working Together").
         await enqueueSteward({
           claimId: parentId,
           trigger: "edge_proposal",
-          context:
-            `The Steward of ${childKind} ${claimId} proposes ` +
-            `that it be attached beneath your ${parentKind} (${relation}): ${reasoning}. ` +
-            `If apt, attach it with ${attachWith}.`,
+          context: adopt.presents
+            ? `The Steward of ${childKind} ${claimId} proposes that your ${adopt.noun} present it (as ${relation}): ` +
+              `${reasoning}. ${adopt.instruction}`
+            : `The Steward of ${childKind} ${claimId} proposes ` +
+              `that it be attached beneath your ${adopt.noun} (${relation}): ${reasoning}. ` +
+              adopt.instruction,
         });
         return JSON.stringify({
           success: true,
-          message:
-            `Proposed the edge ${parentId} -> ${claimId} (${relation}) to the ` +
-            `Steward of ${parentId}; it decides whether to adopt it.`,
+          message: adopt.presents
+            ? `Proposed to the Steward of ${adopt.noun} ${parentId} that it present ${claimId}; it decides whether to. ` +
+              `A ${adopt.noun} presents a node rather than taking it as a subclaim, so no edge will record ` +
+              `"${relation}": its Steward is asked to say how your node bears in the ${adopt.noun}'s own words.`
+            : `Proposed the edge ${parentId} -> ${claimId} (${relation}) to the ` +
+              `Steward of ${parentId}; it decides whether to adopt it.`,
         });
       }
 

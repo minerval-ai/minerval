@@ -911,6 +911,8 @@ export const MODEL_RELATION: Record<ModelRelationWord, string> = {
   has_special_case: "Has as a special case",
   variant_of: "A variant of",
   has_variant: "Has as a variant",
+  builds_on: "Builds on",
+  component_of: "A component of",
 };
 
 // A request's life and what came back from work on it (Part VII, Requests;
