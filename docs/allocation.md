@@ -560,8 +560,17 @@ topic is a broad feed with a brief that says what is in scope.
 fetches each due feed through the URL guard and records its new items in
 the lookout's inbox (`lookout_feed_items`, unique per feed, so a re-poll
 never duplicates). The first poll records what the feed already carries
-and queues nothing; a back-catalogue is planned deliberately, with
-`read_listing`. Each feed's **wake rule** says when waiting items are
+as `seen` and queues nothing, unless the Grantmaker asks for those items
+to be worked (`queue_current` on `add_feed`, or `queue_seen` on
+`update_feed` afterwards): they then become `new`, with the feed's
+retention counted from then, and are worked as arriving items are, an
+`auto_ingest` feed ingesting them and any other waking its lookout when
+its rule is met, counting them as arrived when queued (#1366). For a
+Common Notes feed the queued posts' text is read then, through the same
+API. `feed_items` lists a lookout's items for the Grantmaker, the seen
+ones included, from the poller's own records, so a feed read through a
+keyed API (which `read_listing` cannot open) can be planned from too.
+Each feed's **wake rule** says when waiting items are
 worth a funded run:
 
 - `batch` (default): `batch_size` new items since the last wake, or the
@@ -603,7 +612,8 @@ hidden.
 the rule, poll health, how items fared (seen at subscribe, waiting,
 deferred, ingested, auto-ingested, skipped, expired unread), and what the
 ingests yielded in the graph; many expired items mean the lookout cannot
-keep up, ingests that yield no claims mean the feed is noise. A feed that
+keep up, ingests that yield no claims mean the feed is noise. `feed_items`
+lists the items themselves. A feed that
 fails to poll backs off exponentially and is marked broken after a run of
 failures.
 
@@ -2280,7 +2290,11 @@ Design principles, in force in the implementation:
   Grantmaker's `grant_overview` read the same standing, so a slow queue
   and a dead one never look alike (#416), and the plan's executed count
   (the review briefing, `grant_overview`'s `plan_counts`) is the number of
-  items whose work ran, never the cursor's position (#427). Per kind:
+  items whose work ran, never the cursor's position (#427).
+  `grant_overview` counts every item but lists by default only those not
+  yet done or cancelled, 40 at a time, and leaves out the workspace the
+  review briefing already carries; `states`, `from_index`, `to_index`,
+  `limit` and `include_workspace` ask for the rest (#1395). Per kind:
   `propose` needs a kind and a wording, files its contribution once the
   mandate is active, waits on the review, and is done when the proposal is
   a node;

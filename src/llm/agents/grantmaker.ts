@@ -80,7 +80,13 @@ import {
 } from "../../services/grant-service.js";
 import { materializePlanItems } from "../../services/action-service.js";
 import { getMandateOperationsToolDefinitions } from "./program-officer.js";
-import { countPlanItems, describePlanItems } from "../../services/plan-state.js";
+import {
+  countPlanItems,
+  describePlanItems,
+  selectPlanItems,
+  PLAN_ITEM_STATES,
+  PLAN_ITEMS_PAGE,
+} from "../../services/plan-state.js";
 import { getMandatePipeline } from "../../services/mandate-service.js";
 import { getJobContributions } from "../../services/budget-job-service.js";
 import {
@@ -441,6 +447,33 @@ export interface TranscriptMessage {
 }
 
 // Tag every LLM call for the meter; callers add identity context.
+
+/**
+ * grant_overview's options (#1395), one text for the chat's definition and
+ * the review pass's: a 160-item plan in full is hundreds of thousands of
+ * characters, re-read on every later turn, so the default is the counts,
+ * the money and the items still in hand, a page at a time.
+ */
+export const GRANT_OVERVIEW_OPTIONS_TEXT =
+  "By default it lists the plan items not yet done or cancelled " +
+  "(current, queued, waiting, blocked), the first " + PLAN_ITEMS_PAGE + " of them; " +
+  "plan_counts always counts every item and plan_shown says how many matched " +
+  "and where the next page starts. states picks the states to list (done and " +
+  "cancelled included; [] lists none, for the counts and money alone), " +
+  "from_index and to_index bound the items by index, and limit sets the page.";
+
+export const GRANT_OVERVIEW_INPUT_SCHEMA: Tool["input_schema"] = {
+  type: "object" as const,
+  properties: {
+    states: { type: "array", items: { type: "string", enum: [...PLAN_ITEM_STATES] } },
+    from_index: { type: "number" },
+    to_index: { type: "number" },
+    limit: { type: "number", description: `Items to list; default ${PLAN_ITEMS_PAGE}.` },
+    include_workspace: { type: "boolean" },
+  },
+  required: [],
+};
+
 export function runGrantmakerTurn(
   input: Parameters<typeof runGrantmakerTurnImpl>[0]
 ): ReturnType<typeof runGrantmakerTurnImpl> {
@@ -525,10 +558,13 @@ async function runGrantmakerTurnImpl(input: {
     description:
       "The live state of this conversation's funded grant: budget, spent, " +
       "held by running work, regranted, held for prizes, and what remains " +
-      "(the five add up to the budget), status, contributors, the plan with each item's execution " +
-      "state, the review passes' workspace and last note, any closure or " +
-      "bounty they have pending, and the notes they left for the funder.",
-    input_schema: { type: "object" as const, properties: {}, required: [] },
+      "(the five add up to the budget), status, contributors, the plan's " +
+      "counts by state, the plan items with each one's execution state, " +
+      "the review passes' last note, any closure or bounty they have " +
+      "pending, and the notes they left for the funder. " +
+      GRANT_OVERVIEW_OPTIONS_TEXT +
+      " include_workspace adds the review passes' workspace.",
+    input_schema: GRANT_OVERVIEW_INPUT_SCHEMA,
   };
   const pipelineTool: Tool = {
     name: "ingestion_report",
@@ -742,7 +778,7 @@ async function runGrantmakerTurnImpl(input: {
       `Discuss the technical setup as deeply as the funder wants: you can ` +
       `see the pipeline, the sources, the claims, and the spend. The ` +
       `workspace is your review passes' working memory: read it ` +
-      `(grant_overview) before you write it, and prefer update_workspace's ` +
+      `(grant_overview with include_workspace) before you write it, and prefer update_workspace's ` +
       `append or replace_section to a whole rewrite.` +
       (funderNotes.length > 0
         ? `\n\nYour review passes left these notes for the funder (newest last); raise ` +
@@ -1258,6 +1294,8 @@ export async function executeManagementTool(
     const { grantEscrowBreakdown } = await import("../../services/regrant-service.js");
     const money = await grantEscrowBreakdown({ id: grantId, budgetJobId: grant.budget_job_id });
     const contributions = await getJobContributions(grant.budget_job_id);
+    const planItems = grant.plan?.items ?? [];
+    const shown = selectPlanItems(describePlanItems(planItems, grant.plan_cursor), toolInput);
     return JSON.stringify({
       status: grant.status,
       budget_status: grant.job_status,
@@ -1275,17 +1313,21 @@ export async function executeManagementTool(
       // waiting item says why, so a slow queue and a dead one read
       // differently (#416). The counts are the executed tally: "done" is
       // the items whose work ran, not the cursor's position (#427).
-      plan_counts: countPlanItems(grant.plan?.items ?? [], grant.plan_cursor),
-      plan: describePlanItems(grant.plan?.items ?? [], grant.plan_cursor),
+      plan_counts: countPlanItems(planItems, grant.plan_cursor),
+      // The items asked for (#1395): by default those not yet done or
+      // cancelled, a page at a time; the result says how to read the rest.
+      plan: shown.items,
+      plan_shown: shown.shown,
       // What the review passes asked of the funder (note_to_funder, #701).
       funder_notes: grant.funder_notes ?? [],
       // The review passes' working memory and record (#690): what the
-      // last pass did, a closure or bounty it has pending, and the
-      // workspace itself, so nothing writes the workspace without reading it.
+      // last pass did, a closure or bounty it has pending, and, when asked
+      // for, the workspace itself. The review pass's briefing carries the
+      // workspace already; the chat reads it here before writing it.
       last_review: grant.last_review ?? null,
       close_requested: grant.close_requested ?? null,
       bounty_requests: grant.bounty_requests ?? null,
-      workspace: grant.workspace ?? "",
+      ...(toolInput.include_workspace === true ? { workspace: grant.workspace ?? "" } : {}),
     });
   }
   if (name === "list_funded_assessments") {

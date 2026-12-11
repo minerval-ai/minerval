@@ -3,6 +3,8 @@ import {
   planItemState,
   describePlanItems,
   countPlanItems,
+  selectPlanItems,
+  PLAN_ITEMS_PAGE,
   describePlanCounts,
 } from "../../../src/services/plan-state.js";
 import type { PlanItemLedger } from "../../../src/services/action-service.js";
@@ -72,5 +74,36 @@ describe("countPlanItems", () => {
     );
     expect(describePlanCounts(countPlanItems([], 0))).toBe("0 items");
     expect(describePlanCounts(countPlanItems([{ action: "assess" }], 0))).toBe("1 item: 1 queued");
+  });
+});
+
+describe("selectPlanItems (#1395)", () => {
+  const states = ["done", "queued", "blocked", "cancelled", "waiting", "current", "done"] as const;
+  const items = states.map((state, index) => ({ index, state }));
+
+  it("lists the items not yet done or cancelled by default", () => {
+    const { items: shown, shown: meta } = selectPlanItems(items, {});
+    expect(shown.map((i) => i.index)).toEqual([1, 2, 4, 5]);
+    expect(meta).toMatchObject({ matching: 4, returned: 4, next_from_index: null, from_index: 0, to_index: null });
+  });
+
+  it("an empty states list lists nothing: counts and money only", () => {
+    expect(selectPlanItems(items, { states: [] }).items).toEqual([]);
+  });
+
+  it("filters by state and index range, and pages with next_from_index", () => {
+    expect(selectPlanItems(items, { states: ["done"] }).items.map((i) => i.index)).toEqual([0, 6]);
+    expect(selectPlanItems(items, { states: ["done", "queued", "blocked"], from_index: 1, to_index: 2 }).items.map((i) => i.index)).toEqual([1, 2]);
+    const page = selectPlanItems(items, { limit: 2 });
+    expect(page.items.map((i) => i.index)).toEqual([1, 2]);
+    expect(page.shown.next_from_index).toBe(4);
+    expect(selectPlanItems(items, { from_index: page.shown.next_from_index }).items.map((i) => i.index)).toEqual([4, 5]);
+  });
+
+  it("pages at PLAN_ITEMS_PAGE by default", () => {
+    const many = Array.from({ length: PLAN_ITEMS_PAGE + 5 }, (_, index) => ({ index, state: "queued" as const }));
+    const res = selectPlanItems(many, {});
+    expect(res.items).toHaveLength(PLAN_ITEMS_PAGE);
+    expect(res.shown.next_from_index).toBe(PLAN_ITEMS_PAGE);
   });
 });
