@@ -28,6 +28,7 @@ import {
   executeMatcherTool,
 } from "../tools/matcher-tools.js";
 import { executeArtifactProposalTool, getArtifactProposalToolDefinition } from "../tools/artifact-proposal-tools.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import {
   executeKindTool,
   getChangeKindToolDefinition,
@@ -126,6 +127,7 @@ async function runCuratorImpl(input: {
     getMatcherToolDefinition(),
     // An artifact the graph needs and does not hold, found across claims (#1324).
     getArtifactProposalToolDefinition(),
+    getNodeProposalToolDefinition(),
     ...curatorTools,
     // Every agent with a budget can pay for other work and ask for more.
     ...getSpendToolDefinitions(),
@@ -231,6 +233,8 @@ ${turnBudgetLine(CURATOR_MAX_TURNS, { canSpend: true })}${skillLoader.pointerNot
       if (claimContextNames.has(name)) return executeGovernanceTool(name, toolInput);
       const proposal = await executeArtifactProposalTool(name, toolInput, { role: "curator" });
       if (proposal !== null) return proposal;
+      const node = await executeNodeProposalTool(name, toolInput, { role: "curator", domains: claimDomains });
+      if (node !== null) return node;
       const kindOutput = await executeKindTool(name, toolInput, { role: "curator", model });
       if (kindOutput !== null) return kindOutput;
       return executeCuratorTool(name, toolInput);

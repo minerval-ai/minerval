@@ -243,7 +243,7 @@ export function importanceAtALabelMessage(
   );
 }
 
-function clampUnit(value: unknown): number | undefined {
+export function clampUnit(value: unknown): number | undefined {
   if (value === undefined || value === null) return undefined;
   const n = Number(value);
   if (!Number.isFinite(n)) return undefined;
@@ -253,14 +253,14 @@ function clampUnit(value: unknown): number | undefined {
 // The claim_type values update_canonical_form accepts: the shared enum,
 // which carries `mathematical`, the type the Mathematics skill assigns to
 // propositions of mathematics (docs/mathematics.md §2.1).
-const CLAIM_TYPE_VALUES: readonly string[] = [...claimTypeEnum.options];
+export const CLAIM_TYPE_VALUES: readonly string[] = [...claimTypeEnum.options];
 
 /**
  * Validate a `domains` tool argument against the closed list of domains the
  * skills define. Returns the cleaned list, or a message naming what was
  * rejected so the agent can correct the call.
  */
-function parseDomains(value: unknown): { domains: string[] } | { error: string } {
+export function parseDomains(value: unknown): { domains: string[] } | { error: string } {
   if (!Array.isArray(value)) {
     return { error: "domains must be an array of domain names." };
   }
@@ -315,6 +315,40 @@ export function getResearcherInstanceToolDefinition(): Tool {
       type: "object" as const,
       properties,
       required: schema.required.filter((r) => r !== "claim_id"),
+    },
+  };
+}
+
+/**
+ * record_claim_instance for a Researcher taking up a request (#1384): it
+ * names the claim, which is the run's own, one the request bears on, or one
+ * the run got through propose_node. The researcher checks which.
+ */
+export function getResearcherRequestInstanceToolDefinition(): Tool {
+  const tool = getResearcherInstanceToolDefinition();
+  const schema = tool.input_schema as { type: "object"; properties: Record<string, unknown>; required: string[] };
+  return {
+    name: tool.name,
+    description:
+      "Record a source for a claim: one you read that asserts the claim, denies it, poses it as an open question, or " +
+      "mentions it without taking a side, with the passage as it states it. The claim is one this request bears on, or " +
+      "one you got with propose_node in this run because the source states something the graph did not hold. Record a " +
+      "mention when a reader should see it: prominent, an origin, or telling about how the claim is used, not every " +
+      "passing occurrence; a mention is never counted as affirming or denying. A source quoting someone is an instance " +
+      "whose speaker is the person quoted. One instance per (claim, source, speaker): re-recording is deduplicated. Set " +
+      "speaker on each. The instance is recorded as yours, and each claim's Steward owns its instance set: it may " +
+      "correct or detach what you record. List what you recorded in your report.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        claim_id: {
+          type: "string",
+          description:
+            "The claim this instance is of. Omit it on a request that bears on one claim, to record on that claim.",
+        },
+        ...schema.properties,
+      },
+      required: schema.required,
     },
   };
 }
@@ -989,7 +1023,7 @@ export function getStewardToolDefinitions(): Tool[] {
           claim_id: { type: "string", description: "The UUID of the claim you steward" },
           other_claim_id: {
             type: "string",
-            description: "The UUID of the related claim (an existing claim; match_claim first)",
+            description: "The UUID of the related claim (find it with match_claim, or mint it with propose_node)",
           },
           kind: {
             type: "string",

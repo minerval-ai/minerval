@@ -241,7 +241,11 @@ experiment on models is still within its means: it commissions one from
 its own budget with commission_experiment_session, and the session, not
 the run, designs, pre-registers and runs it (docs/experiment-sessions.md).
 Quote such work as the session's budget plus the run's own part in
-briefing it. Quote only work it can do. Where a request asks for work
+briefing it. On the graph it records sources, provenance and instances, and
+gets or mints through the Matcher a node a source states that the graph
+does not hold (propose_node); it records no assessment (§VII.2), which is
+the Steward's of each node, in a pass commissioned on that node. Quote only
+work it can do. Where a request asks for work
 beyond those means (a training run, an experiment that needs a GPU, access
 a lab or a company holds, or any experiment on models where the deployment
 runs no experiment sessions), a quote would sell a run that cannot

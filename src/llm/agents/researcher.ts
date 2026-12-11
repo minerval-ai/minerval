@@ -88,7 +88,12 @@ import {
   getRequestToolDefinitions,
   getResearcherQuestionInstanceToolDefinition,
 } from "../tools/kind-tools.js";
-import { executeStewardTool, getResearcherInstanceToolDefinition } from "../tools/steward-tools.js";
+import {
+  executeStewardTool,
+  getResearcherInstanceToolDefinition,
+  getResearcherRequestInstanceToolDefinition,
+} from "../tools/steward-tools.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition, PROPOSE_NODE_TOOL } from "../tools/node-proposal-tools.js";
 import { REQUEST_OUTCOMES } from "../../schemas/kinds.js";
 import {
   contributionBudgetLine,
@@ -164,6 +169,9 @@ const FILE_REQUEST_TOOL: Tool = getRequestToolDefinitions("researcher").find((t)
  */
 const RECORD_INSTANCE_TOOL: Tool = getResearcherInstanceToolDefinition();
 
+/** The same for a run taking up a request: claim_id names the claim (#1384). */
+const REQUEST_RECORD_INSTANCE_TOOL: Tool = getResearcherRequestInstanceToolDefinition();
+
 /** The same, on a question: record_question_instance, question_id filled from the run. */
 const RECORD_QUESTION_INSTANCE_TOOL: Tool = getResearcherQuestionInstanceToolDefinition();
 
@@ -230,6 +238,10 @@ function withRequestNodeId(
   nodes: { id: string; text: string; kind: string }[],
   required = true
 ): Tool {
+  // A run taking up a request may also record on a node it got through
+  // propose_node (#1384), which no list made at the start can name: the
+  // executor holds the line instead of an enum.
+  const named = nodes.length > 0 ? nodes.map((n) => `${n.id}, the ${n.kind} "${n.text.slice(0, 120)}"`).join("; ") : null;
   const schema = tool.input_schema as { type: "object"; properties?: Record<string, unknown>; required?: string[] };
   return {
     ...tool,
@@ -239,13 +251,12 @@ function withRequestNodeId(
         ...(schema.properties ?? {}),
         claim_id: {
           type: "string",
-          enum: nodes.map((n) => n.id),
           description:
             (required
-              ? "The node this call reads or records on: one of the nodes the request bears on ("
-              : "The node the record is scoped to, for scope 'claim': one of the nodes the request bears on (") +
-            nodes.map((n) => `${n.id}, the ${n.kind} "${n.text.slice(0, 120)}"`).join("; ") +
-            ").",
+              ? "The node this call reads or records on: "
+              : "The node the record is scoped to, for scope 'claim': ") +
+            (named ? `one of the nodes the request bears on (${named}), or ` : "") +
+            "a node you got with propose_node in this run.",
         },
       },
       required: required ? [...new Set([...(schema.required ?? []), "claim_id"])] : (schema.required ?? []),
@@ -565,14 +576,29 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   // on a claim, since they read or record on a claim, or on the nodes a
   // request bears on, except that an examination needs
   // provenance_read_source to read its document, and a run taking up a
-  // request reads sources whole whatever it bears on (#728); the
-  // examination tools only on a run launched as an examination.
+  // request reads sources whole whatever it bears on (#728), and records on
+  // the nodes it gets through propose_node (#1384); the examination tools
+  // only on a run launched as an examination.
   const examination = input.examination ?? null;
   const graphWrites = launcherWritesGraph(run.requested_by);
   const takesUpRequest = run.requested_by === "request";
   const scopesRequest = run.requested_by === "request_scope";
   const onRequestNodes = takesUpRequest && requestNodes.length > 0;
   const requestNodeIds = new Set(requestNodes.map((n) => n.id));
+  // The nodes this run may record on (#1384): the run's own node or the
+  // request's, and, on a run that takes up a request, each node it got
+  // through propose_node, the call by which it states as a node what a
+  // source says that the graph did not hold (§II.7, "created if need be").
+  // A Researcher working as an instrument mints nothing: what it finds
+  // enters the graph as its admin records it (§VII.3).
+  const recordable = new Set<string>([...(input.claim ? [input.claim.id] : []), ...requestNodeIds].map((id) => id.toLowerCase()));
+  // A review of one document for its own sake records on the document's
+  // examination and on no node (When You Review a Document), so it has no
+  // node to mint.
+  const proposesNodes = takesUpRequest && graphWrites && examination?.scope !== "document";
+  // On a request with no node of its own the run records only on nodes it
+  // proposes, so its node tools name the node, as on a request on several.
+  const namesNodes = (proposesNodes || onRequestNodes) && !input.claim;
   const skillTools = getActiveSkillToolDefinitions(listSkills(), "researcher")
     .filter(
       (t) =>
@@ -581,11 +607,12 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
         (!isProvenanceTool(t.name) ||
           !!input.claim ||
           onRequestNodes ||
+          (proposesNodes && (NODE_PROVENANCE_TOOLS.has(t.name) || t.name === SOURCE_INTEREST_TOOL)) ||
           ((!!examination || takesUpRequest) && t.name === "provenance_read_source")) &&
         (!t.name.startsWith(EXAMINATION_PREFIX) || !!examination)
     )
     .map((t) =>
-      !onRequestNodes
+      !namesNodes
         ? t
         : NODE_PROVENANCE_TOOLS.has(t.name)
           ? withRequestNodeId(t, requestNodes)
@@ -617,7 +644,10 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   // run scoped to a node. A claim proper takes record_claim_instance, a
   // question record_question_instance; a quantity neither.
   const nodeKind = input.claim ? (input.claim.kind ?? "claim") : null;
-  const recordsInstances = graphWrites && nodeKind === "claim";
+  const recordsInstances = graphWrites && nodeKind === "claim" && !proposesNodes;
+  // A run taking up a request records a claim's instances on any claim it
+  // may record on, naming it (#1384).
+  const recordsNamedInstances = proposesNodes;
   const recordsQuestionInstances = graphWrites && nodeKind === "question";
   const recordsArgumentInstances = graphWrites && (nodeKind === "claim" || nodeKind === "quantity");
   const submitsContributions =
@@ -659,6 +689,8 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     ...skillLoader.definitions,
     ...skillTools,
     ...(recordsInstances ? [RECORD_INSTANCE_TOOL] : []),
+    ...(recordsNamedInstances ? [REQUEST_RECORD_INSTANCE_TOOL] : []),
+    ...(proposesNodes ? [getNodeProposalToolDefinition()] : []),
     ...(recordsQuestionInstances ? [RECORD_QUESTION_INSTANCE_TOOL] : []),
     ...(recordsArgumentInstances ? [RECORD_ARGUMENT_INSTANCE_TOOL] : []),
     ...reportTools.definitions,
@@ -793,6 +825,31 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     if (name === FILE_REQUEST_TOOL.name) {
       return (await executeKindTool(name, toolInput, { role: "researcher", model }))!;
     }
+    if (name === PROPOSE_NODE_TOOL && proposesNodes) {
+      return (await executeNodeProposalTool(name, toolInput, {
+        role: "researcher",
+        domains: claimDomains,
+        onNode: (id) => recordable.add(id.toLowerCase()),
+      }))!;
+    }
+    if (name === REQUEST_RECORD_INSTANCE_TOOL.name && recordsNamedInstances) {
+      // A claim this run may record on, named or the run's own (#1384).
+      const named = typeof toolInput.claim_id === "string" ? toolInput.claim_id.trim() : "";
+      const claimId = named || (input.claim && (input.claim.kind ?? "claim") === "claim" ? input.claim.id : "");
+      if (!claimId || !recordable.has(claimId.toLowerCase())) {
+        return JSON.stringify({
+          success: false,
+          message:
+            `${name} records on a claim this request bears on or one you got with propose_node in this run: name it in claim_id` +
+            (recordable.size > 0 ? ` (${[...recordable].join(", ")}).` : "."),
+        });
+      }
+      return executeStewardTool(
+        name,
+        { ...toolInput, claim_id: claimId },
+        { trigger: "research", context: run.task, model, recordedBy: RESEARCHER_AGENT }
+      );
+    }
     if (name === RECORD_INSTANCE_TOOL.name && input.claim) {
       // The run's claim and no other: the schema has no claim_id, and one
       // the model supplies anyway that names a different claim is refused.
@@ -857,36 +914,39 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     const fileSet = await fileSetTools.execute(name, toolInput);
     if (fileSet !== null) return fileSet;
     if (isSkillTool(name)) {
-      // Provenance records land on the run's claim and no other: a claim_id
-      // in the input that names a different one is refused, not honoured.
+      // Provenance records land on the run's claim, and on a run taking up a
+      // request on the nodes it got through propose_node (#1384): a claim_id
+      // in the input that names any other is refused, not honoured.
       if (isProvenanceTool(name) && input.claim) {
         const named = typeof toolInput.claim_id === "string" ? toolInput.claim_id.trim() : "";
-        if (named && named !== input.claim.id) {
+        if (named && !recordable.has(named.toLowerCase())) {
           return JSON.stringify({
             success: false,
-            message: `This investigation serves claim ${input.claim.id}; provenance tools work on it alone.`,
+            message: proposesNodes
+              ? `Provenance tools in this run work on ${input.claim.id} and on the nodes you got with propose_node.`
+              : `This investigation serves claim ${input.claim.id}; provenance tools work on it alone.`,
           });
         }
       }
-      // On a request bearing on several nodes, a call that records on a
-      // node names one of them, and only one of them (#728).
-      if (onRequestNodes && NODE_PROVENANCE_TOOLS.has(name)) {
+      // On a request bearing on several nodes or none, a call that records on
+      // a node names one it may record on (#728, #1384).
+      if (namesNodes && NODE_PROVENANCE_TOOLS.has(name)) {
         const named = typeof toolInput.claim_id === "string" ? toolInput.claim_id.trim() : "";
-        if (!requestNodeIds.has(named)) {
+        if (!recordable.has(named.toLowerCase())) {
           return JSON.stringify({
             success: false,
-            message: `${name} records on one of the nodes this request bears on: name it in claim_id (${[...requestNodeIds].join(", ")}).`,
+            message: `${name} records on a node this request bears on or one you got with propose_node in this run: name it in claim_id (${[...recordable].join(", ") || "none yet"}).`,
           });
         }
       }
       // An interest scoped to a claim is scoped to one of the request's
       // nodes; one scoped to the source names no node.
-      if (onRequestNodes && name === SOURCE_INTEREST_TOOL && toolInput.scope === "claim") {
+      if (namesNodes && name === SOURCE_INTEREST_TOOL && toolInput.scope === "claim") {
         const named = typeof toolInput.claim_id === "string" ? toolInput.claim_id.trim() : "";
-        if (!requestNodeIds.has(named)) {
+        if (!recordable.has(named.toLowerCase())) {
           return JSON.stringify({
             success: false,
-            message: `With scope 'claim', ${name} records on one of the nodes this request bears on: name it in claim_id (${[...requestNodeIds].join(", ")}).`,
+            message: `With scope 'claim', ${name} records on a node this request bears on or one you got with propose_node in this run: name it in claim_id (${[...recordable].join(", ") || "none yet"}).`,
           });
         }
       }

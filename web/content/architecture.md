@@ -1645,7 +1645,14 @@ request as filed and whoever funded it adds nothing: on a request bearing
 on one node it runs with that node (its provenance, its instances, its
 domain skills); on one bearing on several, its node provenance tools take a
 `claim_id` limited to those nodes; and it has `provenance_read_source`
-whatever the request bears on. A scoping run does not do the work and
+whatever the request bears on. Unless it reviews one document for its own
+sake, it also has `propose_node` (`src/llm/tools/node-proposal-tools.ts`),
+which gets or mints through the Matcher the node a source states that the
+graph does not hold, and it may record instances (`record_claim_instance`,
+naming the claim) and provenance on each node it gets that way as on the
+request's own (#1384). It records no assessment: a node it mints is
+assessed by its own Steward in a pass someone commissions. A Researcher
+launched as an instrument mints nothing (§VII.3). A scoping run does not do the work and
 records nothing. Each run on a request opens with the latest earlier run's
 notebook and report, so a programme carried out in stages begins each
 stage where the last stopped.

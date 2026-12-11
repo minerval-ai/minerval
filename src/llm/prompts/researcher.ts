@@ -256,7 +256,11 @@ experiment on models is still within its means: it commissions one from
 its own budget with commission_experiment_session, and the session, not
 the run, designs, pre-registers and runs it (docs/experiment-sessions.md).
 Quote such work as the session's budget plus the run's own part in
-briefing it. Quote only work it can do. Where a request asks for work
+briefing it. On the graph it records sources, provenance and instances, and
+gets or mints through the Matcher a node a source states that the graph
+does not hold (propose_node); it records no assessment (§VII.2), which is
+the Steward's of each node, in a pass commissioned on that node. Quote only
+work it can do. Where a request asks for work
 beyond those means (a training run, an experiment that needs a GPU, access
 a lab or a company holds, or any experiment on models where the deployment
 runs no experiment sessions), a quote would sell a run that cannot
@@ -451,8 +455,9 @@ Tools in this run: ${input.toolNames.join(", ")}. ${sandboxLine}${notebookNote}`
 
 /**
  * What a run taking up a request may record (#728): provenance and
- * instances on the one node it bears on, provenance on any of several,
- * and sources it reads whole in every case; never a verdict.
+ * instances on the nodes it bears on and on the nodes it gets through
+ * propose_node (#1384), and sources it reads whole in every case; never a
+ * verdict.
  */
 /**
  * Whether this deployment runs experiment sessions, which the scoping
@@ -487,22 +492,33 @@ function requestRunLine(input: ResearcherTaskInput, has: (n: string) => boolean)
     : has("record_question_instance")
       ? " and the sources that ask or answer it (record_question_instance)"
       : "";
+  // A run that may mint (#1384): what a source states that the graph does
+  // not hold, it gets or mints through the Matcher, and records on.
+  const proposes = has("propose_node");
+  const minted = proposes
+    ? " Where a source you read states something the graph does not hold, propose_node gets or mints its node through the Matcher, and you may record on that node as well, naming it in claim_id; a node you mint is assessed by its own Steward, not by you."
+    : "";
   if (input.claim && recordsProvenance) {
     return (
       `${opening} It bears on one node, the ${input.claim.kind ?? "claim"} "${input.claim.text}" (id ${input.claim.id}; read its record with get_claim and get_decomposition). ` +
-      `You may record what you read on it with the provenance tools${instance}, by the Provenance skill's rules; you record no verdict.`
+      `You may record what you read on it with the provenance tools${instance}, by the Provenance skill's rules; you record no verdict.${minted}`
     );
   }
   if ((input.requestNodes?.length ?? 0) > 0 && recordsProvenance) {
     return (
       `${opening} It bears on several nodes: ${input.requestNodes!.map((n) => `the ${n.kind} "${n.text}" (${n.id})`).join("; ")}. ` +
-      "You may record what you read on any of them with the provenance tools, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict."
+      `You may record what you read on any of them with the provenance tools${instance}, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}`
     );
   }
   if (input.examination?.scope === "document") {
     return (
       `${opening} It bears on one document and on no node, so it asks for a review of that document, and the provenance tools that record on a node are not in your toolset; ` +
       "provenance_read_source is, for reading it, and the examination tools, for recording what you examine and find on its page."
+    );
+  }
+  if (proposes && recordsProvenance) {
+    return (
+      `${opening} It bears on no node the graph holds. You may record what you read with the provenance tools${instance} on the nodes you get with propose_node, each call naming its node in claim_id, by the Provenance skill's rules; you record no verdict.${minted}`
     );
   }
   return (
