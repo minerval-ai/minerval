@@ -368,13 +368,19 @@ export function WholeGraph({
     }
   }, [activeTag, allTags, at, atColour, broad, bySlug, edgePairs, focusNode, hoverNode, layout, lit, n, tags]);
 
+  // redraw is stable: it calls the latest draw through a ref. Were it to
+  // change with draw (every hover), the effects that size the canvas and
+  // listen for the pointer would run again on each hover, and setting the
+  // canvas's width blanks it.
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
   const redraw = useCallback(() => {
-    if (frame.current === null) frame.current = requestAnimationFrame(draw);
-  }, [draw]);
+    if (frame.current === null) frame.current = requestAnimationFrame(() => drawRef.current());
+  }, []);
 
   useEffect(() => {
     redraw();
-  }, [redraw]);
+  }, [draw, redraw]);
 
   // ---- sizing and the first fit ---------------------------------------------
   const fit = useCallback(() => {
