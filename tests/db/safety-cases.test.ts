@@ -364,7 +364,7 @@ describe("safety cases", () => {
     expect(exported).not.toBeNull();
     const wire = JSON.parse(JSON.stringify(exported));
     const read = readCaseExport(wire);
-    expect(read.export.format).toBe("minerval-cae/1");
+    expect(read.export.format).toBe("minerval-cae/2");
     expect(read.export.case).toMatchObject({ framework: "assurance_2_cae", conclusion: { id: conclusion, judgment: { status: "supported" } } });
     expect(read.export.judgment).toMatchObject({ fidelity: "faithful", verdict: "established" });
     expect(read.failures).toEqual(wire.form.failures);

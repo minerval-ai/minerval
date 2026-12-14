@@ -1021,6 +1021,30 @@ export const SAFETY_CASE: ClaimDetail = {
           judgment: { status: "supported", credence: 0.85 },
         },
       },
+      {
+        id: "ce-classifiers-on", type: "assumption", parent: "ce-safeguards", position: 2, changed_since: false, raised_in_published: true,
+        statement: "Taken as given: the classifiers the case relies on are the ones running in production.",
+        accepted_by: "The developer's safety board",
+        acceptance: "Stated in the board's published deployment decision, which commits the developer to run them on every request.",
+        node: {
+          id: "corvid-classifiers-every-request", kind: "claim",
+          text: "The public chat product runs its input and output classifiers on every request to Corvid-3.",
+          judgment: null,
+        },
+      },
+      {
+        id: "ce-threat-model", type: "model", parent: "ce-split", position: 4, changed_since: false, raised_in_published: false,
+        statement: "The decomposition into capability and safeguards follows this account of how a novice could misuse the model.",
+        regime: "A single novice working alone with a chat product",
+        node: {
+          id: "novice-bio-misuse-model", kind: "artifact",
+          text: "A model of how a novice could obtain help toward a biological weapon from a chat assistant",
+          judgment: {
+            fidelity: "faithful", headline: null,
+            regime: { regime: "A single novice working alone with a chat product", adequacy: "useful_approximation", basis: "It leaves out help from other people, which the case does not cover." },
+          },
+        },
+      },
     ],
     form: {
       framework: "assurance_2_cae",
@@ -1049,7 +1073,16 @@ export const SAFETY_CASE: ClaimDetail = {
       { element: "ce-safeguards", kind: "form", message: "This claim is argued for by no step, so it does not bottom out in evidence." },
     ],
     residual_doubts: ["ce-jailbreak"],
-    not_raised_in_published: ["ce-evals-side", "ce-elicitation"],
+    accepted_assumptions: ["ce-classifiers-on"],
+    succeeds: [
+      {
+        case_id: "corvid-2-uplift-case",
+        text: "Safety case: Corvid-2 gives no meaningful uplift to biological weapons development through its public chat product",
+        note: "A later model: Corvid-3 at its released weights, in the same product, to the same standard.",
+      },
+    ],
+    succeeded_by: [],
+    not_raised_in_published: ["ce-evals-side", "ce-elicitation", "ce-threat-model"],
     stale: true,
     changed_nodes: 1,
   },

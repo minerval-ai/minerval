@@ -64,6 +64,7 @@ import {
   artifactDocuments,
   artifactSpecs,
   caseElements,
+  caseSuccessions,
   listEntries,
   modelRelations,
   sourceInterests,
@@ -206,6 +207,8 @@ const ENTRIES: readonly TableEntry[] = [
   { table: argumentSubclaims, removeBeforeWrite: true },
   // A safety case's structure (#1211): after the arguments its steps may name.
   { table: caseElements },
+  // That one case succeeds another (#1441), after the specifications it joins.
+  { table: caseSuccessions },
   // A list's entries (#1359), a model's relations to other models (#488),
   // and the document a model's or an artifact of no kind's Steward writes
   // (#1324): each belongs to the specification it follows.

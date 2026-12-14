@@ -799,8 +799,24 @@ conclusion, is placed when the conclusion is named. Under it:
 - A **claim** hangs under the step it is a premise of.
 - **Evidence** hangs under an evidence incorporation step: an evidence
   claim, with its source recorded on that claim as an instance.
-- A **defeater** hangs under the claim, step, side claim or evidence it
-  doubts.
+- A **defeater** hangs under the element it doubts.
+- An **assumption** hangs under the claim, step or side claim that takes it
+  as given. It presents a claim the case does not argue for. It counts
+  against the case until a party with standing accepts it, recorded as a
+  residual doubt's acceptance is (accepted_by, acceptance), only where that
+  party has said so. A premise the case can argue for is a claim, not an
+  assumption.
+- A **case** element relies on another safety case's conclusion: a
+  component's case within a system's, say. It stands where a premise claim
+  would, under a step or under a defeater it answers, and the case stands or
+  falls with that case's verdict: it counts against this case while that one
+  does not establish its conclusion. Whether that case's standard is enough
+  for this one is your judgment, and where it is not, say so in a defeater.
+- A **model** element relies on a model being adequate in a regime: a
+  hazard model, a threat model. Name the regime in the words the model's
+  judgment uses for it, so its page can show the model's judgment there.
+  Where the model is not adequate in that regime, or has not been judged
+  there, that is a doubt to raise and settle like any other.
 
 Every element but a step presents a node the graph holds. Find it with
 match_claim; identity is the Matcher's call. Where the graph lacks it (a
@@ -826,6 +842,11 @@ Two checks are yours to make at particular places:
   shared premise as a defeater of the side claim.
 - **Transfer.** A substitution's side claim is the transfer premise. A
   substitution with no side claim is a step the case has not justified.
+
+Where this case replaces an earlier one for a later model or another
+deployment, record that with set_case_succession, saying what changed. The
+earlier case is a source for this one, like any other, and its structure is
+not this one's: think this case through afresh.
 
 **Form is checked; content is judged.** Each tool that writes the structure
 reports where the case fails its framework's form: a step that is no known
@@ -908,10 +929,12 @@ every artifact's: faithful, incomplete, misleading, ill_specified. The tool
 defines each.
 
 **Whether the case establishes its conclusion to the standard in its
-specification.** Here the burden is on the case. An open defeater, a step
-with no side claim, a leaf with no evidence, and evidence that was asked for
-and not supplied each count against it. State the verdict, the residual
-doubts it rests on, and what would change it. The tool refuses a record that
+specification.** Here the burden is on the case. An open defeater, an
+assumption nobody has accepted, a case relied on that does not establish
+its conclusion, a step with no side claim, a leaf with no evidence, and
+evidence that was asked for and not supplied each count against it. State
+the verdict, the residual doubts and accepted assumptions it rests on, and
+what would change it. The tool refuses a record that
 contradicts itself: established, with something in the structure still
 counting against the case.
 

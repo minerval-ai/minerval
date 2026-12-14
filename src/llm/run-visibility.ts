@@ -141,6 +141,8 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   write_case_element: { reads: "public", why: "confirms the run's own write to public graph records" },
   remove_case_element: { reads: "public", why: "confirms the run's own write to public graph records" },
   set_defeater_standing: { reads: "public", why: "confirms the run's own write to public graph records" },
+  set_case_succession: { reads: "public", why: "confirms the run's own write to public graph records" },
+  remove_case_succession: { reads: "public", why: "confirms the run's own write to public graph records" },
   update_case_assessment: { reads: "public", why: "confirms the run's own write to public graph records" },
   check_case_form: { reads: "public", why: "the run's own case as the graph records it: its structure and where its form fails" },
   write_list_entry: { reads: "public", why: "confirms the run's own write to public graph records" },

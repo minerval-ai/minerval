@@ -45,6 +45,7 @@ const TABLES = [
   "artifact_specs",
   "assessments",
   "case_elements",
+  "case_successions",
   "claim_instances",
   "claim_links",
   "claim_relationships",

@@ -913,7 +913,7 @@ export interface TimelineDetail extends Omit<ListDetail, "spec" | "entries"> {
 
 export type CaseVerdict = "established" | "not_established";
 export type CaseFramework = "assurance_2_cae" | "none";
-export type CaseElementType = "claim" | "step" | "side_claim" | "evidence" | "defeater";
+export type CaseElementType = "claim" | "step" | "side_claim" | "evidence" | "defeater" | "assumption" | "case" | "model";
 export type DefeaterStanding = "open" | "answered" | "sustained";
 
 export interface CaseSpec {
@@ -944,7 +944,14 @@ export interface CaseNodeRef {
     standing?: string | null;
     estimate?: unknown;
     fidelity?: string | null;
+    /** Another safety case: whether it establishes its conclusion to its standard. */
+    verdict?: CaseVerdict | string | null;
+    /** A model: its headline, and its judgment in the regime the element names where it has one in those words. */
+    headline?: string | null;
+    regime?: { regime: string; adequacy: string; basis: string } | null;
   } | null;
+  /** Another safety case: the conclusion it argues for. */
+  conclusion?: { id: string; text: string } | null;
   judgments_in_force?: number;
 }
 
@@ -964,9 +971,11 @@ export interface CaseElement {
   /** A defeater: where it stands in the case, and why. Not the graph's assessment of the claim. */
   standing?: DefeaterStanding | string | null;
   standing_reason?: string | null;
-  /** A residual doubt: who accepted it, and why. */
+  /** A residual doubt, or an assumption: who accepted it, and why. */
   accepted_by?: string | null;
   acceptance?: string | null;
+  /** A model element: the regime the case relies on the model in. */
+  regime?: string | null;
   /** Where the element departs from the framework, in the Steward's words. */
   departure?: string | null;
   /** Whether the developer's published case raises this element. Null where none is being read in. */
@@ -988,7 +997,7 @@ export interface CaseFormFailure {
 
 export interface CaseCountsAgainst {
   element: string | null;
-  kind: "open_defeater" | "sustained_defeater_not_accepted" | "form" | string;
+  kind: "open_defeater" | "sustained_defeater_not_accepted" | "assumption_not_accepted" | "relied_case_not_established" | "form" | string;
   message: string;
 }
 
@@ -1008,6 +1017,16 @@ export interface CaseAssessment {
   assessed_at: string;
 }
 
+/** One safety case succeeding another, for a later model or deployment. */
+export interface CaseSuccession {
+  case_id: string;
+  text: string;
+  page_url?: string;
+  /** What changed. */
+  note: string;
+  label?: string;
+}
+
 export interface SafetyCaseDetail {
   spec: CaseSpec | null;
   /** The conclusion as the graph holds it, with the graph's own assessment of it: not the case's verdict. */
@@ -1023,6 +1042,11 @@ export interface SafetyCaseDetail {
   counts_against: CaseCountsAgainst[];
   /** Sustained defeaters accepted as residual doubts, by element id. */
   residual_doubts: string[];
+  /** Assumptions someone has accepted, by element id. */
+  accepted_assumptions?: string[];
+  /** The earlier cases this one succeeds, and the later cases that succeed it, each with what changed. */
+  succeeds?: CaseSuccession[];
+  succeeded_by?: CaseSuccession[];
   /** Elements the developer's published case never raises, by element id. Empty where none is being read in. */
   not_raised_in_published: string[];
   /** True when a node the case draws on moved, joined or left since the judgment; null when there is nothing to compare. */
