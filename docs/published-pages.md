@@ -438,6 +438,43 @@ and its releases. `GET /published-layers/:account_id/nodes` lists its nodes,
 narrowed by `compared`, by a cell of the table (`here`, `on_public`), by
 words (`q`) or to given public nodes (`node_id`).
 
+#### Reading a node at a layer
+
+`GET /published-layers/:account_id/nodes/:node_id` reads one node the
+public graph holds at a publisher's layer: `node`, the layer's own judgment
+of it where it has one, and `subclaims`, its direct subclaims composed at
+the layer:
+
+- **The public graph's**, each with `on_public_decomposition`, and with the
+  layer's judgment of the subclaim where the layer judges it, else the
+  public graph's. `read_at` says whose (`layer` or `public_graph`), so each badge
+  carries the square of the layer its judgment comes from.
+- **Those the layer's page of the node adds**: subclaims the page releases
+  that the public graph does not hold under the node. A ref resolves to the
+  node's own page, or to the public node where a page of it names one; a
+  ref that resolves to neither is a node of the layer whose page is not
+  published, read at the layer as `held`, in the words the page released
+  where it released them.
+- **What the page leaves out.** `on_layer_page` says whether the layer's
+  page releases a subclaim, and `leaves_out` how many of the public graph's
+  it does not. Both are null where the page does not release its subclaims
+  whole (it releases none, holds one, or took one out), since what is
+  missing then cannot be told from what was left out.
+
+Nothing in the composition is the public graph's judgment unless `read_at`
+says so; the public graph's own decomposition is unchanged.
+
+#### Where it differs
+
+`GET /published-layers/:account_id/differences` gives `differs`, the public
+nodes both have judged where the layer's judgment is not the public
+graph's, each with both judgments, a summary of each where one is shown, and
+when each was made; and `structure`, the public nodes whose page in the
+layer adds subclaims the public graph does not hold under them (`adds`, of
+which `adds_unpublished` have no page published) or leaves out some it does
+(`leaves_out`). Neither judgment of a pair is read as the other's
+correction.
+
 On the site:
 
 - **`/published`** lists published graphs, one card per publisher: its
@@ -448,12 +485,24 @@ On the site:
   of interest, a search of it, who writes and reads it and where it runs,
   "Released" (its roots, each with its judgment, the public graph's where
   they differ, and how many nodes sit under it), the table of its judgments
-  against the public graph's, each cell opening those nodes in Claims, its
-  releases, and a link to its record.
+  against the public graph's, each cell opening those nodes in Claims, a
+  link to where it differs, its releases, and a link to its record.
+- **`/published/graph/:accountId/differs`** sets each node it judges
+  differently from the public graph beside the public graph's judgment, the
+  publisher's on the left in its purple, the public graph's on the right,
+  each with its summary and a link to its page; then the public nodes under
+  which its pages add subclaims or leave some out.
 - **Claims at a layer.** On the public graph, `/claims?at=<account id>`
   lists the layer's nodes, each badge marked with the layer's purple square,
   with the public graph's judgment beside it where they differ, and filters
   for nodes judged differently and nodes the public graph does not hold.
+- **A claim at a layer.** Read at a layer, a public claim's Decomposition
+  is the composition above: each subclaim with its judgment and the square
+  of the layer it comes from, those the publisher adds with how its page
+  says they bear, and a link to the public graph's decomposition with its
+  arguments. Where the publisher's page of the node is shown, its arguments
+  follow under "Arguments", as written. The left rail adds how many
+  subclaims the layer judges, adds and leaves out.
 - **The reading bar.** On the public graph it is hidden until a reader
   chooses a publisher's layer (from a claim's "Assessed in" strip, a
   published graph's page, or a published graph's counts). It names the
@@ -564,8 +613,9 @@ MCP). The members-only build does not show the button.
   graph looks among published pages for one whose wording matches a node
   the public graph came to hold some other way.
 
-- **A layer read as a map.** The claim map is not yet read at a layer, nor
-  a public claim's decomposition through one (#1334, phase 3).
+- **A layer read as a map.** The claim map is not yet read at a layer, and
+  a decomposition is composed at a layer one level down: below a subclaim,
+  open it at the layer to go on.
 - **What else passes between the two graphs** is in
   [outward-acts.md](outward-acts.md): what the public says back about a
   published page, requests taken up in public, public mandates and funding

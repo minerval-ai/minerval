@@ -22,6 +22,8 @@ import { detailAt, detailWithoutJudgment, type InsideNode } from "@/lib/inside-n
 import { LabelStrip, SeveralInForce, VersionsInFull } from "./InsideVersions";
 import { isStatus } from "@/lib/ontology";
 import styles from "./margins.module.css";
+import type { NodeAtLayer } from "@/lib/published-layers";
+import { LayerDecompositionNote } from "@/components/published/LayerDecomposition";
 
 // The claim page in its full three-column form (issue #42): the decomposition
 // compass in the left margin, the dependents in the right, and ClaimView's
@@ -33,8 +35,10 @@ import styles from "./margins.module.css";
 // own data already arrives without what is off (lib/data.ts, loadClaim); the
 // reading column takes the list for the links that lead to a feature's pages.
 export function ClaimMargins({
-  detail, source, features = ALL_FEATURES_ON, publishedPages = [], published = null, inside = null,
+  detail, source, features = ALL_FEATURES_ON, publishedPages = [], published = null, inside = null, atLayer = null,
 }: {
+  /** On the public graph, read at a publisher's layer (?at=): the node there, and its subclaims composed there. */
+  atLayer?: NodeAtLayer | null;
   /**
    * Only inside a private deployment that holds material at more than one
    * label: the assessments of this node the reader may read, the pages of it
@@ -78,10 +82,13 @@ export function ClaimMargins({
     return (
       <div className={styles.bleed}>
         <div className={styles.grid}>
-          <div className={styles.leftRail} />
+          <div className={styles.leftRail}>
+            {atLayer && (detail.tree?.children?.length ?? 0) > 0 && <DecompositionCompass tree={detail.tree!} />}
+            {atLayer && <LayerDecompositionNote at={atLayer} />}
+          </div>
           <div className={styles.center}>
             <ClaimTabs claimId={detail.claim.id} published={publishedPages} current={published.publisher.account_id} />
-            <ClaimView detail={publishedDetail(detail, published)} features={features} published={published} />
+            <ClaimView detail={publishedDetail(detail, published)} features={features} published={published} atLayer={atLayer} />
           </div>
           <div className={styles.rightRail} />
         </div>
@@ -139,6 +146,7 @@ export function ClaimMargins({
               stewardState={shownDetail.claim.steward_state}
             />
           )}
+          {atLayer && <LayerDecompositionNote at={atLayer} />}
           <MapCard claimId={detail.claim.id} tree={detail.tree} />
           {shownDetail.claim.last_pass && (
             // What the last finished pass concluded (#1027), so that a pass
@@ -189,6 +197,7 @@ export function ClaimMargins({
               fixture={source === "fixture"}
               features={features}
               publishedPages={publishedPages}
+              atLayer={atLayer}
               judgedAbove={open?.kind === "several"}
               versionsAbove={
                 open?.kind === "several" ? <SeveralInForce claimId={detail.claim.id} detail={detail} versions={open.versions} layers={inside?.layers} /> : undefined
