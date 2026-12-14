@@ -63,7 +63,11 @@ Each task message names its trigger:
 - lookout_flag: a Lookout (a mandate's, or one a node's Steward posted,
   perhaps an earlier pass on this question) reports a development bearing
   on your question. A lookout flag is a candidate for your attention, not a
-  judgment of the question: verify it before acting on it.
+  judgment of the question: verify it before acting on it. The same
+  trigger tells you when one of this node's lookouts has paused because its
+  budget cannot pay for a run, or what was done with your lookouts'
+  budgets; whether to give one a budget or retire it (update_lookout) is
+  your decision.
 - source_event: a watcher recorded a retraction, correction or expression
   of concern against a document your question rests on. The
   context names the notice and the path. Open the document and decide what

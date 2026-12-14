@@ -467,31 +467,37 @@ mandate's pace, like any commission; a node's lookout's is drawn from the
 node's fund, each share keeping its funder. Raising `budget_owls` places
 the difference; lowering it gives the difference back, where it came from.
 
-**Each run draws the budget.** On the executor's tick
-(`fundLookoutRuns`, services/lookout-service.ts), a due `lookout_run`
-whose lookout's budget holds at least a run's cap (`CAP_LOOKOUT_RUN_OWLS`)
-is paid by drawing the whole holding onto the run. The run then works to
-that budget like any agent's run: it pays for its own tokens, for what it
-commissions with `commission` (spend-tools.ts, the tool every agent with a
-budget has), for `notify_steward` with a budget and for paid tools, and
-it sees what is left after every turn. At settlement what the run did not
-spend goes back to the holding (`returnUnspentToLookoutBudget`, called
-from `returnUnspentToNodeFund`, since the run's allocations record the
-holding as their fund group). A run is not given a separate cap: the
-budget its poster placed is the bound, and it can spend all of it on one
-run.
+**The budget pays for everything the lookout does.** On the executor's
+tick (`fundLookoutRuns`, services/lookout-service.ts), a due `lookout_run`
+whose lookout's budget can pay for a run is placed with all the budget
+holds. The run works to that budget like any agent's run: it pays for its
+own tokens, for what it commissions with `commission` (spend-tools.ts, the
+tool every agent with a budget has), for `notify_steward` with a budget and
+for paid tools, and it sees what is left after every turn. The money is
+held on the run while it runs; what the run does not spend stays in the
+lookout's budget (`returnUnspentToLookoutBudget`, called from
+`returnUnspentToNodeFund` at settlement, since the run's allocations record
+the budget as their fund group), and so does what the work it commissioned
+leaves. A run is not given a separate cap: the budget its poster placed is
+the bound, and it can spend all of it on one run.
 
-**A budget of 0 gathers and funds nothing.** When the holding is empty or
-less than a run's cap, the run is paid as lookout runs always were, by its
-poster: a mandate's from its escrow within its pace
-(`fundGrantSelfActions`), a node's from its fund at the run's cap, with
-the lookout paused when the fund is short (`pauseIfFundShort`). Such a
-run is paid for the watch alone (`RunFunding.ownWorkOnly`): its
-commissions are refused, saying so, and it passes on what it finds with
-`flag_reassessment`, `propose_ingest`, `notify_steward` and `leave_note`.
-The poster pays for the watch because posting a lookout is choosing to
-pay for one; what the watch buys beyond reading is what the budget is for.
-The run's briefing says which case it is in.
+**A lookout whose budget cannot pay for a run pauses.** A budget can pay
+for a run when it holds a run's cap (`CAP_LOOKOUT_RUN_OWLS`), or the floor
+below which no pass is started short (`REVIEW_PASS_FLOOR_OWLS`; config.ts
+gives its reason) when that is less (`lookoutRunFloorMicroUsd`). A run
+placed with less than its cap works to that smaller budget. An active
+lookout with no run placed or running whose budget is below that is
+paused (`paused_for_fund`), its open row is cancelled, and its poster is
+told what it holds, what a run costs at the cap and its brief and cadence:
+a node's lookout in the node's inbox (`lookout_flag`), a mandate's in the
+mandate's inbox (a notice its officers read). It resumes on its own, due at
+once, on the first tick its budget can pay for a run, however the money
+came; until then the Steward's brief (`nodeLookoutNote`) and the
+Grantmaker's review briefing show it paused, awaiting a budget or
+retirement. A lookout posted or resumed with such a budget starts paused,
+and the tool's result says so. A budget of 0 means the lookout does not
+run. A poster who wants a lookout to gather and pass things on without
+commissioning says so in its guidance.
 
 **Giving it back.** The lookout gives back what it will not need with
 `return_budget`, from what its run has left and then from the holding; its
@@ -504,14 +510,27 @@ money from a mandate's escrow is released to it.
 **No count, no window.** A lookout used to be held to a per-item
 commission limit and a rolling commission window over its poster's money.
 Both are gone: the budget bounds the total and is the lookout's to spend,
-and the guidance says, in words, how its poster wants it spent. Existing
-lookouts were migrated to a budget of 0 (migration 0237), so nothing is
-spent that its poster has not placed: they keep watching, paid as before,
-and fund nothing until their posters give them a budget. The General
-mandate's two seeded lookouts are given 10 owls each when the mandate is
-stood up (placed within its pace, as any commission), with guidance of about 3 owls an item
-(services/standing-mandates.ts); `--replace-policy` on the seed sets the
-same on existing ones.
+and the guidance says, in words, how its poster wants it spent.
+
+**Lookouts posted before budgets.** Their posters paid for their runs one
+at a time. Migration 0239 marks each existing lookout
+(`budget_seed_pending`), and on the executor's tick
+(`seedLookoutBudgets`, services/lookout-budget-seed.ts) each is given, once,
+a starting budget of about two weeks of runs at its heartbeat at the run's
+cap (one run a day for a lookout with no heartbeat), moved from its node's
+fund, each share keeping its funder, or from its mandate's escrow within
+the mandate's pace, and capped by what that has room for. One that cannot
+be given enough for a run is paused; one its poster had paused is given
+nothing. Every poster gets one note listing what was done for each of its
+lookouts, how long the budget lasts at its cadence, and how to change it.
+The step is not in the migration's SQL because the cap is a setting and the
+move goes through the commission path, which keeps funders and the pace.
+
+The General mandate's two seeded lookouts are given 14 owls each when the
+mandate is stood up (about two weeks of daily runs at the 1-owl cap,
+together within its first day's pace of 30), with guidance of about 3 owls
+an item (services/standing-mandates.ts); `--replace-policy` on the seed sets
+the same on existing ones, as it writes the rest of the seeded policy.
 
 **Where a commission's result goes.** A lookout's `commission`, like every
 agent's, takes an optional `report_to`: a node id, whose inbox hears of
@@ -567,11 +586,8 @@ waiting) gets a `lookout_run` row (`lookout:<id>`) on the scheduler's
 next tick (`openDueAgentRuns`, every `STANDING_ORDER_RETRY_MINUTES`, and
 at once when it is posted), never on the six-hourly sweep's cadence,
 which nobody tells it of; a Correspondent's run opens the same way. It is
-paid from the lookout's budget when that can pay for a run ("A lookout's
-budget", above), and otherwise self-funded from the mandate's escrow within
-its pace like a review pass, outside the Grantmaker's reserve, with a
-budget per run (`CAP_LOOKOUT_RUN_OWLS`) that the lookout is shown as it
-works. There is no count of runs a day: a burst of
+paid from the lookout's budget ("A lookout's budget", above), and a lookout
+whose budget cannot pay for a run pauses. There is no count of runs a day: a burst of
 events waits for the next funded run, which reads them all. The engine executor runs it on
 `LOOKOUT_MODEL` (Opus, the model the other administrators run on; a lookout may carry its own model, any the deployment serves). It reads
 its brief, its own workspace, and the queued inputs; then the graph
@@ -589,8 +605,8 @@ pays for work from its budget or passes it on without paying:
 
 - `commission` (and the other tools every agent with a budget has:
   `notify_steward` with a budget, `petition_mandate`): work paid from
-  the run's budget, which is the lookout's budget drawn onto the run.
-  Refused, with the reason, on a run paid for the watch alone.
+  the run's budget, which is what the lookout's budget held, placed on the
+  run.
 - `flag_reassessment`: the claim's Steward gets a message with the
   lookout's rationale (trigger `lookout_flag`), which materializes its
   assess/reassess rows, and the pass goes, unpaid, to the lookout's
@@ -731,15 +747,10 @@ posted it.
 from the node's fund ("A lookout's budget", above), each share keeping
 its funder and the time it was put in, so a funder's pace counts it once,
 when it was given; what it gives back goes back to the fund. When the
-budget cannot pay for a run, the fund pays for the watch alone, at the
-run's cap (`fundLookoutRuns`), and what that run does not spend goes back
-to the fund at settlement (`returnUnspentToNodeFund`). When neither can
-pay, the lookout pauses (`paused_for_fund`), the row is cancelled and the
-node's inbox is told; on every tick a lookout paused that way is resumed,
-and due at once, if its budget or the fund can pay for a run again,
-however the money came. A lookout posted while neither can pay starts
-paused the same way. A lookout its Steward paused stays paused. The
-node's fund history shows each draw.
+budget cannot pay for a run, the lookout pauses and the node's inbox is
+told, as any lookout's poster is ("A lookout's budget", above); it resumes
+once its Steward adds to its budget. A lookout its Steward paused stays
+paused. The node's fund history shows each move into a lookout's budget.
 
 **What it passes on goes to its Steward.** It has the mandate lookout's
 reading tools, triggers and feeds, and a territory that defaults to its own
@@ -795,9 +806,9 @@ is empty. The Steward draws on it onto its pass (`node_fund`, action
 tools every agent with a budget has: `commission` (a pass on any node,
 research, an eval or experiment session, and the ledger kinds `ingest`,
 `request`, `formalize` and `proof_attempt`, src/llm/tools/commission-
-ledger.ts). The node's lookouts (`post_lookout`) are paid from the fund
-itself, run by run, without a draw, and can pay for the node's next pass
-between the Steward's own ("A Steward's own lookout", above). Money drawn records the fund on its
+ledger.ts). The node's lookouts (`post_lookout`) hold budgets moved from
+the fund itself, without a draw, and can pay for the node's next pass
+from them between the Steward's own ("A Steward's own lookout", above). Money drawn records the fund on its
 allocation (`action_allocations.fund_group`), and the record travels down
 the chain of runs it pays for: what any of them leaves unspent goes back to
 the fund at settlement (`returnUnspentToNodeFund`), not to the funders. A
@@ -873,7 +884,7 @@ sources, and a correspondent's outputs are public
 **Triggers, as a lookout's.** Being due opens one `correspondent_run` row
 (group `correspondent:<id>`, priced at `CAP_CORRESPONDENT_RUN_OWLS`),
 funded by `fundGrantSelfActions` from the mandate's headroom within its
-pace, outside the reserve, like a lookout run, with no count of runs. It is due when:
+pace, outside the reserve, with no count of runs. It is due when:
 
 - its **heartbeat** passes (168 hours, weekly, by default; 0 for
   event-only), or
@@ -1011,8 +1022,8 @@ evaluations, holds, findings; the ledger and message kinds are in, below);
 MCP subscriptions so clients need not poll (#567); a reader's own request
 for an update, commissioned by the reader rather than the mandate; obligations and staleness as reads (#564, #566);
 role templates for briefs; and one table for a mandate's standing agents
-(lookouts and correspondents share the trigger rule and funding path but
-not yet a table).
+(lookouts and correspondents share the trigger rule but not the funding
+path or a table).
 
 ## The unit: the owl
 
@@ -1897,7 +1908,7 @@ escrow; so too when the pass an item asked for ran on another lane (a
 reader's order) before its own money was used.
 
 **A mandate's own upkeep is self-funded.** Its planning pass, review
-passes, lookout and correspondent runs, the ingest items its plan names,
+passes, correspondent runs, the ingest items its plan names,
 and (for the General mandate) the consistency sweeps are rows the mandate
 commissions itself, whole, at their estimated cost (`cost_est_micro_usd`),
 from its escrow within its pace (`fundGrantSelfActions`,

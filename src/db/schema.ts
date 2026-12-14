@@ -5122,16 +5122,14 @@ export const lookouts = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // Who posted it: exactly one of a mandate or a node's Steward.
     //
-    // The funding mandate. Every run is a `lookout_run` action, paid from
-    // the budget the mandate put in the lookout's charge, or from its escrow
-    // when that cannot pay (fundGrantSelfActions), so a lookout can never
-    // outspend the mandate that stands it up.
+    // The mandate that posted it. Every run is a `lookout_run` action, paid
+    // from the budget the mandate put in the lookout's charge from its
+    // escrow (lookout-service.ts, fundLookoutRuns), so a lookout can never
+    // outspend what it was given.
     grantId: uuid("grant_id").references(() => grants.id, { onDelete: "cascade" }),
     // The node whose Steward posted it. Its runs are paid from the budget
-    // the Steward put in its charge from the node's fund, or from the fund
-    // run by run when that cannot pay (lookout-service.ts, fundLookoutRuns),
-    // so it can never outspend that fund; what it raises goes to the node's
-    // inbox.
+    // the Steward put in its charge from the node's fund (lookout-service.ts,
+    // fundLookoutRuns); what it raises goes to the node's inbox.
     nodeId: uuid("node_id").references((): AnyPgColumn => claims.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     // The brief, written by the Grantmaker: scope, where to look, what
@@ -5139,9 +5137,13 @@ export const lookouts = pgTable(
     brief: text("brief").notNull(),
     // active | paused | retired
     status: text("status").notNull().default("active"),
-    // Paused because its node's fund could no longer pay for a run (a node's
-    // lookout), not by whoever posted it: it resumes once the fund can pay.
+    // Paused because its budget could no longer pay for a run, not by
+    // whoever posted it: it resumes once its budget can pay.
     pausedForFund: boolean("paused_for_fund").notNull().default(false),
+    // Posted before lookouts held budgets (migration 0239): its first budget
+    // is still to be moved from its poster's money, and its poster told, on
+    // the executor's tick (lookout-budget-seed.ts).
+    budgetSeedPending: boolean("budget_seed_pending").notNull().default(false),
     // Heartbeat cadence in hours; 0 = event-driven only.
     heartbeatHours: integer("heartbeat_hours").notNull().default(24),
     // Input kinds beyond the heartbeat this lookout wakes on:

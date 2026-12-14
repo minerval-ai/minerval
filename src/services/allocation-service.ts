@@ -8,8 +8,8 @@
  * routes and tools call (a reader commissioning a claim's next assessment or
  * the work on a request, a Grantmaker commissioning a request), a mandate's
  * exposure for its accounts, and fundGrantSelfActions: a mandate paying for
- * its own planning, review passes, lookouts, correspondents and planned
- * ingests, and the General mandate for the consistency sweeps.
+ * its own planning, review passes, correspondents and planned ingests (a
+ * lookout's runs are paid from its own budget, fundLookoutRuns), and the General mandate for the consistency sweeps.
  *
  * There is no formula and no allocation pass: what a mandate pays for
  * beyond its own upkeep, its agents commission under its written operating
@@ -405,8 +405,8 @@ export function shortPassFunding(input: {
 /**
  * Grants fund their OWN work through the same ledger as everything else:
  * a planning grant covers its grant_planning action, an active mandate
- * covers its review passes and the runs of the lookouts and correspondents
- * it stands up, an agent-policy mandate covers its plan's unexecuted ingest
+ * covers its review passes and the runs of the correspondents it stands up
+ * (its lookouts' runs are paid from their own budgets), an agent-policy mandate covers its plan's unexecuted ingest
  * items and the sweeps its sweep items name, and the General mandate covers
  * the platform's consistency sweeps. All from
  * the mandate's escrow, all fully (the money is the grant's own; there is
@@ -423,7 +423,6 @@ export function shortPassFunding(input: {
 const SELF_REASON: Record<string, string> = {
   grant_planning: "The mandate's planning pass.",
   mandate_review: "A sitting of the mandate's Grantmaker.",
-  lookout_run: "A run of one of the mandate's lookouts.",
   correspondent_run: "A run of one of the mandate's Correspondents.",
   ingest: "An ingest item of the mandate's plan.",
   consistency_sweep: "A consistency sweep the mandate funds.",
@@ -493,22 +492,8 @@ export async function fundGrantSelfActions(): Promise<number> {
        FROM actions a
        JOIN grants g
          ON (a.kind IN ('grant_planning', 'mandate_review') AND a.target_ref = g.id::text)
-         -- A lookout run is the funding mandate's own work too: the row
-         -- names the lookout, the lookout names its mandate.
-         -- Unless the budget in the lookout's charge can pay for the run,
-         -- which then draws it (lookout-service.ts, fundLookoutRuns).
-         OR (a.kind = 'lookout_run' AND EXISTS (
-              SELECT 1 FROM lookouts l
-               WHERE l.id::text = a.target_ref AND l.grant_id = g.id
-                 AND l.status = 'active'
-                 AND COALESCE((SELECT SUM(lb.amount_micro_usd - lb.spent_micro_usd)
-                                 FROM minerval_whole.allocation_money lb
-                                WHERE lb.exclusion_group = 'lookout-budget:' || l.id::text
-                                  AND lb.action_id IS NULL AND lb.released_at IS NULL
-                                  AND (lb.grant_id IS NULL OR EXISTS (
-                                        SELECT 1 FROM grants lg WHERE lg.id = lb.grant_id AND lg.status = 'active'))), 0)
-                     < a.cost_est_micro_usd))
-         -- So is a Correspondent's run (#563), by the same rule.
+         -- A Correspondent's run (#563) is the funding mandate's own work
+         -- too: the row names the Correspondent, the Correspondent its mandate.
          OR (a.kind = 'correspondent_run' AND EXISTS (
               SELECT 1 FROM correspondents c
                WHERE c.id::text = a.target_ref AND c.grant_id = g.id
@@ -553,19 +538,18 @@ export async function fundGrantSelfActions(): Promise<number> {
                  AND item->>'url' = a.target_ref))
        JOIN budget_jobs j ON j.id = g.budget_job_id
       WHERE a.status = 'open'
-        AND a.kind IN ('grant_planning', 'mandate_review', 'lookout_run', 'correspondent_run', 'ingest', 'consistency_sweep')
+        AND a.kind IN ('grant_planning', 'mandate_review', 'correspondent_run', 'ingest', 'consistency_sweep')
         AND g.status IN ('planning', 'active')
         AND j.status = 'running'
-        -- Review passes and lookout runs have no count of their own: each
-        -- is funded out of the mandate's day like any of its work, so a
-        -- mandate that chains passes or keeps a busy watch spends its own
-        -- day's room doing so, and its Grantmaker sees that room in the
-        -- review briefing. A burst of queued lookout events is still read
-        -- by one run, since a run reads everything waiting. The two
-        -- switches are deployment off-switches only.
+        -- Review passes and Correspondent runs have no count of their own:
+        -- each is funded out of the mandate's day like any of its work, so
+        -- a mandate that chains passes spends its own day's room doing so,
+        -- and its Grantmaker sees that room in the review briefing. A
+        -- lookout's runs are paid from its own budget (lookout-service.ts,
+        -- fundLookoutRuns), not here. The switches are deployment
+        -- off-switches only.
         AND (a.kind <> 'mandate_review' OR $2::boolean)
-        AND (a.kind <> 'lookout_run' OR $3::boolean)
-        AND (a.kind <> 'correspondent_run' OR $5::boolean)
+        AND (a.kind <> 'correspondent_run' OR $3::boolean)
         -- Consistency sweeps have no count either (#749): the General
         -- mandate funds them from its day like any of its work, the
         -- re-sweep interval keeps a partition to one a day on its lane, a
@@ -607,11 +591,10 @@ export async function fundGrantSelfActions(): Promise<number> {
     [
       loadConfig().consistencySweepsEnabled === true,
       loadConfig().mandateReviewEnabled !== false,
-      loadConfig().lookoutRunsEnabled !== false,
+      loadConfig().correspondentRunsEnabled !== false,
       loadConfig().consistencySweepsEnabled === true
         ? (await consistencyStrongExpectedGain()).gain
         : 0,
-      loadConfig().correspondentRunsEnabled !== false,
     ]
   );
   let placed = 0;
@@ -633,7 +616,7 @@ export async function fundGrantSelfActions(): Promise<number> {
         ? Number.POSITIVE_INFINITY
         : Number(row.day_room) - drawn;
     // The Grantmaker's own passes may draw on its reserve; the mandate's
-    // routine runs (lookouts, Correspondents, plan ingests, sweeps) may not.
+    // routine runs (Correspondents, plan ingests, sweeps) may not.
     const ownPass = row.kind === "mandate_review" || row.kind === "grant_planning";
     const reserve = ownPass ? 0 : Math.max(0, Number(row.reserve ?? 0));
     const room = Math.min(Number(row.headroom) - drawn - reserve, dayRoom);

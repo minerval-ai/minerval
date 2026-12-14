@@ -130,6 +130,7 @@ const TRIGGER_LABEL: Record<string, string> = {
 
 function lookoutRecord(l: MandateLookoutView): string {
   return [
+    l.paused_for_fund ? "paused until its budget can pay for a run" : null,
     l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-driven",
     l.triggers.length > 0 ? l.triggers.map((t) => TRIGGER_LABEL[t] ?? t).join(", ") : null,
     l.budget && l.budget.held_owls + l.budget.out_owls > 0

@@ -6,11 +6,11 @@
  * graph? Its Grantmaker wrote the brief (scope in words, where to look,
  * what to look out for), chose its triggers (a heartbeat, the retraction
  * poller, the graph feed, a manual poke) and may have put a budget in its
- * charge with guidance on spending it (lookout-budget-service.ts). The
- * ledger pays for each run (`lookout_run`) from that budget, which the run
- * draws and works to, or, when the budget cannot pay, from the mandate's
- * escrow for the watch alone (fundGrantSelfActions, fundLookoutRuns), and
- * the engine executor runs this agent with the affordances a watcher needs —
+ * charge with guidance on spending it (lookout-budget-service.ts). That
+ * budget pays for each run (`lookout_run`) and for whatever the run buys;
+ * a lookout whose budget cannot pay for a run pauses until it can
+ * (fundLookoutRuns), and the engine executor runs this agent with the
+ * affordances a watcher needs —
  *
  *  - its brief, its own durable workspace, and the inputs queued for it;
  *  - the graph reads (search, open, walk down, walk up) and a scope survey;
@@ -36,8 +36,7 @@
  *    budget does (spend-tools.ts): commission (passes, research, ingests,
  *    curation, sessions, the work on a request), notify_steward with a
  *    budget, and petition_mandate to ask the mandate behind its money for
- *    more. A run its poster paid for its watch alone commissions nothing,
- *    and is told so (RunFunding.ownWorkOnly);
+ *    more;
  *  - note_finding and search_findings, and get_research_run to read the
  *    research it commissioned.
  *
@@ -47,9 +46,8 @@
  *
  * A node's Steward may post a lookout too. It runs the same way, feeds
  * included, with these differences, each said in its briefing and tools.
- * Its budget comes from the node's fund, and when that budget cannot pay
- * for a run the node's fund pays for the watch alone (lookout-service.ts,
- * fundLookoutRuns). What it passes on goes to its Steward's inbox, not to
+ * Its budget comes from the node's fund. What it passes on goes to its
+ * Steward's inbox, not to
  * program officers. It is the node's, not a mandate's, so §VI.3's "a
  * mandate's agents ... write nothing to the graph directly" and §VII.3's "A
  * mandate's agents do not file requests directly" do not bind it: it has
@@ -333,10 +331,9 @@ async function runLookoutImpl(input: {
   const findingTools = createFindingTools({ model, mandate: mandateAgent });
   // get_research_run: what the research it commissioned found (research-tools.ts).
   const researchTools = createResearchTools();
-  // The budget in its charge, read as the run starts: the run has drawn it,
-  // or its poster paid for this run's watch alone (engine-executor.ts).
+  // The budget in its charge, read as the run starts: what it held was
+  // placed on this run (fundLookoutRuns).
   const budgetNow = await lookoutBudgetState(lookout.id);
-  const ownWorkOnly = getUsageContext().passBudget?.funding?.ownWorkOnly ?? null;
 
   // Queued inputs in full, up to EVENTS_FULL_CHARS; the rest one line each.
   const shownInFull: string[] = [];
@@ -544,7 +541,8 @@ async function runLookoutImpl(input: {
         (stewardNode ? "the node's fund" : "the mandate's escrow") +
         "): first from what this run has left of it, which lowers this run's budget by as much, then from what " +
         "the budget still holds. owls omitted gives back all this run has left and all the budget holds. Money " +
-        "out with work you commissioned is not given back here; what that work leaves comes back to the budget.",
+        "out with work you commissioned is not given back here; what that work leaves comes back to the budget. " +
+        "Once this run ends, a budget that cannot pay for a run pauses you until your poster adds to it.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -625,24 +623,17 @@ async function runLookoutImpl(input: {
   const poster = stewardNode ? "your Steward" : "your Grantmaker";
   const moneyBounds = (): string =>
     `What binds your spending is the budget below, not a figure in your brief.\n\n` +
-    (ownWorkOnly
-      ? `- You have no budget in your charge that can pay for a run${
-          budgetNow.heldMicroUsd > 0 ? ` (it holds ${owls(budgetNow.heldMicroUsd)} owls, less than a run costs)` : ""
-        }, so ${stewardNode ? "the node's fund" : "the mandate"} paid for this run, for your watch alone: you commission ` +
-        `nothing. Pass on what you find with flag_reassessment, propose_ingest, notify_steward and leave_note, with ` +
-        `the budget you suggest; ${poster} decides what is worth paying for. If your work needs a budget of its own, ` +
-        `say so with leave_note; ${poster} sets it.\n`
-      : `- ${poster === "your Steward" ? "Your Steward" : "Your Grantmaker"} put a budget in your charge, ` +
-        `${stewardNode ? "from the node's fund" : "from the mandate's escrow"}, and this run has drawn all of it: ` +
-        `it is this run's budget below. It pays for this run and for whatever you commission (commission, ` +
-        `notify_steward with budget_owls), and what the run leaves unspent goes back to the budget when it ` +
-        `settles, for your next run.` +
-        (budgetNow.outMicroUsd > 0 ? ` ${lookoutBudgetSentence(budgetNow)}` : "") +
-        ` When the budget can no longer pay for a run, ${stewardNode ? "the node's fund" : "the mandate"} pays for ` +
-        `your runs for your watch alone and you commission nothing until ${poster} adds to it. What you will not ` +
-        `need you may give back with return_budget.\n`) +
+    `- ${poster === "your Steward" ? "Your Steward" : "Your Grantmaker"} put a budget in your charge, ` +
+    `${stewardNode ? "from the node's fund" : "from the mandate's escrow"}, and what it held was placed on this ` +
+    `run: it is this run's budget below. It pays for this run and for whatever you commission (commission, ` +
+    `notify_steward with budget_owls); the money is held on the run while it runs, and what the run does not ` +
+    `spend stays in your budget for your next run.` +
+    (budgetNow.outMicroUsd > 0 ? ` ${lookoutBudgetSentence(budgetNow)}` : "") +
+    ` When your budget cannot pay for a run you pause, and ${poster} is told; you resume once ${poster} adds ` +
+    `to it. What you will not need you may give back with return_budget.\n` +
     (lookout.budget_guidance?.trim()
-      ? `- ${poster === "your Steward" ? "Your Steward's" : "Your Grantmaker's"} guidance on spending it: ${lookout.budget_guidance.trim()}\n`
+      ? `- ${poster === "your Steward" ? "Your Steward's" : "Your Grantmaker's"} instructions for your budget: ` +
+        `${lookout.budget_guidance.trim()}\n`
       : "") +
     `- What you pass on without paying for goes to ${
       stewardNode ? "your Steward's inbox for its next pass" : "the mandate's program officers, who decide under its operating policy"
@@ -847,7 +838,7 @@ async function runLookoutImpl(input: {
                 : Math.round(Number(toolInput.owls) * 1_000_000);
             if (!(asked > 0)) return JSON.stringify({ success: false, message: "There is nothing to give back." });
             const actionId = getUsageContext().passBudget?.funding?.actionId;
-            if (!actionId || ownWorkOnly) {
+            if (!actionId) {
               return JSON.stringify({ success: false, message: "This run did not draw your budget, so there is nothing of it to give back here." });
             }
             const reason = String(toolInput.reason ?? "").trim() || "Given back by the lookout.";

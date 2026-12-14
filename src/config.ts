@@ -434,8 +434,9 @@ const configSchema = z.object({
   // One lookout run (kind 'lookout_run'): an agent reading its brief, its
   // inbox, the graph and the open web, and raising candidates. The run is
   // shown this as its budget and works to it, so it is set for a run that
-  // reads what it needs to, not at the average run; what is not spent goes
-  // back to the mandate.
+  // reads what it needs to, not at the average run; what is not spent stays
+  // in the lookout's budget. A run is placed with all its budget holds, which
+  // pays for what it commissions too.
   capLookoutRunOwls: z.coerce.number().default(1),
   // One Correspondent run (kind 'correspondent_run', #563): reading the
   // change stream and the graph in its scope, the assessments it writes
@@ -521,11 +522,14 @@ const configSchema = z.object({
   defaultReviewPassBudgetOwls: z.coerce.number().positive().default(5),
   // The least a review or planning pass is started with when the pace
   // or the escrow cannot fund its budget in full
-  // (allocation-service.ts, fundGrantSelfActions). Money alone cannot
-  // serve here: a pass started with less than its opening turn costs
+  // (allocation-service.ts, fundGrantSelfActions), and the least a
+  // lookout's budget must hold, when less than a run's cap, for a run to be
+  // placed (lookout-service.ts, lookoutRunFloorMicroUsd). Money alone cannot
+  // serve here: a run started with less than its opening turn costs
   // spends it reading the briefing, decides nothing, and is opened again,
-  // so the mandate would pay for nothing repeatedly. Below this the pass
-  // waits for room. Stated to the Grantmaker in its briefing.
+  // so its payer would pay for nothing repeatedly. Below this the pass
+  // waits for room, and the lookout pauses. Stated to the Grantmaker in its
+  // briefing, and to a lookout's poster in its tools.
   reviewPassFloorOwls: z.coerce.number().positive().default(1),
   // Whether the scheduler holds program officer sittings for inboxes no run
   // is waiting on. A deployment off-switch, like the lookout and review ones,
@@ -913,17 +917,18 @@ const configSchema = z.object({
   // Grantmaker chat is not bound by them (a human is in the loop).
   mandateReviewMoveFractionPerPass: z.coerce.number().min(0).max(1).default(0.25),
   mandateReviewMoveFractionPerDay: z.coerce.number().min(0).max(1).default(0.5),
-  // Lookout runs (kind 'lookout_run'): funded out of the mandate's day like
-  // the rest of its work, with no count of runs. A burst of events (a
-  // poller matching many retractions at once) does not become a burst of
-  // runs, because one run reads everything waiting. "false" is the
-  // deployment's off-switch: no lookout runs get funded.
+  // Lookout runs (kind 'lookout_run'): paid from the lookout's own budget
+  // (lookout-service.ts, fundLookoutRuns), with no count of runs. A burst of
+  // events (a poller matching many retractions at once) does not become a
+  // burst of runs, because one run reads everything waiting. "false" is the
+  // deployment's off-switch: no lookout runs get funded, and no lookout
+  // pauses for want of a budget.
   lookoutRunsEnabled: z
     .string()
     .transform((s) => s !== "false")
     .prefault("true"),
-  // Correspondent runs (#563), funded the same way as lookout runs: out of
-  // the mandate's day, with no count of runs. "false" is the deployment's
+  // Correspondent runs (#563): funded out of the mandate's day like the
+  // rest of its work, with no count of runs. "false" is the deployment's
   // off-switch.
   correspondentRunsEnabled: z
     .string()

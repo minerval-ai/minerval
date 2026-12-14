@@ -594,7 +594,7 @@ async function runMandateReviewImpl(input: {
       : lookouts
           .map(
             (l) =>
-              `- "${l.title}" [${l.status}; ${l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-only"}` +
+              `- "${l.title}" [${l.paused_for_fund ? "paused: its budget cannot pay for a run, so it awaits your decision: give it a budget with update_lookout budget_owls, and it resumes on its own, or retire it" : l.status}; ${l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-only"}` +
               `${l.triggers.length ? `; triggers ${l.triggers.join(", ")}` : ""}; budget ${l.budget.held_owls} owls held` +
               `${l.budget.out_owls ? `, ${l.budget.out_owls} out with runs` : ""}${l.budget.guidance ? `, guidance: ${l.budget.guidance.slice(0, 160)}` : ""}] ` +
               `${l.runs} runs, ${l.flags} flags; precision ${l.precision.moved}/${l.precision.ran} passes moved a verdict ` +

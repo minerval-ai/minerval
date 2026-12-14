@@ -39,10 +39,11 @@ describe("a program officer and its mandate's lookouts", () => {
       title: "Retraction watch",
       brief: BRIEF,
       triggers: ["retraction"],
+      budget_owls: 2,
       budget_guidance: "Pass on what you find; commission nothing larger than half an owl.",
     });
     expect(posted).toMatchObject({ success: true });
-    expect(posted.note).toContain("paid from the mandate's escrow within its pace");
+    expect(posted.note).not.toContain("so it is paused");
     expect(await getLookout(posted.lookout_id)).toMatchObject({
       grant_id: grant.id,
       node_id: null,
@@ -74,7 +75,7 @@ describe("a program officer and its mandate's lookouts", () => {
   it("is refused another mandate's lookout", async () => {
     const mine = await mandate();
     const theirs = await mandate();
-    const posted = await officer(theirs)("post_lookout", { title: "Their watch", brief: BRIEF, triggers: ["manual"] });
+    const posted = await officer(theirs)("post_lookout", { title: "Their watch", brief: BRIEF, triggers: ["manual"], budget_owls: 2 });
     expect(posted.success).toBe(true);
 
     const call = officer(mine);

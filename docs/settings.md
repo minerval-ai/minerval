@@ -546,7 +546,7 @@ still fix it. A machine setting always applies at a restart.
 | `budgets.officer_run_owls` | `OFFICER_RUN_BUDGET_OWLS` | administrators | live | `1` | The budget of a program officer's run over a mandate's inbox. |
 | `budgets.default_officer_limit_owls` | `DEFAULT_OFFICER_LIMIT_OWLS` | administrators | live | `5` | The most a program officer commits in one decision, unless the mandate's policy says otherwise. |
 | `budgets.default_review_pass_owls` | `DEFAULT_REVIEW_PASS_BUDGET_OWLS` | administrators | live | `5` | The budget of a mandate's review pass when its policy names none. |
-| `budgets.review_pass_floor_owls` | `REVIEW_PASS_FLOOR_OWLS` | administrators | live | `1` | The least a review pass is started with. |
+| `budgets.review_pass_floor_owls` | `REVIEW_PASS_FLOOR_OWLS` | administrators | live | `1` | The least a review pass is started with, and the least a lookout's budget must hold for a run when that is less than a run's cap. |
 | `budgets.matcher_usd` | `MATCHER_BUDGET_USD` | administrators | live | `0.1` | What one Matcher decision may spend, in US dollars. |
 | `budgets.contribution_review_estimate_usd` | `CONTRIBUTION_REVIEW_ESTIMATE_USD` | administrators | live | `0.25` | What a contribution's review is expected to cost, until there are reviews to average. |
 | `budgets.contribution_review_usd` | `CONTRIBUTION_REVIEW_BUDGET_USD` | administrators | live | `1` | What one contribution review may spend, in US dollars. |

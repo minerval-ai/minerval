@@ -13,7 +13,6 @@ import type { CommissionPayer } from "../services/commission-service.js";
 
 export function runPayer(): CommissionPayer | null {
   const funding = getUsageContext().passBudget?.funding;
-  if (funding?.ownWorkOnly) return null;
   if (funding?.actionId) return { kind: "run", actionId: funding.actionId };
   if (funding?.grantId) return { kind: "grant", grantId: funding.grantId };
   return null;
@@ -38,13 +37,9 @@ export function creditRunBudget(microUsd: number): void {
 
 const owlsOf = (micro: number) => Math.round(micro / 10_000) / 100;
 
-/**
- * Why this run cannot pay for other work, when runPayer is null: the reason
- * its money pays for its own work alone, or `fallback`.
- */
+/** Why this run cannot pay for other work, when runPayer is null: `fallback`. */
 export function noPayerMessage(fallback = "This run isn't paid in a way that can pay for other work."): string {
-  const ownWorkOnly = getUsageContext().passBudget?.funding?.ownWorkOnly;
-  return ownWorkOnly ? `Nothing was commissioned: ${ownWorkOnly}` : fallback;
+  return fallback;
 }
 
 /** Who pays for one commission from this run, or why nothing can be commissioned. */

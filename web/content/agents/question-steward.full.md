@@ -617,7 +617,11 @@ Each task message names its trigger:
 - lookout_flag: a Lookout (a mandate's, or one a node's Steward posted,
   perhaps an earlier pass on this question) reports a development bearing
   on your question. A lookout flag is a candidate for your attention, not a
-  judgment of the question: verify it before acting on it.
+  judgment of the question: verify it before acting on it. The same
+  trigger tells you when one of this node's lookouts has paused because its
+  budget cannot pay for a run, or what was done with your lookouts'
+  budgets; whether to give one a budget or retire it (update_lookout) is
+  your decision.
 - source_event: a watcher recorded a retraction, correction or expression
   of concern against a document your question rests on. The
   context names the notice and the path. Open the document and decide what
@@ -892,12 +896,14 @@ money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
 commission). The node's lookouts (post_lookout) keep watch between your
-passes. A lookout you give a budget (budget_owls, with budget_guidance if you
-want to say how it is spent) holds that money, moved from the fund, and
-spends it as any agent spends its run's budget; it and you can give back what
-it will not need. A lookout with no budget, or too little for a run, is paid
-from the fund run by run and can pass things on but fund nothing. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
-paid goes back to its payer unless you keep it.
+passes. The budget you give a lookout (budget_owls, moved from the fund,
+with budget_guidance for how you want it spent) pays for its runs and for
+whatever it commissions; what its runs do not spend stays in its budget, and
+it and you can give back what it will not need. A lookout whose budget cannot
+pay for a run pauses, and you are told; it resumes once you add to its
+budget. What runs leave unspent of drawn money comes back to the fund; what
+this pass leaves unspent of the money it was paid goes back to its payer
+unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
 are your judgment, as they are a Grantmaker's for a mandate. Keep what the

@@ -8,22 +8,22 @@
  * LOOKOUT_BUDGET_GROUP(lookout): allocations with no ledger row, as a
  * node's fund is kept, so the money keeps its payer.
  *
- *  - Each run of the lookout draws the whole budget onto its own ledger
- *    row (fundLookoutRuns, lookout-service.ts), and works to it as any
- *    agent works to its run's budget: its own model calls, what it
- *    commissions and any paid tool it calls are paid from it (run-funding.ts).
- *    What the run leaves unspent comes back to the budget when it settles
- *    (returnUnspentToLookoutBudget, from the settlement), down the chain of
- *    work it commissioned.
+ *  - The budget pays for everything the lookout does: each of its runs is
+ *    placed with what the budget holds (fundLookoutRuns, lookout-service.ts)
+ *    and works to it as any agent works to its run's budget, paying for its
+ *    own model calls, what it commissions and any paid tool (run-funding.ts).
+ *    The money is held on the run while it runs; what the run, and the work
+ *    it commissioned, leave unspent stays in the budget
+ *    (returnUnspentToLookoutBudget, from the settlement).
  *  - The lookout may give back what it judges it will not need
  *    (return_budget), and its poster may lower or refund it (update_lookout);
  *    either way it goes back where it came from: to the node's fund it was
  *    drawn from, or to the mandate's escrow. A retired lookout's budget, or
  *    one whose node or mandate has gone, goes back on the executor's tick
  *    (settleIdleLookoutBudgets).
- *  - A lookout with no budget, or too little for a run, is still paid for
- *    by its poster run by run, as before budgets were delegated, for its
- *    watch alone: such a run commissions nothing (RunFunding.ownWorkOnly).
+ *  - A lookout whose budget cannot pay for a run does not run: it pauses,
+ *    its poster is told, and it resumes once the budget can
+ *    (lookout-service.ts, fundLookoutRuns).
  */
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { workLabelFor } from "../labels.js";

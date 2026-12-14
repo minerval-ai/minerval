@@ -46,10 +46,9 @@ export type CommissionPayer =
   | { kind: "run"; actionId: string }
   /**
    * Money kept on a group with no ledger row: a node's own fund
-   * (node-fund-service.ts), drawn on by its Steward and paying for its
-   * node's lookouts' runs when they have no budget of their own, or a
-   * lookout's delegated budget (lookout-budget-service.ts), paying for its
-   * runs. `group` is the group. Money drawn from it records the group, so
+   * (node-fund-service.ts), drawn on by its Steward, or a lookout's
+   * delegated budget (lookout-budget-service.ts), paying for its runs.
+   * `group` is the group. Money drawn from it records the group, so
    * what the run it pays for leaves unspent goes back there.
    */
   | { kind: "node_fund"; group: string };

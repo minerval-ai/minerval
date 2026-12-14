@@ -9,7 +9,8 @@
  * so there is nothing for another role to call it on. Everything else the
  * money buys goes through the tools every agent with a budget has
  * (commission), once it is drawn onto the pass; the node's lookouts
- * (post_lookout) hold budgets moved from the fund, or are paid from it run by run.
+ * (post_lookout) hold budgets moved from the fund, which pay for their runs
+ * and whatever they commission.
  *
  * Nothing here names who put money in: the Steward is told how much the
  * fund holds and how many funders it has, never who (invariant 6d).
@@ -40,8 +41,8 @@ export function getNodeFundToolDefinition(): Tool {
       "about it; you decide what it buys, what is kept and what is returned. The task message gives what it holds.\n\n" +
       "draw: move owls from the fund onto this pass's budget, which rises by that much; from there you spend them " +
       "with any tool (commission, paid tools). What this pass, and the runs it pays for with the " +
-      "drawn money, leave unspent goes back to the fund. The node's lookouts (post_lookout) are paid from the " +
-      "fund itself, run by run, without a draw.\n" +
+      "drawn money, leave unspent goes back to the fund. A budget for one of the node's lookouts (post_lookout, " +
+      "update_lookout budget_owls) is moved from the fund itself, without a draw.\n" +
       "keep: move owls of this pass's budget into the fund, for later passes on this node. Without it, what this " +
       "pass leaves unspent of the money it was paid goes back to whoever paid for it when the pass ends.\n" +
       "refund: return owls of the fund (all of it, without owls) to everyone with money in it, pro rata.\n\n" +

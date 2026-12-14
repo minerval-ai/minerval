@@ -89,7 +89,8 @@ import { getPlatformAccountId, getReserveJob } from "../services/bounty-service.
 import { loadConfig } from "../config.js";
 import { submitSource } from "../services/source-service.js";
 import { fundGrantSelfActions } from "../services/allocation-service.js";
-import { fundLookoutRuns, runPaidFromLookoutBudget } from "../services/lookout-service.js";
+import { fundLookoutRuns } from "../services/lookout-service.js";
+import { seedLookoutBudgets } from "../services/lookout-budget-seed.js";
 import { settleIdleLookoutBudgets } from "../services/lookout-budget-service.js";
 import { settleOrphanNodeFunds } from "../services/node-fund-service.js";
 import type { OperatingPolicy } from "../services/operating-policy-service.js";
@@ -216,9 +217,11 @@ export async function ledgerHousekeeping(): Promise<void> {
   // waited on it are tried at once (deployment-fault-service.ts).
   await deploymentFaultsTick();
   await fundGrantSelfActions().catch(() => 0);
-  // Lookouts' runs are paid from the budget in their charge, or a node's
-  // lookout's from its node's fund, resuming when one can pay again
-  // (lookout-service.ts, fundLookoutRuns).
+  // Lookouts posted before they held budgets get their starting budget
+  // first, once (lookout-budget-seed.ts); then lookouts' runs are paid from
+  // the budget in their charge, and a lookout whose budget cannot pay pauses
+  // until it can (lookout-service.ts, fundLookoutRuns).
+  await seedLookoutBudgets().catch(() => 0);
   await fundLookoutRuns().catch(() => 0);
   // A retired lookout's budget, or one whose poster is gone, goes back (lookout-budget-service.ts).
   await settleIdleLookoutBudgets().catch(() => 0);
@@ -1429,7 +1432,7 @@ async function runLookoutAction(
   opts: { model?: string }
 ): Promise<EngineProcessResult> {
   const lookoutId = action.target_ref ?? "";
-  // A mandate's lookout, or a node's (node_id); paid from its budget or by its poster (fundLookoutRuns).
+  // A mandate's lookout, or a node's (node_id); paid from its budget (fundLookoutRuns).
   const [lookout] = await rawQuery<{
     id: string;
     status: string;
@@ -1461,25 +1464,9 @@ async function runLookoutAction(
       ? (await rawQuery<{ funder_user_id: string }>(`SELECT funder_user_id FROM grants WHERE id = $1`, [funder.grantId]))[0]
           ?.funder_user_id
       : undefined);
-  // Drawn from the budget in the lookout's charge, the run's budget pays for
-  // whatever it commissions, as any agent's does. Paid by its poster because
-  // that budget could not pay for a run, it pays for the watch alone.
-  const fromBudget = await runPaidFromLookoutBudget(action.id, lookout.id).catch(() => false);
-  const lookoutBudget = fromBudget
-    ? actionBudget(action, "the budget in your charge, drawn onto this run")
-    : {
-        ...actionBudget(
-          action,
-          lookout.grant_id ? "the mandate's payment for this run" : "the node's fund's payment for this run"
-        ),
-        funding: {
-          actionId: action.id,
-          ownWorkOnly:
-            "this run is paid by whoever posted you for your watch alone, since the budget in your charge cannot " +
-            "pay for a run. Pass what you find on with flag_reassessment, propose_ingest, notify_steward or " +
-            "leave_note, and ask whoever posted you for a budget with leave_note if your work needs one.",
-        },
-      };
+  // Placed with what the budget in the lookout's charge held, the run's
+  // budget pays for the run and whatever it commissions, as any agent's does.
+  const lookoutBudget = actionBudget(action, "the budget in your charge, placed on this run");
   try {
     let note: string | null = null;
     let flagsRaised = 0;

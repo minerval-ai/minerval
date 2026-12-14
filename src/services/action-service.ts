@@ -126,9 +126,8 @@ export type ActionKind =
   // watch that reads its brief, the graph, and the open web on a heartbeat
   // or when an event is queued for it, and pays for what it finds from its
   // budget or passes it on (#695). Group `lookout:<lookout_id>`; paid from
-  // the lookout's budget when that can pay (fundLookoutRuns), otherwise
-  // self-funded from the mandate's escrow like a review pass, or from the
-  // node's fund for a node's lookout.
+  // the lookout's budget (fundLookoutRuns), and a lookout whose budget
+  // cannot pay for a run pauses.
   | "lookout_run"
   // One run of a mandate's Correspondent (#563; docs/allocation.md,
   // "Correspondents"): reads what changed in its scope and the graph, and
@@ -836,7 +835,8 @@ export async function reconcileActions(): Promise<{
  * the six-hourly sweep's cadence, which nobody told it of (2026-11-13: a
  * breaking-news lookout posted at 21:33 and due at once had not run by
  * 22:00 and would not have until the next sweep at 03:31). The rows are
- * funded on the executor's tick by fundGrantSelfActions.
+ * funded on the executor's tick: a lookout's from its budget
+ * (fundLookoutRuns), a Correspondent's by fundGrantSelfActions.
  */
 export async function openDueAgentRuns(): Promise<void> {
   // Lookout runs: one open row per active lookout on an active mandate
@@ -845,14 +845,13 @@ export async function openDueAgentRuns(): Promise<void> {
   // the executor after each run), so a closed row reopens exactly when the
   // lookout says it is due and never on a fixed sweep cadence — an
   // event-only lookout (heartbeat 0) opens nothing until something is
-  // queued for it. The funding side (fundGrantSelfActions) pays for each
-  // run out of the mandate's pace and escrow, with no count of runs; this
-  // only says what is wanted.
+  // queued for it. The funding side (lookout-service.ts, fundLookoutRuns)
+  // pays for each run from the lookout's budget, with no count of runs;
+  // this only says what is wanted.
   const lookoutCost = capMicroUsd("lookout_run");
   const dueLookouts = await rawQuery<{ id: string; title: string; sensitivity_label: string }>(
     // A Steward's lookout (no mandate) is due by the same rule while its
-    // node is active; the node's fund pays for the run, or pauses it when
-    // it cannot (lookout-service.ts, fundLookoutRuns).
+    // node is active.
     `SELECT l.id, l.title, l.sensitivity_label
        FROM lookouts l
        LEFT JOIN grants g ON g.id = l.grant_id

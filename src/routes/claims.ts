@@ -1385,8 +1385,9 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   // response schema, as for /nanopub: JSON-LD is an opaque serialization,
   // checked against MIRA's SHACL shapes in the tests.
   // GET /claims/:claim_id/lookouts — the standing watches the node's
-  // Steward posted, paid from the node's fund: each one's brief, cadence,
-  // what the fund behind it holds and what its flags came to, as a
+  // Steward posted, each paid from the budget put in its charge from the
+  // node's fund: each one's brief, cadence, budget, what the fund holds and
+  // what its flags came to, as a
   // mandate's lookout is shown on its route. Who funded the node is not
   // shown: the Steward is not told either.
   app.get<{ Params: { claim_id: string }; Querystring: { flags?: number; include_retired?: boolean } }>(
@@ -1396,7 +1397,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         tags: ["claims"],
         summary:
           "The lookouts a node's Steward posted to keep watch over it between passes: each one's brief, " +
-          "status, cadence and triggers, what the node's fund behind it holds, its budget (held, out with runs, and its guidance), its last note, how often " +
+          "status (paused_for_fund: paused because its budget cannot pay for a run), cadence and triggers, what the node's fund its budget comes from holds, its budget (held, out with runs, and its guidance), its last note, how often " +
           "its flags bought a pass that moved a verdict, and its recent flags with what became of each",
         params: {
           type: "object",

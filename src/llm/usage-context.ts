@@ -153,13 +153,6 @@ export interface RunFunding {
   actionId?: string | null;
   grantId?: string | null;
   userId?: string | null;
-  /**
-   * Set when the money behind the run pays for its own work alone, never for
-   * work it commissions: the reason, which is said to the run up front and
-   * with any refusal (a lookout run its poster pays because it was delegated
-   * no budget to pay from, lookout.ts).
-   */
-  ownWorkOnly?: string | null;
 }
 
 /** What the enclosing pass has left to spend, or null when no lane set a budget. */

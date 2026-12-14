@@ -20,8 +20,6 @@ const GRANT = "11111111-1111-4111-8111-111111111111";
 const { state } = vi.hoisted(() => ({
   state: {
     lookout: null as null | Record<string, unknown>,
-    // RunFunding.ownWorkOnly: set when the run was paid for its watch alone.
-    ownWorkOnly: "paid for its watch alone" as string | null,
     events: [] as Array<{ id: string; kind: string; payload: Record<string, unknown>; created_at: Date }>,
     flags: [] as Array<Record<string, unknown>>,
     consumed: [] as string[][],
@@ -77,7 +75,7 @@ vi.mock("../../../src/llm/usage-context.js", () => ({
   budgetRefusal: () => null,
   withAgent: (_a: string, fn: () => unknown) => fn(),
   withSkills: (_s: string[], fn: () => unknown) => fn(),
-  getUsageContext: () => ({ passBudget: { funding: { ownWorkOnly: state.ownWorkOnly } } }),
+  getUsageContext: () => ({ passBudget: { funding: { actionId: "run-1" } } }),
   markCurrentRunPrivate: vi.fn(),
 }));
 vi.mock("../../../src/llm/prompts/lookout.js", () => ({
@@ -213,7 +211,6 @@ const lookout = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   state.lookout = lookout();
-  state.ownWorkOnly = "paid for its watch alone";
   state.events = [];
   state.flags = [];
   state.consumed = [];
@@ -281,10 +278,9 @@ describe("runLookout", () => {
     const res = await runLookout({ lookoutId: LOOKOUT });
     const b = state.loop!.briefing;
     expect(b).toContain("Watch the retraction record behind the nutrition sources.");
-    // No budget in its charge: its poster paid for the watch alone, and it commissions nothing (#695: no count of ingests).
+    // Its budget pays for the run and what it commissions (#695: no count of ingests).
     expect(b).toContain("### Your budget");
-    expect(b).toContain("You have no budget in your charge that can pay for a run");
-    expect(b).toContain("you commission nothing");
+    expect(b).not.toContain("watch alone");
     expect(b).toContain("the mandate's program officers, who decide under its operating policy");
     // The stored budget governs, whatever the brief says.
     expect(b).toContain("What binds your spending is the budget below, not a figure in your brief.");
@@ -297,15 +293,16 @@ describe("runLookout", () => {
     expect(res).toMatchObject({ note: "Checked the sources; nothing warranted work.", flagsRaised: 0, eventsConsumed: 1 });
   });
 
-  it("tells a run its budget drew it, with its poster's guidance, and that what it leaves goes back", async () => {
-    state.ownWorkOnly = null;
+  it("tells a run its budget pays for it and what it commissions, with its poster's instructions, and that the rest stays", async () => {
     state.lookout = lookout({ budget_guidance: "Pay for one item at a time, up to about 3 owls." });
     await runLookout({ lookoutId: LOOKOUT });
     const b = state.loop!.briefing;
-    expect(b).toContain("Your Grantmaker put a budget in your charge, from the mandate's escrow, and this run has drawn all of it");
-    expect(b).toContain("what the run leaves unspent goes back to the budget when it settles");
-    expect(b).toContain("Your Grantmaker's guidance on spending it: Pay for one item at a time, up to about 3 owls.");
-    expect(b).not.toContain("You have no budget in your charge");
+    expect(b).toContain("Your Grantmaker put a budget in your charge, from the mandate's escrow, and what it held was placed on this run");
+    expect(b).toContain("It pays for this run and for whatever you commission");
+    expect(b).toContain("what the run does not spend stays in your budget for your next run");
+    expect(b).toContain("When your budget cannot pay for a run you pause, and your Grantmaker is told");
+    expect(b).toContain("Your Grantmaker's instructions for your budget: Pay for one item at a time, up to about 3 owls.");
+    expect(b).not.toContain("watch alone");
   });
 
   it("carries the watcher's toolset, with web search on every model", async () => {

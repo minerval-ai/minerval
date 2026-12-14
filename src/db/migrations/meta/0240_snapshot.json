@@ -21597,6 +21597,13 @@
           "notNull": true,
           "default": false
         },
+        "budget_seed_pending": {
+          "name": "budget_seed_pending",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "heartbeat_hours": {
           "name": "heartbeat_hours",
           "type": "integer",

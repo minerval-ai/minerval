@@ -579,7 +579,7 @@ describe("the standing mandates", () => {
           GROUP BY exclusion_group`,
         [grantId]
       );
-      expect(budgets.map((b) => Number(b.owls)), label).toEqual([10, 10]);
+      expect(budgets.map((b) => Number(b.owls)), label).toEqual([14, 14]);
     }
   });
 

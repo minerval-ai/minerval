@@ -399,7 +399,7 @@ export const SETTINGS: readonly Setting[] = [
   live("budgets.officer_run_owls", "OFFICER_RUN_BUDGET_OWLS", "number", "officerRunBudgetOwls", "The budget of a program officer's run over a mandate's inbox.", T),
   live("budgets.default_officer_limit_owls", "DEFAULT_OFFICER_LIMIT_OWLS", "number", "defaultOfficerLimitOwls", "The most a program officer commits in one decision, unless the mandate's policy says otherwise.", T),
   live("budgets.default_review_pass_owls", "DEFAULT_REVIEW_PASS_BUDGET_OWLS", "number", "defaultReviewPassBudgetOwls", "The budget of a mandate's review pass when its policy names none.", T),
-  live("budgets.review_pass_floor_owls", "REVIEW_PASS_FLOOR_OWLS", "number", "reviewPassFloorOwls", "The least a review pass is started with.", T),
+  live("budgets.review_pass_floor_owls", "REVIEW_PASS_FLOOR_OWLS", "number", "reviewPassFloorOwls", "The least a review pass is started with, and the least a lookout's budget must hold for a run when that is less than a run's cap.", T),
   live("budgets.matcher_usd", "MATCHER_BUDGET_USD", "number", "matcherBudgetUsd", "What one Matcher decision may spend, in US dollars.", T),
   live("budgets.contribution_review_estimate_usd", "CONTRIBUTION_REVIEW_ESTIMATE_USD", "number", "contributionReviewEstimateUsd", "What a contribution's review is expected to cost, until there are reviews to average.", T),
   live("budgets.contribution_review_usd", "CONTRIBUTION_REVIEW_BUDGET_USD", "number", "contributionReviewBudgetUsd", "What one contribution review may spend, in US dollars.", T),

@@ -338,10 +338,13 @@ While you wait, lookouts (post_lookout) keep standing watch: they follow
 the graph's change stream in their territory, query it, and pay for what
 they find from the budget you put in their charge (budget_owls, placed from
 the escrow), spending it as your guidance in words says (budget_guidance);
-what they do not pay for they pass to your officers. Each run draws the
-budget and gives back what it leaves; a lookout with a budget of 0 is paid
-for its watch alone and funds nothing. Tighten or retire a watch whose work
-rarely moves a verdict, and give back a budget it does not use. Your
+what they do not pay for they pass to your officers. That budget pays for
+everything a lookout does, its own runs included; what a run does not spend
+stays in the budget. A lookout whose budget cannot pay for a run pauses
+until you add to it, and your inbox is told. A watch that should gather and
+pass things on without commissioning is one whose guidance says so. Tighten
+or retire a watch whose work rarely moves a verdict, and give back a budget
+it does not use. Your
 officers have the same lookout tools on this mandate's lookouts, and may
 post and change them as you may. A lookout runs at its heartbeat (its first
 run at once, then within minutes of each falling due) and when its triggers

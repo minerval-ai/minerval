@@ -21,8 +21,8 @@
  *  - The Steward draws on it onto the pass it is running (drawOntoRun); from
  *    there it pays for whatever the pass commissions. The node's lookouts
  *    are paid from it: the budget the Steward puts in a lookout's charge
- *    (lookout-budget-service.ts), and the runs of a lookout with none, run by
- *    run (lookout-service.ts, fundLookoutRuns). Money drawn records
+ *    (lookout-budget-service.ts) pays for the lookout's runs and what they
+ *    commission. Money drawn records
  *    the fund (action_allocations.fund_group), and what the runs it paid
  *    for leave unspent goes back to the fund (returnUnspentToNodeFund, from
  *    the settlement), down the chain of runs.

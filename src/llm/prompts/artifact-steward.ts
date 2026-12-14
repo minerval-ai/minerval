@@ -59,7 +59,9 @@ Each task message names its trigger:
 - staleness_check: a periodic refresh. Search again for what now
   qualifies, and check the entries against the graph as it stands.
 - lookout_flag / source_event: a development may bear on what qualifies.
-  Verify before acting.
+  Verify before acting. A lookout_flag may instead say that one of this
+  node's lookouts paused because its budget cannot pay for a run; giving it a
+  budget or retiring it (update_lookout) is your decision.
 - consistency_flag / audit_send_back: your judgment was questioned. Decide
   afresh, and revise or say why it stands.
 
@@ -240,7 +242,9 @@ Each task message names its trigger:
 - staleness_check: a periodic refresh. Read the structure against the graph
   as it stands, and look again for doubts nobody has raised.
 - lookout_flag / source_event: a development may bear on the case. Verify
-  before acting.
+  before acting. A lookout_flag may instead say that one of this
+  node's lookouts paused because its budget cannot pay for a run; giving it a
+  budget or retiring it (update_lookout) is your decision.
 - consistency_flag / audit_send_back: your judgment was questioned. Decide
   afresh, and revise or say why it stands.
 
@@ -481,7 +485,9 @@ const DOCUMENT_TRIGGERS = `Each task message names its trigger:
 - staleness_check: a periodic refresh. Read the document against the graph
   as it stands.
 - lookout_flag / source_event: a development may bear on the artifact.
-  Verify before acting.
+  Verify before acting. A lookout_flag may instead say that one of this
+  node's lookouts paused because its budget cannot pay for a run; giving it a
+  budget or retiring it (update_lookout) is your decision.
 - consistency_flag / audit_send_back: your judgment was questioned. Decide
   afresh, and revise or say why it stands.
 

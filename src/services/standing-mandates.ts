@@ -90,7 +90,11 @@ export interface StandingMandate {
     brief: string;
     heartbeatHours: number;
     triggers: string[];
-    /** The budget put in its charge from the mandate's escrow when it is stood up (lookout-budget-service.ts). */
+    /**
+     * The budget put in its charge from the mandate's escrow when it is
+     * stood up (lookout-budget-service.ts), which pays for its runs and what
+     * they commission. A lookout with none does not run.
+     */
     budgetOwls: number;
     budgetGuidance: string;
   }>;
@@ -242,7 +246,9 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
             "already have work commissioned or running.",
           heartbeatHours: 24,
           triggers: ["graph"],
-          budgetOwls: 10,
+          // About two weeks of daily runs at the run's cap (1 owl): the two
+          // lookouts' budgets together fit within one day of the pace below.
+          budgetOwls: 14,
           budgetGuidance:
             "Pay for one item at a time, up to about 3 owls each; raise anything larger, or any call you are unsure of, " +
             "to the officers with a suggested budget and why.",
@@ -261,7 +267,9 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
             "for age alone.",
           heartbeatHours: 24,
           triggers: [],
-          budgetOwls: 10,
+          // About two weeks of daily runs at the run's cap (1 owl): the two
+          // lookouts' budgets together fit within one day of the pace below.
+          budgetOwls: 14,
           budgetGuidance:
             "Pay for one item at a time, up to about 3 owls each; raise anything larger, or any call you are unsure of, " +
             "to the officers with a suggested budget and why.",
