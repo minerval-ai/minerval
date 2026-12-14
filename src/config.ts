@@ -1681,6 +1681,12 @@ const configSchema = z.object({
   // this many such reports, oldest first. 0 disables the worker.
   reportEmbeddingBackfillPerTick: z.coerce.number().default(20),
   reportEmbeddingBackfillIntervalSeconds: z.coerce.number().default(300),
+  // The candidate embedding backfill (#1330): every account and mandate a
+  // request may be matched with is searched by meaning, so each lacking a
+  // vector (a new mandate, an account whose note or accepted work changed,
+  // every row when the text it is made from changed) is given one. Every
+  // tick embeds at most this many, oldest first. 0 disables the worker.
+  candidateEmbeddingBackfillPerTick: z.coerce.number().default(20),
   // The source backfill (#507): fills the facts and segments of sources that
   // lack them, each once: one pass over those already stored, then a sweep
   // of the sources cited since. Every source it takes costs up to three
@@ -2362,6 +2368,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
       env.REPORT_EMBEDDING_BACKFILL_PER_TICK,
     reportEmbeddingBackfillIntervalSeconds:
       env.REPORT_EMBEDDING_BACKFILL_INTERVAL_SECONDS,
+    candidateEmbeddingBackfillPerTick: env.CANDIDATE_EMBEDDING_BACKFILL_PER_TICK,
     sourceBackfillPerTick: env.SOURCE_BACKFILL_PER_TICK,
     sourceBackfillIntervalSeconds: env.SOURCE_BACKFILL_INTERVAL_SECONDS,
     githubToken: env.GITHUB_TOKEN,

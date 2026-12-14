@@ -35,6 +35,7 @@ import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { currentLabel, markCurrentRunPrivate, withAgent, withSkills } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { connectionsHeading, createConnectionTools } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
@@ -689,6 +690,7 @@ async function runGrantmakerTurnImpl(input: {
   const model = input.model ?? config.grantmakerModel;
   // Every agent carries the report channel (#366).
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model, mandate: true });
   // Web search on every provider (tools/web-search-tool.ts): a funder who
@@ -724,7 +726,7 @@ async function runGrantmakerTurnImpl(input: {
   const tools: Tool[] = [
     ...graphReadTools,
     ...connectionTools.definitions,
-    ...reportTools.definitions, ...findingTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions, ...findingTools.definitions,
     ...mandateTools.definitions,
     ...(managed ? researchTools.definitions : []),
     ...(contributionTools ? contributionTools.definitions : []),
@@ -845,6 +847,8 @@ async function runGrantmakerTurnImpl(input: {
       // The report channel first (#366): null means "not my tool".
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const candidate = await candidateTools.execute(name, toolInput);
+      if (candidate !== null) return candidate;
       const finding = await findingTools.execute(name, toolInput);
       if (finding !== null) return finding;
       const connection = await connectionTools.execute(name, toolInput);

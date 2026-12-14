@@ -2,8 +2,11 @@
  * Matching a filed request with who could supply it (issue #1330):
  *  - an account (a person or an organization) and a mandate may each write a
  *    capability note, and a mandate's is its funder's to write;
- *  - the matcher's search finds candidates by their notes and mandates'
- *    terms, and never returns whoever filed the request;
+ *  - every account and mandate is searched by meaning: a mandate by its
+ *    terms and note, an account by its note and the nodes of its accepted
+ *    contributions; what changes that text clears its vector, and the
+ *    backfill makes it again;
+ *  - a mandate named in a request's matches finds the request in its inbox;
  *  - what the matcher names is written on the request, with each reason, and
  *    read back as the request's matches;
  *  - GET /requests?for= lists the requests for an account (asked of it or an
@@ -46,6 +49,8 @@ vi.mock("../../src/llm/agents/request-matcher.js", async () => {
 
 import { fileRequest, getRequest, listRequests } from "../../src/services/request-service.js";
 import {
+  backfillCandidateEmbeddings,
+  embedCandidate,
   matchRequest,
   searchCandidates,
   setAccountCapabilityNote,
@@ -100,25 +105,83 @@ describe("capability notes", () => {
     });
   });
 
-  it("are searched by meaning, mandates by their terms too, never returning the filer or a suspended account", async () => {
+  it("are searched by meaning, never returning a suspended account", async () => {
     const keeper = await seedUser("archive keeper");
-    const filer = await seedUser("filer");
     const suspended = await seedUser("suspended");
     await setAccountCapabilityNote(keeper, "I keep the plant's meter archive.");
-    await setAccountCapabilityNote(filer, "I also hold meter records.");
     await setAccountCapabilityNote(suspended, "Meter readings, every month.");
     await rawQuery(`UPDATE contributors SET is_suspended = true WHERE id = $1`, [suspended]);
+    const ids = (await searchCandidates("meter records for the plant", 50)).map((h) => h.id);
+    expect(ids).toContain(keeper);
+    expect(ids).not.toContain(suspended);
+  });
+});
+
+async function vectorOf(table: "contributors" | "grants", id: string): Promise<boolean> {
+  const [row] = await rawQuery<{ has: boolean }>(`SELECT capability_note_embedding IS NOT NULL AS has FROM ${table} WHERE id = $1`, [id]);
+  return row!.has;
+}
+
+describe("every candidate searchable by meaning", () => {
+  it("embeds a mandate's terms with no note, and its terms changing clears the vector", async () => {
     const funder = await seedUser("funder");
     const mandate = await seedMandate(funder, `Plant output ${randomUUID().slice(0, 8)}`);
+    expect(await vectorOf("grants", mandate)).toBe(false);
+    // Found by its title as a phrase before it has a vector.
+    const title = (await rawQuery<{ t: string }>(`SELECT mandate->>'title' AS t FROM grants WHERE id = $1`, [mandate]))[0]!.t;
+    expect((await searchCandidates(title, 50)).map((h) => h.id)).toContain(mandate);
+    expect(await embedCandidate("mandate", mandate)).toBe(true);
+    // Then by meaning: no word of this query is in its terms.
+    expect((await searchCandidates("meter records", 200)).map((h) => h.id)).toContain(mandate);
+    await rawQuery(`UPDATE grants SET mandate = mandate || '{"objective": "Something else."}'::jsonb WHERE id = $1`, [mandate]);
+    expect(await vectorOf("grants", mandate)).toBe(false);
+    await embedCandidate("mandate", mandate);
+    await rawQuery(`UPDATE grants SET capability_note = capability_note WHERE id = $1`, [mandate]);
+    expect(await vectorOf("grants", mandate)).toBe(true);
+  });
 
-    const hits = await searchCandidates("meter records for the plant", { accountId: filer, mandateId: null }, 50);
-    const ids = hits.map((h) => h.id);
-    expect(ids).toContain(keeper);
-    expect(ids).not.toContain(filer);
-    expect(ids).not.toContain(suspended);
-    // Found by its terms although it has no note.
-    expect((await searchCandidates("Plant output", { accountId: null, mandateId: null }, 50)).map((h) => h.id)).toContain(mandate);
-    expect((await searchCandidates("Plant output", { accountId: null, mandateId: mandate }, 50)).map((h) => h.id)).not.toContain(mandate);
+  it("embeds an account with no note by the nodes of its accepted contributions, and a new acceptance clears it", async () => {
+    const person = await seedUser("contributor");
+    const node = await seedClaim("the plant's output in its first year");
+    const contribution = async (status: string) =>
+      (await rawQuery<{ id: string }>(
+        `INSERT INTO contributions (claim_id, contributor_id, contribution_type, content, review_status)
+         VALUES ($1, $2, 'support', 'The meter archive shows it.', $3) RETURNING id`,
+        [node, person, status]
+      ))[0]!.id;
+    expect(await embedCandidate("account", person)).toBe(false);
+    await contribution("accepted");
+    expect(await embedCandidate("account", person)).toBe(true);
+    expect((await searchCandidates("meter records", 500)).map((h) => h.id)).toContain(person);
+    const pending = await contribution("pending");
+    expect(await vectorOf("contributors", person)).toBe(true);
+    await rawQuery(`UPDATE contributions SET review_status = 'accepted' WHERE id = $1`, [pending]);
+    expect(await vectorOf("contributors", person)).toBe(false);
+  });
+
+  it("is made by the backfill for rows that lack one", async () => {
+    const funder = await seedUser("funder");
+    const mandate = await seedMandate(funder, "Wind output");
+    for (let i = 0; i < 50 && !(await vectorOf("grants", mandate)); i++) {
+      const r = await backfillCandidateEmbeddings(200);
+      if (r.pending === 0) break;
+    }
+    expect(await vectorOf("grants", mandate)).toBe(true);
+  });
+
+  it("are readable in SQL, accounts and mandates with their notes", async () => {
+    const person = await seedUser("sql reader");
+    await setAccountCapabilityNote(person, "I hold the turbine logs.");
+    const [a] = await rawQuery<{ capability_note: string; kind: string }>(
+      `SELECT capability_note, kind FROM public_read.accounts WHERE account_id = $1`,
+      [person]
+    );
+    expect(a).toEqual({ capability_note: "I hold the turbine logs.", kind: "person" });
+    const funder = await seedUser("funder");
+    const mandate = await seedMandate(funder, "Energy figures");
+    await setMandateCapabilityNote({ mandateId: mandate, accountId: funder, note: "Pays for audits." });
+    const [m] = await rawQuery<{ capability_note: string }>(`SELECT capability_note FROM public_read.mandates WHERE mandate_id = $1`, [mandate]);
+    expect(m!.capability_note).toBe("Pays for audits.");
   });
 });
 
@@ -153,6 +216,20 @@ describe("a request's matches", () => {
       { kind: "account", id: org, name: "Grid operator", reason: "Its note says it publishes the grid's metered intake." },
       { kind: "mandate", id: mandate, name: "Energy figures", reason: "Its objective is replications of energy output figures." },
     ]);
+
+    // The mandate named finds the request in its inbox, with the reason; an
+    // account named has no inbox and finds it among the requests for it.
+    const inbox = await rawQuery<{ source: string; summary: string; detail: { request_id?: string; action_id?: string } }>(
+      `SELECT source, summary, detail FROM mandate_inbox WHERE grant_id = $1`,
+      [mandate]
+    );
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({ source: "the Request Matcher", detail: { request_id: id } });
+    expect(inbox[0]!.summary).toContain("Its objective is replications of energy output figures.");
+    expect(inbox[0]!.detail.action_id).toEqual(expect.any(String));
+    // Matched again, the item still waiting takes it.
+    await matchRequest(id);
+    expect(await rawQuery(`SELECT 1 FROM mandate_inbox WHERE grant_id = $1`, [mandate])).toHaveLength(1);
 
     const forPerson = await listRequests({ forReader: { accountId: person } });
     const item = forPerson.items.find((x) => x.id === id);

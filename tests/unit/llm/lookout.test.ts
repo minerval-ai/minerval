@@ -297,6 +297,8 @@ describe("runLookout", () => {
     expect(names).toEqual([
       "web_search",
       "raise_issue",
+      "search_candidates",
+      "get_candidate",
       "search_claims", "get_claim", "get_decomposition", "get_dependents",
       "query_sql",
       "feed_items",

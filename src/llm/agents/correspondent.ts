@@ -43,6 +43,7 @@ import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { getUsageContext, withAgent, withSkills } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import { executeGraphReadTool, getGraphReadToolDefinitions } from "../tools/graph-read-tools.js";
@@ -168,6 +169,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
   const system = withConnectionsBlock(getCorrespondentSystemPromptBlocks(), connectionTools);
   const model = input.model ?? c.model ?? config.correspondentModel;
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // The world as well as the graph. Its outputs answer what people are
   // saying and cite what they rest on, so it reads the web as every agent
   // that weighs or writes about the world does: search, a page in full, a
@@ -227,7 +229,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
 
   const researchTools = createResearchTools();
   const tools: Tool[] = [
-    ...reportTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions,
     ...findingTools.definitions,
     ...getGraphReadToolDefinitions(),
     ...connectionTools.definitions,
@@ -462,6 +464,8 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
         if (loaded !== null) return loaded;
         const report = await reportTools.execute(name, toolInput);
         if (report !== null) return report;
+        const candidate = await candidateTools.execute(name, toolInput);
+        if (candidate !== null) return candidate;
         const finding = await findingTools.execute(name, toolInput);
         if (finding !== null) return finding;
         const connection = await connectionTools.execute(name, toolInput);

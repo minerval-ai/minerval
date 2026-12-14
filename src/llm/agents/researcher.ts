@@ -82,6 +82,7 @@ import {
 } from "../tools/elicit-tools.js";
 import { createPangramTools } from "../tools/pangram-tools.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createResearcherReadTools } from "../tools/researcher-read-tools.js";
 import { executeKindTool, getRequestToolDefinitions } from "../tools/kind-tools.js";
 import { executeInstanceTool, getInstanceToolDefinitions, INSTANCE_TOOL_NAMES } from "../tools/instance-tools.js";
@@ -610,6 +611,7 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   // every agent carries, for a tool that failed or misled it (#743).
   const readTools = createResearcherReadTools({ requests: runsRequest });
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // The instance tools (instance-tools.ts), on the runs that write the
   // graph: the Researcher records what a source states on whichever node it
   // states it about, as any reader does (§II.7), and each node's Steward
@@ -656,7 +658,7 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     ...skillTools,
     ...instanceTools,
     ...(proposesNodes ? [getNodeProposalToolDefinition()] : []),
-    ...reportTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions,
     NOTEBOOK_WRITE_TOOL,
     NOTEBOOK_READ_TOOL,
     // A run that takes up a request reports its outcome, and may file the
@@ -820,6 +822,8 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     if (feedItems !== null) return feedItems;
     const issue = await reportTools.execute(name, toolInput);
     if (issue !== null) return issue;
+    const candidate = await candidateTools.execute(name, toolInput);
+    if (candidate !== null) return candidate;
     if (isElicitTool(name)) return executeElicitTool(name, toolInput, config);
     const pangram = await pangramTools.execute(name, toolInput);
     if (pangram !== null) return pangram;

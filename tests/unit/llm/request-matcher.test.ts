@@ -25,7 +25,7 @@ describe("submit_matches", () => {
   });
 
   it("refuses, with what to fix, a candidate no tool returned, one named twice, the filer, or a reason missing or too long", () => {
-    expect(matchesDefect([{ kind: "account", id: M, reason: "x" }], shown, none)).toMatch(/not returned by a tool/);
+    expect(matchesDefect([{ kind: "account", id: M, reason: "x" }], shown, none)).toMatch(/not shown by the task/);
     expect(matchesDefect([{ kind: "account", id: A, reason: "x" }, { kind: "account", id: A, reason: "y" }], shown, none)).toMatch(/a second time/);
     expect(matchesDefect([{ kind: "account", id: A, reason: "x" }], shown, { accountId: A, mandateId: null })).toMatch(/whoever filed/);
     expect(matchesDefect([{ kind: "mandate", id: M, reason: "x" }], shown, { accountId: null, mandateId: M })).toMatch(/whoever filed/);

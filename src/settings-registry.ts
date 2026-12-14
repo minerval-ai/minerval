@@ -503,6 +503,7 @@ export const SETTINGS: readonly Setting[] = [
   atStart("sweeps.report_triage_interval_hours", "REPORT_TRIAGE_INTERVAL_HOURS", "number", "reportTriageIntervalHours", "How many hours apart problem reports are triaged. 0 never triages.", T),
   live("sweeps.report_match_similarity", "REPORT_MATCH_SIMILARITY", "number", "reportMatchSimilarity", "How alike two problem reports are before one is shown as related to the other.", T),
   atStart("sweeps.report_embedding_backfill_per_tick", "REPORT_EMBEDDING_BACKFILL_PER_TICK", "number", "reportEmbeddingBackfillPerTick", "Reports given an embedding in one pass. 0 switches the pass off.", T),
+  atStart("sweeps.candidate_embedding_backfill_per_tick", "CANDIDATE_EMBEDDING_BACKFILL_PER_TICK", "number", "candidateEmbeddingBackfillPerTick", "Accounts and mandates given the vector search_candidates reads in one pass. 0 switches the pass off.", T),
   atStart("sweeps.report_embedding_backfill_interval_seconds", "REPORT_EMBEDDING_BACKFILL_INTERVAL_SECONDS", "number", "reportEmbeddingBackfillIntervalSeconds", "How often that pass runs.", T),
   atStart("sweeps.source_backfill_per_tick", "SOURCE_BACKFILL_PER_TICK", "number", "sourceBackfillPerTick", "Sources whose facts are filled in one pass. 0 switches the pass off.", T),
   atStart("sweeps.source_backfill_interval_seconds", "SOURCE_BACKFILL_INTERVAL_SECONDS", "number", "sourceBackfillIntervalSeconds", "How often that pass runs.", T),

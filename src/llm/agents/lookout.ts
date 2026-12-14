@@ -63,6 +63,7 @@ import { STANDING_ORDER_RETRY_MINUTES } from "../../services/standing-order-serv
 import { createWebSearch, WEB_SEARCH_TOOL_NAME } from "../tools/web-search-tool.js";
 import { withAgent, withSkills } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createGrantContributionTools } from "../tools/grant-contribution-tools.js";
 import { getLookoutSystemPromptBlocks } from "../prompts/lookout.js";
 import { listSkills } from "../prompts/skills.js";
@@ -239,6 +240,7 @@ async function runLookoutImpl(input: {
     events.length < EVENTS_PER_RUN ? events.length : await countPendingLookoutEvents(lookout.id);
   const recentFlags = await listLookoutFlags(lookout.id, { limit: RECENT_FLAGS_SHOWN });
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   const feeds = await lookoutFeedSummaries(lookout.id);
   // The graph feed: what changed in the lookout's territory since it last
   // read the change stream, every kind (graph-change-service.ts).
@@ -323,7 +325,7 @@ async function runLookoutImpl(input: {
   const eventsById = new Map(events.map((e) => [e.id, e]));
 
   const tools: Tool[] = [
-    ...reportTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions,
     ...getGraphReadToolDefinitions(),
     getSqlToolDefinition(),
     getFeedItemsToolDefinition(),
@@ -694,6 +696,8 @@ async function runLookoutImpl(input: {
           if (isSkillTool(name)) return executeSkillTool(name, toolInput, { role: "lookout" });
           const report = await reportTools.execute(name, toolInput);
           if (report !== null) return report;
+          const candidate = await candidateTools.execute(name, toolInput);
+          if (candidate !== null) return candidate;
           const contributed = await contributionTools.execute(name, toolInput);
           if (contributed !== null) return contributed;
           const graphRead = await executeGraphReadTool(name, toolInput);

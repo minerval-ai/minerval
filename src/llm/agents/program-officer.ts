@@ -30,6 +30,7 @@ import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executeLookoutTool, getLookoutToolDefinitions } from "../tools/lookout-tools.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createWebTools } from "../tools/web-tools.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
@@ -921,6 +922,7 @@ async function runRole(grant: GrantRow, role: Role): Promise<{ ran: boolean }> {
           // Every agent carries the report channel (#366): a sitting that meets a
           // broken tool or an impossible result says so, as every other agent can.
           const reportTools = createReportTools({ model });
+          const candidateTools = createCandidateTools();
           // The systems this deployment is connected to, where an
           // administrator offered them to program officers: a petition or
           // an item may turn on what they hold. Read, never kept.
@@ -932,7 +934,7 @@ async function runRole(grant: GrantRow, role: Role): Promise<{ ran: boolean }> {
               tools: [
                 ...getOfficerToolDefinitions(role),
                 ...generic.definitions,
-                ...reportTools.definitions,
+                ...reportTools.definitions, ...candidateTools.definitions,
                 ...connectionTools.definitions,
               ],
               system: withConnectionsBlock(system, connectionTools),
@@ -943,6 +945,8 @@ async function runRole(grant: GrantRow, role: Role): Promise<{ ran: boolean }> {
                 if (general !== null) return general;
                 const report = await reportTools.execute(name, input);
                 if (report !== null) return report;
+                const candidate = await candidateTools.execute(name, input);
+                if (candidate !== null) return candidate;
                 const connection = await connectionTools.execute(name, input);
                 if (connection !== null) return connection;
                 return executeOfficerTool(name, input, { grant, role, labels, limitMicroUsd: limit.microUsd, decidedBy });

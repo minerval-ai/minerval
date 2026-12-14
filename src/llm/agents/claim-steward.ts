@@ -68,6 +68,7 @@ import { oneLabelOnly } from "../../services/judgment-version-service.js";
 import { openInbox, markMessagesRead } from "../../services/inbox-service.js";
 import { rawQuery } from "../../db/client.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { randomUUID } from "node:crypto";
@@ -932,6 +933,7 @@ async function runClaimStewardImpl(input: {
 
   // Every agent carries the report channel (#366).
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model });
   // get_research_run: any research run this label reads (research-tools.ts).
@@ -1008,7 +1010,7 @@ async function runClaimStewardImpl(input: {
     ...skillLoader.definitions,
     ...skillTools,
     ...researchTools.definitions,
-    ...reportTools.definitions, ...findingTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions, ...findingTools.definitions,
     webSearch.tool,
     ...(sandbox ? [CODE_EXECUTION_TOOL] : []),
   ];
@@ -1284,6 +1286,8 @@ ${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${changesNote ?
     // The report channel first (#366): null means "not my tool".
     const report = await reportTools.execute(name, toolInput);
     if (report !== null) return report;
+    const candidate = await candidateTools.execute(name, toolInput);
+    if (candidate !== null) return candidate;
     const finding = await findingTools.execute(name, toolInput);
     if (finding !== null) return finding;
     const research = await researchTools.execute(name, toolInput);

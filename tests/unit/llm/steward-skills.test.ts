@@ -164,12 +164,14 @@ describe("Steward toolset without a domain tag", () => {
       ...PROVENANCE_TOOLS,
     ];
     expect(names.slice(first + 1, first + 1 + skillTools.length)).toEqual(skillTools);
-    expect(names.slice(-9)).toEqual([
+    expect(names.slice(-11)).toEqual([
       "get_research_run",
       "raise_issue",
       "update_issue",
       "search_issues",
       "get_issue",
+      "search_candidates",
+      "get_candidate",
       "note_finding",
       "search_findings",
       "web_search",

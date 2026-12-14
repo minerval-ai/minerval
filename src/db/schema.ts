@@ -2863,6 +2863,11 @@ export const contributors = pgTable("contributors", {
   // on its public page, and read by the request matcher as a candidate's own
   // account of itself. The embedding retrieves candidates; it never decides.
   capabilityNote: text("capability_note"),
+  // The vector search_candidates reads: the note and the nodes of the
+  // account's recent accepted contributions at labels every member reads,
+  // not the note alone (request-matching-service.ts, "Candidate
+  // embeddings"). Null until the backfill makes it, and cleared when that
+  // text changes.
   capabilityNoteEmbedding: vector("capability_note_embedding"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -4897,6 +4902,9 @@ export const grants = pgTable(
     // its funder, shown on its page, read by the request matcher beside the
     // mandate's terms. Null: the matcher reads its terms alone.
     capabilityNote: text("capability_note"),
+    // The vector search_candidates reads: the mandate's title, objective and
+    // note, not the note alone. Null until the backfill makes it, and
+    // cleared when any of them changes.
     capabilityNoteEmbedding: vector("capability_note_embedding"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
