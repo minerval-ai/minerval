@@ -132,6 +132,9 @@ function lookoutRecord(l: MandateLookoutView): string {
   return [
     l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-driven",
     l.triggers.length > 0 ? l.triggers.map((t) => TRIGGER_LABEL[t] ?? t).join(", ") : null,
+    l.budget && l.budget.held_owls + l.budget.out_owls > 0
+      ? `a budget of ${Math.round((l.budget.held_owls + l.budget.out_owls) * 100) / 100} owls in its charge`
+      : null,
     `${l.runs} run${l.runs === 1 ? "" : "s"}`,
     l.precision.ran > 0 ? `${l.precision.moved} of ${l.precision.ran} passes it asked for moved a verdict` : null,
   ]

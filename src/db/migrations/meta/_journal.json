@@ -1674,6 +1674,13 @@
       "when": 1797270397806,
       "tag": "0238_case_element_types",
       "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1797272604518,
+      "tag": "0239_lookout_budgets",
+      "breakpoints": true
     }
   ]
 }

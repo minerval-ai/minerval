@@ -12,7 +12,8 @@
  *  - a Steward writing to a node beneath its own (the sender depends on
  *    the target): dependent_note;
  *  - a Steward writing to any other node: steward_note;
- *  - the Curator: curator_change.
+ *  - the Curator: curator_change;
+ *  - a lookout: lookout_flag.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { mergedAliasRefusals } from "../../services/claim-alias-service.js";
@@ -34,7 +35,8 @@ type Tool = Anthropic.Tool;
 
 export type NotifyStewardSender =
   | { role: "steward"; claimId: string }
-  | { role: "curator" };
+  | { role: "curator" }
+  | { role: "lookout"; lookoutId: string };
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,6 +58,29 @@ export function getNotifyStewardToolDefinition(
       "budget in owls, so it runs now. Leave it out to send a note. cost_sheet " +
       "gives what a pass on such a node costs; use the high end.",
   };
+  if (role === "lookout") {
+    return {
+      name: "notify_steward",
+      description:
+        "Send one or more nodes' Stewards a message: what you found, where, and why it bears on their node. " +
+        "Each message is kept whole in the receiving node's inbox until its Steward reads it, and is shown on " +
+        "that node's page. A message alone is a note: free to send, and read on the node's next pass, whenever " +
+        "someone pays for it. budget_owls pays for that pass now from your run's budget, with your message as " +
+        "its brief. The receiving Steward decides whether anything should change.",
+      input_schema: {
+        type: "object" as const,
+        properties: {
+          target_ids: targetIds,
+          message: {
+            type: "string",
+            description: "What you found and where, written so the receiving Steward can weigh it without your transcript.",
+          },
+          budget_owls: budgetOwls,
+        },
+        required: ["target_ids", "message"],
+      },
+    };
+  }
   if (role === "curator") {
     return {
       name: "notify_steward",
@@ -255,6 +280,8 @@ export async function executeNotifySteward(
     let trigger: Trigger;
     if (sender.role === "curator") {
       trigger = "curator_change";
+    } else if (sender.role === "lookout") {
+      trigger = "lookout_flag";
     } else {
       trigger = above.has(id)
         ? "subclaim_change"
@@ -263,7 +290,11 @@ export async function executeNotifySteward(
           : "steward_note";
     }
     const from: MessageSender =
-      sender.role === "curator" ? { kind: "curator" } : { kind: "steward", nodeId: sender.claimId };
+      sender.role === "curator"
+        ? { kind: "curator" }
+        : sender.role === "lookout"
+          ? { kind: "lookout", ref: sender.lookoutId }
+          : { kind: "steward", nodeId: sender.claimId };
 
     // A paid message: commission the target's pass from this run's budget,
     // with the message as its brief (commission-service.ts). What this run

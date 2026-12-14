@@ -122,13 +122,13 @@ export type ActionKind =
   // outside any mandate's day room, so a claim never waits on a paused
   // escrow and the claimant is never charged.
   | "prize_review"
-  // One run of a mandate's lookout (docs/allocation.md, "Lookouts"): a
-  // cheap standing watch that reads its brief, the graph, and the open
-  // web on a heartbeat or when an event is queued for it, and raises
-  // CANDIDATES — a reassess or an ingest valued on the mandate's behalf
-  // within its delegated ceiling (#695), a note for the next review pass.
-  // Group `lookout:<lookout_id>`; self-funded from the mandate's escrow
-  // like a review pass, out of the mandate's day the same way.
+  // One run of a lookout (docs/allocation.md, "Lookouts"): a standing
+  // watch that reads its brief, the graph, and the open web on a heartbeat
+  // or when an event is queued for it, and pays for what it finds from its
+  // budget or passes it on (#695). Group `lookout:<lookout_id>`; paid from
+  // the lookout's budget when that can pay (fundLookoutRuns), otherwise
+  // self-funded from the mandate's escrow like a review pass, or from the
+  // node's fund for a node's lookout.
   | "lookout_run"
   // One run of a mandate's Correspondent (#563; docs/allocation.md,
   // "Correspondents"): reads what changed in its scope and the graph, and
@@ -852,7 +852,7 @@ export async function openDueAgentRuns(): Promise<void> {
   const dueLookouts = await rawQuery<{ id: string; title: string; sensitivity_label: string }>(
     // A Steward's lookout (no mandate) is due by the same rule while its
     // node is active; the node's fund pays for the run, or pauses it when
-    // it cannot (lookout-service.ts, fundNodeLookoutRuns).
+    // it cannot (lookout-service.ts, fundLookoutRuns).
     `SELECT l.id, l.title, l.sensitivity_label
        FROM lookouts l
        LEFT JOIN grants g ON g.id = l.grant_id
@@ -2480,66 +2480,44 @@ async function materializePlanItem(
  * one sweep: the first sweep of the partition to finish after the item
  * opened its rows, whoever paid for it, consumes it.
  */
-async function materializeSweepItem(
-  item: MaterializablePlanItem,
-  o: { ctx: MaterializeContext; active: boolean; notActive: PlanItemLedger }
-): Promise<PlanItemLedger> {
-  const config = loadConfig();
-  const name = String(item.partition ?? "").trim().toLowerCase();
-  if (!name) return blocked('a sweep item needs a partition: a topic tag\'s slug or "residual"');
-  // Already consumed: a done item stays done.
-  if (item.ledger?.status === "done") return item.ledger;
-  if (!config.consistencySweepsEnabled) {
-    return blocked(
-      "this deployment runs no consistency sweeps (CONSISTENCY_SWEEPS_ENABLED is off), " +
-        "so no sweep row can open; the item becomes work if they are switched on"
-    );
-  }
-  const partitions = await o.ctx.partitions();
-  let partition: PartitionStatus | undefined;
+/**
+ * A sweep partition named as a plan item or a commission names it: a topic
+ * tag's slug, or "residual". A tag too small to be a partition of its own is
+ * swept with the residual bucket, and the problem says so.
+ */
+export async function resolveSweepPartition(
+  name: string,
+  partitions: PartitionStatus[]
+): Promise<{ ok: true; partition: PartitionStatus } | { ok: false; problem: string }> {
   if (name === "residual") {
-    partition = partitions.find((p) => p.partition === "residual");
-    if (!partition) return blocked("the residual bucket holds no live claims; nothing to sweep");
-  } else {
-    const { resolveTagBySlug } = await import("./tag-service.js");
-    const tag = await resolveTagBySlug(name);
-    if (!tag) return blocked(`no topic tag "${name}"; name a tag by its slug, as graph reads return it`);
-    partition = partitions.find((p) => p.partition === "tag" && p.tag_id === tag.id);
-    if (!partition) {
-      return blocked(
-        `the tag "${tag.slug}" carries fewer than ${config.consistencyMinTagClaims} live claims, ` +
-          `so it is not a partition of its own: its claims are swept with the residual bucket ` +
-          `(partition "residual")`
-      );
-    }
+    const partition = partitions.find((p) => p.partition === "residual");
+    return partition ? { ok: true, partition } : { ok: false, problem: "the residual bucket holds no live claims; nothing to sweep" };
   }
+  const { resolveTagBySlug } = await import("./tag-service.js");
+  const tag = await resolveTagBySlug(name);
+  if (!tag) return { ok: false, problem: `no topic tag "${name}"; name a tag by its slug, as graph reads return it` };
+  const partition = partitions.find((p) => p.partition === "tag" && p.tag_id === tag.id);
+  if (!partition) {
+    return {
+      ok: false,
+      problem:
+        `the tag "${tag.slug}" carries fewer than ${loadConfig().consistencyMinTagClaims} live claims, ` +
+        `so it is not a partition of its own: its claims are swept with the residual bucket ` +
+        `(partition "residual")`,
+    };
+  }
+  return { ok: true, partition };
+}
+
+/**
+ * Open (or reopen) a partition's sweep rows, both variants, priced at the
+ * partition's current size; a row already running keeps its price. Returns
+ * the group. Shared by a plan's sweep item and the commission tool's
+ * consistency_sweep kind.
+ */
+export async function openSweepRows(partition: PartitionStatus): Promise<string> {
   const ref = partition.partition === "tag" ? partition.tag_id! : "residual";
   const group = CONSISTENCY_GROUP(ref);
-  const since = item.ledger?.since;
-  if (since) {
-    const [finished] = await rawQuery<{ id: string }>(
-      `SELECT id FROM consistency_sweeps
-        WHERE status = 'done' AND partition = $1
-          AND tag_id IS NOT DISTINCT FROM $2::uuid
-          AND finished_at > $3::timestamptz
-        LIMIT 1`,
-      [partition.partition, partition.tag_id, since]
-    );
-    if (finished) {
-      const row = await groupLedger({ group });
-      const reason = "a sweep of the partition finished after this item opened its rows";
-      return row
-        ? { ...fromRow({ ...row, status: "done" }, reason), since }
-        : { status: "done", reason, exclusion_group: group, since, checked_at: nowIso() };
-    }
-  }
-  if (!o.active) return o.notActive;
-  if (partition.assessed === 0) {
-    return waiting(
-      `the partition "${partition.label}" holds no assessed nodes yet; a sweep reads ` +
-        "assessments against each other, so its rows open once some exist"
-    );
-  }
   const perNode = {
     standard: await estimateConsistencyNodeCostMicroUsd("standard", CONSISTENCY_SWEEP_MIN_NODES),
     strong: await estimateConsistencyNodeCostMicroUsd("strong", CONSISTENCY_SWEEP_MIN_NODES),
@@ -2568,6 +2546,55 @@ async function materializeSweepItem(
       ]
     );
   }
+  return group;
+}
+
+async function materializeSweepItem(
+  item: MaterializablePlanItem,
+  o: { ctx: MaterializeContext; active: boolean; notActive: PlanItemLedger }
+): Promise<PlanItemLedger> {
+  const config = loadConfig();
+  const name = String(item.partition ?? "").trim().toLowerCase();
+  if (!name) return blocked('a sweep item needs a partition: a topic tag\'s slug or "residual"');
+  // Already consumed: a done item stays done.
+  if (item.ledger?.status === "done") return item.ledger;
+  if (!config.consistencySweepsEnabled) {
+    return blocked(
+      "this deployment runs no consistency sweeps (CONSISTENCY_SWEEPS_ENABLED is off), " +
+        "so no sweep row can open; the item becomes work if they are switched on"
+    );
+  }
+  const resolved = await resolveSweepPartition(name, await o.ctx.partitions());
+  if (!resolved.ok) return blocked(resolved.problem);
+  const partition = resolved.partition;
+  const ref = partition.partition === "tag" ? partition.tag_id! : "residual";
+  const group = CONSISTENCY_GROUP(ref);
+  const since = item.ledger?.since;
+  if (since) {
+    const [finished] = await rawQuery<{ id: string }>(
+      `SELECT id FROM consistency_sweeps
+        WHERE status = 'done' AND partition = $1
+          AND tag_id IS NOT DISTINCT FROM $2::uuid
+          AND finished_at > $3::timestamptz
+        LIMIT 1`,
+      [partition.partition, partition.tag_id, since]
+    );
+    if (finished) {
+      const row = await groupLedger({ group });
+      const reason = "a sweep of the partition finished after this item opened its rows";
+      return row
+        ? { ...fromRow({ ...row, status: "done" }, reason), since }
+        : { status: "done", reason, exclusion_group: group, since, checked_at: nowIso() };
+    }
+  }
+  if (!o.active) return o.notActive;
+  if (partition.assessed === 0) {
+    return waiting(
+      `the partition "${partition.label}" holds no assessed nodes yet; a sweep reads ` +
+        "assessments against each other, so its rows open once some exist"
+    );
+  }
+  await openSweepRows(partition);
   const row = await groupLedger({ group });
   if (!row) return blocked("no sweep row could be opened for this partition");
   return { ...fromRow(row), since: since ?? nowIso() };

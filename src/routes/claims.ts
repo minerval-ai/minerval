@@ -1396,7 +1396,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         tags: ["claims"],
         summary:
           "The lookouts a node's Steward posted to keep watch over it between passes: each one's brief, " +
-          "status, cadence and triggers, what the node's fund it runs on holds, its commission limit, its last note, how often " +
+          "status, cadence and triggers, what the node's fund behind it holds, its budget (held, out with runs, and its guidance), its last note, how often " +
           "its flags bought a pass that moved a verdict, and its recent flags with what became of each",
         params: {
           type: "object",
@@ -1419,6 +1419,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         }
         const { listNodeLookouts, listLookoutFlags, lookoutPrecision, nodeLookoutFundLeftMicroUsd, lookoutRunCostMicroUsd } =
           await import("../services/lookout-service.js");
+        const { lookoutBudgetState } = await import("../services/lookout-budget-service.js");
         const owls = (micro: number) => Math.round(micro / 10_000) / 100;
         const rows = (await listNodeLookouts(node.id)).filter(
           (l) => request.query.include_retired === true || l.status !== "retired"
@@ -1441,7 +1442,11 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               triggers: l.triggers ?? [],
               model: l.model,
               fund_owls: owls(fund),
-              commission_limit_owls: owls(Number(l.commission_limit_micro_usd ?? 0)),
+              budget: await lookoutBudgetState(l.id).then((b) => ({
+                held_owls: owls(b.heldMicroUsd),
+                out_owls: owls(b.outMicroUsd),
+                guidance: l.budget_guidance,
+              })),
               territory: { claim_ids: l.territory_claim_ids ?? [], tag_ids: l.territory_tag_ids ?? [] },
               workspace: l.workspace,
               last_note: l.last_note,

@@ -20,8 +20,9 @@
  *    Steward hears of it.
  *  - The Steward draws on it onto the pass it is running (drawOntoRun); from
  *    there it pays for whatever the pass commissions. The node's lookouts
- *    are paid from it directly, run by run, and so is what they commission
- *    within their limits (lookout-service.ts, fundNodeLookoutRuns). Money drawn records
+ *    are paid from it: the budget the Steward puts in a lookout's charge
+ *    (lookout-budget-service.ts), and the runs of a lookout with none, run by
+ *    run (lookout-service.ts, fundLookoutRuns). Money drawn records
  *    the fund (action_allocations.fund_group), and what the runs it paid
  *    for leave unspent goes back to the fund (returnUnspentToNodeFund, from
  *    the settlement), down the chain of runs.
@@ -37,7 +38,7 @@ import { randomUUID } from "node:crypto";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { baseLabel } from "../labels.js";
 import { currentLabel } from "../llm/usage-context.js";
-import { NODE_FUND_GROUP, NODE_FUND_PREFIX, nodeOfFundGroup } from "./node-fund-group.js";
+import { lookoutOfBudgetGroup, NODE_FUND_GROUP, NODE_FUND_PREFIX, nodeOfFundGroup } from "./node-fund-group.js";
 import { commissionNodePass, liveNodeCommission, placeCommission, type CommissionPayer } from "./commission-service.js";
 import { capMicroUsd, microUsdToOwls } from "./owl.js";
 
@@ -418,6 +419,12 @@ export async function returnUnspentToNodeFund(
   r: { fund_group: string | null; grant_id: string | null; user_id: string | null; unspent: number; created_at: Date }
 ): Promise<boolean> {
   if (!r.fund_group) return false;
+  // Drawn from a lookout's budget: back to that budget (lookout-budget-service.ts).
+  const lookoutId = lookoutOfBudgetGroup(r.fund_group);
+  if (lookoutId) {
+    const { returnUnspentToLookoutBudget } = await import("./lookout-budget-service.js");
+    return returnUnspentToLookoutBudget(tx, lookoutId, r);
+  }
   const nodeId = nodeOfFundGroup(r.fund_group);
   if (!nodeId) return false;
   const [node] = await tx.query(`SELECT 1 FROM claims WHERE id = $1 AND state = 'active'`, [nodeId]);

@@ -91,9 +91,10 @@ export const ROLE_VIEW = {
   ],
   "audit-agent": [...ALL_ADMIN_SECTIONS, "Standards for judging"],
   grantmaker: ["For every administrator", "For the Grantmaker"],
-  // The Lookout watches on a mandate's behalf and carries that mandate's
-  // skills; it raises candidates and writes no verdict, so it receives
-  // only the section addressed to everyone.
+  // The Lookout watches on its poster's behalf, a mandate's or a node's;
+  // it pays for work from its budget or passes it on and writes no verdict,
+  // so it receives the section addressed to everyone, which carries the
+  // costing skill's guidance on budgets.
   lookout: ["For every administrator"],
   // The Correspondent (#563) reads the graph for an audience and reports
   // the graph's judgment to it; it writes no verdict, so it too receives

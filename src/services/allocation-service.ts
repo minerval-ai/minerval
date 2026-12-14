@@ -495,10 +495,19 @@ export async function fundGrantSelfActions(): Promise<number> {
          ON (a.kind IN ('grant_planning', 'mandate_review') AND a.target_ref = g.id::text)
          -- A lookout run is the funding mandate's own work too: the row
          -- names the lookout, the lookout names its mandate.
+         -- Unless the budget in the lookout's charge can pay for the run,
+         -- which then draws it (lookout-service.ts, fundLookoutRuns).
          OR (a.kind = 'lookout_run' AND EXISTS (
               SELECT 1 FROM lookouts l
                WHERE l.id::text = a.target_ref AND l.grant_id = g.id
-                 AND l.status = 'active'))
+                 AND l.status = 'active'
+                 AND COALESCE((SELECT SUM(lb.amount_micro_usd - lb.spent_micro_usd)
+                                 FROM minerval_whole.allocation_money lb
+                                WHERE lb.exclusion_group = 'lookout-budget:' || l.id::text
+                                  AND lb.action_id IS NULL AND lb.released_at IS NULL
+                                  AND (lb.grant_id IS NULL OR EXISTS (
+                                        SELECT 1 FROM grants lg WHERE lg.id = lb.grant_id AND lg.status = 'active'))), 0)
+                     < a.cost_est_micro_usd))
          -- So is a Correspondent's run (#563), by the same rule.
          OR (a.kind = 'correspondent_run' AND EXISTS (
               SELECT 1 FROM correspondents c

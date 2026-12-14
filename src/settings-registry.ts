@@ -142,7 +142,7 @@ export const SETTINGS: readonly Setting[] = [
   model("arbitration", "ARBITRATION_MODEL", "arbitrationModel", "Arbitration of an appeal: few runs, each one final."),
   model("grantmaker", "GRANTMAKER_MODEL", "grantmakerModel", "The Grantmaker: designs mandates and decides what they fund."),
   model("program_officer", "PROGRAM_OFFICER_MODEL", "programOfficerModel", "Program officers: routine decisions under a mandate's written policy."),
-  model("lookout", "LOOKOUT_MODEL", "lookoutModel", "Lookouts: a mandate's standing watches."),
+  model("lookout", "LOOKOUT_MODEL", "lookoutModel", "Lookouts: standing watches a mandate or a node's Steward posts."),
   model("correspondent", "CORRESPONDENT_MODEL", "correspondentModel", "Correspondents: write updates on the graph for an audience."),
   model("consistency", "CONSISTENCY_MODEL", "consistencyModel", "The Consistency Checker's standard sweep."),
   model("consistency_strong", "CONSISTENCY_STRONG_MODEL", "consistencyStrongModel", "The Consistency Checker's strong sweep."),

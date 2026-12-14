@@ -10,7 +10,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { currentLabel, getUsageContext } from "../usage-context.js";
-import { debitRunBudget, runBudgetLeft, runPayer } from "../run-funding.js";
+import { debitRunBudget, noPayerMessage, runBudgetLeft, runPayer } from "../run-funding.js";
 import { commissionNodePass, commissionNoteText } from "../../services/commission-service.js";
 import { filePetition, routePetition, takeInboxLease, releaseInboxLease } from "../../services/petition-service.js";
 import { microUsdToOwls, owlsToMicroUsd } from "../../services/owl.js";
@@ -102,6 +102,15 @@ export function getSpendToolDefinitions(): Tool[] {
             description: "For research: true (the default) to have the report return into this session; false to send it to this node's inbox.",
           },
           follow_up_of: { type: "string", description: "For research: the id of an earlier research run this continues." },
+          report_to: {
+            type: "string",
+            description:
+              "For research, eval_session and experiment_session: where the report goes, as an address the graph " +
+              "already has: a node's id (its inbox, read on its next pass) or a mandate's id (its inbox, which its " +
+              "program officers work). With it, the report goes there and not into this session. Without it, it " +
+              "comes back to you as described above, or, from a run with no session and no node of its own, to " +
+              "whoever posted the agent: a mandate's inbox or a node's.",
+          },
           ...(loadConfig().evalSessionsEnabled
             ? {
                 data: {
@@ -211,6 +220,55 @@ export function getSpendToolDefinitions(): Tool[] {
 
 const owls = (micro: number) => microUsdToOwls(micro);
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Where a commissioned run's report goes. report_to names an address the
+ * graph already has: a node (its inbox) or a mandate (its inbox). Without
+ * it, the commissioner's own node, else its mandate, else, for a run with
+ * neither (a lookout's, a Correspondent's), whoever posted the agent: the
+ * node or mandate behind the ledger row it is running.
+ */
+async function reportAddress(
+  raw: unknown,
+  home: { nodeId: string | null }
+): Promise<{ ok: true; nodeId: string | null; grantId: string | null; named: boolean } | { ok: false; message: string }> {
+  const named = typeof raw === "string" ? raw.trim() : "";
+  if (named) {
+    if (!UUID_RE.test(named)) return { ok: false, message: "report_to must be a node's id or a mandate's id. Nothing was commissioned." };
+    const [node] = await rawQuery<{ id: string }>(`SELECT id FROM claims WHERE id = $1 AND state = 'active'`, [named]);
+    if (node) return { ok: true, nodeId: node.id, grantId: null, named: true };
+    const [grant] = await rawQuery<{ id: string }>(`SELECT id FROM grants WHERE id = $1 AND status = 'active'`, [named]);
+    if (grant) return { ok: true, nodeId: null, grantId: grant.id, named: true };
+    return { ok: false, message: `report_to ${named} is no active node or mandate this run can read. Nothing was commissioned.` };
+  }
+  const ctx = getUsageContext();
+  const grantId = ctx.passBudget?.funding?.grantId ?? null;
+  if (home.nodeId || grantId) return { ok: true, nodeId: home.nodeId, grantId: home.nodeId ? null : grantId, named: false };
+  const actionId = ctx.passBudget?.funding?.actionId;
+  if (actionId) {
+    const [poster] = await rawQuery<{ node_id: string | null; grant_id: string | null }>(
+      `SELECT COALESCE(l.node_id, NULL) AS node_id, COALESCE(l.grant_id, c.grant_id) AS grant_id
+         FROM actions a
+         LEFT JOIN lookouts l ON a.kind = 'lookout_run' AND l.id::text = a.target_ref
+         LEFT JOIN correspondents c ON a.kind = 'correspondent_run' AND c.id::text = a.target_ref
+        WHERE a.id = $1`,
+      [actionId]
+    );
+    if (poster?.node_id || poster?.grant_id) {
+      return { ok: true, nodeId: poster.node_id, grantId: poster.node_id ? null : poster.grant_id, named: false };
+    }
+  }
+  return { ok: true, nodeId: null, grantId: null, named: false };
+}
+
+/** The address a report went to, in words. */
+function reportWords(a: { nodeId: string | null; grantId: string | null }, homeNode: string | null): string {
+  if (a.nodeId) return a.nodeId === homeNode ? "this node's inbox" : `the inbox of node ${a.nodeId}`;
+  if (a.grantId) return `the inbox of mandate ${a.grantId}`;
+  return "nowhere";
+}
+
 /** What a run paid for from a label below is told when it petitions. */
 export const PETITION_BELOW_MESSAGE =
   "Recorded. This run was asked for and paid for from a label that does not read this one, so the petition reaches " +
@@ -305,7 +363,7 @@ export async function executeSpendTool(name: string, input: Record<string, unkno
     if (!payer) {
       return JSON.stringify({
         success: false,
-        message: "This run isn't paid in a way that can pay for other work. Send a note with notify_steward instead.",
+        message: noPayerMessage("This run isn't paid in a way that can pay for other work. Send a note with notify_steward instead."),
       });
     }
     const left = runBudgetLeft();
@@ -480,7 +538,7 @@ async function commissionResearchTool(input: Record<string, unknown>): Promise<s
   }
   const payer = runPayer();
   if (!payer) {
-    return JSON.stringify({ success: false, message: "This run isn't paid in a way that can pay for other work." });
+    return JSON.stringify({ success: false, message: noPayerMessage() });
   }
   const left = runBudgetLeft();
   if (left !== null && budget > left) {
@@ -499,13 +557,18 @@ async function commissionResearchTool(input: Record<string, unknown>): Promise<s
   // anchored on a node it is curating, but what it asks is about structure,
   // and its report is the Curator's, not that node's Steward's.
   const nodeId = ctx.agent === "curator" ? null : ctx.session?.nodeId ?? ctx.claimId ?? null;
-  // With a session the report returns into it; without one it goes to the
-  // node's inbox, so a run with neither has nowhere to receive it.
-  if (!nodeId && !ctx.session) {
+  const address = await reportAddress(input.report_to, { nodeId });
+  if (!address.ok) return JSON.stringify({ success: false, message: address.message });
+  // With a session the report returns into it unless report_to sends it
+  // elsewhere; without one it goes to the address, so a run with neither
+  // has nowhere to receive it.
+  const intoSession = Boolean(ctx.session) && !address.named;
+  if (!intoSession && !address.nodeId && !address.grantId) {
     return JSON.stringify({
       success: false,
       message:
-        "Research commissioned from here has no node or session to report back to, so nothing was commissioned.",
+        "Research commissioned from here has no node, mandate or session to report back to, so nothing was " +
+        "commissioned. Name one with report_to.",
     });
   }
   const tierRaw = String(input.tier ?? "standard");
@@ -517,13 +580,15 @@ async function commissionResearchTool(input: Record<string, unknown>): Promise<s
   }
   const res = await commissionResearch({
     payer,
-    nodeId,
+    nodeId: nodeId ?? address.nodeId,
+    deliverToNode: address.nodeId,
+    grantId: address.grantId,
     task: brief,
     budgetMicroUsd: budget,
     tier,
     requestedBy: ctx.agent === "steward" || !ctx.agent ? "claim_steward" : ctx.agent,
-    // A run with no node to report to always waits: its session is where the report goes.
-    wait: wantsWait || !nodeId,
+    // A run with no address to report to always waits: its session is where the report goes.
+    wait: intoSession && (wantsWait || (!address.nodeId && !address.grantId)),
     followUpOf: typeof input.follow_up_of === "string" && input.follow_up_of.trim() ? input.follow_up_of.trim() : null,
     examine: examineSourceId ? { sourceId: examineSourceId, facets: input.facets } : null,
   });
@@ -548,9 +613,10 @@ async function commissionResearchTool(input: Record<string, unknown>): Promise<s
           : `The session waits at most ${loadConfig().sessionWaitHours} hours; after that the report stays on the research run, ` +
             `where a later run reads it with get_research_run.`)
       : `Commissioned research run ${res.runId} ${spent}. ` +
-        (wantsWait
-          ? `This run can't pause to wait for it, so its report goes to this node's inbox for its next pass.`
-          : `Its report goes to this node's inbox for its next pass.`)) +
+        (wantsWait && !ctx.session && !address.named
+          ? `This run can't pause to wait for it, so its report goes to ${reportWords(address, nodeId)}.`
+          : `Its report goes to ${reportWords(address, nodeId)}.`) +
+        ` get_research_run reads it there once it has run.`) +
       (res.note ? ` ${res.note}` : ""),
   });
 }
@@ -616,7 +682,7 @@ async function commissionEvalSessionTool(input: Record<string, unknown>): Promis
   }
   const payer = runPayer();
   if (!payer) {
-    return JSON.stringify({ success: false, message: "This run isn't paid in a way that can pay for other work." });
+    return JSON.stringify({ success: false, message: noPayerMessage() });
   }
   const left = runBudgetLeft();
   if (left !== null && budget > left) {
@@ -628,12 +694,17 @@ async function commissionEvalSessionTool(input: Record<string, unknown>): Promis
     });
   }
   const ctx = getUsageContext();
-  const nodeId = ctx.session?.nodeId ?? ctx.claimId ?? null;
-  const grantId = ctx.passBudget?.funding?.grantId ?? null;
+  const homeNode = ctx.session?.nodeId ?? ctx.claimId ?? null;
+  const address = await reportAddress(input.report_to, { nodeId: homeNode });
+  if (!address.ok) return JSON.stringify({ success: false, message: address.message });
+  const nodeId = address.nodeId;
+  const grantId = address.grantId;
   if (!nodeId && !grantId) {
     return JSON.stringify({
       success: false,
-      message: "An eval session commissioned from here has no node or mandate to report back to, so nothing was commissioned.",
+      message:
+        "An eval session commissioned from here has no node or mandate to report back to, so nothing was " +
+        "commissioned. Name one with report_to.",
     });
   }
   const res = await commissionEvalSession({
@@ -644,7 +715,8 @@ async function commissionEvalSessionTool(input: Record<string, unknown>): Promis
     requesterRunId: ctx.runId ?? null,
     grantId,
     deliverToNode: nodeId,
-    claimIds: nodeId ? [nodeId] : [],
+    // Filed as a source on the commissioner's own node, not on one it only reports to.
+    claimIds: homeNode ? [homeNode] : [],
     data: input.data === "fixtures" ? "fixtures" : input.data === "graph" ? "graph" : null,
     runLogs: input.run_logs === true,
   });
@@ -657,8 +729,8 @@ async function commissionEvalSessionTool(input: Record<string, unknown>): Promis
     message:
       `Commissioned eval session ${res.sessionId} with a budget of ${owls(budget)} owls from your budget` +
       (after !== null ? ` (you have ${owls(after)} left)` : "") +
-      `. It runs on its own for hours; its report comes to ${nodeId ? "this node's inbox" : "the mandate's inbox"}, ` +
-      `filed as a source on ${nodeId ? "this node" : "no node"}, and its code changes go to a branch a person reviews. ` +
+      `. It runs on its own for hours; its report comes to ${reportWords(address, homeNode)}, ` +
+      `filed as a source on ${homeNode ? "this node" : "no node"}, and its code changes go to a branch a person reviews. ` +
       `Carry on without it.`,
   });
 }
@@ -710,7 +782,7 @@ export async function commissionExperimentFromRun(input: Record<string, unknown>
   }
   const payer = runPayer();
   if (!payer) {
-    return JSON.stringify({ success: false, message: "This run isn't paid in a way that can pay for other work." });
+    return JSON.stringify({ success: false, message: noPayerMessage() });
   }
   const left = runBudgetLeft();
   if (left !== null && budget > left) {
@@ -722,12 +794,17 @@ export async function commissionExperimentFromRun(input: Record<string, unknown>
     });
   }
   const ctx = getUsageContext();
-  const nodeId = where.nodeIds[0] ?? null;
-  const grantId = ctx.passBudget?.funding?.grantId ?? null;
+  const homeNode = where.nodeIds[0] ?? null;
+  const address = await reportAddress(input.report_to, { nodeId: homeNode });
+  if (!address.ok) return JSON.stringify({ success: false, message: address.message });
+  const nodeId = address.nodeId;
+  const grantId = address.grantId;
   if (!nodeId && !grantId) {
     return JSON.stringify({
       success: false,
-      message: "An experiment session commissioned from here has no node or mandate to report back to, so nothing was commissioned.",
+      message:
+        "An experiment session commissioned from here has no node or mandate to report back to, so nothing was " +
+        "commissioned. Name one with report_to.",
     });
   }
   const res = await commissionExperimentSession({
@@ -749,7 +826,7 @@ export async function commissionExperimentFromRun(input: Record<string, unknown>
     message:
       `Commissioned experiment session ${res.sessionId} with a budget of ${owls(budget)} owls from your budget` +
       (after !== null ? ` (you have ${owls(after)} left)` : "") +
-      `. It runs on its own for hours; its report and pre-registration come to ${nodeId ? "this node's inbox" : "the mandate's inbox"}` +
-      `${nodeId ? ", filed as a source on this node" : ""}. Carry on without it.`,
+      `. It runs on its own for hours; its report and pre-registration come to ${reportWords(address, homeNode)}` +
+      `${homeNode ? ", filed as a source on this node" : ""}. Carry on without it.`,
   });
 }

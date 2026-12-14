@@ -588,15 +588,15 @@ async function runMandateReviewImpl(input: {
           .join("\n");
   const lookoutText =
     lookouts.length === 0
-      ? `(none. post_lookout posts a cheap standing watch over part of the ` +
+      ? `(none. post_lookout posts a standing watch over part of the ` +
         `mission: a retraction watch over your sources, a new-results watch ` +
         `on a live crux, feeds to follow such as an author, a publication, or a topic.)`
       : lookouts
           .map(
             (l) =>
               `- "${l.title}" [${l.status}; ${l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-only"}` +
-              `${l.triggers.length ? `; triggers ${l.triggers.join(", ")}` : ""}; commissions up to ${l.commission_limit_owls} owls an item alone` +
-              `${l.commission_window ? `, ${l.commission_window.owls} owls in any ${l.commission_window.hours}h` : ", no window across items"}] ` +
+              `${l.triggers.length ? `; triggers ${l.triggers.join(", ")}` : ""}; budget ${l.budget.held_owls} owls held` +
+              `${l.budget.out_owls ? `, ${l.budget.out_owls} out with runs` : ""}${l.budget.guidance ? `, guidance: ${l.budget.guidance.slice(0, 160)}` : ""}] ` +
               `${l.runs} runs, ${l.flags} flags; precision ${l.precision.moved}/${l.precision.ran} passes moved a verdict ` +
               `(${l.precision.flagged} asked)${l.pending_events ? `; ${l.pending_events} inputs pending` : ""}` +
               `${l.last_note ? `. Last: ${l.last_note.slice(0, 200)}` : ""}` +

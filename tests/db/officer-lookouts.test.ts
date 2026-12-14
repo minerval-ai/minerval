@@ -39,7 +39,7 @@ describe("a program officer and its mandate's lookouts", () => {
       title: "Retraction watch",
       brief: BRIEF,
       triggers: ["retraction"],
-      commission_limit_owls: 0.5,
+      budget_guidance: "Pass on what you find; commission nothing larger than half an owl.",
     });
     expect(posted).toMatchObject({ success: true });
     expect(posted.note).toContain("paid from the mandate's escrow within its pace");

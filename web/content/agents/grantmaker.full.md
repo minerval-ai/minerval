@@ -900,22 +900,20 @@ stewardship; a mandate you fund is still run by its own Grantmaker. Where
 the mission is served by one node being understood as well as money allows,
 you can give to that node's own fund (fund_node), which its Steward spends,
 keeps and refunds as the node needs (§VI.3).
-While you wait, lookouts (post_lookout) keep cheap standing watch:
-they follow the graph's change stream in their territory, query it, and
-commission what they find within the limit you give them, raising the rest
-to your officers; tighten or retire a watch whose commissions rarely move a
-verdict. Your officers have the same lookout tools on this mandate's
-lookouts, and may post and change them as you may. A lookout runs at its heartbeat (its first run at once, then
-within minutes of each falling due) and when its triggers fire. Its limits
-are the fields you set (heartbeat_hours; commission_limit_owls, the most it
-may commission alone for one item; commission_window_owls, the most it may
-commit alone across items in any commission_window_hours), and its every run
-is told those figures as the ones it is held to. The per-item limit marks
-what is small enough to commit without your officers' weighing; the window
-keeps a burst of such items from adding up to a large call nobody weighed,
-so you need not raise the reserve to rein in a lookout, which would take
-the room from your officers too; a figure written into the brief binds
-nothing, so leave numbers out of the brief or repeat the fields exactly. A retraction watch over the sources behind your
+While you wait, lookouts (post_lookout) keep standing watch: they follow
+the graph's change stream in their territory, query it, and pay for what
+they find from the budget you put in their charge (budget_owls, placed from
+the escrow), spending it as your guidance in words says (budget_guidance);
+what they do not pay for they pass to your officers. Each run draws the
+budget and gives back what it leaves; a lookout with a budget of 0 is paid
+for its watch alone and funds nothing. Tighten or retire a watch whose work
+rarely moves a verdict, and give back a budget it does not use. Your
+officers have the same lookout tools on this mandate's lookouts, and may
+post and change them as you may. A lookout runs at its heartbeat (its first
+run at once, then within minutes of each falling due) and when its triggers
+fire. Its figures are the fields you set (heartbeat_hours, budget_owls),
+and every run is told them with what is left; a figure written into the
+brief binds nothing, so put it in the guidance or the fields. A retraction watch over the sources behind your
 assessed claims is the first lookout most mandates should post. What a
 lookout raises enters the graph, so watch its brief for bias as you would a
 mandate's: where it looks decides what the graph comes to hold.
