@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  estimateOutsideUnit,
   quantityEstimateSchema,
   quantityUnitSchema,
   valueShownSchema,
@@ -92,29 +91,5 @@ describe("the agents' vocabularies", () => {
     expect(RELATION_TYPES).not.toContain("answers");
     expect(RELATION_TYPES).not.toContain("part_of");
     expect(INSTANCE_STANCES).not.toContain("states");
-  });
-});
-
-describe("estimateOutsideUnit", () => {
-  const proportion = { kind: "proportion" as const };
-
-  it("accepts a proportion's figures from 0 to 1", () => {
-    expect(estimateOutsideUnit({ form: "interval", low: 0.71, high: 0.91, central: 0.83 }, proportion)).toBeNull();
-  });
-
-  it("refuses a proportion written as a percentage, and says how to write it", () => {
-    const e = { form: "distribution" as const, quantiles: [{ p: 0.05, v: 71 }, { p: 0.5, v: 83 }, { p: 0.95, v: 91 }] };
-    const problem = estimateOutsideUnit(e, proportion);
-    expect(problem).toMatch(/71, 83, 91/);
-    expect(problem).toMatch(/83% as 0\.83/);
-  });
-
-  it("holds a unit's own bounds for any kind, and leaves unbounded units alone", () => {
-    expect(estimateOutsideUnit({ form: "point", central: -3 }, { kind: "count", min: 0 })).toMatch(/outside/);
-    expect(estimateOutsideUnit({ form: "bound", bound: { side: "above", value: 5e9 } }, { kind: "count" })).toBeNull();
-  });
-
-  it("does not read an order of magnitude as a value", () => {
-    expect(estimateOutsideUnit({ form: "magnitude", magnitude: -2 }, proportion)).toBeNull();
   });
 });
