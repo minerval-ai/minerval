@@ -83,7 +83,6 @@ import {
 import { createPangramTools } from "../tools/pangram-tools.js";
 import { createReportTools } from "../tools/report-tools.js";
 import { createResearcherReadTools } from "../tools/researcher-read-tools.js";
-import { rawQuery } from "../../db/client.js";
 import { executeKindTool, getRequestToolDefinitions } from "../tools/kind-tools.js";
 import { executeInstanceTool, getInstanceToolDefinitions, INSTANCE_TOOL_NAMES } from "../tools/instance-tools.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition, PROPOSE_NODE_TOOL } from "../tools/node-proposal-tools.js";
@@ -513,38 +512,6 @@ export async function runResearcher(input: ResearcherInput): Promise<ResearcherR
   return withAgent(RESEARCHER_AGENT, () => withRunScratch(() => runResearcherImpl(input)));
 }
 
-/**
- * For a Researcher launched as a Steward's instrument: the refusal for an
- * instance tool call that names a node other than its admin's, or null
- * (§VII.3; the toolset comment in runResearcherImpl says why). An id that
- * names nothing is left to the tool, whose own refusal says so.
- */
-async function instrumentNodeRefusal(
-  name: string,
-  toolInput: Record<string, unknown>,
-  node: string
-): Promise<string | null> {
-  const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-  let target = "";
-  if (name === "record_claim_instance") target = str(toolInput.claim_id);
-  else if (name === "record_question_instance") target = str(toolInput.question_id);
-  else {
-    const argumentId = str(toolInput.argument_id);
-    if (!UUID_PATTERN.test(argumentId)) return null;
-    const [row] = await rawQuery<{ claim_id: string }>(`SELECT claim_id FROM arguments WHERE id = $1`, [argumentId]);
-    target = row?.claim_id ?? "";
-  }
-  if (!target || target.toLowerCase() === node.toLowerCase()) return null;
-  return JSON.stringify({
-    success: false,
-    message:
-      `Not recorded: this run is an instrument of the Steward of node ${node}, and records instances on that node ` +
-      `alone (§VII.3); ${name} named ${target}. What you found on another node goes in your report, for the Steward ` +
-      `that launched you.`,
-  });
-}
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResult> {
   const config = loadConfig();
@@ -644,30 +611,10 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   const readTools = createResearcherReadTools({ requests: runsRequest });
   const reportTools = createReportTools({ model });
   // The instance tools (instance-tools.ts), on the runs that write the
-  // graph. On its own account, taking up a request, the Researcher records
-  // what a source states on whichever node it states it about, as any
-  // reader does (§II.7). As a Steward's instrument it records on its
-  // admin's node alone: it "answers only to the admin that launched it",
-  // and what it finds "enters the graph only as something the admin
-  // reasoned about and recorded" (§VII.3). The Steward reads what is
-  // recorded on its own node and owns that set; an instance on another
-  // node would enter the graph with no admin of the instrument's behind it.
-  // So the instrument is offered the tools its node's kind takes, and a call
-  // naming another node is refused (instrumentNodeRefusal), which the task
-  // message and the tool result both say.
-  const nodeKind = input.claim ? (input.claim.kind ?? "claim") : null;
-  const instrumentNode = graphWrites && !takesUpRequest && input.claim ? input.claim.id : null;
-  const instanceTools = !graphWrites || (!input.claim && !takesUpRequest)
-    ? []
-    : instrumentNode
-      ? getInstanceToolDefinitions().filter((t) =>
-          t.name === "record_question_instance"
-            ? nodeKind === "question"
-            : t.name === "record_claim_instance"
-              ? nodeKind === "claim" || nodeKind === "artifact"
-              : nodeKind === "claim" || nodeKind === "quantity"
-        )
-      : getInstanceToolDefinitions();
+  // graph: the Researcher records what a source states on whichever node it
+  // states it about, as any reader does (§II.7), and each node's Steward
+  // curates its own instance set.
+  const instanceTools = !graphWrites || (!input.claim && !takesUpRequest) ? [] : getInstanceToolDefinitions();
   const submitsContributions =
     run.requested_by === "grantmaker" && !!run.grant_id && (run.contribution_budget_micro_usd ?? 0) > 0;
 
@@ -849,10 +796,6 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
       }))!;
     }
     if (INSTANCE_TOOL_NAMES.has(name)) {
-      if (instrumentNode) {
-        const refused = await instrumentNodeRefusal(name, toolInput, instrumentNode);
-        if (refused) return refused;
-      }
       return (await executeInstanceTool(name, toolInput, {
         role: "researcher",
         model,

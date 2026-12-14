@@ -920,42 +920,37 @@ describe("what the researcher may write", () => {
     speaker: "A. Writer",
   };
 
-  it("offers record_claim_instance only on a Steward's run scoped to a claim proper", async () => {
-    const offered = async (i: ReturnType<typeof input>) => {
+  it("offers the instance tools on every run that writes the graph, whatever the node's kind", async () => {
+    const names = async (i: ReturnType<typeof input>) => {
       await runResearcher(i);
-      return (mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string }>).map((t) => t.name).includes("record_claim_instance");
+      return (mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string }>).map((t) => t.name);
     };
-    expect(await offered(input())).toBe(true);
-    expect(await offered(input({ kind: "claim" }))).toBe(true);
-    // Off a claim, on a quantity or a question, and for any launcher that
-    // does not write the graph: not offered.
-    expect(await offered(input({ claim: false }))).toBe(false);
-    expect(await offered(input({ kind: "quantity" }))).toBe(false);
-    // A question takes record_question_instance instead.
-    expect(await offered(input({ kind: "question" }))).toBe(false);
+    for (const kind of ["claim", "quantity", "question"]) {
+      const offered = await names(input({ kind }));
+      for (const t of ["record_claim_instance", "record_question_instance", "record_argument_instance"]) {
+        expect(offered).toContain(t);
+      }
+    }
+    // Off a node, and for any launcher that does not write the graph: not offered.
+    expect(await names(input({ claim: false }))).not.toContain("record_claim_instance");
     for (const launcher of ["grantmaker", "request_scope"]) {
       const i = input();
       i.run.requested_by = launcher;
-      expect(await offered(i)).toBe(false);
+      expect(await names(i)).not.toContain("record_claim_instance");
     }
   });
 
-  it("offers the shared tool, and as an instrument refuses another node's id (§VII.3)", async () => {
+  it("offers the shared tool, and records on another node than the run's (§II.7)", async () => {
     await runResearcher(input());
     const tool = (mocks.toolLoopCalls[0]!.tools as Array<{ name: string }>).find((t) => t.name === "record_claim_instance")!;
     expect(tool).toEqual(getInstanceToolDefinitions().find((t) => t.name === "record_claim_instance"));
     const taskMessage = (mocks.toolLoopCalls[0]!.initialMessages as Array<{ content: string }>)[0]!.content;
-    expect(taskMessage).toMatch(/The instance tools in your toolset record on this node alone/);
+    expect(taskMessage).not.toMatch(/record on this node alone/);
 
-    mocks.script.calls = [
-      { name: "record_claim_instance", input: { ...INSTANCE, claim_id: "bbbbbbbb-0000-4000-8000-000000000002" } },
-    ];
+    const OTHER = "bbbbbbbb-0000-4000-8000-000000000002";
+    mocks.script.calls = [{ name: "record_claim_instance", input: { ...INSTANCE, claim_id: OTHER } }];
     await runResearcher(input());
-    expect(JSON.parse(mocks.script.outputs[0]!)).toMatchObject({
-      success: false,
-      message: expect.stringMatching(/instrument of the Steward of node aaaaaaaa-0000-4000-8000-000000000001, and records instances on that node\s+alone \(§VII\.3\)/),
-    });
-    expect(mocks.inserted.filter((r) => r.table === "claim_instances")).toEqual([]);
+    expect(JSON.parse(mocks.script.outputs[0]!).message ?? "").not.toMatch(/§VII\.3/);
   });
 
   it("records an instance on the run's claim, attributed to the researcher, through the Steward's executor", async () => {
@@ -1015,34 +1010,16 @@ describe("a question's instances", () => {
     mocks.graph.kind = "question";
   });
 
-  it("offers record_question_instance only on a Steward's run scoped to a question", async () => {
+  it("offers the shared record_question_instance", async () => {
     await runResearcher(question());
-    expect(toolNames()).toContain("record_question_instance");
-    expect(toolNames()).not.toContain("record_claim_instance");
-    for (const kind of ["claim", "quantity"]) {
-      await runResearcher(input({ kind }));
-      expect(toolNames()).not.toContain("record_question_instance");
-    }
+    const tool = (mocks.toolLoopCalls[0]!.tools as Array<{ name: string }>).find((t) => t.name === "record_question_instance")!;
+    expect(tool).toEqual(getInstanceToolDefinitions().find((t) => t.name === "record_question_instance"));
     for (const launcher of ["grantmaker", "request_scope"]) {
       const i = question();
       i.run.requested_by = launcher;
       await runResearcher(i);
       expect(toolNames()).not.toContain("record_question_instance");
     }
-  });
-
-  it("offers the shared tool, and as an instrument refuses another question's id (§VII.3)", async () => {
-    await runResearcher(question());
-    const tool = (mocks.toolLoopCalls[0]!.tools as Array<{ name: string }>).find((t) => t.name === "record_question_instance")!;
-    expect(tool).toEqual(getInstanceToolDefinitions().find((t) => t.name === "record_question_instance"));
-
-    mocks.script.calls = [{ name: "record_question_instance", input: { ...ASKING, question_id: OTHER } }];
-    await runResearcher(question());
-    expect(JSON.parse(mocks.script.outputs[0]!)).toMatchObject({
-      success: false,
-      message: expect.stringMatching(/records instances on that node\s+alone \(§VII\.3\); record_question_instance named bbbbbbbb/),
-    });
-    expect(mocks.rawInserts.filter((r) => r.table === "claim_instances")).toEqual([]);
   });
 
   it("refuses an instance of another question, and an answer outside the answer set, writing nothing", async () => {

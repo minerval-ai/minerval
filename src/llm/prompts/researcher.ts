@@ -137,9 +137,7 @@ it before you record anything. The instance tools in your toolset
 record, as you read, where a source states a node, on the node the call
 names (§II.7); an argument instance is matched by its inference, not its
 wording. Each node's Steward owns its instance set and may correct or
-detach what you record. Launched by a Steward, you record on its node
-alone (§VII.3), and the task message says so: what you find bearing on
-another node goes in your report.
+detach what you record.
 
 Your report and notebook go only to the administrator. What you record on
 the graph is shown to readers: provenance notes, examination findings, and
@@ -418,10 +416,7 @@ export function buildResearcherTaskMessage(input: ResearcherTaskInput): string {
     : input.requestedBy === "curator" || input.requestedBy === "audit"
     ? `This investigation serves the ${input.requestedBy === "curator" ? "Curator's work on the graph's structure" : "Audit Agent's review of a decision"}. It writes nothing to the graph, so the provenance and examination tools are not in your toolset: what you find goes back in your report, as evidence for its judgment.`
     : input.claim
-    ? `The claim this investigation serves, as the graph states it:\n"${input.claim.text}"\n(claim id ${input.claim.id}; read its record with get_claim and get_decomposition.)` +
-      (INSTANCE_TOOLS.some(has)
-        ? ` The instance tools in your toolset record on this node alone (id ${input.claim.id}): you are an instrument of its Steward (§VII.3), and a call naming another node is refused.`
-        : "")
+    ? `The claim this investigation serves, as the graph states it:\n"${input.claim.text}"\n(claim id ${input.claim.id}; read its record with get_claim and get_decomposition.)`
     : input.examination
       ? "This investigation serves a mandate rather than one claim, so the provenance tools that record on a claim are not in your toolset; provenance_read_source is, for reading the document."
       : "This investigation serves a mandate rather than one claim, so the provenance tools, which record on a claim, are not in your toolset.";

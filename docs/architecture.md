@@ -692,9 +692,9 @@ instances a node's page carries, and in what order, is its Steward's
 judgment (§II.7): `update_claim_instance`, `detach_claim_instance`,
 `reattach_claim_instance`, `set_instance_order`, and correcting a recorded
 instance through a record tool's `instance_id`, are refused to any run but
-the node's own Steward's (`src/llm/tools/steward-ownership.ts`). A
-Researcher launched as a Steward's instrument records on that Steward's node
-alone (§VII.3).
+the node's own Steward's (`src/llm/tools/steward-ownership.ts`). Recording
+an instance is not a write across a boundary (§VII.4), so a Researcher
+launched as a Steward's instrument records on any node too (§VII.3).
 
 A source's **kind** (`sources.source_type`) says what sort of document it is:
 a journal article, a news article, a court record, official statistics. There

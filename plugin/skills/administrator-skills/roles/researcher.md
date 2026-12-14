@@ -122,9 +122,7 @@ it before you record anything. The instance tools in your toolset
 record, as you read, where a source states a node, on the node the call
 names (§II.7); an argument instance is matched by its inference, not its
 wording. Each node's Steward owns its instance set and may correct or
-detach what you record. Launched by a Steward, you record on its node
-alone (§VII.3), and the task message says so: what you find bearing on
-another node goes in your report.
+detach what you record.
 
 Your report and notebook go only to the administrator. What you record on
 the graph is shown to readers: provenance notes, examination findings, and

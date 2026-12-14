@@ -17,8 +17,7 @@
  *
  * The Stewards carry these with the rest of their tools (claim-steward.ts)
  * and the Researcher on the runs that record on the graph (researcher.ts).
- * As a Steward's instrument the Researcher records on its admin's node
- * alone, which §VII.3 bounds and researcher.ts says why. This module gives
+ * This module gives
  * them to the other agents that read sources: the
  * Curator, the Consistency Checker, the Contribution Reviewer, the Dispute
  * Arbitrator, Audit and the Redactor. Not offered to:

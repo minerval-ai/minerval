@@ -196,8 +196,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -499,8 +499,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -960,8 +960,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -1216,8 +1216,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -1464,8 +1464,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
