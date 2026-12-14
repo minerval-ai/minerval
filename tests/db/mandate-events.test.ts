@@ -90,6 +90,24 @@ describe("collecting a mandate's events", () => {
     const kinds = (await pendingMandateEvents(grantId)).events.map((e) => e.kind).sort();
     expect(kinds).toEqual(["contribution_reviewed", "lookout_flag", "source_ingested"]);
   });
+
+  it("tells the Grantmaker why a proposal of its was rejected", async () => {
+    const { funder, grantId } = await mandate();
+    const [ct] = await rawQuery<{ id: string }>(
+      `INSERT INTO contributions (contributor_id, contribution_type, content, proposed_canonical_form, grant_id)
+       VALUES ($1, 'propose_claim', 'why', 'Rents are too high.', $2) RETURNING id`,
+      [funder, grantId]
+    );
+    await rawQuery(
+      `INSERT INTO contribution_reviews (contribution_id, decision, reasoning, confidence) VALUES ($1, 'reject', 'A sentiment, not a proposition.', 0.9)`,
+      [ct!.id]
+    );
+    expect(await collectMandateEvents(grantId)).toBe(1);
+    const [e] = (await pendingMandateEvents(grantId)).events;
+    expect(describeMandateEvent(e!)).toBe(
+      `Your propose_claim contribution was rejected: "Rents are too high.". The Reviewer's reasons: A sentiment, not a proposition.`
+    );
+  });
   it("records a source once its extraction has finished, with the outcome and the nodes as of then (#898)", async () => {
     const { grantId } = await mandate();
     const [src] = await rawQuery<{ id: string }>(`INSERT INTO sources (title, url) VALUES ('Slow', 'https://example.org/slow') RETURNING id`);

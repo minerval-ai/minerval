@@ -2710,13 +2710,20 @@ async function materializeProposeItem(
       claimId: c.claim_id,
     };
   }
+  // A rejection decides the proposal: nothing is left to wait for, so the
+  // item is cancelled, with the Reviewer's reasons (the mandate's inbox
+  // carries them too, as a contribution_reviewed event). It is read again
+  // on each look, so a decision overturned on appeal still makes it done.
   if (c.review_status === "rejected") {
     return {
-      ledger: blocked(
-        `the Contribution Reviewer rejected the proposal (contribution ${contributionId}): ` +
+      ledger: {
+        status: "cancelled",
+        reason:
+          `the Contribution Reviewer rejected the proposal (contribution ${contributionId}): ` +
           `${(c.reasoning ?? "(no reasoning recorded)").slice(0, 400)} ` +
-          `Reword it in a new propose item, or drop the items that name it.`
-      ),
+          `A reworded proposal is a new propose item.`,
+        checked_at: nowIso(),
+      },
       claimId: null,
     };
   }
@@ -2768,6 +2775,12 @@ async function materializeProposals(
     } else if (proposal.claimId) {
       await setPlanItemField(g.id, i, item.action, "claim_id", proposal.claimId);
       item.claim_id = proposal.claimId;
+    } else if (proposal.ledger.status === "cancelled") {
+      early.set(i, {
+        status: "cancelled",
+        reason: `the proposal "${item.claim_ref}" this item is for was rejected, so there is no node for it to work on`,
+        checked_at: nowIso(),
+      });
     } else if (proposal.ledger.status === "blocked") {
       early.set(i, blocked(`the proposal "${item.claim_ref}" this item is for did not become a node: ${proposal.ledger.reason}`));
     } else {

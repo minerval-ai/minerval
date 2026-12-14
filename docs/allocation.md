@@ -2320,13 +2320,16 @@ Design principles, in force in the implementation:
   onto the propose item and onto every item that named it, which are
   ordinary items from then on, and sets `grants.scope_claim_id` for a
   mandate whose `scope_ref` named it. Until then the propose item and its
-  dependents read `waiting`; a rejected proposal reads `blocked` with the
-  Reviewer's reasons, as do its dependents, and none of their work is
-  priced or run. An identical proposal the mandate already filed is
-  adopted, never paid for twice. A funded mandate materializes its
-  proposals at funding, and each review pass, which a decided proposal
-  wakes (`contribution_reviewed`), brings them up to date before it reads
-  the plan, so nothing waits on the six-hour sweep. `adjust_plan` may drop
+  dependents read `waiting`. A rejection decides the proposal: the
+  propose item reads `cancelled` with the Reviewer's reasons, its
+  dependents read `cancelled` too, and none of their work is priced or
+  run. The item is read again on each look, so a decision overturned on
+  appeal still binds the node. The Grantmaker learns of the decision, with
+  the Reviewer's reasons, from its inbox (`contribution_reviewed`). An
+  identical proposal the mandate already filed is adopted, never paid for
+  twice. A funded mandate materializes its proposals at funding, and each
+  review pass brings them up to date before it reads the plan, so nothing
+  waits on the six-hour sweep. `adjust_plan` may drop
   a proposal that has not been filed; one that has is a contribution on
   the public record like any other, and the node it became is the
   graph's.
