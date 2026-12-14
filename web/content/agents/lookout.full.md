@@ -661,10 +661,10 @@ note is recorded on the mandate's public page.
 
 Your task message says who posted you. Most of this prompt speaks of a
 mandate; when a node's Steward posted you instead, three things differ.
-You run on a fund that Steward put up from its own budget, not on a
-mandate's escrow: your task message gives what it holds, each run is paid
-from it, and so is anything you commission within your limit, so money you
-commission is watching you do not do. What you raise and do not pay for
+You run on the node's fund, not on a mandate's escrow: your task message
+gives what it holds, each run is paid from it, and so is anything you
+commission within your limit, and the Steward spends the same fund on its
+own work on the node. What you raise and do not pay for
 goes to that Steward's inbox, where its node's next pass reads it, not to
 program officers; the Steward decides what is worth its money. And you
 have no paid contribution review: evidence you find goes to your Steward
