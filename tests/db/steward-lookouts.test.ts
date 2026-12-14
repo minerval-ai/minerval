@@ -1,13 +1,15 @@
 /**
- * A node's lookout over real SQL (lookout-service.ts, fundNodeLookoutRuns;
- * lookout-tools.ts): it is paid from its node's fund run by run, as a
- * mandate's lookout is from its escrow, with nothing set aside for it; each
- * run is paid at its estimate, keeps its funder, and gives back what it did
- * not spend to the node's fund; a fund that cannot pay for a run pauses the
- * lookout and tells the node's inbox, and the lookout resumes once the fund
- * can pay again; what the lookout raises and does not pay for goes to its
- * Steward's inbox, and what it commissions within its limit comes out of the
- * node's fund. It follows feeds as a mandate's lookout does, and
+ * A node's lookout over real SQL (lookout-service.ts, fundLookoutRuns;
+ * lookout-budget-service.ts; lookout-tools.ts). With no budget in its
+ * charge it is paid from its node's fund run by run, for its watch alone;
+ * each such run is paid at its estimate, keeps its funder, and gives back
+ * what it did not spend to the node's fund; a fund that cannot pay for a
+ * run pauses the lookout and tells the node's inbox, and the lookout
+ * resumes once the fund can pay again. A budget its Steward puts in its
+ * charge is drawn from the node's fund; each run draws all of it, what the
+ * run leaves comes back to the budget, and retiring the lookout gives it
+ * back to the fund. What the lookout passes on goes to its Steward's inbox.
+ * It follows feeds as a mandate's lookout does, and
  * GET /lookouts/:id/feed-items reads what they brought. Only the node's own
  * Steward changes it or its feeds; a mandate's lookouts are refused to it.
  */
@@ -38,10 +40,12 @@ import { grantCommittedMicroUsd } from "../../src/services/regrant-service.js";
 import {
   flagNote,
   flagReassessment,
-  fundNodeLookoutRuns,
+  fundLookoutRuns,
   getLookout,
   lookoutRunCostMicroUsd,
 } from "../../src/services/lookout-service.js";
+import { LOOKOUT_BUDGET_GROUP, lookoutBudgetState } from "../../src/services/lookout-budget-service.js";
+import { runPaidFromLookoutBudget } from "../../src/services/lookout-service.js";
 import { NODE_FUND_GROUP, addToNodeFund, nodeFundHistory, nodeFundLeftMicroUsd } from "../../src/services/node-fund-service.js";
 import { executeLookoutTool, nodeLookoutNote as stewardLookoutNote } from "../../src/llm/tools/lookout-tools.js";
 import { executeNodeFundTool } from "../../src/llm/tools/node-fund-tools.js";
@@ -136,7 +140,8 @@ describe("a node's lookout", () => {
     expect(out.r.success).toBe(true);
     // Nothing left the pass for it.
     expect(out.ceiling).toBe(4 * OWL);
-    expect(out.r.note).toContain("paid from this node's fund, which holds 1 owls");
+    expect(out.r.note).toContain("It has no budget in its charge, so it commissions nothing");
+    expect(out.r.note).toContain("paid from this node's fund, for its watch alone; the fund holds 1 owls");
     const lookout = (await getLookout(out.r.lookout_id))!;
     expect(lookout).toMatchObject({ node_id: s.node, grant_id: null, status: "active", territory_claim_ids: [s.node] });
     expect(await fundRows(s.node)).toEqual([{ user_id: s.user, grant_id: null, amount: String(OWL), spent: "0" }]);
@@ -150,7 +155,7 @@ describe("a node's lookout", () => {
     const note = await stewardLookoutNote(s.node);
     expect(note).toContain(`${lookout.id} "Trial watch" (active)`);
     expect(note).toContain("paid from this node's fund, which holds 1 owls");
-    expect(note).toContain("it resumes on its own once the fund can pay for one again");
+    expect(note).toContain("it resumes on its own once one can");
   });
 
   it("debits each run from the node's fund at its estimate, keeping the funder, and takes back what it did not spend", async () => {
@@ -160,7 +165,7 @@ describe("a node's lookout", () => {
     await openDueAgentRuns();
     const row = (await lookoutRun(id))!;
     expect(row.status).toBe("open");
-    expect(await fundNodeLookoutRuns()).toBeGreaterThanOrEqual(1);
+    expect(await fundLookoutRuns()).toBeGreaterThanOrEqual(1);
     const cost = lookoutRunCostMicroUsd();
     expect(await nodeFundLeftMicroUsd(s.node)).toBe(OWL - cost);
     const [onRun] = await rawQuery<{ user_id: string; commissioned_by: string; amount: string; fund_group: string }>(
@@ -191,7 +196,7 @@ describe("a node's lookout", () => {
       [NODE_FUND_GROUP(s.node)]
     );
     await openDueAgentRuns();
-    await fundNodeLookoutRuns();
+    await fundLookoutRuns();
     expect(await getLookout(id)).toMatchObject({ status: "paused", paused_for_fund: true });
     expect((await lookoutRun(id))!.status).toBe("cancelled");
     const [m] = await rawQuery<{ body: string; sender_kind: string }>(
@@ -203,7 +208,7 @@ describe("a node's lookout", () => {
     expect(m!.body).toContain("resumes on its own");
 
     // Still short on the next tick: it stays paused.
-    await fundNodeLookoutRuns();
+    await fundLookoutRuns();
     expect(await getLookout(id)).toMatchObject({ status: "paused", paused_for_fund: true });
 
     // Someone funds the node: the next tick resumes it, due at once.
@@ -211,18 +216,18 @@ describe("a node's lookout", () => {
     await creditOwls(reader, 5 * OWL);
     const added = await addToNodeFund({ nodeId: s.node, payer: { kind: "user", userId: reader }, amountMicroUsd: OWL, reason: "a reader" });
     expect(added.ok).toBe(true);
-    await fundNodeLookoutRuns();
+    await fundLookoutRuns();
     const resumed = (await getLookout(id))!;
     expect(resumed).toMatchObject({ status: "active", paused_for_fund: false });
     expect(new Date(resumed.next_due_at).getTime()).toBeLessThanOrEqual(Date.now());
     await openDueAgentRuns();
     expect((await lookoutRun(id))!.status).toBe("open");
-    await fundNodeLookoutRuns();
+    await fundLookoutRuns();
     expect(await nodeFundLeftMicroUsd(s.node)).toBe(OWL + 1000 - lookoutRunCostMicroUsd());
 
     // A lookout its Steward paused is not resumed by money.
     await s.call("update_lookout", { lookout_id: id, status: "paused" });
-    await fundNodeLookoutRuns();
+    await fundLookoutRuns();
     expect(await getLookout(id)).toMatchObject({ status: "paused", paused_for_fund: false });
   });
 
@@ -230,19 +235,19 @@ describe("a node's lookout", () => {
     const s = await stewardPass("user");
     const posted = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF });
     expect(posted.success).toBe(true);
-    expect(posted.note).toContain("it is paused until the fund can pay for one");
+    expect(posted.note).toContain("Neither can pay for a run now, so it is paused until one can");
     expect(await getLookout(posted.lookout_id)).toMatchObject({ status: "paused", paused_for_fund: true });
     await openDueAgentRuns();
     expect(await lookoutRun(posted.lookout_id)).toBeNull();
     await s.keep(1);
-    await fundNodeLookoutRuns();
+    await fundLookoutRuns();
     expect(await getLookout(posted.lookout_id)).toMatchObject({ status: "active", paused_for_fund: false });
   });
 
-  it("sends what it does not pay for to its Steward's inbox, and pays from the node's fund within its limit", async () => {
+  it("sends what it passes on to its Steward's inbox, unpaid", async () => {
     const s = await stewardPass("user");
     await s.keep(2);
-    const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF, commission_limit_owls: 0.5 });
+    const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF });
     const other = await seedClaim("rests on the trial");
 
     const note = await flagNote({ lookoutId: id, text: "The second trial's registry entry changed its primary outcome." });
@@ -251,10 +256,9 @@ describe("a node's lookout", () => {
     const raised = await flagReassessment({
       lookoutId: id,
       grantId: null,
-      commissionLimitMicroUsd: 0.5 * OWL,
       claimId: other,
       rationale: "Its cited trial was retracted on Crossref this week.",
-      budgetMicroUsd: 0,
+      budgetMicroUsd: 0.4 * OWL,
     });
     expect(JSON.stringify(raised)).toContain("Sent to your Steward's inbox");
     const bodies = (
@@ -262,23 +266,71 @@ describe("a node's lookout", () => {
     ).map((r) => r.body);
     expect(bodies.some((b) => b.includes("registry entry changed"))).toBe(true);
     expect(bodies.some((b) => b.includes(`raises node ${other}`) && b.includes("retracted on Crossref"))).toBe(true);
-
-    const third = await seedClaim("also rests on it");
-    const paid = await flagReassessment({
-      lookoutId: id,
-      grantId: null,
-      commissionLimitMicroUsd: 0.5 * OWL,
-      claimId: third,
-      rationale: "Its cited trial was retracted on Crossref this week.",
-      budgetMicroUsd: 0.4 * OWL,
-    });
-    expect(JSON.stringify(paid)).toContain("from the node's fund, within your limit");
-    expect(await nodeFundLeftMicroUsd(s.node)).toBe(1_600_000);
-    const [onPass] = await rawQuery<{ user_id: string; lookout_id: string; fund_group: string }>(
-      `SELECT user_id, lookout_id, fund_group FROM action_allocations WHERE exclusion_group = $1 AND released_at IS NULL`,
-      [ASSESS_GROUP(third)]
+    // Passing on pays for nothing: the fund is as the Steward left it.
+    expect(await nodeFundLeftMicroUsd(s.node)).toBe(2 * OWL);
+    const [onPass] = await rawQuery<{ n: number }>(
+      `SELECT COUNT(*)::int AS n FROM action_allocations WHERE exclusion_group = $1 AND released_at IS NULL`,
+      [ASSESS_GROUP(other)]
     );
-    expect(onPass).toEqual({ user_id: s.user, lookout_id: id, fund_group: NODE_FUND_GROUP(s.node) });
+    expect(onPass!.n).toBe(0);
+  });
+
+  it("holds a budget drawn from the node's fund; each run draws it, and what a run leaves comes back to it", async () => {
+    const s = await stewardPass("user");
+    await s.keep(3);
+    const posted = await s.call("post_lookout", {
+      title: "Trial watch", brief: BRIEF, budget_owls: 2, budget_guidance: "Passes on this node only.",
+    });
+    expect(posted.success).toBe(true);
+    const id = posted.lookout_id as string;
+    expect(posted.budget).toMatchObject({ held_owls: 2, guidance: "Passes on this node only." });
+    // Moved from the fund, keeping its funder; the fund is what goes back to.
+    expect(await nodeFundLeftMicroUsd(s.node)).toBe(OWL);
+    const held = await rawQuery<{ user_id: string; fund_group: string; amount: string }>(
+      `SELECT user_id, fund_group, amount_micro_usd::text AS amount FROM action_allocations
+        WHERE exclusion_group = $1 AND action_id IS NULL AND released_at IS NULL`,
+      [LOOKOUT_BUDGET_GROUP(id)]
+    );
+    expect(held).toEqual([{ user_id: s.user, fund_group: NODE_FUND_GROUP(s.node), amount: String(2 * OWL) }]);
+
+    await openDueAgentRuns();
+    const row = (await lookoutRun(id))!;
+    expect(await fundLookoutRuns()).toBeGreaterThanOrEqual(1);
+    // The run drew the whole budget, not the run's cap, and not from the fund.
+    const onRun = await rawQuery<{ amount: string; fund_group: string; user_id: string }>(
+      `SELECT amount_micro_usd::text AS amount, fund_group, user_id FROM action_allocations
+        WHERE exclusion_group = $1 AND released_at IS NULL`,
+      [`lookout:${id}`]
+    );
+    expect(onRun.reduce((t, r) => t + Number(r.amount), 0)).toBe(2 * OWL);
+    expect(onRun.every((r) => r.fund_group === LOOKOUT_BUDGET_GROUP(id) && r.user_id === s.user)).toBe(true);
+    expect(await lookoutBudgetState(id)).toEqual({ heldMicroUsd: 0, outMicroUsd: 2 * OWL });
+    expect(await nodeFundLeftMicroUsd(s.node)).toBe(OWL);
+    expect(await runPaidFromLookoutBudget(row.id, id)).toBe(true);
+
+    await rawQuery(`UPDATE actions SET status = 'running' WHERE id = $1`, [row.id]);
+    await completeAction(row.id, 0.3 * OWL);
+    expect(await lookoutBudgetState(id)).toEqual({ heldMicroUsd: 1.7 * OWL, outMicroUsd: 0 });
+    expect(await nodeFundLeftMicroUsd(s.node)).toBe(OWL);
+
+    // Retiring it gives what it holds back to the node's fund, to its funder.
+    const balance = await owlBalance(s.user);
+    const retired = await s.call("update_lookout", { lookout_id: id, status: "retired" });
+    expect(retired.success).toBe(true);
+    expect(retired.message).toContain("1.7 owls of its budget went back where it came from");
+    expect(await lookoutBudgetState(id)).toEqual({ heldMicroUsd: 0, outMicroUsd: 0 });
+    expect(await nodeFundLeftMicroUsd(s.node)).toBe(2.7 * OWL);
+    expect(await owlBalance(s.user)).toBe(balance);
+  });
+
+  it("a run its budget could not pay for was paid for the watch alone", async () => {
+    const s = await stewardPass("user");
+    await s.keep(1);
+    const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF });
+    await openDueAgentRuns();
+    await fundLookoutRuns();
+    const row = (await lookoutRun(id))!;
+    expect(await runPaidFromLookoutBudget(row.id, id)).toBe(false);
   });
 
   it("leaves the node's fund as it is when retired, and only its own node's Steward may amend it", async () => {
@@ -302,7 +354,7 @@ describe("a node's lookout", () => {
     await s.keep(1);
     const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF });
     await rawQuery(`UPDATE claims SET state = 'merged' WHERE id = $1`, [s.node]);
-    await fundNodeLookoutRuns();
+    await fundLookoutRuns();
     expect(await getLookout(id)).toMatchObject({ status: "retired" });
   });
 
@@ -313,7 +365,7 @@ describe("a node's lookout", () => {
     const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF });
     expect(await fundRows(s.node)).toEqual([{ user_id: null, grant_id: s.grantId, amount: String(OWL), spent: "0" }]);
     await openDueAgentRuns();
-    await fundNodeLookoutRuns();
+    await fundLookoutRuns();
     expect((await lookoutRun(id))!.status).toBe("open");
     expect(await nodeFundLeftMicroUsd(s.node)).toBe(OWL - lookoutRunCostMicroUsd());
     expect(await grantCommittedMicroUsd(s.grantId!)).toBe(before);

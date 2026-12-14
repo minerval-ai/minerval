@@ -567,10 +567,19 @@ describe("the standing mandates", () => {
       expect(commissioned, label).toMatchObject({ ok: true, status: "commissioned", budgetMicroUsd: 2 * OWL });
       const [held] = await rawQuery<{ n: number }>(
         `SELECT count(*)::int AS n FROM action_allocations
-          WHERE grant_id = $1 AND commissioned_by IS NOT NULL AND released_at IS NULL`,
+          WHERE grant_id = $1 AND commissioned_by IS NOT NULL AND released_at IS NULL
+            AND exclusion_group NOT LIKE 'lookout-budget:%'`,
         [grantId]
       );
       expect(held!.n, label).toBe(1);
+      // Its two seeded lookouts were each given their budget from the escrow, within its pace.
+      const budgets = await rawQuery<{ owls: string }>(
+        `SELECT (SUM(amount_micro_usd) / 1000000)::text AS owls FROM action_allocations
+          WHERE grant_id = $1 AND exclusion_group LIKE 'lookout-budget:%' AND released_at IS NULL
+          GROUP BY exclusion_group`,
+        [grantId]
+      );
+      expect(budgets.map((b) => Number(b.owls)), label).toEqual([10, 10]);
     }
   });
 

@@ -3,13 +3,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 /**
  * Lookouts (docs/allocation.md, "Lookouts"): the mechanism around a
  * mandate's standing watch. Creation enforces the bounds the brief cannot;
- * a reassess flag makes the claim a candidate and either commissions its
- * pass from the mandate, when the budget it names is within the lookout's
- * commission limit, or raises it to the mandate's program officers, folding
+ * a reassess flag makes the claim a candidate and passes its pass, unpaid,
+ * to the mandate's program officers with the budget it suggests, folding
  * repeats while the earlier flag is still open; an ingest flag opens (or
- * joins) the ingest row and acts on it the same way, and refuses a source
- * already in the graph (#695); the run stamp advances the heartbeat and
- * backs a failed run off. DB mocked.
+ * joins) the ingest row and passes it on the same way, or pays for it from
+ * the lookout's budget for a standing rule that spends it (payFromBudget),
+ * and refuses a source already in the graph (#695); the run stamp advances
+ * the heartbeat and backs a failed run off. DB mocked.
  */
 
 const GRANT = "11111111-1111-4111-8111-111111111111";
@@ -156,7 +156,7 @@ describe("createLookout", () => {
       brief: BRIEF,
       heartbeatHours: 100_000,
       triggers: ["retraction", "retraction", "manual", "graph"],
-      commissionLimitOwls: 2.5,
+      budgetGuidance: "  One item at a time, up to about 3 owls.  ",
       territory: { claimIds: [CLAIM], tagSlugs: ["nutrition"] },
       createdBy: "grantmaker:review",
     });
@@ -170,15 +170,13 @@ describe("createLookout", () => {
       JSON.stringify(["retraction", "manual", "graph"]),
       null,
       "grantmaker:review",
-      2_500_000,
+      // The poster's guidance on spending its budget, trimmed.
+      "One item at a time, up to about 3 owls.",
       [CLAIM],
       ["66666666-6666-4666-8666-666666666666"],
       // The lookout's label: that of the run that sets it up, public outside any (src/labels.ts).
       "public",
-      // No commission window unless one is given (#1043): the per-item limit alone, over a day.
-      0,
-      24,
-      // A mandate's lookout, not a Steward's (lookout-fund.ts).
+      // A mandate's lookout, not a Steward's.
       null,
     ]);
     // The retired per-run count is no longer written; the column keeps its default (#695).
@@ -209,36 +207,25 @@ describe("createLookout", () => {
 describe("updateLookout", () => {
   it("changes only the given fields, on the mandate's own lookout, and makes a resumed watch due now", async () => {
     state.lookout = { id: LOOKOUT, grant_id: GRANT, status: "paused", heartbeat_hours: 24, max_value: 6, max_ingests_per_run: 3 };
-    const res = await updateLookout({ grantId: GRANT, lookoutId: LOOKOUT, status: "active", commissionLimitOwls: 3 });
+    const res = await updateLookout({ grantId: GRANT, lookoutId: LOOKOUT, status: "active", budgetGuidance: "Pay for retractions only." });
     expect(res.ok).toBe(true);
     const upd = queries.find((x) => x.q.startsWith("UPDATE lookouts SET"))!;
     expect(upd.q).toContain("status = $2");
     // Whoever sets the status decides it, so a pause for want of money ends.
     expect(upd.q).toContain("paused_for_fund = $3");
     expect(upd.q).toContain("next_due_at = $4");
-    expect(upd.q).toContain("commission_limit_micro_usd = $5");
+    expect(upd.q).toContain("budget_guidance = $5");
     expect(upd.params[1]).toBe("active");
     expect(upd.params[2]).toBe(false);
-    expect(upd.params[4]).toBe(3_000_000);
+    expect(upd.params[4]).toBe("Pay for retractions only.");
   });
 
-  it("sets a commission window, keeps the stored part not given, and refuses a window it cannot hold to (#1043)", async () => {
-    state.lookout = { id: LOOKOUT, grant_id: GRANT, status: "active", commission_window_micro_usd: 6_000_000, commission_window_hours: 24 };
-    expect((await updateLookout({ grantId: GRANT, lookoutId: LOOKOUT, commissionWindow: { hours: 48 } })).ok).toBe(true);
+  it("clears the guidance on an empty string", async () => {
+    state.lookout = { id: LOOKOUT, grant_id: GRANT, status: "active" };
+    expect((await updateLookout({ grantId: GRANT, lookoutId: LOOKOUT, budgetGuidance: "  " })).ok).toBe(true);
     const upd = queries.find((x) => x.q.startsWith("UPDATE lookouts SET"))!;
-    expect(upd.q).toContain("commission_window_micro_usd = $2");
-    expect(upd.q).toContain("commission_window_hours = $3");
-    expect(upd.params.slice(1, 3)).toEqual([6_000_000, 48]);
-
-    for (const bad of [{ owls: -1 }, { hours: 0 }, { hours: 169 }, { hours: 2.5 }, { owls: Number.NaN }]) {
-      expect(await updateLookout({ grantId: GRANT, lookoutId: LOOKOUT, commissionWindow: bad })).toMatchObject({
-        ok: false,
-        code: "COMMISSION_WINDOW",
-      });
-    }
-    expect(
-      await createLookout({ grantId: GRANT, title: "x y z", brief: BRIEF, createdBy: "t", commissionWindow: { owls: 5, hours: 0 } })
-    ).toMatchObject({ ok: false, code: "COMMISSION_WINDOW" });
+    expect(upd.q).toContain("budget_guidance = $2");
+    expect(upd.params[1]).toBeNull();
   });
 
   it("refuses another mandate's lookout and a retired one", async () => {
@@ -254,42 +241,37 @@ describe("flagReassessment", () => {
     flagReassessment({
       lookoutId: LOOKOUT,
       grantId: GRANT,
-      commissionLimitMicroUsd: 3_000_000,
       claimId: CLAIM,
       rationale: "Crossref records a retraction notice against the primary source.",
       budgetMicroUsd: 2_000_000,
       ...over,
     });
 
-  it("makes the claim a candidate and commissions its pass from the mandate within the lookout's limit", async () => {
+  it("makes the claim a candidate and passes its pass, unpaid, to the program officers with the budget it suggests", async () => {
     const res = await flag();
     expect(res).toMatchObject({ ok: true, duplicate: false, action_id: ACTION, value_written: null });
     expect(state.enqueued).toHaveLength(1);
     expect(state.enqueued[0]).toMatchObject({ claimId: CLAIM, trigger: "lookout_flag" });
     expect(String(state.enqueued[0]!.context)).toContain("retraction notice");
     expect(state.ensured).toEqual([CLAIM]);
-    expect(state.commissions).toEqual([
-      expect.objectContaining({
-        payer: { kind: "grant", grantId: GRANT },
-        actionId: ACTION,
-        budgetMicroUsd: 2_000_000,
-        commissionedBy: "lookout",
-      }),
-    ]);
-    expect(queries.some((x) => x.q.includes("INSERT INTO mandate_decisions") && x.q.includes("'lookout'"))).toBe(true);
+    // flag_reassessment pays for nothing: commission is the tool that pays.
+    expect(state.commissions).toHaveLength(0);
+    const raised = raises[raises.length - 1]!;
+    expect(raised).toMatchObject({ grantId: GRANT, targetNodeId: CLAIM, targetRef: null });
+    expect(raised.detail).toEqual({ action_id: ACTION, suggested_budget_owls: 2 });
     // The flag snapshots the assessment for the precision read.
     const ins = queries.find((x) => x.q.includes("INSERT INTO lookout_flags"))!;
     // The last parameter is the flag's label: the lookout's run's, public outside any (src/labels.ts).
     expect(ins.params).toEqual([LOOKOUT, CLAIM, ACTION, expect.any(String), null, null, "supported", 0.8, "as-1", "public"]);
   });
 
-  it("raises the claim to the program officers without a budget, or above its limit", async () => {
+  it("raises the claim without a budget, and with any budget it suggests", async () => {
     await flag({ budgetMicroUsd: 0 });
     await flag({ budgetMicroUsd: 5_000_000 });
     expect(state.commissions).toHaveLength(0);
     const raised = raises.slice(-2);
     expect(raised).toHaveLength(2);
-    expect(raised[1]).toMatchObject({ grantId: GRANT, targetNodeId: CLAIM, targetRef: null });
+    expect(raised[0]!.detail).toEqual({ action_id: ACTION });
     expect(raised[1]!.detail).toEqual({ action_id: ACTION, suggested_budget_owls: 5 });
     // Still a candidate: the Steward lane and the ledger row exist either way.
     expect(state.enqueued).toHaveLength(2);
@@ -320,17 +302,17 @@ describe("flagIngest", () => {
       grantId: GRANT,
       url: "https://example.org/paper",
       rationale: "The primary source for the live crux; not yet in the graph.",
-      commissionLimitMicroUsd: 1_000_000,
       budgetMicroUsd: 500_000,
       ...over,
     });
 
-  it("opens the ingest row and commissions it within the lookout's limit, off the plan (#695)", async () => {
+  it("opens the ingest row and passes it on unpaid, off the plan (#695)", async () => {
     const res = await ingest();
     expect(res).toMatchObject({ ok: true, duplicate: false, action_id: ROW, value_written: null });
     const open = queries.find((x) => x.q.includes("INSERT INTO actions"))!;
     expect(open.params.slice(0, 2)).toEqual(["ingest:https://example.org/paper", "https://example.org/paper"]);
-    expect(state.commissions).toEqual([expect.objectContaining({ actionId: ROW, budgetMicroUsd: 500_000 })]);
+    expect(state.commissions).toEqual([]);
+    expect(raises[raises.length - 1]).toMatchObject({ grantId: GRANT, targetRef: "https://example.org/paper" });
     // Nothing is appended to the plan, where it would be self-funded outside the allocator.
     expect(queries.some((x) => x.q.includes("UPDATE grants") && x.q.includes("jsonb_set"))).toBe(false);
     const flag = queries.find((x) => x.q.includes("INSERT INTO lookout_flags"))!;
@@ -345,11 +327,16 @@ describe("flagIngest", () => {
     expect(focusAt).toBeLessThan(openAt);
   });
 
-  it("raises an ingest to the officers when the lookout has no limit for it", async () => {
-    expect(await ingest({ commissionLimitMicroUsd: 0 })).toMatchObject({ ok: true });
-    expect(state.commissions).toEqual([]);
-    const raised = raises[raises.length - 1]!;
-    expect(raised).toMatchObject({ grantId: GRANT, targetNodeId: null, targetRef: "https://example.org/paper" });
+  it("pays for an ingest from the lookout's budget when a standing rule spends it (payFromBudget)", async () => {
+    expect(await ingest({ payFromBudget: true })).toMatchObject({ ok: true });
+    expect(state.commissions).toEqual([
+      expect.objectContaining({
+        payer: { kind: "node_fund", group: `lookout-budget:${LOOKOUT}` },
+        actionId: ROW,
+        budgetMicroUsd: 500_000,
+        commissionedBy: "lookout",
+      }),
+    ]);
   });
 
   it("counts a URL it raised that still waits as a repeat", async () => {

@@ -4654,9 +4654,8 @@ export const actionAllocations = pgTable(
     parentActionId: uuid("parent_action_id").references((): AnyPgColumn => actions.id, {
       onDelete: "set null",
     }),
-    // The lookout that commissioned it (commissioned_by 'lookout'), so its
-    // rolling window (lookouts.commission_window_micro_usd) reads exactly
-    // what it placed. NULL for everything else.
+    // The lookout whose budget it is, or that placed it. NULL for
+    // everything else.
     lookoutId: uuid("lookout_id").references((): AnyPgColumn => lookouts.id, {
       onDelete: "set null",
     }),
@@ -4682,10 +4681,15 @@ export const actionAllocations = pgTable(
     // its pace).
     index("idx_action_allocations_grant").on(table.grantId, table.createdAt),
     index("idx_action_allocations_user").on(table.userId),
-    // A lookout's commissions in its window (lookout-service.ts).
+    // What a lookout's budget placed or holds (lookout-budget-service.ts).
     index("idx_action_allocations_lookout")
       .on(table.lookoutId, table.createdAt)
       .where(sql`lookout_id IS NOT NULL`),
+    // The live money drawn from a fund or a lookout's budget and out with
+    // runs (lookout-budget-service.ts, lookoutBudgetState).
+    index("idx_action_allocations_fund_group")
+      .on(table.fundGroup)
+      .where(sql`fund_group IS NOT NULL AND released_at IS NULL`),
     // Exactly one funder, positive money, spend never past the amount —
     // the invariants the comments promise, enforced.
     check(
@@ -5086,10 +5090,9 @@ export const ingestFocuses = pgTable("ingest_focuses", {
 // when a trigger fires (a heartbeat on its own cadence, an input event
 // queued by a poller or a person), reads the graph and the open web, and
 // answers one question: has anything happened that warrants work in
-// scope? Its outputs are work, never conclusions: a pass or an ingest it
-// commissions within the limit its Grantmaker set (commission_limit), or
-// raises to the mandate's program officers, and a note for the
-// Grantmaker's next review pass. Importance and assessments are beyond its
+// scope? Its outputs are work, never conclusions: work it commissions from
+// the budget its poster put in its charge, a pass or an ingest it raises to
+// whoever posted it, and a note for its poster. Importance and assessments are beyond its
 // reach by construction.
 //
 // Scope is the brief's words: "this claim and what it turns on" is one
@@ -5103,14 +5106,16 @@ export const lookouts = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // Who posted it: exactly one of a mandate or a node's Steward.
     //
-    // The funding mandate. Every run is a `lookout_run` action covered
-    // from its escrow (fundGrantSelfActions), so a lookout can never
+    // The funding mandate. Every run is a `lookout_run` action, paid from
+    // the budget the mandate put in the lookout's charge, or from its escrow
+    // when that cannot pay (fundGrantSelfActions), so a lookout can never
     // outspend the mandate that stands it up.
     grantId: uuid("grant_id").references(() => grants.id, { onDelete: "cascade" }),
-    // The node whose Steward posted it. Its runs are paid from the node's
-    // fund, run by run (lookout-service.ts, fundNodeLookoutRuns), so it can
-    // never outspend that fund; what it raises and cannot pay for itself
-    // goes to the node's inbox.
+    // The node whose Steward posted it. Its runs are paid from the budget
+    // the Steward put in its charge from the node's fund, or from the fund
+    // run by run when that cannot pay (lookout-service.ts, fundLookoutRuns),
+    // so it can never outspend that fund; what it raises goes to the node's
+    // inbox.
     nodeId: uuid("node_id").references((): AnyPgColumn => claims.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     // The brief, written by the Grantmaker: scope, where to look, what
@@ -5128,20 +5133,11 @@ export const lookouts = pgTable(
     triggers: jsonb("triggers").notNull().default([]),
     // Per-lookout model override; null = config.lookoutModel.
     model: text("model"),
-    // The most the lookout may commission on its own for one item, from the
-    // mandate's money; above it, or at 0, it raises the item to the
-    // mandate's program officers. The Grantmaker delegates this much of its
-    // spending judgment and no more.
-    commissionLimitMicroUsd: bigint("commission_limit_micro_usd", { mode: "number" }).notNull().default(0),
-    // The most it may commit alone across items within a rolling window of
-    // commission_window_hours (0 = no window; the per-item limit alone). The
-    // per-item limit marks what is small enough to commit without the
-    // officers' weighing; this keeps a burst of such items from adding up to
-    // a large call nobody weighed (#1043). Counted as a pace window is
-    // (allocationDayUseSql) over the allocations the lookout placed
-    // (action_allocations.lookout_id); past it, an item goes to the officers.
-    commissionWindowMicroUsd: bigint("commission_window_micro_usd", { mode: "number" }).notNull().default(0),
-    commissionWindowHours: integer("commission_window_hours").notNull().default(24),
+    // Its poster's guidance in words on how to spend the budget it put in the
+    // lookout's charge. The budget itself is money, kept on the group
+    // lookout-budget:<id> (lookout-budget-service.ts): each run draws it and
+    // works to it, and it is the only bound on what the lookout spends.
+    budgetGuidance: text("budget_guidance"),
     // The graph feed: the part of the graph the lookout follows (nodes, with
     // everything beneath them, and tags), and how far through the change
     // stream it has read.
@@ -5186,7 +5182,6 @@ export const lookouts = pgTable(
       sql`${table.status} IN ('active', 'paused', 'retired')`
     ),
     check("ck_lookouts_heartbeat", sql`${table.heartbeatHours} >= 0`),
-    check("ck_lookouts_commission_window", sql`${table.commissionWindowMicroUsd} >= 0 AND ${table.commissionWindowHours} >= 1`),
   ]
 );
 
@@ -6741,7 +6736,7 @@ export const curationRequests = pgTable(
     otherClaimId: uuid("other_claim_id").references(() => claims.id, {
       onDelete: "cascade",
     }),
-    // steward_escalation | consistency_sweep | audit | matcher | reconcile_candidate | operator
+    // steward_escalation | consistency_sweep | audit | matcher | reconcile_candidate | operator | commission
     source: text("source").notNull(),
     concern: text("concern").notNull(),
     // What the requester suspects is wrong (#955), from CURATION_DEFECTS in
@@ -6787,7 +6782,7 @@ export const curationRequests = pgTable(
       .where(sql`consumed_at IS NULL`),
     check(
       "ck_curation_requests_source",
-      sql`source IN ('steward_escalation', 'consistency_sweep', 'audit', 'matcher', 'reconcile_candidate', 'operator')`
+      sql`source IN ('steward_escalation', 'consistency_sweep', 'audit', 'matcher', 'reconcile_candidate', 'operator', 'commission')`
     ),
     check(
       "ck_curation_requests_defect",

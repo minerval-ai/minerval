@@ -1299,8 +1299,9 @@ const configSchema = z.object({
   // bounded investigation. The launcher picks a tier; these say what each
   // tier runs. Strong: the long-run loop (effort, streaming), for work
   // where the best model class pays (a proof attempt, a replication).
-  // Standard: the ordinary loop on a Claude model, with web search and the
-  // sandbox. Cheap: the cheap tier, client tools only, for reading and
+  // Standard, the tier a commission gets when it names none: the ordinary
+  // loop on the model the other administrators run on in production (Opus
+  // 5.5), with web search and the sandbox. Cheap: the cheap tier, client tools only, for reading and
   // mapping a large literature. Same guard as the solver on the strong id.
   researcherStrongModel: z
     .string()
@@ -1317,7 +1318,7 @@ const configSchema = z.object({
       }
     })
     .default(MODELS.frontier),
-  researcherStandardModel: modelId(MODELS.sonnet),
+  researcherStandardModel: modelId(MODELS.strong),
   researcherCheapModel: modelId(OPENROUTER_MODELS.flash),
   // Kill switch for launching new runs; a run in flight also polls the
   // researcher_paused platform flag each turn. On by default: a research
@@ -1577,14 +1578,15 @@ const configSchema = z.object({
   // TAGGER_MODEL to an Anthropic id (MODELS) to run Anthropic-only. Pinned
   // identically in infra/lib/deployment-settings.ts; the model guard covers it.
   taggerModel: modelId(OPENROUTER_MODELS.flash),
-  // The Lookout: a standing watch a mandate funds (docs/allocation.md,
-  // "Lookouts"). Its judgment is "did something happen that warrants work
-  // in my scope?" (it raises candidates, never verdicts), and choosing what
-  // is worth raising is a judgment, so it runs on Sonnet, with web search like
-  // every model (tools/web-search-tool.ts). A Grantmaker or Steward can pin
-  // any other model on a lookout (lookouts.model), Opus or Fable included.
-  // Pinned identically in infra/lib/deployment-settings.ts; the model guard covers it.
-  lookoutModel: modelId(MODELS.sonnet),
+  // The Lookout: a standing watch a mandate or a node's Steward posts
+  // (docs/allocation.md, "Lookouts"). It decides what is worth raising and,
+  // from the budget it holds, what is worth paying for, so it runs on the
+  // model the other administrators' judgment runs on in production, Opus 5.5,
+  // with web search like every model (tools/web-search-tool.ts). A
+  // Grantmaker or Steward can pin any other model on a lookout
+  // (lookouts.model). Pinned identically in infra/lib/deployment-settings.ts;
+  // the model guard covers it.
+  lookoutModel: modelId(MODELS.strong),
   // Program officers: routine decisions under a written operating policy,
   // escalating what needs judgment to the Grantmaker, so the cheap tier.
   programOfficerModel: modelId(OPENROUTER_MODELS.flash),

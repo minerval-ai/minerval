@@ -34,7 +34,9 @@
  *   only as something the admin reasoned about and recorded" (§VII.3). A
  *   node it minted would be a decision about what the graph holds, so the
  *   admin that launched it has this call;
- * - a mandate's agents (Grantmaker, program officers, lookouts,
+ * A node's lookout has it too: it is posted by the node's Steward, not by a
+ * mandate, and the rule below binds a mandate's agents.
+ * - a mandate's agents (Grantmaker, program officers, a mandate's lookouts,
  *   correspondents): they "write nothing to the graph directly, except that
  *   they may note a finding", and contribute through the Contribution
  *   Reviewer (§VI.3), so that what a mandate's money buys is not judged by
@@ -78,7 +80,9 @@ export interface NodeProposalContext {
     | "contribution_reviewer"
     | "dispute_arbitrator"
     | "audit"
-    | "redactor";
+    | "redactor"
+    // A node's lookout, posted by its Steward; never a mandate's (§VI.3).
+    | "lookout";
   /** The caller's own node, where it has one: excluded from the match, and the source of a seed. */
   claimId?: string | null;
   /** The domains the caller knows (its node's tags), for the Matcher's skills. */

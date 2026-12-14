@@ -499,6 +499,7 @@ export async function mandateRoutes(app: FastifyInstance): Promise<void> {
         if (!lookout || lookout.grant_id !== request.params.id) {
           return reply.code(404).send({ error: "Lookout not found", code: "NOT_FOUND" });
         }
+        const { lookoutBudgetState } = await import("../services/lookout-budget-service.js");
         const [flags, precision] = await Promise.all([
           listLookoutFlags(lookout.id, { limit: request.query.limit ?? 50 }),
           lookoutPrecision(lookout.id),
@@ -513,14 +514,11 @@ export async function mandateRoutes(app: FastifyInstance): Promise<void> {
             heartbeat_hours: lookout.heartbeat_hours,
             triggers: lookout.triggers ?? [],
             model: lookout.model,
-            commission_limit_owls: Number(lookout.commission_limit_micro_usd ?? 0) / 1_000_000,
-            commission_window:
-              Number(lookout.commission_window_micro_usd ?? 0) > 0
-                ? {
-                    owls: Number(lookout.commission_window_micro_usd) / 1_000_000,
-                    hours: Number(lookout.commission_window_hours ?? 24),
-                  }
-                : null,
+            budget: await lookoutBudgetState(lookout.id).then((b) => ({
+              held_owls: b.heldMicroUsd / 1_000_000,
+              out_owls: b.outMicroUsd / 1_000_000,
+              guidance: lookout.budget_guidance,
+            })),
             territory: { claim_ids: lookout.territory_claim_ids ?? [], tag_ids: lookout.territory_tag_ids ?? [] },
             workspace: lookout.workspace,
             last_note: lookout.last_note,

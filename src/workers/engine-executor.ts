@@ -19,8 +19,8 @@
  *  - lookout_run: run one of a mandate's lookouts (llm/agents/lookout.ts)
  *  - correspondent_run: run one of a mandate's Correspondents (#563,
  *    llm/agents/correspondent.ts)
- *    — a cheap standing watch reading its brief, the queued inputs, the
- *    graph and the web, and raising candidates. Metered and consumed the
+ *    — a standing watch reading its brief, the queued inputs, the
+ *    graph and the web, and paying for or passing on what it finds. Metered and consumed the
  *    same way; the lookout's next due time is stamped after the run.
  *  - ingest: enqueue the source for extraction (the enqueue is this
  *    action's unit of work; the action stays 'running' and is completed
@@ -89,7 +89,8 @@ import { getPlatformAccountId, getReserveJob } from "../services/bounty-service.
 import { loadConfig } from "../config.js";
 import { submitSource } from "../services/source-service.js";
 import { fundGrantSelfActions } from "../services/allocation-service.js";
-import { fundNodeLookoutRuns } from "../services/lookout-service.js";
+import { fundLookoutRuns, runPaidFromLookoutBudget } from "../services/lookout-service.js";
+import { settleIdleLookoutBudgets } from "../services/lookout-budget-service.js";
 import { settleOrphanNodeFunds } from "../services/node-fund-service.js";
 import type { OperatingPolicy } from "../services/operating-policy-service.js";
 import { invokeStewardDirect } from "./steward-direct.js";
@@ -215,9 +216,12 @@ export async function ledgerHousekeeping(): Promise<void> {
   // waited on it are tried at once (deployment-fault-service.ts).
   await deploymentFaultsTick();
   await fundGrantSelfActions().catch(() => 0);
-  // A node's lookouts are paid from its node's fund, and resume when it can
-  // pay again (lookout-service.ts, fundNodeLookoutRuns).
-  await fundNodeLookoutRuns().catch(() => 0);
+  // Lookouts' runs are paid from the budget in their charge, or a node's
+  // lookout's from its node's fund, resuming when one can pay again
+  // (lookout-service.ts, fundLookoutRuns).
+  await fundLookoutRuns().catch(() => 0);
+  // A retired lookout's budget, or one whose poster is gone, goes back (lookout-budget-service.ts).
+  await settleIdleLookoutBudgets().catch(() => 0);
   // A node that left the graph hands its fund on, or back (node-fund-service.ts).
   await settleOrphanNodeFunds().catch(() => 0);
 }
@@ -832,7 +836,9 @@ async function runResearchAction(action: RunnableAction): Promise<EngineProcessR
     console.error(`[engine] completeAction failed for ${action.id}: ${err instanceof Error ? err.message : err}`)
   );
 
-  // The report goes back to whoever asked: the waiting session, or the node's inbox.
+  // The report goes back to whoever asked: the waiting session, or the
+  // node's inbox, or, for research a mandate's money commissioned with no
+  // node of its own (a mandate's lookout's), the mandate's inbox.
   const [route] = await rawQuery<{ reply_to_session: string | null; deliver_to_node: string | null }>(
     `SELECT reply_to_session, deliver_to_node FROM research_runs WHERE id = $1`,
     [run.id]
@@ -854,7 +860,20 @@ async function runResearchAction(action: RunnableAction): Promise<EngineProcessR
     fallback: route?.deliver_to_node
       ? { nodeId: route.deliver_to_node, trigger: "research_report", sender: { kind: "researcher", ref: run.id } }
       : null,
-  }).catch((err: unknown) => console.error(`[engine] delivering research ${run.id} failed:`, err instanceof Error ? err.message : err));
+  })
+    .then(async (where) => {
+      if (where !== "dropped" || !run.grant_id) return;
+      const { raiseToMandate } = await import("../services/mandate-inbox-service.js");
+      await raiseToMandate({
+        grantId: run.grant_id,
+        kind: "outcome",
+        targetRef: run.id,
+        source: `research the mandate's money commissioned (${run.requested_by})`,
+        summary: text.slice(0, 4000),
+        detail: { research_run_id: run.id },
+      });
+    })
+    .catch((err: unknown) => console.error(`[engine] delivering research ${run.id} failed:`, err instanceof Error ? err.message : err));
 
   return {
     status: "processed",
@@ -1410,7 +1429,7 @@ async function runLookoutAction(
   opts: { model?: string }
 ): Promise<EngineProcessResult> {
   const lookoutId = action.target_ref ?? "";
-  // A mandate's lookout, or a node's (node_id; the node's fund pays, fundNodeLookoutRuns).
+  // A mandate's lookout, or a node's (node_id); paid from its budget or by its poster (fundLookoutRuns).
   const [lookout] = await rawQuery<{
     id: string;
     status: string;
@@ -1442,13 +1461,32 @@ async function runLookoutAction(
       ? (await rawQuery<{ funder_user_id: string }>(`SELECT funder_user_id FROM grants WHERE id = $1`, [funder.grantId]))[0]
           ?.funder_user_id
       : undefined);
+  // Drawn from the budget in the lookout's charge, the run's budget pays for
+  // whatever it commissions, as any agent's does. Paid by its poster because
+  // that budget could not pay for a run, it pays for the watch alone.
+  const fromBudget = await runPaidFromLookoutBudget(action.id, lookout.id).catch(() => false);
+  const lookoutBudget = fromBudget
+    ? actionBudget(action, "the budget in your charge, drawn onto this run")
+    : {
+        ...actionBudget(
+          action,
+          lookout.grant_id ? "the mandate's payment for this run" : "the node's fund's payment for this run"
+        ),
+        funding: {
+          actionId: action.id,
+          ownWorkOnly:
+            "this run is paid by whoever posted you for your watch alone, since the budget in your charge cannot " +
+            "pay for a run. Pass what you find on with flag_reassessment, propose_ingest, notify_steward or " +
+            "leave_note, and ask whoever posted you for a budget with leave_note if your work needs one.",
+        },
+      };
   try {
     let note: string | null = null;
     let flagsRaised = 0;
     const { billedMicroUsd } = await runWithUsageContext(
       { userId: runUserId, jobId: funder.jobId ?? null },
       () =>
-        withPassBudget(actionBudget(action, lookout.grant_id ? "the mandate's allocation for this lookout run" : "your fund's payment for this run"), async () => {
+        withPassBudget(lookoutBudget, async () => {
           const run = await runLookout({ lookoutId: lookout.id, model: opts.model });
           note = run.note;
           flagsRaised = run.flagsRaised;

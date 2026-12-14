@@ -1,15 +1,15 @@
 /**
  * Lookouts — the standing watches a mandate funds (docs/allocation.md,
- * "Lookouts: cheap standing watch"), and those a node's Steward posts,
- * paid from the node's fund ("A Steward's own lookout"; fundNodeLookoutRuns
- * below).
+ * "Lookouts: standing watch"), and those a node's Steward posts ("A
+ * Steward's own lookout").
  *
- * A lookout is the cheapest agent in the system with the narrowest
- * question: has anything happened, in the scope its brief describes, that
- * warrants work? It is set up by a Grantmaker (in the owner's chat or on
- * an autonomous review pass), funded from the mandate's escrow one
- * `lookout_run` action at a time, and woken by triggers: its own heartbeat,
- * or an input event queued for it by a poller or a person.
+ * A lookout is the agent with the narrowest question: has anything
+ * happened, in the scope its brief describes, that warrants work? It is set
+ * up by a Grantmaker (in the owner's chat or on an autonomous review pass)
+ * or a node's Steward, paid one `lookout_run` action at a time from the
+ * budget its poster put in its charge, or by its poster when that budget
+ * cannot pay for a run (fundLookoutRuns below), and woken by triggers: its
+ * own heartbeat, or an input event queued for it by a poller or a person.
  *
  * This module is the MECHANISM around it, in the ledger's sense:
  *   - the lookout's lifecycle (create, update, retire) with every bound the
@@ -23,11 +23,10 @@
  *     move anything? — which is how its Grantmaker decides whether to keep
  *     paying for it.
  *
- * What a lookout can cause to happen is work, never a conclusion: a pass
- * or an ingest it commissions from its mandate within the limit its
- * Grantmaker set, or raises to the mandate's program officers when it is
- * larger, and a note for the Grantmaker. Importance and assessments it
- * cannot reach.
+ * What a lookout can cause to happen is work, never a conclusion: work it
+ * commissions from its budget (the commission tool), a pass or an ingest it
+ * raises to whoever posted it with the budget it suggests, and a note.
+ * Importance and assessments it cannot reach.
  */
 import { rawQuery } from "../db/client.js";
 import { resolveProvider, unresolvableModelIdMessage } from "../llm/providers/routing.js";
@@ -38,9 +37,9 @@ import { assertPublicHttpUrl, UnsafeUrlError } from "./url-guard.js";
 import { ingestCoverage, INGEST_ON_CONFLICT_SQL, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
 import { estimateLedgerKindCostMicroUsd } from "./cost-estimate-service.js";
 import { raiseToMandate } from "./mandate-inbox-service.js";
-import { COMMISSION_WINDOW_MAX_HOURS, lookoutWindow, lookoutWindowSentence } from "./lookout-window.js";
 import { nextDueAfterHeartbeat } from "./heartbeat.js";
-import { NODE_FUND_GROUP } from "./node-fund-group.js";
+import { LOOKOUT_BUDGET_GROUP, NODE_FUND_GROUP } from "./node-fund-group.js";
+import { lookoutBudgetState } from "./lookout-budget-service.js";
 import { capMicroUsd, microUsdToOwls } from "./owl.js";
 import { workLabelFor } from "../labels.js";
 
@@ -89,11 +88,8 @@ export interface LookoutRow {
   heartbeat_hours: number;
   triggers: LookoutTriggerKind[];
   model: string | null;
-  /** The most it may commission alone for one item, from the mandate's money. */
-  commission_limit_micro_usd: number;
-  /** The most it may commit alone within any commission_window_hours; 0 = no window (lookout-window.ts). */
-  commission_window_micro_usd: number;
-  commission_window_hours: number;
+  /** Its poster's guidance in words on how to spend the budget in its charge (lookout-budget-service.ts). */
+  budget_guidance: string | null;
   /** The graph feed's territory and how far it has read the change stream. */
   territory_claim_ids: string[];
   territory_tag_ids: string[];
@@ -116,7 +112,7 @@ export interface LookoutRow {
  */
 export const LOOKOUT_COLUMNS = [
   "id", "grant_id", "node_id", "title", "brief", "status", "paused_for_fund", "heartbeat_hours", "triggers", "model",
-  "commission_limit_micro_usd", "commission_window_micro_usd", "commission_window_hours", "territory_claim_ids", "territory_tag_ids",
+  "budget_guidance", "territory_claim_ids", "territory_tag_ids",
   "changes_cursor", "workspace", "last_note", "last_run_at",
   "next_due_at", "runs", "flags", "created_by", "created_at", "updated_at",
 ] as const;
@@ -129,31 +125,10 @@ export type LookoutWriteResult =
   | { ok: true; lookoutId: string }
   | { ok: false; code: string; message: string };
 
-/**
- * A commission window from a tool's input, over what is stored: either part
- * alone keeps the other. Refused in words rather than clamped, since the
- * figure is the Grantmaker's delegation of the funder's money.
- */
-function normalizeWindow(
-  raw: { owls?: number; hours?: number } | undefined,
-  current: { micro: number; hours: number }
-): { micro: number; hours: number } | string {
-  if (raw === undefined || raw === null) return current;
-  let micro = current.micro;
-  let hours = current.hours;
-  if (raw.owls !== undefined && raw.owls !== null) {
-    const o = Number(raw.owls);
-    if (!Number.isFinite(o) || o < 0) return "commission_window_owls must be 0 (no window) or more";
-    micro = Math.round(o * 1_000_000);
-  }
-  if (raw.hours !== undefined && raw.hours !== null) {
-    const h = Number(raw.hours);
-    if (!Number.isInteger(h) || h < 1 || h > COMMISSION_WINDOW_MAX_HOURS) {
-      return `commission_window_hours must be a whole number of hours from 1 to ${COMMISSION_WINDOW_MAX_HOURS} (24 for a day, 168 for a week)`;
-    }
-    hours = h;
-  }
-  return { micro, hours };
+/** Guidance on spending a lookout's budget, trimmed and bounded; null when empty. */
+function normalizeGuidance(raw: unknown): string | null {
+  const g = typeof raw === "string" ? raw.trim() : "";
+  return g ? g.slice(0, LOOKOUT_BOUNDS.briefChars.max) : null;
 }
 
 function normalizeTriggers(raw: unknown): LookoutTriggerKind[] | string {
@@ -187,7 +162,7 @@ function clampInt(v: unknown, min: number, max: number, dflt: number): number {
 
 /**
  * Stand up a lookout on an active mandate, or for a node's Steward (nodeId;
- * paid from the node's fund, fundNodeLookoutRuns). The brief is
+ * paid from the node's fund, fundLookoutRuns). The brief is
  * the lookout's scope and instructions in its poster's words; everything
  * numeric is clamped to LOOKOUT_BOUNDS rather than refused, except a model
  * id that resolves to no provider, which would fail every run.
@@ -201,13 +176,8 @@ export async function createLookout(input: {
   heartbeatHours?: number;
   triggers?: unknown;
   model?: string | null;
-  /** The most it may commission alone for one item, in owls; 0 raises everything to the officers. */
-  commissionLimitOwls?: number;
-  /**
-   * The most it may commit alone across items in any `hours` (#1043), in
-   * owls; 0 or absent sets no window, the per-item limit alone.
-   */
-  commissionWindow?: { owls?: number; hours?: number };
+  /** Guidance in words on how to spend the budget its poster puts in its charge (setLookoutBudget). */
+  budgetGuidance?: string | null;
   /** The graph feed's territory: node ids (each with everything beneath it) and tag slugs. */
   territory?: { claimIds?: unknown; tagSlugs?: unknown };
   createdBy: string;
@@ -263,8 +233,6 @@ export async function createLookout(input: {
       message: "A lookout with no heartbeat and no triggers would never run",
     };
   }
-  const commissionWindow = normalizeWindow(input.commissionWindow, { micro: 0, hours: 24 });
-  if (typeof commissionWindow === "string") return { ok: false, code: "COMMISSION_WINDOW", message: commissionWindow };
   const territory = await resolveTerritory(input.territory);
   if (typeof territory === "string") return { ok: false, code: "TERRITORY", message: territory };
   // A Steward's graph feed follows its own node, with everything beneath
@@ -292,9 +260,8 @@ export async function createLookout(input: {
   const [row] = await rawQuery<{ id: string }>(
     `INSERT INTO lookouts
        (grant_id, title, brief, heartbeat_hours, triggers, model, created_by,
-        commission_limit_micro_usd, territory_claim_ids, territory_tag_ids, sensitivity_label,
-        commission_window_micro_usd, commission_window_hours, node_id)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9::uuid[], $10::uuid[], $11, $12, $13, $14)
+        budget_guidance, territory_claim_ids, territory_tag_ids, sensitivity_label, node_id)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9::uuid[], $10::uuid[], $11, $12)
      RETURNING id`,
     [
       input.grantId ?? null,
@@ -304,12 +271,10 @@ export async function createLookout(input: {
       JSON.stringify(triggers),
       model,
       input.createdBy,
-      Math.round(Math.max(0, Number(input.commissionLimitOwls ?? 0) || 0) * 1_000_000),
+      normalizeGuidance(input.budgetGuidance),
       territory.claimIds,
       territory.tagIds,
       currentLabel(),
-      commissionWindow.micro,
-      commissionWindow.hours,
       input.nodeId ?? null,
     ]
   );
@@ -333,9 +298,8 @@ export async function updateLookout(input: {
   heartbeatHours?: number;
   triggers?: unknown;
   model?: string | null;
-  commissionLimitOwls?: number;
-  /** Either part alone changes only that part; owls 0 removes the window. */
-  commissionWindow?: { owls?: number; hours?: number };
+  /** Replaces the guidance on spending its budget; empty clears it. */
+  budgetGuidance?: string | null;
   territory?: { claimIds?: unknown; tagSlugs?: unknown };
 }): Promise<LookoutWriteResult> {
   const current = isUuid(input.lookoutId) ? await getLookout(input.lookoutId) : null;
@@ -402,18 +366,7 @@ export async function updateLookout(input: {
     if (model && !resolveProvider(model)) return { ok: false, code: "MODEL", message: unresolvableModelIdMessage(model) };
     set("model", model);
   }
-  if (input.commissionLimitOwls !== undefined) {
-    set("commission_limit_micro_usd", Math.round(Math.max(0, Number(input.commissionLimitOwls) || 0) * 1_000_000));
-  }
-  if (input.commissionWindow !== undefined) {
-    const commissionWindow = normalizeWindow(input.commissionWindow, {
-      micro: Number(current.commission_window_micro_usd ?? 0),
-      hours: Number(current.commission_window_hours ?? 24),
-    });
-    if (typeof commissionWindow === "string") return { ok: false, code: "COMMISSION_WINDOW", message: commissionWindow };
-    set("commission_window_micro_usd", commissionWindow.micro);
-    set("commission_window_hours", commissionWindow.hours);
-  }
+  if (input.budgetGuidance !== undefined) set("budget_guidance", normalizeGuidance(input.budgetGuidance));
   if (input.territory !== undefined) {
     const territory = await resolveTerritory(input.territory);
     if (typeof territory === "string") return { ok: false, code: "TERRITORY", message: territory };
@@ -591,9 +544,11 @@ export type FlagResult =
 
 /**
  * What a lookout does with something it found (a pass on a claim, an
- * ingest): commission it from the mandate when the budget it names is
- * within the limit its Grantmaker delegated, and otherwise raise it to the
- * mandate's program officers, who decide under the operating policy.
+ * ingest) and passes on rather than paying for: it raises it to whoever
+ * posted it, with the budget it suggests. A mandate's lookout raises it to
+ * the mandate's program officers, who decide under the operating policy; a
+ * node's, to its Steward's inbox. Paying for the work itself is the
+ * commission tool's, from the lookout's own run budget.
  */
 async function actOnFind(input: {
   lookoutId: string;
@@ -602,57 +557,53 @@ async function actOnFind(input: {
   claimId: string | null;
   url: string | null;
   rationale: string;
+  /** The budget it suggests; 0 suggests none. */
   budgetMicroUsd: number;
-  commissionLimitMicroUsd: number;
+  /**
+   * Pay for it at that budget from the lookout's own budget first, for a
+   * standing rule that spends it (a feed's auto_ingest, feed-service.ts);
+   * passed on only when that budget cannot pay.
+   */
+  payFromBudget?: boolean;
 }): Promise<{ commissioned: boolean; note: string }> {
   const [lookout] = await rawQuery<{ title: string; node_id: string | null }>(
     `SELECT title, node_id FROM lookouts WHERE id = $1`,
     [input.lookoutId]
   );
   const title = lookout?.title ?? "a lookout";
-  if (!input.grantId && lookout?.node_id) return actOnFindForSteward({ ...input, nodeId: lookout.node_id, title });
-  if (!input.grantId) return { commissioned: false, note: "This lookout has no mandate and no node; nothing was raised." };
-  const grantId = input.grantId;
-  // Why a commission within the per-item limit was refused (the window, the
-  // pace, the escrow), so the lookout is told why the item went up.
   let refused: string | null = null;
-  if (input.budgetMicroUsd > 0 && input.budgetMicroUsd <= input.commissionLimitMicroUsd) {
+  if (input.payFromBudget && input.budgetMicroUsd > 0) {
     const { commissionAction } = await import("./commission-service.js");
     const res = await commissionAction({
-      payer: { kind: "grant", grantId },
+      payer: { kind: "node_fund", group: LOOKOUT_BUDGET_GROUP(input.lookoutId) },
       actionId: input.actionId,
       budgetMicroUsd: input.budgetMicroUsd,
       brief: input.rationale,
-      reason: `Raised by the lookout "${title}"`,
+      reason: `Paid from the budget in the charge of the lookout "${title}".`,
       commissionedBy: "lookout",
       lookoutId: input.lookoutId,
     });
-    if (!res.ok) refused = res.message;
     if (res.ok) {
-      await rawQuery(
-        `INSERT INTO mandate_decisions (grant_id, decided_by, item_kind, decision, target, owls_micro_usd, reason, action_id, sensitivity_label)
-         VALUES ($1, 'lookout', 'commission', $2, $3, $4, $5, $6, $7)`,
-        [grantId, res.status === "commissioned" ? "commissioned" : "joined a paid pass", input.claimId ?? input.url,
-         res.status === "commissioned" ? input.budgetMicroUsd : null, input.rationale, input.actionId, currentLabel()]
-      );
-      // What is left of the window, so the lookout sees its running state
-      // as it goes (lookout-window.ts).
-      const w = res.status === "commissioned" ? await lookoutWindow(input.lookoutId).catch(() => null) : null;
-      const windowNote = w ? lookoutWindowSentence(w) : "";
       return {
         commissioned: res.status === "commissioned",
         note:
           res.status === "commissioned"
-            ? `Commissioned at ${input.budgetMicroUsd / 1_000_000} owls from the mandate, within your limit.` +
-              (windowNote ? ` ${windowNote}` : "")
+            ? `Paid for at ${input.budgetMicroUsd / 1_000_000} owls from the lookout's budget.`
             : "It already had a run paid for; nothing more was spent.",
       };
     }
+    refused = res.message;
   }
+  const passedOn = refused ? `Not paid from the lookout's budget: ${refused} ` : "";
+  if (!input.grantId && lookout?.node_id) {
+    const r = await actOnFindForSteward({ ...input, nodeId: lookout.node_id, title });
+    return { ...r, note: passedOn + r.note };
+  }
+  if (!input.grantId) return { commissioned: false, note: "This lookout has no mandate and no node; nothing was raised." };
   // Through raiseToMandate, so a repeat about the same row folds into the
   // item still waiting and, when sittings are on, an officer sits on it now.
   await raiseToMandate({
-    grantId,
+    grantId: input.grantId,
     targetNodeId: input.claimId,
     targetRef: input.url,
     source: `the lookout "${title}"`,
@@ -660,25 +611,21 @@ async function actOnFind(input: {
     detail: {
       action_id: input.actionId,
       ...(input.budgetMicroUsd > 0 ? { suggested_budget_owls: input.budgetMicroUsd / 1_000_000 } : {}),
-      ...(refused ? { not_commissioned_because: refused } : {}),
+      ...(refused ? { not_paid_from_lookout_budget_because: refused } : {}),
     },
   });
   return {
     commissioned: false,
-    note:
-      (refused ? `Not commissioned: ${refused} ` : "") +
-      "Raised to the mandate's program officers, who decide under its operating policy.",
+    note: passedOn + "Raised to the mandate's program officers, who decide under its operating policy.",
   };
 }
 
 /**
- * actOnFind for a node's lookout: within its limit (and its window) the
- * work is commissioned from its node's fund, as a mandate's lookout
- * commissions from the mandate's escrow; otherwise the find goes to its
- * Steward's inbox, as a note for the node's next pass (free, like any
- * message), and the Steward decides whether it is worth the node's money. A
- * pass flagged on the Steward's own node already left its brief in that
- * inbox (flagReassessment's enqueue), so nothing is sent twice.
+ * actOnFind for a node's lookout: the find goes to its Steward's inbox, as
+ * a note for the node's next pass (free, like any message), and the Steward
+ * decides whether it is worth the node's money. A pass flagged on the
+ * Steward's own node already left its brief in that inbox
+ * (flagReassessment's enqueue), so nothing is sent twice.
  */
 async function actOnFindForSteward(input: {
   lookoutId: string;
@@ -689,37 +636,8 @@ async function actOnFindForSteward(input: {
   url: string | null;
   rationale: string;
   budgetMicroUsd: number;
-  commissionLimitMicroUsd: number;
 }): Promise<{ commissioned: boolean; note: string }> {
   const owls = (micro: number) => Math.round(micro / 10_000) / 100;
-  let refused: string | null = null;
-  if (input.budgetMicroUsd > 0 && input.budgetMicroUsd <= input.commissionLimitMicroUsd) {
-    const { commissionAction } = await import("./commission-service.js");
-    const group = await nodeLookoutFundGroup(input.lookoutId);
-    const res = group
-      ? await commissionAction({
-          payer: { kind: "node_fund", group },
-          actionId: input.actionId,
-          budgetMicroUsd: input.budgetMicroUsd,
-          brief: input.rationale,
-          reason: `Raised by the lookout "${input.title}", from the node's fund`,
-          commissionedBy: "lookout",
-          lookoutId: input.lookoutId,
-        })
-      : ({ ok: false, message: "this lookout has no node's fund behind it." } as const);
-    if (!res.ok) refused = res.message;
-    else {
-      const left = await nodeLookoutFundLeftMicroUsd(input.lookoutId).catch(() => null);
-      return {
-        commissioned: res.status === "commissioned",
-        note:
-          res.status === "commissioned"
-            ? `Commissioned at ${owls(input.budgetMicroUsd)} owls from the node's fund, within your limit.` +
-              (left !== null ? ` The fund holds ${owls(left)} owls.` : "")
-            : "It already had a run paid for; nothing more was spent.",
-      };
-    }
-  }
   const own = input.claimId === input.nodeId;
   if (!own) {
     const { postMessage } = await import("./inbox-service.js");
@@ -731,26 +649,22 @@ async function actOnFindForSteward(input: {
       body:
         `Your lookout "${input.title}" raises ${target} (ledger row ${input.actionId}): ${input.rationale}` +
         (input.budgetMicroUsd > 0 ? ` It suggests a budget of ${owls(input.budgetMicroUsd)} owls.` : "") +
-        (refused ? ` It did not commission it itself: ${refused}` : "") +
         ` Commission it yourself if it is worth the node's money.`,
     });
   }
   return {
     commissioned: false,
-    note:
-      (refused ? `Not commissioned: ${refused} ` : "") +
-      (own
-        ? "Left in your Steward's inbox, for its next pass; your Steward decides whether to pay for one sooner."
-        : "Sent to your Steward's inbox, for its next pass, with your reasons; your Steward decides whether it is worth the node's money."),
+    note: own
+      ? "Left in your Steward's inbox, for its next pass; your Steward decides whether to pay for one sooner."
+      : "Sent to your Steward's inbox, for its next pass, with your reasons; your Steward decides whether it is worth the node's money.",
   };
 }
 
 /**
  * A reassess flag: the claim becomes a candidate (enqueued to the Steward
  * lane with the lookout's trigger and context, which materializes its
- * assess/reassess rows), and the lookout acts on it (actOnFind): it
- * commissions the pass within the limit its Grantmaker delegated, or
- * raises it to the mandate's program officers.
+ * assess/reassess rows), and it is raised to whoever posted the lookout
+ * (actOnFind): the mandate's program officers, or the node's Steward.
  *
  * Folding: a second flag on the same claim while the earlier one's action
  * is still open or running is a repeat, not a new flag, and rewrites
@@ -761,11 +675,9 @@ export async function flagReassessment(input: {
   lookoutId: string;
   /** The lookout's mandate; null for a Steward's lookout. */
   grantId: string | null;
-  /** The most the lookout may commission alone (lookouts.commission_limit_micro_usd). */
-  commissionLimitMicroUsd: number;
   claimId: string;
   rationale: string;
-  /** The pass's budget, when the lookout names one; 0 raises it to the officers. */
+  /** The budget it suggests for the pass, when it names one. */
   budgetMicroUsd: number;
 }): Promise<FlagResult> {
   const rationale = String(input.rationale ?? "").trim().slice(0, LOOKOUT_BOUNDS.rationaleChars);
@@ -843,7 +755,6 @@ export async function flagReassessment(input: {
         url: null,
         rationale,
         budgetMicroUsd: Math.max(0, Math.round(input.budgetMicroUsd || 0)),
-        commissionLimitMicroUsd: Math.max(0, Number(input.commissionLimitMicroUsd) || 0),
       })
     : { commissioned: false, note: "The ledger row isn't open; recorded as a candidate only." };
   const [flag] = await rawQuery<{ id: string }>(
@@ -877,9 +788,8 @@ export async function flagReassessment(input: {
 
 /**
  * An ingest flag (#695): open (or join) the ingest row on the action ledger
- * for the URL, scoped to a focus when one is given, and commission it
- * within the lookout's limit or raise it to the mandate's officers, exactly
- * as flagReassessment does for a pass (actOnFind).
+ * for the URL, scoped to a focus when one is given, and raise it to whoever
+ * posted the lookout, exactly as flagReassessment does for a pass (actOnFind).
  *
  * Refused when the source's extraction record already covers it (read
  * whole, or for the same focus), when the Grantmaker already planned the
@@ -894,10 +804,10 @@ export async function flagIngest(input: {
   url: string;
   rationale: string;
   focus?: string | null;
-  /** The most the lookout may commission alone (lookouts.commission_limit_micro_usd). */
-  commissionLimitMicroUsd: number;
-  /** The ingest's budget, when the lookout names one; 0 raises it to the officers. */
+  /** The budget it suggests for the ingest, when it names one. */
   budgetMicroUsd: number;
+  /** Pay for it from the lookout's budget when that can (actOnFind); a feed's auto_ingest. */
+  payFromBudget?: boolean;
 }): Promise<FlagResult> {
   const rationale = String(input.rationale ?? "").trim().slice(0, LOOKOUT_BOUNDS.rationaleChars);
   if (rationale.length < 10) {
@@ -950,7 +860,7 @@ export async function flagIngest(input: {
     url,
     rationale,
     budgetMicroUsd: Math.max(0, Math.round(input.budgetMicroUsd || 0)),
-    commissionLimitMicroUsd: Math.max(0, Number(input.commissionLimitMicroUsd) || 0),
+    payFromBudget: input.payFromBudget,
   });
   const [flag] = await rawQuery<{ id: string }>(
     `INSERT INTO lookout_flags (lookout_id, kind, url, action_id, rationale, urgency, value_written, sensitivity_label)
@@ -1215,10 +1125,8 @@ export interface LookoutSummary {
   heartbeat_hours: number;
   triggers: LookoutTriggerKind[];
   model: string | null;
-  /** The most it may commission alone for one item, in owls; the rest goes to the officers. */
-  commission_limit_owls: number;
-  /** The most it may commit alone across items in any `hours`; null when it has no window (#1043). */
-  commission_window: { owls: number; hours: number } | null;
+  /** The budget in its poster's charge: what it holds, what is out with runs, and the guidance on spending it. */
+  budget: { held_owls: number; out_owls: number; guidance: string | null };
   /** The graph feed's territory; empty follows the whole graph. */
   territory: { claim_ids: string[]; tag_ids: string[] };
   runs: number;
@@ -1310,11 +1218,11 @@ async function summarizeRows(rows: LookoutRow[]): Promise<LookoutSummary[]> {
       heartbeat_hours: l.heartbeat_hours,
       triggers: l.triggers ?? [],
       model: l.model,
-      commission_limit_owls: Number(l.commission_limit_micro_usd ?? 0) / 1_000_000,
-      commission_window:
-        Number(l.commission_window_micro_usd ?? 0) > 0
-          ? { owls: Number(l.commission_window_micro_usd) / 1_000_000, hours: Number(l.commission_window_hours ?? 24) }
-          : null,
+      budget: await lookoutBudgetState(l.id).then((b) => ({
+        held_owls: microUsdToOwls(b.heldMicroUsd),
+        out_owls: microUsdToOwls(b.outMicroUsd),
+        guidance: l.budget_guidance,
+      })),
       territory: { claim_ids: l.territory_claim_ids ?? [], tag_ids: l.territory_tag_ids ?? [] },
       runs: l.runs,
       flags: l.flags,
@@ -1337,26 +1245,29 @@ async function summarizeRows(rows: LookoutRow[]): Promise<LookoutSummary[]> {
 }
 
 // ---------------------------------------------------------------------------
-// A node's lookout and its node's fund (docs/allocation.md, "A Steward's own
-// lookout"). A mandate's lookout is paid from the mandate's escrow run by run,
-// within its pace (fundGrantSelfActions). A node's is paid the same way from
-// its node's fund (node-fund-service.ts), at the lookout's label: each due run
-// whole at its cap, and what it commissions within its limit. The money keeps
-// its funders, and what a run leaves unspent goes back to the fund at
-// settlement (the allocation records the fund, returnUnspentToNodeFund).
+// Paying for a lookout's runs (docs/allocation.md, "A lookout's budget"). A
+// run is paid from the budget its poster put in its charge
+// (lookout-budget-service.ts) whenever that budget can pay for one: the run
+// draws all of it, works to it as any agent works to its run's budget, and
+// what it leaves unspent comes back at settlement. A lookout whose budget
+// cannot pay for a run (none was delegated, or it is spent) is paid for by
+// its poster at a run's cap, for its watch alone (RunFunding.ownWorkOnly,
+// engine-executor.ts): a mandate's from its escrow within its pace
+// (fundGrantSelfActions), a node's from the node's fund, here. Either way
+// the money keeps its funders.
 // ---------------------------------------------------------------------------
 
-/** What one run of a lookout is paid at: the run's cap (CAP_LOOKOUT_RUN_OWLS). */
+/** What one run of a lookout costs when its poster pays for it: the run's cap (CAP_LOOKOUT_RUN_OWLS). */
 export function lookoutRunCostMicroUsd(): number {
   return capMicroUsd("lookout_run");
 }
 
-/** The fund a node's lookout is paid from: its node's, at the label the lookout works at. */
+/** The fund a node's lookout is paid from when its budget cannot pay: its node's, at the label the lookout works at. */
 function fundGroupOf(l: { node_id: string; sensitivity_label: string }): string {
   return NODE_FUND_GROUP(l.node_id, workLabelFor(l.sensitivity_label));
 }
 
-/** The node's fund a lookout is paid from; null for a mandate's lookout. */
+/** The node's fund behind a node's lookout; null for a mandate's lookout. */
 export async function nodeLookoutFundGroup(lookoutId: string): Promise<string | null> {
   const [l] = await rawQuery<{ node_id: string | null; sensitivity_label: string }>(
     `SELECT node_id, sensitivity_label FROM lookouts WHERE id = $1`,
@@ -1373,14 +1284,22 @@ export async function nodeLookoutFundLeftMicroUsd(lookoutId: string): Promise<nu
   return fundGroupLeftMicroUsd(group);
 }
 
+/** Whether the budget in a lookout's charge can pay for a run of it now. */
+async function budgetPaysRun(lookoutId: string): Promise<boolean> {
+  const { fundGroupLeftMicroUsd } = await import("./node-fund-service.js");
+  return (await fundGroupLeftMicroUsd(LOOKOUT_BUDGET_GROUP(lookoutId))) >= lookoutRunCostMicroUsd();
+}
+
 /**
- * A node's lookout just posted whose node's fund cannot pay for a run starts
- * paused for want of money, rather than opening a run only to pause it; it
- * starts when the fund can (fundNodeLookoutRuns). True when it was paused.
+ * A node's lookout just posted that neither its budget nor its node's fund
+ * can pay for a run starts paused for want of money, rather than opening a
+ * run only to pause it; it starts when one can (fundLookoutRuns). True when
+ * it was paused.
  */
 export async function pauseIfFundShort(lookoutId: string): Promise<boolean> {
   const left = await nodeLookoutFundLeftMicroUsd(lookoutId);
   if (left === null || left >= lookoutRunCostMicroUsd()) return false;
+  if (await budgetPaysRun(lookoutId)) return false;
   const paused = await rawQuery<{ id: string }>(
     `UPDATE lookouts SET status = 'paused', paused_for_fund = true, updated_at = now()
       WHERE id = $1 AND status = 'active' RETURNING id`,
@@ -1390,23 +1309,26 @@ export async function pauseIfFundShort(lookoutId: string): Promise<boolean> {
 }
 
 /**
- * On the executor's tick, beside fundGrantSelfActions: pay for the due runs
- * of nodes' lookouts from their nodes' funds. A run is paid whole at its
- * estimate or not at all: a fund that cannot pay for one pauses the lookout,
- * cancels the row and tells the node's inbox. A lookout paused that way
- * resumes on the first tick its node's fund can pay for a run again, however
- * the money came (a funder, the Steward keeping part of a pass, a run's
- * unspent money coming back), and is due at once. A lookout whose node has
- * left the graph is retired: its node's fund is settled on its own
- * (settleOrphanNodeFunds). Returns how many runs were paid for.
+ * On the executor's tick, beside fundGrantSelfActions: pay for lookouts'
+ * due runs. A run of any lookout whose budget can pay for one draws the
+ * whole budget. A node's lookout whose budget cannot is paid from the
+ * node's fund at a run's cap, whole or not at all: a fund that cannot pay
+ * for one pauses the lookout, cancels the row and tells the node's inbox. A
+ * lookout paused that way resumes on the first tick its budget or its
+ * node's fund can pay for a run again, however the money came, and is due
+ * at once. A mandate's lookout whose budget cannot pay is left to
+ * fundGrantSelfActions. A lookout whose node has left the graph is retired:
+ * its node's fund is settled on its own (settleOrphanNodeFunds), and its
+ * budget too (settleIdleLookoutBudgets). Returns how many runs were paid for.
  */
-export async function fundNodeLookoutRuns(): Promise<number> {
+export async function fundLookoutRuns(): Promise<number> {
   await rawQuery(
     `UPDATE lookouts l SET status = 'retired', paused_for_fund = false, updated_at = now()
        FROM claims n
       WHERE n.id = l.node_id AND n.state <> 'active' AND l.status <> 'retired'`
   );
   const { fundGroupLeftMicroUsd, NODE_FUND_COMMISSIONER } = await import("./node-fund-service.js");
+  const { LOOKOUT_BUDGET_COMMISSIONER } = await import("./lookout-budget-service.js");
   const cost = lookoutRunCostMicroUsd();
 
   const paused = await rawQuery<{ id: string; node_id: string; sensitivity_label: string }>(
@@ -1415,7 +1337,7 @@ export async function fundNodeLookoutRuns(): Promise<number> {
       LIMIT 200`
   );
   for (const l of paused) {
-    if ((await fundGroupLeftMicroUsd(fundGroupOf(l))) < cost) continue;
+    if ((await fundGroupLeftMicroUsd(fundGroupOf(l))) < cost && !(await budgetPaysRun(l.id))) continue;
     await rawQuery(
       `UPDATE lookouts SET status = 'active', paused_for_fund = false, next_due_at = now(), updated_at = now()
         WHERE id = $1 AND status = 'paused' AND paused_for_fund`,
@@ -1426,7 +1348,7 @@ export async function fundNodeLookoutRuns(): Promise<number> {
   const rows = await rawQuery<{
     action_id: string;
     lookout_id: string;
-    node_id: string;
+    node_id: string | null;
     title: string;
     sensitivity_label: string;
     cost_est: number;
@@ -1442,25 +1364,43 @@ export async function fundNodeLookoutRuns(): Promise<number> {
        FROM actions a
        JOIN lookouts l ON a.exclusion_group = 'lookout:' || l.id::text
       WHERE a.kind = 'lookout_run' AND a.status = 'open'
-        AND l.node_id IS NOT NULL AND l.status = 'active'
+        AND l.status = 'active'
       LIMIT 100`
   );
   // The deployment's off-switch for lookout runs (LOOKOUT_RUNS_ENABLED),
   // as fundGrantSelfActions reads it for a mandate's: the rows wait.
   const { loadConfig } = await import("../config.js");
   if (loadConfig().lookoutRunsEnabled === false) return 0;
+  const { commissionAction } = await import("./commission-service.js");
   let placed = 0;
   for (const row of rows) {
     if (Number(row.covered) > 0) continue;
     const runCost = Number(row.cost_est);
-    const group = fundGroupOf(row);
+    // The budget in its charge pays when it can: the run draws all of it.
+    const budgetGroup = LOOKOUT_BUDGET_GROUP(row.lookout_id);
+    const held = await fundGroupLeftMicroUsd(budgetGroup);
+    if (held >= cost) {
+      const res = await runAtLabel(row.sensitivity_label, `lookout ${row.lookout_id}`, () =>
+        commissionAction({
+          payer: { kind: "node_fund", group: budgetGroup },
+          actionId: row.action_id,
+          budgetMicroUsd: held,
+          reason: `A run of the lookout "${row.title}", from the budget in its charge.`,
+          commissionedBy: LOOKOUT_BUDGET_COMMISSIONER,
+        })
+      );
+      if (res.ok && res.status === "commissioned") placed++;
+      continue;
+    }
+    // A mandate's lookout with no budget to pay for a run: its mandate pays (fundGrantSelfActions).
+    if (!row.node_id) continue;
+    const group = fundGroupOf({ node_id: row.node_id, sensitivity_label: row.sensitivity_label });
     const left = await fundGroupLeftMicroUsd(group);
     if (left < runCost) {
-      await pauseForFund(row, left, runCost);
+      await pauseForFund({ ...row, node_id: row.node_id }, left, runCost);
       continue;
     }
     // At the lookout's label, so the run's money carries it as the fund's does.
-    const { commissionAction } = await import("./commission-service.js");
     const res = await runAtLabel(row.sensitivity_label, `lookout ${row.lookout_id}`, () =>
       commissionAction({
         payer: { kind: "node_fund", group },
@@ -1473,6 +1413,23 @@ export async function fundNodeLookoutRuns(): Promise<number> {
     if (res.ok && res.status === "commissioned") placed++;
   }
   return placed;
+}
+
+/**
+ * Whether a lookout run's money came from the budget in the lookout's
+ * charge, which pays for whatever the run commissions; otherwise its poster
+ * paid for its watch alone (engine-executor.ts, RunFunding.ownWorkOnly).
+ */
+export async function runPaidFromLookoutBudget(actionId: string, lookoutId: string): Promise<boolean> {
+  const [row] = await rawQuery<{ n: number }>(
+    `SELECT 1 AS n FROM minerval_whole.allocation_money al JOIN actions a ON a.id = $1
+      WHERE al.exclusion_group = a.exclusion_group AND al.released_at IS NULL
+        AND (al.action_id IS NULL OR al.action_id = a.id)
+        AND al.fund_group = $2
+      LIMIT 1`,
+    [actionId, LOOKOUT_BUDGET_GROUP(lookoutId)]
+  );
+  return Boolean(row);
 }
 
 async function pauseForFund(

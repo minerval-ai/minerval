@@ -1308,18 +1308,18 @@ These act through tools over the life of a claim and the graph:
   decision is logged with its reason (`mandate_decisions`). Like the
   Grantmaker it serves the mandate; the agents whose runs it pays for are
   not told which mandate it is.
-- **Lookout** is the cheapest administrator with the narrowest question: a
-  standing watch a mandate's Grantmaker posts with a brief (scope in words,
-  where to look, what warrants work), woken by a heartbeat or a trigger (the
-  daily Crossref retraction poll, the graph feed of changes in its
-  territory, a poke), that reads the graph (SQL included), the retraction
-  record, and the open web and acts on what it finds: a claim to reassess
-  or a source to ingest, commissioned from the mandate within the limit the
-  Grantmaker delegated or raised to the mandate's program officers; a note
-  for the Grantmaker. It writes no assessment and sets no importance,
-  and every flag is
+- **Lookout** is the administrator with the narrowest question: a
+  standing watch a mandate's Grantmaker or a node's Steward posts with a
+  brief (scope in words, where to look, what warrants work) and a budget
+  in its charge with guidance on spending it, woken by a heartbeat or a
+  trigger (the daily Crossref retraction poll, the graph feed of changes in
+  its territory, a poke), that reads the graph (SQL included), the
+  retraction record, and the open web and acts on what it finds: work it
+  pays for from its budget with `commission`, or a claim to reassess or a
+  source to ingest passed on unpaid to its poster; a note for its poster.
+  It writes no assessment and sets no importance, and every flag is
   recorded with what became of it, so its precision is on the record and
-  its Grantmaker can tighten or retire a watch that raises noise
+  its poster can tighten or retire a watch that raises noise
   (docs/allocation.md, "Lookouts").
 - **Consistency Checker** reads assessments against each other, one region
   of the graph at a time (a topic tag, or the claims no sizeable tag
@@ -1920,14 +1920,14 @@ Model choice follows the value of the judgment, not a single default:
 | Agent | Production model |
 |-------|------------------|
 | Tagger · Matcher | GPT-6 Luna (via OpenRouter) |
-| Lookout | Claude Sonnet 5.5 (`LOOKOUT_MODEL`, with a per-lookout override) |
+| Lookout | Claude Opus 5.5 (`LOOKOUT_MODEL`, with a per-lookout override) |
 | Correspondent | Claude Opus 5.5 (`CORRESPONDENT_MODEL`, with a per-correspondent override) |
 | Extractor · Contribution Reviewer · the Assistant's page markup (`ASSISTANT_MARKUP_MODEL`) | Claude Sonnet 5.5 |
 | Claim Steward (standard pass) · Curator · Audit Agent | Claude Opus 5.5 |
 | Claim Steward (strong pass, money triggers) · Dispute Arbitrator · Grantmaker | Claude Fable 5.2 |
 | Assistant | Claude Fable 5.2 (`ASSISTANT_MODEL`); the user may pick Claude Opus 5.5 for a conversation (`ASSISTANT_STANDARD_MODEL`) |
 | Solver (`math_solver`) | Claude Fable 5.2 at effort `max` (`SOLVER_MODEL`) |
-| Researcher (`researcher`) | Chosen per launch by the administrator: Claude Fable 5.2 (`RESEARCHER_STRONG_MODEL`), Claude Sonnet 5.5 (`RESEARCHER_STANDARD_MODEL`), or GPT-6 Luna (`RESEARCHER_CHEAP_MODEL`) |
+| Researcher (`researcher`) | Chosen per launch by the administrator: Claude Fable 5.2 (`RESEARCHER_STRONG_MODEL`), Claude Opus 5.5 (`RESEARCHER_STANDARD_MODEL`, the tier a commission gets when it names none), or GPT-6 Luna (`RESEARCHER_CHEAP_MODEL`) |
 
 The Matcher's judgment is narrow ("same proposition?") over candidates it
 retrieves itself, so a small model suffices; it is the first agent routed to a

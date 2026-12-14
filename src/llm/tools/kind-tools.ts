@@ -103,7 +103,9 @@ export interface KindToolContext {
     | "contribution_reviewer"
     | "dispute_arbitrator"
     | "audit"
-    | "redactor";
+    | "redactor"
+    // A node's lookout, which may file a request; a mandate's may not (§VII.3).
+    | "lookout";
   /** The node this run stewards; absent for the Curator. */
   claimId?: string | null;
   model?: string | null;
