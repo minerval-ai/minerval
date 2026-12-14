@@ -30,6 +30,16 @@ describe("the SQL that loads the rows", () => {
     expect(sql).toContain("setval");
   });
 
+  it("loads the labels first and runs the enforcement step before the judgments go in", () => {
+    const sql = loadSql(["argument_evaluations", "assessments", "labels"], "/work/data");
+    const labels = sql.indexOf(`INSERT INTO "labels"`);
+    const step = sql.indexOf(`PERFORM public.minerval_enforcement_sync()`);
+    expect(labels).toBeGreaterThan(-1);
+    expect(step).toBeGreaterThan(labels);
+    expect(sql.indexOf(`INSERT INTO "argument_evaluations"`)).toBeGreaterThan(step);
+    expect(sql.indexOf(`INSERT INTO "assessments"`)).toBeGreaterThan(step);
+  });
+
   it("refuses a name that is not a table's", () => {
     expect(() => loadSql([`claims"; DROP TABLE x; --`], "/work/data")).toThrow(/not a table's name/);
   });
@@ -41,12 +51,15 @@ describe("what the brief says of the copy's data", () => {
   it("names the label and what was loaded", () => {
     const text = dataSentence(data, { ok: true, counts: { claims: 40, sources: 10, api_keys: 0 } });
     expect(text).toMatch(/label "members"/);
-    expect(text).toMatch(/50 rows \(claims 40, sources 10, and the rest\)/);
+    expect(text).toMatch(/50 rows \(claims 40, sources 10, and the rest; \/work\/data\/counts.json/);
     expect(text).toMatch(/the run log's steps/);
+    expect(text).toMatch(/x-acting-user: eval:<its id>/);
+    expect(dataSentence({ ...data, commissioner: "c0ffee" }, { ok: true, counts: { claims: 1 } })).toMatch(/commissioned you is eval:c0ffee/);
   });
 
   it("says what failed", () => {
-    expect(dataSentence(data, { ok: false, message: "psql said no" })).toMatch(/failed.*psql said no/);
+    expect(dataSentence(data, { ok: false, message: "psql said no" })).toMatch(/failed.*holds none of it.*psql said no/);
+    expect(dataSentence(data, { ok: false, message: "psql said no", counts: { claims: 7 } })).toMatch(/7 rows \(claims 7, and the rest; counts.json/);
     expect(dataSentence(data, null)).toMatch(/not copied/);
   });
 

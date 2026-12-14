@@ -204,10 +204,13 @@ async function loadGraph() {
   if (!counts) {
     return { ok: false, message: "The deployment's graph arrived cut short (the gateway's log says why); nothing of it was loaded." };
   }
+  writeFileSync(join(dir, "counts.json"), JSON.stringify(counts, null, 2));
   const sql = join(dir, "load.sql");
   writeFileSync(sql, loadSql([...files.keys()], dir));
-  const loaded = step("Loading the deployment's graph", "psql", ["-q", "-d", process.env.DATABASE_URL, "-f", sql]);
-  return loaded ? { ok: false, message: loaded } : { ok: true, counts };
+  // In one transaction: a load that fails part way leaves none of the graph,
+  // not the tables before the failure (--single-transaction).
+  const loaded = step("Loading the deployment's graph", "psql", ["-q", "-1", "-d", process.env.DATABASE_URL, "-f", sql]);
+  return loaded ? { ok: false, message: loaded, counts } : { ok: true, counts };
 }
 
 /**

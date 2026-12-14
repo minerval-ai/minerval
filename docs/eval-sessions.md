@@ -46,9 +46,10 @@ A person commissions a session with `POST /eval-sessions` (MCP
   as any commission does (`src/services/commission-service.ts`), and what
   the session does not spend comes back when it settles.
 - `model` (optional): a Claude model. `EVAL_SESSION_MODEL` when left out.
-- `commit` (optional): the commit, branch or tag to check out. The
-  repository's default branch when left out. The worker resolves it to a
-  sha when the session starts and records that.
+- `commit` (optional): the commit, branch or tag to check out, in
+  `EVAL_SESSION_SOURCE_REPO`. When left out, the commit the deployment runs
+  (`build.commit`), so the copy runs the deployment's code and schema. The
+  worker resolves it to a sha when the session starts and records that.
 - `claim_ids` (optional): claims about Minerval the session bears on (see
   "Through the graph").
 - `data` (optional): what the copy's database starts from. `graph`, the
@@ -150,9 +151,16 @@ that never reports closes `budget` or `failed`, with its spend settled.
   it.
 - **Code changes**, as a branch a person reviews and merges. The container
   never holds a GitHub credential: it hands back `git format-patch` output
-  against its checkout, and the worker applies it on the real commit and
-  pushes. The worker is the only writer, so the branch is always under the
-  configured prefix.
+  against its checkout. The worker reads the checkout's commit from
+  `EVAL_SESSION_SOURCE_REPO` (the repository the deployment was built
+  from, `minerval-ai/minerval` by default), puts its tree in the private
+  `EVAL_SESSION_REPO` as a child of that repository's main, applies the
+  patches on it, and pushes. Only that tree goes, none of the source's
+  history, and the private repository's own `.github/workflows` are kept as
+  they are: GitHub lets no token without its workflows permission change
+  them, and none of the source's belongs there (Deploy runs on a push). The
+  worker is the only writer, so the branch is always under the configured
+  prefix.
 - **The transcript**: the session's Claude Code JSONL files, gzipped, kept
   on the row. The run log has every model call; the shell commands and
   edits are only in the transcript.
@@ -349,12 +357,18 @@ test.
   deliveries, and people's own conversations with the Assistant and
   support. People's accounts come as stubs: their roles, balances and
   ledger stay, their names, emails, avatars and sign-in identities do not.
+  An account that had a sign-in identity gets `eval:<its id>` in its place,
+  so the session can act as any account in the copy's API with
+  `x-acting-user: eval:<id>`; the brief names the commissioner's.
   The run log's steps (`agent_steps`, `agent_sessions`) come only with
   `run_logs`.
 - **How it is loaded.** The runner builds the copy's database at the
   deployment's own schema from the deployment's migrations
   (`GET /session/migrations`), loads the rows into it with foreign keys and
-  triggers held (`eval-session/copy-data.mjs`), moves each sequence past
+  triggers held (`eval-session/copy-data.mjs`), labels first and then the
+  step that gives each label its own current judgment (as the deployment's
+  indexes do when it has more than one label), all in one transaction, so a
+  failed load leaves nothing half loaded. It moves each sequence past
   the largest value it gave out, and then runs the checkout's
   `prepare-database`, whose newer migrations upgrade the data as they would
   upgrade the deployment.
@@ -366,7 +380,8 @@ ledger come whatever the label) is copied only
   at its start, before anything is spent, saying so
   (`graphCopyRefused` in `src/workers/eval-session-executor.ts`).
 - **The brief** says what was loaded (the label, the row counts, what was
-  left out), or what failed, for the session to finish.
+  left out), or what failed and what the export held, for the session to
+  finish. The counts are also in `/work/data/counts.json`.
 
 On the private deployment the run log's steps are 355 MB of its 779 MB
 database (measured December 2026), and the rest, mostly sources and their

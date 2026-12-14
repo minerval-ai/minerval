@@ -731,7 +731,8 @@ still fix it. A machine setting always applies at a restart.
 | `eval_sessions.enabled` | `EVAL_SESSIONS_ENABLED` | administrators | restart | `false` | Whether the eval session worker launches commissioned Claude Code sessions. |
 | `eval_sessions.model` | `EVAL_SESSION_MODEL` | administrators | live | `claude-opus-5-5` | The Claude model a session runs on unless its commission names another. |
 | `eval_sessions.hour_cost_micro_usd` | `EVAL_SESSION_HOUR_COST_MICRO_USD` | administrators | live | `250000` | What an hour of a session's container is charged at, in millionths of a US dollar. |
-| `eval_sessions.repo` | `EVAL_SESSION_REPO` | administrators | restart | empty | The repository a session checks out and its branch is pushed to, as owner/name: a private copy of Minerval's repository. None by default, and sessions cannot be switched on until one is named. |
+| `eval_sessions.repo` | `EVAL_SESSION_REPO` | administrators | restart | empty | The private repository a session's branch is pushed to, as owner/name. None by default, and sessions cannot be switched on until one is named. |
+| `eval_sessions.source_repo` | `EVAL_SESSION_SOURCE_REPO` | administrators | restart | `minerval-ai/minerval` | The repository a session's code is read from, as owner/name: the one the deployment was built from, so the commit it runs is there. |
 | `eval_sessions.branch_prefix` | `EVAL_SESSION_BRANCH_PREFIX` | administrators | restart | `eval/` | The prefix of the branch a session's changes are pushed to. |
 | `eval_sessions.launcher` | `EVAL_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started: ecs (a Fargate task each) or docker (a container on this machine). |
 | `eval_sessions.image` | `EVAL_SESSION_IMAGE` | the machine | restart | `minerval-eval-session:latest` | The session image the launcher starts. |

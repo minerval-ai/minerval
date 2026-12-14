@@ -307,7 +307,8 @@ cap_text_analysis_owls = 0.1
 # [eval_sessions]
 # enabled = false
 # model = "claude-opus-5-5"
-# repo = "minerval-ai/minerval"
+# repo = "your-org/minerval-evals"
+# source_repo = "minerval-ai/minerval"
 # launcher = "docker"
 # image = "minerval-eval-session:latest"
 # gateway_url = "http://host.docker.internal:8790"

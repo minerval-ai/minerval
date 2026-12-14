@@ -80,7 +80,7 @@ export async function evalSessionsRoutes(app: FastifyInstance): Promise<void> {
               "The session's whole budget in owls: its model calls, the calls of the Minerval it runs, and its container's hours. It leaves your balance at once; what is not spent comes back.",
           },
           model: { type: "string", description: "A Claude model; the deployment's EVAL_SESSION_MODEL when left out." },
-          commit: { type: "string", description: "The commit, branch or tag to check out; the default branch when left out." },
+          commit: { type: "string", description: "The commit, branch or tag to check out; the commit the deployment runs when left out." },
           claim_ids: {
             type: "array",
             items: { type: "string", format: "uuid" },

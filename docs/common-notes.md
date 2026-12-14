@@ -113,7 +113,9 @@ where:
 - the passage is at least 20 characters and is in Common Notes' copy of
   the post, read from its API when the note is proposed (compared with
   case, runs of space, curly quotes and dashes folded); the passage is
-  stored as that copy has it (`findPassage`);
+  stored as that copy has it (`findPassage`). A passage not in it is
+  refused with the copy itself (`common_notes_text`), which can be an
+  earlier version of the post than the page the graph read;
 - the note is at most 1,000 characters, with at most eight sources;
 - no note on the same passage of the post is already held or posted.
 

@@ -182,7 +182,10 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
   const pangramTools = createPangramTools({ config });
   const skillTools = getActiveSkillToolDefinitions(listSkills(), "correspondent");
   // Its outlet, where it writes for one: Common Notes' tools and standing,
-  // only while Common Notes is configured (docs/common-notes.md).
+  // only while Common Notes is configured (docs/common-notes.md). No other
+  // agent is offered them, the notes included: Common Notes is one outside
+  // integration whose readers and raters do not work under the constitution,
+  // so its notes and their fate are not graph evidence to reason from.
   const commonNotes =
     c.outlet === "common_notes" && !commonNotesUnavailable(config) ? createCommonNotesTools({ correspondentId: c.id }) : null;
   const outletBriefing = commonNotes ? await commonNotes.briefing() : "";
