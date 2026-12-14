@@ -300,7 +300,7 @@ export function AgentsSection({
                 record={correspondentRecord(c)}
                 label="Its brief"
                 sheetLabel="Correspondent&rsquo;s brief"
-                sheetBy={<Link href={`/correspondents/${c.id}/feed`}>its feed →</Link>}
+                sheetBy={<Link href={`/correspondents/${c.id}`}>its page →</Link>}
               >
                 <p>{c.brief}</p>
                 {c.last_note && (
