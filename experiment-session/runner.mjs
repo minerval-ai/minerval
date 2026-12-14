@@ -43,6 +43,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import { REPORT_FILE_LIMITS, readReportFiles } from "./report-files.mjs";
 
 const GATEWAY = (process.env.EXPERIMENT_GATEWAY_URL ?? "").replace(/\/$/, "");
 const TOKEN = process.env.EXPERIMENT_SESSION_TOKEN ?? "";
@@ -269,7 +270,9 @@ function briefPrompt(session) {
     `experiment calls came before it, and the report says which results it could have been shaped by.\n\n` +
     `What you hand back:\n` +
     `1. A report, through the report tool (mcp__experiment__report), outcome first, a null as plainly as any ` +
-    `other result. Call it once, when you are done or near the end of your budget.\n` +
+    `other result. Call it once, when you are done or near the end of your budget. Your workspace is for people ` +
+    `to download and the graph's agents do not read it; the files you name in the report's evidence_files are ` +
+    `filed with it, where the Stewards who weigh it can read them.\n` +
     `2. Your workspace: its code, Inspect's logs and your data, as a tarball of ${WORK} with its git history ` +
     `(caches and virtual environments left out). It must fit in ${Math.round(WORKSPACE_MAX_BYTES / 1024 / 1024)} MB ` +
     `compressed, because the gateway holds what you hand back in memory: name where a large dataset came from ` +
@@ -411,14 +414,28 @@ async function main() {
       ),
       tool(
         "report",
-        "Hand back this experiment session's report, outcome first. Call it once, when you are done or near the end of your budget.",
+        "Hand back this experiment session's report, outcome first. Call it once, when you are done or near the end of your budget. " +
+          "It is filed as one markdown document under its title: each field under its own heading (Outcome; What kind of work " +
+          "this was; Findings, one heading per finding; How it was run; Models it called; Results; Deviations from the " +
+          "pre-registration; What remains open), then the files named in evidence_files, whole, then the plan you " +
+          "pre-registered and the session's record. Fields are markdown.",
         {
+          title: z
+            .string()
+            .optional()
+            .describe("The report's title: what the experiment tested, in under about 100 characters. Without one, the brief's first sentence is used."),
           outcome: z.string().describe("What you found, in a few sentences, first; a null as plainly as any other result."),
           kind: z
             .enum(["new", "exact_replication", "modified_replication", "reanalysis", "exploratory"])
             .describe("What this was: a new experiment, a replication as published, one with changes, a reanalysis of existing logs or data, or exploration."),
           findings: z
-            .array(z.object({ finding: z.string(), rests_on: z.string().describe("The evidence: which runs, logs, data and code in the workspace.") }))
+            .array(
+              z.object({
+                headline: z.string().optional().describe("The finding in a few words: its heading in the filed report."),
+                finding: z.string(),
+                rests_on: z.string().describe("The evidence: which runs, logs, data and code in the workspace."),
+              })
+            )
             .describe("Each finding and what it rests on."),
           design: z.string().describe("What was run and how, and why it measures what the claim or brief asks (state the construct's validity, do not assume it)."),
           models: z
@@ -427,6 +444,16 @@ async function main() {
           results: z.string().describe("Effect sizes with their intervals, and the analysis as pre-registered."),
           deviations: z.string().describe("Where what was done departed from the pre-registration, and why; 'none' if none."),
           open_questions: z.string().optional().describe("What remains open, and what would settle it."),
+          evidence_files: z
+            .array(z.string())
+            .optional()
+            .describe(
+              `Paths, relative to ${WORK}, of files the findings rest on. Each is read when the session ends and filed ` +
+                `with the report, whole: at most ${REPORT_FILE_LIMITS.files} files, ` +
+                `${REPORT_FILE_LIMITS.perFileChars.toLocaleString("en-US")} characters each and ` +
+                `${REPORT_FILE_LIMITS.totalChars.toLocaleString("en-US")} in all. A file past a limit is cut short or ` +
+                `left out, and the report says which and why; a binary file is not filed.`
+            ),
         },
         async (args) => {
           report = args;
@@ -500,6 +527,13 @@ async function main() {
     workspace = packWorkspace();
   } catch (err) {
     console.error("[runner] packing the workspace failed:", err instanceof Error ? err.message : err);
+  }
+  if (report && Array.isArray(report.evidence_files) && report.evidence_files.length) {
+    try {
+      report.files = readReportFiles(WORK, report.evidence_files);
+    } catch (err) {
+      console.error("[runner] reading the evidence files failed:", err instanceof Error ? err.message : err);
+    }
   }
   const transcript = await collectTranscript();
   const handed = report ?? { outcome: `The session ended without a report${error ? ` (${error})` : ""}.`, ended_without_report: true };

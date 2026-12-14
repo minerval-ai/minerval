@@ -4,9 +4,13 @@ import s from "./source.module.css";
 
 // The passages the graph's work has touched, by the section each sits in,
 // with how many claims mark it and, per examination, whether it was
-// examined. The document's own outline is not repeated here: on a scraped
-// page it is mostly the site's navigation, forty headings over one quoted
-// passage. Wide screens only; the page reads in order without it.
+// examined. The document's own outline is listed only where it is short
+// enough to be one (a report's sections): on a scraped page it is mostly
+// the site's navigation, forty headings over one quoted passage. Wide
+// screens only; the page reads in order without it.
+/** A document with more top-level sections than this has its outline left out of the rail. */
+export const RAIL_SECTIONS = 12;
+
 export function OutlineRail({
   groups, exams, findings,
 }: {
@@ -16,6 +20,7 @@ export function OutlineRail({
   findings: ReadonlySet<string>;
 }) {
   const leaves = groups.flatMap((g) => g.leaves);
+  const sections = groups.filter((g) => g.label && g.leaves.length > 0);
   const marked = leaves.filter((l) => l.seg.instances.length > 0).length;
   const lead = groups.flatMap((g) =>
     g.leaves
@@ -79,6 +84,21 @@ export function OutlineRail({
           <p className={s.railNone}>None</p>
         )}
       </div>
+      {sections.length > 1 && sections.length <= RAIL_SECTIONS && (
+        <nav>
+          <div className={s.railHead}><span className="sc">Document</span></div>
+          <ul className={s.olist}>
+            {sections.map((g) => (
+              <li key={g.id}>
+                <a href={`#sec-${g.id}`}>
+                  <span>{g.label}</span>
+                  <span className={s.omarks}>{g.leaves.filter((l) => l.seg.instances.length > 0).length || ""}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       <nav>
         <div className={s.railHead}><span className="sc">Contents</span></div>
         <ul className={s.jl}>

@@ -376,8 +376,8 @@ and stop it with `cancel_eval_session`. Write the brief as what to measure
 and why, not the result wanted. Name in `claim_ids` the claims about
 Minerval the eval bears on (say, "On the lableak cluster the Matcher joins
 paraphrases to their existing claim at least 90% of the time"): the report
-is filed as a source on each, and the graph judges what it shows as it
-would any source. It reads the graph as an instrument, in its own run and
+is filed as a source on each, with the files its findings rest on, and the
+graph judges what it shows as it would any source. It reads the graph as an instrument, in its own run and
 on its own budget, and writes nothing to it but its report. It is for
 evaluating Minerval; research on anything else is the Researcher's.
 
