@@ -35,7 +35,8 @@ vi.mock("../../../src/llm/budget-tracker.js", () => ({ checkBudget: vi.fn() }));
 import { toolUseLoop } from "../../../src/llm/client.js";
 import { runWithUsageContext } from "../../../src/llm/usage-context.js";
 import { loadConfig } from "../../../src/config.js";
-import { webToolsOffHere, webToolsOffNote, withoutWebToolsOffHere } from "../../../src/llm/web-tools-off.js";
+import { webToolsOffHere, webToolsOffNote, withoutWebToolsOffHere, WebFetchOffError } from "../../../src/llm/web-tools-off.js";
+import { fetchPublicBytes } from "../../../src/services/url-guard.js";
 
 const deployment = loadConfig() as { webToolsOffFor: string[] };
 const loaded = deployment.webToolsOffFor;
@@ -83,7 +84,10 @@ describe("the filter and its note", () => {
     expect(webToolsOffNote(["web_search", "read_page"])).toMatch(
       /^An administrator of this deployment has kept this role's runs off the open web, so that what they read does not leave in a search or a fetch: web_search, read_page are not in your toolset/
     );
-    expect(webToolsOffNote(["read_page"])).toMatch(/read_page is not in your toolset, although your instructions or a skill may mention it\.$/);
+    expect(webToolsOffNote(["read_page"])).toMatch(/read_page is not in your toolset, although your instructions or a skill may mention it\. /);
+    expect(webToolsOffNote(["read_page"])).toMatch(
+      /provenance_read_source reads a source whose text the graph holds, and not one it would have to fetch\.$/
+    );
   });
 });
 
@@ -113,5 +117,28 @@ describe("in the tool loop", () => {
     const other = await run("steward");
     expect(other.tools).toEqual(["get_claim", "web_search", "read_page", "check_doi", "redact"]);
     expect(other.first).not.toContain("off the open web");
+  });
+});
+
+describe("a fetch by any tool", () => {
+  it("is refused in a named role's run before anything is sent, and goes ahead in another role's", async () => {
+    deployment.webToolsOffFor = ["steward"];
+    const sent = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("page", { status: 200 }));
+    try {
+      await expect(
+        runWithUsageContext({ agent: "steward" }, () => fetchPublicBytes("https://93.184.216.34/file.md"))
+      ).rejects.toBeInstanceOf(WebFetchOffError);
+      await expect(
+        runWithUsageContext({ agent: "steward" }, () =>
+          fetchPublicBytes("https://93.184.216.34/file.md", { notFromTheRun: "a lookup this code built" })
+        )
+      ).rejects.toThrow(/kept this role's runs off the open web/);
+      expect(sent).not.toHaveBeenCalled();
+      const body = await runWithUsageContext({ agent: "curator" }, () => fetchPublicBytes("https://93.184.216.34/file.md"));
+      expect(body.bytes.toString()).toBe("page");
+      expect(sent).toHaveBeenCalledTimes(1);
+    } finally {
+      sent.mockRestore();
+    }
   });
 });

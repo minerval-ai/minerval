@@ -31,7 +31,8 @@ import { anthropicServerWebSearch, WEB_SEARCH_TOOL_NAME } from "./tools/web-sear
  * (tools/figure-tools.ts), the feed reader's read_listing
  * (tools/feed-tools.ts), and the Lookout's two Crossref lookups
  * (agents/lookout.ts). A tool that reaches the web as part of something
- * else (add_feed, read_item) stays, and says so when the fetch is refused.
+ * else (provenance_read_source, add_feed, read_item) stays, and says so
+ * when the fetch is refused (web-tools-off.ts).
  */
 const WEB_PAGE_TOOLS: ReadonlySet<string> = new Set([
   "read_page",

@@ -76,7 +76,10 @@ Every agent is offered `web_search` and the tools that read the open web
 `check_doi`, `recent_retractions`). A deployment can keep a role's runs off
 the open web altogether, so that nothing they read leaves in a search or a
 fetch: whatever the lists above admit, those runs are offered none of these
-tools.
+tools, and any other tool's fetch is refused. A tool that fetches as part of
+something else stays: `provenance_read_source` still reads a source whose
+text the graph holds, and is refused one it would have to fetch; `add_feed`
+and `read_item` are refused their fetches the same way.
 
 | Setting | | Environment variable |
 |---|---|---|
@@ -85,8 +88,10 @@ tools.
 It is the administrators' to change on the Settings page, and is read at
 each run's start. The toolset is filtered in the LLM client
 (`src/llm/web-tools-off.ts`, called from `src/llm/client.ts`), as for a
-service not cleared for a run's label, so no agent's code has to know. A run
-of a role named here is told, in its first message, which tools it lacks
+service not cleared for a run's label, and every fetch is refused at the one
+place they all pass (`fetchPublicBytes` in `src/services/url-guard.ts`), so
+no agent's code has to know. A run of a role named here is told, in its
+first message, which tools it lacks, that other tools' fetches are refused,
 and why.
 
 ## Eval sessions' containers
