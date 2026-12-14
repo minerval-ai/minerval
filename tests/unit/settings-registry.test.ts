@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { configFieldProblem } from "../../src/config.js";
+import { configFieldChoices, configFieldProblem } from "../../src/config.js";
 import {
   OTHER_VARIABLES,
   SETTINGS,
@@ -35,6 +35,23 @@ function fieldsRead(): Array<{ field: string; env: string }> {
 }
 
 describe("the registry of settings", () => {
+  it("gives a setting that takes one of a few words exactly the schema's words, each with its meaning", () => {
+    const wrong: string[] = [];
+    for (const row of SETTINGS) {
+      if (row.retired || !row.field) continue;
+      // A boolean the schema reads as "true" or "false" is offered as yes or no already.
+      const words = row.kind === "text" ? configFieldChoices(row.field) : null;
+      const given = row.choices ? Object.keys(row.choices) : null;
+      if (JSON.stringify(words?.slice().sort() ?? null) !== JSON.stringify(given?.slice().sort() ?? null)) {
+        wrong.push(`${row.key}: the schema takes ${JSON.stringify(words)}, the registry gives ${JSON.stringify(given)}`);
+      }
+      for (const [word, meaning] of Object.entries(row.choices ?? {})) {
+        if (meaning.trim() === "") wrong.push(`${row.key}: "${word}" has no meaning`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it("has a row for every environment variable src/config.ts reads", () => {
     const read = new Set([...source.matchAll(/\benv\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1]!));
     const missing = [...read].filter((env) => !NOT_SETTINGS.has(env) && !settingByEnv(env) && !(env in OTHER_VARIABLES));

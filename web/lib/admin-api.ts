@@ -911,6 +911,10 @@ export interface SettingView {
   set_at: string | null;
   waiting: { value: SettingValue | null } | null;
   unopened: boolean;
+  /** For a setting that takes one of a few words: each, with what it means. */
+  choices: Array<{ value: string; meaning: string }> | null;
+  /** What is in force here where the value leaves it to the deployment, and why. */
+  in_force_here: { value: string; because: string } | null;
 }
 
 export interface SettingsListing {
