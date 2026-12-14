@@ -287,6 +287,8 @@ export interface QueueItem {
   wording_as_it_would_be_released?: string;
   /** The API's sentence, where the person does not read at the label the item was written at: what they are and are not shown. */
   seen_as_released?: string;
+  /** The API's sentence, on an item that leaves the deployment once: it waits until each part is consented or held. */
+  leaves_once?: string;
 }
 
 export interface GateQueue {

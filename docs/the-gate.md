@@ -369,6 +369,17 @@ What goes outside, by kind:
 | `report` | an agent's report about Minerval's machinery: facts in fixed words always shown, its words as parts | filed on the public graph's report route, marked private |
 | `proposal` | the words a node held only inside is proposed in, where a person chooses to propose it | sent as any account proposes a node, once through; once admitted, the node's page is submitted to the node it became |
 
+Everything but a node's page is sent once, as it stands when it is
+through, and nothing is added to it afterwards. So such an item waits at
+the gate until the item itself is consented and each of its parts is
+decided: consented by every party it rests on, or held, for a party or by
+the gate (`decidedPart` in `src/services/release-gate-service.ts`). A part
+that is delayed, or still waits on a party, keeps the whole item back; a
+held part goes as held, with its reason. The queue says so on each such
+item (`leaves_once`). A node's page is not kept back this way: it leaves in
+signed packages, and a later package carries what was released since
+([published-pages.md](published-pages.md)).
+
 A message, a petition and a statement answer something asked from a label
 inside, and do not go outside. Every send is a row in the log of acts on
 the public graph (`outward_acts`), saying what was sent and whether a

@@ -195,7 +195,13 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const head = (
     <WorkHead
       title="Review"
-      sub={allItems === 0 ? "Nothing waits on you" : `${plural(allItems, "item")} ${allItems === 1 ? "waits" : "wait"} on you`}
+      sub={
+        allItems === 0
+          ? "Nothing needs your decision"
+          : `${plural(allItems, "item")} ${allItems === 1 ? "needs" : "need"} a decision before ${allItems === 1 ? "it leaves" : "they leave"}${
+              parties.length > 0 ? `. You can decide for ${parties.map((p) => p.name).join(", ")}.` : ""
+            }`
+      }
       actions={
         <ButtonLink href="/gates" icon="boundaries">
           Gate settings
@@ -209,7 +215,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
       <WorkPage wide>
         {head}
         <div className="w-card">
-          <Empty>Nothing waits on you.</Empty>
+          <Empty>Nothing needs your decision.</Empty>
         </div>
         <Rules queue={queue} />
       </WorkPage>
@@ -262,7 +268,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
 
       {entries.length === 0 || !selected ? (
         <div className="w-card">
-          <Empty>Nothing waits on you for {party.name}.</Empty>
+          <Empty>Nothing needs a decision for {party.name}.</Empty>
         </div>
       ) : (
         <div className="w-review">
@@ -273,9 +279,6 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
             partyId={party.id}
             itemKey={selected.id}
             reasons={queue.hold_reasons}
-            anyHeld={selected.rows.some(
-              (r) => r.held_by_the_redactor || r.delayed_until || r.rests_on.some((s) => s.party.id === party.id && s.standing === "held")
-            )}
             categories={categories}
             acts={queue.acts}
           >
@@ -424,22 +427,25 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
         <Tip>Audit checks the Redactor&apos;s work: that what it removed follows the policy and that the reasoning left still supports the verdict.</Tip>
       </div>
       {unread && <div className="w-review-unread">{unread}</div>}
+      {first.leaves_once && <div className="w-review-unread">{first.leaves_once}</div>}
 
       {entry.rows.map((row) => {
         const key = `${row.item_id}:${row.part ?? "page"}`;
         const others = row.rests_on.filter((r) => r.party.id !== party.id);
         const mine = row.held?.find((h) => h.party.id === party.id);
         const proposes = row.the_redactor_proposes;
-        const cls = ["w-review-part", row.redactor_least_sure && "w-unsure"].filter(Boolean).join(" ");
+        // A held part is decided for now: it cannot be ticked, and is lifted from where it stands.
+        const held = !!mine || !!row.held_by_the_redactor;
+        const cls = ["w-review-part", row.redactor_least_sure && !held && "w-unsure", held && "w-held"].filter(Boolean).join(" ");
         return (
           <div className={cls} key={key}>
             <div className="w-review-part-h">
-              <input type="checkbox" name="item" value={key} id={`tick-${key}`} />
+              <input type="checkbox" name="item" value={key} id={`tick-${key}`} disabled={held} title={held ? "Held. Lift the hold to decide it." : undefined} />
               <label htmlFor={`tick-${key}`}>
                 {row.part === null ? (
                   <>
-                    <b>{isPage ? "Page" : "Item"}</b>
-                    <span>· {isPage ? "verdict and always-shown facts" : "what is always shown of it"}</span>
+                    <b>{isPage ? "The page itself" : `The ${(KIND_ONE[first.kind_of_thing] ?? "item").toLowerCase()} itself`}</b>
+                    <span>· {isPage ? "its verdict and the facts always shown with it" : "the facts always shown with it"}</span>
                   </>
                 ) : (
                   <>
@@ -461,19 +467,30 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
                 )}
                 {row.redactor_least_sure && !row.referred_by_the_redactor && <Pill tone="warn">Least sure</Pill>}
                 {mine && (
-                  <Pill tone="bad" title={mine.since ? `Since ${shortWhen(mine.since)}` : undefined}>
+                  <Pill tone="neu" title={mine.since ? `Since ${shortWhen(mine.since)}` : undefined}>
                     Held for {mine.party.name}
                     {mine.reason ? `: ${mine.reason}` : ""}
                   </Pill>
                 )}
                 {row.held_by_the_redactor ? (
-                  <Pill tone="bad" title={`Since ${shortWhen(row.held_by_the_redactor.since)}`}>
-                    Redactor: hold · {row.held_by_the_redactor.reason}
+                  <Pill tone="neu" title={`Since ${shortWhen(row.held_by_the_redactor.since)}`}>
+                    Held by the Redactor: {row.held_by_the_redactor.reason}
                   </Pill>
                 ) : row.delayed_until ? (
                   <Pill tone="info">Redactor: delay to {shortWhen(row.delayed_until)}</Pill>
                 ) : (
                   <Pill tone={proposes === "let through" ? "neu" : proposes === "hold" ? "bad" : "info"}>Redactor: {proposes}</Pill>
+                )}
+                {(held || row.delayed_until) && (
+                  <button
+                    className="w-btn w-sm"
+                    type="submit"
+                    name="lift_one"
+                    value={key}
+                    title={held ? "Lift the hold. The part waits for a decision again." : "Lift the delay. The part goes as soon as it is consented."}
+                  >
+                    {held ? "Lift hold" : "Lift delay"}
+                  </button>
                 )}
               </span>
             </div>
@@ -569,33 +586,31 @@ function Context({
   const place = (r: QueueItem) => (r.part === null ? "The item" : `Part ${r.part}`);
   const holds = entry.rows.filter((r) => r.held_by_the_redactor || r.delayed_until || (r.held ?? []).length > 0);
   const acts = (release?.acts ?? []).filter((a) => a.page_id === first.page_id);
+  const decidable = [...new Set(entry.rows.flatMap((r) => r.decide_for.map((p) => p.name)))];
 
   return (
     <aside className="w-review-ctx" aria-label="Context">
       <div className="w-review-ctx-s">
-        <h3>Release</h3>
-        <Link href={`/releases/${first.release_id}`} style={{ fontWeight: 500 }}>
-          {release ? `Released to ${release.released_to}` : "The release it belongs to"}
-        </Link>
-        {release && (
-          <div className="w-small w-muted" style={{ marginTop: 3 }}>
-            {release.form} · asked{release.asked_by ? ` by ${release.asked_by}` : ""} · {shortDay(release.asked_at)}
-          </div>
-        )}
-      </div>
-      <div className="w-review-ctx-s">
-        <h3>Boundary</h3>
+        <h3>Where it would go</h3>
         <div className="w-review-ctx-r">
-          <Link href={`/gates/${first.gate_id}`}>
+          <Link href={`/gates/${first.gate_id}`} title="This gate's settings">
             <Boundary from={boundary.from} to={boundary.to} />
           </Link>
         </div>
         {setting && (
           <div className="w-review-ctx-r">
-            <span className="w-muted">Gate</span>
+            <span className="w-muted">Who decides</span>
             <span className="w-spacer">{SETTING_WORDS[setting] ?? setting}</span>
           </div>
         )}
+        <div className="w-review-ctx-r">
+          <span className="w-muted">Arrived through</span>
+          <Link className="w-spacer" href={`/releases/${first.release_id}`} style={{ textAlign: "right" }}>
+            {release
+              ? `${release.form === "standing" ? "an ongoing flow" : "a one-time request"}${release.asked_by ? ` from ${release.asked_by}` : ""}, ${shortDay(release.asked_at)}`
+              : "its flow"}
+          </Link>
+        </div>
         {first.policy && (
           <div className="w-review-ctx-r">
             <span className="w-muted">Policy</span>
@@ -612,14 +627,12 @@ function Context({
         )}
       </div>
       <div className="w-review-ctx-s">
-        <h3>Rests on</h3>
+        <h3>Needs consent from</h3>
         {[...standings.entries()].map(([id, s]) => (
           <div className="w-review-ctx-r" key={id}>
             <Party name={s.name} />
             <span className="w-spacer">
-              {id === party.id ? (
-                <Pill tone="info">waits on you</Pill>
-              ) : s.held > 0 ? (
+              {s.held > 0 ? (
                 <Pill tone="bad">holding</Pill>
               ) : s.waiting > 0 ? (
                 <Pill tone="neu">not decided</Pill>
@@ -629,9 +642,10 @@ function Context({
             </span>
           </div>
         ))}
+        {decidable.length > 0 && <div className="w-small w-muted">You can consent for {decidable.join(", ")}.</div>}
       </div>
       <div className="w-review-ctx-s">
-        <h3>Removals</h3>
+        <h3>Removed by the Redactor</h3>
         {Object.keys(removals).length === 0 ? (
           <span className="w-small w-muted">Nothing removed</span>
         ) : (
@@ -691,7 +705,10 @@ function Rules({ queue }: { queue: { acts: Record<string, string>; note: string;
     <details className="w-review-rules">
       <summary>What you can do here, and what nobody can</summary>
       <ul>
-        {Object.entries(queue.acts).map(([act, words]) => (
+        {Object.entries(queue.acts)
+          // Review offers no separate approve: "Tick all" and consent do it, a held part being left unticked.
+          .filter(([act]) => act !== "approve")
+          .map(([act, words]) => (
           <li key={act}>
             <b>{act === "consent" ? "Consent" : capital(act)}.</b> {words}
           </li>

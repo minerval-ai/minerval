@@ -1275,6 +1275,9 @@ describe("an agent's report, sent to Minerval's maintainers", () => {
       decideAtGate({ actor: { ...actor.org!, id: people.acmeReleaser!.id, consentParties: [id.acme!] }, partyId: id.org!, items: [{ page_id: item!.id }], decision: "approve" })
     ).rejects.toThrow(/do not hold the permission/);
     expect((await as("director", { method: "POST", url: "/gate/decisions", payload: { decision: "approve", items: [{ item_id: item!.id }] } })).status).toBe(403);
+    // A report leaves once, so consenting to the report itself sends nothing while its parts are undecided.
+    await decideAtGate({ actor: actor.org!, partyId: id.org!, items: [{ page_id: item!.id, part: null }], decision: "consent" });
+    expect(await publicReports()).toEqual([]);
     const approved = await decideAtGate({ actor: actor.org!, partyId: id.org!, items: [{ page_id: item!.id }], decision: "approve" });
     expect(approved.decided).toBeGreaterThan(0);
 
