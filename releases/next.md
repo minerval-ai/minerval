@@ -178,6 +178,10 @@ settings:
 operator_steps:
   - "Where eval or experiment sessions run: rebuild their images (docker build -t minerval-eval-session:latest eval-session, and the same for experiment-session), which docker compose build does not, so that a session's report carries the files its findings rest on."
   - "Only where email is to be turned on: verify the EMAIL_FROM domain in SES (SPF, DKIM, DMARC) and leave the SES sandbox; create an SNS topic, point the identity's bounce and complaint notifications at it, subscribe https://<api>/email/sns to it over HTTPS, and set EMAIL_SNS_TOPIC_ARN; give the API's role ses:SendEmail. Then set EMAIL_FROM and turn email.enabled on."
+  added: []
+  retired: []
+  defaults_changed: []
+operator_steps: []
 ---
 
 ## What is new
@@ -303,3 +307,4 @@ Nothing beyond the upgrade's own commands. A deployment that publishes pages sen
 **The General mandate's seeded lookouts are given 14 owls each.** A General mandate stood up from now on gives each of its two lookouts about two weeks of daily runs at the 1-owl cap (both within its first day's pace of 30); this pays for their runs as well as what they commission. An existing General mandate's lookouts are given their starting budgets like any other lookout's, above; the platform's seed run with `--replace-policy` sets 14 owls on them, as it writes the rest of the seeded policy.
 
 **`REVIEW_PASS_FLOOR_OWLS` also sets the least a lookout's budget must hold for a run,** when that is less than a run's cap; at the defaults (1 owl each) a lookout runs when its budget holds 1 owl.
+Nothing yet.
