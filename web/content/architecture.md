@@ -680,9 +680,9 @@ voices that take a position. The Matcher assigns `affirms`, `denies` or
 `poses` at ingestion; a mention is an agent's reading of a source, recorded
 with `record_claim_instance`.
 
-**Who records an instance.** Any agent that reads a source records where it
+**Who records an instance.** An admin that reads a source may record where it
 states a node, on the node it states it about, whichever node the agent's own
-run is on: `record_claim_instance` on a claim or an artifact,
+run is on (§VII.4): `record_claim_instance` on a claim or an artifact,
 `record_question_instance` on a question, `record_argument_instance` on an
 argument, and `record_estimate` for a quantity's figure. These are one tool
 each, with one definition and one behaviour for every agent that carries
@@ -695,6 +695,43 @@ instance through a record tool's `instance_id`, are refused to any run but
 the node's own Steward's (`src/llm/tools/steward-ownership.ts`). Recording
 an instance is not a write across a boundary (§VII.4), so a Researcher
 launched as a Steward's instrument records on any node too (§VII.3).
+
+**Reviewed and not yet reviewed.** The node's Steward is told, and the page
+says when it has not reviewed an instance (§VII.4;
+`src/services/instance-review-service.ts`). `claim_instances` and
+`argument_instances` carry `reviewed_at` and `reviewed_by`. An instance the
+node's own Steward records through a record tool is reviewed as it is
+recorded. One recorded through a record tool by any other run (another
+node's Steward, a Researcher, the Curator, any of the agents above) is
+recorded with `reviewed_at` null: it is live on the page at once, and an
+unpaid note with the trigger `instance_recorded` goes to the node's inbox,
+naming the source, the passage, the stance and who recorded it. The note is
+one per recording run and node: while it is unread, each further instance
+the run records there is added to it. It opens no pass; it waits for the
+node's next one, like any note (§IV.6). The Steward reviews an instance by
+correcting it (`update_claim_instance`, or a record tool's `instance_id`),
+detaching or reattaching it, placing it in `set_instance_order`, placing or
+dismissing an argument passage, or naming it in `set_instance_order`'s
+`reviewed_instance_ids`, which reviews it with no other change. Its pass
+brief says how many of its node's instances wait for its review.
+
+Every other path that writes an instance records it reviewed, by the
+columns' default, and sends no note: ingestion (the Extractor's instances
+through the Matcher), a merge's or a split's move, a stated view, a
+published page and the gate. Instances recorded before the columns existed
+were backfilled as reviewed, at the time they were recorded, with
+`reviewed_by` null.
+
+Reads serve the state: the claim page's instances
+(`listOrderedClaimInstances`, `GET /claims/:id`), `get_claim_instances`, a
+question's and a quantity's instances, and an argument's instances each
+carry `recorded_by` and `reviewed` (with `reviewed_at` and `reviewed_by`
+where the read gives them). The page marks an instance not yet reviewed
+with one quiet line, "Not yet reviewed by this claim's Steward", and who
+recorded it. In the default order, an instance not yet reviewed comes after
+the reviewed ones that have no rank (a ranked one is reviewed by its rank):
+the Steward's order first, then reviewed before not yet reviewed, then the
+provenance story's order, then the date.
 
 A source's **kind** (`sources.source_type`) says what sort of document it is:
 a journal article, a news article, a court record, official statistics. There
@@ -997,8 +1034,10 @@ stays for the provenance record, and `reattach_claim_instance` restores it),
 and `set_instance_order` ranks the instances a reader should see first
 (`display_rank`). Every read that shows or weighs a claim's instances, from
 the claim page to the provenance story and the monitors, skips detached
-rows, and the rest follow the Steward's ranks, then the provenance story's
-order (origins first), then the date of the statement.
+rows, and the rest follow the Steward's ranks, then those the Steward has
+reviewed before those it has not ("Reviewed and not yet reviewed", above),
+then the provenance story's order (origins first), then the date of the
+statement.
 
 ### Contributions and governance
 
@@ -1734,7 +1773,7 @@ whatever the request bears on. It also has `propose_node` (`src/llm/tools/node-p
 which gets or mints through the Matcher the node a source states that the
 graph does not hold, and it may record provenance on each node it gets
 that way as on the request's own (#1384). It records instances on any node
-a source it reads states, naming the node, as any reader does (§II.7). It records no assessment: a node it mints is
+a source it reads states, naming the node, as an admin may (§VII.3, §VII.4). It records no assessment: a node it mints is
 assessed by its own Steward in a pass someone commissions. A Researcher
 launched as an instrument mints nothing (§VII.3). A scoping run does not do the work and
 records nothing. Each run on a request opens with the latest earlier run's

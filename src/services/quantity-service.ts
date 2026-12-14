@@ -273,6 +273,9 @@ export interface EstimateInstanceView {
   source_date: string | null;
   stated: QuantityEstimate;
   verbatim_text: string | null;
+  /** Who recorded the figure, and whether the quantity's Steward has reviewed it (§VII.4). */
+  recorded_by: string;
+  reviewed: boolean;
 }
 
 export interface QuantityReadingView {
@@ -339,12 +342,13 @@ export async function getQuantityDetail(claimId: string): Promise<QuantityDetail
     rawQuery<EstimateInstanceView>(
       `SELECT ci.id, ci.argument_id, s.title AS source_title,
               s.url AS source_url, s.source_type, COALESCE(ci.source_date, s.published_date) AS source_date,
-              ci.stated_estimate AS stated, NULLIF(ci.verbatim_text, '') AS verbatim_text
+              ci.stated_estimate AS stated, NULLIF(ci.verbatim_text, '') AS verbatim_text,
+              ci.created_by AS recorded_by, ci.reviewed_at IS NOT NULL AS reviewed
          FROM claim_instances ci
          JOIN sources s ON s.id = ci.source_id
         WHERE ci.claim_id = $1 AND ci.stance = 'states' AND ci.stated_estimate IS NOT NULL
           AND ci.detached_at IS NULL
-        ORDER BY ci.display_rank NULLS LAST, ci.source_date NULLS LAST, ci.created_at`,
+        ORDER BY ci.display_rank NULLS LAST, (ci.reviewed_at IS NULL), ci.source_date NULLS LAST, ci.created_at`,
       [claimId]
     ),
     rawQuery<Omit<QuantityReadingView, "claim"> & { bc_id: string | null; bc_text: string | null; bc_status: string | null }>(

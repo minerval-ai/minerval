@@ -1271,6 +1271,10 @@ export const argumentInstances = pgTable(
     link: text("link"),
     // claim_steward | researcher | matcher (ingestion)
     createdBy: text("created_by").notNull(),
+    // Whether the Steward of the argument's node has reviewed the instance,
+    // as on claim_instances (reviewed_at, reviewed_by there).
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).defaultNow(),
+    reviewedBy: text("reviewed_by"),
     segmentId: uuid("segment_id").references((): AnyPgColumn => sourceSegments.id, {
       onDelete: "set null",
     }),
@@ -1833,6 +1837,18 @@ export const claimInstances = pgTable(
     // 1 first; null follows the default order (the provenance story's
     // order, then the date of the statement). Set only by set_instance_order.
     displayRank: integer("display_rank"),
+    // Whether the claim's Steward has reviewed the instance (§VII.4): null
+    // while it has not. The record tools leave it null when anyone but the
+    // node's own Steward records an instance (instance-review-service.ts),
+    // and the Steward reviews one by correcting, detaching, reattaching or
+    // ordering it, or by marking it reviewed (set_instance_order). Every
+    // other path that writes an instance (ingestion, merges, stated views,
+    // published pages, the gate) records it reviewed, by this default.
+    // reviewed_by is "claim_steward" when the Steward reviewed it, and null
+    // for a row recorded reviewed by one of those paths, or before the
+    // column existed (migration 0237).
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).defaultNow(),
+    reviewedBy: text("reviewed_by"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

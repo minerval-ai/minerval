@@ -9,6 +9,7 @@
  * against the run's budget (#299). Acts through tools -- no structured
  * return value.
  */
+import { unreviewedInstancesNote } from "../../services/instance-review-service.js";
 import { PublicGraphNodeError, publicGraphJudges } from "../../services/mirrored-node-service.js";
 import { toolUseLoop } from "../client.js";
 import { getClaimStewardSystemPromptBlocks } from "../prompts/claim-steward.js";
@@ -136,7 +137,7 @@ import {
  * take their place. The instance tools are not here: each records on the
  * node it names, whatever this run stewards (instance-tools.ts), so a
  * question's Steward records a claim's or an argument's instance it meets
- * as any reader does.
+ * there, as any admin may (§VII.4).
  */
 const CLAIM_ONLY_TOOLS = new Set([
   "update_claim_assessment",
@@ -1097,6 +1098,9 @@ a cent.`
   const lookoutNote = await nodeLookoutNote(input.claimId).catch(() => "");
   // The node's fund: what it holds, always stated (node-fund-tools.ts).
   const fundNote = await nodeFundNote(input.claimId).catch(() => "");
+  // Instances other agents recorded on the node that this Steward has not
+  // reviewed (instance-review-service.ts). Nothing when there are none.
+  const unreviewedNote = await unreviewedInstancesNote(input.claimId);
 
   const userMessage = `You have been triggered to steward a ${noun}.
 
@@ -1105,7 +1109,7 @@ Trigger: ${input.trigger}
 ${kind === "artifact" ? noun.charAt(0).toUpperCase() + noun.slice(1) : kind === "claim" ? "Claim" : kind === "quantity" ? "Quantity" : "Question"} ID: ${input.claimId}
 ${input.context.trim() ? `Context: ${input.context}\n\n` : ""}${inbox.brief ? `${inbox.brief}\n\n` : ""}${turnBudgetLine(iterationBudget, { canSpend: true })}
 
-${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${changesNote ? `\n\n${changesNote}` : ""}${lookoutNote ? `\n\n${lookoutNote}` : ""}${elicitNote}${pangramNote}${sandboxNote}${connectionTools.note ? `\n\n${connectionTools.note}` : ""}${fileSetTools.note ? `\n\n${fileSetTools.note}` : ""}${skillsNote}`;
+${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${unreviewedNote ? `\n\n${unreviewedNote}` : ""}${changesNote ? `\n\n${changesNote}` : ""}${lookoutNote ? `\n\n${lookoutNote}` : ""}${elicitNote}${pangramNote}${sandboxNote}${connectionTools.note ? `\n\n${connectionTools.note}` : ""}${fileSetTools.note ? `\n\n${fileSetTools.note}` : ""}${skillsNote}`;
 
   // One cached block for the constitution and role; skills arrive as tool
   // results when the run loads them.

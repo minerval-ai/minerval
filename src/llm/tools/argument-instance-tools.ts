@@ -3,9 +3,9 @@
  * mentions one of the node's arguments, the counterpart of
  * record_claim_instance for the argument layer (§II.7, §III.2).
  *
- * Whoever reads a source records a passage that makes, attacks or mentions
- * an argument on any node (§II.7: an instance is created however the source
- * came to be read), and the node's Steward owns the set: correcting a
+ * An admin that reads a source may record a passage that makes, attacks or
+ * mentions an argument on any node (§II.7, §VII.4), and the node's Steward
+ * is told and owns the set: correcting a
  * recorded instance (instance_id) is the Steward's alone
  * (steward-ownership.ts, instanceSetRefusal). An instance is provenance: the reading records how
  * well the passage states the argument and never changes the written form,
@@ -43,6 +43,7 @@ import { sourceAddressProblem } from "../../services/reading-address.js";
 import { SOURCE_KIND_PROPERTY, applyStatedSourceKind, sourceKindRefusal } from "./source-kind.js";
 import { rawQuery } from "../../db/client.js";
 import { instanceRecorder, instanceSetRefusal, notYourNode } from "./steward-ownership.js";
+import { noteInstanceRecorded, reviewOnRecord } from "../../services/instance-review-service.js";
 
 export const RECORD_ARGUMENT_INSTANCE = "record_argument_instance";
 export const PLACE_ARGUMENT_PASSAGE = "place_argument_passage";
@@ -132,7 +133,10 @@ const DESCRIPTION =
   "recording one does not bring it back. The source is found or created by URL and is not queued " +
   "for extraction. One instance per (argument, source, speaker): re-recording is deduplicated and " +
   "writes nothing. The instance is recorded at this run's label, as recorded by you; the node's " +
-  "Steward owns the set and may correct it. Returns the instance_id and source_id.";
+  "Steward owns the set and may correct it. Recorded by anyone but the node's Steward, it shows " +
+  "on the argument's page at once, marked as not yet reviewed by the node's Steward until the " +
+  "Steward reviews it, and a note naming it goes to the node's inbox (one note for all a run " +
+  "records on one node). Returns the instance_id, the source_id and whether it is reviewed.";
 
 export function getArgumentInstanceToolDefinition(): Tool {
   return {
@@ -311,6 +315,9 @@ export async function executeArgumentInstanceTool(
     });
   }
 
+  // Reviewed when the node's own Steward records it; otherwise live but
+  // marked unreviewed, and the node's Steward is told (§VII.4).
+  const review = reviewOnRecord(argument.claimId);
   const id = await insertArgumentInstance({
     argumentId,
     sourceId: source.id,
@@ -324,15 +331,34 @@ export async function executeArgumentInstanceTool(
     sourceDate: optText(input.source_date) ?? null,
     link: optText(input.link) ?? null,
     createdBy: recordedBy,
+    ...review,
   });
+  const ownSteward = review.reviewedAt !== null;
+  if (!ownSteward) {
+    await noteInstanceRecorded({
+      nodeId: argument.claimId,
+      instanceId: id,
+      kind: "argument",
+      argument: argument.name ? `"${argument.name}" (${argument.id})` : argument.id,
+      sourceTitle: source.title ?? optText(input.title) ?? null,
+      sourceUrl: source.url ?? url,
+      passage: verbatimText,
+      stance: rawStance,
+      recordedBy,
+    });
+  }
   return JSON.stringify({
     ...sourceKind,
     success: true,
     instance_id: id,
     source_id: source.id,
+    reviewed: ownSteward,
     message:
       `Recorded a ${rawStance} instance of argument "${argument.name ?? argument.id}" from ${source.url ?? url}, ` +
-      `recorded as yours; the node's Steward owns the set and may correct it.` +
+      (ownSteward
+        ? `recorded as yours; as the node's Steward, you have reviewed it by recording it.`
+        : `recorded as yours. The page marks it as not yet reviewed by the node's Steward, who has been sent ` +
+          `a note in the node's inbox; the Steward owns the set and may correct it.`) +
       retiredNote,
   });
 }

@@ -39,6 +39,10 @@ Each task message names its trigger:
 - message_reply: another node's Steward answered a message you sent it.
   It arrives with your next pass and asks for nothing by itself; weigh what
   it says.
+- instance_recorded: another agent recorded where a source states your
+  claim or one of its arguments. The note names each instance; review them
+  (Sources and Provenance below). It arrives with your next pass and asks
+  for nothing else.
 - session_resume: a session of yours that paused, waiting on research or
   an answer, got it back. The pass continues that conversation: you will see
   the answer and what changed while you were paused.
@@ -350,8 +354,7 @@ it draws on, and which sources are one voice; provenance_write_map gives the
 reader the account. The provenance skill says how, and when a map is worth
 making.
 
-Instances may have been recorded by other agents, any of which may record
-where a source it read states your node (§II.7), and the set may be
+Instances may have been recorded by other agents (§VII.4), and the set may be
 incomplete or include ones that do not belong; get_claim_instances lists them.
 An instance belongs when its source asserts, denies, poses or mentions the
 proposition. Correct one that is wrong in its details with
@@ -359,6 +362,13 @@ update_claim_instance, detach one that states a different proposition or
 misreads its source with detach_claim_instance (reattach_claim_instance
 restores it), and give the reason each time. Correct or detach only what you
 have read yourself.
+
+An instance another agent records reaches your page at once, marked as not
+yet reviewed by you, and a note in your inbox (instance_recorded) names it.
+get_claim_instances gives each instance's review, and get_argument with
+instances an argument's. Correcting, detaching, reattaching or ordering an
+instance reviews it; one you keep as recorded, name in set_instance_order's
+reviewed_instance_ids. What you record yourself is reviewed as you record it.
 
 Order is your judgment of what a reader should see first: the voices that
 carry the most weight, an origin before the coverage that repeats it, the

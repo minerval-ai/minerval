@@ -13,7 +13,10 @@
  * detach_claim_instance, reattach_claim_instance and set_instance_order stay
  * its own (steward-ownership.ts), as does correcting a recorded instance
  * through a record tool's instance_id. A quantity's figures are recorded
- * with record_estimate, which every Steward already carries.
+ * with record_estimate, which every Steward already carries. An instance
+ * recorded by anyone but the node's Steward is live at once, marked as not
+ * yet reviewed by the Steward, who is sent a note (§VII.4;
+ * instance-review-service.ts).
  *
  * The Stewards carry these with the rest of their tools (claim-steward.ts)
  * and the Researcher on the runs that record on the graph (researcher.ts).

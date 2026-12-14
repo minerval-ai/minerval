@@ -120,6 +120,11 @@ export interface StewardMessage {
     // mandate (node-fund-service.ts). The context gives the amount and what
     // the fund holds, never who added it.
     | "node_funded"
+    // Someone other than the node's Steward recorded where a source states
+    // the node (instance-review-service.ts): a note, posted to the inbox
+    // without a pass, naming each instance. The instances are live on the
+    // page, marked as not yet reviewed until the Steward reviews them.
+    | "instance_recorded"
     // A reader of a page this graph published of the node made a
     // contribution on the public graph through it (inbound-service.ts). The
     // context is the contribution as it was made, public text from the

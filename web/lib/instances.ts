@@ -71,3 +71,39 @@ export function instanceByline(
   const when = partialDate(i.source_date?.trim() || i.source_published_date?.trim() || null) ?? "";
   return [who, where, when].filter(Boolean).join(" · ");
 }
+
+/** Who recorded an instance, in a reader's words (claim_instances.created_by). */
+const RECORDERS: Record<string, string> = {
+  claim_steward: "another node's Steward",
+  question_steward: "another node's Steward",
+  artifact_steward: "another node's Steward",
+  steward: "another node's Steward",
+  researcher: "the Researcher",
+  curator: "the Curator",
+  consistency_checker: "the Consistency Checker",
+  contribution_reviewer: "the Contribution Reviewer",
+  dispute_arbitrator: "the Dispute Arbitrator",
+  audit: "the Audit agent",
+  redactor: "the Redactor",
+};
+
+export function recorderWords(recordedBy: string | null | undefined): string | null {
+  if (!recordedBy) return null;
+  return RECORDERS[recordedBy] ?? recordedBy.replace(/_/g, " ");
+}
+
+/**
+ * The caveat an instance carries while the node's Steward has not reviewed
+ * it (§VII.4): it is live on the page, recorded by another agent, and not
+ * yet the Steward's judgment. Null for a reviewed instance, or one from an
+ * API that predates the field.
+ */
+export function unreviewedCaveat(
+  inst: { reviewed?: boolean; recorded_by?: string | null },
+  noun = "claim",
+  steward = `this ${noun}'s Steward`
+): string | null {
+  if (inst.reviewed !== false) return null;
+  const who = recorderWords(inst.recorded_by);
+  return `Not yet reviewed by ${steward}${who ? ` · recorded by ${who}` : ""}`;
+}
