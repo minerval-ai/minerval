@@ -19,7 +19,9 @@
  *    outside starts a pass from the fund when none is underway, so the
  *    Steward hears of it.
  *  - The Steward draws on it onto the pass it is running (drawOntoRun); from
- *    there it pays for whatever the pass commissions. Money drawn records
+ *    there it pays for whatever the pass commissions. The node's lookouts
+ *    are paid from it directly, run by run, and so is what they commission
+ *    within their limits (lookout-service.ts, fundNodeLookoutRuns). Money drawn records
  *    the fund (action_allocations.fund_group), and what the runs it paid
  *    for leave unspent goes back to the fund (returnUnspentToNodeFund, from
  *    the settlement), down the chain of runs.
@@ -65,9 +67,13 @@ const LIVE_ROWS_SQL = `
 
 /** What a node's fund holds at a label (the current one by default), in micro-USD. */
 export async function nodeFundLeftMicroUsd(nodeId: string, label?: string, q: Pick<TxQuery, "query"> | null = null): Promise<number> {
+  return fundGroupLeftMicroUsd(NODE_FUND_GROUP(nodeId, label), q);
+}
+
+/** What the node's fund kept on `group` holds, in micro-USD (a node's lookout names its fund by group). */
+export async function fundGroupLeftMicroUsd(group: string, q: Pick<TxQuery, "query"> | null = null): Promise<number> {
   const sql = `SELECT COALESCE(SUM(al.amount_micro_usd - al.spent_micro_usd), 0)::bigint AS left ${LIVE_ROWS_SQL}`;
-  const params = [NODE_FUND_GROUP(nodeId, label)];
-  const rows = q ? await q.query<{ left: number }>(sql, params) : await rawQuery<{ left: number }>(sql, params);
+  const rows = q ? await q.query<{ left: number }>(sql, [group]) : await rawQuery<{ left: number }>(sql, [group]);
   return Number(rows[0]?.left ?? 0);
 }
 
@@ -121,7 +127,7 @@ export async function addToNodeFund(input: {
 }): Promise<FundResult> {
   const amount = Math.round(input.amountMicroUsd);
   if (!(amount > 0)) return { ok: false, code: "BAD_AMOUNT", message: "An amount above zero is needed." };
-  if (input.payer.kind === "fund" || input.payer.kind === "node_fund") {
+  if (input.payer.kind === "node_fund") {
     return { ok: false, code: "PAYER", message: "A node's fund is not paid from another fund." };
   }
   if (!(await activeNode(input.nodeId))) {
@@ -390,7 +396,9 @@ export async function nodeFundHistory(nodeId: string, limit = 50): Promise<NodeF
      UNION ALL
      SELECT created_at, 'drawn', amount_micro_usd::bigint, reason
        FROM action_allocations
-      WHERE fund_group = $1 AND commissioned_by = '${NODE_FUND_COMMISSIONER}'
+      -- Drawn straight from the fund, by its Steward or by one of the node's
+      -- lookouts (a run and what it commissions): no paying run between.
+      WHERE fund_group = $1 AND parent_action_id IS NULL
       ORDER BY 1 DESC
       LIMIT $2`,
     [group, limit]

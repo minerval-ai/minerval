@@ -78,6 +78,16 @@ describe("ownershipRefusal", () => {
     expect(await ownershipRefusal("record_quantity_reading", { claim_id: OTHER })).toBeNull();
   });
 
+  it("lets an instance be recorded on any node, and keeps curating the set the Steward's (§II.7)", async () => {
+    expect(await ownershipRefusal("record_claim_instance", { claim_id: OTHER })).toBeNull();
+    expect(await ownershipRefusal("record_question_instance", { question_id: OTHER })).toBeNull();
+    argumentClaim.id = OTHER;
+    expect(await ownershipRefusal("record_argument_instance", { argument_id: ARG })).toBeNull();
+    // Ordering the set stays the Steward's (the DB tests drive update and
+    // detach, which follow the instance to its claim).
+    expect(await ownershipRefusal("set_instance_order", { claim_id: OTHER })).not.toBeNull();
+  });
+
   it("checks nothing outside a Steward run", async () => {
     usage.claimId = undefined;
     expect(await ownershipRefusal("update_claim_assessment", { claim_id: OTHER })).toBeNull();

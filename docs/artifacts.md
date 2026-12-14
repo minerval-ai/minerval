@@ -222,9 +222,9 @@ has, whether the document is a faithful account of what its title names. A model
 
 An artifact's sources are recorded as any node's are (§II.6, §II.7). A
 source that states it, states it to reject it, or refers to it is an
-instance of it in `claim_instances`, recorded by its Steward with
-`record_claim_instance` (stance `affirms`, `denies` or `mentions`) and
-kept with `update_claim_instance`, `detach_claim_instance`,
+instance of it in `claim_instances`, recorded with `record_claim_instance`
+(stance `affirms`, `denies` or `mentions`) by its Steward or by any agent
+that reads such a source, and kept by its Steward with `update_claim_instance`, `detach_claim_instance`,
 `reattach_claim_instance` and `set_instance_order`. What those sources
 rest on is recorded with the provenance tools, as on a claim. The page
 shows them under Provenance (`web/components/artifact/ArtifactProvenance.tsx`):

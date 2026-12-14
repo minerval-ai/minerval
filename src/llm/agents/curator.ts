@@ -29,6 +29,7 @@ import {
 } from "../tools/matcher-tools.js";
 import { executeArtifactProposalTool, getArtifactProposalToolDefinition } from "../tools/artifact-proposal-tools.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import {
   executeKindTool,
   getChangeKindToolDefinition,
@@ -127,6 +128,9 @@ async function runCuratorImpl(input: {
     // An artifact the graph needs and does not hold, found across claims (#1324).
     getArtifactProposalToolDefinition(),
     getNodeProposalToolDefinition(),
+    // The instance tools: a source this run reads that states a node is
+    // recorded on that node, and its Steward curates the set (instance-tools.ts).
+    ...getInstanceToolDefinitions(),
     ...curatorTools,
     // Every agent with a budget can pay for other work and ask for more.
     ...getSpendToolDefinitions(),
@@ -233,6 +237,8 @@ ${turnBudgetLine(CURATOR_MAX_TURNS, { canSpend: true })}${skillLoader.pointerNot
       if (proposal !== null) return proposal;
       const node = await executeNodeProposalTool(name, toolInput, { role: "curator", domains: claimDomains });
       if (node !== null) return node;
+      const instance = await executeInstanceTool(name, toolInput, { role: "curator", model, trigger: "curation" });
+      if (instance !== null) return instance;
       const kindOutput = await executeKindTool(name, toolInput, { role: "curator", model });
       if (kindOutput !== null) return kindOutput;
       return executeCuratorTool(name, toolInput);

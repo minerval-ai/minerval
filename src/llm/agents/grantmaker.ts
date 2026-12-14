@@ -98,10 +98,8 @@ import {
   getLiveBountyForClaim,
   formatOwls,
 } from "../../services/bounty-service.js";
-import {
-  executeLookoutManagementTool,
-  getLookoutManagementToolDefinitions,
-} from "../tools/lookout-management-tools.js";
+import { executeLookoutTool, getLookoutToolDefinitions } from "../tools/lookout-tools.js";
+import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import {
   executeCorrespondentManagementTool,
   getCorrespondentManagementToolDefinitions,
@@ -675,7 +673,11 @@ async function runGrantmakerTurnImpl(input: {
   // the mandate funds, shared with the review pass.
   // And the Correspondent tools (#563): readers the mandate funds for an
   // audience, shared with the review pass the same way.
-  const lookoutTools = [...getLookoutManagementToolDefinitions(), ...getCorrespondentManagementToolDefinitions()];
+  const lookoutTools = [
+    ...getLookoutToolDefinitions(),
+    getFeedItemsToolDefinition(),
+    ...getCorrespondentManagementToolDefinitions(),
+  ];
 
   let mandate: GrantMandate | undefined;
   let declined: { reason: string } | undefined;
@@ -1225,13 +1227,15 @@ export async function executeManagementTool(
   toolInput: Record<string, unknown>,
   opts: ManagementToolOptions = {}
 ): Promise<string | null> {
-  // The lookout tools (spawn_lookout, list_lookouts, lookout_report,
-  // update_lookout, poke_lookout, and the feed tools add_feed, update_feed,
-  // feed_report, read_listing); null means "not one of them".
-  const lookout = await executeLookoutManagementTool(grantId, name, toolInput, {
+  // The lookout tools (lookout-tools.ts), for this mandate's lookouts;
+  // null means "not one of them". feed_items reads any lookout's items.
+  const lookout = await executeLookoutTool(name, toolInput, {
+    poster: { kind: "mandate", grantId },
     createdBy: opts.actor ?? (opts.confirmedBy ? "grantmaker:chat" : "grantmaker:review"),
   });
   if (lookout !== null) return lookout;
+  const feedItems = await executeFeedItemsTool(name, toolInput);
+  if (feedItems !== null) return feedItems;
   // The Correspondent tools (#563): spawn_correspondent, list_correspondents,
   // correspondent_report, update_correspondent, poke_correspondent.
   const correspondent = await executeCorrespondentManagementTool(grantId, name, toolInput, {
