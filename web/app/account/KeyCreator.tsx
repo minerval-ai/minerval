@@ -10,7 +10,8 @@ import { createKeyAction, type CreateKeyState } from "./actions";
 // `extension` says whether this deployment has the browser extension, which
 // is the example key name; without it the field gives no example. Where the
 // deployment holds material at more than one label, `labels` asks which one
-// the key works at: an agent holding the key reads and writes there alone.
+// the key is made at: an agent holding the key reads what that label reads
+// and acts for its person within it.
 export function KeyCreator({
   extension = true,
   labels,
@@ -66,7 +67,7 @@ export function KeyCreator({
         <form action={formAction} className="key-create-stack">
           <LabelChoice
             mine={labels}
-            what="The label the key works at, for its whole life: whatever holds it reads what that label reads and files what it adds there. Make one key for each label you want an agent to work at."
+            what="The label the key is made at, for its whole life: whatever holds it reads what that label reads, and within that acts for you as you do. What it starts new is filed at a label it names among these, or at this one when it names none. To keep an agent from a label's material, make its key at a label that does not read it."
           />
           <div className="key-create">{nameAndSubmit}</div>
         </form>

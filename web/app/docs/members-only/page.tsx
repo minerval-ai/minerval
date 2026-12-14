@@ -107,7 +107,8 @@ export default function Page() {
         <li><b>From the person, when they start something new.</b> A source, a proposed node, a granting conversation, a conversation with the Assistant, an API key: the request names <code>label</code>, among the labels the person may read. There is no default. <code>GET /labels/mine</code> lists the choices with who reads each.</li>
       </ul>
       <p>Work on a node that already exists (<code>POST /claims/:claim_id/order</code>, <code>/contribute</code>, <code>/decompose</code>, and stating a view) takes an optional <code>label</code>: name one you hold that reads the node's label, and the work and its result are at that label, beside the node's own judgment.</p>
-      <p><b>Keys, tokens and the Assistant work at one fixed label</b>, because an agent holds them. An API key's label is named when it is made, an OAuth client's when it is approved, and an Assistant conversation's when it starts. A request made with one reads what that label reads (within the person's clearance), files what it starts at that label with no parameter, and may change a row only at that same label. So an agent cannot choose where something is filed, or read at one label and write at another, whatever text it has read. A key made before the deployment had a second label works at <code>public</code>. A signed-in session has no label of its own, so <code>/mcp</code> takes a key or a token, never a session.</p>
+      <p><b>Keys and tokens act for their person within the label they were made at.</b> An API key's label is named when it is made, an OAuth client's when it is approved. A request made with one reads what that label reads (within the person's clearance), and within that acts as the person does: what it adds to something already there carries that thing's label, and what it starts new is filed at a <code>label</code> it names among those it reads, or at its own when it names none. A key made before the deployment had a second label was made at <code>public</code>. A signed-in session has no label of its own, so <code>/mcp</code> takes a key or a token, never a session.</p>
+      <p><b>The Assistant works at its conversation's label</b>, named when the conversation starts. Its requests read what that label reads (within the person's clearance), file what they start there with no parameter, and may change a row only at that same label, so it cannot choose where something is filed, or read at one label and write at another, whatever text it has read.</p>
       <div className="dc-tablewrap">
         <table>
           <thead>
@@ -136,12 +137,12 @@ export default function Page() {
             <tr>
               <td><code>LABEL_FIXED</code></td>
               <td className="dc-num">400</td>
-              <td>A key or token named a label other than its own</td>
+              <td>The Assistant named a label other than its conversation's</td>
             </tr>
             <tr>
               <td><code>LABEL_MISMATCH</code></td>
               <td className="dc-num">409</td>
-              <td>A key or token tried to change a row at another label</td>
+              <td>The Assistant tried to change a row at another label than its conversation's</td>
             </tr>
             <tr>
               <td><code>CREDENTIAL_LABEL_NOT_READABLE</code></td>

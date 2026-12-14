@@ -87,12 +87,24 @@ import {
 export type AuthMethod = "api_key" | "env_key" | "oauth" | "dev_bypass" | "deployment";
 
 /**
- * The one label a credential works at (server/request-labels.ts), and what
- * kind of credential it is, for the sentence a refusal says.
+ * The one label the Assistant in a conversation works at
+ * (server/request-labels.ts), for the sentence a refusal says.
  */
 export interface FixedLabel {
   label: string;
-  of: "API key" | "access token" | "Assistant conversation";
+  of: "Assistant conversation";
+}
+
+/**
+ * The label an API key or an access token was made at, and which of the two
+ * it is (server/request-labels.ts). The credential reads what that label
+ * reads, within what the person may read, and acts as the person does within
+ * that: on an existing row at the row's label, and on something new at a
+ * label it names among those, or at this one when it names none.
+ */
+export interface CredentialLabel {
+  label: string;
+  of: "API key" | "access token";
 }
 
 /**
@@ -108,7 +120,7 @@ export function howRequestActs(a: Pick<RequestAuth, "isSession" | "method" | "ap
   if (a.isSession || a.method === "dev_bypass") return "page";
   if (a.method === "oauth") return "mcp_client";
   if (a.method === "api_key" && a.apiKeyId) return "api_key";
-  if (a.fixedLabel?.of === "Assistant conversation" || a.method === "api_key") return "assistant";
+  if (a.fixedLabel || a.method === "api_key") return "assistant";
   return a.method;
 }
 
@@ -145,16 +157,23 @@ export interface RequestAuth {
    */
   publicPermissions?: readonly PermissionName[];
   /**
-   * Set when the request came with a credential an agent can hold: an API
-   * key, an access token, or the Assistant acting in one conversation. Such
-   * a credential works at one label, fixed by the person when it was made:
-   * the request reads what that label reads, within what the person may
-   * read, and writes at that label and no other. Absent for a signed-in
-   * session, where each request that writes gets its label from the row it
-   * is about or from the person (server/plugins/request-label.ts), and
-   * absent on the public graph.
+   * Set when the request is the Assistant's in one conversation: it works at
+   * the conversation's label, reads what that label reads within what the
+   * person may read, and writes there and nowhere else. Absent for a
+   * signed-in session, where each request that writes gets its label from
+   * the row it is about or from the person (server/plugins/request-label.ts),
+   * and absent on the public graph.
    */
   fixedLabel?: FixedLabel;
+  /**
+   * Set when the request came with an API key or an access token in a
+   * members-only deployment: the label it was made at. The request reads
+   * what that label reads, within what the person may read
+   * (plugins/members-only.ts narrows its clearance to that), and within it
+   * acts as its person does when signed in, except that where a request may
+   * name a label and names none, it works at this one.
+   */
+  credentialLabel?: CredentialLabel;
   /**
    * Set when a signed-in person acts as an organization
    * (x-acting-organization; docs/organizations.md, "Acting as the
@@ -538,7 +557,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
           isService: false,
           isSession: false,
           ...(membersOnly(config)
-            ? { fixedLabel: { label: resolved.token.workLabel, of: "access token" as const } }
+            ? { credentialLabel: { label: resolved.token.workLabel, of: "access token" as const } }
             : {}),
         };
         if (resolved.token.actingFor) {
@@ -582,7 +601,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
             isService: resolved.key.scope === "service",
             isSession: false,
             ...(membersOnly(config)
-              ? { fixedLabel: { label: resolved.key.workLabel, of: "API key" as const } }
+              ? { credentialLabel: { label: resolved.key.workLabel, of: "API key" as const } }
               : {}),
           };
           if (resolved.key.actingFor) {
@@ -681,8 +700,8 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
           });
         }
         // A session is the person, not the key the web tier presented for
-        // them: it has no fixed label, and says or derives one per request.
-        const { fixedLabel: _ofTheServiceKey, ...withoutFixedLabel } = auth;
+        // them: it has no label of its own, and says or derives one per request.
+        const { fixedLabel: _ofTheServiceKey, credentialLabel: _norItsLabel, ...withoutFixedLabel } = auth;
         auth = {
           ...withoutFixedLabel,
           userId: actingUser.id,

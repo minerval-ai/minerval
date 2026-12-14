@@ -494,8 +494,10 @@ export async function permissionRoutes(app: FastifyInstance): Promise<void> {
         "request is a signed-in session: a request that starts something new (a source, a " +
         "proposed node, a granting conversation, a conversation with the Assistant, an API key) " +
         "must then name one of these in `label`, and there is no default. works_at is set " +
-        "instead when the request was made with an API key or an access token, or by the " +
-        "Assistant: that credential works at one label, fixed when it was made, and names none. " +
+        "instead when the request was made by the Assistant, which works at its conversation's one " +
+        "label, or with an API key or an access token, which reads what the label it was made at " +
+        "reads: `labels` are then the ones it may name, and works_at is the one it files at when it " +
+        "names none. " +
         "For each label: what else its readers read, who reads it (who_reads, in words), and the " +
         "labels that read it, of which only those you may read are named. On a deployment whose " +
         "bottom layers are labels of their own, the public graph's label and the published one are " +
@@ -504,7 +506,7 @@ export async function permissionRoutes(app: FastifyInstance): Promise<void> {
     preHandler: signedIn,
     handler: async (request, reply) => {
       const held = await deploymentHoldsLabels();
-      const fixed = held ? request.auth?.fixedLabel : undefined;
+      const fixed = held ? (request.auth?.fixedLabel ?? request.auth?.credentialLabel) : undefined;
       return reply.send({
         must_choose: held && !fixed,
         works_at: fixed?.label ?? null,
