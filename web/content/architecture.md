@@ -694,7 +694,7 @@ judgment (§II.7): `update_claim_instance`, `detach_claim_instance`,
 instance through a record tool's `instance_id`, are refused to any run but
 the node's own Steward's (`src/llm/tools/steward-ownership.ts`). Recording
 an instance is not a write across a boundary (§VII.4), so a Researcher
-launched as a Steward's instrument records on any node too (§VII.3).
+a Steward commissioned records on any node too (§VII.3).
 
 **Reviewed and not yet reviewed.** The node's Steward is told, and the page
 says when it has not reviewed an instance (§VII.4;
@@ -1538,9 +1538,9 @@ talked about verdicts another agent had given.
 
 The checker is a Minerval-owned HTTP service, `lean-checker`, one container
 image per pin (`lean-checker/`; the image, its contract, and its first
-measurements are in `lean-checker/README.md`). It is an instrument, not an
-admin: it answers one mechanical question about one formal statement, holds
-no standing, and writes nothing to the graph; the API writes the
+measurements are in `lean-checker/README.md`). It is a service, not an
+agent: it answers one mechanical question about one formal statement and
+writes nothing to the graph; the API writes the
 `lean_checks` row from what it returns.
 
 It runs in **two lanes**, and the distinction is the security model. The
@@ -1611,9 +1611,8 @@ whichever action funded it.
 prover: an agent over the same LLM seam, run as a ledger action of kind
 `attempt_proof`, metered through the same chokepoint, traced into
 `agent_runs` and `agent_steps` with tracing forced on, and published on the
-agents pages like every other prompt. It is **an instrument, not an
-admin**: it owns no claim, holds no standing, receives no constitution
-(only the skill's `For the solver` section and a harness block), and writes
+agents pages like every other prompt. It owns no claim, receives no
+constitution (only the skill's `For the solver` section and a harness block), and writes
 nothing to the graph. Its tools are fixed at run start: the three Lean
 tools, with `lean_check` bound to the attempt's statement so it cannot
 check against a different one; the provider's code-execution container as
@@ -1670,8 +1669,8 @@ the statement.
 
 ### The researcher
 
-`researcher` (`src/llm/agents/researcher.ts`, #298) is the general
-instrument, of which the solver is the special case (special too in how it
+`researcher` (`src/llm/agents/researcher.ts`, #298) is the general case of
+bounded commissioned work, of which the solver is a narrower one (special too in how it
 starts: an attempt is a ledger row, funded through a mandate's plan or
 commissioned by a Steward from its node's money (`commission`, kind
 `proof_attempt`), and its result goes to the claim's Steward, which files a
@@ -1692,8 +1691,7 @@ was read whole, then caveats and the rest; `renderResearchReport`,
 services/research-commission-service.ts, #1396), and `get_research_run`,
 which every agent carries, reads the report as recorded with the run's
 notebook, for any run at a label the reading run reads. `delegate_research`, which ran the researcher inside
-the launcher's turn and blocked it, is retired. It answers only to its launcher, owns nothing, and cannot
-launch instruments of its own. The report opens with an outcome (answered,
+the launcher's turn and blocked it, is retired. The report opens with an outcome (answered,
 partly answered, not answered, ill posed) and gives each finding with its
 locator and the words or numbers it rests on, so the launcher can check the
 load-bearing ones cheaply.
@@ -1735,20 +1733,21 @@ affordances, so the launcher can brief it accordingly.
 
 **What it may write.** Its notebook, the provenance tables through the
 skill's tools (a reading only for a source it opened, an edge only with the
-located passage), its node's instances through the instance tools every
-agent that records them shares (`src/llm/tools/instance-tools.ts`; on the
-same runs that get the provenance recording tools, a call naming another
-node refused, since an instrument answers only to the admin that launched
-it, §VII.3, and the row's `created_by` set to `researcher`),
+located passage), instances through the instance tools every agent that
+records them shares (`src/llm/tools/instance-tools.ts`; on the same runs
+that get the provenance recording tools, on any node a source it read
+states, as an admin may, §VII.3, §VII.4, and the row's `created_by` set to
+`researcher`), a node through `propose_node` on the same runs (below),
 the stored copy of a source it fetched, and the issue reports any agent may
-raise for the maintainers. It has no tool that writes a claim,
+raise for the maintainers. It has no tool that writes
 an assessment, an argument, or an edge between claims, nor any that
 corrects, detaches or reattaches an instance: the Steward owns the instance
 set (correcting one through a record tool's `instance_id` is refused). The
 executor refuses any tool name that was not offered and any
-provenance or instance call that names a claim other than the run's, so a
+provenance call that names a node other than the run's or one it got
+through `propose_node`, so a
 name read off a page or invented by the model runs nothing. A unit test
-holds the line. Its report is the instrument's narrative and is data: the
+holds the line. Its report is the researcher's narrative and is data: the
 launcher reads it against the sources it names and records what it
 concludes in its own reasoning (§IV.1, §IV.4). Provenance rows it recorded are
 reviewed by the Steward with `provenance_get_map`, and the map's reader-
@@ -1759,7 +1758,7 @@ research a mandate commissions has no node and no
 `examine_source_id`, and the researcher withholds the provenance and
 examination tools from any run whose launcher is not a Claim Steward or a
 request (`launcherWritesGraph`, `src/services/research-run-service.ts`).
-Research the Curator or the Audit Agent launches reads and reports in the
+Research the Curator or the Audit Agent commissions reads and reports in the
 same way: the Curator owns structure, not sources, and the Audit Agent
 judges the record rather than adding to it. Both pay from their run's own
 action budget, as the Steward does from its pass's, and read back runs
@@ -1769,13 +1768,12 @@ request as filed and whoever funded it adds nothing: on a request bearing
 on one node it runs with that node (its provenance, its instances, its
 domain skills); on one bearing on several, its node provenance tools take a
 `claim_id` limited to those nodes; and it has `provenance_read_source`
-whatever the request bears on. It also has `propose_node` (`src/llm/tools/node-proposal-tools.ts`),
-which gets or mints through the Matcher the node a source states that the
+whatever the request bears on. Like a run a Steward commissioned, it has
+`propose_node` (`src/llm/tools/node-proposal-tools.ts`), which gets or mints through the Matcher the node a source states that the
 graph does not hold, and it may record provenance on each node it gets
-that way as on the request's own (#1384). It records instances on any node
+that way as on its own node or the request's (#1384). It records instances on any node
 a source it reads states, naming the node, as an admin may (§VII.3, §VII.4). It records no assessment: a node it mints is
-assessed by its own Steward in a pass someone commissions. A Researcher
-launched as an instrument mints nothing (§VII.3). A scoping run does not do the work and
+assessed by its own Steward in a pass someone commissions. A scoping run does not do the work and
 records nothing. Each run on a request opens with the latest earlier run's
 notebook and report, so a programme carried out in stages begins each
 stage where the last stopped.

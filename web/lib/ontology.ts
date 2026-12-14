@@ -24,7 +24,7 @@ export const DEFINED_IN = {
   list: "/docs/constitution#ii6-artifacts",
   artifact: "/docs/constitution#ii6-artifacts",
   standing: "/docs/constitution#iv2-explicit-uncertainty",
-  request: "/docs/constitution#vii3-instruments",
+  request: "/docs/constitution#vii3-research",
   importance: "/docs/constitution#vi2-claim-importance-and-proportional-effort",
   effect: "/docs/constitution#iii1-decomposition",
   // The prize vocabulary is defined by the official rules, not the

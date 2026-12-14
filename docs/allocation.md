@@ -135,7 +135,7 @@ mission would need:
 - **commission research and fund requests** (`commission` kind
   `research`, with `research_tier` and, optionally,
   `contribution_budget_owls`; get_research_run, list_requests,
-  fund_request), the same instrument and the same request funding the
+  fund_request), the same research commission and the same request funding the
   owner's chat carries; a research report returns into the session;
 - **decide what its officers escalate** (decide_petitions, hold, decline,
   commission, naming each by id; "The Grantmaker's session", below);
@@ -1073,7 +1073,7 @@ lane's day, a paid order's quoted cap, the remaining budget of a funding
 job, a mandate's uncommitted budget, or the operation's cap for a reader's
 request (docs/architecture.md describes the Steward lanes). The agent
 is told the figure in its task message, sees what it has spent after every
-turn (the spend line, the same one the instruments use), and gets a notice
+turn (the spend line, the same one the researcher and the solver use), and gets a notice
 when most of it is gone and another when all of it is. A paid tool (web
 search, Elicit, Pangram, a proof check, a connection's tool its
 administrator priced) states

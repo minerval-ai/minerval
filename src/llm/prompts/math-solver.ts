@@ -1,7 +1,7 @@
 /**
  * The solver's prompt (docs/mathematics.md §7.1 and Appendix C).
  *
- * The solver is an instrument, not an administrator: it receives no
+ * The solver works without the constitution: it receives no
  * constitution, no role, and no domain skill. Its system prompt is the one
  * short block below, written for a reader who knows mathematics and Lean
  * and nothing about this platform, so that nothing in it competes with the
