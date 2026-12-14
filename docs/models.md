@@ -19,7 +19,12 @@ Artifact Steward in the model role.
 The description is the model as the graph presents it. A figure is a
 fenced block whose info string is `svg`, with the caption after `svg` on
 the fence line; the page shows it as an image, so it runs no script and
-fetches nothing. A node the description names inline, as `[[claim:<uuid>|words]]`
+fetches nothing. Math is TeX, typeset with KaTeX (`remark-math` and
+`rehype-katex` in `web/app/ask/prose.tsx`): `$…$` inline, and `$$…$$` as a
+paragraph of its own for a displayed formula. A `$` pair that reads as money
+(a space just inside either dollar, or a digit right after the closing one)
+stays text (`web/lib/remark-math-guard.ts`), and `\$` is a dollar sign. Only
+a document's body is read this way; replies and conversations are not. A node the description names inline, as `[[claim:<uuid>|words]]`
 or `[[claim:<uuid>]]`, reads as a link in the sentence, and `[claim:<uuid>]`
 as a mark after words that already say it, each with its judgment on hover; one set out as a card with `{{node}}`,
 `{{nodes}}` or `{{decomposition}}` is shown with its own judgment. Either
