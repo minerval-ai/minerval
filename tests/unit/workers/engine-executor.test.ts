@@ -160,6 +160,7 @@ vi.mock("../../../src/llm/agents/lookout.js", () => ({
 }));
 
 vi.mock("../../../src/services/lookout-service.js", () => ({
+  fundNodeLookoutRuns: vi.fn(async () => 0),
   recordLookoutRun: vi.fn(async (input: Record<string, unknown>) => {
     state.lookoutStamps.push(input);
   }),

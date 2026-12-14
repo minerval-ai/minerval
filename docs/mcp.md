@@ -572,7 +572,10 @@ read of a claim, use a card.
   and petitions, and what its Grantmaker is watching for: its next
   check-in and the subscriptions it and the mandate's inbox hold, public
   ones only), `fund_mandate`, `withdraw_from_mandate` (take back your
-  share of a mandate's uncommitted money), `get_mandate_lookout`.
+  share of a mandate's uncommitted money), `get_mandate_lookout`,
+  `get_lookout_feed_items` (the items any lookout's feeds recorded, a
+  mandate's lookout or a node's, by the lookout's id: what the agents'
+  `feed_items` reads).
   Mandate and grant reads carry `page_url` (the mandate's page) and, for
   its funder, `funder_url` (their page for it, with its Grantmaker); a
   granting conversation carries its own page and, once funded, the

@@ -38,6 +38,14 @@ describe("the officer's generic tools", () => {
     expect(createOfficerGenericTools("openai/gpt-6-luna", []).pointerNote).toBe("");
   });
 
+  it("offers the whole lookout set, for the mandate's own lookouts, to an officer as to the Grantmaker", () => {
+    for (const role of ["officer", "grantmaker"] as const) {
+      expect(names(getOfficerToolDefinitions(role))).toEqual(
+        expect.arrayContaining(["post_lookout", "update_lookout", "add_feed", "update_feed", "poke_lookout", "list_lookouts", "lookout_report", "feed_report"])
+      );
+    }
+  });
+
   it("tells the officer a held item comes back with what the runs it named came to", () => {
     const hold = getOfficerToolDefinitions("officer").find((t) => t.name === "hold")!;
     expect(hold.description).toMatch(/for each run named, how it ended, what it spent and what came of it/);

@@ -126,7 +126,7 @@ export const MODES: Record<string, { label: string; tone: Tone; line: string }> 
   redactor: {
     label: "Redactor",
     tone: "info",
-    line: "Redacted and audited, then goes",
+    line: "Redacted, then goes",
   },
   person: {
     label: "Person decides",
@@ -156,7 +156,6 @@ const WAITING_GROUPS: Array<{
     tone: "neu",
     holders: ["redactor_run", "redactor"],
   },
-  { key: "audit", label: "audit", tone: "neu", holders: ["check"] },
   {
     key: "people",
     label: "people",

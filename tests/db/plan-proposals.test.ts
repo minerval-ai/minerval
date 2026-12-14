@@ -247,9 +247,12 @@ describe("a plan around a node the graph does not hold (#656)", () => {
     await review(filed!.id, "reject", "A sentiment, not a proposition that evidence could bear on.");
     await materializePlanItems(grantId);
     const p = await plan(grantId);
-    expect(p.items[0]!.ledger!.status).toBe("blocked");
+    // A rejection decides the proposal: it and the work that names it are
+    // cancelled, not left open as if something were still to come.
+    expect(p.items[0]!.ledger!.status).toBe("cancelled");
     expect(p.items[0]!.ledger!.reason).toContain("A sentiment, not a proposition");
-    expect(p.items[1]!.ledger!.status).toBe("blocked");
+    expect(p.items[1]!.ledger!.status).toBe("cancelled");
+    expect(p.items[1]!.ledger!.reason).toContain("was rejected");
     expect(p.items[1]!.claim_id).toBeUndefined();
     expect(p.scope).toBeNull();
     const rows = await rawQuery(

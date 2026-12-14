@@ -11,7 +11,10 @@ const SOURCE = "55555555-5555-5555-5555-555555555555";
 const INST = "66666666-6666-6666-6666-666666666666";
 
 const { usage } = vi.hoisted(() => ({
-  usage: { claimId: "11111111-1111-1111-1111-111111111111" as string | undefined },
+  usage: {
+    claimId: "11111111-1111-1111-1111-111111111111" as string | undefined,
+    agent: "steward" as string | undefined,
+  },
 }));
 
 vi.mock("../../../../src/db/client.js", () => ({
@@ -42,7 +45,6 @@ vi.mock("../../../../src/services/source-service.js", () => ({
 import {
   executeArgumentInstanceTool,
   getArgumentInstanceToolDefinition,
-  getResearcherArgumentInstanceToolDefinition,
 } from "../../../../src/llm/tools/argument-instance-tools.js";
 import { getStewardToolDefinitions } from "../../../../src/llm/tools/steward-tools.js";
 import { getArgument } from "../../../../src/services/argument-service.js";
@@ -79,19 +81,16 @@ function parse(out: string | null) {
 beforeEach(() => {
   vi.clearAllMocks();
   usage.claimId = OWN;
+  usage.agent = "steward";
   vi.mocked(getArgument).mockResolvedValue(argument() as never);
   vi.mocked(findArgumentInstance).mockResolvedValue(null);
 });
 
 describe("record_argument_instance", () => {
-  it("is in the Steward's toolset, and the researcher's version cannot correct", () => {
-    expect(getStewardToolDefinitions().map((t) => t.name)).toContain("record_argument_instance");
-    const steward = getArgumentInstanceToolDefinition().input_schema as { properties: Record<string, unknown> };
-    const researcher = getResearcherArgumentInstanceToolDefinition().input_schema as {
-      properties: Record<string, unknown>;
-    };
-    expect(steward.properties).toHaveProperty("instance_id");
-    expect(researcher.properties).not.toHaveProperty("instance_id");
+  it("is one tool, the Steward's, with instance_id for correcting", () => {
+    const steward = getStewardToolDefinitions().find((t) => t.name === "record_argument_instance")!;
+    expect(steward).toEqual(getArgumentInstanceToolDefinition());
+    expect((steward.input_schema as { properties: Record<string, unknown> }).properties).toHaveProperty("instance_id");
   });
 
   it("returns null for a tool it does not own", async () => {
@@ -112,21 +111,20 @@ describe("record_argument_instance", () => {
     );
   });
 
-  it("refuses an argument on another node", async () => {
+  it("records on an argument on another node, as whoever read the source (§II.7)", async () => {
     vi.mocked(getArgument).mockResolvedValue(argument({ claimId: OTHER }) as never);
     const out = parse(await executeArgumentInstanceTool("record_argument_instance", NEW));
-    expect(out.success).toBe(false);
-    expect(insertArgumentInstance).not.toHaveBeenCalled();
+    expect(out.success).toBe(true);
+    expect(insertArgumentInstance).toHaveBeenCalledWith(expect.objectContaining({ argumentId: ARG, createdBy: "claim_steward" }));
   });
 
-  it("holds a researcher to the run's node", async () => {
+  it("records as the agent that read the source", async () => {
+    usage.agent = "curator";
     usage.claimId = undefined;
     vi.mocked(getArgument).mockResolvedValue(argument({ claimId: OTHER }) as never);
-    const out = parse(
-      await executeArgumentInstanceTool("record_argument_instance", NEW, { recordedBy: "researcher", nodeId: OWN })
-    );
-    expect(out.success).toBe(false);
-    expect(out.message).toContain("the node this run serves");
+    const out = parse(await executeArgumentInstanceTool("record_argument_instance", NEW));
+    expect(out.success).toBe(true);
+    expect(insertArgumentInstance).toHaveBeenCalledWith(expect.objectContaining({ createdBy: "curator" }));
   });
 
   it("records on a retired argument without bringing it back", async () => {
@@ -182,25 +180,26 @@ describe("record_argument_instance", () => {
     expect(insertArgumentInstance).not.toHaveBeenCalled();
   });
 
-  it("lets the Steward correct an instance, and not a researcher", async () => {
-    const steward = parse(
-      await executeArgumentInstanceTool("record_argument_instance", {
-        argument_id: ARG,
-        instance_id: INST,
-        reading: "full",
-      })
-    );
+  it("lets the node's Steward correct an instance, and no one else", async () => {
+    const correct = { argument_id: ARG, instance_id: INST, reading: "full" };
+    const steward = parse(await executeArgumentInstanceTool("record_argument_instance", correct));
     expect(steward.success).toBe(true);
     expect(updateArgumentInstance).toHaveBeenCalledWith(
       expect.objectContaining({ instanceId: INST, argumentId: ARG, reading: "full" })
     );
-    const researcher = parse(
-      await executeArgumentInstanceTool(
-        "record_argument_instance",
-        { argument_id: ARG, instance_id: INST, reading: "full" },
-        { recordedBy: "researcher", nodeId: OWN }
-      )
-    );
-    expect(researcher.success).toBe(false);
+    vi.mocked(updateArgumentInstance).mockClear();
+
+    // Another node's Steward.
+    vi.mocked(getArgument).mockResolvedValue(argument({ claimId: OTHER }) as never);
+    expect(parse(await executeArgumentInstanceTool("record_argument_instance", correct)).success).toBe(false);
+    // Any other agent, on this node too.
+    vi.mocked(getArgument).mockResolvedValue(argument() as never);
+    for (const agent of ["researcher", "curator"]) {
+      usage.agent = agent;
+      const out = parse(await executeArgumentInstanceTool("record_argument_instance", correct));
+      expect(out.success).toBe(false);
+      expect(out.message).toContain("its Steward's");
+    }
+    expect(updateArgumentInstance).not.toHaveBeenCalled();
   });
 });

@@ -31,8 +31,8 @@ export const isGateKind = (k: unknown): k is GateKind => typeof k === "string" &
 
 /**
  * How a gate treats an item. `open`: it goes as written, and no Redactor
- * runs. `redactor`: the Redactor works under the boundary's policy, Audit
- * checks its work, and what the Redactor let through goes with nobody
+ * runs. `redactor`: the Redactor works under the boundary's policy, and
+ * what it let through goes with nobody
  * waiting on a person. `person`: the Redactor does the same work as a
  * proposal, and each part waits for the people who consent for the
  * parties it rests on.
@@ -40,7 +40,7 @@ export const isGateKind = (k: unknown): k is GateKind => typeof k === "string" &
 export const GATE_MODES = {
   open: "Open: it goes as written. No Redactor runs and nothing is removed.",
   redactor:
-    "The Redactor decides: it removes what the policy protects, may hold or delay a part, and Audit checks its work. What it let through goes, with nobody waiting on a person.",
+    "The Redactor decides: it removes what the policy protects, may hold or delay a part. What it let through goes, with nobody waiting on a person.",
   person:
     "A person decides as well: the Redactor does the same work as a proposal, and each part then waits for the people who consent for the parties it rests on. They approve it as proposed or change it with the same acts.",
 } as const;
@@ -158,7 +158,6 @@ export type GateAct = keyof typeof GATE_ACTS;
 export const HOLDERS = {
   funds: "waiting for the budget that pays for its redaction",
   redactor_run: "waiting for the Redactor's run",
-  check: "waiting for Audit's check of the redaction",
   redactor: "held by the Redactor",
   person: "held by a person",
   waiting_on_person: "waiting for a person's decision",

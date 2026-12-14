@@ -73,10 +73,12 @@ function href(party: string, kind: string | undefined, item?: string): string {
   return `/gate?${q.toString()}`;
 }
 
-/** What an item is called in the queue and at the head of the document: the node's words, or the kind's. */
+/** What an item is called in the queue and at the head of the document: the node's words, the item's own title, what it is about, or the kind's. */
 function titleOf(item: QueueItem): { text: string; serif: boolean; faint?: boolean } {
   if (item.node) return { text: item.node, serif: true };
   if (item.wording_as_it_would_be_released) return { text: item.wording_as_it_would_be_released, serif: true };
+  if (item.title_as_it_would_be_released) return { text: item.title_as_it_would_be_released, serif: true };
+  if (item.about) return { text: item.about.text, serif: true };
   if (item.kind_of_thing !== "page") return { text: capital(item.kind_of_thing_in_words), serif: false };
   return { text: "A page of a node you do not read", serif: false, faint: true };
 }
@@ -383,7 +385,7 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
         {first.waiting_since && (
           <>
             <span>·</span>
-            <span title={`Its redaction was checked on ${shortWhen(first.waiting_since)}`}>waiting {age(first.waiting_since)}</span>
+            <span title={`It reached the gate on ${shortWhen(first.waiting_since)}`}>waiting {age(first.waiting_since)}</span>
           </>
         )}
         {first.node && first.node_id && (
@@ -420,12 +422,14 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
           </>
         )}
       </div>
-      <div className="w-review-facts">
-        <Pill tone={audit.tone} title={audit.title}>
-          {audit.text}
-        </Pill>
-        <Tip>Audit checks the Redactor&apos;s work: that what it removed follows the policy and that the reasoning left still supports the verdict.</Tip>
-      </div>
+      {audit && (
+        <div className="w-review-facts">
+          <Pill tone={audit.tone} title={audit.title}>
+            {audit.text}
+          </Pill>
+          <Tip>Audit checked the Redactor&apos;s work on this version: that what it removed followed the policy and that the reasoning left still supported the verdict.</Tip>
+        </div>
+      )}
       {unread && <div className="w-review-unread">{unread}</div>}
       {first.leaves_once && <div className="w-review-unread">{first.leaves_once}</div>}
 

@@ -309,8 +309,7 @@ export default function Page() {
       <p>
         Under <b>Boundaries</b> (<code>/gates</code>), the Rules tab of the boundary to outside says how each kind of thing is treated
         on its way out. Each kind can be{" "}
-        <b>open</b> (it goes as written), left to <b>the Redactor</b> (an agent removes what your redaction policy names, and Audit
-        checks its work), or set so that <b>a person decides as well</b>. Most kinds start with the Redactor. For your first weeks,
+        <b>open</b> (it goes as written), left to <b>the Redactor</b> (an agent removes what your redaction policy names), or set so that <b>a person decides as well</b>. Most kinds start with the Redactor. For your first weeks,
         set <em>a node&rsquo;s page</em>, <em>mandate terms</em> and <em>proposal</em> to &ldquo;a person decides as well&rdquo;: you
         see every redaction the Redactor proposes, and you learn what it does before trusting it alone.
       </p>
@@ -336,7 +335,7 @@ export default function Page() {
           <p>
             On the node&rsquo;s page, choose the assessment at your label in the strip above it and press <b>Release outside…</b>.
             Choose outside, once or standing (standing sends each later version too), and the node alone or with what sits under it,
-            and press <b>Send to the gate</b>. Nothing crosses yet: the page waits at the gate for the Redactor, Audit&rsquo;s check and,
+            and press <b>Send to the gate</b>. Nothing crosses yet: the page waits at the gate for the Redactor and,
             where the gate is set so, a person&rsquo;s approval.
           </p>
         </li>

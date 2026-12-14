@@ -11,8 +11,8 @@
  * An item of any kind is recorded the way a node's page is: what is always
  * shown of it, and its parts as written, each resting on the parties whose
  * material it draws on (release-service.ts, recordVersion). From there the
- * gate is the same for all of them: the setting, the Redactor's run and
- * Audit's check of it, a person where the setting asks for one, the
+ * gate is the same for all of them: the setting, the Redactor's run, a
+ * person where the setting asks for one, the
  * fingerprint, and arrival on the other side (release-gate-service.ts).
  *
  * The offer names rows and passes no text: the item's parts are composed
@@ -57,7 +57,7 @@ export interface GateOffer {
     | { nodeId: string; amountMicroUsd: number; versionAt?: string };
   /** The row at `toLabel` that asked, where one did. Toward outside, the public graph's own id for it. */
   replyTo?: { requestId: string } | { grantId: string } | { messageId: string };
-  /** The mandate whose budget pays the Redactor's run and Audit's check, and, for funding, the work. */
+  /** The mandate whose budget pays the Redactor's run, and, for funding, the work. */
   payer?: { grantId: string };
 }
 

@@ -283,6 +283,10 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     name: "get_node_lookouts",
     note: "Free. The watches a node's own Steward keeps on it; a mandate's lookouts are on get_mandate_lookout.",
   },
+  "GET /lookouts/:id/feed-items": {
+    name: "get_lookout_feed_items",
+    note: "Free. Any lookout's, a mandate's or a node's, by its id from get_mandate_lookout or get_node_lookouts.",
+  },
 
   // ---- the Assistant (#646): reads of the account's own conversations ----
   "GET /assistant/conversations": { name: "list_assistant_conversations" },

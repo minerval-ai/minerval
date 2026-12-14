@@ -1,6 +1,9 @@
 /**
  * Feed tools (#305): the lookout's inbox of items from the feeds it
- * follows, and read_listing, shared with the Grantmaker.
+ * follows, its own feeds' rules, and read_listing, shared with the lookout
+ * tools (lookout-tools.ts). A mandate's lookout and a node's have the same
+ * tools; what it commissions is paid from the money behind it, and what it
+ * raises goes to whoever posted it (lookout-service.ts, actOnFind).
  *
  * The lookout reads at whatever depth it judges the job needs — a lead, an
  * outline, one section, or the whole document in pages. Nothing here
@@ -20,7 +23,7 @@ import {
   readListing,
   triageItems,
   updateFeed,
-  LOOKOUT_SETTABLE_WAKE_RULES,
+  FEED_WAKE_RULES,
   READ_VIEWS,
   TRIAGE_DECISIONS,
 } from "../../services/feed-service.js";
@@ -112,9 +115,9 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
       description:
         "Record your decision on inbox items, many per call. ingest: raise " +
         "the item's URL for ingestion, as propose_ingest does: commissioned " +
-        "within your limit, or raised to the mandate's program officers (refused for a " +
+        "within your limits, or raised as propose_ingest raises (refused for a " +
         "URL already read in full or for the same focus, or already on the " +
-        "plan). skip: not worth ingesting. defer: come back " +
+        "mandate's plan). skip: not worth ingesting. defer: come back " +
         "to it on a later run. A reason is optional, and for an ingest it " +
         "becomes the plan item's rationale. An ingest carries the feed's " +
         "default focus, if it has one, unless you give your own: a focus " +
@@ -158,28 +161,36 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
     {
       name: "set_feed_rule",
       description:
-        "Change when one of your feeds wakes you, in either direction. " +
-        "wake=batch: when batch_size new items have arrived since you were " +
-        "last woken for it, or the oldest has waited max_wait_hours; " +
-        "wake=each: on any new item; wake=heartbeat: never, its items wait " +
-        "for your heartbeat; wake=paused: never, it keeps polling. " +
+        "Change one of your feeds: when it wakes you, its cadence, its default " +
+        "focus, or whether you follow it at all. wake=batch: when batch_size new " +
+        "items have arrived since you were last woken for it, or the oldest has " +
+        "waited max_wait_hours; wake=each: on any new item; wake=heartbeat: " +
+        "never, its items wait for your heartbeat; wake=paused: never, it keeps " +
+        "polling; wake=auto_ingest: no run, each new item is an ingest, " +
+        "commissioned within your limits from the money you run on and raised " +
+        "otherwise, as triage_items' ingest is, without your reading it. " +
         "min_wake_hours spaces wakes out; poll_hours is how often it is " +
         "checked; retain_days is how long an untriaged item waits before it " +
-        "expires. A feed your Grantmaker set to auto_ingest is theirs to " +
-        "change. queue_seen puts the items recorded as seen when the feed was " +
-        "first followed in your inbox as new, worked under the feed's rule as " +
-        "it stands after this change; the result says how many were queued. " +
-        "A note of 10 characters or more reaches your Grantmaker with the change.",
+        "expires. ingest_focus is the subject every ingest from it is read " +
+        "for unless a triage gives its own (\"\" clears it). status=removed " +
+        "stops following it; status=active brings it back. queue_seen puts " +
+        "the items recorded as seen when the feed was first followed in your " +
+        "inbox as new, worked under the feed's rule as it stands after this " +
+        "change; the result says how many were queued. A note of 10 " +
+        "characters or more reaches whoever posted you with the change, as " +
+        "leave_note does.",
       input_schema: {
         type: "object" as const,
         properties: {
           feed_id: { type: "string" },
-          wake: { type: "string", enum: [...LOOKOUT_SETTABLE_WAKE_RULES] },
+          wake: { type: "string", enum: [...FEED_WAKE_RULES] },
           batch_size: { type: "number" },
           max_wait_hours: { type: "number" },
           min_wake_hours: { type: "number" },
           poll_hours: { type: "number" },
           retain_days: { type: "number" },
+          ingest_focus: { type: "string" },
+          status: { type: "string", enum: ["active", "removed"] },
           queue_seen: { type: "boolean" },
           note: { type: "string" },
         },
@@ -196,7 +207,8 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
  */
 export function createLookoutFeedTools(ctx: {
   lookoutId: string;
-  grantId: string;
+  /** The lookout's mandate; null for a node's lookout. */
+  grantId: string | null;
   commissionLimitMicroUsd: number;
   onIngested: (n: number) => void;
 }): {
@@ -265,7 +277,6 @@ export function createLookoutFeedTools(ctx: {
         const res = await updateFeed({
           lookoutId: ctx.lookoutId,
           feedId: String(input.feed_id ?? ""),
-          by: "lookout",
           rule: {
             wake: input.wake,
             batchSize: input.batch_size,
@@ -274,14 +285,16 @@ export function createLookoutFeedTools(ctx: {
             pollHours: input.poll_hours,
             retainDays: input.retain_days,
           },
+          ...(typeof input.status === "string" ? { status: input.status } : {}),
+          ...(typeof input.ingest_focus === "string" ? { ingestFocus: input.ingest_focus } : {}),
           ...(input.queue_seen === true ? { queueSeen: true } : {}),
         });
-        // The why reaches the Grantmaker with the change.
+        // The why reaches whoever posted the lookout with the change.
         const note = typeof input.note === "string" ? input.note.trim() : "";
         if (res.ok && note.length >= 10) {
           await flagNote({
             lookoutId: ctx.lookoutId,
-            text: `Changed the wake rule of feed ${res.feed_id}: ${note}`,
+            text: `Changed feed ${res.feed_id}: ${note}`,
           });
         }
         return JSON.stringify(res);

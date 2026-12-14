@@ -48,8 +48,8 @@ whose material it draws on. An answer's parts are where the request stands
 with its keeper's note, one sentence for each piece of work, and each
 paragraph of what the work found. Every part is text exactly as an agent
 or a person wrote it at the label, or a sentence in fixed words. The
-Redactor, Audit's check, the fingerprint and consent then work on any item
-as they do on a page.
+Redactor, the fingerprint and consent then work on any item as they do on
+a page.
 
 Work offers an item with one call, `offerToGate` in
 `src/services/gate-service.ts`, naming the rows and passing no text. The
@@ -114,9 +114,6 @@ it is narrower than a removal (`restoreAtGate`):
   read;
 - the item itself has not been released.
 
-Audit does not check it again; its answer says so (below, and
-[releasing-a-page.md](releasing-a-page.md), "The check").
-
 ### Asking a person
 
 The Redactor has one act a person does not: `refer_to_person`, which asks
@@ -143,20 +140,14 @@ does its own work first, so that a person who agrees only approves. This
 is how a gate can be left to the Redactor and still bring its people the
 cases they want to see.
 
-Audit checks each round of the Redactor's work before the item goes on
-(`redaction_fidelity`): whether anything the policy protects passed,
-whether anything was removed or held that the policy does not name, and,
-for a page, whether what remains still supports the verdict. It is the
-check on the Redactor, and it needs no person.
-
 ## Settings
 
 A gate treats an item in one of three ways (`GATE_MODES`):
 
 - **`open`**: it goes as written. No Redactor runs, nothing is removed, and
   nothing is paid.
-- **`redactor`**: the Redactor works, Audit checks its work, and what the
-  Redactor let through goes, with nobody waiting on a person.
+- **`redactor`**: the Redactor works, and what it let through goes, with
+  nobody waiting on a person.
 - **`person`**: the Redactor does the same work as a proposal, and each
   part then waits for the people who hold `consent` for the parties it
   rests on. They approve it as proposed, in one act for a whole item, or
@@ -233,16 +224,15 @@ produced.
   with its terms. It starts off.
 
 The reason it starts off is cost and the outer boundary. Under the
-Redactor's decision each version of a page costs a Redactor's run and
-Audit's check of it, charged to the budget of the work that produced the
-page, so "everything" roughly adds those two runs to every assessment at
-the label, whether or not anyone below wants the page. And the gate to
+Redactor's decision each version of a page costs a Redactor's run,
+charged to the budget of the work that produced the page, so "everything"
+roughly adds that run to every assessment at the label, whether or not anyone below wants the page. And the gate to
 outside is the same gate with the same starting position: a gate that
 started with everything flowing would publish every inside page.
 
 ## Who pays
 
-The Redactor's run and Audit's check are paid for with no person's act
+The Redactor's run is paid for with no person's act
 (`payForGateWork` in `src/services/release-service.ts`). Sending a result
 down is part of the work that produced it, so it is paid from that work's
 budget: the mandate the offer named; else the mandate whose budget paid
@@ -310,8 +300,7 @@ tab can save the draft it tried as the next version.
 
 `GET /gate/backlog` says, for each gate toward a label the caller reads,
 how many items have not gone through, of what kinds, for how long, and what
-each waits on: the budget, the Redactor's run, Audit's check, the
-Redactor's hold, a person's hold or decision (by party), a referral by the
+each waits on: the budget, the Redactor's run, the Redactor's hold, a person's hold or decision (by party), a referral by the
 Redactor to a person, a delay. Each gate also says how many items wait on
 a person (`items_waiting_on_a_person`) and how many of those the Redactor
 referred (`items_referred`). It is

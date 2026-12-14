@@ -139,9 +139,13 @@ describe("Steward runner by kind", () => {
     for (const t of ["add_answer", "add_subquestion", "add_presupposition", "update_question_assessment", "record_question_instance", "file_request"]) {
       expect(names).toContain(t);
     }
-    for (const t of ["update_claim_assessment", "record_claim_instance", "add_argument", "update_quantity_estimate"]) {
+    for (const t of ["update_claim_assessment", "add_argument", "update_quantity_estimate"]) {
       expect(names).not.toContain(t);
     }
+    // The instance tools record on the node they name, whatever this run
+    // stewards (instance-tools.ts): a question's Steward has all three.
+    for (const t of ["record_claim_instance", "record_argument_instance"]) expect(names).toContain(t);
+    expect(names.filter((n) => n === "record_question_instance")).toHaveLength(1);
     expect(opts.initialMessages[0]!.content).toContain("update_question_assessment");
     expect(opts.finalToolNudge.message).toContain("update_question_assessment");
   });
@@ -155,9 +159,14 @@ describe("Steward runner by kind", () => {
       expect(names).toContain(t);
     }
     expect(names).not.toContain("add_answer");
-    // Both always refuse a quantity (#711); the Quantities section maps them.
+    // update_claim_assessment always refuses a quantity (#711); the
+    // Quantities section maps it. record_claim_instance records on the
+    // claim the call names, so a quantity's Steward has it as every
+    // Steward does, with the other instance tools.
     expect(names).not.toContain("update_claim_assessment");
-    expect(names).not.toContain("record_claim_instance");
+    for (const t of ["record_claim_instance", "record_question_instance", "record_argument_instance"]) {
+      expect(names.filter((n) => n === t)).toHaveLength(1);
+    }
     expect(opts.system[0]).toMatch(/update_quantity_estimate and record_estimate\s+take the place of/);
     expect(opts.initialMessages[0]!.content).toContain("Quantity ID:");
     expect(opts.initialMessages[0]!.content).toContain("update_quantity_estimate");
@@ -178,7 +187,10 @@ describe("an artifact's Steward keeps its sources (§II.6, §II.7)", () => {
   it("is offered the instance tools and told how to cite a source", async () => {
     const opts = await run("artifact");
     const names = opts.tools.map((t) => t.name);
-    for (const t of ["record_claim_instance", "update_claim_instance", "detach_claim_instance", "reattach_claim_instance", "set_instance_order"]) {
+    for (const t of [
+      "record_claim_instance", "update_claim_instance", "detach_claim_instance", "reattach_claim_instance", "set_instance_order",
+      "record_question_instance", "record_argument_instance",
+    ]) {
       expect(names).toContain(t);
     }
     for (const t of ["update_claim_assessment", "add_argument", "add_decomposition_edge"]) {

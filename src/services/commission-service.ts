@@ -37,7 +37,6 @@ import { requestQuoteNote } from "./request-service.js";
 import { stewardPark, stewardParkNote, type StewardPark } from "./steward-park-reason.js";
 import { faultWaitSentence, type FaultWait } from "./deployment-fault.js";
 import { mergedAliasRefusal } from "./claim-alias-service.js";
-import { LOOKOUT_FUND_GROUP } from "./lookout-fund-group.js";
 import { NODE_FUND_PREFIX } from "./node-fund-group.js";
 import { RESEARCHER_KINDS, RESEARCHER_PAUSED_NOTE, researcherOffMessage, researcherState } from "./researcher-availability.js";
 
@@ -47,14 +46,11 @@ export type CommissionPayer =
   /** A running agent paying from its own budget: the action it is running. */
   | { kind: "run"; actionId: string }
   /**
-   * A Steward's lookout paying from the fund its Steward put up
-   * (lookout-fund.ts): its runs, and what it commissions within its limit.
-   */
-  | { kind: "fund"; lookoutId: string }
-  /**
-   * A node's own fund (node-fund-service.ts), drawn on by its Steward:
-   * `group` is the fund's group. Money drawn from it records the fund, so
-   * what the run it pays for leaves unspent goes back there.
+   * A node's own fund (node-fund-service.ts), drawn on by its Steward, and
+   * paying for its node's lookouts' runs and what they commission within
+   * their limits (lookout-service.ts): `group` is the fund's group. Money
+   * drawn from it records the fund, so what the run it pays for leaves
+   * unspent goes back there.
    */
   | { kind: "node_fund"; group: string };
 
@@ -157,8 +153,6 @@ export type CommissionResult =
         | "OVER_LOOKOUT_WINDOW"
         | "INSUFFICIENT_OWLS"
         | "OVER_RUN_BUDGET"
-        /** More than a Steward's lookout has left in its fund (lookout-fund.ts). */
-        | "OVER_LOOKOUT_FUND"
         /** More than a node's fund holds (node-fund-service.ts). */
         | "OVER_NODE_FUND"
         | "PAYER_INACTIVE"
@@ -500,7 +494,7 @@ function placeExclusive(input: PlaceInput): Promise<Placed | { ok: false; live: 
 
 interface PlaceInput {
   group: string;
-  /** The row it pays for; null for money placed on a group as a whole (a lookout's fund). */
+  /** The row it pays for; null for money placed on a group as a whole (a node's fund). */
   actionId: string | null;
   claimId: string | null;
   payer: CommissionPayer;
@@ -617,14 +611,14 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
     return { ok: true, allocationId: id };
   }
 
-  // A running agent paying from its own budget, or a lookout from its fund:
+  // A running agent paying from its own budget, or a node's fund paying:
   // move the amount from the allocations that hold it onto the new one,
   // payer by payer, so the money keeps its payer.
   return withTransaction(async (tx) => {
     const live = await liveInGroup(tx);
     if (live) return { ok: false, live } as const;
-    const fund = payer.kind === "fund" || payer.kind === "node_fund";
-    const fundGroup = payer.kind === "fund" ? LOOKOUT_FUND_GROUP(payer.lookoutId) : payer.kind === "node_fund" ? payer.group : null;
+    const fund = payer.kind === "node_fund";
+    const fundGroup = payer.kind === "node_fund" ? payer.group : null;
     // Money placed into a node's fund is the fund's own: it records no fund
     // to return to (it is already there).
     const intoNodeFund = input.group.startsWith(NODE_FUND_PREFIX);
@@ -633,7 +627,7 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
       fund_group: string | null;
     }>(
       fund
-        ? // The fund's rows (lookout-fund.ts, node-fund-service.ts), less a
+        ? // The fund's rows (node-fund-service.ts), less a
           // mandate's that has since closed: its money is not the fund's to
           // spend any more.
           `SELECT al.id, al.grant_id, al.user_id, al.created_at, al.fund_group,
@@ -659,17 +653,28 @@ async function place(input: PlaceInput, exclusive: boolean): Promise<Placed | { 
             FOR UPDATE OF al`,
       [fund ? fundGroup : payer.actionId]
     );
+    // A node's lookout's window (#1043), read behind the fund's row locks,
+    // as a mandate's is behind its lock: the fund bounds what it may spend
+    // in all, the window what it may commit alone in a short time.
+    if (fund && input.lookoutId) {
+      const w = await lookoutWindow(input.lookoutId, tx);
+      if (w && w.windowMicroUsd > 0 && budget > w.leftMicroUsd) {
+        return {
+          ok: false,
+          code: "OVER_LOOKOUT_WINDOW",
+          message: lookoutWindowRefusal(w, budget),
+          roomMicroUsd: w.leftMicroUsd,
+        } as const;
+      }
+    }
     const available = sources.reduce((s, r) => s + Number(r.unspent), 0);
     if (available < budget) {
       return {
         ok: false,
-        code: payer.kind === "node_fund" ? "OVER_NODE_FUND" : fund ? "OVER_LOOKOUT_FUND" : "OVER_RUN_BUDGET",
-        message:
-          payer.kind === "node_fund"
-            ? `${owls(budget)} owls is more than the node's fund holds (${owls(available)} owls).`
-            : fund
-              ? `A budget of ${owls(budget)} owls is more than your fund holds (${owls(available)} owls).`
-              : `A budget of ${owls(budget)} owls is more than the paying run holds (${owls(available)} owls).`,
+        code: fund ? "OVER_NODE_FUND" : "OVER_RUN_BUDGET",
+        message: fund
+          ? `${owls(budget)} owls is more than the node's fund holds (${owls(available)} owls).`
+          : `A budget of ${owls(budget)} owls is more than the paying run holds (${owls(available)} owls).`,
         roomMicroUsd: available,
       } as const;
     }
