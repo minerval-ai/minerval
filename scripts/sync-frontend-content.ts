@@ -171,14 +171,14 @@ const AGENTS: AgentMeta[] = [
     model: modelLabel(MODELS.frontier), fn: getDisputeArbitratorSystemPrompt },
   { key: "audit-agent", name: "Audit Agent", stage: 7, group: "governance",
     tagline: "Quality control over the governance system itself: flags issues, adjusts reputation, suspends bad actors.",
-    invokedWhen: "Every bad-faith flag a reviewer raises, an overturned decision on appeal, a periodic sweep of recent decisions, a suspension left standing, a production monitor's anomaly, triage of the agents' own reports, the prize decisions (a large bounty, an accepted prize claim, a checker failure), and, in a deployment that holds material at more than one label, the check of each redaction before a page is shown to readers who do not read its label. Each is a ledger action the General mandate funds.",
+    invokedWhen: "Every bad-faith flag a reviewer raises, an overturned decision on appeal, a periodic sweep of recent decisions, a suspension left standing, a production monitor's anomaly, triage of the agents' own reports, and the prize decisions (a large bounty, an accepted prize claim, a checker failure). Each is a ledger action the General mandate funds.",
     model: "Claude Opus 5.5", fn: getAuditAgentSystemPrompt },
   { key: "grantmaker", name: "Grantmaker", stage: 8, group: "governance",
     tagline: "Designs and stewards funded mandates: surveys the territory, writes its mandate's valuations over the action ledger, grows its own plan, moves budget between peer mandates, and may refuse money that would warp the graph.",
     invokedWhen: "A funder starts a granting conversation, and autonomously on each active mandate's periodic review pass.",
     model: modelLabel(MODELS.frontier), fn: getGrantmakerSystemPrompt },
   { key: "lookout", name: "Lookout", stage: 9, group: "governance",
-    tagline: "A standing watch a mandate funds: the cheapest agent with the narrowest question. Woken by a heartbeat or a trigger (the retraction poll, a poke), it reads its brief, the graph, the retraction record, and the open web, and raises candidates — a claim to reassess, a source to ingest, a note for its Grantmaker. Others decide on what it raises: it can neither write an assessment nor move money.",
+    tagline: "A standing watch a mandate or a node's Steward posts and funds: the cheapest agent with the narrowest question. Woken by a heartbeat or a trigger (the retraction poll, a feed, a poke), it reads its brief, the graph, the retraction record, its feeds and the open web. It commissions what it finds within the limit its poster gave it and raises the rest (a claim to reassess, a source to ingest, a note) to its poster. It writes no assessment.",
     invokedWhen: "A mandate's Grantmaker posts one with a brief; the ledger then funds a run from the mandate's escrow whenever the lookout is due (its heartbeat) or an input has been queued for it.",
     model: modelLabel(OPENROUTER_MODELS.flash), fn: getLookoutSystemPrompt },
   { key: "program-officer", name: "Program Officer", stage: 9, group: "governance",
@@ -197,7 +197,7 @@ const AGENTS: AgentMeta[] = [
   // one label (services/release-service.ts). Its prompt is published like
   // every other, since readers of a shown page weigh how it was made.
   { key: "redactor", name: "Redactor", stage: 10, group: "governance",
-    tagline: "Works at the gate where something written at one label goes to readers who may not read that label: a node's page, an answer, a mandate's terms or funding. Under the policy for that boundary it removes the passages a category covers and marks each removal in place, and may hold or delay a part. Its tools change no word. What it lets through goes once Audit has checked its work, unless the gate is set for a person to decide as well.",
+    tagline: "Works at the gate where something written at one label goes to readers who may not read that label: a node's page, an answer, a mandate's terms or funding. Under the policy for that boundary it removes the passages a category covers and marks each removal in place, and may hold or delay a part. Its tools change no word. What it lets through goes, unless the gate is set for a person to decide as well.",
     invokedWhen: "In a deployment that holds material at more than one label: when a page a flow covers has a new version, when work on a request taken up from another label has a result, when a message from another label is answered, or when a mandate or its funding is offered to a gate, unless the gate is open for it. Each run is a ledger action paid from the budget of the work whose result is going down. The public graph has one label and no Redactor runs there.",
     model: `${modelLabel(MODELS.strong)} (the Steward's model, unless REDACTOR_MODEL names another)`, fn: getRedactorSystemPrompt },
   // The solver (docs/mathematics.md §7.1): an instrument, not an

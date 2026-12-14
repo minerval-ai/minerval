@@ -1,8 +1,8 @@
 /**
  * Lookouts — the standing watches a mandate funds (docs/allocation.md,
- * "Lookouts: cheap standing watch"), and those a node's Steward posts and
- * pays for from a fund of its own (lookout-fund.ts; "A Steward's own
- * lookout").
+ * "Lookouts: cheap standing watch"), and those a node's Steward posts,
+ * paid from the node's fund ("A Steward's own lookout"; fundNodeLookoutRuns
+ * below).
  *
  * A lookout is the cheapest agent in the system with the narrowest
  * question: has anything happened, in the scope its brief describes, that
@@ -32,7 +32,7 @@
 import { rawQuery } from "../db/client.js";
 import { resolveProvider, unresolvableModelIdMessage } from "../llm/providers/routing.js";
 import { ensureAssessActions, ASSESS_GROUP, INGEST_GROUP } from "./action-service.js";
-import { currentLabel } from "../llm/usage-context.js";
+import { currentLabel, runAtLabel } from "../llm/usage-context.js";
 import { enqueueSteward } from "./queue-service.js";
 import { assertPublicHttpUrl, UnsafeUrlError } from "./url-guard.js";
 import { ingestCoverage, INGEST_ON_CONFLICT_SQL, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
@@ -40,6 +40,9 @@ import { estimateLedgerKindCostMicroUsd } from "./cost-estimate-service.js";
 import { raiseToMandate } from "./mandate-inbox-service.js";
 import { COMMISSION_WINDOW_MAX_HOURS, lookoutWindow, lookoutWindowSentence } from "./lookout-window.js";
 import { nextDueAfterHeartbeat } from "./heartbeat.js";
+import { NODE_FUND_GROUP } from "./node-fund-group.js";
+import { capMicroUsd, microUsdToOwls } from "./owl.js";
+import { workLabelFor } from "../labels.js";
 
 /** Input kinds a lookout can wake on, beyond its heartbeat. */
 export const LOOKOUT_TRIGGER_KINDS = [
@@ -76,12 +79,12 @@ export interface LookoutRow {
   id: string;
   /** The mandate that posted it; null for a Steward's lookout. */
   grant_id: string | null;
-  /** The node whose Steward posted it (lookout-fund.ts); null for a mandate's. */
+  /** The node whose Steward posted it, whose fund pays for it; null for a mandate's. */
   node_id: string | null;
   title: string;
   brief: string;
   status: LookoutStatus;
-  /** Paused because its fund could not pay for a run (a Steward's lookout). */
+  /** Paused because its node's fund could not pay for a run (a node's lookout); resumes when it can. */
   paused_for_fund: boolean;
   heartbeat_hours: number;
   triggers: LookoutTriggerKind[];
@@ -184,7 +187,7 @@ function clampInt(v: unknown, min: number, max: number, dflt: number): number {
 
 /**
  * Stand up a lookout on an active mandate, or for a node's Steward (nodeId;
- * the Steward puts up its fund separately, lookout-fund.ts). The brief is
+ * paid from the node's fund, fundNodeLookoutRuns). The brief is
  * the lookout's scope and instructions in its poster's words; everything
  * numeric is clamped to LOOKOUT_BOUNDS rather than refused, except a model
  * id that resolves to no provider, which would fail every run.
@@ -314,7 +317,8 @@ export async function createLookout(input: {
 }
 
 /**
- * Amend a lookout the mandate owns. Only the fields given change; the same
+ * Amend a lookout its poster owns: the mandate, or the node whose Steward
+ * posted it (llm/tools/lookout-tools.ts). Only the fields given change; the same
  * bounds apply. Retiring is final; pausing keeps the record and the
  * workspace for a later resume.
  */
@@ -425,12 +429,6 @@ export async function updateLookout(input: {
     `UPDATE lookouts SET ${sets.join(", ")}, updated_at = now() WHERE id = $1`,
     params
   );
-  // A Steward's lookout retired: what is left of its fund goes back to
-  // whoever put it up.
-  if (input.status === "retired" && current.node_id) {
-    const { releaseLookoutFund } = await import("./lookout-fund.js");
-    await releaseLookoutFund(input.lookoutId);
-  }
   return { ok: true, lookoutId: input.lookoutId };
 }
 
@@ -674,12 +672,13 @@ async function actOnFind(input: {
 }
 
 /**
- * actOnFind for a Steward's lookout (lookout-fund.ts): within its limit the
- * work is commissioned from its fund; otherwise the find goes to its
+ * actOnFind for a node's lookout: within its limit (and its window) the
+ * work is commissioned from its node's fund, as a mandate's lookout
+ * commissions from the mandate's escrow; otherwise the find goes to its
  * Steward's inbox, as a note for the node's next pass (free, like any
- * message), and the Steward decides whether it is worth its money. A pass
- * flagged on the Steward's own node already left its brief in that inbox
- * (flagReassessment's enqueue), so nothing is sent twice.
+ * message), and the Steward decides whether it is worth the node's money. A
+ * pass flagged on the Steward's own node already left its brief in that
+ * inbox (flagReassessment's enqueue), so nothing is sent twice.
  */
 async function actOnFindForSteward(input: {
   lookoutId: string;
@@ -692,29 +691,31 @@ async function actOnFindForSteward(input: {
   budgetMicroUsd: number;
   commissionLimitMicroUsd: number;
 }): Promise<{ commissioned: boolean; note: string }> {
-  const { lookoutFundLeftMicroUsd } = await import("./lookout-fund.js");
   const owls = (micro: number) => Math.round(micro / 10_000) / 100;
   let refused: string | null = null;
   if (input.budgetMicroUsd > 0 && input.budgetMicroUsd <= input.commissionLimitMicroUsd) {
     const { commissionAction } = await import("./commission-service.js");
-    const res = await commissionAction({
-      payer: { kind: "fund", lookoutId: input.lookoutId },
-      actionId: input.actionId,
-      budgetMicroUsd: input.budgetMicroUsd,
-      brief: input.rationale,
-      reason: `Raised by the lookout "${input.title}", from its fund`,
-      commissionedBy: "lookout",
-      lookoutId: input.lookoutId,
-    });
+    const group = await nodeLookoutFundGroup(input.lookoutId);
+    const res = group
+      ? await commissionAction({
+          payer: { kind: "node_fund", group },
+          actionId: input.actionId,
+          budgetMicroUsd: input.budgetMicroUsd,
+          brief: input.rationale,
+          reason: `Raised by the lookout "${input.title}", from the node's fund`,
+          commissionedBy: "lookout",
+          lookoutId: input.lookoutId,
+        })
+      : ({ ok: false, message: "this lookout has no node's fund behind it." } as const);
     if (!res.ok) refused = res.message;
     else {
-      const left = await lookoutFundLeftMicroUsd(input.lookoutId).catch(() => null);
+      const left = await nodeLookoutFundLeftMicroUsd(input.lookoutId).catch(() => null);
       return {
         commissioned: res.status === "commissioned",
         note:
           res.status === "commissioned"
-            ? `Commissioned at ${owls(input.budgetMicroUsd)} owls from your fund, within your limit.` +
-              (left !== null ? ` Your fund holds ${owls(left)} owls.` : "")
+            ? `Commissioned at ${owls(input.budgetMicroUsd)} owls from the node's fund, within your limit.` +
+              (left !== null ? ` The fund holds ${owls(left)} owls.` : "")
             : "It already had a run paid for; nothing more was spent.",
       };
     }
@@ -731,7 +732,7 @@ async function actOnFindForSteward(input: {
         `Your lookout "${input.title}" raises ${target} (ledger row ${input.actionId}): ${input.rationale}` +
         (input.budgetMicroUsd > 0 ? ` It suggests a budget of ${owls(input.budgetMicroUsd)} owls.` : "") +
         (refused ? ` It did not commission it itself: ${refused}` : "") +
-        ` Commission it yourself if it is worth your money.`,
+        ` Commission it yourself if it is worth the node's money.`,
     });
   }
   return {
@@ -740,7 +741,7 @@ async function actOnFindForSteward(input: {
       (refused ? `Not commissioned: ${refused} ` : "") +
       (own
         ? "Left in your Steward's inbox, for its next pass; your Steward decides whether to pay for one sooner."
-        : "Sent to your Steward's inbox, for its next pass, with your reasons; your Steward decides whether it is worth its money."),
+        : "Sent to your Steward's inbox, for its next pass, with your reasons; your Steward decides whether it is worth the node's money."),
   };
 }
 
@@ -1228,6 +1229,9 @@ export interface LookoutSummary {
   pending_events: number;
   precision: LookoutPrecision;
   feeds: LookoutFeedSummary[];
+  /** A node's lookout: what its node's fund holds, in owls, and whether it paused for want of money; null for a mandate's. */
+  fund_owls: number | null;
+  paused_for_fund: boolean;
   created_by: string | null;
   created_at: string;
 }
@@ -1281,9 +1285,17 @@ export async function lookoutFeedSummaries(lookoutId: string): Promise<LookoutFe
   }));
 }
 
-/** The mandate page's lookouts section, and the Grantmaker's list tool. */
+/** The mandate page's lookouts section, and list_lookouts on a mandate's run. */
 export async function summarizeLookouts(grantId: string): Promise<LookoutSummary[]> {
-  const rows = await listLookouts(grantId);
+  return summarizeRows(await listLookouts(grantId));
+}
+
+/** list_lookouts on a pass on a node: the lookouts its Steward posted, retired ones left out. */
+export async function summarizeNodeLookouts(nodeId: string): Promise<LookoutSummary[]> {
+  return summarizeRows((await listNodeLookouts(nodeId)).filter((l) => l.status !== "retired"));
+}
+
+async function summarizeRows(rows: LookoutRow[]): Promise<LookoutSummary[]> {
   const out: LookoutSummary[] = [];
   for (const l of rows) {
     const [pending] = await rawQuery<{ n: number }>(
@@ -1315,9 +1327,176 @@ export async function summarizeLookouts(grantId: string): Promise<LookoutSummary
       pending_events: Number(pending?.n ?? 0),
       precision: await lookoutPrecision(l.id),
       feeds: await lookoutFeedSummaries(l.id),
+      fund_owls: l.node_id ? Math.round(((await nodeLookoutFundLeftMicroUsd(l.id)) ?? 0) / 10_000) / 100 : null,
+      paused_for_fund: Boolean(l.paused_for_fund),
       created_by: l.created_by,
       created_at: new Date(l.created_at).toISOString(),
     });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// A node's lookout and its node's fund (docs/allocation.md, "A Steward's own
+// lookout"). A mandate's lookout is paid from the mandate's escrow run by run,
+// within its pace (fundGrantSelfActions). A node's is paid the same way from
+// its node's fund (node-fund-service.ts), at the lookout's label: each due run
+// whole at its cap, and what it commissions within its limit. The money keeps
+// its funders, and what a run leaves unspent goes back to the fund at
+// settlement (the allocation records the fund, returnUnspentToNodeFund).
+// ---------------------------------------------------------------------------
+
+/** What one run of a lookout is paid at: the run's cap (CAP_LOOKOUT_RUN_OWLS). */
+export function lookoutRunCostMicroUsd(): number {
+  return capMicroUsd("lookout_run");
+}
+
+/** The fund a node's lookout is paid from: its node's, at the label the lookout works at. */
+function fundGroupOf(l: { node_id: string; sensitivity_label: string }): string {
+  return NODE_FUND_GROUP(l.node_id, workLabelFor(l.sensitivity_label));
+}
+
+/** The node's fund a lookout is paid from; null for a mandate's lookout. */
+export async function nodeLookoutFundGroup(lookoutId: string): Promise<string | null> {
+  const [l] = await rawQuery<{ node_id: string | null; sensitivity_label: string }>(
+    `SELECT node_id, sensitivity_label FROM lookouts WHERE id = $1`,
+    [lookoutId]
+  );
+  return l?.node_id ? fundGroupOf({ node_id: l.node_id, sensitivity_label: l.sensitivity_label }) : null;
+}
+
+/** What the node's fund behind a node's lookout holds, in micro-USD; null for a mandate's lookout. */
+export async function nodeLookoutFundLeftMicroUsd(lookoutId: string): Promise<number | null> {
+  const group = await nodeLookoutFundGroup(lookoutId);
+  if (!group) return null;
+  const { fundGroupLeftMicroUsd } = await import("./node-fund-service.js");
+  return fundGroupLeftMicroUsd(group);
+}
+
+/**
+ * A node's lookout just posted whose node's fund cannot pay for a run starts
+ * paused for want of money, rather than opening a run only to pause it; it
+ * starts when the fund can (fundNodeLookoutRuns). True when it was paused.
+ */
+export async function pauseIfFundShort(lookoutId: string): Promise<boolean> {
+  const left = await nodeLookoutFundLeftMicroUsd(lookoutId);
+  if (left === null || left >= lookoutRunCostMicroUsd()) return false;
+  const paused = await rawQuery<{ id: string }>(
+    `UPDATE lookouts SET status = 'paused', paused_for_fund = true, updated_at = now()
+      WHERE id = $1 AND status = 'active' RETURNING id`,
+    [lookoutId]
+  );
+  return paused.length > 0;
+}
+
+/**
+ * On the executor's tick, beside fundGrantSelfActions: pay for the due runs
+ * of nodes' lookouts from their nodes' funds. A run is paid whole at its
+ * estimate or not at all: a fund that cannot pay for one pauses the lookout,
+ * cancels the row and tells the node's inbox. A lookout paused that way
+ * resumes on the first tick its node's fund can pay for a run again, however
+ * the money came (a funder, the Steward keeping part of a pass, a run's
+ * unspent money coming back), and is due at once. A lookout whose node has
+ * left the graph is retired: its node's fund is settled on its own
+ * (settleOrphanNodeFunds). Returns how many runs were paid for.
+ */
+export async function fundNodeLookoutRuns(): Promise<number> {
+  await rawQuery(
+    `UPDATE lookouts l SET status = 'retired', paused_for_fund = false, updated_at = now()
+       FROM claims n
+      WHERE n.id = l.node_id AND n.state <> 'active' AND l.status <> 'retired'`
+  );
+  const { fundGroupLeftMicroUsd, NODE_FUND_COMMISSIONER } = await import("./node-fund-service.js");
+  const cost = lookoutRunCostMicroUsd();
+
+  const paused = await rawQuery<{ id: string; node_id: string; sensitivity_label: string }>(
+    `SELECT id, node_id, sensitivity_label FROM lookouts
+      WHERE node_id IS NOT NULL AND status = 'paused' AND paused_for_fund
+      LIMIT 200`
+  );
+  for (const l of paused) {
+    if ((await fundGroupLeftMicroUsd(fundGroupOf(l))) < cost) continue;
+    await rawQuery(
+      `UPDATE lookouts SET status = 'active', paused_for_fund = false, next_due_at = now(), updated_at = now()
+        WHERE id = $1 AND status = 'paused' AND paused_for_fund`,
+      [l.id]
+    );
+  }
+
+  const rows = await rawQuery<{
+    action_id: string;
+    lookout_id: string;
+    node_id: string;
+    title: string;
+    sensitivity_label: string;
+    cost_est: number;
+    covered: number;
+  }>(
+    `SELECT a.id AS action_id, l.id AS lookout_id, l.node_id, l.title, l.sensitivity_label,
+            a.cost_est_micro_usd::bigint AS cost_est,
+            COALESCE((SELECT SUM(al.amount_micro_usd - al.spent_micro_usd)
+                        FROM minerval_whole.allocation_money al
+                       WHERE al.exclusion_group = a.exclusion_group
+                         AND al.released_at IS NULL
+                         AND (al.action_id IS NULL OR al.action_id = a.id)), 0)::bigint AS covered
+       FROM actions a
+       JOIN lookouts l ON a.exclusion_group = 'lookout:' || l.id::text
+      WHERE a.kind = 'lookout_run' AND a.status = 'open'
+        AND l.node_id IS NOT NULL AND l.status = 'active'
+      LIMIT 100`
+  );
+  // The deployment's off-switch for lookout runs (LOOKOUT_RUNS_ENABLED),
+  // as fundGrantSelfActions reads it for a mandate's: the rows wait.
+  const { loadConfig } = await import("../config.js");
+  if (loadConfig().lookoutRunsEnabled === false) return 0;
+  let placed = 0;
+  for (const row of rows) {
+    if (Number(row.covered) > 0) continue;
+    const runCost = Number(row.cost_est);
+    const group = fundGroupOf(row);
+    const left = await fundGroupLeftMicroUsd(group);
+    if (left < runCost) {
+      await pauseForFund(row, left, runCost);
+      continue;
+    }
+    // At the lookout's label, so the run's money carries it as the fund's does.
+    const { commissionAction } = await import("./commission-service.js");
+    const res = await runAtLabel(row.sensitivity_label, `lookout ${row.lookout_id}`, () =>
+      commissionAction({
+        payer: { kind: "node_fund", group },
+        actionId: row.action_id,
+        budgetMicroUsd: runCost,
+        reason: `A run of the lookout "${row.title}", from the node's fund.`,
+        commissionedBy: NODE_FUND_COMMISSIONER,
+      })
+    );
+    if (res.ok && res.status === "commissioned") placed++;
+  }
+  return placed;
+}
+
+async function pauseForFund(
+  row: { action_id: string; lookout_id: string; node_id: string; title: string },
+  leftMicroUsd: number,
+  costMicroUsd: number
+): Promise<void> {
+  const [paused] = await rawQuery<{ id: string }>(
+    `UPDATE lookouts SET status = 'paused', paused_for_fund = true, updated_at = now()
+      WHERE id = $1 AND status = 'active' RETURNING id`,
+    [row.lookout_id]
+  );
+  const { cancelAction } = await import("./action-settlement.js");
+  await cancelAction(row.action_id, "the node's fund cannot pay for a run of the lookout, so the lookout paused");
+  if (!paused) return;
+  const { postMessage } = await import("./inbox-service.js");
+  await postMessage({
+    nodeId: row.node_id,
+    trigger: "lookout_flag",
+    sender: { kind: "lookout", ref: row.lookout_id },
+    body:
+      `Your lookout "${row.title}" (${row.lookout_id}) has paused: this node's fund holds ` +
+      `${microUsdToOwls(leftMicroUsd)} owls and a run costs ${microUsdToOwls(costMicroUsd)}. It resumes on its own ` +
+      `once the fund can pay for a run again (node_fund keep puts money in, and so does anyone who funds the node). ` +
+      `A lookout paused or retired with update_lookout stays so.`,
+  });
 }

@@ -3,7 +3,7 @@
  * (docs/releasing-a-page.md, "The gate" and "What the destination sees").
  *
  * An item reaches the gate once it is fingerprinted: after the Redactor's
- * run and Audit's check of it, or at once where the gate is open for it.
+ * run, or at once where the gate is open for it.
  * A part rests on the parties whose material it draws on; a part that
  * rests on no outside party's material is the organization's own. For each
  * party the gate's setting says how the part is treated
@@ -549,7 +549,8 @@ function renderReleasedPage(
     `How it was made: prompt set ${String(made.prompt_set ?? "not recorded").slice(0, 16)}, policy version ${policy.version ?? "not recorded"}` +
       `, assessed by ${String(made.assessed_by_model ?? "a model not recorded")}, redacted by ${String(made.redacted_by_model ?? "a model not recorded")}.`,
     `Removals under the policy: ${removals.length === 0 ? "none" : removals.map(([c, n]) => `${c}: ${n}`).join(", ")}.`,
-    `Audit's check of the redaction: ${auditAnswerWords(page.audit_answer, acts) ?? "not recorded"}`,
+    // Only a version whose redaction Audit checked, when the gate had that check, carries an answer.
+    ...(page.audit_answer ? [`Audit's check of the redaction: ${auditAnswerWords(page.audit_answer, acts)}`] : []),
     held.length === 0
       ? `Parts: ${parts.length}, all released.`
       : `Parts: ${parts.length}, of which ${held.length} ${held.length === 1 ? "is" : "are"} held (${heldByKind(held)}).`,
@@ -568,7 +569,7 @@ export function pageReleasedMessage(input: { heldParts: number; parts: number; r
     `made on material this label cannot read: ${input.removals} passage${input.removals === 1 ? " was" : "s were"} removed under the boundary's ` +
     `policy and marked in place, and ${input.heldParts} of its ${input.parts} part${input.parts === 1 ? "" : "s"} ${input.heldParts === 1 ? "is" : "are"} held. ` +
     `It is evidence at this label, to weigh as you weigh any source: the source's text states the verdict, the policy version, ` +
-    `what was removed and held and by whom, and Audit's check. What was removed and what is held are part of what it tells ` +
+    `what was removed and held and by whom. What was removed and what is held are part of what it tells ` +
     `you, as any omission is: what kind of thing is missing, under what rule, and by whose decision. It does not replace ` +
     `this label's judgment, which is yours to reach.`
   );
@@ -971,8 +972,8 @@ async function bothSidesNote(pageId: string, how: "placed" | "opened"): Promise<
 // ---- reaching the gate ----------------------------------------------------------
 
 /**
- * An item is fingerprinted and at the gate: after the Redactor's run and
- * Audit's check, or at once where the gate is open for it. What the gate's
+ * An item is fingerprinted and at the gate: after the Redactor's run, or at
+ * once where the gate is open for it. What the gate's
  * setting lets through goes now; the rest waits for whoever holds it.
  */
 export async function itemReachedGate(pageId: string): Promise<void> {
@@ -1275,7 +1276,6 @@ async function removeAtGate(input: {
  * - the item itself has not been released, since what is always shown
  *   counts the removals.
  *
- * Audit does not check it again; its answer says so (`auditAnswerWords`).
  * Returns false where the removal was already taken back.
  */
 async function restoreAtGate(input: { actor: GateActor; page: GatePage; release: ReleaseRow; part: GatePart; removalId: string }): Promise<boolean> {
@@ -1430,7 +1430,7 @@ export async function redactorActs(input: {
     throw new ReleaseError("BAD_REASON", `A hold gives a reason from this list: ${Object.keys(HOLD_REASONS).join(", ")}.`);
   }
   if (input.act === "hold" && !input.note?.trim()) {
-    throw new ReleaseError("NOTE_NEEDED", "Say in the note why you are holding it. Audit and the people at the gate who read this label read it; it stays at this label.");
+    throw new ReleaseError("NOTE_NEEDED", "Say in the note why you are holding it. The people at the gate who read this label read it; it stays at this label.");
   }
   if (input.act === "refer" && !(input.recommends && input.recommends in REFER_RECOMMENDATIONS)) {
     throw new ReleaseError("BAD_RECOMMENDATION", `A referral says what you would do: one of ${Object.keys(REFER_RECOMMENDATIONS).join(", ")}.`);
@@ -1522,8 +1522,8 @@ export async function holdPage(input: { actor: GateActor; pageId: string; lift?:
  * decision would release: the part as it would be shown, with what is
  * always shown of the page and the node's wording as they would be shown.
  * That text is bound for readers who read less than this person is trusted
- * to decide for. What the Redactor took out, and what it and Audit wrote
- * about the page, were written at the page's label and stay with those who
+ * to decide for. What the Redactor took out, and what it wrote about the
+ * page, were written at the page's label and stay with those who
  * read it. One exception: what was taken out of a part that rests only on
  * the material of an outside party this person releases for is that
  * party's own, and is shown. The organization's own party is not such a
@@ -1545,11 +1545,58 @@ const SEEN_AS_RELEASED =
  * first, and within a page the parts the Redactor was least sure of first.
  * Each item carries the part as it would be shown if released, the
  * Redactor's removals by category, whether the Redactor flagged it, and
- * Audit's answer, with what is always shown of its page and the node's
+ * Audit's answer where a version checked before carries one, with what is always shown of its page and the node's
  * wording as they would be shown. A person who also reads at the page's
  * label is given the part as written, each removed passage with the
  * Redactor's note, and why a part was flagged.
  */
+/**
+ * What an item that is not a node's page is about, where its own parts do not name it: the request an answer, the
+ * fact of a take-up or a statement concerns, the node a funding or a message concerns, the mandate a petition or a
+ * statement concerns. Its words are given only to a person who reads the label they were written at, as a node's
+ * wording is (`node` in gateQueue); to anyone else the item is called by its kind.
+ */
+async function aboutOf(release: ReleaseRow, clearance: readonly string[]): Promise<{ what: string; text: string } | null> {
+  const readable = <T extends { label: string }>(row: T | undefined): T | null => (row && clearance.includes(row.label) ? row : null);
+  const request = async (id: string | null) =>
+    id ? readable((await rawQuery<{ ask: string; label: string }>(`SELECT ask, sensitivity_label AS label FROM requests WHERE id::text = $1`, [id]))[0]) : null;
+  const node = async (id: string | null) =>
+    id ? readable((await rawQuery<{ text: string; label: string }>(`SELECT text, sensitivity_label AS label FROM claims WHERE id::text = $1`, [id]))[0]) : null;
+  const mandate = async (id: string | null) =>
+    id
+      ? readable(
+          (await rawQuery<{ name: string; label: string }>(`SELECT COALESCE(mandate->>'title', name) AS name, sensitivity_label AS label FROM grants WHERE id::text = $1`, [id]))[0]
+        )
+      : null;
+  switch (release.kind) {
+    case "answer":
+    case "taken_up":
+    case "statement": {
+      // The request asked on the other side, else the one taken up on this side; a statement may be of a mandate.
+      const asked = (await request(release.reply_ref)) ?? (await request(release.subject_ref));
+      if (asked) return { what: "the request", text: asked.ask };
+      const m = release.kind === "statement" ? await mandate(release.subject_ref) : null;
+      return m ? { what: "the mandate", text: m.name } : null;
+    }
+    case "funding": {
+      const n = await node(release.subject_ref);
+      return n ? { what: "the node", text: n.text } : null;
+    }
+    case "message": {
+      const [m] = await rawQuery<{ node_id: string | null }>(`SELECT node_id FROM node_messages WHERE id::text = $1`, [release.subject_ref]);
+      const n = await node(m?.node_id ?? null);
+      return n ? { what: "the node", text: n.text } : null;
+    }
+    case "petition": {
+      const [p] = await rawQuery<{ grant_id: string | null }>(`SELECT grant_id FROM petitions WHERE id::text = $1`, [release.subject_ref]);
+      const m = await mandate(p?.grant_id ?? null);
+      return m ? { what: "the mandate", text: m.name } : null;
+    }
+    default:
+      return null;
+  }
+}
+
 export async function gateQueue(
   actor: GateActor & { administer?: boolean },
   opts: { limit?: number; kind?: string } = {}
@@ -1659,6 +1706,11 @@ export async function gateQueue(
       // is at another label the page does not carry its wording, and it is
       // given only to a person who reads the node (`node`, below).
       const wording = parts.find((p) => p.kind === "wording");
+      // What names an item that is not a node's page: a report's title, a mandate's name, the words a node is
+      // proposed in. Shown as it would be released, as the wording is, so the queue does not call every item of a
+      // kind by the kind's description.
+      const title = wording ? undefined : parts.find((p) => p.kind === "title" || p.kind === "name" || p.kind === "proposed");
+      const about = wording || title ? null : await aboutOf(release!, actor.clearance);
       const base = {
         item_id: page.id,
         page_id: page.id,
@@ -1673,6 +1725,8 @@ export async function gateQueue(
         // What is shown whenever anything of the page is shown, and so with any part this person releases.
         always_released: JSON.parse(page.header),
         ...(wording ? { wording_as_it_would_be_released: wording.redacted ?? wording.original } : {}),
+        ...(title ? { title_as_it_would_be_released: title.redacted ?? title.original } : {}),
+        ...(about ? { about } : {}),
         audit: auditAnswerWords(page.audit_answer, acts),
         waiting_since: page.checked_at?.toISOString() ?? null,
         ...(reads ? {} : { seen_as_released: SEEN_AS_RELEASED }),
@@ -1766,7 +1820,6 @@ export type NodeState = "not_yet_assessed" | "released_whole" | "released_in_par
 
 const STAGE_WORDS: Record<PageStage, string> = {
   to_redact: "waiting for the Redactor's run, which is paid for from the budget of the work that produced it",
-  to_check: "redacted, and waiting for Audit's check of the redaction",
   at_gate: "at the gate",
   cannot_cross: "it cannot be released under this boundary's policy: something that is always shown with a page could not be released here",
   overtaken: "a later version was recorded before this one was redacted, so this one was not",
@@ -1775,7 +1828,6 @@ const STAGE_WORDS: Record<PageStage, string> = {
 /** The same stages where the budget that pays for the work could not pay. */
 const STAGE_WORDS_UNPAID: Partial<Record<PageStage, string>> = {
   to_redact: "waiting for funds: none of the budgets that pay for its redaction could pay for it",
-  to_check: "waiting for funds: none of the budgets that pay for the check of its redaction could pay for it",
 };
 
 const ACT_WORDS: Record<string, string> = {
@@ -1790,6 +1842,7 @@ const ACT_WORDS: Record<string, string> = {
   hold_lifted: "lifted a hold",
   page_held: "held the page",
   page_hold_lifted: "lifted a hold on the page",
+  // Audit's check of a redaction, which the gate no longer has, could return it.
   returned_by_check: "the check returned the redaction to be done again",
   cannot_cross: "the Redactor found that the page cannot be released under the policy",
 };
@@ -1804,8 +1857,10 @@ function age(since: Date): string {
 }
 
 /**
- * Audit's answer as it is shown, with what a person changed after it. Audit
- * checks the page as the Redactor left it. A person at the gate may then
+ * Audit's answer as it is shown, with what a person changed after it, on a
+ * version whose redaction Audit checked: the gate had that check until it
+ * was removed, and the versions it checked keep their answer. Audit
+ * checked the page as the Redactor left it. A person at the gate may then
  * remove more, put back what was removed, or lift a hold the Redactor
  * placed, and nothing checks that
  * again: those acts are said beside the answer in fixed words, so that the
@@ -2053,8 +2108,8 @@ export async function askedReleases(): Promise<Array<Record<string, unknown>>> {
   );
   const out: Array<Record<string, unknown>> = [];
   for (const s of rows) {
-    const pages = await rawQuery<{ id: string; node_id: string; stage: PageStage; round: number; judged_at: Date; redact_action_id: string | null; audit_run_id: string | null; cannot_cross_category: string | null; cannot_cross_note: string | null; audit_reasons: string | null; funds_wanted_at: Date | null }>(
-      `SELECT id, node_id, stage, round, judged_at, redact_action_id, audit_run_id, cannot_cross_category, cannot_cross_note, audit_reasons, funds_wanted_at
+    const pages = await rawQuery<{ id: string; node_id: string; stage: PageStage; round: number; judged_at: Date; redact_action_id: string | null; cannot_cross_category: string | null; cannot_cross_note: string | null; funds_wanted_at: Date | null }>(
+      `SELECT id, node_id, stage, round, judged_at, redact_action_id, cannot_cross_category, cannot_cross_note, funds_wanted_at
          FROM release_pages WHERE release_id = $1 ORDER BY judged_at DESC`,
       [s.id]
     );
@@ -2101,13 +2156,12 @@ export async function askedReleases(): Promise<Array<Record<string, unknown>>> {
         node_id: p.node_id,
         version_of: p.judged_at.toISOString(),
         stage: p.stage,
-        // A page whose redaction or check the budget could not pay says so,
+        // A page whose redaction the budget could not pay says so,
         // as it does on the side it goes to (stageWords above).
         stage_in_words: (p.funds_wanted_at ? STAGE_WORDS_UNPAID[p.stage] : undefined) ?? STAGE_WORDS[p.stage],
         round: p.round,
         redact_action_id: p.redact_action_id,
         ...(p.cannot_cross_category ? { cannot_cross: { category: p.cannot_cross_category, note: p.cannot_cross_note } } : {}),
-        ...(p.audit_reasons ? { audit_reasons: p.audit_reasons } : {}),
       })),
     });
   }
@@ -2305,7 +2359,7 @@ export async function outsideRecord(releaseId: string, nodeId: string): Promise<
 /**
  * A gate's backlog: how many items have not gone through, of what kinds,
  * for how long, and what each waits on (the budget, the Redactor's run,
- * Audit's check, the Redactor's hold, a person's hold or decision by
+ * the Redactor's hold, a person's hold or decision by
  * party, a delay). It is counts and fixed words. No item is named, nothing
  * of any item's text is in it, and the label things come from is named
  * only to a person who reads it or has a say over the gate.
@@ -2328,7 +2382,7 @@ export async function gateBacklog(
               COALESCE(g.backlog_visible, true) AS backlog_visible
          FROM received_pages p JOIN received_releases s ON s.id = p.release_id
          LEFT JOIN gates g ON g.boundary_id = s.boundary_id
-        WHERE p.stage IN ('to_redact', 'to_check', 'at_gate', 'cannot_cross')
+        WHERE p.stage IN ('to_redact', 'at_gate', 'cannot_cross')
           AND ($1::uuid IS NULL OR s.boundary_id = $1)
           AND (p.released_at IS NULL OR EXISTS (SELECT 1 FROM received_parts sp WHERE sp.page_id = p.id AND sp.released_at IS NULL))
         ORDER BY p.opened_at`,
@@ -2348,7 +2402,6 @@ export async function gateBacklog(
       gatesSeen.set(page.boundary_id, { to: page.to, to_outside: page.to_outside, visible: page.backlog_visible });
       if (!page.backlog_visible && !authority) continue;
       if (page.stage === "to_redact") count(page, page.waiting_for_funds ? "funds" : "redactor_run", null, 0);
-      else if (page.stage === "to_check") count(page, page.waiting_for_funds ? "funds" : "check", null, 0);
       else if (page.stage === "cannot_cross") count(page, "redactor", null, 0);
       else {
         const acts = await actsOfPage(page.id);

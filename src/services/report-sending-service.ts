@@ -26,7 +26,7 @@
  *   body.
  *
  * The Redactor works on it under the policy for what leaves the report's
- * label, Audit checks that work, and the gate's setting says whether a
+ * label, and the gate's setting says whether a
  * person decides as well. Like every kind that carries text, a report's
  * gate starts with a person deciding (gate-kinds.ts, STARTING_MODE), and
  * a report has the more reason to: nobody outside asked for it. A person at the gate can let the facts go
@@ -267,7 +267,6 @@ export async function reportsOverview(opts: { limit?: number } = {}): Promise<Re
   );
   const AT_GATE: Record<string, string> = {
     to_redact: "at the gate, waiting for the Redactor's run",
-    to_check: "at the gate, redacted, and waiting for Audit's check of the redaction",
     at_gate: "at the gate",
     cannot_cross: "held at the gate",
   };

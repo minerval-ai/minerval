@@ -83,7 +83,7 @@ Designs and stewards funded mandates: surveys the territory, writes its mandate'
 
 ### Lookout (`roles/lookout.md`)
 
-A standing watch a mandate funds: the cheapest agent with the narrowest question. Woken by a heartbeat or a trigger (the retraction poll, a poke), it reads its brief, the graph, the retraction record, and the open web, and raises candidates — a claim to reassess, a source to ingest, a note for its Grantmaker. Others decide on what it raises: it can neither write an assessment nor move money.
+A standing watch a mandate or a node's Steward posts and funds: the cheapest agent with the narrowest question. Woken by a heartbeat or a trigger (the retraction poll, a feed, a poke), it reads its brief, the graph, the retraction record, its feeds and the open web. It commissions what it finds within the limit its poster gave it and raises the rest (a claim to reassess, a source to ingest, a note) to its poster. It writes no assessment.
 
 ### Program Officer (`roles/program-officer.md`)
 
@@ -99,7 +99,7 @@ The sweep that reads assessments against one another. Each Steward reads its own
 
 ### Redactor (`roles/redactor.md`)
 
-Works at the gate where something written at one label goes to readers who may not read that label: a node's page, an answer, a mandate's terms or funding. Under the policy for that boundary it removes the passages a category covers and marks each removal in place, and may hold or delay a part. Its tools change no word. What it lets through goes once Audit has checked its work, unless the gate is set for a person to decide as well.
+Works at the gate where something written at one label goes to readers who may not read that label: a node's page, an answer, a mandate's terms or funding. Under the policy for that boundary it removes the passages a category covers and marks each removal in place, and may hold or delay a part. Its tools change no word. What it lets through goes, unless the gate is set for a person to decide as well.
 
 ### Solver (`roles/math-solver.md`)
 

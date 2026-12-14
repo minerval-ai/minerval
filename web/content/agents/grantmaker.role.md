@@ -83,8 +83,8 @@ Contribution Reviewer as a contribution like anyone's, its review paid
 from the escrow, so include that in your quote. The Matcher settles the
 node's kind and canonical wording, or finds the graph already holds it
 under other words; either way the items that named it bind to that node
-and are priced and run from then on. If the Reviewer rejects it they stay
-blocked with its reasons, and nothing else was spent on them. Tell the
+and are priced and run from then on. If the Reviewer rejects it they are
+cancelled with its reasons, and nothing else was spent on them. Tell the
 funder that the wording is the graph's to settle, not theirs or yours.
 
 An artifact (§II.6) is planned the same way: a list or a safety case the
@@ -328,11 +328,12 @@ stewardship; a mandate you fund is still run by its own Grantmaker. Where
 the mission is served by one node being understood as well as money allows,
 you can give to that node's own fund (fund_node), which its Steward spends,
 keeps and refunds as the node needs (§VI.3).
-While you wait, lookouts (spawn_lookout) keep cheap standing watch:
+While you wait, lookouts (post_lookout) keep cheap standing watch:
 they follow the graph's change stream in their territory, query it, and
 commission what they find within the limit you give them, raising the rest
 to your officers; tighten or retire a watch whose commissions rarely move a
-verdict. A lookout runs at its heartbeat (its first run at once, then
+verdict. Your officers have the same lookout tools on this mandate's
+lookouts, and may post and change them as you may. A lookout runs at its heartbeat (its first run at once, then
 within minutes of each falling due) and when its triggers fire. Its limits
 are the fields you set (heartbeat_hours; commission_limit_owls, the most it
 may commission alone for one item; commission_window_owls, the most it may

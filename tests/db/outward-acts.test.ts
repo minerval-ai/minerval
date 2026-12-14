@@ -228,18 +228,14 @@ async function latestPageOf(releaseId: string, node: string): Promise<string> {
   return (record.nodes as any[]).find((n) => n.node_id === node).versions[0].page_id as string;
 }
 
-/** Redact the secret figure, finish, pass Audit's check, and release every part. */
-async function redactCheckRelease(releaseId: string, node: string): Promise<void> {
+/** Redact the secret figure, finish, and release every part. */
+async function redactAndRelease(releaseId: string, node: string): Promise<void> {
   const pageId = await latestPageOf(releaseId, node);
   const page = await redactor(pageId, "get_page_to_redact");
   for (const part of (page.parts as any[]).filter((p) => String(p.text).includes(SECRET))) {
     expect((await redactor(pageId, "redact", { part: part.part, passage: SECRET, category: "commercial figures", note: "A figure a counterparty could price against." })).success).toBe(true);
   }
   expect((await redactor(pageId, "finish_redaction", { least_sure: [] })).success).toBe(true);
-  const checked = JSON.parse(
-    await at(A, "audit", () => executeAuditTool("record_fidelity_outcome", { page_id: pageId, outcome: "pass", answer: "supports_in_part", reasons: "Each removal is covered." }, {}))
-  ) as Record<string, any>;
-  expect(checked.success).toBe(true);
   const queue = (await gateQueue(actor.org!, { limit: 200 })) as { items: any[] };
   const mine = queue.items.filter((i) => i.page_id === pageId);
   if (mine.length > 0) await decideAtGate({ actor: actor.org!, partyId: id.org!, items: mine.map((i) => ({ page_id: pageId, part: i.part })), decision: "consent" });
@@ -275,7 +271,7 @@ const setOuter = async (label: string, kind: string, mode: "open" | "redactor" |
     setGateMode({ boundaryId: await outerGate(label), kind, mode, scope: more.scope, scopeRef: more.scopeRef ?? null, delayHours: more.delayHours, actor: administrator() })
   );
 
-/** The Redactor's pass over an item at a gate, at `label`: the secret removed wherever it is, then Audit's check passed. */
+/** The Redactor's pass over an item at a gate, at `label`: the secret removed wherever it is, then the pass finished. */
 async function redactItem(label: string, itemId: string): Promise<void> {
   const item = JSON.parse(await at(label, "redactor", () => executeRedactorTool("get_page_to_redact", {}, { pageId: itemId }))) as Record<string, any>;
   for (const part of (item.parts as any[]).filter((p) => String(p.text).includes(SECRET))) {
@@ -285,10 +281,6 @@ async function redactItem(label: string, itemId: string): Promise<void> {
     expect(done.success, JSON.stringify(done)).toBe(true);
   }
   expect(JSON.parse(await at(label, "redactor", () => executeRedactorTool("finish_redaction", { least_sure: [] }, { pageId: itemId }))).success).toBe(true);
-  const checked = JSON.parse(
-    await at(label, "audit", () => executeAuditTool("record_fidelity_outcome", { page_id: itemId, outcome: "pass", answer: "supports_in_part", reasons: "Each removal is covered." }, {}))
-  ) as Record<string, any>;
-  expect(checked.success, JSON.stringify(checked)).toBe(true);
 }
 
 /** The items of a kind offered to a gate, newest first, from the side they come from. */
@@ -448,7 +440,7 @@ describe("a page shown outside, to begin from", () => {
     await personDecidesAt(A, null);
     const asked = await askRelease({ nodeId: id.p!, pageLabel: A, toLabel: null, form: "standing", scope: "node", actor: actor.director! });
     id.release = asked.release_id;
-    await redactCheckRelease(id.release!, id.p!);
+    await redactAndRelease(id.release!, id.p!);
     const mine = await signedRegistration(orgAccount);
     expect((await pubApi("POST", "/publishers", { public_key: mine.public_key, hosting: mine.hosting, signature: mine.signature })).status).toBe(201);
     await buildAndSend(id.release!);
@@ -898,7 +890,7 @@ describe("what the public says back about a published page", () => {
     expect(pkg.record.said_back![0]).toMatchObject({ reassessment: "made" });
     expect((await saidBack())[0]).toMatchObject({ state: "held_since" });
     expect((await saidBack())[0]!.in_words).toMatch(/A version made since, of \d{4}-\d\d-\d\d, is held: waiting for funds/);
-    await redactCheckRelease(id.release!, id.p!);
+    await redactAndRelease(id.release!, id.p!);
     await buildAndSend(id.release!);
     pkg = await latestPackage(id.release!, id.p!);
     expect(pkg.state).toBe("released_whole");
@@ -1208,7 +1200,7 @@ describe("keeping the public version current", () => {
     await assessAtA(id.p!, "A version made while it is off.", 0.9);
     expect(await noticeChangedVersions()).toBe(0);
     await followReleases();
-    await redactCheckRelease(id.release!, id.p!);
+    await redactAndRelease(id.release!, id.p!);
     await buildAndSend(id.release!);
     expect((await latestPackage(id.release!, id.p!)).deployment.keeps_public_versions_current).toEqual({ setting: "off", a_public_mandate_pays_for_it: false });
     const page = await pubApi("GET", `/published-pages/${id.publishedP}`, undefined, null);
@@ -1266,7 +1258,7 @@ describe("an agent's report, sent to Minerval's maintainers", () => {
     expect(facts("connection").tool).toBeNull();
   });
 
-  it("goes after the Redactor's pass, Audit's check and a person's approval, where a report starts: only a holder of consent for the organization's own material approves", async () => {
+  it("goes after the Redactor's pass and a person's approval, where a report starts: only a holder of consent for the organization's own material approves", async () => {
     const [item] = await itemsOf("report", report.tool!);
     await redactItem(A, item!.id);
     expect(await publicReports()).toEqual([]);
@@ -1327,7 +1319,7 @@ describe("a publisher's record on the public graph", () => {
     await personDecidesAt(A, null);
     const asked = await askRelease({ nodeId: id.q!, pageLabel: A, toLabel: null, form: "once", scope: "node", actor: actor.director! });
     id.releaseQ = asked.release_id;
-    await redactCheckRelease(id.releaseQ!, id.q!);
+    await redactAndRelease(id.releaseQ!, id.q!);
     await buildAndSend(id.releaseQ!);
     const [publication] = await pubRows<{ id: string; contribution_id: string }>(`SELECT id, contribution_id FROM published_pages WHERE node_id = $1`, [id.q]);
     expect((await pubReviewer({ contribution_id: publication!.contribution_id, decision: "accept", reasoning: "The publisher's own page of this node." })).success).toBe(true);

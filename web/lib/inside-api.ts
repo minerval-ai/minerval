@@ -43,12 +43,11 @@ export interface AskedPage {
   page_id: string;
   node_id: string;
   version_of: string;
-  stage: "to_redact" | "to_check" | "at_gate" | "cannot_cross" | "overtaken";
+  stage: "to_redact" | "at_gate" | "cannot_cross" | "overtaken";
   stage_in_words: string;
   round: number;
   redact_action_id: string | null;
   cannot_cross?: { category: string; note: string | null };
-  audit_reasons?: string;
   /** For a page at the gate: which kinds of part wait on which party. Kind and party, never text. */
   waiting_on?: Array<{ part: number | null; kind: string; party: string; standing: "held" | "waiting" }>;
 }
@@ -285,6 +284,10 @@ export interface QueueItem {
   always_released?: Record<string, unknown>;
   /** The node's wording as the page would show it, where the node is at the page's label. */
   wording_as_it_would_be_released?: string;
+  /** What names an item that is not a node's page (a report's title, a mandate's name, the words a node is proposed in), as it would be released. */
+  title_as_it_would_be_released?: string;
+  /** What an item with no title of its own is about (the request, node or mandate), where the person reads the label its words were written at. */
+  about?: { what: string; text: string };
   /** The API's sentence, where the person does not read at the label the item was written at: what they are and are not shown. */
   seen_as_released?: string;
 }

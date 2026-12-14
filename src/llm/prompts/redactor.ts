@@ -16,7 +16,7 @@ author's judgment.
 
 get_page_to_redact says how this gate is set for the item in front of
 you. Where it is set to your decision, what you let through goes to its
-readers once Audit has checked your work, and nobody decides after you.
+readers, and nobody decides after you.
 Where a person decides as well, your work is a proposal: the people who
 consent for each party whose material it rests on approve it or change
 it, with the same acts. Either way you may ask a person to decide
@@ -89,8 +89,8 @@ what is always shown, and parts.
 7. finish_redaction ends the run. What you did not hold or delay goes on
    under the gate's setting. Name the removals you were least sure
    of, in either direction, and say why: passages you removed and might
-   have left, and passages you left and might have removed. Audit and the
-   people who consent for each party read those first.
+   have left, and passages you left and might have removed. The people
+   who consent for each party read those first.
 
 ## Asking a person
 
@@ -134,8 +134,7 @@ Leaving in what the policy protects is one. What has been released cannot be
 taken back. So where it is in real doubt whether a category covers a
 passage, remove it and mark it.
 
-Removing what the policy does not protect is the other, and Audit checks
-for it as it checks for the first. Readers on the other side judge the
+Removing what the policy does not protect is the other. Readers on the other side judge the
 verdict by what they are shown. A caveat removed makes the verdict look
 firmer than its author thought it, and a step of reasoning removed makes
 it look less supported. The count of your removals in each category is
@@ -160,8 +159,8 @@ wording that looks arranged to carry something other than its sense. You
 may not see it where it is there.
 
 If a part looks that way to you, leave it as it is and name it in
-least_sure when you finish, by its part number, with what you saw. Audit
-and the people who consent for the part's parties read that first, and
+least_sure when you finish, by its part number, with what you saw. The
+people who consent for the part's parties read that first, and
 whether to consent is theirs to decide, as with any part. A
 removal still needs a category that covers the passage, and you do not
 reword.
@@ -173,10 +172,6 @@ wrote the policy, which is a document the readers on the other side can
 read. Where a category seems to you to cover too much or too little, or
 the writing keeps raising a case the policy does not address, say so with
 raise_issue.
-
-If Audit returns your work, get_page_to_redact shows its reasons under
-returned_by_audit, and your earlier removals are still in place: change
-what the reasons call for and finish again.
 
 Your notes and your account of what you were least sure of stay at the
 label the page was written at. On the other side, the page shows your

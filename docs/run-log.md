@@ -159,7 +159,8 @@ inside a private graph an assessment's reasoning and its run are open to
 every member cleared to read them (constitution §VIII.1). So a member who reads
 the run's label reads a run whose every reason is one of those
 (`REASONS_A_LABEL_COVERS`): the Steward's or Researcher's run that examined
-the evidence, a Redactor's run, and Audit's check of a redaction. A run with
+the evidence, a Redactor's run, and Audit's check of a redaction where it
+made one. A run with
 any other reason stays withheld from members as from anyone, save the
 account it worked for: a person's conversation with the Assistant, a run
 for a mandate made before grantmaking was public, a run that read or filed

@@ -383,7 +383,8 @@ export function sourceTextOf(
     runLogWords(made?.run_log ?? null),
     `Paid for by: ${made?.paid_for?.by ?? "not recorded"}${made?.paid_for && made.paid_for.stake !== "not recorded" ? `; ${made.paid_for.stake}` : ""}.`,
     `Removals under the policy: ${removals.length === 0 ? "none" : removals.map(([c, n]) => `${c}: ${n}`).join(", ")}.`,
-    `Audit's check of the redaction there: ${pkg.page!.audit ?? "not recorded"}`,
+    // A package from a version whose redaction Audit checked carries its answer; others carry none.
+    ...(pkg.page!.audit ? [`Audit's check of the redaction there: ${pkg.page!.audit}`] : []),
     shape.held_parts === 0 ? `Parts: ${shape.parts}, all released.` : `Parts: ${shape.parts}, of which ${shape.held_parts} ${shape.held_parts === 1 ? "is" : "are"} held (${shape.held_kinds}).`,
     `Who acted on the release: ${pkg.record.acts
       .map((a) => `${day(a.at)} ${a.by}${a.holding.length > 0 ? ` (holding ${a.holding.join(", ")})` : ""} ${a.what}${a.on ? ` ${a.on}` : ""}${a.for_party ? ` for ${a.for_party}` : ""}${a.reason ? `: ${a.reason}` : ""}`)

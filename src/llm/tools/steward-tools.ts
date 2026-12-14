@@ -102,7 +102,7 @@ import {
   reattachClaimInstance,
   setInstanceOrder,
 } from "../../services/claim-instance-service.js";
-import { ownershipRefusal } from "./steward-ownership.js";
+import { instanceRecorder, ownershipRefusal } from "./steward-ownership.js";
 import { adoptionInstruction } from "./edge-proposal.js";
 import { SOURCE_KIND_PROPERTY, applyStatedSourceKind, sourceKindRefusal } from "./source-kind.js";
 import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
@@ -281,71 +281,6 @@ export function parseDomains(value: unknown): { domains: string[] } | { error: s
   return { domains: cleaned };
 }
 
-/** Who may record a claim instance: the Steward, or a researcher it launched. */
-export type InstanceRecorder = "claim_steward" | "researcher";
-
-/**
- * record_claim_instance as a researcher a Steward launched sees it: the
- * Steward's tool, with claim_id dropped because the run records on its own
- * claim alone and the harness fills it in, and the description addressed to
- * an instrument rather than to the claim's Steward.
- */
-export function getResearcherInstanceToolDefinition(): Tool {
-  const tool = getStewardToolDefinitions().find((t) => t.name === "record_claim_instance")!;
-  const schema = tool.input_schema as {
-    type: "object";
-    properties: Record<string, unknown>;
-    required: string[];
-  };
-  const { claim_id: _claimId, ...properties } = schema.properties;
-  return {
-    name: tool.name,
-    description:
-      "Record a source for the claim this run serves: a source that asserts the claim, denies it, poses it as an " +
-      "open question, or mentions it without taking a side, with the passage as it states it. A mention is never " +
-      "counted as affirming or denying. A source quoting someone is an instance whose speaker is the person quoted. " +
-      "One instance per (claim, source, speaker): re-recording is deduplicated. The instance is recorded as yours; " +
-      "the claim's Steward owns its instance set and may correct or detach it.",
-    input_schema: {
-      type: "object" as const,
-      properties,
-      required: schema.required.filter((r) => r !== "claim_id"),
-    },
-  };
-}
-
-/**
- * record_claim_instance for a Researcher taking up a request (#1384): it
- * names the claim, which is the run's own, one the request bears on, or one
- * the run got through propose_node. The researcher checks which.
- */
-export function getResearcherRequestInstanceToolDefinition(): Tool {
-  const tool = getResearcherInstanceToolDefinition();
-  const schema = tool.input_schema as { type: "object"; properties: Record<string, unknown>; required: string[] };
-  return {
-    name: tool.name,
-    description:
-      "Record a source for a claim: a source that asserts the claim, denies it, poses it as an open question, or " +
-      "mentions it without taking a side, with the passage as it states it. The claim is one this request bears on " +
-      "or one you got with propose_node in this run. A mention is never counted as affirming or denying. A source " +
-      "quoting someone is an instance whose speaker is the person quoted. One instance per (claim, source, speaker): " +
-      "re-recording is deduplicated. The instance is recorded as yours; each claim's Steward owns its instance set " +
-      "and may correct or detach it.",
-    input_schema: {
-      type: "object" as const,
-      properties: {
-        claim_id: {
-          type: "string",
-          description:
-            "The claim this instance is of. Omit it on a request that bears on one claim, to record on that claim.",
-        },
-        ...schema.properties,
-      },
-      required: schema.required,
-    },
-  };
-}
-
 export function getStewardToolDefinitions(): Tool[] {
   return [
     {
@@ -456,25 +391,28 @@ export function getStewardToolDefinitions(): Tool[] {
     {
       name: "record_claim_instance",
       description:
-        "Record a source for the claim you steward: one you read that asserts " +
-        "the claim, denies it, poses it as an open question, or mentions it " +
-        "without taking a side, with the passage as it states it. For an " +
-        "artifact, a source that states it (a model as its account of the " +
-        "model, a list, timeline or safety case it published) affirms it, one " +
-        "that states it to reject it denies it, and one that refers to it " +
-        "mentions it (§II.6, §II.7). Instances " +
-        "are what the claim page shows of the discourse, and the provenance " +
-        "tools record what each one rests on. Record a mention (it cites the " +
-        "claim, reports that others hold it, or raises it in passing) when the " +
-        "source is worth a reader seeing: prominent, an origin, or telling " +
-        "about how the claim is used, not every passing occurrence. A mention " +
-        "is never counted as affirming or denying. A source quoting " +
-        "someone is an instance whose speaker is the person quoted. One " +
-        "instance per (claim, source, speaker): re-recording the same source " +
-        "is deduplicated, but a document in which several people each speak " +
-        "in their own voice (the signed sections of a jointly authored paper, " +
-        "a panel transcript) holds one instance per speaker. Set speaker on " +
-        "each; a call without one deduplicates against the whole source.",
+        "Record a source as an instance of a claim or an artifact (§II.7): a passage in a source " +
+        "you read that asserts the claim (affirms), asserts its negation (denies), states it as " +
+        "an open question without taking a side (poses), or refers to it without doing any of " +
+        "these (mentions: it cites the claim, reports that others hold it, or raises it in " +
+        "passing), with the passage as the source states it. For an artifact, a source that " +
+        "states it (a model as its account of the model, a list, timeline or safety case it " +
+        "published) affirms it, one that states it to reject it denies it, and one that refers " +
+        "to it mentions it (§II.6). claim_id may name any claim or artifact the graph holds; a " +
+        "quantity's figures (record_estimate) and a question's instances " +
+        "(record_question_instance) are refused here. Instances are what a claim's page shows " +
+        "of the discourse; a mention is never counted as affirming or denying. The source is " +
+        "found or created by URL and is not queued for extraction. A source quoting someone is " +
+        "an instance whose speaker is the person quoted. One instance per (claim, source, " +
+        "speaker): re-recording the same source is deduplicated and writes nothing, and a " +
+        "source whose instance on the claim was detached is not recorded again. A document in " +
+        "which several people each speak in their own voice (the signed sections of a jointly " +
+        "authored paper, a panel transcript) holds one instance per speaker, each with speaker " +
+        "set; a call without one deduplicates against the whole source. The instance is " +
+        "recorded at this run's label, as recorded by you. Which instances a claim's page " +
+        "carries, and in what order, is its Steward's judgment: the Steward may correct, " +
+        "detach or reattach any instance, whoever recorded it. Returns the instance_id and " +
+        "source_id.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -1486,12 +1424,6 @@ export async function executeStewardTool(
     trigger?: string;
     context?: string;
     model?: string;
-    // Who is recording, for the one row a researcher may also write
-    // (record_claim_instance): the Steward by default. A researcher a
-    // Steward launched records instances on the run's claim and nothing
-    // else (researcher.ts holds that line); its rows carry "researcher" so
-    // the Steward and readers can tell who recorded them.
-    recordedBy?: InstanceRecorder;
   } = {}
 ): Promise<string> {
   try {
@@ -1756,11 +1688,12 @@ export async function executeStewardTool(
 
       case "record_claim_instance": {
         const claimId = input.claim_id as string;
-        const recordedBy = run.recordedBy ?? "claim_steward";
-        // The Steward owns the instance set: it corrects, detaches and
-        // reattaches. A researcher has none of those tools, so what would be
-        // a next step for the Steward is, for it, a line in its report.
-        const byResearcher = recordedBy === "researcher";
+        // Any agent that read the source records it, on any claim (§II.7;
+        // steward-ownership.ts leaves this tool out of its table), and the
+        // row names who did. The claim's Steward owns the set: it corrects,
+        // detaches and reattaches, so what follows from a deduplicated call
+        // is said as what that Steward does, the same to every caller.
+        const recordedBy = instanceRecorder();
         const url = typeof input.url === "string" ? input.url.trim() : "";
         const verbatimText =
           typeof input.verbatim_text === "string"
@@ -1903,15 +1836,10 @@ export async function executeStewardTool(
         // speaker's assertion or another's, and only the Steward can tell.
         const unattributedNote =
           existing && speaker && !existing.speaker
-            ? byResearcher
-              ? ` The existing instance names no speaker, so it may be this ` +
-                `voice or another one. If it is a different speaker's ` +
-                `assertion, say so in your report (instance_id ${existing.id}, ` +
-                `and ${speaker}'s passage) for the Steward to attribute.`
-              : ` The existing instance names no speaker, so it may be this ` +
-                `voice or another one. If it is a different speaker's ` +
-                `assertion, attribute it with update_claim_instance ` +
-                `(instance_id ${existing.id}), then record ${speaker}'s again.`
+            ? ` The existing instance names no speaker, so it may be this ` +
+              `voice or another one. The claim's Steward attributes it with ` +
+              `update_claim_instance (instance_id ${existing.id}); ${speaker}'s ` +
+              `passage can then be recorded as an instance of its own.`
             : "";
         // A detached instance from this source records a judgment that it
         // does not state the claim; a new row would silently overturn it.
@@ -1924,14 +1852,9 @@ export async function executeStewardTool(
             message:
               `This source has an instance${voice} on this claim that was detached` +
               (existing.detached_reason ? ` ("${existing.detached_reason}")` : "") +
-              `; nothing new was written. If your reading shows the source ` +
-              `does belong to the claim, ` +
-              (byResearcher
-                ? `say so in your report, with the passage, for the Steward ` +
-                  `to weigh reattaching it (instance_id ${existing.id}).`
-                : `reattach it with reattach_claim_instance (instance_id ` +
-                  `${existing.id}) and correct it with update_claim_instance ` +
-                  `if needed.`) +
+              `; nothing new was written. Reattaching it, and correcting it, is the claim's ` +
+              `Steward's (reattach_claim_instance and update_claim_instance, instance_id ` +
+              `${existing.id}).` +
               unattributedNote,
           });
         }
@@ -1945,18 +1868,8 @@ export async function executeStewardTool(
               `This source is already recorded as an instance${voice} of this ` +
               `claim (stance: ${existing.stance}); nothing new was written.` +
               (existing.stance !== stance
-                ? byResearcher
-                  ? ` Note: the existing instance's stance differs from the ` +
-                    `one you just observed. Say in your report whether the ` +
-                    `source takes both sides or the recorded stance is wrong, ` +
-                    `with the passage (instance_id ${existing.id}); the ` +
-                    `Steward corrects instances.`
-                  : ` Note: the existing instance's stance differs from the one ` +
-                    `you just observed — if the source genuinely takes both ` +
-                    `sides, weigh that in your assessment and note it in your ` +
-                    `reasoning_trace; if the recorded stance is simply wrong, ` +
-                    `correct it with update_claim_instance (instance_id ` +
-                    `${existing.id}) and say why.`
+                ? ` The recorded stance differs from the one you gave. The claim's Steward ` +
+                  `corrects an instance with update_claim_instance (instance_id ${existing.id}).`
                 : "") +
               (speaker
                 ? unattributedNote
@@ -1994,16 +1907,12 @@ export async function executeStewardTool(
           source_id: source.id,
           message:
             `Recorded a ${stance} instance of claim ${claimId} from ` +
-            `${source.url ?? url}. ` +
-            (byResearcher
-              ? `It now counts among the claim's source instances, recorded ` +
-                `as yours; the Steward owns the instance set and may correct ` +
-                `or detach it. List it in your report.`
-              : stance === "mentions"
+            `${source.url ?? url}, recorded as yours. ` +
+            (stance === "mentions"
               ? `The claim page shows it among the sources that mention the ` +
-                `claim; it takes no side and is never counted as affirming or denying.`
-              : `It now counts among the claim's source instances; weigh its ` +
-                `stance in your assessment like any other.`),
+                `claim; it takes no side and is never counted as affirming or denying. `
+              : `It now counts among the claim's source instances. `) +
+            `The claim's Steward owns the instance set and may correct or detach it.`,
         });
       }
 
@@ -3629,9 +3538,7 @@ export async function executeStewardTool(
       default: {
         const structure = await executeStewardStructureTool(toolName, input);
         if (structure !== null) return structure;
-        const argumentInstance = await executeArgumentInstanceTool(toolName, input, {
-          recordedBy: run.recordedBy,
-        });
+        const argumentInstance = await executeArgumentInstanceTool(toolName, input);
         return argumentInstance ?? `Error: Unknown steward tool: ${toolName}`;
       }
     }

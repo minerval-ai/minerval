@@ -89,7 +89,7 @@ import { getPlatformAccountId, getReserveJob } from "../services/bounty-service.
 import { loadConfig } from "../config.js";
 import { submitSource } from "../services/source-service.js";
 import { fundGrantSelfActions } from "../services/allocation-service.js";
-import { fundStewardLookoutRuns } from "../services/lookout-fund.js";
+import { fundNodeLookoutRuns } from "../services/lookout-service.js";
 import { settleOrphanNodeFunds } from "../services/node-fund-service.js";
 import type { OperatingPolicy } from "../services/operating-policy-service.js";
 import { invokeStewardDirect } from "./steward-direct.js";
@@ -215,8 +215,9 @@ export async function ledgerHousekeeping(): Promise<void> {
   // waited on it are tried at once (deployment-fault-service.ts).
   await deploymentFaultsTick();
   await fundGrantSelfActions().catch(() => 0);
-  // A Steward's lookouts are paid from their own funds (lookout-fund.ts).
-  await fundStewardLookoutRuns().catch(() => 0);
+  // A node's lookouts are paid from its node's fund, and resume when it can
+  // pay again (lookout-service.ts, fundNodeLookoutRuns).
+  await fundNodeLookoutRuns().catch(() => 0);
   // A node that left the graph hands its fund on, or back (node-fund-service.ts).
   await settleOrphanNodeFunds().catch(() => 0);
 }
@@ -1129,7 +1130,7 @@ async function runRequestAction(action: RunnableAction): Promise<EngineProcessRe
  * redact: one Redactor run on the page in target_ref (release-service.ts),
  * at the page's label, under its largest funder and to the budget its
  * allocations give it. The run finishes the redaction itself, by a tool
- * call that fingerprints the page and asks for Audit's check, or says the
+ * call that fingerprints the page and sends it to the gate, or says the
  * page cannot be shown. A run that ends having done neither leaves the page
  * waiting, and the row is opened again so that it can be paid for again:
  * nothing is shown from a redaction nobody finished.
@@ -1409,7 +1410,7 @@ async function runLookoutAction(
   opts: { model?: string }
 ): Promise<EngineProcessResult> {
   const lookoutId = action.target_ref ?? "";
-  // A mandate's lookout, or a Steward's (node_id; its fund pays, lookout-fund.ts).
+  // A mandate's lookout, or a node's (node_id; the node's fund pays, fundNodeLookoutRuns).
   const [lookout] = await rawQuery<{
     id: string;
     status: string;
