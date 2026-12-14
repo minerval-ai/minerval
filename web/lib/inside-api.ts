@@ -287,6 +287,8 @@ export interface QueueItem {
   wording_as_it_would_be_released?: string;
   /** What names an item that is not a node's page (a report's title, a mandate's name, the words a node is proposed in), as it would be released. */
   title_as_it_would_be_released?: string;
+  /** What an item with no title of its own is about (the request, node or mandate), where the person reads the label its words were written at. */
+  about?: { what: string; text: string };
   /** The API's sentence, where the person does not read at the label the item was written at: what they are and are not shown. */
   seen_as_released?: string;
 }

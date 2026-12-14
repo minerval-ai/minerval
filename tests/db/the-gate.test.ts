@@ -492,8 +492,17 @@ describe("a request asked at company and taken up at finance", () => {
     expect(item.kind_of_thing).toBe("answer");
     expect(item.parts.map((p: any) => p.kind)).toEqual(["standing", "fact", "finding", "finding"]);
     expect((await redactor(offered.item_id, "redact", { part: 4, passage: SECRET, category: "commercial figures", note: "A balance." })).success).toBe(true);
+    expect((await redactor(offered.item_id, "refer_to_person", { part: 1, recommends: "let_through", note: "Whether the keeper's note says too much." })).success).toBe(true);
     await finishAndPass(offered.item_id);
-    expect(await personActs(offered.item_id)).toEqual([]);
+    // The queue calls the answer by the request it answers, to a person who reads that request's label, and by its kind to anyone else.
+    const waiting = ((await gateQueue(orgHolder)) as { items: any[] }).items.filter((i) => i.item_id === offered.item_id);
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting.every((i) => i.about?.text === "What is held in escrow?")).toBe(true);
+    const blind = ((await gateQueue({ ...orgHolder, clearance: ["public"] })) as { items: any[] }).items.filter((i) => i.item_id === offered.item_id);
+    expect(blind.length).toBeGreaterThan(0);
+    expect(blind.every((i) => i.about === undefined)).toBe(true);
+    expect((await decideAtGate({ actor: orgHolder, items: [{ item_id: offered.item_id, decision: "approve" }] })).decided).toBe(1);
+    expect((await personActs(offered.item_id)).length).toBeGreaterThan(0);
 
     const answered = (await atCompany(() => getRequest(id.asked!)))!;
     expect(answered.taken_up_above).toMatchObject({ answer: "through the gate" });
