@@ -21,6 +21,7 @@ import { currentLabel } from "../llm/usage-context.js";
 import { providerForModel } from "../llm/providers/routing.js";
 import { placeCommission, type CommissionPayer } from "./commission-service.js";
 import { microUsdToOwls } from "./owl.js";
+import { filesOf, reportFiles, reportSections, reportWithoutFileText } from "./session-report-text.js";
 import { sessionLauncher, type ContainerSettings, type SessionLauncher } from "./session-launcher.js";
 
 /** Where and how an eval session's container is started (session-launcher.ts), from the eval_sessions.* settings. */
@@ -362,7 +363,8 @@ export function evalSessionView(s: EvalSessionRow): Record<string, unknown> {
     hosting_owls: microUsdToOwls(s.hosting_micro_usd),
     model_calls: s.calls,
     run_id: s.run_id,
-    report: s.report,
+    // The files filed with the report are in its text (the report address), not repeated here.
+    report: reportWithoutFileText(s.report),
     branch: s.branch,
     head_sha: s.head_sha,
     diff_stat: s.diff_stat,
@@ -376,23 +378,39 @@ export function evalSessionView(s: EvalSessionRow): Record<string, unknown> {
   };
 }
 
-/** How a closed session reads where it is delivered (an agent's inbox, a mandate's). */
-export function renderEvalReport(s: EvalSessionRow): string {
+/**
+ * How a closed session's report reads: filed as a source on the claims it
+ * bears on and served at its report address (`files`: the files its
+ * findings rest on filed whole), and delivered to an agent's or a mandate's
+ * inbox (their names only). A markdown document, outcome first, each field
+ * of the report under its own heading (session-report-text.ts).
+ */
+export function renderEvalReport(s: EvalSessionRow, opts: { files?: boolean } = {}): string {
   const owls = (m: number) => Math.round(microUsdToOwls(m) * 100) / 100;
-  const head =
-    `Eval session ${s.id} ended ${s.status}, having spent ${owls(s.spent_micro_usd)} of its ` +
-    `${owls(s.ceiling_micro_usd)} owls (${owls(s.hosting_micro_usd)} of it the container's hours).`;
-  const outcome = typeof s.report?.outcome === "string" ? s.report.outcome.trim() : "";
-  const full = s.report ? JSON.stringify(s.report, null, 1) : "";
-  const body = s.report
-    ? `${outcome ? `${outcome}\n\n` : ""}The full report:\n${full.length > 30000 ? `${full.slice(0, 30000)}…` : full}`
+  const r = s.report;
+  const body = r
+    ? reportSections(r, [
+        ["outcome", "Outcome"],
+        ["findings", "Findings"],
+        ["eval_design", "How it was measured"],
+        ["scorecards", "Scores"],
+        ["open_questions", "What remains open"],
+        ["changes", "What the commits change"],
+      ])
     : s.error
-      ? `It did not report: ${s.error}`
-      : "It did not report; its transcript is what there is.";
-  const branch = s.branch ? `\n\nIts code changes are on branch ${s.branch}${s.head_sha ? ` (${s.head_sha.slice(0, 12)})` : ""}, for a person to review and merge.` : "";
-  const sources = s.source_ids.length ? `\n\nThe report was submitted as source ${s.source_ids.join(", ")} on the claims it bears on.` : "";
-  return (
-    `${head}\n\n${body}${branch}${sources}\n\nThe report is the session's account and is evidence to weigh, not a verified ` +
-    `result: its transcript and its run (${s.run_id ?? "none"}) are the record of what it did.`
-  );
+      ? `## Outcome\n\nIt did not report: ${s.error}`
+      : "## Outcome\n\nIt did not report; its transcript is what there is.";
+  const files = reportFiles(filesOf(r), opts.files ?? true, `the session's checkout${s.head_sha ? ` at ${s.head_sha.slice(0, 12)}` : ""}`);
+  const about = [
+    `Eval session ${s.id} ended ${s.status}, having spent ${owls(s.spent_micro_usd)} of its ` +
+      `${owls(s.ceiling_micro_usd)} owls (${owls(s.hosting_micro_usd)} of it the container's hours). It was run by ` +
+      `${s.model}, commissioned by ${s.requested_by === "person" ? "a person" : `the ${s.requested_by}`}.`,
+    s.branch
+      ? `Its code changes are on branch ${s.branch}${s.head_sha ? ` (${s.head_sha.slice(0, 12)})` : ""}, for a person to review and merge.`
+      : "",
+    s.source_ids.length ? `The report was submitted as source ${s.source_ids.join(", ")} on the claims it bears on.` : "",
+    `The report is the session's account and is evidence to weigh, not a verified result: its transcript and its ` +
+      `run (${s.run_id ?? "none"}) are the record of what it did.`,
+  ].filter(Boolean);
+  return [body, files, `## About this session\n\n${about.join("\n\n")}`].filter(Boolean).join("\n\n");
 }
