@@ -203,7 +203,7 @@ export async function retractionPollTick(
   }
   const subscribers = noticeFor.size > 0
     ? await rawQuery<{ id: string; sensitivity_label: string }>(
-        // A mandate's lookouts and a Steward's alike (lookout-fund.ts).
+        // A mandate's lookouts and a node's alike.
         `SELECT l.id, l.sensitivity_label FROM lookouts l
            LEFT JOIN grants g ON g.id = l.grant_id
            LEFT JOIN claims n ON n.id = l.node_id
@@ -314,8 +314,10 @@ export async function feedPollTick(
             f.last_woke_at, f.consecutive_failures, f.last_error, f.created_by, f.created_at
        FROM lookout_feeds f
        JOIN lookouts l ON l.id = f.lookout_id
-       JOIN grants g ON g.id = l.grant_id
-      WHERE f.status = 'active' AND l.status = 'active' AND g.status = 'active'
+       -- A mandate's lookouts and a node's alike.
+       LEFT JOIN grants g ON g.id = l.grant_id
+       LEFT JOIN claims n ON n.id = l.node_id
+      WHERE f.status = 'active' AND l.status = 'active' AND (g.status = 'active' OR n.state = 'active')
         AND f.next_poll_at <= $1
       ORDER BY f.next_poll_at ASC
       LIMIT $2`,

@@ -18,8 +18,8 @@ export const dynamic = "force-dynamic";
 // (GET /releases/:id/pages/:page_id), part by part in the page's own order:
 // each released part as written with its removals marked where they were
 // made, each held part named in its place with who holds it; beside it what
-// is always shown, the fingerprint and the check against it, Audit's check,
-// and who consented to or held what. The node's own page draws the same page in
+// is always shown, the fingerprint and the check against it, Audit's check
+// where the version carries one, and who consented to or held what. The node's own page draws the same page in
 // the ordinary page's shape (components/claim/InsideVersions.tsx); this is
 // the record's view of it.
 
@@ -318,17 +318,19 @@ export default async function ReleasedPagePage({ params }: { params: Promise<{ i
             </div>
           </Card>
 
-          <Card title="Audit's check">
-            <div className="w-col" style={{ gap: 6 }}>
-              <span>
-                <Pill tone={audit.tone} title={audit.title}>
-                  {capital(audit.text.replace(/^Audit: /, ""))}
-                </Pill>
-              </span>
-              {page.audit && page.audit !== audit.title.split(/(?<=\.)\s/)[0] && <span className="w-small w-muted">{page.audit}</span>}
-              <span className="w-small w-muted">Round {page.redaction_round}</span>
-            </div>
-          </Card>
+          {audit && (
+            <Card title="Audit's check">
+              <div className="w-col" style={{ gap: 6 }}>
+                <span>
+                  <Pill tone={audit.tone} title={audit.title}>
+                    {capital(audit.text.replace(/^Audit: /, ""))}
+                  </Pill>
+                </span>
+                {page.audit && page.audit !== audit.title.split(/(?<=\.)\s/)[0] && <span className="w-small w-muted">{page.audit}</span>}
+                <span className="w-small w-muted">Round {page.redaction_round}</span>
+              </div>
+            </Card>
+          )}
 
           {nodeText && node && (
             <Link className="w-small" href={`/claims/${node.node_id}?released=${pageId}`}>

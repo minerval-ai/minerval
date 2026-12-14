@@ -40,7 +40,6 @@ const STATUSES: Array<{ key: PipelineKey | "needs"; label: string }> = [
   { key: "needs", label: "Needs something" },
   { key: "funds", label: "Waiting for funds" },
   { key: "redacting", label: "Redacting" },
-  { key: "audit", label: "Audit check" },
   { key: "gate", label: "At the gate" },
   { key: "held", label: "Held" },
   { key: "released_whole", label: "Released whole" },
@@ -111,7 +110,7 @@ export async function ReleasesView({ who, query, drawer }: { who: Viewer; query:
     tab === "received"
       ? received.map((s) => s.release_id)
       : asked
-          .filter((a) => receivedIds.has(a.release_id) && ["to_redact", "to_check", "at_gate"].includes(latestPage(a.pages)?.stage ?? ""))
+          .filter((a) => receivedIds.has(a.release_id) && ["to_redact", "at_gate"].includes(latestPage(a.pages)?.stage ?? ""))
           .map((a) => a.release_id);
   const details = await fetchDetails(who.externalId, wanted);
 

@@ -154,7 +154,7 @@ export function NewReleaseForm({
               </span>
               {gate?.decides === "open"
                 ? ", which is set to let pages through as written: no Redactor runs."
-                : ", where the Redactor marks what the boundary’s policy removes and Audit checks that work."}
+                : ", where the Redactor marks what the boundary’s policy removes."}
             </div>
             {gate?.decides !== "open" && (
               <div>

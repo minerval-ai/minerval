@@ -94,9 +94,13 @@ export function coverageWords(c: AlwaysReleased["coverage"], releasedTo = "the p
     : { short, long: base };
 }
 
-/** Audit's answer as a pill: its tone from the fixed answer it starts with, the API's sentence in full as its title. */
-export function auditPill(audit: string | null | undefined): { text: string; tone: Tone; title: string } {
-  if (!audit) return { text: "Audit: not recorded", tone: "neu", title: "Audit's check of the redaction is not recorded." };
+/**
+ * Audit's answer as a pill, on a version whose redaction Audit checked when
+ * the gate had that check: its tone from the fixed answer it starts with, the
+ * API's sentence in full as its title. Null where the version carries none.
+ */
+export function auditPill(audit: string | null | undefined): { text: string; tone: Tone; title: string } | null {
+  if (!audit) return null;
   const tone: Tone = audit.startsWith("The reasoning shown supports the verdict in part")
     ? "warn"
     : audit.startsWith("The reasoning shown supports the verdict")

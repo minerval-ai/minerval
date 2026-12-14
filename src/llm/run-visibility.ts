@@ -129,6 +129,8 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   leave_judgment_standing: { reads: "public", why: "confirms the run's own write, naming labels and a date and nothing the run read" },
   get_redaction_policies: { reads: "private", why: "boundaries' policies, read by the two sides of each boundary and not by everyone" },
   get_redaction_policy: { reads: "private", why: "a boundary's policy, read by the two sides of that boundary and not by everyone" },
+  // Audit's two tools for checking a redaction, which it no longer has:
+  // kept so that the logs of the checks made before read as they did.
   get_redaction_to_check: { reads: "private", why: "a page as written and as redacted, with the Redactor's notes" },
   look_at_destination: { reads: "private", why: "what is found where a page is going, looked for with words from the page before it is released" },
   record_fidelity_outcome: { reads: "private", why: "confirms an outcome on a page held at a label only some readers read" },
@@ -139,6 +141,8 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   write_case_element: { reads: "public", why: "confirms the run's own write to public graph records" },
   remove_case_element: { reads: "public", why: "confirms the run's own write to public graph records" },
   set_defeater_standing: { reads: "public", why: "confirms the run's own write to public graph records" },
+  set_case_succession: { reads: "public", why: "confirms the run's own write to public graph records" },
+  remove_case_succession: { reads: "public", why: "confirms the run's own write to public graph records" },
   update_case_assessment: { reads: "public", why: "confirms the run's own write to public graph records" },
   check_case_form: { reads: "public", why: "the run's own case as the graph records it: its structure and where its form fails" },
   write_list_entry: { reads: "public", why: "confirms the run's own write to public graph records" },
@@ -260,7 +264,7 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   list_figure_and_answer_checks: { reads: "public", why: "claims and assessments, public on the claim routes" },
   list_funded_assessments: { reads: "public", why: "mandate pipeline and allocation, public on the mandate routes" },
   list_graph_changes: { reads: "public", why: "graph reads that unauthenticated routes also serve" },
-  list_lookouts: { reads: "public", why: "lookout records, public on the mandate's lookout route" },
+  list_lookouts: { reads: "public", why: "lookout records, public on the mandate's or the node's lookout route" },
   list_my_updates: { reads: "public", why: "correspondent updates and plans, public on GET /correspondents/:id" },
   propose_artifact: { reads: "public", why: "the Matcher's decision and the id and words of the artifact it names or mints" },
   propose_node: { reads: "public", why: "the Matcher's decision and the id and words of the node it names or mints" },
@@ -370,9 +374,7 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   set_quantity_definition: { reads: "public", why: "confirms the run's own write to public graph records" },
   set_request_targets: { reads: "public", why: "confirms the run's own write to public graph records" },
   spawn_correspondent: { reads: "public", why: "correspondent updates and plans, public on GET /correspondents/:id" },
-  spawn_lookout: { reads: "public", why: "lookout records, public on the mandate's lookout route" },
-  post_lookout: { reads: "public", why: "confirms the run's own write: the lookout's id, its fund and the budget the run has left" },
-  amend_lookout: { reads: "public", why: "confirms the run's own write to a lookout its node's Steward posted, with what its fund holds" },
+  post_lookout: { reads: "public", why: "confirms the run's own write: the lookout's id, its limits, any fund and the budget the run has left" },
   spawn_mandate: { reads: "public", why: "confirms the run's own write; the output carries nothing beyond the run's input" },
   split_argument: { reads: "public", why: "confirms the run's own write to public graph records" },
   submit_contribution: { reads: "public", why: "confirms the contribution, which is public, and a mandate's review budget, public on its dashboard" },
@@ -392,7 +394,7 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   update_correspondent: { reads: "public", why: "correspondent updates and plans, public on GET /correspondents/:id" },
   update_feed: { reads: "public", why: "lookout records, public on the mandate's lookout route" },
   update_issue: { reads: "private", why: "other reports' bodies and maintainers' notes, served only with the service key" },
-  update_lookout: { reads: "public", why: "lookout records, public on the mandate's lookout route" },
+  update_lookout: { reads: "public", why: "lookout records, public on the mandate's or the node's lookout route, with what a fund holds" },
   update_plan: { reads: "public", why: "correspondent updates and plans, public on GET /correspondents/:id" },
   update_quantity_estimate: { reads: "public", why: "confirms the run's own write to public graph records" },
   update_question_assessment: { reads: "public", why: "confirms the run's own write to public graph records" },
@@ -431,7 +433,11 @@ export function toolPrivateReason(tool: string): string | null {
   return c.reads === "private" ? `tool:${tool}` : null;
 }
 
-/** The reason an Audit run carries when what it was handed is a page whose redaction it checks, and nothing else. */
+/**
+ * The reason an Audit run carried when what it was handed is a page whose
+ * redaction it checked, and nothing else. Audit no longer checks a
+ * redaction; the reason stays so that the logs of those runs read as they did.
+ */
 export const REDACTION_CHECK_REASON = "input:redaction-check";
 
 /**

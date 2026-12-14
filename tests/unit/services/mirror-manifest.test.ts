@@ -44,6 +44,7 @@ describe("the mirror manifest", () => {
       "arguments",
       "argument_subclaims",
       "case_elements",
+      "case_successions",
       "list_entries",
       "model_relations",
       "artifact_documents",
@@ -151,6 +152,7 @@ describe("the mirror manifest", () => {
     }
     expect(perGraph).toEqual({
       answer_relations: ["question_id,claim_a_id,claim_b_id,sensitivity_label,origin"],
+      case_successions: ["case_id,earlier_case_id,sensitivity_label,origin"],
       claim_links: ["claim_a_id,claim_b_id,kind,sensitivity_label,origin"],
       claim_relationships: ["parent_claim_id,child_claim_id,relation_type,sensitivity_label,origin"],
       model_relations: ["model_id,other_model_id,sensitivity_label,origin"],

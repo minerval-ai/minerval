@@ -336,7 +336,7 @@ report Audit's triage finds to be about Minerval's machinery (`about` on
   from the two fixed lists; the migration and prompt set the deployment
   runs. **Its parts**: the agent's title and each paragraph of its body.
 - **The gate decides.** The Redactor works on it under the policy for what
-  leaves its label, Audit checks the work, and the gate's setting says
+  leaves its label, and the gate's setting says
   whether a person decides as well. A report is the one kind whose gate
   starts with a person deciding, since nobody outside asked for it; an
   administrator can leave it to the Redactor. A person at the gate can let
@@ -392,9 +392,6 @@ outside (`gate_settings`, `gates`), set on Gates.
   been given a public contribution in a run with a model.
 - The contribution record's reasoning and the work on a request are not in
   the feed.
-- A report's redaction has no check by Audit of its own, as a page's has:
-  a person reads the words before sending, unless the organization chose
-  otherwise.
 - A publisher's record compares credences only; a quantity's estimate or a
   question's standing is not compared.
 - The public Grantmaker's conversation is read by reloading the page.

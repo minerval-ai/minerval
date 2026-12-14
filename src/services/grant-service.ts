@@ -240,9 +240,9 @@ export const PLAN_KIND_RULES =
   "text its specification: what it is for and what it covers. Give artifact_parts where you have " +
   "them; its Steward writes out the rest. The Matcher lands it on an " +
   "artifact the graph holds with the same specification, or it is minted, " +
-  "and it stays an artifact. A rejected proposal reads " +
-  "blocked with the Reviewer's reasons; reword it in a new item or drop " +
-  "what depended on it. Give the item a ref and other items may name it " +
+  "and it stays an artifact. A rejected proposal is cancelled with the " +
+  "Reviewer's reasons, as are the items that name it by claim_ref, and " +
+  "your inbox carries the decision; a reworded proposal is a new item. Give the item a ref and other items may name it " +
   "as claim_ref in place of claim_id (and the mandate as scope_ref): they " +
   "wait for the review, take the node's id when it is accepted, and are " +
   "priced and run like any other item from then on. A proposed node is " +

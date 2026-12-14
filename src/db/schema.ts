@@ -5080,7 +5080,7 @@ export const ingestFocuses = pgTable("ingest_focuses", {
 // ---------------------------------------------------------------------------
 // lookouts
 //
-// A standing watch a mandate funds: a cheap agent with a brief (scope in
+// A standing watch a mandate or a node's Steward posts: a cheap agent with a brief (scope in
 // words, where to look, what to look out for), a set of triggers, and a
 // bounded, delegated slice of the mandate's spending judgment. It runs
 // when a trigger fires (a heartbeat on its own cadence, an input event
@@ -5107,8 +5107,8 @@ export const lookouts = pgTable(
     // from its escrow (fundGrantSelfActions), so a lookout can never
     // outspend the mandate that stands it up.
     grantId: uuid("grant_id").references(() => grants.id, { onDelete: "cascade" }),
-    // The node whose Steward posted it. Its runs are paid from the fund the
-    // Steward put up from its own pass's budget (lookout-fund.ts), so it can
+    // The node whose Steward posted it. Its runs are paid from the node's
+    // fund, run by run (lookout-service.ts, fundNodeLookoutRuns), so it can
     // never outspend that fund; what it raises and cannot pay for itself
     // goes to the node's inbox.
     nodeId: uuid("node_id").references((): AnyPgColumn => claims.id, { onDelete: "cascade" }),
@@ -5118,8 +5118,8 @@ export const lookouts = pgTable(
     brief: text("brief").notNull(),
     // active | paused | retired
     status: text("status").notNull().default("active"),
-    // Paused because its fund could no longer pay for a run (a Steward's
-    // lookout, lookout-fund.ts), not by whoever posted it: a top-up resumes it.
+    // Paused because its node's fund could no longer pay for a run (a node's
+    // lookout), not by whoever posted it: it resumes once the fund can pay.
     pausedForFund: boolean("paused_for_fund").notNull().default(false),
     // Heartbeat cadence in hours; 0 = event-driven only.
     heartbeatHours: integer("heartbeat_hours").notNull().default(24),
@@ -8655,7 +8655,9 @@ export const listEntries = pgTable(
 );
 
 // The structure of a safety case as its Steward writes it (#1211): a tree of
-// claims, argument steps, side claims, evidence and defeaters. Every element
+// claims, argument steps, side claims, evidence and defeaters, and (#1441)
+// assumptions the case takes as given, other cases whose conclusions it
+// relies on, and models it relies on in a regime. Every element
 // but a step points at the graph node it presents, which keeps its own
 // wording and its own assessment; what the row holds is the case's own: where
 // the node sits in the structure, what the case needs of it, and, for a
@@ -8691,9 +8693,15 @@ export const caseElements = pgTable(
     // A defeater: where it stands in the case (DEFEATER_STANDINGS), and why.
     standing: text("standing"),
     standingReason: text("standing_reason"),
-    // A sustained defeater the case proceeds past is a residual doubt: who accepted it, and why.
+    // Who accepted it and why: for a sustained defeater the case proceeds
+    // past (a residual doubt), and for an assumption (#1441). One record for
+    // both, since each is something the case does not establish and proceeds
+    // past on a party's word.
     acceptedBy: text("accepted_by"),
     acceptance: text("acceptance"),
+    // A model element: the regime it relies on the model in, in the words the
+    // model's judgment uses for it (#1441). Null on any other element.
+    regime: text("regime"),
     // Where the element departs from the framework, in the Steward's words (§II.6). Null where it does not.
     departure: text("departure"),
     // Whether the developer's own published case raises this element. Null where no published case is being read in.
@@ -8712,7 +8720,7 @@ export const caseElements = pgTable(
     index("idx_case_elements_node").on(table.nodeId).where(sql`node_id IS NOT NULL`),
     check(
       "ck_case_elements_type",
-      sql`${table.elementType} IN ('claim', 'step', 'side_claim', 'evidence', 'defeater')`
+      sql`${table.elementType} IN ('claim', 'step', 'side_claim', 'evidence', 'defeater', 'assumption', 'case', 'model')`
     ),
     check(
       "ck_case_elements_step",
@@ -8725,8 +8733,44 @@ export const caseElements = pgTable(
       sql`CASE WHEN ${table.elementType} = 'defeater'
                THEN ${table.standing} IN ('open', 'answered', 'sustained')
                     AND (${table.acceptedBy} IS NULL OR (${table.standing} = 'sustained' AND ${table.acceptance} IS NOT NULL))
+               WHEN ${table.elementType} = 'assumption'
+               THEN ${table.standing} IS NULL AND (${table.acceptedBy} IS NULL) = (${table.acceptance} IS NULL)
                ELSE ${table.standing} IS NULL AND ${table.acceptedBy} IS NULL AND ${table.acceptance} IS NULL END`
     ),
+    check(
+      "ck_case_elements_regime",
+      sql`CASE WHEN ${table.elementType} = 'model' THEN ${table.regime} IS NOT NULL ELSE ${table.regime} IS NULL END`
+    ),
+  ]
+);
+
+// That one safety case succeeds another (#1441): this case replaces an
+// earlier one for a later model or deployment. §II.6 makes those two cases,
+// and this lets a reader follow the line from one to the next. Written by the
+// later case's Steward and read from both. The note says what changed (the
+// system, the deployment, the standard). No 'draws_on' edge follows it: a
+// case does not present the one it succeeds.
+export const caseSuccessions = pgTable(
+  "case_successions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    earlierCaseId: uuid("earlier_case_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    note: text("note").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_case_successions_origin", table.origin),
+    check("ck_case_successions_not_self", sql`${table.caseId} <> ${table.earlierCaseId}`),
+    uniqueIndex("uq_case_successions_pair").on(table.caseId, table.earlierCaseId, table.sensitivityLabel, table.origin),
+    index("idx_case_successions_earlier").on(table.earlierCaseId),
   ]
 );
 
@@ -10243,7 +10287,7 @@ export const releases = pgTable(
     subjectRef: uuid("subject_ref"),
     // The row on the destination side that asked, where one did.
     replyRef: uuid("reply_ref"),
-    // The mandate whose budget pays the Redactor's run and Audit's check,
+    // The mandate whose budget pays the Redactor's run,
     // where the offer named one.
     payerGrantId: uuid("payer_grant_id"),
     // The destination: a label, or outside the deployment (to_label null).
@@ -10300,7 +10344,7 @@ export const releases = pgTable(
 );
 
 // One version of one node's page under a release: the page as recorded when
-// the version was found, and where its redaction, check and gate stand.
+// the version was found, and where its redaction and gate stand.
 export const releasePages = pgTable(
   "release_pages",
   {
@@ -10318,8 +10362,8 @@ export const releasePages = pgTable(
     // For an item that is not a node's page: the hash of what it was
     // composed from, so that offering the same thing again opens nothing.
     versionKey: text("version_key"),
-    // Set when the budget that pays for this item's redaction or check
-    // could not pay; cleared when the work is paid for.
+    // Set when the budget that pays for this item's redaction could not
+    // pay; cleared when the work is paid for.
     fundsWantedAt: timestamp("funds_wanted_at", { withTimezone: true }),
     // For a `funding` item that has come through: whether the mandate's
     // money was placed on the pass at the other label, or the pass was
@@ -10327,12 +10371,15 @@ export const releasePages = pgTable(
     fundingPlaced: boolean("funding_placed"),
     judgedAt: timestamp("judged_at", { withTimezone: true }).notNull(),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
-    // to_redact | to_check | at_gate | cannot_cross | overtaken
+    // to_redact | at_gate | cannot_cross | overtaken
     stage: text("stage").notNull().default("to_redact"),
-    // How many times the redaction has been done: 1, and one more each time
-    // the check returned it.
+    // How many times the redaction has been done. More than 1 only on a
+    // version whose redaction Audit's check returned, when the gate had
+    // that check.
     round: integer("round").notNull().default(1),
     redactActionId: uuid("redact_action_id"),
+    // The Audit run that checked the redaction, on a version checked when
+    // the gate had that check. Null on every version since.
     auditRunId: uuid("audit_run_id"),
     policyId: uuid("policy_id"),
     // What is always shown when the page is shown: the verdict with its
@@ -10359,8 +10406,9 @@ export const releasePages = pgTable(
     leastSure: jsonb("least_sure"),
     cannotCrossCategory: text("cannot_cross_category"),
     cannotCrossNote: text("cannot_cross_note"),
-    // Audit's answers. `audit_answer` is one of the three fixed answers
-    // (FIDELITY_ANSWERS); its reasons stay at the page's label.
+    // Audit's answers, on a version checked when the gate had that check;
+    // null on every version since. `audit_answer` is one of the three fixed
+    // answers (FIDELITY_ANSWERS); its reasons stay at the page's label.
     auditAnswer: text("audit_answer"),
     auditReasons: text("audit_reasons"),
     redactorModel: text("redactor_model"),
@@ -10375,7 +10423,7 @@ export const releasePages = pgTable(
     index("idx_release_pages_stage").on(table.stage),
     check(
       "ck_release_pages_stage",
-      sql`${table.stage} IN ('to_redact', 'to_check', 'at_gate', 'cannot_cross', 'overtaken')`
+      sql`${table.stage} IN ('to_redact', 'at_gate', 'cannot_cross', 'overtaken')`
     ),
     check(
       "ck_release_pages_kind",
@@ -10526,7 +10574,7 @@ export const receivedPages = pgTable(
     nodeId: uuid("node_id"),
     judgedAt: timestamp("judged_at", { withTimezone: true }).notNull(),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
-    // True while the budget that pays for its redaction or check cannot pay.
+    // True while the budget that pays for its redaction cannot pay.
     waitingForFunds: boolean("waiting_for_funds").notNull().default(false),
     // Where the page stands, in the fixed words of PAGE_STAGES.
     stage: text("stage").notNull().default("to_redact"),
@@ -10542,6 +10590,7 @@ export const receivedPages = pgTable(
     headerSalt: text("header_salt"),
     // The parties whose consent the verdict takes, by id.
     needs: uuid("needs").array().notNull().default([]),
+    // Audit's answer, on a version checked when the gate had that check.
     auditAnswer: text("audit_answer"),
     // When the page went through to this side: its verdict and what is
     // always released with it. Null while it is held.

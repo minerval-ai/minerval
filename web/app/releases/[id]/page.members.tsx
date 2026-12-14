@@ -45,7 +45,6 @@ export const dynamic = "force-dynamic";
 
 const WORK_WAITING: Record<string, string> = {
   to_redact: "its redaction",
-  to_check: "the check of its redaction",
 };
 
 type Tab = "versions" | "nodes" | "leaving" | "history";
@@ -69,7 +68,7 @@ interface Group {
 }
 
 function auditPill(words: string | null | undefined) {
-  if (!words) return <span className="w-faint">Not yet</span>;
+  if (!words) return <span className="w-faint">—</span>;
   const [tone, text] = /supports the verdict in part/i.test(words)
     ? (["warn", "Supports in part"] as const)
     : /does not show why/i.test(words)
@@ -158,6 +157,7 @@ export default async function ReleasePage({
   }
   for (const g of groups) g.versions.sort((a, b) => b.versionOf.localeCompare(a.versionOf));
   groups.sort((a, b) => Number(b.main) - Number(a.main));
+  const withAudit = groups.some((g) => g.versions.some((v) => !!v.version?.audit));
 
   // A release of a mandate's work or a whole boundary has no node of its own: no one node stands for it.
   const mainGroup = mainNodeId ? (groups.find((g) => g.main) ?? groups[0]) : undefined;
@@ -305,9 +305,11 @@ export default async function ReleasePage({
                     {sees.charAt(0).toUpperCase() + sees.slice(1)}{" "}
                     {!release && <Tip>That is on their side, which you do not read.</Tip>}
                   </th>
-                  <th>
-                    Audit <Tip>Audit&apos;s check: whether what remains after redaction still supports the verdict. Recorded in fixed words only.</Tip>
-                  </th>
+                  {withAudit && (
+                    <th>
+                      Audit <Tip>Audit&apos;s check of the redaction, on the versions it checked: whether what remained still supported the verdict. Recorded in fixed words only.</Tip>
+                    </th>
+                  )}
                   <th className="w-act" aria-label="Acts" />
                 </tr>
               </thead>
@@ -324,6 +326,7 @@ export default async function ReleasePage({
                     heldByDirector={heldByDirector}
                     holdHref={(pageId) => withDrawer("hold", pageId)}
                     releasers={releasers}
+                    withAudit={withAudit}
                   />
                 ))}
               </tbody>
@@ -554,6 +557,7 @@ function GroupRows({
   heldByDirector,
   holdHref,
   releasers,
+  withAudit,
 }: {
   g: Group;
   id: string;
@@ -565,11 +569,13 @@ function GroupRows({
   holdHref: (pageId: string) => string;
   /** The parties somebody consents for, by name; null where the viewer cannot see grants. */
   releasers: Set<string> | null;
+  /** Some version here carries Audit's answer, so the table has a column for it. */
+  withAudit: boolean;
 }) {
   return (
     <>
       <tr className="w-group">
-        <td colSpan={5}>
+        <td colSpan={withAudit ? 5 : 4}>
           {g.text ? (
             <Link className="w-node w-sm" href={`/claims/${g.nodeId}`} style={{ color: "var(--w-ink)" }}>
               {g.text}
@@ -601,7 +607,7 @@ function GroupRows({
         const work = v.page ? WORK_WAITING[v.page.stage] : undefined;
         const detail = detailOf(v, releasers);
         return (
-          <VersionRows key={v.pageId} v={v} detail={detail}>
+          <VersionRows key={v.pageId} v={v} detail={detail} columns={withAudit ? 5 : 4}>
             <td>
               {shortDay(v.versionOf)}
               <div className="w-faint w-mono" title={v.version?.fingerprint ?? undefined}>
@@ -614,7 +620,7 @@ function GroupRows({
             <td className="w-small" style={{ minWidth: 120 }}>
               <Sees v={v} releaseVisible={releaseVisible} />
             </td>
-            <td>{auditPill(v.version?.audit)}</td>
+            {withAudit && <td>{auditPill(v.version?.audit)}</td>}
             <td className="w-act">
               <div className="w-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap", gap: 6 }}>
                 {work && mayFund && (
@@ -730,13 +736,6 @@ function detailOf(v: Version, releasers: Set<string> | null): ReactNode {
       </div>
     );
   }
-  if (p?.audit_reasons && p.stage === "to_redact") {
-    lines.push(
-      <div key="a" className="w-small">
-        <span className="w-muted">Returned by Audit:</span> {p.audit_reasons}
-      </div>
-    );
-  }
   if (v.version && v.version.redaction_round > 1) {
     lines.push(
       <div key="r" className="w-small w-faint">
@@ -747,7 +746,7 @@ function detailOf(v: Version, releasers: Set<string> | null): ReactNode {
   return lines.length > 0 ? <div className="w-col" style={{ gap: 6 }}>{lines}</div> : null;
 }
 
-function VersionRows({ v, detail, children }: { v: Version; detail: ReactNode; children: ReactNode }) {
+function VersionRows({ v, detail, columns, children }: { v: Version; detail: ReactNode; columns: number; children: ReactNode }) {
   return (
     <>
       <tr className={v.status.dashed ? "w-muted-row" : undefined} style={detail ? { borderBottom: 0 } : undefined}>
@@ -755,7 +754,7 @@ function VersionRows({ v, detail, children }: { v: Version; detail: ReactNode; c
       </tr>
       {detail && (
         <tr className="w-detail">
-          <td colSpan={5} style={{ paddingTop: 6 }}>
+          <td colSpan={columns} style={{ paddingTop: 6 }}>
             {detail}
           </td>
         </tr>

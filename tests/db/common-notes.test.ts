@@ -237,7 +237,13 @@ describe("proposing and deciding a note", () => {
     // Common Notes' copy of the post no longer carries the passage.
     cn.posts[0]!.text = "A shorter copy of the post, without the sentence about coffee.";
     const res = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
-    expect(res).toMatchObject({ ok: false, code: "PASSAGE" });
+    // The refusal carries the copy readers see, so the proposer can tell an
+    // earlier version from a misquote.
+    expect(res).toMatchObject({
+      ok: false,
+      code: "PASSAGE",
+      common_notes_text: "A shorter copy of the post, without the sentence about coffee.",
+    });
   });
 
   it("refuses a passage that is not the post's own text", async () => {

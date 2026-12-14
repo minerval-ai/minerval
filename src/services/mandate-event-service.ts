@@ -114,6 +114,7 @@ async function collectFor(g: { id: string; from: string | null; to: string }): P
        SELECT ct.grant_id, 'contribution_reviewed', ct.claim_id, r.id, $4::text,
               jsonb_build_object('contribution_id', ct.id, 'type', ct.contribution_type,
                                  'decision', r.decision,
+                                 'reasoning', LEFT(r.reasoning, 600),
                                  'proposed', LEFT(ct.proposed_canonical_form, 240),
                                  'text', (SELECT LEFT(c.text, 240) FROM claims c WHERE c.id = ct.claim_id))
          FROM contributions ct
@@ -320,7 +321,8 @@ export function describeMandateEvent(e: MandateEventRow): string {
           p.decision === "accept" ? "accepted" : p.decision === "reject" ? "rejected" : "escalated to the Dispute Arbitrator"
         }` +
         (p.text ? `; it bears on "${p.text}"${node}` : p.proposed ? `: "${p.proposed}"` : "") +
-        "."
+        "." +
+        (p.decision === "reject" && p.reasoning ? ` The Reviewer's reasons: ${p.reasoning}` : "")
       );
     case "source_ingested":
       return describeIngest(p);

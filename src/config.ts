@@ -1527,8 +1527,7 @@ const configSchema = z.object({
   // shows pages to readers who do not read their label. Unset, it is the
   // Steward's (stewardModel): the Redactor reads a page a Steward wrote and
   // the sources behind it, and has to see what a passage gives away as well
-  // as its writer could have. It has a setting of its own so that the
-  // redaction and Audit's check of it need not run on one model.
+  // as its writer could have.
   redactorModel: z
     .string()
     .default("")

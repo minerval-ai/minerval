@@ -67,7 +67,6 @@ export function statusOf(page: AskedPage | undefined, version: ReceivedVersion |
     stage: page?.stage ?? null,
     stageInWords: page?.stage_in_words ?? null,
     waitingOn: page?.waiting_on ?? null,
-    returnedByAudit: !!page?.audit_reasons && page.stage === "to_redact",
     state: version?.state ?? null,
     heldBecause: version?.held_because ?? null,
     partsHeld: version?.parts_held ?? null,

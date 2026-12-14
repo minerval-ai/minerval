@@ -4,8 +4,8 @@
  * A commission pays for one run. When the run ends, however it ends, what
  * it metered is recorded against the commissions that paid for it and the
  * rest goes back to whoever paid: a mandate's escrow simply stops counting
- * it, a person's owls return to their balance, a lookout's fund gets its
- * money back. When a row closes without running (cancelled, retired,
+ * it, a person's owls return to their balance, a node's fund gets back what
+ * was drawn from it. When a row closes without running (cancelled, retired,
  * superseded), what was placed on it goes back whole.
  *
  * Before this the release was written out at each place a row closed, and
@@ -19,7 +19,6 @@
  */
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { labelInContext } from "../llm/usage-context.js";
-import { returnUnspentToFund } from "./lookout-fund.js";
 import { returnUnspentToNodeFund } from "./node-fund-service.js";
 import { microUsdToOwls } from "./owl.js";
 
@@ -90,10 +89,9 @@ export async function settleGroupMoney(
     await tx.query(`UPDATE minerval_whole.allocation_money SET released_at = now() WHERE id = $1`, [r.id]);
     if (r.unspent <= 0) return;
     released += r.unspent;
-    // Money a Steward's lookout's fund put on its run goes back to the fund.
-    if (await returnUnspentToFund(tx, { ...r, exclusion_group: group })) return;
-    // Money drawn from a node's fund goes back to the fund: keeping it or
-    // refunding it is the node's Steward's decision.
+    // Money drawn from a node's fund (by its Steward, or paying for one of
+    // its lookouts) goes back to the fund: keeping it or refunding it is the
+    // node's Steward's decision.
     if (await returnUnspentToNodeFund(tx, r)) return;
     if (r.user_id) {
       await tx.query(
@@ -264,8 +262,8 @@ export async function cancelActions(input: {
 }
 
 /**
- * Close one row by id (a placement that failed, a lookout run its fund
- * cannot pay for, an extraction given up on): cancelActions on its group,
+ * Close one row by id (a placement that failed, a lookout run its node's
+ * fund cannot pay for, an extraction given up on): cancelActions on its group,
  * narrowed to it. Only an open row unless `includeRunning`.
  */
 export async function cancelAction(

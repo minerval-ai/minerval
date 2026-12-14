@@ -24,13 +24,8 @@ import {
   isSkillTool,
 } from "../tools/skill-tools.js";
 import { withoutOffFeatureTools } from "../tools/feature-tools.js";
-import { oneLabelOnly } from "../../services/judgment-version-service.js";
-
-/** The tools of a redaction_fidelity audit, which exist only where a deployment has more than one label. */
-const REDACTION_CHECK_TOOLS: ReadonlySet<string> = new Set(["get_redaction_to_check", "look_at_destination", "record_fidelity_outcome"]);
 import { loadConfig } from "../../config.js";
-import { markCurrentRunPrivate, withAgent, withSkills } from "../usage-context.js";
-import { REDACTION_CHECK_REASON } from "../run-visibility.js";
+import { withAgent, withSkills } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
 import { createWebTools } from "../tools/web-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
@@ -38,6 +33,7 @@ import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
@@ -72,11 +68,6 @@ async function runAuditImpl(input: {
 }, sess: AgentSession): Promise<void> {
   const config = loadConfig();
   const model = input.model ?? config.auditModel;
-  // What this run is handed is the id of a page whose redaction it checks,
-  // at the page's label, and no operator data: the run says so, so that its
-  // log can be read by those who read that label (llm/run-visibility.ts).
-  if (input.auditType === "redaction_fidelity") markCurrentRunPrivate(REDACTION_CHECK_REASON);
-
   // Skills load on demand; the domains of the claims in the decisions under
   // review, found through the claims and contributions the context names,
   // point to the domain skills that cover them. A pattern analysis names none.
@@ -110,16 +101,15 @@ async function runAuditImpl(input: {
     ...connectionTools.definitions,
     ...getGovernanceToolDefinitions(),
     // Less the prize tools while the prizes feature is off (src/features.ts).
-    // And less the two that check a redaction where the graph has one label
-    // and nothing is redacted (services/release-service.ts).
-    ...withoutOffFeatureTools(getAuditToolDefinitions()).filter(
-      (t) => !oneLabelOnly() || !REDACTION_CHECK_TOOLS.has(t.name)
-    ),
+    ...withoutOffFeatureTools(getAuditToolDefinitions()),
     ...getSpendToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
     getFeedItemsToolDefinition(),
     getNodeProposalToolDefinition(),
+    // The instance tools: a source this run reads that states a node is
+    // recorded on that node, and its Steward curates the set (instance-tools.ts).
+    ...getInstanceToolDefinitions(),
     ...skillLoader.definitions,
     ...skillTools,
     ...reportTools.definitions, ...findingTools.definitions,
@@ -178,6 +168,8 @@ ${turnBudgetLine(AUDIT_MAX_TURNS, { canSpend: true })}`;
       if (feedItems !== null) return feedItems;
       const node = await executeNodeProposalTool(name, toolInput, { role: "audit" });
       if (node !== null) return node;
+      const instance = await executeInstanceTool(name, toolInput, { role: "audit", model, trigger: "audit" });
+      if (instance !== null) return instance;
       const governanceTools = getGovernanceToolDefinitions().map((t) => t.name);
       if (governanceTools.includes(name)) {
         return executeGovernanceTool(name, toolInput);

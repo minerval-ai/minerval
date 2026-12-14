@@ -476,7 +476,7 @@ export async function takeUpInPublic(input: { adoptionId: string; actor: GateAct
 
 const OFFERED_WORDS: Record<string, string> = {
   released: "It is through the gate to outside. It is on the public graph once the public graph has taken it, which the log of acts on the public graph shows.",
-  waiting: "It is at the gate to outside, which is set so that something stands between: the Redactor's run, Audit's check, a delay or a person. It is said on the public graph when it is through.",
+  waiting: "It is at the gate to outside, which is set so that something stands between: the Redactor's run, a delay or a person. It is said on the public graph when it is through.",
   held: "It is held at the gate to outside.",
 };
 

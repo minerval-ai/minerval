@@ -10,7 +10,8 @@
  * member who reads the run's label reads a run whose every reason is one
  * that label covers (run-visibility.ts, REASONS_A_LABEL_COVERS): the run
  * that read an organization's data through a connection or ran a command
- * over its files, a Redactor's run, Audit's check of a redaction. Inside a
+ * over its files, a Redactor's run, Audit's check of a redaction when it
+ * made one. Inside a
  * private graph an assessment's run is open to every member cleared to read
  * it (constitution §VIII.1). A run with any other reason, a person's own
  * conversation or a funder's words among them, stays withheld from members

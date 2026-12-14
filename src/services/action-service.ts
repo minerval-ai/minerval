@@ -729,6 +729,16 @@ export async function reconcileActions(): Promise<{
     [],
     "nothing is left for the Curator to read there"
   );
+  // An audit row whose run is already closed has nothing to run: the
+  // engine closes a funded one when it picks it up, and this closes the
+  // rest, with their money back to whoever paid.
+  await cancelActionsWhere(
+    `SELECT a.id, a.exclusion_group FROM actions a
+      WHERE a.status = 'open' AND a.kind = 'audit'
+        AND EXISTS (SELECT 1 FROM audit_runs r WHERE r.id::text = a.target_ref AND r.completed_at IS NOT NULL)`,
+    [],
+    "the audit it would run is finished or no longer made"
+  );
   // The officers' waiting curation items follow their rows (#955): retired
   // with the reason when the row closed, rewritten from its live requests.
   await import("./maintenance-funding.js")
@@ -841,8 +851,8 @@ export async function openDueAgentRuns(): Promise<void> {
   const lookoutCost = capMicroUsd("lookout_run");
   const dueLookouts = await rawQuery<{ id: string; title: string; sensitivity_label: string }>(
     // A Steward's lookout (no mandate) is due by the same rule while its
-    // node is active; its fund pays for the run, or pauses it when it
-    // cannot (lookout-fund.ts, fundStewardLookoutRuns).
+    // node is active; the node's fund pays for the run, or pauses it when
+    // it cannot (lookout-service.ts, fundNodeLookoutRuns).
     `SELECT l.id, l.title, l.sensitivity_label
        FROM lookouts l
        LEFT JOIN grants g ON g.id = l.grant_id
@@ -2710,13 +2720,20 @@ async function materializeProposeItem(
       claimId: c.claim_id,
     };
   }
+  // A rejection decides the proposal: nothing is left to wait for, so the
+  // item is cancelled, with the Reviewer's reasons (the mandate's inbox
+  // carries them too, as a contribution_reviewed event). It is read again
+  // on each look, so a decision overturned on appeal still makes it done.
   if (c.review_status === "rejected") {
     return {
-      ledger: blocked(
-        `the Contribution Reviewer rejected the proposal (contribution ${contributionId}): ` +
+      ledger: {
+        status: "cancelled",
+        reason:
+          `the Contribution Reviewer rejected the proposal (contribution ${contributionId}): ` +
           `${(c.reasoning ?? "(no reasoning recorded)").slice(0, 400)} ` +
-          `Reword it in a new propose item, or drop the items that name it.`
-      ),
+          `A reworded proposal is a new propose item.`,
+        checked_at: nowIso(),
+      },
       claimId: null,
     };
   }
@@ -2768,6 +2785,12 @@ async function materializeProposals(
     } else if (proposal.claimId) {
       await setPlanItemField(g.id, i, item.action, "claim_id", proposal.claimId);
       item.claim_id = proposal.claimId;
+    } else if (proposal.ledger.status === "cancelled") {
+      early.set(i, {
+        status: "cancelled",
+        reason: `the proposal "${item.claim_ref}" this item is for was rejected, so there is no node for it to work on`,
+        checked_at: nowIso(),
+      });
     } else if (proposal.ledger.status === "blocked") {
       early.set(i, blocked(`the proposal "${item.claim_ref}" this item is for did not become a node: ${proposal.ledger.reason}`));
     } else {

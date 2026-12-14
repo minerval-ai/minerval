@@ -1,27 +1,27 @@
 // One status for one version of a node's page under a release, from the two
 // vocabularies the API describes it in: the stage on the side it was written
-// at (to_redact, to_check, at_gate, cannot_cross, overtaken; GET /releases,
+// at (to_redact, at_gate, cannot_cross, overtaken; GET /releases,
 // `asked`), and the state on the side it is released to (not_yet_assessed,
 // held, released_in_part, released_whole; GET /releases/:id). A reader of
 // both sides sees both halves; a reader of one side sees that half only,
 // and what the other half would say is left unmarked rather than guessed.
 //
-// Four steps: Redact, Audit (its check of the redaction), Consent (the gate,
-// where each party consents; key `consent`) and Released (on
-// the other side; key `released`). Waiting for funds is a warning on Redact or
-// Audit, the step the money is for; a hold is a warning on Consent.
+// Three steps: Redact, Consent (the gate, where each party consents; key
+// `consent`) and Released (on the other side; key `released`). Waiting for
+// funds is a warning on Redact, the step the money is for; a hold is a
+// warning on Consent.
 //
 // Pure: components/work/Pipeline.tsx draws it, tests/unit/web/pipeline.test.ts checks it.
 
 
-export type PipelineStep = "redact" | "audit" | "consent" | "released";
+export type PipelineStep = "redact" | "consent" | "released";
 /** todo: not reached, or not known from this side. now: under way. part: released in part. */
 export type StepMark = "todo" | "done" | "now" | "warn" | "bad" | "part";
 export type PipelineTone = "ok" | "warn" | "bad" | "info" | "neu";
 /** What the version waits on someone for: money, a decision at the gate, or the boundary's policy. */
 export type PipelineNeed = "pay" | "review" | "policy";
 
-export type SourceStage = "to_redact" | "to_check" | "at_gate" | "cannot_cross" | "overtaken";
+export type SourceStage = "to_redact" | "at_gate" | "cannot_cross" | "overtaken";
 export type DestinationState = "not_yet_assessed" | "held" | "released_in_part" | "released_whole";
 
 export interface PipelineInput {
@@ -37,14 +37,12 @@ export interface PipelineInput {
   ofParts?: number | null;
   /** For a page at the gate: the parties it waits on (AskedPage.waiting_on). */
   waitingOn?: ReadonlyArray<{ party: string; standing?: string }> | null;
-  /** Audit returned the redaction to be done again (AskedPage.audit_reasons). */
-  returnedByAudit?: boolean;
 }
 
 /** Which status it is, for a filter: one per word the pill can carry. */
 export type PipelineKey =
   | "not_yet_assessed" | "overtaken" | "released_whole" | "released_in_part" | "cannot_cross"
-  | "funds" | "redacting" | "audit" | "gate" | "delayed" | "held";
+  | "funds" | "redacting" | "gate" | "delayed" | "held";
 
 export interface Pipeline {
   key: PipelineKey;
@@ -57,8 +55,8 @@ export interface Pipeline {
   title: string;
 }
 
-const LABELS: Record<PipelineStep, string> = { redact: "Redact", audit: "Audit", consent: "Consent", released: "Released" };
-const ORDER: PipelineStep[] = ["redact", "audit", "consent", "released"];
+const LABELS: Record<PipelineStep, string> = { redact: "Redact", consent: "Consent", released: "Released" };
+const ORDER: PipelineStep[] = ["redact", "consent", "released"];
 
 const UNPAID = /^waiting for funds/i;
 
@@ -71,9 +69,8 @@ function readHeld(words: string | null | undefined): { stage?: SourceStage; unpa
   const reason = (w.match(/\(([^)]*)\)\s*$/) ?? [])[1] ?? null;
   if (/^held by a person who directs/i.test(w)) return { hold: { reason, by: "direct" } };
   if (/^held by the Redactor/i.test(w)) return { stage: "at_gate", hold: { reason, by: "redactor" } };
-  if (UNPAID.test(w)) return { stage: /check of its redaction/i.test(w) ? "to_check" : "to_redact", unpaid: true };
+  if (UNPAID.test(w)) return { stage: "to_redact", unpaid: true };
   if (/^waiting for the Redactor/i.test(w)) return { stage: "to_redact" };
-  if (/^redacted, and waiting for Audit/i.test(w)) return { stage: "to_check" };
   if (/^it cannot be released/i.test(w)) return { stage: "cannot_cross" };
   if (/^a later version was recorded/i.test(w)) return { stage: "overtaken" };
   if (/^delayed until/i.test(w)) return { stage: "at_gate", delayed: true };
@@ -86,7 +83,7 @@ function cap(s: string): string {
 }
 
 export function pipelineOf(input: PipelineInput): Pipeline {
-  const marks: Record<PipelineStep, StepMark> = { redact: "todo", audit: "todo", consent: "todo", released: "todo" };
+  const marks: Record<PipelineStep, StepMark> = { redact: "todo", consent: "todo", released: "todo" };
   const held = input.state === "held" ? readHeld(input.heldBecause) : {};
   const stage: SourceStage | undefined = input.stage ?? held.stage;
   const unpaid = UNPAID.test(input.stageInWords ?? "") || !!held.unpaid;
@@ -106,7 +103,7 @@ export function pipelineOf(input: PipelineInput): Pipeline {
     pill = { text: "Overtaken", tone: "neu" };
   } else if (releasedWhole || releasedInPart) {
     // Shown is the end of the way, whatever stage the other side last recorded.
-    marks.redact = marks.audit = marks.consent = "done";
+    marks.redact = marks.consent = "done";
     marks.released = releasedWhole ? "done" : "part";
     key = releasedWhole ? "released_whole" : "released_in_part";
     const of = input.ofParts ?? null;
@@ -122,16 +119,10 @@ export function pipelineOf(input: PipelineInput): Pipeline {
   } else if (stage === "to_redact") {
     marks.redact = unpaid ? "warn" : "now";
     key = unpaid ? "funds" : "redacting";
-    pill = unpaid ? { text: "Waiting for funds", tone: "warn" } : { text: input.returnedByAudit ? "Redacting again" : "Redacting", tone: "info" };
-    if (unpaid) needs = "pay";
-  } else if (stage === "to_check") {
-    marks.redact = "done";
-    marks.audit = unpaid ? "warn" : "now";
-    key = unpaid ? "funds" : "audit";
-    pill = unpaid ? { text: "Waiting for funds", tone: "warn" } : { text: "Audit check", tone: "info" };
+    pill = unpaid ? { text: "Waiting for funds", tone: "warn" } : { text: "Redacting", tone: "info" };
     if (unpaid) needs = "pay";
   } else if (stage === "at_gate") {
-    marks.redact = marks.audit = "done";
+    marks.redact = "done";
     marks.consent = "now";
     key = held.delayed ? "delayed" : "gate";
     const parties = [...new Set((input.waitingOn ?? []).map((w) => w.party))];

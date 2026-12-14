@@ -1006,7 +1006,6 @@ describe("release a page to readers who do not read its label, over HTTP", () =>
     const { withSystemClearance } = await import("../../src/db/clearance.js");
     const { runAtLabel, withAgent } = await import("../../src/llm/usage-context.js");
     const { executeRedactorTool } = await import("../../src/llm/tools/redactor-tools.js");
-    const { executeAuditTool } = await import("../../src/llm/tools/audit-tools.js");
     const { ensureEnforcement } = await import("../../src/db/enforcement.js");
     await ensureEnforcement();
     const system = <T>(fn: () => Promise<T>) => withSystemClearance("A test seeds and removes rows at every label.", fn);
@@ -1075,12 +1074,11 @@ describe("release a page to readers who do not read its label, over HTTP", () =>
       expect((await as(reader, { url: `/releases/${releaseId}/pages/${pageId}` })).json()).toMatchObject({ state: "held", verification: null });
       expect((await as(reader, { url: "/redaction-policies" })).json().policies).toHaveLength(1);
 
-      // The Redactor and Audit, at the page's label.
+      // The Redactor, at the page's label.
       const at = <T>(agent: string, fn: () => Promise<T>) => runAtLabel("restricted", "a test's run", () => withAgent(agent, fn));
       const redacted = JSON.parse(await at("redactor", () => executeRedactorTool("redact", { part: 4, passage: SECRET, category: "security detail", note: "A code." }, { pageId })));
       expect(redacted.success, JSON.stringify(redacted)).toBe(true);
       expect(JSON.parse(await at("redactor", () => executeRedactorTool("finish_redaction", { least_sure: [] }, { pageId }))).success).toBe(true);
-      expect(JSON.parse(await at("audit", () => executeAuditTool("record_fidelity_outcome", { page_id: pageId, outcome: "pass", answer: "supports", reasons: "One code removed." }, {}))).success).toBe(true);
 
       // The gate: a person who directs does not release. A holder of consent for the organization who does not read the
       // label is shown each part as it would be shown if released, and not what the Redactor removed: a part that rests

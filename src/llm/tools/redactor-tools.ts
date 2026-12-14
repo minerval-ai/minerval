@@ -83,7 +83,7 @@ export function getRedactorToolDefinitions(): ToolUnion[] {
           note: {
             type: "string",
             description:
-              "Why the category covers this passage. Audit and the people who decide what is released read it. It stays at the label the page was written at.",
+              "Why the category covers this passage. The people who decide what is released read it. It stays at the label the page was written at.",
           },
         },
         required: ["part", "passage", "category", "note"],
@@ -107,7 +107,7 @@ export function getRedactorToolDefinitions(): ToolUnion[] {
         properties: {
           part: { type: "integer", description: "The part's number. Leave out to hold the whole item." },
           reason: { type: "string", enum: Object.keys(HOLD_REASONS), description: "One of the fixed reasons: " + Object.entries(HOLD_REASONS).map(([k, v]) => `${k} (${v})`).join("; ") + "." },
-          note: { type: "string", description: "Why you are holding it. Audit and the people at the gate who read this label read it. It stays at this label." },
+          note: { type: "string", description: "Why you are holding it. The people at the gate who read this label read it. It stays at this label." },
         },
         required: ["reason", "note"],
       },
@@ -165,7 +165,7 @@ export function getRedactorToolDefinitions(): ToolUnion[] {
     {
       name: "finish_redaction",
       description:
-        "End the redaction. Each part as you left it is hashed, the hashes are recorded where the readers on the other side can read them, and Audit's check is asked for. After this the parts do not change. What you did not hold or delay then goes on under the gate's setting.",
+        "End the redaction. Each part as you left it is hashed, the hashes are recorded where the readers on the other side can read them, and the item is at the gate. After this the parts do not change. What you did not hold or delay then goes on under the gate's setting.",
       input_schema: {
         type: "object",
         properties: {
@@ -283,7 +283,7 @@ export async function executeRedactorTool(
         return answer({
           success: true,
           ...result,
-          message: "The page is fingerprinted as you left it and Audit's check has been asked for. Your work on it is done.",
+          message: "The page is fingerprinted as you left it and is at the gate. Your work on it is done.",
         });
       }
       default:

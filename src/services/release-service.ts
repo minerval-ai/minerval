@@ -9,8 +9,7 @@
  * was removed marked in its place and in a form those readers can check.
  * It is one act at every boundary, and this file is that act up to the
  * gate: asking, following a standing release as the graph changes,
- * recording the page, the Redactor's removals, the fingerprint, and
- * Audit's check. The gate and what arrives on the other side are in
+ * recording the page, the Redactor's removals and the fingerprint. The gate and what arrives on the other side are in
  * release-gate-service.ts.
  *
  * What is shown is the ordinary page. Nothing is run to produce it and no
@@ -103,13 +102,14 @@ export const LEFT_REASONS = {
 export type LeftReason = keyof typeof LEFT_REASONS;
 
 /** Where a page stands, as both sides record it. */
-export const PAGE_STAGES = ["to_redact", "to_check", "at_gate", "cannot_cross", "overtaken"] as const;
+export const PAGE_STAGES = ["to_redact", "at_gate", "cannot_cross", "overtaken"] as const;
 export type PageStage = (typeof PAGE_STAGES)[number];
 
 /**
  * Audit's answer to whether what remains still supports the verdict, in
- * the only words it is recorded and shown in, so that the answer cannot
- * itself give anything away.
+ * the only words it was recorded and shown in, so that the answer could not
+ * itself give anything away. Audit no longer checks a redaction; the
+ * answer is shown on the versions it was given for.
  */
 export const FIDELITY_ANSWERS = {
   supports: "The reasoning shown supports the verdict.",
@@ -900,10 +900,11 @@ async function readPage(
       ? await rawQuery<{
           id: string; element_type: string; parent_id: string | null; block: string | null; statement: string;
           standing: string | null; standing_reason: string | null; accepted_by: string | null; acceptance: string | null;
-          departure: string | null; node_id: string | null; node_text: string | null; node_label: string | null; mirrored: boolean | null;
+          departure: string | null; regime: string | null; node_id: string | null; node_text: string | null; node_label: string | null;
+          mirrored: boolean | null;
         }>(
           `SELECT e.id, e.element_type, e.parent_id, e.block, e.statement, e.standing, e.standing_reason, e.accepted_by,
-                  e.acceptance, e.departure, e.node_id, c.text AS node_text, c.sensitivity_label AS node_label,
+                  e.acceptance, e.departure, e.regime, e.node_id, c.text AS node_text, c.sensitivity_label AS node_label,
                   c.origin = 'mirror' AS mirrored
              FROM case_elements e LEFT JOIN claims c ON c.id = e.node_id
             WHERE e.case_id = $1 AND e.sensitivity_label = $2
@@ -913,14 +914,17 @@ async function readPage(
       : [];
   const numberOf = new Map(elements.map((e, n) => [e.id, n + 1]));
   for (const e of elements) {
-    const what = e.element_type.replace(/_/g, " ");
+    const what = e.element_type === "case" ? "another case relied on" : e.element_type === "model" ? "a model relied on" : e.element_type.replace(/_/g, " ");
     const under = e.parent_id === null ? "the case's top claim" : numberOf.has(e.parent_id) ? `under element ${numberOf.get(e.parent_id)}` : "under an element recorded at another label";
     const text = [
       `Case element ${numberOf.get(e.id)} (${what}${e.block ? `: ${e.block.replace(/_/g, " ")}` : ""}; ${under})`,
       ...(e.node_text !== null && e.node_label === label ? [`Presents: ${e.node_text}`] : []),
       e.statement,
       ...(e.standing ? [`Standing in the case: ${e.standing}${e.standing_reason ? `. ${e.standing_reason}` : ""}`] : []),
-      ...(e.accepted_by ? [`Accepted as a residual doubt by: ${e.accepted_by}. ${e.acceptance ?? ""}`.trim()] : []),
+      ...(e.regime ? [`In the regime: ${e.regime}`] : []),
+      ...(e.accepted_by
+        ? [`Accepted as ${e.element_type === "assumption" ? "an assumption" : "a residual doubt"} by: ${e.accepted_by}. ${e.acceptance ?? ""}`.trim()]
+        : []),
       ...(e.departure ? [`Departs from the framework: ${e.departure}`] : []),
     ];
     whole(
@@ -1244,7 +1248,7 @@ async function payersOf(release: ReleaseRow, page: Pick<PageRow, "judgment_kind"
 }
 
 /**
- * An item has been recorded, or Audit returned its redaction: send it on.
+ * An item has been recorded: send it on.
  * Where the gate is open for every party the item rests on, no Redactor
  * runs: the item is fingerprinted as written and goes to the gate, which
  * lets it through. Otherwise the Redactor's run is opened on the ledger and
@@ -1288,7 +1292,7 @@ export async function ensureRedactAction(pageId: string, nodeId: string | null):
 }
 
 /**
- * Pay for an item's redaction or its check, with no person's act. The cost
+ * Pay for an item's redaction, with no person's act. The cost
  * of sending a result down is part of the cost of the work that produced
  * it, so it is paid from that work's budget: the mandate the offer named,
  * then the mandate that paid for the judgment or the request's work, then
@@ -1334,14 +1338,14 @@ export async function payForGateWork(pageId: string, actionId: string): Promise<
 export async function retryGatePayments(): Promise<number> {
   if (oneLabelOnly()) return 0;
   return bothSides(async () => {
-    const waiting = await rawQuery<{ id: string; stage: PageStage; redact_action_id: string | null; audit_action_id: string | null; label: string }>(
-      `SELECT p.id, p.stage, p.redact_action_id, a.action_id AS audit_action_id, p.sensitivity_label AS label
-         FROM release_pages p LEFT JOIN audit_runs a ON a.id = p.audit_run_id
-        WHERE p.funds_wanted_at IS NOT NULL AND p.stage IN ('to_redact', 'to_check') ORDER BY p.funds_wanted_at`
+    const waiting = await rawQuery<{ id: string; redact_action_id: string | null; label: string }>(
+      `SELECT p.id, p.redact_action_id, p.sensitivity_label AS label
+         FROM release_pages p
+        WHERE p.funds_wanted_at IS NOT NULL AND p.stage = 'to_redact' ORDER BY p.funds_wanted_at`
     );
     let paid = 0;
     for (const w of waiting) {
-      const actionId = w.stage === "to_redact" ? w.redact_action_id : w.audit_action_id;
+      const actionId = w.redact_action_id;
       if (!actionId) continue;
       if (await runAtLabel(w.label, `paying for the gate's work on item ${w.id}`, () => payForGateWork(w.id, actionId)).catch(() => false)) paid++;
     }
@@ -1371,14 +1375,13 @@ interface PageRow {
   cannot_cross_category: string | null;
   cannot_cross_note: string | null;
   audit_answer: FidelityAnswer | null;
-  audit_reasons: string | null;
   redact_action_id: string | null;
   checked_at: Date | null;
   page_label: string;
 }
 
 const PAGE_COLUMNS = `id, release_id, node_id, judgment_kind, judgment_id, judged_at, stage, round, policy_id, header, header_salt, root,
-  fingerprint_format, rests_on, source_ids, least_sure, cannot_cross_category, cannot_cross_note, audit_answer, audit_reasons, redact_action_id, checked_at,
+  fingerprint_format, rests_on, source_ids, least_sure, cannot_cross_category, cannot_cross_note, audit_answer, redact_action_id, checked_at,
   sensitivity_label AS page_label`;
 
 interface PartRow {
@@ -1449,8 +1452,7 @@ const SOURCES_BEHIND_PAGE_SQL = `(
 /**
  * The page a Redactor works on, as recorded: what is always shown, each
  * part as written with the removals made so far, the sources the page
- * rests on, and what Audit said if it returned the work. Read at the page's
- * label.
+ * rests on. Read at the page's label.
  */
 export async function pageToRedact(pageId: string): Promise<Record<string, unknown>> {
   const page = await pageAtOwnLabel(pageId);
@@ -1470,7 +1472,7 @@ export async function pageToRedact(pageId: string): Promise<Record<string, unkno
     kind_of_thing: release?.kind ?? "page",
     gate: person
       ? "A person decides as well: your work is a proposal, and each part waits for the people who consent for the parties it rests on."
-      : "The Redactor decides: what you let through goes to its readers once Audit has checked your work, and nobody decides after you.",
+      : "The Redactor decides: what you let through goes to its readers, and nobody decides after you.",
     stage: page.stage,
     round: page.round,
     always_released: JSON.parse(page.header),
@@ -1490,7 +1492,6 @@ export async function pageToRedact(pageId: string): Promise<Record<string, unkno
       supplied_by: s.party,
       stored_text_chars: s.chars ?? 0,
     })),
-    ...(page.audit_reasons && page.stage === "to_redact" ? { returned_by_audit: page.audit_reasons } : {}),
   };
 }
 
@@ -1499,7 +1500,7 @@ export const DESTINATION_LOOK_ROWS = 20;
 
 /**
  * What the readers on the other side of a page's boundary can already read,
- * for the Redactor and Audit: removing what they already hold protects
+ * for the Redactor: removing what they already hold protects
  * nothing. Without `text`, the file sets and connections held where they
  * read, by name. With `text`, also the sources whose title, stored text or
  * quoted passages contain it and the nodes whose wording or definition does, and the paths
@@ -1668,7 +1669,7 @@ export async function redactPassage(input: {
         `A passage no category covers stays.`
     );
   }
-  if (!input.note?.trim()) throw new ReleaseError("NOTE_NEEDED", "Say in the note why the category covers this passage. Audit and the people who consent for each party read it.");
+  if (!input.note?.trim()) throw new ReleaseError("NOTE_NEEDED", "Say in the note why the category covers this passage. The people who consent for each party read it.");
   const [part] = (await partsOf(input.pageId)).filter((p) => p.position === input.part);
   if (!part) throw new ReleaseError("NO_SUCH_PART", `This page has no part ${input.part}.`);
   const existing = (await removalsOf(input.pageId)).filter((r) => r.part_id === part.id);
@@ -1711,30 +1712,12 @@ export async function restorePassage(input: { pageId: string; removalId: string 
   return { part_now_reads: applyRemovals(part!.original, left.map((r) => ({ start: r.start_offset, end: r.end_offset, category: r.category }))).text };
 }
 
-async function setStageOnBothSides(page: PageRow, stage: PageStage, extra: { act?: string; auditAnswer?: FidelityAnswer } = {}): Promise<void> {
-  await bothSides(async () => {
-    const [release] = await rawQuery<ReleaseRow>(`SELECT ${RELEASE_COLUMNS} FROM releases WHERE id = $1`, [page.release_id]);
-    const destination = destinationOf(release!);
-    await rawQuery(`UPDATE received_pages SET stage = $2, audit_answer = COALESCE($3, audit_answer) WHERE id = $1`, [
-      page.id,
-      stage,
-      extra.auditAnswer ?? null,
-    ]);
-    if (extra.act) {
-      await rawQuery(
-        `INSERT INTO release_acts (release_id, page_id, act, sensitivity_label) VALUES ($1, $2, $3, $4)`,
-        [page.release_id, page.id, extra.act, destination]
-      );
-    }
-  });
-}
-
 /**
  * The Redactor is done. Each part as it left it is hashed with its salt,
  * the root is computed, and the root with the shape of the page (each
  * part's place, kind and hash) is recorded on the destination side at
- * once, before anyone decides what is released. Audit's check of the
- * redaction is then asked for, at the page's label.
+ * once, before anyone decides what is released. The item is then at the
+ * gate, which lets through what its setting lets through.
  */
 export async function finishRedaction(input: {
   pageId: string;
@@ -1790,8 +1773,8 @@ export async function finishRedaction(input: {
     }
     await tx.query(
       `UPDATE release_pages
-          SET stage = 'to_check', header = $2, root = $3, least_sure = $4::jsonb, redactor_model = $5, redactor_run_id = $6,
-              redacted_at = now(), audit_answer = NULL
+          SET stage = 'at_gate', header = $2, root = $3, least_sure = $4::jsonb, redactor_model = $5, redactor_run_id = $6,
+              redacted_at = now(), checked_at = now()
         WHERE id = $1`,
       [
         page.id,
@@ -1812,12 +1795,12 @@ export async function finishRedaction(input: {
     await withTransaction(async (tx) => {
       await tx.query(
         `UPDATE received_pages
-            SET stage = 'to_check', round = $2, root = $3, header_commitment = $4, fingerprint_format = $5,
+            SET stage = 'at_gate', round = $2, root = $3, header_commitment = $4, fingerprint_format = $5,
                 roots = roots || jsonb_build_object('round', $2::int, 'root', $3::text, 'recorded_at', now())
           WHERE id = $1`,
         [page.id, page.round, root, leaves[0]!.commitment, page.fingerprint_format]
       );
-      // A redaction done again after the check returned it replaces the earlier round's shape. Nothing was released from it.
+      // A redaction done again replaces the earlier round's shape. Nothing was released from it.
       await tx.query(`DELETE FROM received_parts WHERE page_id = $1`, [page.id]);
       for (const part of finished) {
         await tx.query(
@@ -1828,124 +1811,9 @@ export async function finishRedaction(input: {
       }
     });
   });
-  if (input.open) {
-    await rawQuery(`UPDATE release_pages SET stage = 'at_gate', checked_at = now() WHERE id = $1`, [page.id]);
-    await setStageOnBothSides(page, "at_gate");
-    const { itemReachedGate } = await import("./release-gate-service.js");
-    await itemReachedGate(page.id);
-    return { root, parts: parts.length, removals: counts };
-  }
-  const { requestAudit } = await import("./queue-service.js");
-  const auditRunId = await requestAudit({
-    auditType: "redaction_fidelity",
-    context:
-      `Check the redaction of item ${page.id} (round ${page.round}) before it goes on through the gate. get_redaction_to_check reads it. ` +
-      `The policy protects what the readers on the other side do not already have: look_at_destination shows what is already where they read.`,
-    triggeredBy: "redaction_finished",
-    dedupeKey: `redaction:${page.id}:${page.round}`,
-    claimId: page.node_id,
-  });
-  if (auditRunId) {
-    await rawQuery(`UPDATE release_pages SET audit_run_id = $2 WHERE id = $1`, [page.id, auditRunId]);
-    // The check is paid for as the redaction was, from the budget of the work that is going down.
-    const [audit] = await rawQuery<{ action_id: string | null }>(`SELECT action_id FROM audit_runs WHERE id = $1`, [auditRunId]);
-    if (audit?.action_id) await payForGateWork(page.id, audit.action_id);
-  }
+  const { itemReachedGate } = await import("./release-gate-service.js");
+  await itemReachedGate(page.id);
   return { root, parts: parts.length, removals: counts };
-}
-
-// ---- Audit's check ------------------------------------------------------------
-
-/** What Audit reads to check a redaction: the page as written, as redacted, each removal with its note, and the policy. */
-export async function redactionToCheck(pageId: string): Promise<Record<string, unknown>> {
-  const page = await pageAtOwnLabel(pageId);
-  const parts = await partsOf(pageId);
-  const removals = await removalsOf(pageId);
-  const policy = await policyById(page.policy_id);
-  // The Redactor's holds and delays are rows on the destination side, which this run may not read; only its own acts are taken from them.
-  const kept = await bothSides(() =>
-    rawQuery<{ position: number | null; act: string; reason: string | null; until: Date | null }>(
-      `SELECT sp.position, a.act, a.reason, a.until FROM release_acts a LEFT JOIN release_parts sp ON sp.id = a.part_id
-        WHERE a.page_id = $1 AND a.by = 'redactor' ORDER BY a.at, a.id`,
-      [pageId]
-    )
-  );
-  return {
-    page_id: page.id,
-    stage: page.stage,
-    round: page.round,
-    always_released: JSON.parse(page.header),
-    least_sure: page.least_sure ?? [],
-    held_or_delayed_by_the_redactor: kept.map((k) => ({
-      part: k.position ?? "the whole item",
-      act: k.act.replace(/_/g, " "),
-      ...(k.reason ? { reason: k.reason } : {}),
-      ...(k.until ? { until: k.until.toISOString() } : {}),
-    })),
-    parts: parts.map((p) => ({
-      part: p.position,
-      kind: p.kind,
-      as_written: p.original,
-      as_redacted: p.redacted ?? p.original,
-      removals: removals
-        .filter((r) => r.part_id === p.id)
-        .map((r) => ({ removal_id: r.id, passage: p.original.slice(r.start_offset, r.end_offset), category: r.category, note: r.note })),
-    })),
-    policy: policy ? { version: policy.version, text: policy.body } : null,
-    fixed_answers: FIDELITY_ANSWERS,
-  };
-}
-
-/**
- * Audit's outcome. A pass sends the page to the gate with one of the three
- * fixed answers, which is all the destination side is told. A return sends
- * it back to the Redactor with reasons, which stay at the page's label, and
- * the redaction is opened again on the ledger.
- */
-export async function recordFidelityOutcome(input: {
-  pageId: string;
-  outcome: "pass" | "return";
-  answer?: string;
-  reasons: string;
-}): Promise<{ stage: PageStage }> {
-  const page = await pageAtOwnLabel(input.pageId);
-  if (page.stage !== "to_check") {
-    throw new ReleaseError("NOT_WAITING_FOR_CHECK", "This page is not waiting for its redaction to be checked.");
-  }
-  if (!input.reasons?.trim()) throw new ReleaseError("REASONS_NEEDED", "Give your reasons. They stay at the label of the page.");
-  if (input.outcome === "pass") {
-    // The three answers are about a verdict. An item that is not a node's page has none, so its pass needs no answer.
-    if (page.node_id === null && !input.answer) {
-      await rawQuery(`UPDATE release_pages SET stage = 'at_gate', audit_reasons = $2, checked_at = now() WHERE id = $1`, [page.id, input.reasons.trim()]);
-      await setStageOnBothSides(page, "at_gate");
-      const { itemReachedGate } = await import("./release-gate-service.js");
-      await itemReachedGate(page.id);
-      return { stage: "at_gate" };
-    }
-    if (!input.answer || !(input.answer in FIDELITY_ANSWERS)) {
-      throw new ReleaseError(
-        "ANSWER_NEEDED",
-        `A pass gives one of the three answers that are shown with the page: ${Object.entries(FIDELITY_ANSWERS).map(([k, v]) => `${k} ("${v}")`).join("; ")}.`
-      );
-    }
-    const answer = input.answer as FidelityAnswer;
-    await rawQuery(
-      `UPDATE release_pages SET stage = 'at_gate', audit_answer = $2, audit_reasons = $3, checked_at = now() WHERE id = $1`,
-      [page.id, answer, input.reasons.trim()]
-    );
-    await setStageOnBothSides(page, "at_gate", { auditAnswer: answer });
-    const { itemReachedGate } = await import("./release-gate-service.js");
-    await itemReachedGate(page.id);
-    return { stage: "at_gate" };
-  }
-  await rawQuery(
-    `UPDATE release_pages SET stage = 'to_redact', round = round + 1, audit_answer = NULL, audit_reasons = $2, checked_at = now() WHERE id = $1`,
-    [page.id, input.reasons.trim()]
-  );
-  await setStageOnBothSides(page, "to_redact", { act: "returned_by_check" });
-  const actionId = await ensureRedactAction(page.id, page.node_id);
-  await payForGateWork(page.id, actionId);
-  return { stage: "to_redact" };
 }
 
 /** A page with what a caller on the page's side needs to act on it. Read at the caller's own clearance. */

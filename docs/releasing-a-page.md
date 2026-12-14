@@ -203,13 +203,13 @@ organization"), or names something that is always shown ("verdicts"). The
 check is a list of phrases and catches the plain cases. A category worded
 to get round it is not caught by it. What stands against that is that the
 policy is read by everyone a page is released to, that the Redactor is told a
-passage's favor is no ground for removal, and that Audit reads what was
-removed. That nothing is removed from what is always shown does not rest on
+passage's favor is no ground for removal, and that the removals are counted
+by category on the page. That nothing is removed from what is always shown does not rest on
 the check at all: no tool can remove anything from it.
 
 Each version is two rows with the same text, one at the page's label and
 one on the destination side, because the two sides may share no label. The
-Redactor, Audit and the assessing Steward read the first; everyone a page
+Redactor and the assessing Steward read the first; everyone a page
 is released to reads the second. Every removal records the version it was made
 under.
 
@@ -275,7 +275,7 @@ tools:
   (`whatTheDestinationHolds`). The policy protects what those readers do
   not already have, and the task message says so in one sentence; whether
   something found there makes a passage safe to leave is the Redactor's
-  judgment. Audit has the same tool, by the page's id.
+  judgment.
 - `redact`: remove one passage, given exactly as it appears, under one of
   the policy's categories, with a note. The passage is replaced by
   `[redacted: <category>]`. Nothing else in the part changes.
@@ -300,20 +300,18 @@ tools:
 No tool writes a word onto the page. The Redactor's notes, its account of
 what it was least sure of, and its note on a hold stay at the page's
 label. `get_page_to_redact` tells it how the gate is set for the page:
-whether what it lets through goes once Audit has checked its work, or
-waits for a person.
+whether what it lets through goes, or waits for a person.
 
 The Redactor runs on the model `REDACTOR_MODEL` names, and on the Steward's
 model (`STEWARD_MODEL`) where that is unset: it reads a page a Steward wrote
 and has to see what a passage gives away as well as the writer could have.
-Audit has its own setting (`AUDIT_MODEL`), so the check and the work need
-not share a model. Like every model setting, it is checked when the
+Like every model setting, it is checked when the
 configuration loads (an endpoint it names must be declared), and a run is
 served only by a provider cleared for the label it works at.
 
 The Redactor is told its budget and a turn guard, as every agent is. It
-works under no other limit: how many passages it removes, and how many
-times a page comes back from Audit, are bounded by what the work is paid.
+works under no other limit: how many passages it removes is bounded by
+what the work is paid.
 
 ## The fingerprint
 
@@ -348,39 +346,19 @@ markup and line ends are part of what is hashed.
 released outside rebuilds the same tree from a signed package
 ([published-pages.md](published-pages.md), "The check").
 
-## The check
+## Versions Audit checked
 
-Audit checks each round of redaction before the page goes on (audit type
-`redaction_fidelity`, a ledger row paid for as the redaction was). It reads the page as
-written and as redacted, each removal with its category and note, and the
-policy, and answers three questions: did anything the policy protects pass;
-was anything removed or held that the policy does not name; does what
-remains still support the verdict, as far as the policy allows.
-
-It passes the work or returns it to the Redactor with reasons. Returned
-work is redone on the ledger, and the destination sees that a round was
-returned and the earlier root. Its reasons stay at the page's label. Its
-answer to the third question is recorded as one of three fixed sentences,
-so that the answer cannot itself give anything away:
-
-- The reasoning shown supports the verdict.
-- The reasoning shown supports the verdict in part.
-- The reasoning shown does not show why the verdict was reached.
-
-Audit checks the page as the Redactor left it. A person at the gate may
-then remove more, put back a passage that was removed, or lift a hold the
-Redactor placed, and nothing checks that again. Where one did, the answer is shown with fixed words after it,
-for example "The check was made before a person at the gate removed 2
-passages and lifted the Redactor's hold on the whole item, which it did not
-check." (`auditAnswerWords`). The acts themselves are on the destination
-side's record with who made them. Re-checking after each person's act was
-the alternative; it would add a paid Audit run and a wait to every act at a
-gate set to a person's decision, which is the setting where a person has
-already read the page.
+Audit once checked each round of redaction before a page went on. The
+versions it checked keep its answer to whether what remained still
+supported the verdict, in one of three fixed sentences, and it is shown
+with them, followed by what a person at the gate changed after it
+(`auditAnswerWords`); a version redacted more than once keeps the earlier
+roots. A version since carries no answer, and nothing is shown in its
+place.
 
 ## The gate
 
-After the check the page is at the gate, and the gate's setting decides
+When the Redactor finishes the page is at the gate, and the gate's setting decides
 what happens to each part for each party it rests on
 ([the-gate.md](the-gate.md), "Settings"): under the Redactor's decision,
 what the Redactor let through goes; under a person's decision as well, it
@@ -437,8 +415,8 @@ may hold `direct` and `consent`.
   released: the part after the Redactor's removals, with the
   marks, and with it what is always shown of the page and the node's
   wording as they would be released. The parts the Redactor was least sure of
-  come first, and each item has its removals by category and Audit's
-  answer. Each item says where it crosses: the gate, where it goes (a
+  come first, and each item has its removals by category, and Audit's
+  answer where the version carries one. Each item says where it crosses: the gate, where it goes (a
   label, or outside), and the label it was written at, named as the
   gate's settings name it (by its name to a reader of it or an
   administrator, else by the face it shows where things arrive, else not
@@ -488,7 +466,7 @@ in any of them:
 - **released in part**: how many parts of how many are held, and of which
   kinds;
 - **held**: with why, in fixed words (waiting for its redaction, waiting
-  for the check, waiting for funds, waiting on named parties, held by the
+  for funds, waiting on named parties, held by the
   Redactor, delayed until a time, or held by a person who directs the
   graph), and for how long.
 
@@ -505,7 +483,7 @@ is not shown to people who may not read it.
 At a destination label the released page becomes a source like any other
 there, of the kind `released_page`: its text is the page as released, with the
 verdict, the policy version, the removals by category, what is held and by
-whom, and Audit's answer. Where the destination reads the node, the source
+whom, and Audit's answer where the version carries one. Where the destination reads the node, the source
 is attached to it and a reassessment of the node is opened at the
 destination label, which runs when it is funded. It is evidence for that
 label's Steward to weigh. It does not replace that label's judgment and is
@@ -543,11 +521,11 @@ it was written at.
   the wording itself goes out and that it is the reader placed to notice
   wording that looks arranged to carry something other than its sense.
   Where a part looks that way, it names the part in `finish_redaction`'s
-  `least_sure` with what it saw, which Audit is given and which the people
-  at the gate who read the page's label see first on that part. The
-  Redactor may not see it. Under the Redactor's decision a part it only
-  named there goes on once Audit passes the work; a gate set to a person's
-  decision is where a person looks at it first.
+  `least_sure` with what it saw, which the people at the gate who read
+  the page's label see first on that part. The Redactor may not see it.
+  Under the Redactor's decision a part it only named there goes on when
+  the Redactor finishes; a gate set to a person's decision is where a
+  person looks at it first.
 - **The check against the fingerprint shows that what was released is what
   was written. It does not show that the logged run was the only run**, or
   that the nodes released were chosen without sight of their verdicts. The

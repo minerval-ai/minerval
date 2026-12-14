@@ -28,6 +28,7 @@ import { getProgramOfficerSystemPromptBlocks } from "../prompts/program-officer.
 import { getGraphReadToolDefinitions, executeGraphReadTool } from "../tools/graph-read-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeLookoutTool, getLookoutToolDefinitions } from "../tools/lookout-tools.js";
 import { createReportTools } from "../tools/report-tools.js";
 import { createWebTools } from "../tools/web-tools.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
@@ -335,7 +336,10 @@ export const WRITE_OPERATING_POLICY: Tool = {
 
 export function getOfficerToolDefinitions(role: Role): Tool[] {
   const costing = getActiveSkillToolDefinitions(listSkills(), "program-officer");
-  const base = [DECIDE_PETITIONS, commissionForMandate(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), getFeedItemsToolDefinition(), ...costing];
+  // The lookout tools (lookout-tools.ts), on the mandate's own lookouts,
+  // whose raises the officers work: posting, changing and reading them, as
+  // the Grantmaker does.
+  const base = [DECIDE_PETITIONS, commissionForMandate(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), getFeedItemsToolDefinition(), ...getLookoutToolDefinitions(), ...costing];
   return role === "officer" ? [...base, ESCALATE] : [...base, WRITE_OPERATING_POLICY];
 }
 
@@ -1040,6 +1044,11 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
   if (sqlOut !== null) return sqlOut;
   const feedItems = await executeFeedItemsTool(name, input);
   if (feedItems !== null) return feedItems;
+  const lookout = await executeLookoutTool(name, input, {
+    poster: { kind: "mandate", grantId: ctx.grant.id },
+    createdBy: ctx.decidedBy,
+  });
+  if (lookout !== null) return lookout;
   if (name === "cost_sheet") return executeSkillTool(name, input, { role: "program-officer" });
 
   if (name === "decide_petitions") {

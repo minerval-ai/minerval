@@ -1385,9 +1385,10 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
   // response schema, as for /nanopub: JSON-LD is an opaque serialization,
   // checked against MIRA's SHACL shapes in the tests.
   // GET /claims/:claim_id/lookouts — the standing watches the node's
-  // Steward posted (lookout-fund.ts): each one's brief, cadence, fund and
-  // what its flags came to, as a mandate's lookout is shown on its route.
-  // Who put the fund up is not shown: the Steward is not told either.
+  // Steward posted, paid from the node's fund: each one's brief, cadence,
+  // what the fund behind it holds and what its flags came to, as a
+  // mandate's lookout is shown on its route. Who funded the node is not
+  // shown: the Steward is not told either.
   app.get<{ Params: { claim_id: string }; Querystring: { flags?: number; include_retired?: boolean } }>(
     "/:claim_id/lookouts",
     {
@@ -1395,7 +1396,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         tags: ["claims"],
         summary:
           "The lookouts a node's Steward posted to keep watch over it between passes: each one's brief, " +
-          "status, cadence and triggers, the fund it runs on, its commission limit, its last note, how often " +
+          "status, cadence and triggers, what the node's fund it runs on holds, its commission limit, its last note, how often " +
           "its flags bought a pass that moved a verdict, and its recent flags with what became of each",
         params: {
           type: "object",
@@ -1416,8 +1417,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             error: { code: "NOT_FOUND", message: "Claim not found", request_id: request.id },
           });
         }
-        const { listNodeLookouts, listLookoutFlags, lookoutPrecision } = await import("../services/lookout-service.js");
-        const { lookoutFundLeftMicroUsd, lookoutRunCostMicroUsd } = await import("../services/lookout-fund.js");
+        const { listNodeLookouts, listLookoutFlags, lookoutPrecision, nodeLookoutFundLeftMicroUsd, lookoutRunCostMicroUsd } =
+          await import("../services/lookout-service.js");
         const owls = (micro: number) => Math.round(micro / 10_000) / 100;
         const rows = (await listNodeLookouts(node.id)).filter(
           (l) => request.query.include_retired === true || l.status !== "retired"
@@ -1426,7 +1427,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         const lookouts = await Promise.all(
           rows.map(async (l) => {
             const [fund, precision, flags] = await Promise.all([
-              lookoutFundLeftMicroUsd(l.id),
+              nodeLookoutFundLeftMicroUsd(l.id).then((v) => v ?? 0),
               lookoutPrecision(l.id),
               flagLimit > 0 ? listLookoutFlags(l.id, { limit: flagLimit }) : Promise.resolve([]),
             ]);
