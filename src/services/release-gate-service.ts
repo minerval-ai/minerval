@@ -1550,6 +1550,53 @@ const SEEN_AS_RELEASED =
  * label is given the part as written, each removed passage with the
  * Redactor's note, and why a part was flagged.
  */
+/**
+ * What an item that is not a node's page is about, where its own parts do not name it: the request an answer, the
+ * fact of a take-up or a statement concerns, the node a funding or a message concerns, the mandate a petition or a
+ * statement concerns. Its words are given only to a person who reads the label they were written at, as a node's
+ * wording is (`node` in gateQueue); to anyone else the item is called by its kind.
+ */
+async function aboutOf(release: ReleaseRow, clearance: readonly string[]): Promise<{ what: string; text: string } | null> {
+  const readable = <T extends { label: string }>(row: T | undefined): T | null => (row && clearance.includes(row.label) ? row : null);
+  const request = async (id: string | null) =>
+    id ? readable((await rawQuery<{ ask: string; label: string }>(`SELECT ask, sensitivity_label AS label FROM requests WHERE id::text = $1`, [id]))[0]) : null;
+  const node = async (id: string | null) =>
+    id ? readable((await rawQuery<{ text: string; label: string }>(`SELECT text, sensitivity_label AS label FROM claims WHERE id::text = $1`, [id]))[0]) : null;
+  const mandate = async (id: string | null) =>
+    id
+      ? readable(
+          (await rawQuery<{ name: string; label: string }>(`SELECT COALESCE(mandate->>'title', name) AS name, sensitivity_label AS label FROM grants WHERE id::text = $1`, [id]))[0]
+        )
+      : null;
+  switch (release.kind) {
+    case "answer":
+    case "taken_up":
+    case "statement": {
+      // The request asked on the other side, else the one taken up on this side; a statement may be of a mandate.
+      const asked = (await request(release.reply_ref)) ?? (await request(release.subject_ref));
+      if (asked) return { what: "the request", text: asked.ask };
+      const m = release.kind === "statement" ? await mandate(release.subject_ref) : null;
+      return m ? { what: "the mandate", text: m.name } : null;
+    }
+    case "funding": {
+      const n = await node(release.subject_ref);
+      return n ? { what: "the node", text: n.text } : null;
+    }
+    case "message": {
+      const [m] = await rawQuery<{ node_id: string | null }>(`SELECT node_id FROM node_messages WHERE id::text = $1`, [release.subject_ref]);
+      const n = await node(m?.node_id ?? null);
+      return n ? { what: "the node", text: n.text } : null;
+    }
+    case "petition": {
+      const [p] = await rawQuery<{ grant_id: string | null }>(`SELECT grant_id FROM petitions WHERE id::text = $1`, [release.subject_ref]);
+      const m = await mandate(p?.grant_id ?? null);
+      return m ? { what: "the mandate", text: m.name } : null;
+    }
+    default:
+      return null;
+  }
+}
+
 export async function gateQueue(
   actor: GateActor & { administer?: boolean },
   opts: { limit?: number; kind?: string } = {}
@@ -1659,6 +1706,11 @@ export async function gateQueue(
       // is at another label the page does not carry its wording, and it is
       // given only to a person who reads the node (`node`, below).
       const wording = parts.find((p) => p.kind === "wording");
+      // What names an item that is not a node's page: a report's title, a mandate's name, the words a node is
+      // proposed in. Shown as it would be released, as the wording is, so the queue does not call every item of a
+      // kind by the kind's description.
+      const title = wording ? undefined : parts.find((p) => p.kind === "title" || p.kind === "name" || p.kind === "proposed");
+      const about = wording || title ? null : await aboutOf(release!, actor.clearance);
       const base = {
         item_id: page.id,
         page_id: page.id,
@@ -1673,6 +1725,8 @@ export async function gateQueue(
         // What is shown whenever anything of the page is shown, and so with any part this person releases.
         always_released: JSON.parse(page.header),
         ...(wording ? { wording_as_it_would_be_released: wording.redacted ?? wording.original } : {}),
+        ...(title ? { title_as_it_would_be_released: title.redacted ?? title.original } : {}),
+        ...(about ? { about } : {}),
         audit: auditAnswerWords(page.audit_answer, acts),
         waiting_since: page.checked_at?.toISOString() ?? null,
         ...(reads ? {} : { seen_as_released: SEEN_AS_RELEASED }),
