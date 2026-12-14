@@ -3,9 +3,11 @@
  * mentions one of the node's arguments, the counterpart of
  * record_claim_instance for the argument layer (§II.7, §III.2).
  *
- * The Steward records and corrects instances on its own node's arguments; a
- * researcher it launched records on the run's node and reports, and the
- * Steward owns the set. An instance is provenance: the reading records how
+ * Whoever reads a source records a passage that makes, attacks or mentions
+ * an argument on any node (§II.7: an instance is created however the source
+ * came to be read), and the node's Steward owns the set: correcting a
+ * recorded instance (instance_id) is the Steward's alone
+ * (steward-ownership.ts, instanceSetRefusal). An instance is provenance: the reading records how
  * well the passage states the argument and never changes the written form,
  * and instances do not rate the inference or decide whether the argument
  * stays on the claim (§III.2). Retired arguments take instances too, since a
@@ -40,13 +42,10 @@ import { recordedQuoteProblem } from "../../services/source-map-service.js";
 import { sourceAddressProblem } from "../../services/reading-address.js";
 import { SOURCE_KIND_PROPERTY, applyStatedSourceKind, sourceKindRefusal } from "./source-kind.js";
 import { rawQuery } from "../../db/client.js";
-import { notYourNode } from "./steward-ownership.js";
+import { instanceRecorder, instanceSetRefusal, notYourNode } from "./steward-ownership.js";
 
 export const RECORD_ARGUMENT_INSTANCE = "record_argument_instance";
 export const PLACE_ARGUMENT_PASSAGE = "place_argument_passage";
-
-/** Who may record an argument instance: the Steward, or a researcher it launched. */
-export type ArgumentInstanceRecorder = "claim_steward" | "researcher";
 
 const STATED_SHOWS_SCHEMA = {
   type: "object",
@@ -77,7 +76,8 @@ const PROPERTIES = {
     type: "string",
     description:
       "To correct an instance already recorded on this argument: its id (from get_argument with " +
-      "include instances). Pass the fields to change; url and verbatim_text are not needed.",
+      "include instances). Pass the fields to change; url and verbatim_text are not needed. " +
+      "Refused unless this run is the Steward of the argument's node.",
   },
   url: {
     type: "string",
@@ -120,21 +120,24 @@ const PROPERTIES = {
   link: { type: "string", description: "A deep link to the passage, where it differs from the source URL." },
 } as const;
 
-const STEWARD_DESCRIPTION =
-  "Record where a source makes, attacks or mentions one of your node's arguments (§II.7, §III.2), with " +
-  "the passage as it states it, or correct one you recorded (instance_id). An argument is the " +
-  "inference, not anyone's statement of it: match a passage to the argument that reaches the " +
-  "same conclusion through the same inference, however it is worded, and record a passage that " +
-  "rests on a different premise on that other argument (add_argument if the graph lacks it). " +
-  "Instances are provenance. They do not change the written form or the rating, and how widely " +
-  "an argument is made bears only weakly on whether it belongs on the claim (§III.2). A retired " +
-  "argument takes instances too; recording one does not bring it back. One instance per " +
-  "(argument, source, speaker): re-recording is deduplicated.";
+const DESCRIPTION =
+  "Record where a source makes, attacks or mentions an argument (§II.7, §III.2), with the passage " +
+  "as it states it, or, as the Steward of the argument's node, correct an instance already " +
+  "recorded (instance_id). argument_id may name an argument on any claim or quantity. An argument " +
+  "is the inference, not anyone's statement of it: a passage belongs to the argument that reaches " +
+  "the same conclusion through the same inference, however it is worded, and one that rests on a " +
+  "different premise is an instance of a different argument. Instances are provenance: they do " +
+  "not change the written form or the rating, and how widely an argument is made bears only " +
+  "weakly on whether it belongs on the claim (§III.2). A retired argument takes instances too; " +
+  "recording one does not bring it back. The source is found or created by URL and is not queued " +
+  "for extraction. One instance per (argument, source, speaker): re-recording is deduplicated and " +
+  "writes nothing. The instance is recorded at this run's label, as recorded by you; the node's " +
+  "Steward owns the set and may correct it. Returns the instance_id and source_id.";
 
 export function getArgumentInstanceToolDefinition(): Tool {
   return {
     name: RECORD_ARGUMENT_INSTANCE,
-    description: STEWARD_DESCRIPTION,
+    description: DESCRIPTION,
     input_schema: {
       type: "object" as const,
       properties: { ...PROPERTIES },
@@ -178,31 +181,6 @@ export function getPlaceArgumentPassageToolDefinition(): Tool {
   };
 }
 
-/**
- * The tool as a researcher a Steward launched sees it: no instance_id,
- * since correcting the instance set is the Steward's, and a description
- * addressed to an instrument.
- */
-export function getResearcherArgumentInstanceToolDefinition(): Tool {
-  const { instance_id: _instanceId, ...properties } = PROPERTIES;
-  return {
-    name: RECORD_ARGUMENT_INSTANCE,
-    description:
-      "Record where a source you read makes, attacks or mentions one of the arguments on the node " +
-      "this investigation serves (read them with get_claim, include arguments), with the passage " +
-      "as it states it. Match a passage to the argument that reaches the same conclusion through " +
-      "the same inference, however worded; a passage that rests on a different premise is a " +
-      "different argument, so say so in your report instead. Instances are provenance and do not " +
-      "change an argument's written form or rating. The instance is recorded as yours, and the " +
-      "Steward owns the set and may correct it. List what you recorded in your report.",
-    input_schema: {
-      type: "object" as const,
-      properties,
-      required: ["argument_id", "url", "verbatim_text", "stance"],
-    },
-  };
-}
-
 function refuse(message: string): string {
   return JSON.stringify({ success: false, message });
 }
@@ -233,26 +211,15 @@ function parseStatedShows(raw: unknown): ValueShown | undefined | { error: strin
 export async function executeArgumentInstanceTool(
   name: string,
   input: Record<string, unknown>,
-  opts: { recordedBy?: ArgumentInstanceRecorder; nodeId?: string } = {}
 ): Promise<string | null> {
   if (name === PLACE_ARGUMENT_PASSAGE) return placeArgumentPassage(input);
   if (name !== RECORD_ARGUMENT_INSTANCE) return null;
-  const recordedBy = opts.recordedBy ?? "claim_steward";
-  const byResearcher = recordedBy === "researcher";
+  const recordedBy = instanceRecorder();
 
   const argumentId = String(input.argument_id ?? "").trim();
   if (!argumentId) return refuse("argument_id is required.");
   const argument = await getArgument(argumentId);
   if (!argument) return refuseMissingArgument(argumentId);
-  // A researcher records on the run's node alone, as for claim instances;
-  // the Steward on the node it stewards.
-  if (opts.nodeId && argument.claimId !== opts.nodeId) {
-    return refuse(
-      `Argument ${argumentId} is on node ${argument.claimId}, not on ${opts.nodeId}, the node this run serves.`
-    );
-  }
-  const foreign = notYourNode(argument.claimId, `argument ${argumentId}`);
-  if (foreign) return foreign;
   if (argument.mergedInto) {
     return refuse(`Argument ${argumentId} was merged into ${argument.mergedInto}; record on that argument.`);
   }
@@ -283,7 +250,8 @@ export async function executeArgumentInstanceTool(
   // ---- correcting an instance (the Steward's) -----------------------------
   const instanceId = optText(input.instance_id);
   if (instanceId) {
-    if (byResearcher) return refuse("Correcting an instance is the Steward's; say what is wrong in your report.");
+    const notSteward = instanceSetRefusal(argument.claimId, `Instance ${instanceId} of argument ${argumentId}`);
+    if (notSteward) return notSteward;
     if (rawStance === undefined && rawReading === undefined && statedShows === undefined) {
       return refuse("Nothing to change: pass stance, reading, or stated_shows.");
     }
@@ -336,11 +304,8 @@ export async function executeArgumentInstanceTool(
         (existing.reading ? `, reading ${existing.reading}` : "") +
         `); nothing new was written.` +
         (differs
-          ? byResearcher
-            ? ` What you read differs from what is recorded: say so in your report, with the passage ` +
-              `(instance_id ${existing.id}).`
-            : ` What you read differs from what is recorded: correct it with instance_id ${existing.id} ` +
-              `if the record is wrong.`
+          ? ` What you read differs from what is recorded. The node's Steward corrects an instance ` +
+            `with instance_id ${existing.id}.`
           : "") +
         (speaker ? "" : " If this passage is a different speaker's in the same source, record it again with speaker set."),
     });
@@ -366,8 +331,8 @@ export async function executeArgumentInstanceTool(
     instance_id: id,
     source_id: source.id,
     message:
-      `Recorded a ${rawStance} instance of argument "${argument.name ?? argument.id}" from ${source.url ?? url}.` +
-      (byResearcher ? " It is recorded as yours; the Steward owns the set. List it in your report." : "") +
+      `Recorded a ${rawStance} instance of argument "${argument.name ?? argument.id}" from ${source.url ?? url}, ` +
+      `recorded as yours; the node's Steward owns the set and may correct it.` +
       retiredNote,
   });
 }

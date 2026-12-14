@@ -19,7 +19,6 @@ import {
   normalizeUrl,
   parseFeed,
   parseSitemap,
-  LOOKOUT_SETTABLE_WAKE_RULES,
 } from "../../../src/services/feed-service.js";
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -383,9 +382,8 @@ describe("normalizeFeedRule", () => {
     expect(r).toMatchObject({ wake: "each", batch_size: 500, poll_hours: 1, retain_days: 30, min_wake_hours: 4 });
   });
 
-  it("refuses an unknown rule, and auto_ingest where it is not allowed", () => {
+  it("refuses an unknown rule, and takes auto_ingest", () => {
     expect(normalizeFeedRule({ wake: "sometimes" })).toMatch(/wake must be one of/);
-    expect(normalizeFeedRule({ wake: "auto_ingest" }, {}, LOOKOUT_SETTABLE_WAKE_RULES)).toMatch(/wake must be one of/);
     expect(normalizeFeedRule({ wake: "auto_ingest" })).toMatchObject({ wake: "auto_ingest" });
   });
 });

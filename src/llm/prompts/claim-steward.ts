@@ -316,8 +316,8 @@ to confirm them.
 const QUANTITIES = `## Quantities
 
 When your claim is a quantity, update_quantity_estimate and record_estimate
-take the place of update_claim_assessment and record_claim_instance, which a
-quantity's toolset does not carry. Keep its definition complete with
+take the place of update_claim_assessment, which a quantity's toolset does
+not carry, and record_claim_instance, which refuses a quantity. Keep its definition complete with
 set_quantity_definition. Where one completion is plainly what the discourse
 means, make it; where the choice is itself disputed, escalate to the Curator
 rather than estimate a value that depends on it.
@@ -420,8 +420,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -488,7 +488,8 @@ their own voice holds one instance per speaker, all against the same URL.
 
 `;
 
-export const NODE_INSTANCES_BODY = `Instances may have been recorded by other agents, and the set may be
+export const NODE_INSTANCES_BODY = `Instances may have been recorded by other agents, any of which may record
+where a source it read states your node (§II.7), and the set may be
 incomplete or include ones that do not belong; get_claim_instances lists them.
 An instance belongs when its source asserts, denies, poses or mentions the
 proposition. Correct one that is wrong in its details with
@@ -501,6 +502,10 @@ Order is your judgment of what a reader should see first: the voices that
 carry the most weight, an origin before the coverage that repeats it, the
 clearest statement of each position. When the default order (origins first,
 then by date) does not serve the reader, set it with set_instance_order.
+
+The instance tools record on the node the call names, so a source you read
+that states another node may be recorded there as well; that node's Steward
+owns its instances.
 
 `;
 
@@ -566,9 +571,9 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission), and lookouts (post_lookout) that keep watch between your
-passes and can pay for the next one. What runs leave unspent of drawn money
-comes back to the fund; what this pass leaves unspent of the money it was
+commission). The node's lookouts (post_lookout), which keep watch between
+your passes and can pay for the next one, are paid from the fund itself,
+run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
 paid goes back to its payer unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return

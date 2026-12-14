@@ -46,7 +46,7 @@ Common Notes' list ─▶ lookout feed (kind common_notes) ─▶ ingest ─▶ 
 ### Reading posts: a lookout feed
 
 A lookout follows Common Notes as it follows any feed: `add_feed` (or
-`feeds` on `spawn_lookout`) with `https://commonnotes.net`. The feed's
+`feeds` on `post_lookout`) with `https://commonnotes.net`. The feed's
 `kind` is `common_notes` (`lookout_feeds.kind`), and the poller reads it
 through the notewriter API instead of fetching XML
 (`readCommonNotesFeed`):

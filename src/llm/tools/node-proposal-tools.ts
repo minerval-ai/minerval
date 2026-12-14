@@ -30,9 +30,10 @@
  * account (§VII.2). Not offered to:
  * - the Researcher as an instrument (a Steward's, or a mandate's, Curator's
  *   or Audit's): "It produces evidence and analysis; it decides nothing
- *   about what the graph says. What it finds enters the graph only as
- *   something the admin reasoned about and recorded" (§VII.3). The admin
- *   that launched it has this call;
+ *   about what the graph says. What it finds bears on what the graph says
+ *   only as something the admin reasoned about and recorded" (§VII.3). A
+ *   node it minted would be a decision about what the graph holds, so the
+ *   admin that launched it has this call;
  * - a mandate's agents (Grantmaker, program officers, lookouts,
  *   correspondents): they "write nothing to the graph directly, except that
  *   they may note a finding", and contribute through the Contribution

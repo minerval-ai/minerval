@@ -841,8 +841,8 @@ export async function openDueAgentRuns(): Promise<void> {
   const lookoutCost = capMicroUsd("lookout_run");
   const dueLookouts = await rawQuery<{ id: string; title: string; sensitivity_label: string }>(
     // A Steward's lookout (no mandate) is due by the same rule while its
-    // node is active; its fund pays for the run, or pauses it when it
-    // cannot (lookout-fund.ts, fundStewardLookoutRuns).
+    // node is active; the node's fund pays for the run, or pauses it when
+    // it cannot (lookout-service.ts, fundNodeLookoutRuns).
     `SELECT l.id, l.title, l.sensitivity_label
        FROM lookouts l
        LEFT JOIN grants g ON g.id = l.grant_id

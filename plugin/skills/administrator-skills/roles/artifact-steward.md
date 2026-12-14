@@ -196,8 +196,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -251,9 +251,9 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission), and lookouts (post_lookout) that keep watch between your
-passes and can pay for the next one. What runs leave unspent of drawn money
-comes back to the fund; what this pass leaves unspent of the money it was
+commission). The node's lookouts (post_lookout), which keep watch between
+your passes and can pay for the next one, are paid from the fund itself,
+run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
 paid goes back to its payer unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
@@ -499,8 +499,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -554,9 +554,9 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission), and lookouts (post_lookout) that keep watch between your
-passes and can pay for the next one. What runs leave unspent of drawn money
-comes back to the fund; what this pass leaves unspent of the money it was
+commission). The node's lookouts (post_lookout), which keep watch between
+your passes and can pay for the next one, are paid from the fund itself,
+run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
 paid goes back to its payer unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
@@ -960,8 +960,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -1015,9 +1015,9 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission), and lookouts (post_lookout) that keep watch between your
-passes and can pay for the next one. What runs leave unspent of drawn money
-comes back to the fund; what this pass leaves unspent of the money it was
+commission). The node's lookouts (post_lookout), which keep watch between
+your passes and can pay for the next one, are paid from the fund itself,
+run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
 paid goes back to its payer unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
@@ -1216,8 +1216,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -1271,9 +1271,9 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission), and lookouts (post_lookout) that keep watch between your
-passes and can pay for the next one. What runs leave unspent of drawn money
-comes back to the fund; what this pass leaves unspent of the money it was
+commission). The node's lookouts (post_lookout), which keep watch between
+your passes and can pay for the next one, are paid from the fund itself,
+run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
 paid goes back to its payer unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
@@ -1464,8 +1464,8 @@ it with commission (kind research): it runs on its own while you carry on,
 and its report returns into your session (Asking and waiting, above); with
 nothing else to do while it works, wait_for_answers waits for it, and past
 that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows and instances on this claim, and cannot launch instruments of
-its own. Delegate the work you should not do inline: replicating a finding in
+provenance rows on this claim and instances where a source it read states a
+node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -1519,9 +1519,9 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission), and lookouts (post_lookout) that keep watch between your
-passes and can pay for the next one. What runs leave unspent of drawn money
-comes back to the fund; what this pass leaves unspent of the money it was
+commission). The node's lookouts (post_lookout), which keep watch between
+your passes and can pay for the next one, are paid from the fund itself,
+run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
 paid goes back to its payer unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return

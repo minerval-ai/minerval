@@ -48,7 +48,7 @@ describe("a lookout's commission window (#1043)", () => {
     const refusal = lookoutWindowRefusal(w, 3_000_000);
     expect(refusal).toContain("A budget of 3 owls");
     expect(refusal).toContain("1.5 of 8 owls for any 24 hours");
-    expect(refusal).toContain("program officers");
+    expect(refusal).toContain("as one past your per-item limit is");
     expect(lookoutWindowSentence({ ...w, windowMicroUsd: 0 })).toBe("");
   });
 });
