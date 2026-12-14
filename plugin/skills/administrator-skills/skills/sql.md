@@ -6,10 +6,11 @@ description: >-
   readers and agents most often ask.
 metadata:
   minerval:
-    version: 19
+    version: 20
     since_epoch: 2026-11-responsive-funding
     changelog:
-      19: "accounts (#1330): the accounts a request may be matched with, people and organizations, each with its capability note; mandates carries capability_note"
+      20: "accounts (#1330): the accounts a request may be matched with, people and organizations, each with its capability note; mandates carries capability_note"
+      19: "safety cases (#1441): case_elements has element types assumption, case and model, and regime (a model element's regime, in the words of the model's judgment); case_successions records that one case succeeds another, with what changed"
       18: "timelines (#1357): artifacts has subtype timeline and carries span; list_entries carries starts_on, ends_on and date_note, a timeline's entries' dates to the precision known"
       17: "list_entries (#1359): a list's entries, each a node or a thing named, with its body, fields and note; artifacts carries entry_description and entry_fields in place of entry_kinds; entry_order names entry ids"
       16: "artifacts, artifact_assessments, case_elements, model_relations and artifact_documents: what each artifact is meant to be, its Steward's judgments, a safety case's structure, a model's relations to other models, and the document a model or an artifact of another kind keeps"
@@ -201,7 +202,15 @@ unknown.
 - `case_elements`: a safety case's structure. id, case_id, element_type,
   parent_id, node_id, argument_id, block, statement, standing,
   standing_reason, accepted_by, acceptance, departure, raised_in_published,
-  position
+  position, regime. element_type is claim, step, side_claim, evidence,
+  defeater, assumption (taken as given; accepted_by and acceptance say who
+  accepted it and why, as they do for a defeater sustained and accepted as a
+  residual doubt), case (node_id is another safety case whose conclusion this
+  one relies on) or model (node_id is a model, relied on in the regime named
+  in regime)
+- `case_successions`: that a safety case succeeds an earlier one for a later
+  model or deployment. id, case_id (the later case), earlier_case_id, note
+  (what changed), created_at
 - `model_relations`: id, model_id, other_model_id, relation (rival,
   refines, special_case_of, variant_of, builds_on, component_of: model_id
   refines other_model_id; a rival pair is one row, read from both sides, and

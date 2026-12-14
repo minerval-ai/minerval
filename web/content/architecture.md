@@ -585,7 +585,7 @@ nodes of its ten most recent accepted contributions, at labels every member
 reads, since the vector is searched by readers at every label. What changes
 that text clears the vector: writing a note, a trigger when a mandate's terms
 change, and one when a contribution of the account's is accepted
-(migration 0238). The backfill (`src/workers/candidate-embedding-backfill.ts`)
+(migration 0239). The backfill (`src/workers/candidate-embedding-backfill.ts`)
 gives one to every row that lacks it, `sweeps.candidate_embedding_backfill_per_tick`
 every five minutes; until then a candidate is found by the whole query as a
 phrase in its note or a mandate's terms. `search_candidates` and

@@ -5,7 +5,7 @@
  *
  * A row lacks one when it is new, when what it is made from changed (a
  * note written, a mandate's terms amended, a contribution of the account's
- * accepted: the triggers of migration 0238 clear it), or when the embedder
+ * accepted: the triggers of migration 0239 clear it), or when the embedder
  * was down when it last changed. Every tick embeds a bounded batch, oldest
  * first; a tick with nothing pending costs one read.
  *

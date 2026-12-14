@@ -14,6 +14,7 @@ import { Term } from "@/components/Term";
 import { Contribute } from "@/components/claim/Contribute";
 import { CiteClaim } from "@/components/claim/CiteClaim";
 import { FidelityBadge } from "@/components/list/ListView";
+import { AdequacyMark } from "@/components/model/ModelView";
 import { PageHead } from "@/components/PageHead";
 import listStyles from "@/components/list/list.module.css";
 import styles from "./case.module.css";
@@ -26,6 +27,11 @@ import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
 // whether the case establishes that conclusion to its standard. Then how far
 // the case can be relied on as a piece of work (its fidelity), its structure
 // as a tree, what counts against it, and where its form fails.
+//
+// An element may also be an assumption the case takes as given, another case
+// whose conclusion it relies on, or a model it relies on in a regime (#1441).
+// Each shows the judgment the graph holds of what it presents: the other
+// case's verdict, the model's judgment in that regime.
 //
 // The graph has no defeaters. "Defeater" is the part an ordinary claim plays
 // in this case's structure, so the word appears only inside the structure,
@@ -76,7 +82,14 @@ function NodeMark({ node, size = "sm" }: { node: CaseNodeRef; size?: "sm" | "lg"
     return j?.estimate ? <span className="qty-chip">{estimateAsRecorded(j.estimate)}</span> : <Unassessed />;
   }
   if (node.kind === "question") return <StandingBadge standing={j?.standing ?? null} size={size} />;
-  if (node.kind === "artifact") return <FidelityBadge fidelity={j?.fidelity ?? null} size={size} />;
+  if (node.kind === "artifact") {
+    return (
+      <>
+        <FidelityBadge fidelity={j?.fidelity ?? null} size={size} />
+        {j?.headline && <AdequacyMark value={j.headline} size={size} />}
+      </>
+    );
+  }
   return (
     <>
       {j?.status ? <StatusBadge status={j.status} size={size} /> : <Unassessed />}
@@ -296,19 +309,76 @@ function Role({ e, parent }: { e: CaseElement; parent: CaseElement | null }) {
       </Term>
     );
   }
+  if (e.type === "assumption") {
+    return (
+      <Term
+        gloss="Something the case takes as given without establishing it. It counts against the case until a party accepts it, and the verdict rests on it once accepted."
+        href={DEFINED_IN.list}
+        className={styles.role}
+      >
+        Assumption
+      </Term>
+    );
+  }
+  const ROLE: Record<string, string> = {
+    case: "Relies on another case",
+    model: "Relies on a model",
+    side_claim: "Side claim",
+    evidence: "Evidence",
+  };
   const role =
-    e.type === "side_claim"
-      ? "Side claim"
-      : e.type === "evidence"
-        ? "Evidence"
-        : e.type === "claim"
-          ? parent === null
-            ? "Conclusion"
-            : parent.type === "defeater"
-              ? "Claim answering the doubt"
-              : "Claim"
-          : capital(words(e.type));
+    e.type === "claim"
+      ? parent === null
+        ? "Conclusion"
+        : parent.type === "defeater"
+          ? "Claim answering the doubt"
+          : "Claim"
+      : (ROLE[e.type] ?? capital(words(e.type)));
   return <span className={styles.role}>{role}</span>;
+}
+
+/** Another case this one relies on: what it argues, and its verdict, which this case stands or falls with. */
+function ReliedCase({ node }: { node: CaseNodeRef }) {
+  const verdict = node.judgment?.verdict;
+  return (
+    <>
+      {node.conclusion && (
+        <p className={styles.line}>
+          <span className={styles.lineLabel}>The conclusion relied on</span>
+          <Link href={`/claims/${node.conclusion.id}`}>{node.conclusion.text}</Link>
+        </p>
+      )}
+      <p className={styles.line}>
+        <span className={styles.lineLabel}>That case&rsquo;s verdict</span>
+        <span className={styles.standing}>{isCaseVerdict(verdict) ? CASE_VERDICT[verdict] : "Not yet judged"}</span>
+      </p>
+    </>
+  );
+}
+
+/** A model this case relies on: the regime, and the model's judgment there as its own page gives it. */
+function ReliedModel({ e }: { e: CaseElement }) {
+  const r = e.node?.judgment?.regime;
+  return (
+    <>
+      <p className={styles.line}>
+        <span className={styles.lineLabel}>In the regime</span>
+        {e.regime}
+      </p>
+      {e.node && (
+        <p className={styles.line}>
+          <span className={styles.lineLabel}>The model&rsquo;s judgment there</span>
+          {r ? (
+            <>
+              <AdequacyMark value={r.adequacy} /> {r.basis}
+            </>
+          ) : (
+            <span className={styles.standing}>The model&rsquo;s judgment names no regime in these words.</span>
+          )}
+        </p>
+      )}
+    </>
+  );
 }
 
 function Element({
@@ -354,11 +424,14 @@ function Element({
                   }
                   href={DEFINED_IN.status}
                 >
-                  The graph&rsquo;s assessment of this {e.node.kind === "claim" ? "claim" : words(String(e.node.kind))}
+                  The graph&rsquo;s assessment of this{" "}
+                  {e.type === "case" ? "case" : e.type === "model" ? "model" : e.node.kind === "claim" ? "claim" : words(String(e.node.kind))}
                 </Term>
                 <NodeMark node={e.node} />
               </div>
             )}
+            {e.type === "case" && e.node && <ReliedCase node={e.node} />}
+            {e.type === "model" && <ReliedModel e={e} />}
             <p className={styles.line}>
               <span className={styles.lineLabel}>{isDefeater ? "The doubt, as the case states it" : "What the case needs of it"}</span>
               {e.statement}
@@ -379,6 +452,19 @@ function Element({
               </p>
             )}
           </>
+        )}
+        {e.type === "assumption" && (
+          <p className={styles.line}>
+            <span className={styles.lineLabel}>Accepted</span>
+            {e.accepted_by ? (
+              <>
+                <span className={styles.standing}>By {e.accepted_by}</span>
+                {e.acceptance ? `. ${e.acceptance}` : ""}
+              </>
+            ) : (
+              <span className={styles.standing}>Not accepted by anyone</span>
+            )}
+          </p>
         )}
         {e.departure && (
           <p className={styles.line}>
@@ -493,6 +579,67 @@ function ResidualDoubts({ c, byId }: { c: SafetyCaseDetail; byId: Map<string, Ca
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+function AcceptedAssumptions({ c, byId }: { c: SafetyCaseDetail; byId: Map<string, CaseElement> }) {
+  const taken = (c.accepted_assumptions ?? []).map((id) => byId.get(id)).filter((e): e is CaseElement => !!e);
+  if (taken.length === 0) return null;
+  return (
+    <section id="assumptions">
+      <h2>
+        Accepted assumptions <span className={listStyles.count}>{taken.length}</span>
+      </h2>
+      <p className={styles.sectionNote}>
+        What the case takes as given without establishing it, each accepted by a named party. They do not count against the case, and the
+        verdict rests on them.
+      </p>
+      <ul className={styles.plain}>
+        {taken.map((e) => (
+          <li key={e.id}>
+            <a href={`#${anchorOf(e.id)}`}>{labelOf(e)}</a>
+            <span className={styles.where}>Accepted by {e.accepted_by}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The cases this one succeeds and those that succeed it, for a later model or deployment, each with what changed. */
+function Successions({ c }: { c: SafetyCaseDetail }) {
+  const before = c.succeeds ?? [];
+  const after = c.succeeded_by ?? [];
+  if (before.length === 0 && after.length === 0) return null;
+  const list = (items: typeof before) => (
+    <ul className={styles.plain}>
+      {items.map((s) => (
+        <li key={s.case_id}>
+          <Link href={`/claims/${s.case_id}`}>{s.text}</Link>
+          <span className={styles.where}>What changed: {s.note}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section id="succession">
+      <h2>Earlier and later cases</h2>
+      <p className={styles.sectionNote}>
+        A case for a later model or another deployment is another case. These are the cases this one replaces, and those that replace it.
+      </p>
+      {before.length > 0 && (
+        <>
+          <p className={styles.quiet}>This case succeeds:</p>
+          {list(before)}
+        </>
+      )}
+      {after.length > 0 && (
+        <>
+          <p className={styles.quiet}>This case is succeeded by:</p>
+          {list(after)}
+        </>
+      )}
     </section>
   );
 }
@@ -638,8 +785,10 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
 
       <CountsAgainst c={c} byId={byId} />
       <ResidualDoubts c={c} byId={byId} />
+      <AcceptedAssumptions c={c} byId={byId} />
       <Form c={c} byId={byId} />
       <NotRaised c={c} byId={byId} />
+      <Successions c={c} />
 
       <ArtifactProvenance detail={detail} noun="safety case" />
       <div className="page-exits">
@@ -673,8 +822,10 @@ export function CaseRail({ detail }: { detail: ClaimDetail }) {
     ["judgments", "conclusion and verdict", null],
     ["counts-against", "against the case", c.counts_against.length],
     ["residual-doubts", c.residual_doubts.length === 1 ? "residual doubt" : "residual doubts", c.residual_doubts.length],
+    ["assumptions", (c.accepted_assumptions ?? []).length === 1 ? "accepted assumption" : "accepted assumptions", (c.accepted_assumptions ?? []).length],
     ["form", c.form.failures.length === 1 ? "failure of form" : "failures of form", c.form.failures.length],
     ["adds", "not in the published case", c.not_raised_in_published.length],
+    ["succession", "earlier and later cases", (c.succeeds ?? []).length + (c.succeeded_by ?? []).length],
   ];
   return (
     <aside className={listStyles.rail} aria-label="Safety case">

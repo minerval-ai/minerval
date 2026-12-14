@@ -155,8 +155,14 @@ export function compareTimelineDates(a: string, b: string): number {
 export const CASE_FRAMEWORKS = ["assurance_2_cae", "none"] as const;
 export type CaseFramework = (typeof CASE_FRAMEWORKS)[number];
 
-/** What an element of a case's structure is. */
-export const CASE_ELEMENT_TYPES = ["claim", "step", "side_claim", "evidence", "defeater"] as const;
+/**
+ * What an element of a case's structure is (docs/safety-cases.md,
+ * "Structure"). Beside Assurance 2.0's claims, steps, side claims, evidence
+ * and defeaters (#1211): an assumption the case takes as given, another
+ * case whose conclusion it relies on, and a model it relies on in a regime
+ * (#1441).
+ */
+export const CASE_ELEMENT_TYPES = ["claim", "step", "side_claim", "evidence", "defeater", "assumption", "case", "model"] as const;
 export type CaseElementType = (typeof CASE_ELEMENT_TYPES)[number];
 
 /**

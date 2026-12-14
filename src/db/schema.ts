@@ -8663,7 +8663,9 @@ export const listEntries = pgTable(
 );
 
 // The structure of a safety case as its Steward writes it (#1211): a tree of
-// claims, argument steps, side claims, evidence and defeaters. Every element
+// claims, argument steps, side claims, evidence and defeaters, and (#1441)
+// assumptions the case takes as given, other cases whose conclusions it
+// relies on, and models it relies on in a regime. Every element
 // but a step points at the graph node it presents, which keeps its own
 // wording and its own assessment; what the row holds is the case's own: where
 // the node sits in the structure, what the case needs of it, and, for a
@@ -8699,9 +8701,15 @@ export const caseElements = pgTable(
     // A defeater: where it stands in the case (DEFEATER_STANDINGS), and why.
     standing: text("standing"),
     standingReason: text("standing_reason"),
-    // A sustained defeater the case proceeds past is a residual doubt: who accepted it, and why.
+    // Who accepted it and why: for a sustained defeater the case proceeds
+    // past (a residual doubt), and for an assumption (#1441). One record for
+    // both, since each is something the case does not establish and proceeds
+    // past on a party's word.
     acceptedBy: text("accepted_by"),
     acceptance: text("acceptance"),
+    // A model element: the regime it relies on the model in, in the words the
+    // model's judgment uses for it (#1441). Null on any other element.
+    regime: text("regime"),
     // Where the element departs from the framework, in the Steward's words (§II.6). Null where it does not.
     departure: text("departure"),
     // Whether the developer's own published case raises this element. Null where no published case is being read in.
@@ -8720,7 +8728,7 @@ export const caseElements = pgTable(
     index("idx_case_elements_node").on(table.nodeId).where(sql`node_id IS NOT NULL`),
     check(
       "ck_case_elements_type",
-      sql`${table.elementType} IN ('claim', 'step', 'side_claim', 'evidence', 'defeater')`
+      sql`${table.elementType} IN ('claim', 'step', 'side_claim', 'evidence', 'defeater', 'assumption', 'case', 'model')`
     ),
     check(
       "ck_case_elements_step",
@@ -8733,8 +8741,44 @@ export const caseElements = pgTable(
       sql`CASE WHEN ${table.elementType} = 'defeater'
                THEN ${table.standing} IN ('open', 'answered', 'sustained')
                     AND (${table.acceptedBy} IS NULL OR (${table.standing} = 'sustained' AND ${table.acceptance} IS NOT NULL))
+               WHEN ${table.elementType} = 'assumption'
+               THEN ${table.standing} IS NULL AND (${table.acceptedBy} IS NULL) = (${table.acceptance} IS NULL)
                ELSE ${table.standing} IS NULL AND ${table.acceptedBy} IS NULL AND ${table.acceptance} IS NULL END`
     ),
+    check(
+      "ck_case_elements_regime",
+      sql`CASE WHEN ${table.elementType} = 'model' THEN ${table.regime} IS NOT NULL ELSE ${table.regime} IS NULL END`
+    ),
+  ]
+);
+
+// That one safety case succeeds another (#1441): this case replaces an
+// earlier one for a later model or deployment. §II.6 makes those two cases,
+// and this lets a reader follow the line from one to the next. Written by the
+// later case's Steward and read from both. The note says what changed (the
+// system, the deployment, the standard). No 'draws_on' edge follows it: a
+// case does not present the one it succeeds.
+export const caseSuccessions = pgTable(
+  "case_successions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    earlierCaseId: uuid("earlier_case_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    note: text("note").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_case_successions_origin", table.origin),
+    check("ck_case_successions_not_self", sql`${table.caseId} <> ${table.earlierCaseId}`),
+    uniqueIndex("uq_case_successions_pair").on(table.caseId, table.earlierCaseId, table.sensitivityLabel, table.origin),
+    index("idx_case_successions_earlier").on(table.earlierCaseId),
   ]
 );
 

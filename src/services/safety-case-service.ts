@@ -10,14 +10,19 @@
  *     what it does not cover. The specification is the case's identity: a
  *     later model or another deployment is another case.
  *   - its structure in case_elements, as its Steward writes it: claims,
- *     argument steps with their building block, side claims, evidence, and
- *     defeaters with where each stands. Every element but a step points at
- *     the graph node it presents. Nothing here is computed over the graph:
+ *     argument steps with their building block, side claims, evidence,
+ *     defeaters with where each stands, and (#1441) assumptions it takes as
+ *     given, other cases whose conclusions it relies on, and models it relies
+ *     on in a regime. Every element but a step points at the graph node it
+ *     presents. Nothing here is computed over the graph:
  *     which nodes the case draws on, how it uses each, and where each doubt
  *     stands are the Steward's judgments.
  *   - a 'draws_on' edge to each node an element points at, kept here beside
  *     the elements, so propagation reaches the case when one changes and
  *     judgment_inputs records what a judgment was made against.
+ *   - the cases it succeeds, in case_successions (#1441), each with what
+ *     changed. A case does not present the case it succeeds, so no
+ *     'draws_on' edge follows.
  *   - its judgment in artifact_assessments, in two parts: how far the case
  *     can be relied on as a piece of work (the fidelity every artifact has),
  *     and whether it establishes its conclusion to its standard (the
@@ -44,6 +49,7 @@ import {
   DRAWS_ON,
   type ArtifactFidelity,
   type ArtifactSubtype,
+  type ModelRegime,
   type CaseBlock,
   type CaseFramework,
   type CaseElementType,
@@ -337,12 +343,44 @@ export interface CaseElementInput {
   argumentId?: string | null;
   /** A step: its building block. */
   block?: CaseBlock | null;
+  /** A model element: the regime the case relies on the model in. Required of a model element and of no other. */
+  regime?: string | null;
+  /**
+   * An assumption: who accepted it and why, only where that party said so.
+   * Omitted (undefined) on a revision, the acceptance recorded stands; null
+   * takes it back.
+   */
+  acceptedBy?: string | null;
+  acceptance?: string | null;
   /** A step: the inference in words. Any other element: what the case needs of the node. */
   statement: string;
   departure?: string | null;
   raisedInPublished?: boolean | null;
   position?: number | null;
   createdBy: string;
+}
+
+/**
+ * Refuse a case element that would make two cases rely on each other's
+ * conclusions, directly or through others. This is a guard on structure, so
+ * that reading what a case rests on ends: whether one case may rest on
+ * another is the Steward's judgment.
+ */
+async function refuseCircularReliance(tx: TxQuery, caseId: string, reliedOn: string): Promise<void> {
+  const [loop] = await tx.query(
+    `WITH RECURSIVE relied(id) AS (
+       SELECT $2::uuid
+       UNION
+       SELECT e.node_id FROM case_elements e JOIN relied r ON e.case_id = r.id WHERE e.element_type = 'case')
+     SELECT 1 FROM relied WHERE id = $1::uuid LIMIT 1`,
+    [caseId, reliedOn]
+  );
+  if (loop) {
+    throw new KindError(
+      `Case ${reliedOn} relies, directly or through other cases, on this one's conclusion, so this case cannot rely on it: ` +
+        `the two would each rest on the other.`
+    );
+  }
 }
 
 /**
@@ -376,14 +414,50 @@ export async function writeCaseElement(input: CaseElementInput): Promise<{ id: s
     );
   }
   if (!isStep && (input.block || input.argumentId)) throw new KindError("Only a step has a building block or reads an argument.");
+  const regime = input.regime?.trim() || null;
+  if (input.type === "model" && !regime) {
+    throw new KindError("A model is relied on in a regime: name it (regime), in the words the model's judgment uses for it where it has one.");
+  }
+  if (input.type !== "model" && regime) throw new KindError("Only a model element names a regime.");
+  const acceptedBy = input.acceptedBy === undefined ? undefined : input.acceptedBy?.trim() || null;
+  const acceptance = input.acceptance === undefined ? undefined : input.acceptance?.trim() || null;
+  if ((acceptedBy || acceptance) && input.type !== "assumption") {
+    throw new KindError(
+      input.type === "defeater"
+        ? "A residual doubt's acceptance is recorded with its standing (set_defeater_standing)."
+        : "Only an assumption is accepted here; a sustained defeater's acceptance goes with its standing."
+    );
+  }
+  if (acceptedBy && !acceptance) throw new KindError("An accepted assumption records why it was accepted, and where the party that accepted it said so.");
+  if (!acceptedBy && acceptance) throw new KindError("Say who accepted the assumption (accepted_by).");
   return withTransaction(async (tx) => {
     await requireCase(tx, input.caseId);
     if (input.nodeId) {
       if (input.nodeId === input.caseId) throw new KindError("A case is not an element of itself.");
-      const [node] = await tx.query<{ kind: NodeKind; state: string }>(`SELECT kind, state FROM claims WHERE id::text = $1`, [input.nodeId]);
+      const [node] = await tx.query<{ id: string; kind: NodeKind; state: string; subtype: string | null }>(
+        `SELECT c.id, c.kind, c.state,
+                (SELECT s.subtype FROM artifact_specs s WHERE s.claim_id = c.id${oneSpecForArtifactSql("s")}) AS subtype
+           FROM claims c WHERE c.id::text = $1`,
+        [input.nodeId]
+      );
       if (!node || node.state !== "active") throw new KindError(`No active node ${input.nodeId}.`);
-      if (node.kind !== "claim" && node.kind !== "quantity") {
-        throw new KindError(`Node ${input.nodeId} is a ${node.kind}. A case's elements present claims, and quantities where a claim is about a value.`);
+      if (input.type === "case") {
+        if (node.kind !== "artifact" || node.subtype !== "safety_case") {
+          throw new KindError(`Node ${input.nodeId} is not a safety case. A case element names another case whose conclusion this one relies on.`);
+        }
+        await refuseCircularReliance(tx, input.caseId, node.id);
+      } else if (input.type === "model") {
+        if (node.kind !== "artifact" || node.subtype !== "model") {
+          throw new KindError(`Node ${input.nodeId} is not a model. A model element names a model the case relies on in a regime.`);
+        }
+      } else if (node.kind !== "claim" && node.kind !== "quantity") {
+        throw new KindError(
+          node.kind === "artifact" && node.subtype === "safety_case"
+            ? `Node ${input.nodeId} is a safety case: present it as a case element, which relies on its conclusion.`
+            : node.kind === "artifact" && node.subtype === "model"
+              ? `Node ${input.nodeId} is a model: present it as a model element, with the regime the case relies on it in.`
+              : `Node ${input.nodeId} is a ${node.kind}. A case's elements present claims, and quantities where a claim is about a value.`
+        );
       }
     }
     if (input.argumentId) {
@@ -401,13 +475,17 @@ export async function writeCaseElement(input: CaseElementInput): Promise<{ id: s
       if (row.parent_id === null && input.nodeId !== row.node_id) {
         throw new KindError("The top claim is the case's conclusion, which is its identity. A case for another conclusion is another case.");
       }
+      const keepAcceptance = acceptedBy === undefined && acceptance === undefined;
       await tx.query(
         `UPDATE case_elements
             SET node_id = $2, argument_id = $3, block = $4, statement = $5, departure = $6, raised_in_published = $7,
-                position = COALESCE($8, position), updated_at = now()
+                position = COALESCE($8, position), regime = $9,
+                accepted_by = CASE WHEN $10 THEN accepted_by ELSE $11 END,
+                acceptance = CASE WHEN $10 THEN acceptance ELSE $12 END,
+                updated_at = now()
           WHERE id = $1`,
         [row.id, input.nodeId ?? null, input.argumentId ?? null, input.block ?? null, statement, input.departure?.trim() || null,
-         input.raisedInPublished ?? null, input.position ?? null]
+         input.raisedInPublished ?? null, input.position ?? null, regime, keepAcceptance, acceptedBy ?? null, acceptance ?? null]
       );
       id = row.id;
     } else {
@@ -418,13 +496,14 @@ export async function writeCaseElement(input: CaseElementInput): Promise<{ id: s
       const [created] = await tx.query<{ id: string }>(
         `INSERT INTO case_elements
            (case_id, element_type, parent_id, node_id, argument_id, block, statement, standing, departure, raised_in_published,
-            position, created_by, sensitivity_label)
+            position, created_by, sensitivity_label, regime, accepted_by, acceptance)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-                 COALESCE($11, (SELECT COALESCE(max(position), 0) + 1 FROM case_elements WHERE parent_id = $3)), $12, $13)
+                 COALESCE($11, (SELECT COALESCE(max(position), 0) + 1 FROM case_elements WHERE parent_id = $3)), $12, $13,
+                 $14, $15, $16)
          RETURNING id`,
         [input.caseId, input.type, parent.id, input.nodeId ?? null, input.argumentId ?? null, input.block ?? null, statement,
          input.type === "defeater" ? "open" : null, input.departure?.trim() || null, input.raisedInPublished ?? null,
-         input.position ?? null, input.createdBy, label]
+         input.position ?? null, input.createdBy, label, regime, acceptedBy ?? null, acceptance ?? null]
       );
       id = created!.id;
     }
@@ -489,10 +568,11 @@ export async function setDefeaterStanding(input: {
     requireOwn(row);
     if (row.element_type !== "defeater") throw new KindError(`Element ${row.id} is a ${row.element_type.replace(/_/g, " ")}, not a defeater.`);
     if (input.standing === "answered") {
-      const [answer] = await tx.query(`SELECT 1 FROM case_elements WHERE parent_id = $1 AND element_type = 'claim' LIMIT 1`, [row.id]);
+      const [answer] = await tx.query(`SELECT 1 FROM case_elements WHERE parent_id = $1 AND element_type IN ('claim', 'case') LIMIT 1`, [row.id]);
       if (!answer) {
         throw new KindError(
-          "A defeater is answered by a subcase: add under it the claim that answers it, with the step and evidence that argue for that claim, then record it as answered."
+          "A defeater is answered by a subcase: add under it the claim that answers it, with the step and evidence that argue for that claim, " +
+            "or the case whose conclusion answers it, then record it as answered."
         );
       }
     }
@@ -501,6 +581,92 @@ export async function setDefeaterStanding(input: {
       [row.id, input.standing, input.reason.trim(), acceptedBy, acceptance]
     );
   });
+}
+
+// ---------------------------------------------------------------------------
+// Succession
+// ---------------------------------------------------------------------------
+
+/**
+ * Record that this case succeeds an earlier one (#1441): it replaces that
+ * case for a later model or deployment, and the note says what changed.
+ * §II.6 makes the two cases; this lets a reader follow the line. Recorded by
+ * the later case's Steward and read from both. Recording again replaces the
+ * note.
+ */
+export async function setCaseSuccession(input: { caseId: string; earlierCaseId: string; note: string; createdBy: string }): Promise<void> {
+  const note = input.note.trim();
+  if (!note) throw new KindError("Say what changed from the earlier case: the system, the deployment, the standard.");
+  if (input.earlierCaseId === input.caseId) throw new KindError("A case does not succeed itself.");
+  await withTransaction(async (tx) => {
+    await requireCase(tx, input.caseId);
+    const [earlier] = await tx.query<{ id: string; state: string; subtype: string | null }>(
+      `SELECT c.id, c.state,
+              (SELECT s.subtype FROM artifact_specs s WHERE s.claim_id = c.id${oneSpecForArtifactSql("s")}) AS subtype
+         FROM claims c WHERE c.id::text = $1`,
+      [input.earlierCaseId]
+    );
+    if (!earlier || earlier.subtype !== "safety_case") throw new KindError(`Node ${input.earlierCaseId} is not a safety case.`);
+    // A guard on structure, so that following the line ends: whether one case succeeds another is judged.
+    const [loop] = await tx.query(
+      `WITH RECURSIVE earlier(id) AS (
+         SELECT $2::uuid
+         UNION
+         SELECT s.earlier_case_id FROM case_successions s JOIN earlier e ON s.case_id = e.id)
+       SELECT 1 FROM earlier WHERE id = $1::uuid LIMIT 1`,
+      [input.caseId, earlier.id]
+    );
+    if (loop) throw new KindError(`Case ${earlier.id} already succeeds this one, directly or through others.`);
+    writtenAtOwnLabel(
+      await tx.query<{ id: string }>(
+        `INSERT INTO case_successions (case_id, earlier_case_id, note, created_by, sensitivity_label)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (case_id, earlier_case_id, sensitivity_label, origin) DO UPDATE SET note = EXCLUDED.note
+         ${sameLabelOnly("case_successions")}
+         RETURNING id`,
+        [input.caseId, earlier.id, note, input.createdBy, currentLabel()]
+      ),
+      "this succession"
+    );
+  });
+}
+
+/** Take back that this case succeeds an earlier one. Only this label's own record is taken back. */
+export async function removeCaseSuccession(input: { caseId: string; earlierCaseId: string }): Promise<{ removed: boolean }> {
+  return withTransaction(async (tx) => {
+    await requireCase(tx, input.caseId);
+    const rows = await tx.query(
+      `DELETE FROM case_successions
+        WHERE case_id = $1 AND earlier_case_id::text = $2 AND sensitivity_label = $3 AND origin = 'local' RETURNING id`,
+      [input.caseId, input.earlierCaseId, currentLabel()]
+    );
+    if (rows.length === 0) {
+      throw new KindError("This label records no succession from that case. One written at another label is that label's to take back.");
+    }
+    return { removed: true };
+  });
+}
+
+async function readSuccessions(caseId: string): Promise<{ succeeds: CaseSuccessionView[]; succeeded_by: CaseSuccessionView[] }> {
+  const rows = await rawQuery<{ later: boolean; other: string; text: string; note: string; label: string }>(
+    `SELECT false AS later, s.earlier_case_id AS other, c.text, s.note, s.sensitivity_label AS label
+       FROM case_successions s JOIN claims c ON c.id = s.earlier_case_id
+      WHERE s.case_id = $1
+     UNION ALL
+     SELECT true AS later, s.case_id AS other, c.text, s.note, s.sensitivity_label AS label
+       FROM case_successions s JOIN claims c ON c.id = s.case_id
+      WHERE s.earlier_case_id = $1
+      ORDER BY 1, 3`,
+    [caseId]
+  );
+  const view = (r: (typeof rows)[number]): CaseSuccessionView => ({
+    case_id: r.other,
+    text: r.text,
+    page_url: pageUrl(r.other),
+    note: r.note,
+    label: r.label,
+  });
+  return { succeeds: rows.filter((r) => !r.later).map(view), succeeded_by: rows.filter((r) => r.later).map(view) };
 }
 
 // ---------------------------------------------------------------------------
@@ -567,10 +733,24 @@ export interface CaseDetailView {
   counts_against: CountsAgainst[];
   /** Sustained defeaters accepted as residual doubts, by element. */
   residual_doubts: string[];
+  /** Assumptions someone has accepted, by element. The verdict rests on them as it rests on residual doubts. */
+  accepted_assumptions: string[];
+  /** The earlier cases this one succeeds, and the later cases that succeed it, each with what changed. */
+  succeeds: CaseSuccessionView[];
+  succeeded_by: CaseSuccessionView[];
   /** What the structure holds that the developer's published case never raised, by element. Empty where none is being read in. */
   not_raised_in_published: string[];
   stale: boolean | null;
   changed_nodes: number;
+}
+
+/** One case succeeding another (#1441): the other case as the graph holds it, and what changed. */
+export interface CaseSuccessionView {
+  case_id: string;
+  text: string;
+  page_url: string;
+  note: string;
+  label?: string;
 }
 
 interface ElementReadRow {
@@ -578,6 +758,7 @@ interface ElementReadRow {
   type: CaseElementType;
   parent: string | null;
   block: string | null;
+  regime: string | null;
   statement: string;
   argument_id: string | null;
   standing: string | null;
@@ -594,35 +775,65 @@ interface ElementReadRow {
   status: string | null;
   credence: number | null;
   estimate: unknown;
+  /** Another case or a model the element presents: its judgment in force. */
+  fidelity: string | null;
+  verdict: string | null;
+  headline: string | null;
+  regimes: ModelRegime[] | null;
+  conclusion_id: string | null;
+  conclusion_text: string | null;
 }
 
 async function readElements(caseId: string): Promise<ElementReadRow[]> {
   return rawQuery<ElementReadRow>(
-    `SELECT e.id, e.element_type AS type, e.parent_id AS parent, e.block, e.statement, e.argument_id,
+    `SELECT e.id, e.element_type AS type, e.parent_id AS parent, e.block, e.regime, e.statement, e.argument_id,
             e.standing, e.standing_reason, e.accepted_by, e.acceptance, e.departure, e.raised_in_published,
             e.position, e.sensitivity_label AS label,
             c.id AS node_id, c.kind AS node_kind, c.text AS node_text,
-            a.status, a.claim_credence AS credence, qe.estimate
+            a.status, a.claim_credence AS credence, qe.estimate,
+            aa.fidelity, aa.verdict, aa.headline, aa.regimes,
+            sc.conclusion_claim_id AS conclusion_id, cc.text AS conclusion_text
        FROM case_elements e
        LEFT JOIN claims c ON c.id = e.node_id
        LEFT JOIN assessments_in_force a ON a.claim_id = c.id
        LEFT JOIN quantity_estimates_in_force qe ON qe.claim_id = c.id
+       LEFT JOIN artifact_assessments_in_force aa ON aa.claim_id = c.id AND e.element_type IN ('case', 'model')
+       LEFT JOIN artifact_specs sc ON sc.claim_id = c.id AND e.element_type = 'case'${oneSpecForArtifactSql("sc")}
+       LEFT JOIN claims cc ON cc.id = sc.conclusion_claim_id
       WHERE e.case_id = $1
       ORDER BY e.position, e.created_at, e.id`,
     [caseId]
   );
 }
 
+/** A model's judgment in one regime, matched by its words: the same regime named the same way, case and spacing aside. */
+function regimeJudgment(regimes: ModelRegime[] | null, regime: string | null): ModelRegime | null {
+  if (!regimes || !regime) return null;
+  const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  return regimes.find((r) => norm(r.regime) === norm(regime)) ?? null;
+}
+
 const pageUrl = (id: string) => `${loadConfig().publicWebBaseUrl.replace(/\/$/, "")}/claims/${id}`;
 
-function nodeRef(r: Pick<ElementReadRow, "node_id" | "node_kind" | "node_text" | "status" | "credence" | "estimate">): CaseNodeRef | null {
+function nodeRef(r: ElementReadRow): CaseNodeRef | null {
   if (!r.node_id || !r.node_kind) return null;
+  const ref = { id: r.node_id, kind: r.node_kind, text: r.node_text ?? "", page_url: pageUrl(r.node_id) };
+  if (r.type === "case") {
+    return {
+      ...ref,
+      judgment: r.fidelity === null ? null : { fidelity: r.fidelity, verdict: r.verdict },
+      conclusion: r.conclusion_id ? { id: r.conclusion_id, text: r.conclusion_text ?? "" } : null,
+    };
+  }
+  if (r.type === "model") {
+    return {
+      ...ref,
+      judgment: r.fidelity === null ? null : { fidelity: r.fidelity, headline: r.headline, regime: regimeJudgment(r.regimes, r.regime) },
+    };
+  }
   const judged = r.status !== null || r.estimate !== null;
   return {
-    id: r.node_id,
-    kind: r.node_kind,
-    text: r.node_text ?? "",
-    page_url: pageUrl(r.node_id),
+    ...ref,
     judgment: !judged ? null : r.node_kind === "quantity" ? { estimate: r.estimate } : { status: r.status, credence: r.credence },
   };
 }
@@ -638,6 +849,8 @@ function toExportElement(r: ElementReadRow): CaseExportElement {
   };
   if (r.type === "step") return { ...base, block: r.block, argument_id: r.argument_id };
   const withNode = { ...base, node: nodeRef(r) };
+  if (r.type === "model") return { ...withNode, regime: r.regime };
+  if (r.type === "assumption") return { ...withNode, accepted_by: r.accepted_by, acceptance: r.acceptance };
   if (r.type !== "defeater") return withNode;
   return { ...withNode, standing: r.standing, standing_reason: r.standing_reason, accepted_by: r.accepted_by, acceptance: r.acceptance };
 }
@@ -656,11 +869,12 @@ async function currentAssessment(caseId: string): Promise<CurrentRow | null> {
 }
 
 export async function getCaseDetail(claimId: string): Promise<CaseDetailView> {
-  const [spec, cur, rows, inputs] = await Promise.all([
+  const [spec, cur, rows, inputs, successions] = await Promise.all([
     getCaseSpec(claimId),
     currentAssessment(claimId),
     readElements(claimId),
     getJudgmentInputs(claimId),
+    readSuccessions(claimId),
   ]);
   // What moved under the judgment, node by node (judgment-inputs-service.ts), as a list reads it.
   const moved = new Set<string>();
@@ -694,6 +908,9 @@ export async function getCaseDetail(claimId: string): Promise<CaseDetailView> {
     form: { framework, well_formed: failures.length === 0, failures },
     counts_against: countsAgainst(elements, failures),
     residual_doubts: elements.filter((e) => e.type === "defeater" && e.standing === "sustained" && e.accepted_by).map((e) => e.id),
+    accepted_assumptions: elements.filter((e) => e.type === "assumption" && e.accepted_by).map((e) => e.id),
+    succeeds: successions.succeeds,
+    succeeded_by: successions.succeeded_by,
     not_raised_in_published: readingPublished ? elements.filter((e) => e.raised_in_published === false).map((e) => e.id) : [],
     stale: cur && inputs?.recorded ? changed > 0 : null,
     changed_nodes: changed,

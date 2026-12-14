@@ -60,7 +60,10 @@ const IN_FORCE_ID_SQL = (alias: string) => `COALESCE(
  * What a judgment says, as one text that is equal for two judgments exactly
  * when they reach the same verdict: a claim's status; a quantity's estimate
  * (the figures, compared whole); a question's standing with the answers it
- * favors. Null for no judgment. Read from the tables by id, not from the
+ * favors; an artifact's fidelity, with a case's verdict and a model's
+ * headline and adequacy in each regime (#1441), so that a case relying on
+ * another case or on a model hears when its verdict moves. Null for no
+ * judgment. Read from the tables by id, not from the
  * views of what is in force, because the judgment a parent was made against
  * is usually one that has since been superseded. The kind prefix keeps a
  * claim's status from ever equalling a question's standing of the same name.
@@ -71,7 +74,10 @@ const VERDICT_KEY_SQL = (id: string) => `COALESCE(
     (SELECT 'question:' || v.standing || ':' ||
             array_to_string(ARRAY(SELECT f::text FROM unnest(v.favored_claim_ids) f ORDER BY 1), ',')
        FROM question_assessments v WHERE v.id = ${id}),
-    (SELECT 'artifact:' || v.fidelity FROM artifact_assessments v WHERE v.id = ${id}))`;
+    (SELECT 'artifact:' || v.fidelity || ':' || COALESCE(v.verdict, '') || ':' || COALESCE(v.headline, '') || ':' ||
+            COALESCE((SELECT string_agg((r->>'regime') || '=' || (r->>'adequacy'), ';' ORDER BY r->>'regime')
+                        FROM jsonb_array_elements(v.regimes) r), '')
+       FROM artifact_assessments v WHERE v.id = ${id}))`;
 
 /**
  * The verdict of a judgment in words a page can show beside a premise: a

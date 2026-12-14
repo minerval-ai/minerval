@@ -1671,8 +1671,15 @@
     {
       "idx": 238,
       "version": "7",
-      "when": 1797272134850,
-      "tag": "0238_candidate_search",
+      "when": 1797270397806,
+      "tag": "0238_case_element_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1797273200738,
+      "tag": "0239_candidate_search",
       "breakpoints": true
     }
   ]
