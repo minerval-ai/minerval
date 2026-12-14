@@ -25,6 +25,7 @@ export const GATE_KINDS = {
   statement: "a statement of what was spent and what was returned",
   report: "an agent's report of a fault in Minerval's machinery, for its maintainers",
   proposal: "the words a node is proposed to the public graph in",
+  selection: "a selection of nodes, to arrive as themselves",
 } as const;
 export type GateKind = keyof typeof GATE_KINDS;
 export const isGateKind = (k: unknown): k is GateKind => typeof k === "string" && k in GATE_KINDS;
@@ -80,6 +81,8 @@ export const STARTING_MODE: Record<GateKind, GateMode> = {
   report: "person",
   // A proposal's words were written for the outside by a person who directs the graph.
   proposal: "person",
+  // A selection carries nodes' wordings, arguments and judgments as written at the label.
+  selection: "person",
 };
 
 /**
@@ -180,4 +183,6 @@ export const ITEM_PART_WORDS: Record<string, [one: string, several: string]> = {
   title: ["a report's title", "reports' titles"],
   words: ["a paragraph of an agent's report", "paragraphs of agents' reports"],
   proposed: ["the words a node is proposed in", "wordings nodes are proposed in"],
+  argument_name: ["an argument's name", "arguments' names"],
+  evaluation: ["a paragraph of an argument's evaluation", "paragraphs of arguments' evaluations"],
 };

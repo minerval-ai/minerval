@@ -1054,7 +1054,7 @@ async function paidForFacts(jobId: string | null): Promise<{ by: string; stake: 
  * record is the organization's. A source that is itself a page shown from
  * another label takes the releases that page took. Run at the page's label.
  */
-async function partiesFor(sourceIds: readonly string[], release: ReleaseRow, ownOrganization: string): Promise<string[]> {
+async function partiesFor(sourceIds: readonly string[], release: Pick<ReleaseRow, "to_label" | "to_outside">, ownOrganization: string): Promise<string[]> {
   if (sourceIds.length === 0) return [ownOrganization];
   const rows = await rawQuery<{ id: string; url: string | null; party_id: string | null; origin: string; source_type: string; already_read: boolean }>(
     `SELECT s.id, s.url, s.party_id, s.origin, s.source_type,
@@ -1089,6 +1089,25 @@ async function partiesFor(sourceIds: readonly string[], release: ReleaseRow, own
     parties.add(s.party_id ?? ownOrganization);
   }
   return parties.size > 0 ? [...parties].sort() : [ownOrganization];
+}
+
+/**
+ * The parties whose release the material under some nodes takes, for an
+ * item going to `to`: the parties of every source the nodes' judgments at
+ * the current label rest on, to the end of their premises, and of what work
+ * on them kept (sourcesUnder), less what the destination already reads.
+ * `extraSources` adds sources a part rests on besides (an argument's
+ * passages). Run at the label the nodes' rows are at. A selection's parts
+ * are asked of these parties as a page's are (gate-selection.ts).
+ */
+export async function partiesUnderNodes(
+  nodeIds: readonly string[],
+  to: { to_label: string | null; to_outside: boolean },
+  ownOrganization: string,
+  extraSources: readonly string[] = []
+): Promise<string[]> {
+  const sources = [...new Set([...(await sourcesUnder(nodeIds, new Map())), ...extraSources])];
+  return partiesFor(sources, to, ownOrganization);
 }
 
 /** The ledger group of a page's redaction. */

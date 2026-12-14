@@ -582,6 +582,71 @@ export async function scanArrivedPublicNodes(arrived: readonly string[]): Promis
   return raised;
 }
 
+const GATE_ARRIVALS_REASON =
+  "Pairing nodes that came through a gate with what their destination label already reads means reading at that label and every label it reads; each request is raised at the destination.";
+
+/**
+ * Nodes that came through a gate as themselves (gate-selection.ts, #1363),
+ * each paired with the nearest node its destination label already reads,
+ * and put to the Curator there where the two are alike enough that they may
+ * be one: the same scan as for a public node that arrives (above), with the
+ * same floor. A node arriving is always a new node: whether it is one the
+ * destination already holds is the Curator's judgment. Where the nearest
+ * node is at the destination itself, the pair is raised on the arrival as
+ * any two nodes of one label are; where it is a layer below, the arrival
+ * is the node that would be folded in, and the request says so.
+ */
+export async function scanArrivedGateNodes(arrived: readonly string[], destination: string): Promise<number> {
+  if (arrived.length === 0) return 0;
+  const { getEffectiveAllocationPolicy } = await import("./allocation-policy-service.js");
+  const policy = await getEffectiveAllocationPolicy();
+  const pairs = await withSystemClearance(GATE_ARRIVALS_REASON, () =>
+    rawQuery<{ anchor: string; other: string; other_label: string; other_mirrored: boolean; similarity: number }>(
+      `SELECT p.id AS anchor, n.id AS other, n.sensitivity_label AS other_label, n.origin = 'mirror' AS other_mirrored, n.similarity
+         FROM claims p
+         CROSS JOIN LATERAL (
+           SELECT m.id, m.sensitivity_label, m.origin, (1 - (m.embedding <=> p.embedding))::real AS similarity
+             FROM claims m
+            WHERE m.state = 'active' AND m.embedding IS NOT NULL AND NOT (m.id = ANY($1::uuid[]))
+              AND m.sensitivity_label = ANY (minerval_labels_readable_from(ARRAY[$3::text]))
+            ORDER BY m.embedding <=> p.embedding
+            LIMIT 1
+         ) n
+        WHERE p.id = ANY($1::uuid[]) AND p.state = 'active' AND p.embedding IS NOT NULL
+          AND n.similarity >= $2
+        ORDER BY n.similarity DESC`,
+      [[...arrived], policy.reconcile_candidate_min_similarity, destination]
+    )
+  );
+  let raised = 0;
+  for (const p of pairs) {
+    const r =
+      p.other_label === destination && !p.other_mirrored
+        ? await runAtLabel(destination, `claim ${p.anchor}`, () =>
+            requestCuration({
+              anchorClaimId: p.anchor,
+              otherClaimId: p.other,
+              source: "reconcile_candidate",
+              defect: "duplicate",
+              signal: Number(p.similarity),
+              concern:
+                `This node came through a gate from a label this one does not read, and this label already held claim ${p.other}, ` +
+                `which is unusually alike (embedding similarity ${Number(p.similarity).toFixed(3)}). They may be one claim, counterparts, ` +
+                `or simply neighbors; decide which, and do nothing if they are distinct.`,
+            })
+          )
+        : await raiseConvergence({
+            upper: p.anchor,
+            upperLabel: destination,
+            lower: p.other,
+            similarity: Number(p.similarity),
+            lowerIs: p.other_mirrored ? "the public graph" : "a label this one reads",
+          });
+    if (r.ok && !r.repeat) raised++;
+  }
+  return raised;
+}
+
 /**
  * What the Curator is asked about a node and a node a layer below now
  * holds: a public node that just arrived with the mirror, or a node at a

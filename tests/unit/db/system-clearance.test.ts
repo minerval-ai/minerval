@@ -374,6 +374,10 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "Pairing each of this deployment's own nodes with a public node that has just arrived means reading nodes at every label; each request is then raised at the deployment's node's label.",
       "Nothing while it sees every label: it pairs each of the deployment's own nodes with the nearest node that arrived, by their vectors. The request to the Curator is then raised inside runAtLabel at the deployment's node's label, through requestCuration, and names the public node's id and a similarity, in fixed words.",
     ],
+    [
+      "Pairing nodes that came through a gate with what their destination label already reads means reading at that label and every label it reads; each request is raised at the destination.",
+      "Nothing while it sees every label: it pairs each arrival with the nearest node its destination reads, by their vectors. The request is then raised at the destination, through requestCuration inside runAtLabel or through raiseConvergence, and names the other node's id and a similarity, in fixed words.",
+    ],
   ],
   "src/services/reconciliation-service.ts": [
     [

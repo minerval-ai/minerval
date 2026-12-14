@@ -41,6 +41,7 @@ same acts (`GATE_KINDS` in `src/services/gate-kinds.ts`).
 | `message` | The answer a pass here gave to a message sent on the other side | The pass answers it | A reply in the sender's inbox |
 | `mandate` | That a mandate exists here, with its name, terms and budget | It was made for a request from the other side (when made, activated and closed); a person who directs offers it; or everything flows | A row in the asking request's work log where a request asked; listed among what came through (`GET /gate/items`) |
 | `funding` | A mandate here paying for a pass on a node on the other side | The mandate's side asks for it, or the gate names it to keep the other side current | The pass is commissioned there from the mandate's budget, or opened for that label's funders where the budget cannot pay |
+| `selection` | Nodes here, as themselves: each node's wording, its judgment, its arguments with their evaluations, and the edges among them and to nodes the other side reads | A person who directs offers it (`POST /gate/offers`), and again when they want what changed sent | Rows of the same kinds at the destination label, and the judgments beside them as this label's ("A selection", below) |
 
 An item is recorded the way a node's page is: a short list of what is
 always shown of it, and its parts as written, each resting on the parties
@@ -55,6 +56,85 @@ Work offers an item with one call, `offerToGate` in
 `src/services/gate-service.ts`, naming the rows and passing no text. The
 work that takes up a request, records its result or answers a message
 calls it itself.
+
+## A selection
+
+Every other kind arrives as a source, or as what its kind does on the
+other side. A selection arrives as itself: rows of the same kinds it was
+made of, written at the destination label (#1363;
+`src/services/gate-selection.ts`). It is built for nodes so far.
+
+**Offering one.** A person who directs names nodes and the label they are
+at (`POST /gate/offers` with `selection`, `node_ids`, `from_label` and
+`to_label`; `offer_to_gate` on MCP). The nodes are looked up under their
+own clearance. The selection is recorded at that label (`gate_selections`)
+and is the subject of its release. Offering the same selection again
+(`selection_id`) composes it from the rows as they now stand: a version
+that has not changed returns the item already there, and one that has
+opens a new version, as for any item. Nothing offers a later version by
+itself yet.
+
+**What it is made of.** Composed at the label it comes from:
+
+- each selected node at that label, with its wording, and that label's own
+  version of its judgment: the verdict, and the summary and reasoning
+  paragraph by paragraph;
+- each edge recorded at that label between two nodes that go, or from one
+  that goes to a node the destination already reads, with its reasoning;
+- each argument recorded at that label on a node that goes, with its name,
+  its written form and that label's evaluation of it, and the premises it
+  groups among the edges that go.
+
+A node at another label is not carried, and is counted (`not_shown`), as
+are edges and premises to what does not go. The text fields are the
+item's parts, divided as a page's are: wording, summary, reasoning, a
+subclaim's reasoning, an argument's name, its written form (an argument
+for or against), its evaluation. Each rests on the parties of the sources
+under the nodes it is about, worked out as a page's are
+(`partiesUnderNodes` in `src/services/release-service.ts`). The Redactor,
+a person and the fingerprint act on them as on any item.
+
+What is always shown is the structure, in the header: each node's kind and
+verdict, which node each edge joins and how it bears, which node each
+argument is on and which edges it groups, and which part is which field of
+which row. A row is named there by a key: a hash of the selection and the
+row, which names nothing on the other side and is the same in every
+version. A node the destination already reads is named by its id.
+
+**Arrival.** When the item is let through, at the destination label:
+
+- each node whose wording was released is a node there (`created_by` is
+  `gate`), embedded at the destination if its embeddings provider is
+  cleared for that label, and out of the Steward's and the tagger's drains
+  (`deferred`, as a mirrored node is): its work there runs when someone
+  there funds it. A node whose wording is held does not arrive, and the
+  node at the other end of each edge to it says that an edge was held back;
+- each edge whose two ends are there, with its reasoning as released and a
+  held reasoning named in its place. An edge the destination already
+  recorded is its own, and is left as it is;
+- each argument whose written form was released, with its name where that
+  was released and the premises that arrived. One whose written form is
+  held does not arrive, and its node says that one was held back;
+- the node's judgment and each argument's evaluation, as that label's
+  (`arrived_judgments`): never a row of the judgment tables, never in
+  force for a reader at the destination, and read with the node as
+  `came_through_a_gate.judgments_from_there`, beside the versions the
+  reader reads (constitution §VIII.6). Each held paragraph is named in its
+  place.
+
+Each row that arrived is recorded with the key it came under, what of it
+was held back by kind of part, and the face the label it came from shows
+at the destination (`gate_arrivals`). A later version updates the same
+rows: a node's wording, an edge's reasoning, an argument's words, and a
+judgment that changed, the earlier kept with when it was replaced. What
+was released once is not taken back by a later version that holds it.
+
+Each node that arrived for the first time is paired with the nearest node
+the destination already reads, and put to the Curator there where the two
+are as alike as the reconcile scan's floor asks
+(`scanArrivedGateNodes` in `src/services/curation-service.ts`). Whether
+they are one is the Curator's judgment; a node arriving is always a new
+node.
 
 ## The acts, and who performs them
 
@@ -447,6 +527,14 @@ at the gate may lift it.
 - **An answer to a message reaches a sender that is a Steward.** For any
   other sender it is listed among what came through
   (`GET /gate/items`).
+- **A selection holds nodes only.** A request with its targets, a source
+  with its examinations, and a mandate do not yet go as themselves, and
+  the kinds above are not yet selections (#1363). A selection does not go
+  outside, does not follow later versions by itself, and carries no
+  instances, stated views, quantity readings or cuts. An argument about a
+  quantity goes without what it shows about the value. An arrived node's
+  wording that a later version changes is changed in place, with no note
+  to the Stewards of nodes that rest on it.
 - **A holder of `consent` who does not read the label things come from**
   is shown its face, or "a label you do not read" where it shows none.
   The destination's name is shown to them: they were put at that gate.

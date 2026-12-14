@@ -727,6 +727,7 @@ async function arriveItem(pageId: string, release: ReleaseRow): Promise<void> {
   const parts = await receivedPartsOf(pageId);
   const acts = await actsOfPage(pageId);
   const names = await partyNames(parts.flatMap((p) => p.needs));
+  if (release.kind === "selection") return arriveAsRows(pageId, page, release, destination, parts, (p) => holdersOf(acts, p, names));
   const [policy] = await rawQuery<{ version: number }>(
     `SELECT p.version FROM release_pages sp JOIN redaction_policies p ON p.id = sp.policy_id WHERE sp.id = $1`,
     [pageId]
@@ -801,6 +802,39 @@ async function arriveItem(pageId: string, release: ReleaseRow): Promise<void> {
     }).catch((err: unknown) => console.error(`[gate] could not raise the petition of item ${pageId}: ${err instanceof Error ? err.message : String(err)}`));
   }
   if (release.kind === "funding" && n === 0) await placeFundingBelow(pageId, release, destination);
+}
+
+/**
+ * A selection arrives as rows of the same kinds at the destination label
+ * (gate-selection.ts): no source is made of it, since what came through is
+ * the rows themselves. Each node that arrived for the first time is put to
+ * the Curator there beside the nearest node the destination already reads,
+ * where the two are alike enough that they may be one (#1363): whether
+ * they are is the Curator's judgment, and nothing is merged here.
+ */
+async function arriveAsRows(
+  pageId: string,
+  page: ReceivedPageRow,
+  release: ReleaseRow,
+  destination: string,
+  parts: readonly ReceivedPartRow[],
+  holders: (part: ReceivedPartRow) => string[]
+): Promise<void> {
+  const { arriveSelection } = await import("./gate-selection.js");
+  const { faceOfGate } = await import("./gate-settings-service.js");
+  const fresh = await arriveSelection({
+    pageId,
+    releaseId: release.id,
+    destination,
+    header: JSON.parse(page.header!),
+    parts: parts.map((p) => ({ descriptor: p.descriptor, released: p.released_at !== null, shown: p.released_at !== null ? p.text! : heldWords(p.descriptor, holders(p)) })),
+    fromFace: await faceOfGate(release.boundary_id),
+  });
+  if (fresh.length === 0) return;
+  const { scanArrivedGateNodes } = await import("./curation-service.js");
+  await scanArrivedGateNodes(fresh, destination).catch((err: unknown) => {
+    console.error(`[gate] could not pair the nodes of item ${pageId} with what the destination holds: ${err instanceof Error ? err.message : String(err)}`);
+  });
 }
 
 /** What the Steward of a node is told when an answer to a request on the node arrives from a label it does not read. */
