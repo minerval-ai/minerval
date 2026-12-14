@@ -25,6 +25,14 @@ vi.mock("../../../../src/db/client.js", () => ({
 
 vi.mock("../../../../src/llm/usage-context.js", () => ({
   getUsageContext: () => usage,
+  currentLabel: () => "public",
+}));
+
+// The note to the node's inbox (instance-review-service.ts) is tested against real SQL
+// (tests/db/instance-review.test.ts); here, only that it is sent.
+vi.mock("../../../../src/services/instance-review-service.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../src/services/instance-review-service.js")>()),
+  noteInstanceRecorded: vi.fn(async () => undefined),
 }));
 
 vi.mock("../../../../src/services/argument-service.js", async (importOriginal) => ({
@@ -48,6 +56,7 @@ import {
 } from "../../../../src/llm/tools/argument-instance-tools.js";
 import { getStewardToolDefinitions } from "../../../../src/llm/tools/steward-tools.js";
 import { getArgument } from "../../../../src/services/argument-service.js";
+import { noteInstanceRecorded } from "../../../../src/services/instance-review-service.js";
 import {
   findArgumentInstance,
   insertArgumentInstance,
@@ -115,7 +124,11 @@ describe("record_argument_instance", () => {
     vi.mocked(getArgument).mockResolvedValue(argument({ claimId: OTHER }) as never);
     const out = parse(await executeArgumentInstanceTool("record_argument_instance", NEW));
     expect(out.success).toBe(true);
-    expect(insertArgumentInstance).toHaveBeenCalledWith(expect.objectContaining({ argumentId: ARG, createdBy: "claim_steward" }));
+    expect(insertArgumentInstance).toHaveBeenCalledWith(
+      expect.objectContaining({ argumentId: ARG, createdBy: "claim_steward", reviewedAt: null })
+    );
+    expect(out.reviewed).toBe(false);
+    expect(noteInstanceRecorded).toHaveBeenCalledWith(expect.objectContaining({ nodeId: OTHER, kind: "argument" }));
   });
 
   it("records as the agent that read the source", async () => {

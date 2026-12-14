@@ -404,6 +404,13 @@ export interface Instance {
   // The API already serves instances in reading order, so the page renders
   // them as they come and never re-sorts by when they were recorded.
   display_rank?: number | null;
+  // Who recorded it, and whether the claim's Steward has reviewed it
+  // (§VII.4): the page marks one not yet reviewed. Absent from an API that
+  // predates them.
+  recorded_by?: string;
+  reviewed?: boolean;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
 }
 
 export interface TrajectoryPoint {
@@ -1149,6 +1156,9 @@ export interface EstimateInstance {
   // states it (a figure read from a table has none).
   stated: QuantityEstimate;
   verbatim_text: string | null;
+  // Who recorded it, and whether the quantity's Steward has reviewed it (§VII.4).
+  recorded_by?: string;
+  reviewed?: boolean;
 }
 
 // A reading of an instrument (a survey, a test, a register, a model) taken
@@ -1256,6 +1266,9 @@ export interface QuestionInstance {
   source_type?: string | null;
   // For a source that answers: the answer node its answer matches.
   answer_id?: string | null;
+  // Who recorded it, and whether the question's Steward has reviewed it (§VII.4).
+  recorded_by?: string;
+  reviewed?: boolean;
 }
 
 /** A question's current assessment: its standing, the Steward's account, and the answers it favors. */
@@ -2381,6 +2394,10 @@ export interface ArgumentInstanceItem {
   link: string | null;
   recorded_by: string;
   recorded_at: string | null;
+  // Whether the Steward of the argument's node has reviewed it (§VII.4).
+  reviewed?: boolean;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
 }
 
 export interface ArgumentPage {

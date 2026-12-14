@@ -612,8 +612,8 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   const reportTools = createReportTools({ model });
   // The instance tools (instance-tools.ts), on the runs that write the
   // graph: the Researcher records what a source states on whichever node it
-  // states it about, as any reader does (§II.7), and each node's Steward
-  // curates its own instance set.
+  // states it about, as an admin may (§VII.3, §VII.4), and each node's
+  // Steward is told and curates its own instance set.
   const instanceTools = !graphWrites || (!input.claim && !takesUpRequest) ? [] : getInstanceToolDefinitions();
   const submitsContributions =
     run.requested_by === "grantmaker" && !!run.grant_id && (run.contribution_budget_micro_usd ?? 0) > 0;

@@ -19,8 +19,9 @@ const TARGET: Record<string, { field: string; via?: "argument" | "instance" | "p
   // record_argument_instance are absent on purpose: an instance is created
   // whenever a statement in a source is matched to a node, however the
   // source came to be read, and which instances a node's page carries is
-  // its Steward's judgment (§II.7). So whoever reads a source records what
-  // it states on the node it states it about, and the Steward curates the
+  // its Steward's judgment (§II.7). So an admin that reads a source may
+  // record what it states on the node it states it about, its Steward is
+  // told (§VII.4; instance-review-service.ts), and the Steward curates the
   // set with the tools below. Correcting an instance already recorded
   // through those record tools (instance_id) is the Steward's, checked in
   // each tool with instanceSetRefusal.
@@ -82,7 +83,7 @@ export function notYourNode(nodeId: string, what: string): string | null {
       `Steward writes to it (Part VII). If you think its judgment or structure is wrong, say so ` +
       `in your reasoning and route it there: propose an edge into it with propose_parent_edge, ` +
       `file a request on it (file_request), or raise a structural concern with ` +
-      `escalate_to_curator. A source's statement of a node is recorded on it whoever met the source: ` +
+      `escalate_to_curator. A source's statement of a node may be recorded on it by any agent that read the source: ` +
       `record_claim_instance, record_question_instance, record_argument_instance, and on a quantity ` +
       `record_estimate or record_quantity_reading.`,
   });
@@ -102,7 +103,7 @@ export function instanceRecorder(): string {
  * The refusal for correcting an instance already recorded on `nodeId` (its
  * stance, its role, its reading), or null. Which instances a node's page
  * carries, and how each reads its source, is the node's Steward's judgment
- * (§II.7): recording one is open to whoever read the source, correcting one
+ * (§II.7): recording one is open to an admin that read the source (§VII.4), correcting one
  * is the Steward's, as update_claim_instance and detach_claim_instance are.
  * A run of any other agent is refused, and a Steward's run on another node.
  */

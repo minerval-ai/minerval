@@ -962,7 +962,9 @@ describe("what the researcher may write", () => {
     const first = JSON.parse(mocks.script.outputs[0]!);
     expect(first).toMatchObject({ success: true, instance_id: "instance-1", source_id: "source-1" });
     expect(first.message).toContain("recorded as yours");
-    expect(first.message).toContain("The claim's Steward owns the instance set and may correct or detach it");
+    expect(first.message).toContain("the Steward owns the instance set and may correct or detach it");
+    expect(first.message).toContain("not yet reviewed by the claim's Steward");
+    expect(first.reviewed).toBe(false);
     expect(JSON.parse(mocks.script.outputs[1]!).success).toBe(true);
     const rows = mocks.inserted.filter((r) => r.table === "claim_instances");
     expect(rows).toHaveLength(2);

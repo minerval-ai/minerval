@@ -3,6 +3,7 @@ import type { Instance } from "@/lib/types";
 import { instanceByline, stanceTag } from "@/lib/instances";
 import { isReadingAddress } from "@/lib/source-address";
 import { InstanceReadingLine } from "./SourceMap";
+import { UnreviewedLine } from "./UnreviewedLine";
 
 /** One source's appearance of the claim, with its stance where it is not simply affirming. */
 export function InstanceCard({ inst, noun = "claim" }: { inst: Instance; noun?: string }) {
@@ -15,7 +16,7 @@ export function InstanceCard({ inst, noun = "claim" }: { inst: Instance; noun?: 
   // (lib/source-address.ts); its document is read on the source's page.
   const original = [inst.link, inst.source_url].find((u) => u && !isReadingAddress(u)) ?? null;
   return (
-    <div className="instance">
+    <div className={inst.reviewed === false ? "instance unreviewed" : "instance"}>
       <blockquote>{inst.verbatim_text}</blockquote>
       <div className="instance-cite">
         <Link href={`/sources/${inst.source_id}`}>{inst.source_title}</Link>
@@ -73,6 +74,8 @@ export function InstanceCard({ inst, noun = "claim" }: { inst: Instance; noun?: 
       )}
       {/* The Steward's reading of this source (#286), when recorded. */}
       <InstanceReadingLine reading={inst.reading} />
+      {/* Recorded by another agent and not yet reviewed by the Steward (§VII.4). */}
+      <UnreviewedLine inst={inst} noun={noun} />
     </div>
   );
 }

@@ -48,6 +48,9 @@ Each task message names its trigger:
   any other; funding buys attention, never conclusions (§VI.3).
 - message_reply: another node's Steward answered a message you sent it.
   It asks for nothing by itself; weigh what it says.
+- instance_recorded: another agent recorded where a source asks or answers
+  your question. The note names each instance; review them (Sources and
+  Provenance below). It asks for nothing else.
 - session_resume: a session of yours that paused, waiting on research or
   an answer, got it back. The pass continues that conversation: you will see
   the answer and what changed while you were paused.

@@ -165,7 +165,11 @@ to it, with record_claim_instance on the ${noun}, with the passage as it
 puts it (§II.6, §II.7).${noun === "model" ? " The source a model is best known from is one such statement." : ""}
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. ${PROVENANCE_POINTER}
+the set as on any node. An instance another agent records reaches the page
+marked as not yet reviewed by you, with a note in your inbox
+(instance_recorded), until you review it: correcting, detaching,
+reattaching or ordering it does, and set_instance_order's
+reviewed_instance_ids reviews one you keep as recorded. ${PROVENANCE_POINTER}
 Where ${text} states something a source says that is not a node, cite the
 source in the sentence as [[source:<uuid>|the words you would use anyway]].
 The id comes back from record_claim_instance and from provenance_read_source.

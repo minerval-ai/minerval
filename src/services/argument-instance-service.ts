@@ -27,6 +27,9 @@ export interface ArgumentInstanceInput {
   sourceDate?: string | null;
   link?: string | null;
   createdBy: string;
+  /** Null when anyone but the node's own Steward records it (instance-review-service.ts). */
+  reviewedAt?: Date | null;
+  reviewedBy?: string | null;
 }
 
 export interface ArgumentInstanceRow {
@@ -46,6 +49,8 @@ export interface ArgumentInstanceRow {
   link: string | null;
   created_by: string;
   created_at: Date;
+  reviewed_at: Date | null;
+  reviewed_by: string | null;
 }
 
 /**
@@ -74,8 +79,10 @@ export async function insertArgumentInstance(input: ArgumentInstanceInput): Prom
   const [row] = await rawQuery<{ id: string }>(
     `INSERT INTO argument_instances
        (argument_id, source_id, verbatim_text, context, stance, reading, stated_shows,
-        speaker, publication, source_date, link, created_by, sensitivity_label)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        speaker, publication, source_date, link, created_by, sensitivity_label,
+        reviewed_at, reviewed_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+             CASE WHEN $14::boolean THEN $15::timestamptz ELSE now() END, $16)
      RETURNING id`,
     [
       input.argumentId,
@@ -91,6 +98,9 @@ export async function insertArgumentInstance(input: ArgumentInstanceInput): Prom
       input.link ?? null,
       input.createdBy,
       currentLabel(),
+      input.reviewedAt !== undefined,
+      input.reviewedAt ?? null,
+      input.reviewedBy ?? null,
     ]
   );
   return row!.id;
@@ -108,7 +118,9 @@ export async function updateArgumentInstance(input: {
     `UPDATE argument_instances
         SET stance = COALESCE($3, stance),
             reading = CASE WHEN $4::boolean THEN $5 ELSE reading END,
-            stated_shows = CASE WHEN $6::boolean THEN $7::jsonb ELSE stated_shows END
+            stated_shows = CASE WHEN $6::boolean THEN $7::jsonb ELSE stated_shows END,
+            -- Correcting an instance is the Steward's review of it (§VII.4).
+            reviewed_at = COALESCE(reviewed_at, now()), reviewed_by = CASE WHEN reviewed_at IS NULL THEN 'claim_steward' ELSE reviewed_by END
       WHERE id = $1 AND argument_id = $2
       RETURNING id`,
     [
@@ -125,8 +137,9 @@ export async function updateArgumentInstance(input: {
 }
 
 /**
- * An argument's instances, ordered by the date the source made the
- * statement where one is known, then by when it was recorded. No order says
+ * An argument's instances, those its node's Steward has reviewed before
+ * those it has not, then by the date the source made the statement where
+ * one is known, then by when it was recorded. No order says
  * one instance has precedence over another (§II.7): the first source to make
  * an argument is one voice among the rest.
  */
@@ -143,11 +156,12 @@ export async function listArgumentInstances(
   const items = await rawQuery<ArgumentInstanceRow>(
     `SELECT ai.id, ai.argument_id, ai.source_id, s.url AS source_url, s.title AS source_title,
             ai.verbatim_text, ai.context, ai.stance, ai.reading, ai.stated_shows,
-            ai.speaker, ai.publication, ai.source_date, ai.link, ai.created_by, ai.created_at
+            ai.speaker, ai.publication, ai.source_date, ai.link, ai.created_by, ai.created_at,
+            ai.reviewed_at, ai.reviewed_by
        FROM argument_instances ai
        JOIN sources s ON s.id = ai.source_id
       WHERE ai.argument_id = $1
-      ORDER BY ai.source_date NULLS LAST, ai.created_at, ai.id
+      ORDER BY (ai.reviewed_at IS NULL), ai.source_date NULLS LAST, ai.created_at, ai.id
       LIMIT $2 OFFSET $3`,
     [argumentId, limit, offset]
   );
@@ -243,7 +257,8 @@ export async function placePassage(input: {
   await rawQuery(
     `UPDATE argument_instances
         SET argument_id = $2, claim_id = NULL, direction = NULL, stance = $3, reading = $4,
-            dismissed_at = NULL, dismissed_reason = NULL
+            dismissed_at = NULL, dismissed_reason = NULL,
+            reviewed_at = COALESCE(reviewed_at, now()), reviewed_by = CASE WHEN reviewed_at IS NULL THEN 'claim_steward' ELSE reviewed_by END
       WHERE id = $1`,
     [input.instanceId, input.argumentId, input.stance, input.reading]
   );
@@ -252,7 +267,9 @@ export async function placePassage(input: {
 /** Dismiss an unplaced passage with the reason; the row stays as provenance. */
 export async function dismissPassage(instanceId: string, reason: string): Promise<void> {
   await rawQuery(
-    `UPDATE argument_instances SET dismissed_at = now(), dismissed_reason = $2 WHERE id = $1`,
+    `UPDATE argument_instances SET dismissed_at = now(), dismissed_reason = $2,
+            reviewed_at = COALESCE(reviewed_at, now()), reviewed_by = CASE WHEN reviewed_at IS NULL THEN 'claim_steward' ELSE reviewed_by END
+      WHERE id = $1`,
     [instanceId, reason]
   );
 }
