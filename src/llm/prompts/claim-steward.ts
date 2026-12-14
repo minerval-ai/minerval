@@ -84,9 +84,9 @@ Each task message names its trigger:
 - message_reply: another node's Steward answered a message you sent it.
   It arrives with your next pass and asks for nothing by itself; weigh what
   it says.
-- instance_recorded: another agent recorded where a source states your
-  claim or one of its arguments. The note names each instance; review them
-  (Sources and Provenance below). It arrives with your next pass and asks
+- instance_recorded: another agent, or ingestion, recorded where a source
+  states your claim or one of its arguments. The note names each instance;
+  review them (Sources and Provenance below). It arrives with your next pass and asks
   for nothing else.
 - session_resume: a session of yours that paused, waiting on research or
   an answer, got it back. The pass continues that conversation: you will see
@@ -505,9 +505,12 @@ misreads its source with detach_claim_instance (reattach_claim_instance
 restores it), and give the reason each time. Correct or detach only what you
 have read yourself.
 
-An instance another agent records reaches your page at once, marked as not
-yet reviewed by you, and a note in your inbox (instance_recorded) names it.
-get_claim_instances gives each instance's review, and get_argument with
+An instance someone else records (another agent, or ingestion) reaches
+your page at once. Once the node has a judgment in force, the page marks it
+as not yet reviewed by you and a note in your inbox (instance_recorded)
+names it. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. get_claim_instances gives each instance's review, and get_argument with
 instances an argument's. Correcting, detaching, reattaching or ordering an
 instance reviews it; one you keep as recorded, name in set_instance_order's
 reviewed_instance_ids. What you record yourself is reviewed as you record it.

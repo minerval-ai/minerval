@@ -692,11 +692,14 @@ to it, with record_claim_instance on the list, with the passage as it
 puts it (§II.6, §II.7).
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. An instance another agent records reaches the page
-marked as not yet reviewed by you, with a note in your inbox
-(instance_recorded), until you review it: correcting, detaching,
-reattaching or ordering it does, and set_instance_order's
-reviewed_instance_ids reviews one you keep as recorded. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the list has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -1007,11 +1010,14 @@ to it, with record_claim_instance on the timeline, with the passage as it
 puts it (§II.6, §II.7).
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. An instance another agent records reaches the page
-marked as not yet reviewed by you, with a note in your inbox
-(instance_recorded), until you review it: correcting, detaching,
-reattaching or ordering it does, and set_instance_order's
-reviewed_instance_ids reviews one you keep as recorded. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the timeline has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -1490,11 +1496,14 @@ to it, with record_claim_instance on the safety case, with the passage as it
 puts it (§II.6, §II.7).
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. An instance another agent records reaches the page
-marked as not yet reviewed by you, with a note in your inbox
-(instance_recorded), until you review it: correcting, detaching,
-reattaching or ordering it does, and set_instance_order's
-reviewed_instance_ids reviews one you keep as recorded. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the safety case has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -1789,11 +1798,14 @@ to it, with record_claim_instance on the model, with the passage as it
 puts it (§II.6, §II.7). The source a model is best known from is one such statement.
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. An instance another agent records reaches the page
-marked as not yet reviewed by you, with a note in your inbox
-(instance_recorded), until you review it: correcting, detaching,
-reattaching or ordering it does, and set_instance_order's
-reviewed_instance_ids reviews one you keep as recorded. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the model has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -2049,11 +2061,14 @@ to it, with record_claim_instance on the artifact, with the passage as it
 puts it (§II.6, §II.7).
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. An instance another agent records reaches the page
-marked as not yet reviewed by you, with a note in your inbox
-(instance_recorded), until you review it: correcting, detaching,
-reattaching or ordering it does, and set_instance_order's
-reviewed_instance_ids reviews one you keep as recorded. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the artifact has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
