@@ -370,7 +370,7 @@ function ReliedModel({ e }: { e: CaseElement }) {
           <span className={styles.lineLabel}>The model&rsquo;s judgment there</span>
           {r ? (
             <>
-              <AdequacyMark value={r.adequacy} /> {r.basis}
+              <AdequacyMark value={r.adequacy} /> <ArgumentText content={r.basis} />
             </>
           ) : (
             <span className={styles.standing}>The model&rsquo;s judgment names no regime in these words.</span>
