@@ -235,7 +235,7 @@ export function QuestionView({ detail, fixture = false }: { detail: ClaimDetail;
             <>
               <h3 className={styles.instHead}>Asked</h3>
               {asks.map((i) => (
-                <div className={i.marked_unreviewed === true ? "instance unreviewed" : "instance"} key={i.id}>
+                <div className={i.reviewed === false ? "instance unreviewed" : "instance"} key={i.id}>
                   {i.verbatim_text && <blockquote>{i.verbatim_text}</blockquote>}
                   <div className="instance-cite">
                     {sourceHref(i.source_url) ? <a href={sourceHref(i.source_url)!}>{i.source_title}</a> : <span>{i.source_title}</span>}

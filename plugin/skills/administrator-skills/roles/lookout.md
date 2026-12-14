@@ -91,9 +91,7 @@ waits in its inbox for its next pass (§IV.6). leave_note is for what fits
 none of these: a pattern across claims, a source you could not read, a
 suggestion for your own brief or budget. submit_contribution is for when
 you hold the evidence itself, and the node's Steward decides what it
-changes. record_claim_instance, record_question_instance and
-record_argument_instance record where a source you read states a node the
-graph holds (§VII.4).
+changes.
 
 Finish by updating your workspace, then write a short note saying what
 you checked and what you raised (or that nothing warranted work). The

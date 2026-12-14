@@ -10,7 +10,6 @@
  * makes a retired argument belongs on it rather than on a duplicate.
  */
 import { rawQuery } from "../db/client.js";
-import { markedUnreviewedSql } from "./instance-review-service.js";
 import { currentLabel } from "../llm/usage-context.js";
 import type { ArgumentInstanceStance, ArgumentReading } from "../schemas/common.js";
 import type { ValueShown } from "../schemas/kinds.js";
@@ -52,8 +51,6 @@ export interface ArgumentInstanceRow {
   created_at: Date;
   reviewed_at: Date | null;
   reviewed_by: string | null;
-  /** Whether the page marks it as not yet reviewed: unreviewed, on a node that is assessed. */
-  marked_unreviewed: boolean;
 }
 
 /**
@@ -160,13 +157,11 @@ export async function listArgumentInstances(
     `SELECT ai.id, ai.argument_id, ai.source_id, s.url AS source_url, s.title AS source_title,
             ai.verbatim_text, ai.context, ai.stance, ai.reading, ai.stated_shows,
             ai.speaker, ai.publication, ai.source_date, ai.link, ai.created_by, ai.created_at,
-            ai.reviewed_at, ai.reviewed_by,
-            ${markedUnreviewedSql("ai.reviewed_at", "a.claim_id")} AS marked_unreviewed
+            ai.reviewed_at, ai.reviewed_by
        FROM argument_instances ai
        JOIN sources s ON s.id = ai.source_id
-       JOIN arguments a ON a.id = ai.argument_id
       WHERE ai.argument_id = $1
-      ORDER BY marked_unreviewed, ai.source_date NULLS LAST, ai.created_at, ai.id
+      ORDER BY (ai.reviewed_at IS NULL), ai.source_date NULLS LAST, ai.created_at, ai.id
       LIMIT $2 OFFSET $3`,
     [argumentId, limit, offset]
   );

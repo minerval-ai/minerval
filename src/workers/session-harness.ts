@@ -1,7 +1,7 @@
 /**
- * The container session harness: what the workers of the instruments that
+ * The container session harness: what the workers of the session kinds that
  * run Claude Code in a container of their own share (docs/eval-sessions.md,
- * docs/experiment-sessions.md). Each instrument is a `SessionKind`: its own
+ * docs/experiment-sessions.md). Each is a `SessionKind`: its own
  * ledger kind, table, settings, image, start payload and handling of what
  * comes back. Nothing here belongs to one of them.
  *
@@ -70,7 +70,7 @@ export function prefixedLogger(prefix: string): Logger {
   };
 }
 
-/** Where a session is in its life; the same states for every instrument. */
+/** Where a session is in its life; the same states for every session kind. */
 export type SessionStatus =
   | "queued"
   | "starting"
@@ -85,7 +85,7 @@ export type SessionStatus =
 /** The states a session no longer leaves. */
 export const SESSION_CLOSED: readonly SessionStatus[] = ["completed", "budget", "failed", "cancelled", "orphaned"];
 
-/** The columns every instrument's table has, which the harness reads. */
+/** The columns every session kind's table has, which the harness reads. */
 export interface HarnessRow {
   id: string;
   status: SessionStatus;
@@ -128,7 +128,7 @@ export interface SessionKind<Row extends HarnessRow> {
   table: string;
   /** "eval session", "experiment session". */
   noun: string;
-  /** The instrument's doc, which a refusal points to. */
+  /** The session kind's doc, which a refusal points to. */
   doc: string;
   /** The usage provider its container's hours are metered as. */
   containerUsage: ExternalUsage["provider"];

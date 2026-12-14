@@ -73,7 +73,7 @@ export function getSpendToolDefinitions(): Tool[] {
             enum: [...commissionKinds(), ...ledgerCommissionKinds()],
             description:
               "pass: a Steward pass on a node. research: a Researcher run, its report returned to you." +
-              instrumentKindsDescription(),
+              sessionKindsDescription(),
           },
           target: { type: "string", description: "For a pass: the node's id. For formalize and proof_attempt: the claim's id." },
           ...ledgerKindProperties(),
@@ -303,7 +303,7 @@ function workSoon(grantId: string): void {
 export function evalSessionSentence(): string {
   if (!loadConfig().evalSessionsEnabled) return "";
   return (
-    "kind eval_session: an instrument for evaluating Minerval. It is a Claude Code session in a container of " +
+    "kind eval_session: a session that evaluates Minerval. It is a Claude Code session in a container of " +
     "its own, with Minerval's code at a commit, a database of its own and the graph to read: it designs and " +
     "runs evals, including ones nobody has written, scoring Minerval's output and comparing what changes when " +
     "its prompts or code do. The Minerval it runs is set as this deployment runs and starts from this " +
@@ -318,7 +318,7 @@ export function evalSessionSentence(): string {
 export function experimentSessionSentence(): string {
   if (!loadConfig().experimentSessionsEnabled) return "";
   return (
-    "kind experiment_session: an instrument for experiments on models. It is a Claude Code session in a " +
+    "kind experiment_session: a session that runs experiments on models. It is a Claude Code session in a " +
     "container of its own with Python, Inspect and its published evals, and the deployment's models to call as " +
     "models under test: it designs and runs an experiment, or replicates a published one, and pre-registers it " +
     "before the gateway relays any call to a model under test. Name in the brief the models to test and what " +
@@ -329,7 +329,7 @@ export function experimentSessionSentence(): string {
   );
 }
 
-/** The commission kinds a run and a mandate share: the instruments only where the deployment runs them. A run's spend tool adds the ledger kinds (commission-ledger.ts). */
+/** The commission kinds a run and a mandate share: the sessions only where the deployment runs them. A run's spend tool adds the ledger kinds (commission-ledger.ts). */
 export function commissionKinds(): string[] {
   const config = loadConfig();
   return [
@@ -340,12 +340,12 @@ export function commissionKinds(): string[] {
   ];
 }
 
-/** What the commission kinds' description adds for the instruments offered. */
-export function instrumentKindsDescription(): string {
+/** What the commission kinds' description adds for the sessions offered. */
+export function sessionKindsDescription(): string {
   const config = loadConfig();
   return (
-    (config.evalSessionsEnabled ? " eval_session: an instrument that evaluates Minerval." : "") +
-    (config.experimentSessionsEnabled ? " experiment_session: an instrument that runs a pre-registered experiment on models." : "")
+    (config.evalSessionsEnabled ? " eval_session: a Claude Code session that evaluates Minerval." : "") +
+    (config.experimentSessionsEnabled ? " experiment_session: a Claude Code session that runs a pre-registered experiment on models." : "")
   );
 }
 

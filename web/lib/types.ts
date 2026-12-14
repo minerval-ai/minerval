@@ -405,14 +405,12 @@ export interface Instance {
   // them as they come and never re-sorts by when they were recorded.
   display_rank?: number | null;
   // Who recorded it, and whether the claim's Steward has reviewed it
-  // (§VII.4). Absent from an API that predates them.
+  // (§VII.4): the page marks one not yet reviewed. Absent from an API that
+  // predates them.
   recorded_by?: string;
   reviewed?: boolean;
   reviewed_at?: string | null;
   reviewed_by?: string | null;
-  // Whether the page marks it as not yet reviewed: unreviewed, on a claim
-  // that is assessed. A claim not yet assessed marks none.
-  marked_unreviewed?: boolean;
 }
 
 export interface TrajectoryPoint {
@@ -1161,8 +1159,6 @@ export interface EstimateInstance {
   // Who recorded it, and whether the quantity's Steward has reviewed it (§VII.4).
   recorded_by?: string;
   reviewed?: boolean;
-  // Whether the page marks it as not yet reviewed (on an assessed quantity).
-  marked_unreviewed?: boolean;
 }
 
 // A reading of an instrument (a survey, a test, a register, a model) taken
@@ -1273,8 +1269,6 @@ export interface QuestionInstance {
   // Who recorded it, and whether the question's Steward has reviewed it (§VII.4).
   recorded_by?: string;
   reviewed?: boolean;
-  // Whether the page marks it as not yet reviewed (on an assessed question).
-  marked_unreviewed?: boolean;
 }
 
 /** A question's current assessment: its standing, the Steward's account, and the answers it favors. */
@@ -2404,8 +2398,6 @@ export interface ArgumentInstanceItem {
   reviewed?: boolean;
   reviewed_at?: string | null;
   reviewed_by?: string | null;
-  // Whether the page marks it as not yet reviewed (on an assessed node).
-  marked_unreviewed?: boolean;
 }
 
 export interface ArgumentPage {

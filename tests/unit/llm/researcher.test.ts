@@ -687,11 +687,22 @@ describe("a run that takes up a request (#728, #730, #732)", () => {
     }
   });
 
-  it("mints nothing as an instrument: propose_node is a request run's (#1384, §VII.3)", async () => {
+  it("may propose a node on a run a Steward commissioned, and records provenance on it (#1384)", async () => {
     await runResearcher(input());
     const launched = (mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string }>).map((t) => t.name);
-    expect(launched).not.toContain("propose_node");
+    expect(launched).toContain("propose_node");
     expect(launched).toContain("record_claim_instance");
+    expect(task()).toContain("propose_node gets or mints its node through the Matcher");
+  });
+
+  it("offers propose_node to no run that reads and reports only", async () => {
+    for (const requestedBy of ["grantmaker", "curator", "audit", "request_scope"]) {
+      const i = input();
+      i.run.requested_by = requestedBy;
+      await runResearcher(i);
+      const tools = (mocks.toolLoopCalls.at(-1)!.tools as Array<{ name: string }>).map((t) => t.name);
+      expect(tools, requestedBy).not.toContain("propose_node");
+    }
   });
 
   it("records nothing on a scoping run, names the tier the full work runs on, and asks for the plan", async () => {
@@ -906,8 +917,8 @@ describe("what the researcher may write", () => {
     await runResearcher(input());
     expect(JSON.parse(mocks.script.outputs[0]!).message).toMatch(/not in this run's toolset/);
     expect(JSON.parse(mocks.script.outputs[1]!).message).toMatch(/not in this run's toolset/);
-    expect(JSON.parse(mocks.script.outputs[2]!).message).toMatch(/provenance tools work on it alone/);
-    expect(JSON.parse(mocks.script.outputs[3]!).message).toMatch(/provenance tools work on it alone/);
+    expect(JSON.parse(mocks.script.outputs[2]!).message).toMatch(/Provenance tools in this run work on .* and on the nodes you got with propose_node/);
+    expect(JSON.parse(mocks.script.outputs[3]!).message).toMatch(/Provenance tools in this run work on .* and on the nodes you got with propose_node/);
     expect(mocks.writes.some((w) => w.table === "source_interests")).toBe(false);
     const tables = new Set(mocks.writes.map((w) => w.table));
     expect(tables.has("claim_source_maps")).toBe(false);

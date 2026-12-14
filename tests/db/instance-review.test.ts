@@ -1,13 +1,10 @@
 /**
- * Whether a node's Steward has reviewed an instance (§VII.4; migration 0240,
+ * Whether a node's Steward has reviewed an instance (§VII.4; migration 0237,
  * instance-review-service.ts), against real SQL.
  *
  *  - An instance recorded by anyone but the node's Steward is live and not
- *    yet reviewed. On an assessed node the page marks it and a note reaches
- *    the node's inbox; a second recording by the same run on the same node
- *    adds to that note, not a second one. On a node not yet assessed the
- *    page marks none and no note is sent, and a pass that begins with no
- *    judgment in force reviews what was recorded before it.
+ *    yet reviewed, and a note reaches the node's inbox; a second recording
+ *    by the same run on the same node adds to that note, not a second one.
  *  - The Steward's own recording is reviewed and sends no note.
  *  - Ordering, correcting, detaching, reattaching, and set_instance_order's
  *    reviewed_instance_ids review it.
@@ -29,13 +26,7 @@ import { getClaimInstances } from "../../src/services/claim-service.js";
 import { addArgument } from "../../src/services/argument-service.js";
 import { getArgumentView } from "../../src/services/argument-view-service.js";
 import { getQuestionDetail } from "../../src/services/question-service.js";
-import {
-  INSTANCE_RECORDED_TRIGGER,
-  nodeAssessed,
-  reviewBeforeFirstAssessment,
-  unreviewedInstanceCount,
-  unreviewedInstancesNote,
-} from "../../src/services/instance-review-service.js";
+import { INSTANCE_RECORDED_TRIGGER, unreviewedInstanceCount } from "../../src/services/instance-review-service.js";
 
 async function source(title: string) {
   const url = `https://dbtest.example/${randomUUID()}`;
@@ -61,23 +52,6 @@ async function review(id: string, table = "claim_instances") {
   return row!;
 }
 
-/** Give a node a judgment in force, as its first assessing pass would. */
-async function assess(nodeId: string, kind: "claim" | "question" = "claim") {
-  if (kind === "question") {
-    await rawQuery(
-      `INSERT INTO question_assessments (claim_id, standing, reasoning_trace) VALUES ($1, 'open', 'assessed')`,
-      [nodeId]
-    );
-  } else {
-    await rawQuery(
-      `INSERT INTO assessments (claim_id, status, confidence, reasoning_trace) VALUES ($1, 'supported', 0.7, 'assessed')`,
-      [nodeId]
-    );
-  }
-  return nodeId;
-}
-const assessedClaim = async (label: string) => assess(await seedClaim(label));
-
 async function notes(nodeId: string) {
   return rawQuery<{ id: string; body: string; paid: boolean; sender_ref: string | null }>(
     `SELECT id, body, paid, sender_ref FROM node_messages WHERE node_id = $1 AND trigger = $2 ORDER BY created_at`,
@@ -85,7 +59,7 @@ async function notes(nodeId: string) {
   );
 }
 
-describe("migration 0240: the review columns", () => {
+describe("migration 0237: the review columns", () => {
   it("records a row written by any other path reviewed, and backfills old rows as reviewed", async () => {
     const claim = await seedClaim("review default");
     const url = await source("Plain");
@@ -118,7 +92,7 @@ describe("migration 0240: the review columns", () => {
 
 describe("an instance recorded by another agent", () => {
   it("is live and not yet reviewed, and one note per run and node reaches the node's inbox", async () => {
-    const claim = await assessedClaim("a claim the Researcher meets");
+    const claim = await seedClaim("a claim the Researcher meets");
     const run = randomUUID();
     const url1 = await source("The first report");
     const url2 = await source("The second report");
@@ -174,7 +148,7 @@ describe("an instance recorded by another agent", () => {
 
   it("from another node's Steward is not reviewed either", async () => {
     const a = await seedClaim("the node the run stewards");
-    const b = await assessedClaim("the node a source states");
+    const b = await seedClaim("the node a source states");
     const url = await source("A paper about B");
     const out = await at({ agent: "steward", claimId: a, runId: randomUUID() }, () =>
       steward("record_claim_instance", { claim_id: b, url, verbatim_text: "B.", stance: "affirms" })
@@ -199,7 +173,7 @@ describe("an instance recorded by another agent", () => {
   });
 
   it("is served unreviewed, and follows the reviewed instances in the default order", async () => {
-    const claim = await assessedClaim("a claim whose page is read");
+    const claim = await seedClaim("a claim whose page is read");
     const ownUrl = await source("Reviewed source");
     const otherUrl = await source("Unreviewed source");
     const other = await asAgent("researcher", randomUUID(), "record_claim_instance", {
@@ -213,9 +187,7 @@ describe("an instance recorded by another agent", () => {
 
     const listed = await listOrderedClaimInstances(claim);
     expect(listed.map((i) => i.id)).toEqual([own.instance_id, other.instance_id]);
-    expect(listed[1]).toMatchObject({
-      reviewed: false, marked_unreviewed: true, recorded_by: "researcher", reviewed_at: null,
-    });
+    expect(listed[1]).toMatchObject({ reviewed: false, recorded_by: "researcher", reviewed_at: null });
     expect(listed[0]).toMatchObject({ reviewed: true, reviewed_by: "claim_steward", recorded_by: "claim_steward" });
 
     const page = await getClaimInstancePage(claim);
@@ -265,7 +237,7 @@ describe("the Steward reviews an instance", () => {
   });
 
   it("with reviewed_instance_ids, with no other change, a claim's and an argument's alike", async () => {
-    const claim = await assessedClaim("a claim with an argument");
+    const claim = await seedClaim("a claim with an argument");
     const kept = await unreviewed(claim);
     const ranked = await unreviewed(claim);
     await asSteward(claim, "set_instance_order", { instance_ids: [ranked] });
@@ -285,7 +257,6 @@ describe("the Steward reviews an instance", () => {
     expect((view as { instances: Array<{ id: string; reviewed: boolean }> }).instances[0]).toMatchObject({
       id: argInst.instance_id,
       reviewed: false,
-      marked_unreviewed: true,
     });
 
     const foreign = randomUUID();
@@ -317,7 +288,6 @@ describe("the Steward reviews an instance", () => {
   it("on a question: recorded by another agent it is unreviewed, and the question's page says so", async () => {
     const question = await seedClaim("which question is asked");
     await rawQuery(`UPDATE claims SET kind = 'question' WHERE id = $1`, [question]);
-    await assess(question, "question");
     const url = await source("A survey that asks it");
     const out = await asAgent("curator", randomUUID(), "record_question_instance", {
       question_id: question, url, verbatim_text: "Which question is asked?", role: "asks",
@@ -326,9 +296,7 @@ describe("the Steward reviews an instance", () => {
     expect((await review(out.instance_id)).reviewed_at).toBeNull();
     expect((await notes(question))[0]!.body).toMatch(/question instance/);
     const detail = await getQuestionDetail(question);
-    expect(detail.instances[0]).toMatchObject({
-      id: out.instance_id, reviewed: false, marked_unreviewed: true, recorded_by: "curator",
-    });
+    expect(detail.instances[0]).toMatchObject({ id: out.instance_id, reviewed: false, recorded_by: "curator" });
 
     // Reclassifying it is the Steward's review.
     await at({ agent: "steward", claimId: question }, () =>
@@ -339,63 +307,5 @@ describe("the Steward reviews an instance", () => {
       )
     );
     expect((await review(out.instance_id)).reviewed_by).toBe("claim_steward");
-  });
-});
-
-describe("on a node not yet assessed", () => {
-  it("an instance someone else records is unreviewed, but the page marks none and no note is sent", async () => {
-    const claim = await seedClaim("a claim no pass has assessed");
-    expect(await nodeAssessed(claim)).toBe(false);
-    const ownUrl = await source("A source the Steward records");
-    const otherUrl = await source("A source the Curator records");
-    const other = await asAgent("curator", randomUUID(), "record_claim_instance", {
-      claim_id: claim, url: otherUrl, verbatim_text: "Earlier.", stance: "affirms", source_date: "1990",
-    });
-    expect(other).toMatchObject({ success: true, reviewed: false });
-    const own = await at({ agent: "steward", claimId: claim }, () =>
-      steward("record_claim_instance", {
-        claim_id: claim, url: ownUrl, verbatim_text: "Later.", stance: "affirms", source_date: "2020",
-      })
-    );
-    expect(await notes(claim)).toHaveLength(0);
-
-    // Not marked, so it does not follow the reviewed ones: the date decides.
-    const listed = await listOrderedClaimInstances(claim);
-    expect(listed.map((i) => i.id)).toEqual([other.instance_id, own.instance_id]);
-    expect(listed[0]).toMatchObject({ reviewed: false, marked_unreviewed: false });
-
-    // The pass brief says the pass reviews them.
-    expect(await unreviewedInstancesNote(claim, false)).toMatch(/when this pass ends, every instance recorded/);
-  });
-
-  it("a pass that begins with no judgment in force reviews what was recorded before it began", async () => {
-    const claim = await seedClaim("a claim about to have its first pass");
-    const argument = await addArgument({
-      claimId: claim, stance: "for", name: "an argument", content: "Because, the claim.", createdBy: "claim_steward",
-    });
-    const before = await asAgent("researcher", randomUUID(), "record_claim_instance", {
-      claim_id: claim, url: await source("Before the pass"), verbatim_text: "Before.", stance: "affirms",
-    });
-    const argBefore = await asAgent("researcher", randomUUID(), "record_argument_instance", {
-      argument_id: argument.id, url: await source("An argument before"), verbatim_text: "Because.",
-      stance: "advances", reading: "full",
-    });
-    const [{ now: passStartedAt }] = (await rawQuery<{ now: Date }>(`SELECT clock_timestamp() AS now`)) as [{ now: Date }];
-    const during = await asAgent("curator", randomUUID(), "record_claim_instance", {
-      claim_id: claim, url: await source("During the pass"), verbatim_text: "During.", stance: "affirms",
-    });
-
-    expect(await reviewBeforeFirstAssessment(claim, passStartedAt)).toBe(2);
-    expect(await review(before.instance_id)).toMatchObject({ reviewed_by: "claim_steward" });
-    expect((await review(argBefore.instance_id, "argument_instances")).reviewed_by).toBe("claim_steward");
-    expect((await review(during.instance_id)).reviewed_at).toBeNull();
-    expect(await notes(claim)).toHaveLength(0);
-
-    // The pass left a judgment: what was recorded during it is now marked.
-    await assess(claim);
-    const listed = await listOrderedClaimInstances(claim);
-    expect(listed.find((i) => i.id === during.instance_id)).toMatchObject({ marked_unreviewed: true });
-    expect(listed.find((i) => i.id === before.instance_id)).toMatchObject({ marked_unreviewed: false, reviewed: true });
-    expect(await unreviewedInstancesNote(claim, true)).toMatch(/the page marks it as not yet reviewed/);
   });
 });

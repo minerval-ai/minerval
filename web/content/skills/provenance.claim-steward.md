@@ -1,4 +1,4 @@
-# Method skill: Provenance (version 11)
+# Method skill: Provenance (version 12)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -219,7 +219,7 @@ count of claims or citations settles it.
 **Delegation.** Where a claim warrants more reading than one pass can give
 it, record what you have read and what remains, and set `marginal_yield`
 honestly so a later pass can continue. The mapping procedure is written so
-that an instrument working on your behalf could carry it out and hand you
+that a researcher working on your behalf could carry it out and hand you
 the map to weigh; the judgment that converts the map into a verdict is
 yours and is never delegated.
 

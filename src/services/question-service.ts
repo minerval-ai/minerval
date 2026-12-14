@@ -8,7 +8,6 @@
  */
 import { sameLabelOnly, writtenAtOwnLabel } from "../db/clearance.js";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
-import { markedUnreviewedSql } from "./instance-review-service.js";
 import { currentLabel, getUsageContext } from "../llm/usage-context.js";
 import {
   ANSWER_BASES,
@@ -351,8 +350,6 @@ export interface QuestionInstanceView {
   /** Who recorded it, and whether the question's Steward has reviewed it (§VII.4). */
   recorded_by: string;
   reviewed: boolean;
-  /** Whether the page marks it as not yet reviewed: unreviewed, on a question that is assessed. */
-  marked_unreviewed: boolean;
 }
 
 export interface QuestionDetailView {
@@ -436,11 +433,10 @@ export async function getQuestionDetail(claimId: string): Promise<QuestionDetail
       `SELECT ci.id, ci.stance AS role, NULLIF(ci.verbatim_text, '') AS verbatim_text,
               s.title AS source_title, s.url AS source_url, s.source_type,
               ci.answer_claim_id AS answer_id,
-              ci.created_by AS recorded_by, ci.reviewed_at IS NOT NULL AS reviewed,
-              ${markedUnreviewedSql("ci.reviewed_at", "ci.claim_id")} AS marked_unreviewed
+              ci.created_by AS recorded_by, ci.reviewed_at IS NOT NULL AS reviewed
          FROM claim_instances ci JOIN sources s ON s.id = ci.source_id
         WHERE ci.claim_id = $1 AND ci.stance IN ('asks', 'answers') AND ci.detached_at IS NULL
-        ORDER BY ci.display_rank NULLS LAST, marked_unreviewed, ci.source_date NULLS LAST, ci.created_at`,
+        ORDER BY ci.display_rank NULLS LAST, (ci.reviewed_at IS NULL), ci.source_date NULLS LAST, ci.created_at`,
       [claimId]
     ),
   ]);

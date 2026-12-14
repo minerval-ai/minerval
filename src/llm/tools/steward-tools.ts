@@ -109,7 +109,6 @@ import {
   reviewNodeInstances,
   reviewOnRecord,
   runStewardsNode,
-  unreviewedRecordedWords,
 } from "../../services/instance-review-service.js";
 import { adoptionInstruction } from "./edge-proposal.js";
 import { SOURCE_KIND_PROPERTY, applyStatedSourceKind, sourceKindRefusal } from "./source-kind.js";
@@ -418,11 +417,9 @@ export function getStewardToolDefinitions(): Tool[] {
         "authored paper, a panel transcript) holds one instance per speaker, each with speaker " +
         "set; a call without one deduplicates against the whole source. The instance is " +
         "recorded at this run's label, as recorded by you. Recorded by anyone but the claim's " +
-        "Steward, it shows on the claim's page at once, not yet reviewed by its Steward. Once " +
-        "the claim has a judgment in force, the page marks it as not yet reviewed until the " +
-        "Steward reviews it, and a note naming it goes to the claim's inbox (one note for all a " +
-        "run records on one claim); while it has none, neither, and the claim's first assessing " +
-        "pass reviews it. Recorded by the Steward, it is reviewed. " +
+        "Steward, it shows on the claim's page at once, marked as not yet reviewed by its " +
+        "Steward until the Steward reviews it, and a note naming it goes to the claim's inbox " +
+        "(one note for all a run records on one claim); recorded by the Steward, it is reviewed. " +
         "Which instances a claim's page " +
         "carries, and in what order, is its Steward's judgment: the Steward may correct, " +
         "detach or reattach any instance, whoever recorded it. Returns the instance_id, the " +
@@ -667,15 +664,13 @@ export function getStewardToolDefinitions(): Tool[] {
         "review instances (§VII.4). The ids in instance_ids are shown first, " +
         "in the order given; every other instance follows in the default " +
         "order (origins before what derives from them, then by date), with " +
-        "instances the page marks as not yet reviewed after those reviewed. Each call that " +
+        "instances not yet reviewed after those reviewed. Each call that " +
         "passes instance_ids replaces the previous order, and an empty list " +
         "clears it; a call without it leaves the order as it is. Order by what " +
         "a reader should see first, not by when an instance was recorded. " +
         "Detached instances cannot be listed. An instance recorded by anyone " +
-        "but the claim's Steward is not yet reviewed, and once the claim has a " +
-        "judgment in force the page marks it so until the Steward reviews it " +
-        "(a pass that begins with none reviews, as it ends, every instance " +
-        "recorded before it began): listing it in " +
+        "but the claim's Steward shows on the page marked as not yet reviewed " +
+        "by the claim's Steward until the Steward reviews it: listing it in " +
         "instance_ids reviews it, as correcting, detaching or reattaching it " +
         "does, and reviewed_instance_ids reviews instances with no other " +
         "change. get_claim_instances gives each instance's review.",
@@ -1964,7 +1959,8 @@ export async function executeStewardTool(
               : `It now counts among the claim's source instances. `) +
             (ownSteward
               ? `As the claim's Steward, you have reviewed it by recording it.`
-              : `${await unreviewedRecordedWords(claimId, "claim")}; the Steward owns the instance set and may correct or detach it.`),
+              : `The page marks it as not yet reviewed by the claim's Steward, who has been sent a ` +
+                `note in the claim's inbox; the Steward owns the instance set and may correct or detach it.`),
         });
       }
 

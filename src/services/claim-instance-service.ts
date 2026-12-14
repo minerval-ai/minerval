@@ -13,9 +13,8 @@
  * claim's instances filters it out (ACTIVE_INSTANCE_SQL).
  *
  * Order. The Steward's explicit order first (`display_rank`, 1 upward), then
- * the instances its Steward has reviewed before those the page marks as not
- * yet reviewed (instance-review-service.ts; on a claim not yet assessed none
- * is marked), then the provenance story's order (origins
+ * the instances its Steward has reviewed before those it has not
+ * (instance-review-service.ts), then the provenance story's order (origins
  * first, by depth, then divergence, then how many sources rest on the
  * source), then the date of the statement. An instance the Steward has not
  * reviewed is not its judgment yet, so it does not come before one that is.
@@ -33,7 +32,7 @@ import {
 import type { InstanceReadingView, QuoteCheckResult } from "./source-map-service.js";
 import { interestsForClaim, type SourceInterestView } from "./source-interest-service.js";
 import { currentLabel } from "../llm/usage-context.js";
-import { markedUnreviewedSql, reviewView } from "./instance-review-service.js";
+import { reviewView } from "./instance-review-service.js";
 
 /** The SQL predicate for an instance that belongs to its claim, for a given table alias. */
 export function activeInstanceSql(alias = "ci"): string {
@@ -63,8 +62,6 @@ export interface OrderableInstance {
   detached_at?: string | Date | null;
   /** Null while the node's Steward has not reviewed the instance; absent means reviewed. */
   reviewed_at?: string | Date | null;
-  /** Whether the page marks it as not yet reviewed (instance-review-service.ts); absent, an unreviewed one is. */
-  marked_unreviewed?: boolean;
 }
 
 const STANDING_RANK: Record<StoryStanding, number> = { origin: 0, untraced: 1, derived: 2 };
@@ -86,9 +83,7 @@ export function orderClaimInstances<T extends OrderableInstance>(
   const dateOf = (r: T): string | null => r.source_date?.trim() || r.source_published_date?.trim() || null;
   const detached = (r: T): number => (r.detached_at ? 1 : 0);
   const rank = (r: T): number => (r.display_rank == null ? Infinity : r.display_rank);
-  // Only an instance the page marks as not yet reviewed comes after the
-  // reviewed ones: on a node not yet assessed none is marked.
-  const unreviewed = (r: T): number => ((r.marked_unreviewed ?? r.reviewed_at === null) ? 1 : 0);
+  const unreviewed = (r: T): number => (r.reviewed_at === null ? 1 : 0);
   const depth = (n: StoryNode | undefined): number => (n ? (n.depth ?? Infinity) : Infinity);
   const standing = (n: StoryNode | undefined): number => (n ? STANDING_RANK[n.standing] : 3);
 
@@ -126,7 +121,6 @@ interface InstanceRow extends OrderableInstance {
   detached_by: string | null;
   reviewed_at: Date | null;
   reviewed_by: string | null;
-  marked_unreviewed: boolean;
   source_title: string;
   source_url: string | null;
   source_type: string;
@@ -141,7 +135,7 @@ async function loadInstanceRows(claimId: string, includeDetached: boolean): Prom
     `SELECT ci.id, ci.source_id, ci.verbatim_text, ci.context, ci.stance, ci.confidence,
             ci.speaker, ci.publication, ci.source_date, ci.link, ci.created_by, ci.created_at,
             ci.display_rank, ci.detached_at, ci.detached_reason, ci.detached_by,
-            ci.reviewed_at, ci.reviewed_by, ${markedUnreviewedSql("ci.reviewed_at", "ci.claim_id")} AS marked_unreviewed,
+            ci.reviewed_at, ci.reviewed_by,
             s.title AS source_title, s.url AS source_url, s.source_type,
             s.published_date AS source_published_date,
             s.authors AS source_authors, s.publisher AS source_publisher, s.doi AS source_doi
@@ -194,12 +188,10 @@ export async function listOrderedClaimInstances(claimId: string): Promise<
     source_interest: SourceInterestView | null;
     /** Who recorded the instance (claim_instances.created_by). */
     recorded_by: string;
-    /** Whether the claim's Steward has reviewed it (§VII.4). */
+    /** Whether the claim's Steward has reviewed it (§VII.4); the page marks one it has not. */
     reviewed: boolean;
     reviewed_at: string | null;
     reviewed_by: string | null;
-    /** Whether the page marks it as not yet reviewed: unreviewed, on a claim that is assessed. */
-    marked_unreviewed: boolean;
   }>
 > {
   const [rows, story] = await Promise.all([

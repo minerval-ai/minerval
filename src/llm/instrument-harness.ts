@@ -1,15 +1,14 @@
 /**
- * What every instrument's harness shares (docs/mathematics.md 7.3, #298).
- *
- * An instrument is an agent an administrator launches for one bounded piece
- * of work: the solver on a formal statement, the researcher on a question.
+ * What the harness of every bounded commissioned run shares
+ * (docs/mathematics.md 7.3, #298): the solver on a formal statement, the
+ * researcher on a question.
  * Each runs under a dollar ceiling read from the usage meter every turn,
  * gets one wrap-up notice when most of the ceiling is spent, is halted by an
  * operator flag polled every turn, and pays for the code-execution sandbox
  * by the wall-clock second. None of that is judgment; all of it is the
- * mechanism that guarantees a run halts (Part VII). The solver was the
- * first instrument and the researcher is the general case; the pieces
- * they share live here so the two cannot drift.
+ * mechanism that guarantees a run halts (§VII.1). The solver came first
+ * and the researcher is the general case; the pieces they share live here
+ * so the two cannot drift. (The file keeps its older name.)
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import type { ToolCompletionResult } from "./client.js";
@@ -26,7 +25,7 @@ export const STOP_CANCELLED = "cancelled";
 export const REMINDER_FRACTION = 0.85;
 
 // No provider task budget (`output_config.task_budget`) is sent on either
-// instrument. The solver and the researcher once sent one, sized at 60% of
+// agent. The solver and the researcher once sent one, sized at 60% of
 // the dollar ceiling at the model's output price, from before runs were
 // shown their dollars (#613). The provider's countdown counts what the
 // model generates and every tool result it reads, so a run that reads pages

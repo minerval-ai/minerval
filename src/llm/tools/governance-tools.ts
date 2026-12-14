@@ -56,13 +56,12 @@ export function getGovernanceToolDefinitions(): Tool[] {
         "against it), what it was recorded as " +
         "drawing on, where the source sits in the claim's provenance " +
         "story, who recorded it (recorded_by), and whether the claim's " +
-        "Steward has reviewed it (reviewed, reviewed_at, reviewed_by), and " +
-        "whether the page marks it as not yet reviewed (marked_unreviewed: " +
-        "unreviewed, on a claim that has a judgment in force). These are the instances recorded so far, not a sample of the " +
+        "Steward has reviewed it (reviewed, reviewed_at, reviewed_by; the " +
+        "page marks one not yet reviewed). These are the instances recorded so far, not a sample of the " +
         "discourse, and not necessarily the right set; the claim's Steward " +
         "decides which instances the claim should carry. They come in the " +
         "order a reader sees them: the Steward's chosen order first, then " +
-        "reviewed before those marked as not yet reviewed, then " +
+        "reviewed before not yet reviewed, then " +
         "origins before what derives from them, then by date. Paged: pass " +
         "offset to continue when has_more is true.",
       input_schema: {

@@ -16,7 +16,7 @@ export function InstanceCard({ inst, noun = "claim" }: { inst: Instance; noun?: 
   // (lib/source-address.ts); its document is read on the source's page.
   const original = [inst.link, inst.source_url].find((u) => u && !isReadingAddress(u)) ?? null;
   return (
-    <div className={inst.marked_unreviewed === true ? "instance unreviewed" : "instance"}>
+    <div className={inst.reviewed === false ? "instance unreviewed" : "instance"}>
       <blockquote>{inst.verbatim_text}</blockquote>
       <div className="instance-cite">
         <Link href={`/sources/${inst.source_id}`}>{inst.source_title}</Link>
