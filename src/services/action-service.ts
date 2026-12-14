@@ -729,6 +729,16 @@ export async function reconcileActions(): Promise<{
     [],
     "nothing is left for the Curator to read there"
   );
+  // An audit row whose run is already closed has nothing to run: the
+  // engine closes a funded one when it picks it up, and this closes the
+  // rest, with their money back to whoever paid.
+  await cancelActionsWhere(
+    `SELECT a.id, a.exclusion_group FROM actions a
+      WHERE a.status = 'open' AND a.kind = 'audit'
+        AND EXISTS (SELECT 1 FROM audit_runs r WHERE r.id::text = a.target_ref AND r.completed_at IS NOT NULL)`,
+    [],
+    "the audit it would run is finished or no longer made"
+  );
   // The officers' waiting curation items follow their rows (#955): retired
   // with the reason when the row closed, rewritten from its live requests.
   await import("./maintenance-funding.js")

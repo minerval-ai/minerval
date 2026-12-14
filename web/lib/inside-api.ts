@@ -43,12 +43,11 @@ export interface AskedPage {
   page_id: string;
   node_id: string;
   version_of: string;
-  stage: "to_redact" | "to_check" | "at_gate" | "cannot_cross" | "overtaken";
+  stage: "to_redact" | "at_gate" | "cannot_cross" | "overtaken";
   stage_in_words: string;
   round: number;
   redact_action_id: string | null;
   cannot_cross?: { category: string; note: string | null };
-  audit_reasons?: string;
   /** For a page at the gate: which kinds of part wait on which party. Kind and party, never text. */
   waiting_on?: Array<{ part: number | null; kind: string; party: string; standing: "held" | "waiting" }>;
 }

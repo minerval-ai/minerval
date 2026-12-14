@@ -32,7 +32,7 @@ export interface GateOffer {
   subject: { requestId: string } | { grantId: string } | { messageId: string } | { petitionId: string } | { nodeId: string; amountMicroUsd: number };
   /** The row at `toLabel` that asked. */
   replyTo?: { requestId: string } | { grantId: string } | { messageId: string };
-  /** The mandate whose budget pays the Redactor's run and Audit's check. */
+  /** The mandate whose budget pays the Redactor's run. */
   payer?: { grantId: string };
 }
 
@@ -60,8 +60,7 @@ export async function offerDown(offer: GateOffer): Promise<void> {
  * below that paid for one: its terms and where it stands, for the request
  * that asked. Does nothing for any other mandate. Called at the mandate's
  * label when it is made and when its standing changes. The Redactor's run
- * and the check are paid from the mandate's own budget, which is the
- * asker's money.
+ * is paid from the mandate's own budget, which is the asker's money.
  */
 export async function offerMandateBelow(grantId: string): Promise<void> {
   const [link] = await rawQuery<{ from_request_id: string; from_label: string; label: string }>(

@@ -380,7 +380,7 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
         {first.waiting_since && (
           <>
             <span>·</span>
-            <span title={`Its redaction was checked on ${shortWhen(first.waiting_since)}`}>waiting {age(first.waiting_since)}</span>
+            <span title={`It reached the gate on ${shortWhen(first.waiting_since)}`}>waiting {age(first.waiting_since)}</span>
           </>
         )}
         {first.node && first.node_id && (
@@ -417,12 +417,14 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
           </>
         )}
       </div>
-      <div className="w-review-facts">
-        <Pill tone={audit.tone} title={audit.title}>
-          {audit.text}
-        </Pill>
-        <Tip>Audit checks the Redactor&apos;s work: that what it removed follows the policy and that the reasoning left still supports the verdict.</Tip>
-      </div>
+      {audit && (
+        <div className="w-review-facts">
+          <Pill tone={audit.tone} title={audit.title}>
+            {audit.text}
+          </Pill>
+          <Tip>Audit checked the Redactor&apos;s work on this version: that what it removed followed the policy and that the reasoning left still supported the verdict.</Tip>
+        </div>
+      )}
       {unread && <div className="w-review-unread">{unread}</div>}
 
       {entry.rows.map((row) => {

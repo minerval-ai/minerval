@@ -5,8 +5,7 @@
  * The run works at the page's label, which is the label of its ledger row
  * (workers/engine-executor.ts). It is told its budget and its turn guard in
  * its task message, like every agent, and works under no other limit: how
- * many passages it removes and how many times a page comes back from Audit
- * are bounded by what the work is paid.
+ * many passages it removes is bounded by what the work is paid.
  *
  * Besides its tools at the gate it has the tools every agent has (CLAUDE.md,
  * "Constraints on agents"): the open web, the graph's reads and SQL, skills,
@@ -37,15 +36,11 @@ import { executeRedactorTool, getRedactorToolDefinitions } from "../tools/redact
 import { withAgent, withSkills } from "../usage-context.js";
 
 /** What the Redactor is told at the start of a run. */
-export function redactorTaskMessage(input: { round: number }): string {
+export function redactorTaskMessage(): string {
   return (
     `Something written at this label is going to readers who may not read it. You are at the gate, under the policy ` +
     `for that boundary. The policy protects what those readers do not already have: look_at_destination shows what ` +
     `is already where they read.\n\n` +
-    (input.round > 1
-      ? `This is round ${input.round}: Audit returned your earlier redaction. Its reasons are in get_page_to_redact ` +
-        `under returned_by_audit, and your earlier removals are still in place.\n\n`
-      : "") +
     `Read the policy (get_redaction_policy) and the item (get_page_to_redact), remove what a category covers ` +
     `(redact), hold or delay what a removal cannot protect (hold_part, delay_part), ask a person to decide what the ` +
     `policy's guidelines send to one or what is a close call (refer_to_person), and end with finish_redaction. ` +
@@ -118,7 +113,7 @@ export function runRedactor(input: { pageId: string; model?: string }): Promise<
     let finished = false;
     await withSkills([], () =>
       toolUseLoop({
-        initialMessages: [{ role: "user", content: redactorTaskMessage({ round: page.round }) + readTools.pointerNote }],
+        initialMessages: [{ role: "user", content: redactorTaskMessage() + readTools.pointerNote }],
         tools: [
           ...getRedactorToolDefinitions(),
           ...readTools.definitions,

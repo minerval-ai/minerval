@@ -512,7 +512,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /releases/:release_id/pages/:page_id/commission": from(
     "release_page",
     "page_id",
-    "The money is for the redaction of this page or the check of it, which run at the page's label."
+    "The money is for the redaction of this page, which runs at the page's label."
   ),
   "POST /gate/decisions": { rule: "none", why: RELEASE },
   "POST /gate/offers": { rule: "none", why: RELEASE },

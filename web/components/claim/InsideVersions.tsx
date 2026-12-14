@@ -351,7 +351,7 @@ export function ReceivedRecord({ view }: { view: PublishedPageView }) {
             <span className="mono">{release.policy.hash.slice(0, 16)}</span>), which everyone this page is released to can read in full.
           </Row>
         )}
-        <Row label="Audit's check">{page.audit ?? "Not recorded."} It was made of the redaction, before any party consented.</Row>
+        {page.audit && <Row label="Audit's check">{page.audit} It was made of the redaction, before any party consented.</Row>}
         <Row label="Fingerprint">
           <span className="mono">{page.fingerprint?.slice(0, 16)}</span>, recorded when the redaction finished and before any party
           consented.
@@ -417,8 +417,6 @@ function outgoingPill(o: OutgoingRelease): { text: string; tone: PipelineTone } 
       return { text: "joins at its first assessment", tone: "neu" };
     case "to_redact":
       return unpaid ? { text: "at the gate · waiting for funds", tone: "warn" } : { text: "at the gate · Redactor working", tone: "info" };
-    case "to_check":
-      return unpaid ? { text: "at the gate · waiting for funds", tone: "warn" } : { text: "at the gate · Audit checking", tone: "info" };
     case "at_gate":
       return (o.waiting_on ?? []).length > 0 ? { text: "at the gate · waiting for a person", tone: "warn" } : { text: "through the gate", tone: "ok" };
     case "cannot_cross":
@@ -544,7 +542,7 @@ export function LabelStrip({ claimId, detail, inside }: { claimId: string; detai
           {inside.mayAsk && releasable && (
             <p style={quiet}>
               {toOutside ? "Nobody outside this deployment can read this assessment." : `People who do not read at ${releasable.label} cannot read this assessment.`} Releasing it
-              sends its page to the gate, where the Redactor marks what the boundary&rsquo;s policy removes and Audit checks that; nothing crosses until the gate lets it through.
+              sends its page to the gate, where the Redactor marks what the boundary&rsquo;s policy removes; nothing crosses until the gate lets it through.
             </p>
           )}
         </details>

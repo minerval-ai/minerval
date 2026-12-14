@@ -3,7 +3,7 @@
  * deployment").
  *
  * release-service.ts and release-gate-service.ts take a node's page through
- * redaction, Audit's check and the release gate. For a release outside they
+ * redaction and the release gate. For a release outside they
  * end with what was released recorded on the destination side, at `public`.
  * This file carries it the rest of the way out:
  *
