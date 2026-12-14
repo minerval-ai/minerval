@@ -19,6 +19,7 @@ const { state } = vi.hoisted(() => ({
     feedUpdates: [] as Array<Record<string, unknown>>,
     feed: null as null | Record<string, unknown>,
     inboxCalls: [] as Array<Record<string, unknown>>,
+    nodeFund: 0,
   },
 }));
 
@@ -76,12 +77,9 @@ vi.mock("../../../src/services/lookout-service.js", () => ({
   }),
   getLookout: vi.fn(async () => state.lookout),
   flagNote: vi.fn(),
-}));
-
-vi.mock("../../../src/services/lookout-fund.js", () => ({
-  addToLookoutFund: vi.fn(async () => ({ ok: true, leftMicroUsd: 1_000_000 })),
-  lookoutFundLeftMicroUsd: vi.fn(async () => 1_000_000),
   lookoutRunCostMicroUsd: () => 250_000,
+  nodeLookoutFundLeftMicroUsd: vi.fn(async () => state.nodeFund),
+  pauseIfFundShort: vi.fn(async () => state.nodeFund < 250_000),
 }));
 
 vi.mock("../../../src/services/action-service.js", () => ({ openDueAgentRuns: vi.fn(async () => 0) }));
@@ -237,13 +235,26 @@ describe("lookout tools", () => {
     const out = JSON.parse((await call("read_listing", { url: "https://x.example/archive" }, "x"))!);
     expect(out).toMatchObject({ ok: true, url: "https://x.example/archive" });
   });
-  it("refuses a fund on a mandate's lookout, whose runs are paid from the escrow", async () => {
-    const out = JSON.parse((await call("post_lookout", { title: "Watch", brief: "b".repeat(60), budget_owls: 2 }))!);
-    expect(out).toMatchObject({ success: false, code: "NO_FUND" });
-    expect(state.created).toHaveLength(0);
-    const top = JSON.parse((await call("update_lookout", { lookout_id: L1, add_budget_owls: 1 }))!);
-    expect(top).toMatchObject({ success: false, code: "NO_FUND" });
-    expect(state.updated).toHaveLength(0);
+  it("takes the same inputs whoever posts, and says what pays: the escrow, or the node's fund", async () => {
+    // No input sets money aside for a lookout, for a mandate or a node.
+    for (const name of ["post_lookout", "update_lookout"]) {
+      const props = Object.keys((getLookoutToolDefinitions().find((t) => t.name === name)!.input_schema as { properties: object }).properties);
+      expect(props, name).not.toContain("budget_owls");
+      expect(props, name).not.toContain("add_budget_owls");
+    }
+    const mandate = JSON.parse((await call("post_lookout", { title: "Watch", brief: "b".repeat(60) }))!);
+    expect(mandate).toMatchObject({ success: true });
+    expect(mandate.note).toContain("paid from the mandate's escrow within its pace");
+
+    const NODE = { kind: "node" as const, nodeId: "n-1" };
+    state.nodeFund = 2_000_000;
+    const funded = JSON.parse((await call("post_lookout", { title: "Watch", brief: "b".repeat(60) }, "steward:n-1", NODE))!);
+    expect(funded.note).toContain("paid from this node's fund, which holds 2 owls; a run costs 0.25 owls.");
+    expect(funded.note).not.toContain("it is paused until");
+    state.nodeFund = 0;
+    const short = JSON.parse((await call("post_lookout", { title: "Watch", brief: "b".repeat(60) }, "steward:n-1", NODE))!);
+    expect(short).toMatchObject({ success: true });
+    expect(short.note).toContain("it is paused until the fund can pay for one");
   });
 
   it("a node's poster acts only on that node's lookouts, never a mandate's or another node's", async () => {

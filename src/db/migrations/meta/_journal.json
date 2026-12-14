@@ -1653,6 +1653,13 @@
       "when": 1797024489976,
       "tag": "0235_node_fund",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1797266834218,
+      "tag": "0236_lookout_funds_into_node_funds",
+      "breakpoints": true
     }
   ]
 }

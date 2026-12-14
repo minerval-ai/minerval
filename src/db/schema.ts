@@ -5107,8 +5107,8 @@ export const lookouts = pgTable(
     // from its escrow (fundGrantSelfActions), so a lookout can never
     // outspend the mandate that stands it up.
     grantId: uuid("grant_id").references(() => grants.id, { onDelete: "cascade" }),
-    // The node whose Steward posted it. Its runs are paid from the fund the
-    // Steward put up from its own pass's budget (lookout-fund.ts), so it can
+    // The node whose Steward posted it. Its runs are paid from the node's
+    // fund, run by run (lookout-service.ts, fundNodeLookoutRuns), so it can
     // never outspend that fund; what it raises and cannot pay for itself
     // goes to the node's inbox.
     nodeId: uuid("node_id").references((): AnyPgColumn => claims.id, { onDelete: "cascade" }),
@@ -5118,8 +5118,8 @@ export const lookouts = pgTable(
     brief: text("brief").notNull(),
     // active | paused | retired
     status: text("status").notNull().default("active"),
-    // Paused because its fund could no longer pay for a run (a Steward's
-    // lookout, lookout-fund.ts), not by whoever posted it: a top-up resumes it.
+    // Paused because its node's fund could no longer pay for a run (a node's
+    // lookout), not by whoever posted it: it resumes once the fund can pay.
     pausedForFund: boolean("paused_for_fund").notNull().default(false),
     // Heartbeat cadence in hours; 0 = event-driven only.
     heartbeatHours: integer("heartbeat_hours").notNull().default(24),

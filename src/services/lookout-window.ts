@@ -11,7 +11,7 @@
  * post_lookout/update_lookout (llm/tools/lookout-tools.ts) and stated to
  * the lookout with its running state, never a count of commissions or runs.
  * A mandate's lookout is held to it behind the mandate's lock, a node's
- * behind its fund's (commission-service.ts).
+ * behind its node's fund's (commission-service.ts).
  *
  * It is read as a mandate's steady pace is (pace-service.ts): over the
  * allocations the lookout placed (action_allocations.lookout_id) in the last

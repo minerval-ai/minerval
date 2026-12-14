@@ -15,7 +15,7 @@
  * the reconcile sweep opens the run like any other. `auto_ingest` is the
  * one rule with no run at all: each new item becomes a candidate ingest on
  * the ledger, commissioned within the lookout's limits from the money
- * behind it (a mandate's escrow, or a node's lookout's fund) and otherwise
+ * behind it (a mandate's escrow, or a node's fund) and otherwise
  * raised as the lookout's own finds are (#695): a decision to trust that
  * feed, taken by whoever sets the rule.
  *
@@ -1581,7 +1581,7 @@ export interface TriageOutcome {
  */
 export async function triageItems(input: {
   lookoutId: string;
-  /** The lookout's mandate; null for a node's lookout, whose finds go to its fund or its Steward. */
+  /** The lookout's mandate; null for a node's lookout, whose finds are paid from its node's fund or go to its Steward. */
   grantId: string | null;
   decisions?: Array<{ item_id?: unknown; decision?: unknown; reason?: unknown; focus?: unknown; budget_owls?: unknown }>;
   skipRest?: { feedId: string; before?: string | null; reason?: string | null } | null;

@@ -39,11 +39,11 @@
  * call. Its flags are recorded so its precision can be read
  * (lookout-service.ts).
  *
- * A node's Steward may post a lookout too (lookout-fund.ts). It runs the
- * same way, feeds included, with three differences, each said in its
- * briefing and tools: it is paid from the fund its Steward put up, not a
- * mandate's escrow; what it raises and does not pay for itself goes to its
- * Steward's inbox, not to program officers; and it has no paid
+ * A node's Steward may post a lookout too. It runs the same way, feeds
+ * included, with three differences, each said in its briefing and tools:
+ * it is paid from the node's fund, run by run, not a mandate's escrow
+ * (lookout-service.ts, fundNodeLookoutRuns); what it raises and does not
+ * pay for itself goes to its Steward's inbox, not to program officers; and it has no paid
  * contribution review, which a mandate's escrow pays for (§VI.3).
  */
 import { keepGrantmakingPromise } from "../private-grantmaking.js";
@@ -88,11 +88,12 @@ import {
   LOOKOUT_BOUNDS,
   type LookoutEventRow,
   LOOKOUT_COLUMNS,
+  lookoutRunCostMicroUsd,
+  nodeLookoutFundLeftMicroUsd,
   type LookoutRow,
 } from "../../services/lookout-service.js";
 import { createLookoutFeedTools, executeReadListing, getReadListingToolDefinition } from "../tools/feed-tools.js";
 import { lookoutWindow, lookoutWindowSentence } from "../../services/lookout-window.js";
-import { lookoutFundLeftMicroUsd, lookoutRunCostMicroUsd } from "../../services/lookout-fund.js";
 import {
   checkDoi,
   claimsRestingOnSources,
@@ -212,13 +213,13 @@ async function runLookoutImpl(input: {
   if (!lookout || lookout.status !== "active" || !lookout.owner_active) {
     throw new Error(`lookout ${input.lookoutId} not found, not active, or whoever posted it is not active`);
   }
-  // A Steward's lookout (lookout-fund.ts) or a mandate's: who it answers to.
+  // A node's lookout or a mandate's: who it answers to.
   const grantId = lookout.grant_id;
   // A mandate made before grantmaking was public keeps its promise
   // (private-grantmaking.ts); any other lookout's run is public.
   await keepGrantmakingPromise({ grantId });
   const stewardNode = grantId ? null : lookout.node_id;
-  const fundLeft = stewardNode ? await lookoutFundLeftMicroUsd(lookout.id) : null;
+  const fundLeft = stewardNode ? await nodeLookoutFundLeftMicroUsd(lookout.id) : null;
 
   // Skills load on demand; the mandate's skills point the lookout to the
   // ones its watch may need, as they do the review pass.
@@ -414,9 +415,9 @@ async function runLookoutImpl(input: {
         "Raise a claim for a fresh Steward pass because something you saw " +
         "bears on it. With budget_owls within the limit your task message " +
         (stewardNode
-          ? "states, the pass is commissioned from your fund at once; " +
+          ? "states, the pass is commissioned from the node's fund at once; " +
             "otherwise it goes to the inbox of the Steward who posted you, who " +
-            "decides whether it is worth its money. Your rationale reaches the " +
+            "decides whether it is worth the node's money. Your rationale reaches the " +
             "claim's Steward as its brief, so say concretely what happened, where you " +
             "saw it, and why it bears on this claim. A "
           : "states, the pass is commissioned from the mandate at once; " +
@@ -450,7 +451,7 @@ async function runLookoutImpl(input: {
         "match its claims into the graph). It becomes open work on the " +
         "ledger; with budget_owls within the limit your task message states " +
         (stewardNode
-          ? "it is commissioned from your fund at once, and otherwise it goes to " +
+          ? "it is commissioned from the node's fund at once, and otherwise it goes to " +
             "your Steward's inbox. Refused for a URL already in the graph or already " +
             "ingested; one you raised that still waits is "
           : "it is commissioned at once, and otherwise it is raised to the " +
@@ -584,7 +585,7 @@ async function runLookoutImpl(input: {
         `${commissionWindow.hours} hours. ${lookoutWindowSentence(commissionWindow)} An item that would take you past it goes to ` +
         (stewardNode
           ? `your Steward's inbox with its budget, as one above the per-item limit does: several small items in a short ` +
-            `time add up to a large call on your fund, and that is your Steward's to weigh.\n`
+            `time add up to a large call on the node's fund, and that is your Steward's to weigh.\n`
           : `the program officers with its budget, as one above the per-item limit does: several small items in a short ` +
             `time add up to a large call on the funder's money, and that is the officers' to weigh.\n`)
       : "";
@@ -609,16 +610,18 @@ async function runLookoutImpl(input: {
   const stewardBounds = (): string =>
     `These are the figures your Steward set when it posted you, and the ones you are held to. Where your ` +
       `brief names a different figure, these govern.\n\n` +
-      `- You run on a fund your Steward put up from its own budget. It holds ${owls(fundLeft ?? 0)} owls now. ` +
-      `Each run is paid from it at ${owls(lookoutRunCostMicroUsd())} owls, and what a run does not spend goes ` +
-      `back to it. When it can no longer pay for a run you pause, and your Steward is told; it may top you up.\n` +
+      `- You run on the node's fund: money given to the node, which its Steward also spends on its own work ` +
+      `on the node. It holds ${owls(fundLeft ?? 0)} owls now. Each run is paid from it at ` +
+      `${owls(lookoutRunCostMicroUsd())} owls, and what a run does not spend goes back to it. When it cannot pay ` +
+      `for a run you pause, and your Steward is told; you resume once it can.\n` +
       (stewardLimit > 0
         ? `- You may commission work yourself up to ${owls(stewardLimit)} owls for each item (name budget_owls), paid ` +
-          `from the same fund, so every owl you commission is a run fewer of watching. Anything above the limit, ` +
+          `from the same fund, so every owl you commission is an owl fewer for watching and for the node's other ` +
+          `work. Anything above the limit, ` +
           `or raised without a budget, goes to your Steward's inbox for its next pass, and your Steward decides.\n` +
           windowLine
         : `- Your commission limit is 0: everything you raise goes to your Steward's inbox for its next pass, ` +
-          `and your Steward decides what is worth its money.\n`);
+          `and your Steward decides what is worth the node's money.\n`);
   const briefing =
     `## Lookout run\n\n` +
     (stewardNode
@@ -632,7 +635,7 @@ async function runLookoutImpl(input: {
       ? `The mandate's objective, for context (your brief is your scope): ${lookout.mandate_objective.trim()}\n\n`
       : "") +
     `### Your brief\n\n${lookout.brief}\n\n` +
-    `### Your ${stewardNode ? "fund and bounds" : "delegated bounds"}\n\n` +
+    `### Your ${stewardNode ? "money and bounds" : "delegated bounds"}\n\n` +
     (stewardNode ? stewardBounds() : mandateBounds()) +
     `- ${runBudgetSentence() || "This run has no budget of its own."} Each tool result shows what you have spent.\n` +
     `- Heartbeat: ${

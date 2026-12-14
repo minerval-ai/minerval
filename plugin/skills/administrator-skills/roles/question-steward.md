@@ -320,9 +320,9 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission), and lookouts (post_lookout) that keep watch between your
-passes and can pay for the next one. What runs leave unspent of drawn money
-comes back to the fund; what this pass leaves unspent of the money it was
+commission). The node's lookouts (post_lookout), which keep watch between
+your passes and can pay for the next one, are paid from the fund itself,
+run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
 paid goes back to its payer unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
