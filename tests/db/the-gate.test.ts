@@ -8,8 +8,8 @@
  * a department's ("finance"). The boundary to outside is driven through
  * the same settings in published-pages.test.ts.
  *
- * No model runs here. The Redactor's and Audit's tools are driven directly
- * at the item's label, as their runs would call them.
+ * No model runs here. The Redactor's tools are driven directly
+ * at the item's label, as its runs would call them.
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -23,7 +23,6 @@ vi.mock("../../src/services/embedding-service.js", async (importOriginal) => ({
 
 import { rawQuery } from "../../src/db/client.js";
 import { runAtLabel, withAgent } from "../../src/llm/usage-context.js";
-import { executeAuditTool } from "../../src/llm/tools/audit-tools.js";
 import { executeRedactorTool } from "../../src/llm/tools/redactor-tools.js";
 import { resetAllocationPolicyCache } from "../../src/services/allocation-policy-service.js";
 import { STARTING_MODE, STARTING_MODE_OUTSIDE } from "../../src/services/gate-kinds.js";
@@ -58,26 +57,30 @@ let director: GateActor;
 
 const redactor = async (item: string, name: string, input: Record<string, unknown> = {}, label = FINANCE) =>
   JSON.parse(await runAtLabel(label, "a redactor's run", () => withAgent("redactor", () => executeRedactorTool(name, input, { pageId: item })))) as Record<string, any>;
-const audit = async (name: string, input: Record<string, unknown>, label = FINANCE) =>
-  JSON.parse(await runAtLabel(label, "an audit run", () => withAgent("audit", () => executeAuditTool(name, input, {})))) as Record<string, any>;
 const atCompany = <T>(fn: () => Promise<T>) => asPerson([COMPANY, "public"], fn);
 const everyRow = <T extends Record<string, unknown>>(sql: string, params: unknown[] = []) => system(() => rawQuery<T>(sql, params));
 
-/** Finish the Redactor's work on an item and pass Audit's check of it. */
-async function finishAndPass(item: string, opts: { answer?: string; label?: string } = {}): Promise<void> {
+/** Finish the Redactor's work on an item: it is then at the gate. */
+async function finish(item: string, opts: { label?: string } = {}): Promise<void> {
   const done = await redactor(item, "finish_redaction", { least_sure: [] }, opts.label);
   expect(done.success).toBe(true);
-  const passed = await audit("record_fidelity_outcome", { page_id: item, outcome: "pass", ...(opts.answer ? { answer: opts.answer } : {}), reasons: "Each removal is covered by its category." }, opts.label);
-  expect(passed.success).toBe(true);
 }
 
-/** Who paid for an item's redaction and for the check of it: the mandates, in the order the two were placed. */
+/** An answer Audit gave on a version, as versions checked before the gate stopped waiting for Audit carry one. */
+async function withEarlierAuditAnswer(item: string, answer: string): Promise<void> {
+  await system(async () => {
+    await rawQuery(`UPDATE release_pages SET audit_answer = $2 WHERE id = $1`, [item, answer]);
+    await rawQuery(`UPDATE received_pages SET audit_answer = $2 WHERE id = $1`, [item, answer]);
+  });
+}
+
+/** Who paid for an item's redaction: the mandates, in the order the payments were placed. */
 async function payersOfGateWork(item: string): Promise<string[]> {
   const rows = await everyRow<{ grant_id: string | null }>(
     `SELECT al.grant_id FROM action_allocations al JOIN actions a ON a.id = al.action_id
-      WHERE a.exclusion_group = $1 OR a.id = (SELECT r.action_id FROM release_pages p JOIN audit_runs r ON r.id = p.audit_run_id WHERE p.id = $2)
+      WHERE a.exclusion_group = $1
       ORDER BY al.created_at`,
-    [`redact:${item}`, item]
+    [`redact:${item}`]
   );
   return rows.map((r) => r.grant_id ?? "a person");
 }
@@ -190,7 +193,7 @@ describe("where a gate starts", () => {
 });
 
 describe("a node's page, finance to company", () => {
-  it("under the Redactor's decision: redacted, checked and released with no person's act, each run paid from the budget of the work that produced the page", async () => {
+  it("under the Redactor's decision: redacted and released with no person's act, each run paid from the budget of the work that produced the page", async () => {
     id.node = await assessedAtFinance("The reserve covers the liability", id.mandateJob!, `The ledger shows ${SECRET}.\n\nThat exceeds the liability.`);
     const asked = await askRelease({ nodeId: id.node!, pageLabel: FINANCE, toLabel: COMPANY, form: "standing", scope: "node", actor: director });
     id.gate = asked.boundary_id;
@@ -201,9 +204,10 @@ describe("a node's page, finance to company", () => {
     const told = await redactor(item, "get_page_to_redact");
     expect(told.gate).toMatch(/^The Redactor decides/);
     expect((await redactor(item, "redact", { part: 2, passage: SECRET, category: "commercial figures", note: "An account balance." })).success).toBe(true);
-    await finishAndPass(item, { answer: "supports" });
-    // The check was paid for the same way.
-    expect(await payersOfGateWork(item)).toEqual([id.mandate, id.mandate]);
+    await finish(item);
+    // Finishing paid for nothing more, and no Audit run was opened.
+    expect(await payersOfGateWork(item)).toEqual([id.mandate]);
+    expect(await everyRow(`SELECT 1 FROM audit_runs WHERE audit_type = 'redaction_fidelity'`)).toEqual([]);
     const page = (await atCompany(() => receivedPage(item)))!;
     expect(page.state).toBe("released_whole");
     expect(JSON.stringify(page)).not.toContain(SECRET);
@@ -229,7 +233,7 @@ describe("a node's page, finance to company", () => {
     expect(await followReleases()).toBe(1);
     const item = await latestItem(id.flow!);
     expect(await payersOfGateWork(item)).toEqual([id.mandate]);
-    await finishAndPass(item, { answer: "supports" });
+    await finish(item);
     expect((await atCompany(() => receivedPage(item)))!.state).toBe("released_whole");
   });
 
@@ -244,7 +248,7 @@ describe("a node's page, finance to company", () => {
     expect(badly).toMatchObject({ success: false, code: "BAD_RECOMMENDATION" });
     const referred = await redactor(item, "refer_to_person", { part: 2, recommends: "let_through", note: "Whether the claimant is a public figure is a close call." });
     expect(referred).toMatchObject({ success: true, recorded: true });
-    await finishAndPass(item, { answer: "supports" });
+    await finish(item);
     // Everything else went under the gate's setting; the part referred waits.
     const page = (await atCompany(() => receivedPage(item)))!;
     expect(page.state).toBe("released_in_part");
@@ -293,7 +297,9 @@ describe("a node's page, finance to company", () => {
     const later = new Date(Date.now() + 86_400_000).toISOString();
     expect((await redactor(item, "delay_part", { part: 4, until: later })).success).toBe(true);
     expect((await redactor(item, "hold_part", { part: 3, reason: "legal", note: "Counsel's advice." })).success).toBe(true);
-    await finishAndPass(item, { answer: "supports" });
+    await finish(item);
+    // A version Audit checked before the gate stopped waiting for its check carries the answer it gave.
+    await withEarlierAuditAnswer(item, "supports");
     // Nothing went: the gate is set to a person's decision for the organization's material under this mandate.
     expect((await atCompany(() => receivedPage(item)))!.state).toBe("held");
 
@@ -358,7 +364,7 @@ describe("a node's page, finance to company", () => {
     expect((page.parts as any[])[2].held).toBe("[A paragraph of reasoning, held by the Redactor]");
     expect((page.always_released as any).removals).toEqual({ "commercial figures": 1 });
     expect(page.verification).toMatchObject({ ok: true });
-    // Audit checked the page as the Redactor left it; what the person removed after is said beside its answer.
+    // That answer was given on the page as the Redactor left it; what the person removed after is said beside it.
     expect(page.audit).toBe(
       "The reasoning shown supports the verdict. The check was made before a person at the gate removed a passage, which it did not check."
     );
@@ -401,7 +407,7 @@ describe("a node's page, finance to company", () => {
     await followReleases();
     const [row] = await everyRow<{ id: string }>(`SELECT id FROM release_pages WHERE node_id = $1`, [node]);
     const item = row!.id;
-    await finishAndPass(item, { answer: "supports" });
+    await finish(item);
     const until = new Date(Date.now() + 3_600_000).toISOString();
     expect((await decideAtGate({ actor: orgHolder, items: [{ item_id: item }], decision: "delay", until: "2001-01-01T00:00:00Z" })).refused).toHaveLength(1);
     expect(await decideAtGate({ actor: orgHolder, items: [{ item_id: item }], decision: "delay", until })).toMatchObject({ decided: 1 });
@@ -413,7 +419,7 @@ describe("a node's page, finance to company", () => {
     expect((await atCompany(() => receivedPage(item)))!.state).toBe("released_whole");
   });
 
-  it("a person puts back a passage the Redactor removed, until a party consents to the part; Audit's answer says so", async () => {
+  it("a person puts back a passage the Redactor removed, until a party consents to the part", async () => {
     const FIGURE = "a ratio of 2.4";
     const node = await assessedAtFinance("The covenant test was passed", id.otherJob!, `The test was run at quarter end.\n\nIt showed ${FIGURE}.`);
     await followReleases();
@@ -422,7 +428,7 @@ describe("a node's page, finance to company", () => {
     const part = (await redactor(item, "get_page_to_redact")).parts.find((p: any) => String(p.text).includes(FIGURE))?.part;
     expect(part).toBeGreaterThan(0);
     expect((await redactor(item, "redact", { part, passage: FIGURE, category: "commercial figures", note: "A covenant figure." })).success).toBe(true);
-    await finishAndPass(item, { answer: "supports" });
+    await finish(item);
 
     const rows = ((await gateQueue(orgHolder)) as { items: any[] }).items.filter((i) => i.item_id === item && i.part === part);
     const removal = rows[0].removals[0];
@@ -457,15 +463,13 @@ describe("a node's page, finance to company", () => {
     const page = (await atCompany(() => receivedPage(item)))!;
     expect(page.state).toBe("released_whole");
     expect(page.verification).toMatchObject({ ok: true });
-    expect(page.audit).toBe(
-      "The reasoning shown supports the verdict. The check was made before a person at the gate removed a passage and put back a passage the Redactor or a person had removed, which it did not check."
-    );
+    expect(page.audit).toBeNull();
     expect(await everyRow(`SELECT 1 FROM release_acts WHERE page_id = $1 AND act = 'restored' AND by = 'person'`, [item])).toHaveLength(1);
   });
 });
 
 describe("a request asked at company and taken up at finance", () => {
-  it("that it was taken up is told at once, with no Redactor's run; the answer is redacted, checked and comes back on the request that asked", async () => {
+  it("that it was taken up is told at once, with no Redactor's run; the answer is redacted and comes back on the request that asked", async () => {
     id.asked = (await at(COMPANY, () => fileRequest({ ask: "What is held in escrow?", why: "It bears on the reserve.", satisfiedBy: "The balance.", claimIds: [id.node!], filer: { kind: "admin", agent: "claim_steward" } }))).id;
     const before = await atCompany(() => getRequest(id.asked!));
     expect(before!.taken_up_above).toBeUndefined();
@@ -493,7 +497,7 @@ describe("a request asked at company and taken up at finance", () => {
     expect(item.parts.map((p: any) => p.kind)).toEqual(["standing", "fact", "finding", "finding"]);
     expect((await redactor(offered.item_id, "redact", { part: 4, passage: SECRET, category: "commercial figures", note: "A balance." })).success).toBe(true);
     expect((await redactor(offered.item_id, "refer_to_person", { part: 1, recommends: "let_through", note: "Whether the keeper's note says too much." })).success).toBe(true);
-    await finishAndPass(offered.item_id);
+    await finish(offered.item_id);
     // The queue calls the answer by the request it answers, to a person who reads that request's label, and by its kind to anyone else.
     const waiting = ((await gateQueue(orgHolder)) as { items: any[] }).items.filter((i) => i.item_id === offered.item_id);
     expect(waiting.length).toBeGreaterThan(0);
@@ -519,7 +523,7 @@ describe("a request asked at company and taken up at finance", () => {
     const setting = await setGateMode({ boundaryId: id.gate!, scope: "request", scopeRef: id.above!, mode: "person", actor: admin });
     await at(FINANCE, () => recordWork({ requestId: id.above!, byLabel: "Researcher", outcome: "partly_met", summary: "A second statement was read.", fundedByJobId: id.mandateJob! }));
     const second = (await at(FINANCE, () => gateItemFor({ kind: "answer", subjectRef: id.above!, toLabel: COMPANY })))!;
-    await finishAndPass(second.item_id);
+    await finish(second.item_id);
     expect((await at(FINANCE, () => gateItemFor({ kind: "answer", subjectRef: id.above!, toLabel: COMPANY })))!.state).toBe("waiting");
     const waiting = (await gateQueue(orgHolder, { kind: "answer" })) as { items: any[] };
     expect(waiting.items.some((i) => i.item_id === second.item_id && i.kind_of_thing === "answer")).toBe(true);
@@ -552,7 +556,7 @@ describe("an answer that rests on another party's material", () => {
     await at(FINANCE, () => rawQuery(`INSERT INTO request_targets (request_id, source_id) VALUES ($1, $2)`, [above, doc.source]));
     await at(FINANCE, () => recordWork({ requestId: above, byLabel: "Researcher", outcome: "met", summary: "The audit found two lapses.", fundedByJobId: id.mandateJob! }));
     const offered = (await at(FINANCE, () => gateItemFor({ kind: "answer", subjectRef: above, toLabel: COMPANY })))!;
-    await finishAndPass(offered.item_id);
+    await finish(offered.item_id);
     // What rests on the organization alone went with the Redactor's decision; the finding waits for the supplier's holder.
     const theirs = (await gateQueue(supplier, { kind: "answer" })) as { items: any[] };
     expect(theirs.items.filter((i) => i.item_id === offered.item_id).map((i) => i.kind)).toEqual(["a paragraph of what the work found"]);
@@ -585,7 +589,7 @@ describe("a message sent at company and answered at finance", () => {
     expect(await retryGatePayments()).toBe(1);
     expect(await payersOfGateWork(offered.item_id)).toEqual([id.general]);
     expect((await redactor(offered.item_id, "redact", { part: 2, passage: SECRET, category: "commercial figures", note: "A balance." })).success).toBe(true);
-    await finishAndPass(offered.item_id);
+    await finish(offered.item_id);
     const replies = await atCompany(() => rawQuery<{ body: string; trigger: string }>(`SELECT body, trigger FROM node_messages WHERE node_id = $1 AND reply_to = $2`, [sender, message!.id]));
     expect(replies).toHaveLength(1);
     expect(replies[0]!.body).toContain("It made no change.");
@@ -605,7 +609,7 @@ describe("a mandate at finance: that it exists, and its funding of work at compa
     expect(item.parts.map((p: any) => p.kind)).toEqual(["fact", "name", "terms", "amount"]);
     expect((await redactor(offered.item_id, "hold_part", { part: 4, reason: "confidentiality", note: "Budgets are not shared." })).success).toBe(true);
     expect((await redactor(offered.item_id, "refer_to_person", { part: 2, recommends: "let_through", note: "Whether the name says too much." })).success).toBe(true);
-    await finishAndPass(offered.item_id);
+    await finish(offered.item_id);
     // The queue calls the item by its own name, not by the kind's description.
     const waiting = ((await gateQueue(orgHolder)) as { items: any[] }).items.filter((i) => i.item_id === offered.item_id);
     expect(waiting.length).toBeGreaterThan(0);
@@ -630,7 +634,7 @@ describe("a mandate at finance: that it exists, and its funding of work at compa
     const item = await redactor(offered.item_id, "get_page_to_redact");
     expect(item.parts).toHaveLength(1);
     expect(item.parts[0].text).toBe("A mandate at a label this one does not read pays 2.00 owls for a fresh assessment of this node here.");
-    await finishAndPass(offered.item_id);
+    await finish(offered.item_id);
     expect((await at(FINANCE, () => gateItemFor({ kind: "funding", subjectRef: target, toLabel: COMPANY })))!.state).toBe("released");
     const messages = await atCompany(() => rawQuery<{ trigger: string; body: string }>(`SELECT trigger, body FROM node_messages WHERE node_id = $1`, [target]));
     expect(messages.map((m) => m.trigger)).toEqual(["funded_from_above"]);
@@ -657,7 +661,7 @@ describe("company to public: the same gate one layer down", () => {
     const asked = await askRelease({ nodeId: node, pageLabel: COMPANY, toLabel: "public", form: "once", scope: "node", actor: { ...director, clearance: [COMPANY, "public"] } });
     const item = await latestItem(asked.release_id);
     expect(await payersOfGateWork(item)).toEqual([id.companyGeneral]);
-    await finishAndPass(item, { answer: "supports", label: COMPANY });
+    await finish(item, { label: COMPANY });
     expect((await asPerson(["public"], () => receivedPage(item)))!.state).toBe("released_whole");
     expect(await personActs(item)).toEqual([]);
   });
@@ -670,11 +674,11 @@ describe("the backlog, as the label below sees it", () => {
     const asked = await askRelease({ nodeId: held, pageLabel: FINANCE, toLabel: COMPANY, form: "once", scope: "node", actor: director });
     const item = await latestItem(asked.release_id);
     await redactor(item, "hold_part", { reason: "security", note: "The whole page turns on the figure." });
-    await finishAndPass(item, { answer: "does_not_show_why" });
+    await finish(item, { answer: "does_not_show_why" });
     const waiting = await assessedAtFinance("The swap was unwound", id.otherJob!, "It was unwound in May.");
     await followReleases();
     const [row] = await everyRow<{ id: string }>(`SELECT id FROM release_pages WHERE node_id = $1`, [waiting]);
-    await finishAndPass(row!.id, { answer: "supports" });
+    await finish(row!.id, { answer: "supports" });
     const unredacted = await assessedAtFinance("The loan was repaid", id.mandateJob!, "It was repaid in June.");
     await askRelease({ nodeId: unredacted, pageLabel: FINANCE, toLabel: COMPANY, form: "once", scope: "node", actor: director });
 

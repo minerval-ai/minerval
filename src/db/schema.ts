@@ -10243,7 +10243,7 @@ export const releases = pgTable(
     subjectRef: uuid("subject_ref"),
     // The row on the destination side that asked, where one did.
     replyRef: uuid("reply_ref"),
-    // The mandate whose budget pays the Redactor's run and Audit's check,
+    // The mandate whose budget pays the Redactor's run,
     // where the offer named one.
     payerGrantId: uuid("payer_grant_id"),
     // The destination: a label, or outside the deployment (to_label null).
@@ -10300,7 +10300,7 @@ export const releases = pgTable(
 );
 
 // One version of one node's page under a release: the page as recorded when
-// the version was found, and where its redaction, check and gate stand.
+// the version was found, and where its redaction and gate stand.
 export const releasePages = pgTable(
   "release_pages",
   {
@@ -10318,8 +10318,8 @@ export const releasePages = pgTable(
     // For an item that is not a node's page: the hash of what it was
     // composed from, so that offering the same thing again opens nothing.
     versionKey: text("version_key"),
-    // Set when the budget that pays for this item's redaction or check
-    // could not pay; cleared when the work is paid for.
+    // Set when the budget that pays for this item's redaction could not
+    // pay; cleared when the work is paid for.
     fundsWantedAt: timestamp("funds_wanted_at", { withTimezone: true }),
     // For a `funding` item that has come through: whether the mandate's
     // money was placed on the pass at the other label, or the pass was
@@ -10327,12 +10327,15 @@ export const releasePages = pgTable(
     fundingPlaced: boolean("funding_placed"),
     judgedAt: timestamp("judged_at", { withTimezone: true }).notNull(),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
-    // to_redact | to_check | at_gate | cannot_cross | overtaken
+    // to_redact | at_gate | cannot_cross | overtaken
     stage: text("stage").notNull().default("to_redact"),
-    // How many times the redaction has been done: 1, and one more each time
-    // the check returned it.
+    // How many times the redaction has been done. More than 1 only on a
+    // version whose redaction Audit's check returned, when the gate had
+    // that check.
     round: integer("round").notNull().default(1),
     redactActionId: uuid("redact_action_id"),
+    // The Audit run that checked the redaction, on a version checked when
+    // the gate had that check. Null on every version since.
     auditRunId: uuid("audit_run_id"),
     policyId: uuid("policy_id"),
     // What is always shown when the page is shown: the verdict with its
@@ -10359,8 +10362,9 @@ export const releasePages = pgTable(
     leastSure: jsonb("least_sure"),
     cannotCrossCategory: text("cannot_cross_category"),
     cannotCrossNote: text("cannot_cross_note"),
-    // Audit's answers. `audit_answer` is one of the three fixed answers
-    // (FIDELITY_ANSWERS); its reasons stay at the page's label.
+    // Audit's answers, on a version checked when the gate had that check;
+    // null on every version since. `audit_answer` is one of the three fixed
+    // answers (FIDELITY_ANSWERS); its reasons stay at the page's label.
     auditAnswer: text("audit_answer"),
     auditReasons: text("audit_reasons"),
     redactorModel: text("redactor_model"),
@@ -10375,7 +10379,7 @@ export const releasePages = pgTable(
     index("idx_release_pages_stage").on(table.stage),
     check(
       "ck_release_pages_stage",
-      sql`${table.stage} IN ('to_redact', 'to_check', 'at_gate', 'cannot_cross', 'overtaken')`
+      sql`${table.stage} IN ('to_redact', 'at_gate', 'cannot_cross', 'overtaken')`
     ),
     check(
       "ck_release_pages_kind",
@@ -10526,7 +10530,7 @@ export const receivedPages = pgTable(
     nodeId: uuid("node_id"),
     judgedAt: timestamp("judged_at", { withTimezone: true }).notNull(),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
-    // True while the budget that pays for its redaction or check cannot pay.
+    // True while the budget that pays for its redaction cannot pay.
     waitingForFunds: boolean("waiting_for_funds").notNull().default(false),
     // Where the page stands, in the fixed words of PAGE_STAGES.
     stage: text("stage").notNull().default("to_redact"),
@@ -10542,6 +10546,7 @@ export const receivedPages = pgTable(
     headerSalt: text("header_salt"),
     // The parties whose consent the verdict takes, by id.
     needs: uuid("needs").array().notNull().default([]),
+    // Audit's answer, on a version checked when the gate had that check.
     auditAnswer: text("audit_answer"),
     // When the page went through to this side: its verdict and what is
     // always released with it. Null while it is held.

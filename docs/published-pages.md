@@ -3,7 +3,7 @@
 Often the best evidence for something is more sensitive than the thing
 itself. [releasing-a-page.md](releasing-a-page.md) describes how a deployment
 releases what an agent concluded from evidence and holds the evidence back:
-redaction under a policy, Audit's check, a fingerprint recorded before
+redaction under a policy, a fingerprint recorded before
 any party consents, and a gate where each party consents. For a release outside
 the deployment those steps end with what was released recorded inside, at
 the published label: `published` on a members-only deployment, where it is a

@@ -30,7 +30,7 @@
  *   POST   /releases/:release_id/pages/:page_id/hold: hold an item not yet
  *     released, or lift that hold (direct).
  *   POST   /releases/:release_id/pages/:page_id/commission: pay by hand
- *     for an item's redaction or its check (fund).
+ *     for an item's redaction (fund).
  *   GET    /redaction-policies: the version in force at each boundary, or
  *     every version of one (boundary_id, all), with who saved each.
  *   GET    /redaction-policies/:policy_id: one version in full.
@@ -397,9 +397,9 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ["releases"],
-        summary: "Pay for the next piece of work on a page that is to be released: its redaction, or the check of its redaction",
+        summary: "Pay for the redaction of a page that is to be released",
         description:
-          "Each is a run on the ledger that happens when it is paid for. You set its budget in owls and pay it " +
+          "The redaction is a run on the ledger that happens when it is paid for. You set its budget in owls and pay it " +
           "whole; what the run does not spend comes back. Paying buys the work, not what it removes or concludes.",
         params: { type: "object", required: ["release_id", "page_id"], properties: { release_id: UUID, page_id: UUID } },
         body: { type: "object", required: ["owls"], properties: { owls: { type: "number", exclusiveMinimum: 0 } } },
@@ -408,15 +408,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
       handler: async (request, reply) => {
         const page = await releasePage(request.params.page_id);
         if (!page) return reply.code(404).send({ error: "No page under a release has that id at a label you read.", code: "PAGE_NOT_FOUND" });
-        let actionId: string | null = null;
-        if (page.stage === "to_redact") actionId = page.redact_action_id;
-        if (page.stage === "to_check") {
-          const [audit] = await rawQuery<{ action_id: string | null }>(
-            `SELECT a.action_id FROM release_pages p JOIN audit_runs a ON a.id = p.audit_run_id WHERE p.id = $1`,
-            [page.id]
-          );
-          actionId = audit?.action_id ?? null;
-        }
+        const actionId = page.stage === "to_redact" ? page.redact_action_id : null;
         if (!actionId) {
           return reply.code(409).send({ error: "No work on this page is waiting to be paid for.", code: "NOTHING_OPEN" });
         }
@@ -432,7 +424,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
         }
         return reply.send({
           status: result.status,
-          work: page.stage === "to_redact" ? "the redaction" : "the check of the redaction",
+          work: "the redaction",
           ...(result.status === "already_commissioned" ? { note: "This work is already paid for; nothing was charged." } : {}),
         });
       },
@@ -604,7 +596,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
       tags: ["gate"],
       summary: "How much has not gone through each gate toward a label you read: how many items, of what kinds, for how long, and what each waits on",
       description:
-        "Counts and fixed words: the budget, the Redactor's run, Audit's check, the Redactor's hold, a person's hold or decision by party, a delay. " +
+        "Counts and fixed words: the budget, the Redactor's run, the Redactor's hold, a person's hold or decision by party, a delay. " +
         "Nothing says what any item contains, and the label things come from is named only to someone who has a say over the gate. " +
         "A long wait on a hold or on a person suggests the policy or the setting needs changing.",
       querystring: { type: "object", properties: { gate_id: UUID } },

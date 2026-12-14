@@ -125,12 +125,12 @@ export async function loadInbox(who: string, mine: MyPermissions): Promise<Inbox
     }
   }
 
-  // Pages whose redaction or check waits for money.
+  // Pages whose redaction waits for money.
   if (releases) {
     for (const row of releases.asked) {
       if (row.ended_at) continue;
       const unpaid = row.pages.filter(
-        (p) => (p.stage === "to_redact" || p.stage === "to_check") && /fund/i.test(p.stage_in_words),
+        (p) => p.stage === "to_redact" && /fund/i.test(p.stage_in_words),
       );
       if (unpaid.length === 0) continue;
       items.push({
@@ -138,7 +138,7 @@ export async function loadInbox(who: string, mine: MyPermissions): Promise<Inbox
         group: "sharing",
         icon: "money",
         tone: "plain",
-        title: unpaid.some((p) => p.stage === "to_check") ? "Check of a redaction unpaid" : "Redaction unpaid",
+        title: "Redaction unpaid",
         node: row.node,
         boundary: { from: row.page_label, to: row.released_to },
         facts: [],

@@ -1660,6 +1660,13 @@
       "when": 1797266834218,
       "tag": "0236_lookout_funds_into_node_funds",
       "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1797268988465,
+      "tag": "0237_gate_without_audit_check",
+      "breakpoints": true
     }
   ]
 }

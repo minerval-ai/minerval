@@ -129,6 +129,8 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   leave_judgment_standing: { reads: "public", why: "confirms the run's own write, naming labels and a date and nothing the run read" },
   get_redaction_policies: { reads: "private", why: "boundaries' policies, read by the two sides of each boundary and not by everyone" },
   get_redaction_policy: { reads: "private", why: "a boundary's policy, read by the two sides of that boundary and not by everyone" },
+  // Audit's two tools for checking a redaction, which it no longer has:
+  // kept so that the logs of the checks made before read as they did.
   get_redaction_to_check: { reads: "private", why: "a page as written and as redacted, with the Redactor's notes" },
   look_at_destination: { reads: "private", why: "what is found where a page is going, looked for with words from the page before it is released" },
   record_fidelity_outcome: { reads: "private", why: "confirms an outcome on a page held at a label only some readers read" },
@@ -429,7 +431,11 @@ export function toolPrivateReason(tool: string): string | null {
   return c.reads === "private" ? `tool:${tool}` : null;
 }
 
-/** The reason an Audit run carries when what it was handed is a page whose redaction it checks, and nothing else. */
+/**
+ * The reason an Audit run carried when what it was handed is a page whose
+ * redaction it checked, and nothing else. Audit no longer checks a
+ * redaction; the reason stays so that the logs of those runs read as they did.
+ */
 export const REDACTION_CHECK_REASON = "input:redaction-check";
 
 /**

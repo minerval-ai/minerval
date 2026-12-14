@@ -9,7 +9,7 @@
  * (`r3-a`, `r3-b`, `r3-c`; `r3-a` reads `public`), and it mirrors the public
  * graph through the signed feed.
  *
- * No model runs. The Redactor's and Audit's tools are driven at the page's
+ * No model runs. The Redactor's tools are driven at the page's
  * label as in releasing-a-page.test.ts; on the public graph the Contribution
  * Reviewer's decision and the Steward's detaching of a source are driven
  * through those agents' own tools; and the Reviewer's and Matcher's work on
@@ -25,7 +25,6 @@ import { loadConfig } from "../../src/config.js";
 import { rawQuery, withTransaction } from "../../src/db/client.js";
 import { setNoContextSessionForTests } from "../../src/db/clearance.js";
 import { runAtLabel, withAgent } from "../../src/llm/usage-context.js";
-import { executeAuditTool } from "../../src/llm/tools/audit-tools.js";
 import { executeRedactorTool } from "../../src/llm/tools/redactor-tools.js";
 import { shapeOfPublishedPage } from "../../src/published-page/shape.js";
 import {
@@ -82,11 +81,8 @@ let api = "";
 let agents = "";
 
 const redactorAt = <T>(label: string, fn: () => Promise<T>) => runAtLabel(label, "a redactor's run", () => withAgent("redactor", fn));
-const auditAt = <T>(label: string, fn: () => Promise<T>) => runAtLabel(label, "an audit run", () => withAgent("audit", fn));
 const tool = async (pageId: string, name: string, input: Record<string, unknown> = {}) =>
   JSON.parse(await redactorAt(A, () => executeRedactorTool(name, input, { pageId }))) as Record<string, any>;
-const audit = async (name: string, input: Record<string, unknown>) =>
-  JSON.parse(await auditAt(A, () => executeAuditTool(name, input, {}))) as Record<string, any>;
 const everyone = <T>(fn: () => Promise<T>) => asPerson(["public"], fn);
 
 function vec(axis: number): string {
@@ -210,15 +206,14 @@ async function latestPageOf(releaseId: string, node: string): Promise<string> {
   return (record.nodes as any[]).find((n) => n.node_id === node).versions[0].page_id as string;
 }
 
-/** Redact the secret figure where it stands, finish, and pass the check. */
-async function redactAndCheck(pageId: string): Promise<void> {
+/** Redact the secret figure where it stands, and finish: the page is then at the gate. */
+async function redactAndFinish(pageId: string): Promise<void> {
   const page = await tool(pageId, "get_page_to_redact");
   const withSecret = (page.parts as any[]).find((p) => String(p.text).includes(SECRET));
   if (withSecret) {
     expect((await tool(pageId, "redact", { part: withSecret.part, passage: SECRET, category: "commercial figures", note: NOTE })).success).toBe(true);
   }
   expect((await tool(pageId, "finish_redaction", { least_sure: [] })).success).toBe(true);
-  expect((await audit("record_fidelity_outcome", { page_id: pageId, outcome: "pass", answer: "supports_in_part", reasons: "Each removal is covered by the category cited." })).success).toBe(true);
 }
 
 /** Release everything on a page for every party, except the parts of the kinds named, which are held. */
@@ -364,7 +359,7 @@ describe("a mirrored node's page, shown outside and standing", () => {
     expect(look.published_as.note).toContain("every package");
     expect(look.the_publishers_name_contains_it).toBe(true);
     expect((await tool(pageId, "look_at_destination", { text: "not the publisher" })).the_publishers_name_contains_it).toBe(false);
-    await redactAndCheck(pageId);
+    await redactAndFinish(pageId);
     // The organization holds an argument against; Acme holds its own name and the words of its interest.
     await releaseAllBut(pageId, ["an argument against", "a source's supplier and recorded interest, by name"]);
     expect(await buildOutboundPackages({ releaseId: id.release })).toBe(1);
@@ -589,7 +584,7 @@ describe("a mirrored node's page, shown outside and standing", () => {
       [id.q!]: { id: id.q, text: `The plant's meters were calibrated within the year (${tag})`, kind: "claim", status: "inconclusive", page_url: expect.stringMatching(new RegExp(`/claims/${id.q}$`)) },
     });
     expect(page.page.sources[0]).toMatchObject({ kind: "unknown", supplied_by: "an_outside_party", interest_recorded: true, fingerprint: "aaaa1111" });
-    expect(page.audit).toBe("The reasoning shown supports the verdict in part.");
+    expect(page.audit).toBeNull();
     expect(page.record.prompt_set_is_this_graphs).toBe(true);
     expect(page.record.sent).toBe("by a person each time");
     expect(page.check.ok).toBe(true);
@@ -761,7 +756,7 @@ describe("a mirrored node's page, shown outside and standing", () => {
 
     const later = await latestPageOf(id.release!, id.p!);
     expect(later).not.toBe(pageId);
-    await redactAndCheck(later);
+    await redactAndFinish(later);
     await releaseAllBut(later);
     sent = await sendAs(id.release!);
     expect(sent.sent.map((s) => [s.sequence, s.result])).toEqual([[5, "admitted"]]);
@@ -842,7 +837,7 @@ describe("a node that exists only in the deployment", () => {
     await seedPrivateWork(id.n!);
     await followReleases();
     const page = await latestPageOf(id.privateRelease!, id.n!);
-    await redactAndCheck(page);
+    await redactAndFinish(page);
     await releaseAllBut(page);
     sent = await sendAs(id.privateRelease!);
     expect(sent.sent.every((x) => x.result === "admitted")).toBe(true);
@@ -911,7 +906,7 @@ describe("a node that exists only in the deployment", () => {
     const [item] = await system(() =>
       rawQuery<{ id: string }>(`SELECT p.id FROM releases s JOIN release_pages p ON p.release_id = s.id WHERE s.kind = 'proposal' AND s.subject_ref = $1`, [written.proposal_id])
     );
-    await redactAndCheck(item!.id);
+    await redactAndFinish(item!.id);
     await expect(decideAtGate({ actor: actor.acme!, partyId: id.org!, items: [{ page_id: item!.id }], decision: "approve" })).rejects.toThrow(/do not hold the permission/);
     expect((await decideAtGate({ actor: actor.org!, partyId: id.org!, items: [{ page_id: item!.id }], decision: "approve" })).decided).toBeGreaterThan(0);
     // The node's wording was assessed on Acme's material as well, so the words rest on Acme too, and its holder of consent releases them.
@@ -978,7 +973,7 @@ describe("a node that exists only in the deployment", () => {
     await seedPrivateWork(id.n!);
     await followReleases();
     const page = await latestPageOf(id.privateRelease!, id.n!);
-    await redactAndCheck(page);
+    await redactAndFinish(page);
     await releaseAllBut(page);
     const sent = await sendAs(id.privateRelease!);
     expect(sent.sent.length).toBeGreaterThan(0);
@@ -1000,7 +995,7 @@ describe("a gate to outside set to send what is released", () => {
     const asked = await askRelease({ nodeId: id.q!, pageLabel: A, toLabel: null, form: "standing", scope: "node", actor: actor.director! });
     id.standingChoice = asked.release_id;
     const page = await latestPageOf(id.standingChoice!, id.q!);
-    await redactAndCheck(page);
+    await redactAndFinish(page);
     expect(await system(() => rawQuery(`SELECT 1 FROM release_acts WHERE page_id = $1 AND by = 'person'`, [page]))).toEqual([]);
     // Sent when the gate let it through, not at the scheduler's next look (the first run with real models waited for that).
     const sentAtOnce = await system(() =>

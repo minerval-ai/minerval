@@ -1130,7 +1130,7 @@ async function runRequestAction(action: RunnableAction): Promise<EngineProcessRe
  * redact: one Redactor run on the page in target_ref (release-service.ts),
  * at the page's label, under its largest funder and to the budget its
  * allocations give it. The run finishes the redaction itself, by a tool
- * call that fingerprints the page and asks for Audit's check, or says the
+ * call that fingerprints the page and sends it to the gate, or says the
  * page cannot be shown. A run that ends having done neither leaves the page
  * waiting, and the row is opened again so that it can be paid for again:
  * nothing is shown from a redaction nobody finished.

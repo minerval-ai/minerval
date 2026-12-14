@@ -4,14 +4,13 @@
  * label tests use them (`r3-c` reads `r3-a`; `r3-a` and `r3-b` read
  * `public` and not each other).
  *
- * No model runs here. The Redactor's and Audit's tools are driven directly
+ * No model runs here. The Redactor's tools are driven directly
  * at the page's label, as their runs would call them, and the people's acts
  * are made through the services the routes call.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { rawQuery } from "../../src/db/client.js";
 import { runAtLabel, withAgent } from "../../src/llm/usage-context.js";
-import { executeAuditTool } from "../../src/llm/tools/audit-tools.js";
 import { executePolicyReadTool } from "../../src/llm/tools/policy-read-tool.js";
 import { executeRedactorTool } from "../../src/llm/tools/redactor-tools.js";
 import { executeStewardTool } from "../../src/llm/tools/steward-tools.js";
@@ -48,25 +47,20 @@ const id: Record<string, string> = {};
 const actor: Record<string, GateActor> = {};
 
 const redactorAt = <T>(label: string, fn: () => Promise<T>) => runAtLabel(label, "a redactor's run", () => withAgent("redactor", fn));
-const auditAt = <T>(label: string, fn: () => Promise<T>) => runAtLabel(label, "an audit run", () => withAgent("audit", fn));
 const tool = async (pageId: string, name: string, input: Record<string, unknown> = {}) =>
   JSON.parse(await redactorAt(C, () => executeRedactorTool(name, input, { pageId }))) as Record<string, any>;
-const audit = async (name: string, input: Record<string, unknown>) =>
-  JSON.parse(await auditAt(C, () => executeAuditTool(name, input, {}))) as Record<string, any>;
 const atA = <T>(fn: () => Promise<T>) => asPerson([A, "public"], fn);
 const atB = <T>(fn: () => Promise<T>) => asPerson([B, "public"], fn);
 const atC = <T>(fn: () => Promise<T>) => asPerson([C, A, "public"], fn);
 
-/** Redact nothing but the one passage, finish, and pass the check. Returns the page as the queue will have it. */
-async function throughTheCheck(pageId: string, opts: { redact?: { part: number; passage: string }; answer?: string } = {}) {
+/** Redact nothing but the one passage and finish: the page is then at the gate. Returns what finishing returned. */
+async function toTheGate(pageId: string, opts: { redact?: { part: number; passage: string } } = {}) {
   if (opts.redact) {
     const r = await tool(pageId, "redact", { ...opts.redact, category: "commercial figures", note: "A figure a counterparty could use." });
     expect(r.success).toBe(true);
   }
   const finished = await tool(pageId, "finish_redaction", { least_sure: opts.redact ? [{ part: opts.redact.part, why: "The figure may already be public." }] : [] });
   expect(finished.success).toBe(true);
-  const passed = await audit("record_fidelity_outcome", { page_id: pageId, outcome: "pass", answer: opts.answer ?? "supports_in_part", reasons: "Each removal is covered by the category cited." });
-  expect(passed.success).toBe(true);
   return finished;
 }
 
@@ -273,9 +267,6 @@ describe("the Redactor's pass", () => {
     expect(secret.sources_containing_it).toEqual([]);
     expect((await tool(id.page!, "look_at_destination", { text: "meters-secret" })).file_sets[0].paths_containing_it).toEqual([]);
     expect((await tool(id.page!, "look_at_destination", { text: "50%_" })).sources_containing_it).toEqual([]);
-    // Audit has the same look, by the page's id.
-    const audited = await audit("look_at_destination", { page_id: id.page, text: "lanes" });
-    expect(audited.file_sets[0].paths_containing_it).toEqual(["lanes-2026-q3.csv"]);
   });
 
   it("removes a passage given exactly and leaves the category's mark, and refuses anything else", async () => {
@@ -300,10 +291,11 @@ describe("the Redactor's pass", () => {
     expect((await tool(id.page!, "redact", { part: 3, passage: "4711", category: "commercial figures", note: "x" })).code).toBe("OVERLAPS");
   });
 
-  it("records the root and the shape on the destination side when it finishes, before anyone decides anything", async () => {
+  it("records the root and the shape on the destination side when it finishes, before anyone decides anything, and the page is at the gate", async () => {
+    await tool(id.page!, "redact", { part: 3, passage: "a target of 4500", category: "commercial figures", note: "Bounds the figure." });
     const finished = await tool(id.page!, "finish_redaction", { least_sure: [{ part: 4, why: "The calibration month may identify the auditor." }] });
     expect(finished.success).toBe(true);
-    expect(finished.removals).toEqual({ "commercial figures": 2 });
+    expect(finished.removals).toEqual({ "commercial figures": 3 });
     expect((await tool(id.page!, "redact", { part: 4, passage: "March", category: "commercial figures", note: "x" })).code).toBe("NOT_BEING_REDACTED");
 
     const shape = await atA(() => rawQuery<{ position: number; descriptor: string; commitment: string; text: string | null; salt: string | null }>(`SELECT position, descriptor, commitment, text, salt FROM received_parts WHERE page_id = $1 ORDER BY position`, [id.page]));
@@ -312,55 +304,15 @@ describe("the Redactor's pass", () => {
     const [page] = await atA(() => rawQuery<{ root: string; header: string | null; stage: string }>(`SELECT root, header, stage FROM received_pages WHERE id = $1`, [id.page]));
     expect(page!.root).toBe(finished.root);
     expect(page!.header).toBeNull();
-    expect(page!.stage).toBe("to_check");
-    expect(await system(() => rawQuery(`SELECT 1 FROM release_acts WHERE page_id = $1`, [id.page]))).toEqual([]);
+    expect(page!.stage).toBe("at_gate");
+    // Nothing was let through: every part rests on a party whose gate waits for a person.
+    expect(await system(() => rawQuery(`SELECT 1 FROM release_acts WHERE page_id = $1 AND act <> 'referred'`, [id.page]))).toEqual([]);
+    expect(await system(() => rawQuery(`SELECT 1 FROM audit_runs WHERE context LIKE '%' || $1 || '%'`, [id.page]))).toEqual([]);
 
-    // Audit's check is asked for at the page's label.
-    const audits = await system(() => rawQuery<{ audit_type: string; sensitivity_label: string }>(`SELECT audit_type, sensitivity_label FROM audit_runs WHERE context LIKE '%' || $1 || '%'`, [id.page]));
-    expect(audits).toEqual([{ audit_type: "redaction_fidelity", sensitivity_label: C }]);
-  });
-});
-
-describe("Audit's check", () => {
-  it("reads the original and the redacted page, returns the work with reasons that stay at the page's label, and the redaction opens again", async () => {
-    const work = await audit("get_redaction_to_check", { page_id: id.page });
-    expect(work.parts[2].as_written).toContain(SECRET);
-    expect(work.parts[2].as_redacted).not.toContain(SECRET);
-    expect(work.parts[2].removals[0].note).toBe("An output figure a counterparty could use.");
-    expect(work.least_sure).toHaveLength(1);
-    const [asked] = await system(() => rawQuery<{ context: string }>(`SELECT r.context FROM audit_runs r JOIN release_pages p ON p.audit_run_id = r.id WHERE p.id = $1`, [id.page]));
-    expect(asked!.context).toContain(
-      "The policy protects what the readers on the other side do not already have: look_at_destination shows what is already where they read."
-    );
-
-    const returned = await audit("record_fidelity_outcome", { page_id: id.page, outcome: "return", reasons: `The target of 4500 in part 3 lets a reader bound the figure ${SECRET}.` });
-    expect(returned.success).toBe(true);
-    const record = (await atA(() => receivedRelease(id.release!)))!;
-    expect((record.nodes as any[])[0].versions[0].held_because).toBe("waiting for funds: none of the budgets that pay for its redaction could pay for it");
-    expect((record.acts as any[]).map((a) => a.what)).toEqual(["asked for the release", "the check returned the redaction to be done again"]);
-    expect(JSON.stringify(record)).not.toContain("target of");
-    const [action] = await system(() => rawQuery<{ status: string }>(`SELECT status FROM actions WHERE exclusion_group = $1`, [`redact:${id.page}`]));
-    expect(action!.status).toBe("open");
-
-    const page = await tool(id.page!, "get_page_to_redact");
-    expect(page.round).toBe(2);
-    expect(page.returned_by_audit).toContain("4500");
-    expect(page.parts[2].removals).toHaveLength(1);
-    await tool(id.page!, "redact", { part: 3, passage: "a target of 4500", category: "commercial figures", note: "Bounds the figure." });
-    const finished = await tool(id.page!, "finish_redaction", { least_sure: [{ part: 4, why: "The calibration month may identify the auditor." }] });
-    const [roots] = await atA(() => rawQuery<{ roots: any[]; root: string; round: number }>(`SELECT roots, root, round FROM received_pages WHERE id = $1`, [id.page]));
-    expect(roots!.round).toBe(2);
-    expect(roots!.root).toBe(finished.root);
-    expect(roots!.roots.map((r) => r.round)).toEqual([1, 2]);
-  });
-
-  it("passes the work with one of three fixed answers, which is all the other side is told", async () => {
-    expect((await audit("record_fidelity_outcome", { page_id: id.page, outcome: "pass", answer: "it is fine", reasons: "x" })).code).toBe("ANSWER_NEEDED");
-    const passed = await audit("record_fidelity_outcome", { page_id: id.page, outcome: "pass", answer: "supports_in_part", reasons: "The figures are gone and nothing else was removed." });
-    expect(passed.success).toBe(true);
+    // The other side is told it waits on its parties.
     const record = (await atA(() => receivedRelease(id.release!)))!;
     const version = (record.nodes as any[])[0].versions[0];
-    expect(version.audit).toBe("The reasoning shown supports the verdict in part.");
+    expect(version.audit).toBeNull();
     expect(version.state).toBe("held");
     expect(version.held_because).toMatch(/^waiting on (Acme|Borealis) \d+ and (Acme|Borealis) \d+$/);
   });
@@ -377,7 +329,7 @@ describe("the gate", () => {
     expect(figure.as_written).toContain(SECRET);
     expect(figure.as_it_would_be_released).toBe("The meter data shows [redacted: commercial figures] against [redacted: commercial figures].");
     expect(figure.removals_by_category).toEqual({ "commercial figures": 2 });
-    expect(figure.audit).toBe("The reasoning shown supports the verdict in part.");
+    expect(figure.audit).toBeNull();
     expect(figure.rests_on.map((r: any) => r.standing)).toEqual(["waiting", "waiting"]);
 
     // Acme's reviewer reads the page's label: nothing tells them they are shown less.
@@ -574,7 +526,7 @@ describe("what the destination sees", () => {
     expect(await atB(() => receivedRelease(id.release!))).toBeNull();
     expect(await atB(() => receivedPage(id.page!))).toBeNull();
     expect(await atB(() => rawQuery(`SELECT 1 FROM received_parts`))).toEqual([]);
-    // The Redactor's and Audit's tools at the destination label find no page.
+    // The Redactor's tools at the destination label find no page.
     const fromA = JSON.parse(await redactorAt(A, () => executeRedactorTool("get_page_to_redact", {}, { pageId: id.page! })));
     expect(fromA).toEqual({ success: false, code: "PAGE_NOT_FOUND", message: "No page under a release has that id at a label this work reads." });
     const everythingAtA = await atA(async () =>
@@ -601,7 +553,7 @@ describe("arrival at the destination label", () => {
     expect(source!.raw_content).toContain("source 2: unknown, supplied by an outside party, an interest in this node is recorded for it, fingerprint aaaa1111");
     expect(source!.raw_content).toContain("source 3: unknown, supplied by an outside party, no interest in this node is recorded for it");
     expect(source!.raw_content).toContain("Parts: 12, of which 2 are held (a paragraph of reasoning, an argument against).");
-    expect(source!.raw_content).toContain("Audit's check of the redaction: The reasoning shown supports the verdict in part.");
+    expect(source!.raw_content).not.toContain("Audit's check");
     expect(source!.raw_content).toContain("[redacted: commercial figures]");
     expect(source!.raw_content).not.toContain(SECRET);
 
@@ -696,7 +648,7 @@ describe("two people deciding at once", () => {
       const asked = await askRelease({ nodeId: id.node!, pageLabel: C, toLabel: A, form: "once", scope: "node", actor: actor.director! });
       const record = (await atA(() => receivedRelease(asked.release_id)))!;
       const pageId = (record.nodes as any[])[0].versions[0].page_id as string;
-      await throughTheCheck(pageId);
+      await toTheGate(pageId);
       const all = (parts: Array<number | null>) => parts.map((part) => ({ page_id: pageId, part }));
       // Everything but the page itself, which rests on both outside parties.
       await decideAtGate({ actor: actor.acme!, partyId: id.acme!, items: all([1, 2, 3, 4, 5, 8, 10]), decision: "consent" });
@@ -797,11 +749,11 @@ describe("a standing release of a node with what sits under it", () => {
     // The figure stands in the summary and in the reasoning, and is removed from both. The Redactor also holds the
     // paragraph of reasoning, with a reason from the fixed list and a note that stays at the page's label.
     const told = await tool(id.rootPage!, "get_page_to_redact");
-    expect(told.gate).toBe("The Redactor decides: what you let through goes to its readers once Audit has checked your work, and nobody decides after you.");
+    expect(told.gate).toBe("The Redactor decides: what you let through goes to its readers, and nobody decides after you.");
     expect((await tool(id.rootPage!, "redact", { part: 2, passage: SECRET, category: "commercial figures", note: "A serial number." })).success).toBe(true);
     expect((await tool(id.rootPage!, "hold_part", { part: 3, reason: "because", note: "x" })).code).toBe("BAD_REASON");
     expect((await tool(id.rootPage!, "hold_part", { part: 3, reason: "security", note: `The paragraph describes the test rig (${SECRET}).` })).success).toBe(true);
-    await throughTheCheck(id.rootPage!, { redact: { part: 3, passage: SECRET }, answer: "supports" });
+    await toTheGate(id.rootPage!, { redact: { part: 3, passage: SECRET } });
     const page = (await atA(() => receivedPage(id.rootPage!)))!;
     // Nobody waited on a person: the page, its wording and the summary with its mark went when the check passed.
     expect(page.state).toBe("released_in_part");
@@ -844,10 +796,10 @@ describe("a standing release of a node with what sits under it", () => {
     await followReleases();
     const record = (await atA(() => receivedRelease(id.standing!)))!;
     const pageId = (record.nodes as any[])[0].versions[0].page_id;
-    // The Redactor holds the whole item, as a person could, and finishes; Audit passes its work.
+    // The Redactor holds the whole item, as a person could, and finishes.
     const said = await tool(pageId, "hold_part", { reason: "policy", note: `The verdict itself gives away the answer to a test still in use (${SECRET}).` });
     expect(said.success).toBe(true);
-    await throughTheCheck(pageId, { answer: "supports" });
+    await toTheGate(pageId);
     const after = (await atA(() => receivedRelease(id.standing!)))!;
     const version = (after.nodes as any[])[0].versions[0];
     expect(version.state).toBe("held");
@@ -967,7 +919,6 @@ describe("a page shown outside the deployment", () => {
     const pageId = (record.nodes as any[])[0].versions[0].page_id as string;
     const atPage = async (agent: string, run: () => Promise<string>) => JSON.parse(await runAtLabel(A, "a run at a", () => withAgent(agent, run)));
     expect((await atPage("redactor", () => executeRedactorTool("finish_redaction", { least_sure: [] }, { pageId }))).success).toBe(true);
-    expect((await atPage("audit", () => executeAuditTool("record_fidelity_outcome", { page_id: pageId, outcome: "pass", answer: "supports", reasons: "Nothing was removed." }, {}))).success).toBe(true);
 
     // The version at a rested on the page shown from c, so it takes the releases that page took, and the organization's for its own memos.
     const [needs] = await system(() => rawQuery<{ rests_on: string[] }>(`SELECT rests_on FROM release_pages WHERE id = $1`, [pageId]));
@@ -1016,7 +967,7 @@ describe("a quantity's page and a question's page", () => {
     expect(page.always_released.sources).toEqual([{ source: 1, kind: "unknown", fingerprint: null, supplied_by: "an_outside_party", interest_recorded: true }]);
     // The estimate names its run, so the page says what is known of that run's log (here: none was recorded).
     expect(page.always_released.made.run_log).toEqual({ sealed: false, seal: null, steps: null, chain_verifies: null });
-    await throughTheCheck(pageId, { answer: "supports" });
+    await toTheGate(pageId);
 
     // A holder of release who reads neither the page's label nor the node is shown the node's wording as the page would show it.
     const outside = (await gateQueue({ ...actor.acme!, clearance: ["public"] })) as { items: any[] };
@@ -1067,7 +1018,7 @@ describe("a quantity's page and a question's page", () => {
     expect(page.always_released.gaps.requests).toHaveLength(1);
     expect(page.always_released.gaps.requests[0]).toMatchObject({ state: "open", addressed_to_someone: true });
     expect(JSON.stringify(page.always_released)).not.toContain("maintenance team");
-    await throughTheCheck(pageId, { answer: "supports" });
+    await toTheGate(pageId);
     await releaseAllFor(actor.org!, id.org!, pageId);
     const shown = (await atA(() => receivedPage(pageId)))!;
     expect(shown.state).toBe("released_whole");
@@ -1114,7 +1065,7 @@ describe("a mirrored node's page shown to the public label", () => {
       const forEveryone = (await asPerson(["public"], () => receivedRelease(asked.release_id)))!;
       expect(forEveryone.released_to).toBe('readers at "public"');
       const pageId = (forEveryone.nodes as any[])[0].versions[0].page_id as string;
-      await throughTheCheck(pageId, { answer: "supports" });
+      await toTheGate(pageId);
       await releaseAllFor(actor.org!, id.org!, pageId);
       const shown = (await asPerson(["public"], () => receivedPage(pageId)))!;
       expect(shown.state).toBe("released_whole");

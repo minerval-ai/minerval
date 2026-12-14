@@ -34,7 +34,6 @@ import { offerPetitionBelow, setGateOffer, type GateOffer } from "../../src/serv
 import { gateItemFor } from "../../src/services/gate-service.js";
 import { gateBacklog } from "../../src/services/release-gate-service.js";
 import { executeRedactorTool } from "../../src/llm/tools/redactor-tools.js";
-import { executeAuditTool } from "../../src/llm/tools/audit-tools.js";
 import { getRequest, listRequests, paidFromBelowNote, recordWork, requestBrief, setRequestState } from "../../src/services/request-service.js";
 import { answerableBelow } from "../../src/services/request-adoption-service.js";
 import { grantEscrowBreakdown, regrantEdges } from "../../src/services/regrant-service.js";
@@ -510,7 +509,7 @@ describe("work asked for from below", () => {
       expect(JSON.stringify(waiting)).not.toContain(ROOM);
       expect(JSON.stringify(waiting)).not.toContain(SECRET);
 
-      // The Redactor decides: one passage removed, the rest let through. Audit passes its work. No person acts.
+      // The Redactor decides: one passage removed, the rest let through. No person acts.
       const redactor = async (name: string, input: Record<string, unknown> = {}) =>
         JSON.parse(await at(ROOM, () => withAgent("redactor", () => executeRedactorTool(name, input, { pageId: item.item_id })))) as Record<string, any>;
       const page = await redactor("get_page_to_redact");
@@ -518,8 +517,6 @@ describe("work asked for from below", () => {
       const part = page.parts.find((p: any) => p.text.includes(SECRET)).part;
       expect((await redactor("redact", { part, passage: SECRET, category: "commercial figures", note: "An account number." })).success).toBe(true);
       expect((await redactor("finish_redaction", { least_sure: [] })).success).toBe(true);
-      const passed = JSON.parse(await at(ROOM, () => withAgent("audit", () => executeAuditTool("record_fidelity_outcome", { page_id: item.item_id, outcome: "pass", reasons: "The one removal is covered." }, {}))));
-      expect(passed.success, JSON.stringify(passed)).toBe(true);
       expect(await system(() => rawQuery(`SELECT 1 FROM release_acts WHERE page_id = $1 AND by = 'person'`, [item.item_id]))).toEqual([]);
 
       // At the company label: the answer is work on the Steward's request, and a source on its node, with the mark and without the passage.
@@ -565,7 +562,6 @@ describe("work asked for from below", () => {
       const why = petitionPage.parts.find((p: any) => p.text.includes(SECRET)).part;
       expect((await petitionRedactor("redact", { part: why, passage: SECRET, category: "commercial figures", note: "An account number." })).success).toBe(true);
       expect((await petitionRedactor("finish_redaction", { least_sure: [] })).success).toBe(true);
-      expect(JSON.parse(await at(ROOM, () => withAgent("audit", () => executeAuditTool("record_fidelity_outcome", { page_id: asking.item_id, outcome: "pass", reasons: "Covered." }, {})))).success).toBe(true);
       const raised = await at(A, () => rawQuery<{ summary: string }>(`SELECT summary FROM mandate_inbox WHERE grant_id = $1 AND detail->>'gate_item' = $2`, [grantId, asking.item_id]));
       expect(raised).toHaveLength(1);
       expect(raised[0]!.summary).toContain("asks it for 5.00 owls more");

@@ -228,10 +228,7 @@ export interface AuditMessage {
     | "contributor_review"
     | "anomaly_investigation"
     // Triage of the agents' own reports (#366): cluster, rank, set status.
-    | "report_triage"
-    // The check of a Redactor's work on a page that is to be shown below its
-    // label (release-service.ts): once for each round of redaction.
-    | "redaction_fidelity";
+    | "report_triage";
   context: string;
   // The audit_runs row this message executes (#180): findings attach to it,
   // and completion is recorded on it. Absent only for hand-crafted messages.
@@ -563,10 +560,7 @@ export async function requestAudit(input: {
     | "prize_check_error"
     // The Extractor reported text addressed to the agents rather than to a
     // source's readers (#740): deduped per source.
-    | "injected_source"
-    // A Redactor finished a page that is to be shown below its label
-    // (release-service.ts): deduped per page and round.
-    | "redaction_finished";
+    | "injected_source";
   dedupeKey?: string;
   /** The mandate the audit examines, if any: it may not fund its own audit. */
   subjectGrantId?: string | null;
