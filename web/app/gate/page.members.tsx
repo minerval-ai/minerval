@@ -73,10 +73,11 @@ function href(party: string, kind: string | undefined, item?: string): string {
   return `/gate?${q.toString()}`;
 }
 
-/** What an item is called in the queue and at the head of the document: the node's words, or the kind's. */
+/** What an item is called in the queue and at the head of the document: the node's words, the item's own title, or the kind's. */
 function titleOf(item: QueueItem): { text: string; serif: boolean; faint?: boolean } {
   if (item.node) return { text: item.node, serif: true };
   if (item.wording_as_it_would_be_released) return { text: item.wording_as_it_would_be_released, serif: true };
+  if (item.title_as_it_would_be_released) return { text: item.title_as_it_would_be_released, serif: true };
   if (item.kind_of_thing !== "page") return { text: capital(item.kind_of_thing_in_words), serif: false };
   return { text: "A page of a node you do not read", serif: false, faint: true };
 }

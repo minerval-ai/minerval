@@ -1659,6 +1659,10 @@ export async function gateQueue(
       // is at another label the page does not carry its wording, and it is
       // given only to a person who reads the node (`node`, below).
       const wording = parts.find((p) => p.kind === "wording");
+      // What names an item that is not a node's page: a report's title, a mandate's name, the words a node is
+      // proposed in. Shown as it would be released, as the wording is, so the queue does not call every item of a
+      // kind by the kind's description.
+      const title = wording ? undefined : parts.find((p) => p.kind === "title" || p.kind === "name" || p.kind === "proposed");
       const base = {
         item_id: page.id,
         page_id: page.id,
@@ -1673,6 +1677,7 @@ export async function gateQueue(
         // What is shown whenever anything of the page is shown, and so with any part this person releases.
         always_released: JSON.parse(page.header),
         ...(wording ? { wording_as_it_would_be_released: wording.redacted ?? wording.original } : {}),
+        ...(title ? { title_as_it_would_be_released: title.redacted ?? title.original } : {}),
         audit: auditAnswerWords(page.audit_answer, acts),
         waiting_since: page.checked_at?.toISOString() ?? null,
         ...(reads ? {} : { seen_as_released: SEEN_AS_RELEASED }),
