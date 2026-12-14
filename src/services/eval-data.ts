@@ -107,6 +107,7 @@ export const COPIED: readonly string[] = [
   "bounties",
   "budget_jobs",
   "case_elements",
+  "case_successions",
   "claim_formalizations",
   "claim_instance_reading_log",
   "claim_instance_readings",

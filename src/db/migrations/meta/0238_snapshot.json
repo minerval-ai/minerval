@@ -1,5 +1,5 @@
 {
-  "id": "65994b60-0d2f-4e82-a124-abd9e5e3c270",
+  "id": "bfb8f97a-0cc5-499d-a36b-6e9cfc6ee589",
   "prevId": "912426e3-a3a2-4ffe-b82c-6a0aa3daae60",
   "version": "7",
   "dialect": "postgresql",
@@ -4024,193 +4024,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.arrived_judgments": {
-      "name": "arrived_judgments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "claim_id": {
-          "name": "claim_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "argument_id": {
-          "name": "argument_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "release_id": {
-          "name": "release_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_page_id": {
-          "name": "received_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "judgment_kind": {
-          "name": "judgment_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reasoning": {
-          "name": "reasoning",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "held_parts": {
-          "name": "held_parts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "from_face": {
-          "name": "from_face",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "judged_at": {
-          "name": "judged_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "arrived_at": {
-          "name": "arrived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "replaced_at": {
-          "name": "replaced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        }
-      },
-      "indexes": {
-        "uq_arrived_judgments_current": {
-          "name": "uq_arrived_judgments_current",
-          "columns": [
-            {
-              "expression": "claim_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "COALESCE(argument_id, '00000000-0000-0000-0000-000000000000'::uuid)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "release_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sensitivity_label",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "replaced_at IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "arrived_judgments_claim_id_claims_id_fk": {
-          "name": "arrived_judgments_claim_id_claims_id_fk",
-          "tableFrom": "arrived_judgments",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "claim_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "arrived_judgments_argument_id_arguments_id_fk": {
-          "name": "arrived_judgments_argument_id_arguments_id_fk",
-          "tableFrom": "arrived_judgments",
-          "tableTo": "arguments",
-          "columnsFrom": [
-            "argument_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "arrived_judgments_sensitivity_label_labels_name_fk": {
-          "name": "arrived_judgments_sensitivity_label_labels_name_fk",
-          "tableFrom": "arrived_judgments",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_arrived_judgments_kind": {
-          "name": "ck_arrived_judgments_kind",
-          "value": "\"arrived_judgments\".\"judgment_kind\" IN ('assessment', 'quantity_estimate', 'question_assessment', 'artifact_assessment', 'argument_evaluation')\n          AND (\"arrived_judgments\".\"argument_id\" IS NOT NULL) = (\"arrived_judgments\".\"judgment_kind\" = 'argument_evaluation')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.artifact_assessments": {
       "name": "artifact_assessments",
       "schema": "",
@@ -7252,6 +7065,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "regime": {
+          "name": "regime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "departure": {
           "name": "departure",
           "type": "text",
@@ -7431,7 +7250,7 @@
         },
         "ck_case_elements_type": {
           "name": "ck_case_elements_type",
-          "value": "\"case_elements\".\"element_type\" IN ('claim', 'step', 'side_claim', 'evidence', 'defeater')"
+          "value": "\"case_elements\".\"element_type\" IN ('claim', 'step', 'side_claim', 'evidence', 'defeater', 'assumption', 'case', 'model')"
         },
         "ck_case_elements_step": {
           "name": "ck_case_elements_step",
@@ -7439,7 +7258,174 @@
         },
         "ck_case_elements_defeater": {
           "name": "ck_case_elements_defeater",
-          "value": "CASE WHEN \"case_elements\".\"element_type\" = 'defeater'\n               THEN \"case_elements\".\"standing\" IN ('open', 'answered', 'sustained')\n                    AND (\"case_elements\".\"accepted_by\" IS NULL OR (\"case_elements\".\"standing\" = 'sustained' AND \"case_elements\".\"acceptance\" IS NOT NULL))\n               ELSE \"case_elements\".\"standing\" IS NULL AND \"case_elements\".\"accepted_by\" IS NULL AND \"case_elements\".\"acceptance\" IS NULL END"
+          "value": "CASE WHEN \"case_elements\".\"element_type\" = 'defeater'\n               THEN \"case_elements\".\"standing\" IN ('open', 'answered', 'sustained')\n                    AND (\"case_elements\".\"accepted_by\" IS NULL OR (\"case_elements\".\"standing\" = 'sustained' AND \"case_elements\".\"acceptance\" IS NOT NULL))\n               WHEN \"case_elements\".\"element_type\" = 'assumption'\n               THEN \"case_elements\".\"standing\" IS NULL AND (\"case_elements\".\"accepted_by\" IS NULL) = (\"case_elements\".\"acceptance\" IS NULL)\n               ELSE \"case_elements\".\"standing\" IS NULL AND \"case_elements\".\"accepted_by\" IS NULL AND \"case_elements\".\"acceptance\" IS NULL END"
+        },
+        "ck_case_elements_regime": {
+          "name": "ck_case_elements_regime",
+          "value": "CASE WHEN \"case_elements\".\"element_type\" = 'model' THEN \"case_elements\".\"regime\" IS NOT NULL ELSE \"case_elements\".\"regime\" IS NULL END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.case_successions": {
+      "name": "case_successions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "earlier_case_id": {
+          "name": "earlier_case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "sensitivity_label": {
+          "name": "sensitivity_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "minerval_default_label()"
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'local'"
+        }
+      },
+      "indexes": {
+        "uq_case_successions_pair": {
+          "name": "uq_case_successions_pair",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "earlier_case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sensitivity_label",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "origin",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_case_successions_earlier": {
+          "name": "idx_case_successions_earlier",
+          "columns": [
+            {
+              "expression": "earlier_case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "case_successions_case_id_claims_id_fk": {
+          "name": "case_successions_case_id_claims_id_fk",
+          "tableFrom": "case_successions",
+          "tableTo": "claims",
+          "columnsFrom": [
+            "case_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "case_successions_earlier_case_id_claims_id_fk": {
+          "name": "case_successions_earlier_case_id_claims_id_fk",
+          "tableFrom": "case_successions",
+          "tableTo": "claims",
+          "columnsFrom": [
+            "earlier_case_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "case_successions_sensitivity_label_labels_name_fk": {
+          "name": "case_successions_sensitivity_label_labels_name_fk",
+          "tableFrom": "case_successions",
+          "tableTo": "labels",
+          "columnsFrom": [
+            "sensitivity_label"
+          ],
+          "columnsTo": [
+            "name"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_case_successions_origin": {
+          "name": "ck_case_successions_origin",
+          "value": "\"case_successions\".\"origin\" IN ('local', 'mirror')"
+        },
+        "ck_case_successions_not_self": {
+          "name": "ck_case_successions_not_self",
+          "value": "\"case_successions\".\"case_id\" <> \"case_successions\".\"earlier_case_id\""
         }
       },
       "isRLSEnabled": false
@@ -17464,238 +17450,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gate_arrivals": {
-      "name": "gate_arrivals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "release_id": {
-          "name": "release_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_page_id": {
-          "name": "received_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin_key": {
-          "name": "origin_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "row_table": {
-          "name": "row_table",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "row_id": {
-          "name": "row_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held": {
-          "name": "held",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "from_face": {
-          "name": "from_face",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "first_arrived_at": {
-          "name": "first_arrived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_arrived_at": {
-          "name": "last_arrived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        }
-      },
-      "indexes": {
-        "uq_gate_arrivals_origin": {
-          "name": "uq_gate_arrivals_origin",
-          "columns": [
-            {
-              "expression": "release_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "origin_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sensitivity_label",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_gate_arrivals_row": {
-          "name": "idx_gate_arrivals_row",
-          "columns": [
-            {
-              "expression": "row_table",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "row_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gate_arrivals_sensitivity_label_labels_name_fk": {
-          "name": "gate_arrivals_sensitivity_label_labels_name_fk",
-          "tableFrom": "gate_arrivals",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_gate_arrivals_table": {
-          "name": "ck_gate_arrivals_table",
-          "value": "\"gate_arrivals\".\"row_table\" IN ('claims', 'arguments', 'claim_relationships')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.gate_selections": {
-      "name": "gate_selections",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "node_ids": {
-          "name": "node_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "made_by": {
-          "name": "made_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "made_holding": {
-          "name": "made_holding",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "made_at": {
-          "name": "made_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "gate_selections_made_by_contributors_id_fk": {
-          "name": "gate_selections_made_by_contributors_id_fk",
-          "tableFrom": "gate_selections",
-          "tableTo": "contributors",
-          "columnsFrom": [
-            "made_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "gate_selections_sensitivity_label_labels_name_fk": {
-          "name": "gate_selections_sensitivity_label_labels_name_fk",
-          "tableFrom": "gate_selections",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -32548,7 +32302,7 @@
         },
         "ck_releases_kind": {
           "name": "ck_releases_kind",
-          "value": "\"releases\".\"kind\" IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection')"
+          "value": "\"releases\".\"kind\" IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal')"
         },
         "ck_releases_subject": {
           "name": "ck_releases_subject",

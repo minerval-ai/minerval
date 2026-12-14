@@ -13,7 +13,7 @@ import type {
 // Sample source pages for the offline preview (#507): a corrected paper with
 // two examinations, a think-tank report with copies and a later edition but no
 // examination, a transcript with almost nothing recorded, and a post quoted
-// once for one claim (the quiet page). Invented examples, written so each
+// once for one claim (the quiet page), and an eval session's report. Invented examples, written so each
 // state of the page has something to show.
 
 type Leaf = {
@@ -470,6 +470,125 @@ function transitContext(): SourceContext {
   };
 }
 
+// --- an eval session's report, filed as a source on one claim ---------------
+// The report as eval-session-service.ts files it: a markdown document, each
+// field under its own heading, the findings under their headlines, the files
+// they rest on appended, the session's record last. Long enough that the
+// sections no claim quotes fold to their headings.
+
+const NEGATION = {
+  id: "matcher-misses-negations",
+  text: "The Matcher often fails to recognise a claim stated as the negation of one the graph holds.",
+  status: "doubtful" as AssessmentStatus,
+};
+
+function evalReport(): SourcePage {
+  const id = "eval-report";
+  const p = (pid: string, text: string, instances?: DocumentInstance[]) => ({ id: pid, kind: "passage" as const, text, ...(instances ? { instances } : {}) });
+  const findings: Array<[string, string, string]> = [
+    ["Negations are matched as often as rewordings", "Of 120 negated claims, the Matcher returned the held claim for 113 (94%), against 115 of 120 rewordings (96%).", "results/table_a.md; analysis.json (match_rates)."],
+    ["Double negations are the weak case", "Claims negated twice were matched 31 of 40 times (78%). Most misses minted a new claim worded as the original.", "results/table_b.md."],
+    ["Quantity statements fold into their quantity", "Statements of a value were recorded as instances of the quantity in 38 of 40 cases.", "results/quantities.jsonl."],
+    ["Cost per match is flat across kinds", "Mean cost per match was $0.011 for negations and $0.010 for rewordings.", "billed_usd per pass in results/*.jsonl."],
+    ["No difference by subject field", "Rates by field (medicine, economics, physics, policy) differ by at most 3 points, inside the noise between repeats.", "analysis.json (by_field)."],
+    ["Search depth explains most misses", "In 6 of the 7 single-negation misses the Matcher tried one rewording and stopped.", "Tool-use counts from agent_steps; query in the transcript."],
+    ["No pass minted a duplicate of a rewording", "Every reworded claim the Matcher did not match was one it judged a different claim, and on reading 4 of the 5 were.", "results/table_a.md, hand coding in RESULTS.md."],
+    ["Repeats agree", "The three repeats agreed on 232 of 240 claims; the 8 that differed were all negations.", "analysis.json (repeat_agreement)."],
+    ["A harness fault, excluded and rerun", "Six passes failed on a database connection limit and were rerun; their lines are kept with ok=false.", "infra-faults.sh; PLAN.md amendment 1."],
+  ];
+  return {
+    facts: {
+      source: {
+        id,
+        url: "https://api.example.org/eval-sessions/0b5e2c1a-0000-4000-8000-000000000000/report",
+        title: "Does the Matcher recognise a claim stated as its negation?",
+        source_type: "report",
+        authors: [],
+        publisher: null,
+        published_date: null,
+        doi: null,
+        archived_url: null,
+        retrieved_at: "2026-11-30T10:00:00Z",
+        facts_checked_at: "2026-11-30T10:05:00Z",
+      },
+      versions: [],
+      copies: [],
+      copy_of: [],
+      events: [],
+      interests: [
+        {
+          party: "Minerval (its evaluation instrument)",
+          stake: "The report is Minerval's own evaluation of one of its agents, run in a copy of a deployment by a session of the same model family.",
+          claim_id: NEGATION.id,
+          recorded_at: "2026-11-30T10:00:00Z",
+        },
+      ],
+    },
+    document: buildDocument(id, [
+      { id: "er-outcome", section: "Outcome", children: [
+        p("er-o1", "The Matcher recognises a claim stated as its negation about as often as one stated in other words: 94% against 96%, over 120 claims of each kind.", [
+          inst(NEGATION, "The Matcher recognises a claim stated as its negation about as often as one stated in other words: 94% against 96%, over 120 claims of each kind.", {
+            support: "evidence_not_shown",
+            note: "The rates are internally consistent and the interval on the difference reproduces from the counts given. The per-claim results the findings cite were filed with the report, and the match rates in table_a agree with the summary. The claim set and the answer key were written by the session itself, which is the system's own instrument on the system's own model, and the report says so; the twice-negated set is small, and the report reads it as a weak case rather than claiming parity there. Read whole, the report weighs against the claim as stated, without settling how the Matcher does on negations outside this set.",
+          }, "denies"),
+        ]),
+        p("er-o2", "Two things qualify that:\n- **Double negations are the weak case.** 78% were matched.\n- **Most misses come from stopping early.** The Matcher tried one rewording and concluded the claim was new."),
+        p("er-o3", "Nothing in the run reached the open web; the copy held its fetches to the deployment's list."),
+      ] },
+      { id: "er-findings", section: "Findings", children: findings.map(([h, f, r], i) => ({
+        id: `er-f${i}`, section: `${i + 1}. ${h}`, children: [p(`er-f${i}a`, f), p(`er-f${i}b`, `Rests on: ${r}`)],
+      })) },
+      { id: "er-design", section: "How it was measured", children: [
+        p("er-d1", "**Primary comparison.** The match rate for negated claims against the match rate for reworded claims, on the same 120 held claims."),
+        p("er-d2", "Each held claim was negated once by a fixed rule and reworded once by hand before any pass, and both sets were committed before the passes ran."),
+        p("er-d3", "Each pass is one Matcher run on an empty copy holding only the 120 claims, so no pass sees another's work."),
+        p("er-d4", "Three repeats per version; rates are pooled across repeats and intervals are Wilson intervals on claims."),
+      ] },
+      { id: "er-scores", section: "Scores", children: [
+        p("er-s1", "| Set | Claims | Matched | Rate |\n|---|---|---|---|\n| Rewordings | 120 | 115 | 96% |\n| Negations | 120 | 113 | 94% |\n| Double negations | 40 | 31 | 78% |"),
+      ] },
+      { id: "er-open", section: "What remains open", children: [
+        p("er-q1", "**Not an outside audit.** The claims, the negations and the key were all written by this session."),
+        p("er-q2", "**An empty copy is not a full graph.** With many near neighbours, the Matcher may stop on a wrong candidate more often."),
+        p("er-q3", "A run against the deployment's full graph, with a key written outside the pipeline, would settle both."),
+      ] },
+      { id: "er-files", section: "Files the findings rest on", children: [
+        p("er-x0", "As they stood in the session's checkout at 9c1e4a7b2d10 when the session ended."),
+        { id: "er-x1", section: "results/table_a.md", children: [
+          p("er-x1a", "| Claim | Negation matched | Rewording matched |\n|---|---|---|\n| c001 | yes | yes |\n| c002 | yes | yes |\n| c003 | no | yes |"),
+        ] },
+        { id: "er-x2", section: "analysis.json", children: [
+          p("er-x2a", "```\n{\"match_rates\": {\"negation\": 0.942, \"rewording\": 0.958, \"double\": 0.775}}\n```"),
+        ] },
+      ] },
+      { id: "er-about", section: "About this session", children: [
+        p("er-a1", "Eval session 0b5e2c1a ended completed, having spent 31.2 of its 60 owls (0.4 of it the container's hours). It was run by claude-opus-5-5, commissioned by a person."),
+        p("er-a2", "Its code changes are on branch eval/0b5e2c1a (9c1e4a7b2d10), for a person to review and merge."),
+        p("er-a3", "The report is the session's account and is evidence to weigh, not a verified result: its transcript and its run are the record of what it did."),
+      ] },
+    ]),
+    examinations: [],
+  };
+}
+
+function evalContext(): SourceContext {
+  const empty = { total: 0, entries: [], rest: [] };
+  return {
+    lineage: { draws_on: empty, drawn_on_by: empty },
+    prominence: {
+      reach: { copies: 0, direct_copies: 0 },
+      structure: { claims: 1, origin_on: 1, origin_by_steward: 1, underlying_on: 0, downstream: 0, claims_read: 1 },
+      evidence: { readings_by_support: { evidence_not_shown: 1 }, read_whole: 1, claims_citing_findings: 0, notes: [] },
+    },
+    reviews: { document_reviews: [], claim_examinations: 0, segments: 40, requests: [] },
+    history: [
+      { at: "2026-11-30T10:20:00Z", kind: "reading", by: "claim_steward", text: "Read whole for one claim", claim: { id: NEGATION.id, text: NEGATION.text } },
+      { at: "2026-11-30T10:06:00Z", kind: "segmented", by: "segmenter", text: "Divided into 48 parts by its own structure", claim: null },
+      { at: "2026-11-30T10:00:00Z", kind: "retrieved", by: "graph", text: "Entered the graph; copy stored", claim: null },
+    ],
+  };
+}
+
 // --- context: lineage, prominence, history ------------------------------------------
 
 const src = (id: string, title: string, source_type: string, published_date: string | null) =>
@@ -645,9 +764,10 @@ export function getSourcePageFixture(id: string): SourcePage | null {
     case "think-tank-report": return { ...thinkTankReport(), context: thinkTankContext() };
     case "council-transcript": return { ...councilTranscript(), context: councilContext() };
     case "transit-post": return { ...transitPost(), context: transitContext() };
+    case "eval-report": return { ...evalReport(), context: evalContext() };
     default: return null;
   }
 }
 
 /** The sample ids, for the not-found page of the offline preview. */
-export const SOURCE_FIXTURE_IDS = ["registry-study", "think-tank-report", "council-transcript", "transit-post"] as const;
+export const SOURCE_FIXTURE_IDS = ["registry-study", "think-tank-report", "council-transcript", "transit-post", "eval-report"] as const;

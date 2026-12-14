@@ -144,11 +144,23 @@ that never reports closes `budget` or `failed`, with its spend settled.
 
 ### What comes back
 
-- **A report**, through the session's `report` tool: the outcome first,
-  each finding with what it rests on, the eval's design and why it
-  measures what the brief asks, scorecards, what remains open, and what the
-  commits change. A session that ended without one is asked once to give
-  it.
+- **A report**, through the session's `report` tool: a title, the outcome
+  first, each finding with a short headline and what it rests on, the
+  eval's design and why it measures what the brief asks, scorecards, what
+  remains open, what the commits change, and the files the findings rest
+  on (`evidence_files`). A session that ended without one is asked once to
+  give it.
+- **The files the findings rest on**, read by the runner from the checkout
+  when the session ends (`eval-session/report-files.mjs`): each named path
+  inside it that is a text file, at most 20 files, 100,000 characters each
+  and 400,000 in all, a file past a limit cut short or left out with the
+  reason. The session is told these limits in the tool. They are filed with
+  the report because its commits wait on a person's review, on a branch no
+  agent of the graph reads: without them every figure in a report was
+  evidence not shown (constitution §IV.1). The limits are on what one
+  source holds (`REPORT_FILE_LIMITS` in `src/services/session-report-text.ts`
+  says why); the session's record (`GET /eval-sessions/:id`) lists the
+  files by path, and their text is in the report.
 - **Code changes**, as a branch a person reviews and merges. The container
   never holds a GitHub credential: it hands back `git format-patch` output
   against its checkout. The worker reads the checkout's commit from
@@ -395,7 +407,18 @@ lableak cluster the Matcher joins paraphrases to their existing claim at
 least 90% of the time." A session commissioned with such claims in
 `claim_ids` is told them, and when it reports, its report is filed as a
 source (at `/eval-sessions/:id/report` on the deployment's API) and each
-claim's inbox gets a message pointing its Steward to it. The graph's
+claim's inbox gets a message pointing its Steward to it.
+
+The source is a markdown document (`src/services/session-report-text.ts`),
+so the segmenter divides it by its headings: Outcome, Findings (one
+heading per finding, its headline), How it was measured, Scores, What
+remains open, What the commits change, Files the findings rest on (each
+file whole, a markdown file as markdown and any other fenced), and About
+this session (its spend, model, commissioner, branch and run, the
+deployment's record rather than the session's words). Its title is the
+session's own, or the brief's first sentence cut at a word. Delivered to
+an agent's or a mandate's inbox, the same text names the files instead of
+carrying them. The graph's
 ordinary machinery then judges whether the eval is any good, whether the
 result counts, and where it is still disputed. A session that ended without
 a report files nothing.
