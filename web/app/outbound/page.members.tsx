@@ -86,7 +86,7 @@ export default async function OutboxPage({ searchParams }: { searchParams: Promi
     <WorkPage>
       <WorkHead
         title="Outbox"
-        sub={<HeadSub account={account} problem={accountProblem}>Everything leaving for the public graph</HeadSub>}
+        sub={<HeadSub account={account} problem={accountProblem}>What has left, or is about to leave, for the public graph, and what came back. What may leave is decided in Review.</HeadSub>}
         actions={
           <>
             {can(who, "administer") && (
@@ -428,37 +428,54 @@ function Reports({ listed, problem }: { listed: Awaited<ReturnType<typeof fetchR
   if (problem) return <Note tone="bad">{problem}</Note>;
   if (!listed) return null;
   const offered = listed.reports.filter((r) => r.offered_to_the_gate);
+  // At the gate and not yet sent: decided in Review, not here. Sent: what went, and what came back.
+  const waiting = offered.filter((r) => !r.sent);
+  const sent = offered.filter((r) => r.sent);
   const kept = listed.reports.filter((r) => !r.offered_to_the_gate);
+  const table = (rows: ReportForSending[], label: string, stage: string) => (
+    <Table label={label}>
+      <thead>
+        <tr>
+          <th>Report</th>
+          <th>Filed by</th>
+          <th>Kind</th>
+          <th>{stage}</th>
+          <th>What came back</th>
+          <th className="w-act" />
+        </tr>
+      </thead>
+      {rows.map((r) => (
+        <ReportRow key={r.report_id} r={r} />
+      ))}
+    </Table>
+  );
   return (
     <>
       <Section
-        title="At the gate to outside"
+        title="Waiting for a decision"
         aside={
           <>
-            reports about Minerval&apos;s machinery go to its maintainers <Tip>{british(listed.how_a_report_goes)}</Tip>
+            not sent yet: nothing of them has left. They are decided in <Link href="/gate?kind=report">Review</Link>{" "}
+            <Tip>{british(listed.how_a_report_goes)}</Tip>
           </>
         }
       >
-        {offered.length === 0 ? (
+        {waiting.length === 0 ? (
           <div className="w-tbox">
-            <Empty>No report at a label you read is about Minerval&apos;s machinery.</Empty>
+            <Empty>No report about Minerval&apos;s machinery waits at the gate.</Empty>
           </div>
         ) : (
-          <Table label="Reports at the gate to outside">
-            <thead>
-              <tr>
-                <th>Report</th>
-                <th>Filed by</th>
-                <th>Kind</th>
-                <th>At the gate</th>
-                <th>What came back</th>
-                <th className="w-act" />
-              </tr>
-            </thead>
-            {offered.map((r) => (
-              <ReportRow key={r.report_id} r={r} />
-            ))}
-          </Table>
+          table(waiting, "Reports waiting for a decision", "Where it stands")
+        )}
+      </Section>
+
+      <Section title="Sent to Minerval's maintainers" aside="each report goes once, marked private, with the parts consented when it left">
+        {sent.length === 0 ? (
+          <div className="w-tbox">
+            <Empty>No report has been sent yet.</Empty>
+          </div>
+        ) : (
+          table(sent, "Reports sent to Minerval's maintainers", "Sent")
         )}
       </Section>
 
@@ -519,7 +536,7 @@ function ReportRow({ r }: { r: ReportForSending }) {
               {waiting && (
                 <>
                   {" "}
-                  <Link href="/gate">Review</Link>
+                  <Link href={`/gate?kind=report&item=${r.at_the_gate.item_id}`}>Decide in Review →</Link>
                 </>
               )}
             </>
