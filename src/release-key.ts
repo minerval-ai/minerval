@@ -14,9 +14,8 @@
  * release before anything is signed with it, and the old one is taken out
  * in a later release.
  *
- * The list is empty until Minerval makes its key (`npm run release:sign --
- * keygen`) and writes the public half here. Until then no entry verifies:
- * the public graph accepts none, and a deployment says that it knows of
- * releases only from the notes in its own image.
+ * The private half of the key below is the release workflow's secret
+ * RELEASE_SIGNING_KEY. Its id is
+ * 675e89e71b400b87f6e93f1f6a3d636f9ad563cd0256939e925c253f0ff290a9.
  */
-export const RELEASE_PUBLIC_KEYS: readonly string[] = [];
+export const RELEASE_PUBLIC_KEYS: readonly string[] = ["wZ3m1A6Hs8DeaK70ZXo25BX7ayEhhrU+HYinVIwkcwM="];
