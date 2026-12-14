@@ -431,6 +431,12 @@ const configSchema = z.object({
   // run, which settles back well under it.
   capExtensionAnalysisOwls: z.coerce.number().default(1),
   capTextAnalysisOwls: z.coerce.number().default(0.1),
+  // An assess_text call's cap is also its run budget: the Extractor and a
+  // Matcher for each judged claim (up to 20, each with up to
+  // matcherBudgetUsd) spend from it, and a Matcher gets no more than the run
+  // has left. Set for the most claims a call may judge, not the average
+  // call, which settles back well under it.
+  capTextAssessmentOwls: z.coerce.number().default(10),
   // One lookout run (kind 'lookout_run'): an agent reading its brief, its
   // inbox, the graph and the open web, and raising candidates. The run is
   // shown this as its budget and works to it, so it is set for a run that
@@ -2100,6 +2106,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     capSourceIngestOwls: env.CAP_SOURCE_INGEST_OWLS,
     capExtensionAnalysisOwls: env.CAP_EXTENSION_ANALYSIS_OWLS,
     capTextAnalysisOwls: env.CAP_TEXT_ANALYSIS_OWLS,
+    capTextAssessmentOwls: env.CAP_TEXT_ASSESSMENT_OWLS,
     capLookoutRunOwls: env.CAP_LOOKOUT_RUN_OWLS,
     capCorrespondentRunOwls: env.CAP_CORRESPONDENT_RUN_OWLS,
     capRequestMatchingOwls: env.CAP_REQUEST_MATCHING_OWLS,

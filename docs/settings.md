@@ -435,7 +435,8 @@ still fix it. A machine setting always applies at a restart.
 | `pricing.cap_assessment_owls` | `CAP_ASSESSMENT_OWLS` | administrators | live | `2` | The most an ordered assessment costs its buyer. |
 | `pricing.cap_source_ingest_owls` | `CAP_SOURCE_INGEST_OWLS` | administrators | live | `10` | The most reading a submitted source costs. |
 | `pricing.cap_extension_analysis_owls` | `CAP_EXTENSION_ANALYSIS_OWLS` | administrators | live | `1` | The most the analysis of one page costs, and that run's budget. |
-| `pricing.cap_text_analysis_owls` | `CAP_TEXT_ANALYSIS_OWLS` | administrators | live | `0.1` | The most the analysis of a pasted text costs. |
+| `pricing.cap_text_analysis_owls` | `CAP_TEXT_ANALYSIS_OWLS` | administrators | live | `0.1` | The most a call to match_claim or extract_claims costs. |
+| `pricing.cap_text_assessment_owls` | `CAP_TEXT_ASSESSMENT_OWLS` | administrators | live | `10` | The most a call to assess_text costs, and that run's budget. |
 | `pricing.owls` | `OWLS` | administrators | restart | `sold` | Whether owls are sold, or created by this deployment's administrators. |
 | `pricing.model_price_refresh_hours` | `MODEL_PRICE_REFRESH_HOURS` | administrators | restart | `6` | How many hours apart the public lists of model prices are read. 0 never reads them. |
 | `pricing.model_prices` | `MODEL_PRICES` | administrators | live | empty | Prices this deployment states for models, for one the catalog does not price or in place of the catalog's. |

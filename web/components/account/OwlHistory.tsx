@@ -24,6 +24,7 @@ const OPS: Record<string, [one: string, many: string]> = {
   extension_analysis: ["Page analysis", "page analyses"],
   extension_chat: ["Extension chat", "extension chats"],
   text_analysis: ["Text analysis", "text analyses"],
+  text_assessment: ["Text assessment", "text assessments"],
   assistant: ["Assistant", "Assistant charges"],
 };
 
