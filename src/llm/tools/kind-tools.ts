@@ -106,8 +106,8 @@ export interface KindToolContext {
 export const ESTIMATE_SCHEMA = {
   type: "object",
   description:
-    "A value at the precision the evidence supports (§IV.2), in the quantity's unit: a proportion's " +
-    "figures are fractions, 0.83 for 83% and 1.5 for 150%. form is one of: distribution " +
+    "A value at the precision the evidence supports (§IV.2), in the quantity's unit: a proportion is " +
+    "written as a decimal where 1 is 100%: 0.83 for 83%, 1.5 for 150%. form is one of: distribution " +
     "(quantiles, at least two, as {p, v} with P(value <= v) = p, p strictly between 0 and 1, " +
     "increasing), interval (low and high, with level the coverage, 0.9 for a 90% interval), " +
     "bound (bound: {side: above|below, value}), magnitude (magnitude: the power of ten), point " +
@@ -148,7 +148,7 @@ export const ESTIMATE_SCHEMA = {
 const UNIT_SCHEMA = {
   type: "object",
   description:
-    "What the value is measured in. kind: proportion (a fraction, shown as a percentage), count (with noun: deaths, stars), " +
+    "What the value is measured in. kind: proportion (a decimal where 1 is 100%, shown as a percentage), count (with noun: deaths, stars), " +
     "currency (with currency: USD), temperature (with symbol), year (a calendar year), duration " +
     "(with symbol: years), rate (with noun and per: per year), or measure (anything else, with " +
     "symbol). scale: linear or log, where you have a view. min and max: the value's natural bounds.",
