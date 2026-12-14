@@ -93,8 +93,8 @@ Contribution Reviewer as a contribution like anyone's, its review paid
 from the escrow, so include that in your quote. The Matcher settles the
 node's kind and canonical wording, or finds the graph already holds it
 under other words; either way the items that named it bind to that node
-and are priced and run from then on. If the Reviewer rejects it they stay
-blocked with its reasons, and nothing else was spent on them. Tell the
+and are priced and run from then on. If the Reviewer rejects it they are
+cancelled with its reasons, and nothing else was spent on them. Tell the
 funder that the wording is the graph's to settle, not theirs or yours.
 
 An artifact (§II.6) is planned the same way: a list or a safety case the
