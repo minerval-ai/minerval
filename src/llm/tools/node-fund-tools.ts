@@ -9,7 +9,7 @@
  * so there is nothing for another role to call it on. Everything else the
  * money buys goes through the tools every agent with a budget has
  * (commission), once it is drawn onto the pass; the node's lookouts
- * (post_lookout) are paid from the fund itself, run by run.
+ * (post_lookout) hold budgets moved from the fund, or are paid from it run by run.
  *
  * Nothing here names who put money in: the Steward is told how much the
  * fund holds and how many funders it has, never who (invariant 6d).
