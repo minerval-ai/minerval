@@ -37,7 +37,7 @@
  *    Matcher, the Extractor and the Request Matcher;
  *  - a Correspondent, whose run is a mandate's but whose mandate's lookouts
  *    are its Grantmaker's and officers';
- *  - a lookout itself, which works for whoever posted it and changes only
+ *  - a lookout itself, which is its poster's instrument and changes only
  *    its own feeds' rules (set_feed_rule, feed-tools.ts).
  * feed_items, which every agent has, reads any lookout's items by its id.
  *

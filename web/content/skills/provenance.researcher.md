@@ -1,4 +1,4 @@
-# Method skill: Provenance (version 12)
+# Method skill: Provenance (version 11)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -100,8 +100,8 @@ your proposed summary, in the graph's voice, with a plain
 statement of whether you think the structure is material and why, and the
 Steward writes it or rewrites it.
 
-The rules for the rows are the rules above and admit no shortcut for
-delegated work: a reading only for a source you opened, an edge only with the
+The rules for the rows are the rules above and admit no shortcut for an
+instrument: a reading only for a source you opened, an edge only with the
 located passage, `source_read` and `target_read` honest, and a reading
 about whether the source bears its own assertion, never about whether the
 claim is true. Where you could not open a source, say so in the report

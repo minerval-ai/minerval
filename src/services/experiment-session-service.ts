@@ -3,7 +3,7 @@
  * sessions, commissioned like research, that design and run experiments on
  * models, with Inspect and its evals or with code of their own.
  *
- * A session is commissioned work, as an eval session is, and runs on the same
+ * A session is an instrument, as an eval session is, and runs on the same
  * container session harness (src/workers/session-harness.ts); it is not an
  * eval session and needs nothing of Minerval's code: no checkout, no copy of
  * the deployment. Whoever commissions it, a person from their owls or an

@@ -36,7 +36,7 @@ export default async function SkillPage({ params }: { params: Promise<{ name: st
   const agents = getAgentIndex();
   const roleName = (key: string) =>
     agents.find((a) => a.key === key)?.name ??
-    (key === "math-solver" ? "Solver" : key);
+    (key === "math-solver" ? "Solver (an instrument, not an administrator)" : key);
 
   const toc = [
     ...extractToc(body, { minDepth: 2, maxDepth: 3 }),
@@ -99,7 +99,8 @@ export default async function SkillPage({ params }: { params: Promise<{ name: st
           <p>
             Generated from the loader&rsquo;s composition table (<code>ROLE_VIEW</code> in{" "}
             <code>src/llm/prompts/skills.ts</code>). A role receives the listed sections in
-            document order; the solver receives no skill and no constitution.
+            document order; the solver is an instrument rather than an administrator and
+            receives no constitution.
           </p>
           <table>
             <thead>

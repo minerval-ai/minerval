@@ -215,7 +215,7 @@ count of claims or citations settles it.
 **Delegation.** Where a claim warrants more reading than one pass can give
 it, record what you have read and what remains, and set `marginal_yield`
 honestly so a later pass can continue. The mapping procedure is written so
-that a researcher working on your behalf could carry it out and hand you
+that an instrument working on your behalf could carry it out and hand you
 the map to weigh; the judgment that converts the map into a verdict is
 yours and is never delegated.
 
@@ -317,8 +317,8 @@ your proposed summary, in the graph's voice, with a plain
 statement of whether you think the structure is material and why, and the
 Steward writes it or rewrites it.
 
-The rules for the rows are the rules above and admit no shortcut for
-delegated work: a reading only for a source you opened, an edge only with the
+The rules for the rows are the rules above and admit no shortcut for an
+instrument: a reading only for a source you opened, an edge only with the
 located passage, `source_read` and `target_read` honest, and a reading
 about whether the source bears its own assertion, never about whether the
 claim is true. Where you could not open a source, say so in the report

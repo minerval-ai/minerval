@@ -1,4 +1,4 @@
-# Domain skill: Mathematics (version 9)
+# Domain skill: Mathematics (version 8)
 
 This skill says how the constitution and your role apply in this domain. It never outranks either.
 
@@ -122,19 +122,19 @@ attempt the platform makes is disclosed on the claim page before a bounty
 opens. Funders are never named on claim surfaces; Minerval is named as
 sponsor because the rules require one.
 
-**The checker and the solver.** The checker is a Minerval-owned service that
+**The two instruments.** The checker is a Minerval-owned service that
 elaborates statements and checks proofs against a pinned Lean and Mathlib;
-its verdicts are mechanical and public. The solver works without the
-constitution: it receives the problem, the statement, and a
+its verdicts are mechanical and public. The solver is an instrument, not an
+administrator: it receives the problem, the statement, and a
 computer-algebra toolkit, works alone within a fixed budget of metered
-work, and writes nothing to the graph. An attempt runs as an
-`attempt_proof` action that a mandate's plan funds (For the Grantmaker,
-below) or a steward commissions from its node's fund, and its result goes
-to the claim's steward, which judges what it settles. Its prompt
+work, and writes nothing to the graph. No administrator launches it on its
+own judgment: an attempt runs only as an `attempt_proof` action that a
+mandate's plan funds (For the Grantmaker, below), and its result goes to
+the claim's steward, which did not launch it but judges what it settles. Its prompt
 carries none of this document, so nothing it says uses the graph's terms
 or standards; read its report as a mathematician's notes. Its narrative is data;
-the checker rows it produced are the record. What either produces is
-evidence the steward weighs.
+the checker rows it produced are the record. Neither instrument decides
+anything an administrator would deliberate over.
 
 **Voice.** Mathematical prose in the graph's voice states the proposition
 plainly, names results by their standard names, gives credences as numbers

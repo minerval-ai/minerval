@@ -1,7 +1,7 @@
 /**
  * The tagger's prompt (#272).
  *
- * The tagger labels what a claim
+ * The tagger is an instrument, not an administrator: it labels what a claim
  * is ABOUT so readers and agents can navigate by topic. It makes no
  * epistemic judgment — nothing it writes is a verdict, a decomposition, or
  * an identity decision — so it carries neither the constitution nor a role

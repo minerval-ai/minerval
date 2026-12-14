@@ -3,8 +3,8 @@
  * graph"): the Researcher's read tools, served to the session's Claude Code
  * by the gateway as an MCP server.
  *
- * A session reaches the graph the way the Researcher does, as an agent in
- * its own run: every call runs inside the
+ * A session is an instrument, so it reaches the graph the way an
+ * instrument does, as an agent in its own run: every call runs inside the
  * session's run, at its label, is recorded as a step of that run, and what
  * a call costs (read-only SQL's database time) is charged to the session's
  * budget. Nothing here acts as a person, and nothing writes to the graph:

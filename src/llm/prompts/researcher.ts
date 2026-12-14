@@ -1,11 +1,11 @@
 /**
- * The researcher's prompt (#298): an agent an administrator commissions
- * for one bounded investigation, or that takes up a funded request.
+ * The researcher's prompt (#298): an instrument an administrator launches
+ * for one bounded investigation, answerable only to that administrator.
  *
  * Two layers, and the launcher chooses the first. By default the prompt
  * opens with the constitution in full, because most delegated work (read
  * this literature, trace this statistic, check whether this dataset shows
- * what the paper says) is done better by a researcher that shares the
+ * what the paper says) is done better by an instrument that shares the
  * graph's standards of evidence and voice. The launcher may drop it for a
  * task where it would compete with the problem for attention, which is the
  * solver's standing arrangement. The second layer is the role below. It
@@ -283,7 +283,7 @@ ${skillsSection("researcher")}`;
 /**
  * The paragraph on the researcher's own analysis. With the constitution
  * prepended (the default), §IV.1 already says all of it, so one sentence
- * sharpens it for delegated work; without the constitution, §IV.1's standard is
+ * sharpens it for an instrument; without the constitution, §IV.1's standard is
  * nowhere else in the prompt, so it is given in full.
  */
 const ANALYSIS_WITH_CONSTITUTION = `Hold your own analysis to §IV.1's standard, and higher: the administrator
@@ -416,10 +416,7 @@ export function buildResearcherTaskMessage(input: ResearcherTaskInput): string {
     : input.requestedBy === "curator" || input.requestedBy === "audit"
     ? `This investigation serves the ${input.requestedBy === "curator" ? "Curator's work on the graph's structure" : "Audit Agent's review of a decision"}. It writes nothing to the graph, so the provenance and examination tools are not in your toolset: what you find goes back in your report, as evidence for its judgment.`
     : input.claim
-    ? `The claim this investigation serves, as the graph states it:\n"${input.claim.text}"\n(claim id ${input.claim.id}; read its record with get_claim and get_decomposition.)` +
-      (has("propose_node")
-        ? " Where a source you read states something the graph does not hold, propose_node gets or mints its node through the Matcher, and you may record on that node as well, naming it in claim_id; a node you mint is assessed by its own Steward, not by you."
-        : "")
+    ? `The claim this investigation serves, as the graph states it:\n"${input.claim.text}"\n(claim id ${input.claim.id}; read its record with get_claim and get_decomposition.)`
     : input.examination
       ? "This investigation serves a mandate rather than one claim, so the provenance tools that record on a claim are not in your toolset; provenance_read_source is, for reading the document."
       : "This investigation serves a mandate rather than one claim, so the provenance tools, which record on a claim, are not in your toolset.";

@@ -2,7 +2,7 @@
  * Eval sessions (docs/eval-sessions.md, #1183): Claude Code sessions,
  * commissioned like research, that design and run evals of Minerval.
  *
- * A session is commissioned work. Whoever commissions it, a person from their
+ * A session is an instrument. Whoever commissions it, a person from their
  * owls or an agent from its own budget, writes the brief and pays the
  * budget in full; the session works to that budget, told up front and as it
  * goes, and what it does not spend goes back when it settles. It owns

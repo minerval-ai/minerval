@@ -340,7 +340,7 @@ describe("eval sessions", () => {
       return entries.items.properties.kind.enum;
     };
     expect(kinds()).toContain("eval_session");
-    expect(commissionForMandate().description).toMatch(/kind eval_session: a session that evaluates Minerval/);
+    expect(commissionForMandate().description).toMatch(/kind eval_session: an instrument for evaluating Minerval/);
 
     const funder = await seedUser("eval-mandate-funder");
     const { grantId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 50 * OWL });

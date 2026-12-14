@@ -1,9 +1,9 @@
 /**
  * The session gateway: what a container session's container talks to
  * instead of the world (docs/eval-sessions.md, "The gateway";
- * docs/experiment-sessions.md). The session kinds that run Claude Code in a
+ * docs/experiment-sessions.md). The instruments that run Claude Code in a
  * container of its own share it: each worker starts one and registers its
- * live sessions on it, each with what that kind offers.
+ * live sessions on it, each with what that instrument offers.
  *
  * A session's model calls come here with the session's token as their key.
  * Each is relayed through the LLM seam (client.ts relayMessages and
@@ -11,19 +11,19 @@
  * with withAgent: so the call is metered on the session's budget and
  * recorded as a step of its run, and "no model call outside a run" holds
  * with no exception (docs/run-log.md). Calls on the /test/ routes are calls
- * to a model under test, which a session kind that offers them can hold
+ * to a model under test, which an instrument that offers them can hold
  * (an experiment session's pre-registration) and records apart from the
  * session's own.
  *
  * The gateway also answers the session's runner: what it needs to start
  * (GET /session), its spend (GET /session/spend), and what it hands back
- * when it ends (POST /session/result); and, where the session kind offers
+ * when it ends (POST /session/result); and, where the instrument offers
  * them, a checkout (GET /session/checkout), the graph as an MCP server at
  * /mcp, embeddings, the deployment's outside services, and routes of the
- * session kind's own (GatewaySession.routes).
+ * instrument's own (GatewaySession.routes).
  *
  * It is also the container's only way to the open internet, where the
- * session kind holds sessions to a list of hosts ("allowlist"). The
+ * instrument holds sessions to a list of hosts ("allowlist"). The
  * container's network reaches nothing but the gateway, and the gateway
  * answers CONNECT as an HTTPS proxy: it opens a tunnel only to port 443 of
  * a host on the session's list that resolves to public addresses, and
@@ -85,7 +85,7 @@ export interface GatewaySession {
     underTest?: boolean;
   }): Promise<RelayResult>;
   /**
-   * Where the session kind offers the /test/ routes (calls to a model under
+   * Where the instrument offers the /test/ routes (calls to a model under
    * test): why such a call is refused now, or null when it may go. Without
    * it the /test/ routes are not served.
    */
@@ -105,12 +105,12 @@ export interface GatewaySession {
    * The deployment's graph for the copy to start from, as JSON lines written
    * through `write` (eval-data.ts), read in the session's run at its label;
    * null or absent where the session starts from the fixtures or the
-   * session kind runs no copy of Minerval. Returns the rows written per table.
+   * instrument runs no copy of Minerval. Returns the rows written per table.
    */
   data?: ((write: (chunk: string) => Promise<void>) => Promise<Record<string, number>>) | null;
   /** The deployment's own migrations, by path, so the copy's database is built at the deployment's schema. */
   migrations?(): Record<string, string>;
-  /** The tarball of the commit the session works on, where the session kind has one. */
+  /** The tarball of the commit the session works on, where the instrument has one. */
   checkout?(): Promise<Response>;
   /** What the runner hands back when the session ends. */
   result(payload: Record<string, unknown>): Promise<void>;
@@ -138,7 +138,7 @@ export interface GatewaySession {
     call(name: string, input: Record<string, unknown>): Promise<string>;
   };
   /**
-   * POST routes of the session kind's own, by path (e.g. "/session/preregistration"):
+   * POST routes of the instrument's own, by path (e.g. "/session/preregistration"):
    * each takes the JSON body and answers with JSON or a refusal. Held until
    * the container is shown to be confined, like everything private.
    */
@@ -499,7 +499,7 @@ export function startGateway(port: number, log: (...a: unknown[]) => void = cons
     }
 
     // A call to a model under test: the same relays, on the /test/ routes,
-    // where the session kind offers them and does not hold them now.
+    // where the instrument offers them and does not hold them now.
     const route = underTestRoute(asked);
     if (route.underTest) {
       if (!session.underTest) {

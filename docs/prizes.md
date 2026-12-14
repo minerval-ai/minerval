@@ -97,8 +97,9 @@ could not complete is no evidence at all.
 Minerval runs a solver of its own: an automated prover that receives the
 informal claim, the published formal statement, the correspondence note,
 and a computer-algebra toolkit, and works for hours at the platform's
-expense to produce a proof or disproof the checker accepts. It works
-without the constitution, writes nothing to any claim, and reports to the claim's steward, who
+expense to produce a proof or disproof the checker accepts. It is an
+instrument, not an administrator. It holds no standing on the graph,
+writes nothing to any claim, and reports to the claim's steward, who
 decides what the report means. Its narrative is data; the checker records
 it produced are the record.
 

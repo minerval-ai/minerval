@@ -1,10 +1,10 @@
 /**
  * Starting and stopping a session's container: the launcher the container
- * session kinds share (docs/eval-sessions.md, docs/experiment-sessions.md).
- * Each kind passes its own settings; nothing here belongs to one of them.
+ * session instruments share (docs/eval-sessions.md, docs/experiment-sessions.md).
+ * Each instrument passes its own settings; nothing here belongs to one of them.
  *
  * Two launchers: `ecs`, one Fargate task per session started with RunTask
- * from the session kind's task definition, and `docker`, a container on the
+ * from the instrument's task definition, and `docker`, a container on the
  * worker's own machine through the Docker CLI, for a packaged deployment and
  * for trying it by hand. Either way the container is given four things in its
  * environment, none of them a production credential: where the gateway is,
@@ -24,13 +24,13 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 
 /**
- * One session kind's container settings, read when they are used so an
+ * One instrument's container settings, read when they are used so an
  * administrator's change applies to the next container started.
  */
 export interface ContainerSettings {
   /** Short and lower-case: names the container ("minerval-<kind>-<id>") and the ECS task's startedBy. */
   kind: string;
-  /** What the kind's sessions are called in a refusal: "Eval sessions", "Experiment sessions". */
+  /** What the instrument's sessions are called in a refusal: "Eval sessions", "Experiment sessions". */
   noun: string;
   /** The prefix of the four variables the container is given: <prefix>_GATEWAY_URL, _SESSION_ID, _SESSION_TOKEN, _EGRESS. */
   envPrefix: string;
@@ -87,7 +87,7 @@ export interface SessionLauncher {
   stop(taskRef: string, reason: string): Promise<void>;
 }
 
-/** The container's environment: the four things it is given, named with the session kind's prefix. */
+/** The container's environment: the four things it is given, named with the instrument's prefix. */
 export function containerEnvironment(spec: LaunchSpec, envPrefix: string): Record<string, string> {
   return {
     [`${envPrefix}_GATEWAY_URL`]: spec.gatewayUrl,
@@ -242,7 +242,7 @@ export function dockerLauncher(settings: () => ContainerSettings): SessionLaunch
   };
 }
 
-/** The launcher a session kind's settings name. */
+/** The launcher an instrument's settings name. */
 export function sessionLauncher(settings: () => ContainerSettings): SessionLauncher {
   return settings().launcher === "ecs" ? ecsLauncher(settings) : dockerLauncher(settings);
 }

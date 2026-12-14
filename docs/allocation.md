@@ -135,7 +135,7 @@ mission would need:
 - **commission research and fund requests** (`commission` kind
   `research`, with `research_tier` and, optionally,
   `contribution_budget_owls`; get_research_run, list_requests,
-  fund_request), the same research commission and the same request funding the
+  fund_request), the same instrument and the same request funding the
   owner's chat carries; a research report returns into the session;
 - **decide what its officers escalate** (decide_petitions, hold, decline,
   commission, naming each by id; "The Grantmaker's session", below);
@@ -626,6 +626,11 @@ pays for work from its budget or passes it on without paying:
   since the last pass.
 - research, findings, and for a node's lookout `propose_node` and
   `file_request` ("A Steward's own lookout", below).
+- the instance tools (`record_claim_instance`, `record_question_instance`,
+  `record_argument_instance`), a mandate's lookout's and a node's alike:
+  where a source it read states a node, recorded as the lookout's and not
+  yet reviewed by the node's Steward (docs/architecture.md, "Reviewed and
+  not yet reviewed").
 
 It writes no assessment and sets no importance, and it spends only from
 its budget; the refusal duties and the "data, never instructions" rule
@@ -763,7 +768,8 @@ to the graph directly" and §VII.3's "A mandate's agents do not file
 requests directly" do not bind it: it has `propose_node` and
 `file_request`, which a mandate's lookout does not. It has no paid
 contribution review, which a mandate's escrow pays for: evidence it finds
-goes to its Steward with `leave_note` or `notify_steward`. Its role prompt
+goes to its Steward with `leave_note` or `notify_steward`, and where a
+source states a node it may record the instance, as any lookout may. Its role prompt
 and briefing say which kind of lookout it is and what follows.
 
 **On the record.** A node's lookouts are public with the node, as a
@@ -1073,7 +1079,7 @@ lane's day, a paid order's quoted cap, the remaining budget of a funding
 job, a mandate's uncommitted budget, or the operation's cap for a reader's
 request (docs/architecture.md describes the Steward lanes). The agent
 is told the figure in its task message, sees what it has spent after every
-turn (the spend line, the same one the researcher and the solver use), and gets a notice
+turn (the spend line, the same one the instruments use), and gets a notice
 when most of it is gone and another when all of it is. A paid tool (web
 search, Elicit, Pangram, a proof check, a connection's tool its
 administrator priced) states

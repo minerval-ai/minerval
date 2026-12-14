@@ -1,7 +1,7 @@
 # Eval sessions: Minerval evaluating itself
 
-An eval session is a Claude Code
-session for evaluating Minerval, launched by Minerval, that designs and runs evals of it. It can
+An eval session is an instrument for evaluating Minerval: a Claude Code
+session, launched by Minerval, that designs and runs evals of it. It can
 write an eval nobody has written yet, run the pipeline on a copy, score the
 output, and compare what changes when prompts or code do. The `corpus:*`
 suites (`scripts/corpus/`) are a library it may use, not the list of what
@@ -10,15 +10,16 @@ kept as a branch, and many of them belong in the codebase. It was built for
 #1183.
 
 Experiment sessions (docs/experiment-sessions.md), which run experiments on
-models and need nothing of Minerval's code, are a kind of session of their own on
+models and need nothing of Minerval's code, are an instrument of their own on
 the same container session harness (`src/workers/session-harness.ts`): the
 ledger, the run, the container and the watch described below are the
 harness's, and what is eval sessions' own (the checkout, the copy of Minerval,
 the branch) is in `src/workers/eval-session-executor.ts`.
 
-It is commissioned as the Researcher is (§VII.3): funded, briefed, working
-to a budget it can see, and reporting back; what it found reaches the graph
-as a source the Stewards of the claims it bears on weigh. Research on anything other than Minerval is the
+It is an instrument in the constitution's sense (Part VII,
+"Instruments"), like the Researcher: funded, briefed, working to a budget
+it can see, owning nothing, deciding nothing about what the graph says, and
+reporting back. Research on anything other than Minerval is the
 Researcher's. Anyone who runs a deployment can switch it on.
 
 ## What it is made of
@@ -424,7 +425,7 @@ a report files nothing.
 
 ## The graph
 
-A session reads the graph as the Researcher does: as an agent, in its own
+A session reads the graph as an instrument does: as an agent, in its own
 run. The gateway serves it an MCP server at `/mcp`, which the runner gives
 Claude Code with the session's token, offering the Researcher's read tools
 (`src/services/eval-graph-tools.ts`): the graph's nodes, assessments,

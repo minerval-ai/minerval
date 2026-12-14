@@ -43,7 +43,7 @@ import { sourceAddressProblem } from "../../services/reading-address.js";
 import { SOURCE_KIND_PROPERTY, applyStatedSourceKind, sourceKindRefusal } from "./source-kind.js";
 import { rawQuery } from "../../db/client.js";
 import { instanceRecorder, instanceSetRefusal, notYourNode } from "./steward-ownership.js";
-import { noteInstanceRecorded, reviewOnRecord } from "../../services/instance-review-service.js";
+import { noteInstanceRecorded, reviewOnRecord, unreviewedRecordedWords } from "../../services/instance-review-service.js";
 
 export const RECORD_ARGUMENT_INSTANCE = "record_argument_instance";
 export const PLACE_ARGUMENT_PASSAGE = "place_argument_passage";
@@ -134,9 +134,11 @@ const DESCRIPTION =
   "for extraction. One instance per (argument, source, speaker): re-recording is deduplicated and " +
   "writes nothing. The instance is recorded at this run's label, as recorded by you; the node's " +
   "Steward owns the set and may correct it. Recorded by anyone but the node's Steward, it shows " +
-  "on the argument's page at once, marked as not yet reviewed by the node's Steward until the " +
-  "Steward reviews it, and a note naming it goes to the node's inbox (one note for all a run " +
-  "records on one node). Returns the instance_id, the source_id and whether it is reviewed.";
+  "on the argument's page at once, not yet reviewed by the node's Steward. Once the node has a " +
+  "judgment in force, the page marks it as not yet reviewed until the Steward reviews it, and a " +
+  "note naming it goes to the node's inbox (one note for all a run records on one node); while " +
+  "it has none, neither, and the node's first assessing pass reviews it. Returns the " +
+  "instance_id, the source_id and whether it is reviewed.";
 
 export function getArgumentInstanceToolDefinition(): Tool {
   return {
@@ -357,8 +359,7 @@ export async function executeArgumentInstanceTool(
       `Recorded a ${rawStance} instance of argument "${argument.name ?? argument.id}" from ${source.url ?? url}, ` +
       (ownSteward
         ? `recorded as yours; as the node's Steward, you have reviewed it by recording it.`
-        : `recorded as yours. The page marks it as not yet reviewed by the node's Steward, who has been sent ` +
-          `a note in the node's inbox; the Steward owns the set and may correct it.`) +
+        : `recorded as yours. ${await unreviewedRecordedWords(argument.claimId, "node")}; the Steward owns the set and may correct it.`) +
       retiredNote,
   });
 }

@@ -1252,7 +1252,7 @@ const configSchema = z.object({
   // Experiment sessions (docs/experiment-sessions.md, #1351): commissioned
   // Claude Code sessions that design and run experiments on models (Inspect
   // and the like), pre-registered before any model under test is called.
-  // A kind of session of their own, on the container session harness eval
+  // An instrument of their own, on the container session harness eval
   // sessions also run on; nothing about them needs a copy of Minerval. Off
   // by default, like eval sessions. The worker (npm run worker:experiment)
   // reads it as it starts.
@@ -1300,7 +1300,7 @@ const configSchema = z.object({
     .string()
     .transform((s) => s.split(",").map((a) => a.trim()).filter((a) => a.length > 0))
     .prefault(DEFAULT_EXPERIMENT_SESSION_HOSTS.join(",")),
-  // The researcher (#298): the agent an administrator commissions for one
+  // The researcher (#298): the instrument an administrator launches for one
   // bounded investigation. The launcher picks a tier; these say what each
   // tier runs. Strong: the long-run loop (effort, streaming), for work
   // where the best model class pays (a proof attempt, a replication).

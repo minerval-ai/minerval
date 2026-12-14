@@ -3,7 +3,7 @@
  * (src/services/session-launcher.ts, docs/eval-sessions.md, "Its network"): a
  * container the launcher can see would reach more than the gateway is never
  * started, and the refusal says how to set the network up or turn the list off,
- * naming the settings of the session kind whose session it is. Shown here with
+ * naming the settings of the instrument whose session it is. Shown here with
  * eval sessions' settings (evalContainerSettings).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";

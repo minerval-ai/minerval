@@ -128,8 +128,9 @@ Which sections a role's load returns is the `ROLE_VIEW` table in
 `src/llm/prompts/skills.ts`, shown on the site under `/docs/skills`. Every
 view is wrapped with a heading the agent can cite, `# Domain skill: <Name>
 (version N)` or `# Method skill: <Name> (version N)`, and one sentence of
-standing. The solver receives no skill: its prompt is written without
-one. The researcher, which an administrator briefs and commissions, receives `For every administrator` and `For the
+standing. The solver receives no skill: it is an instrument, and its prompt
+is written without one. The researcher, the instrument an administrator
+briefs and launches, receives `For every administrator` and `For the
 researcher`; where it does a Steward's work on the
 Steward's behalf (a provenance map), its own section carries the procedure
 it follows and says what it leaves to the Steward, so it does not read the

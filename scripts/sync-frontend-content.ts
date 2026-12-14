@@ -125,7 +125,7 @@ type AgentMeta = {
   key: string;
   name: string;
   stage: number;
-  group: "processing" | "governance" | "commissioned" | "assistant";
+  group: "processing" | "governance" | "instruments" | "assistant";
   tagline: string;
   invokedWhen: string;
   model: string;
@@ -200,23 +200,24 @@ const AGENTS: AgentMeta[] = [
     tagline: "Works at the gate where something written at one label goes to readers who may not read that label: a node's page, an answer, a mandate's terms or funding. Under the policy for that boundary it removes the passages a category covers and marks each removal in place, and may hold or delay a part. Its tools change no word. What it lets through goes, unless the gate is set for a person to decide as well.",
     invokedWhen: "In a deployment that holds material at more than one label: when a page a flow covers has a new version, when work on a request taken up from another label has a result, when a message from another label is answered, or when a mandate or its funding is offered to a gate, unless the gate is open for it. Each run is a ledger action paid from the budget of the work whose result is going down. The public graph has one label and no Redactor runs there.",
     model: `${modelLabel(MODELS.strong)} (the Steward's model, unless REDACTOR_MODEL names another)`, fn: getRedactorSystemPrompt },
-  // The solver (docs/mathematics.md §7.1): it owns no claim, receives no
+  // The solver (docs/mathematics.md §7.1): an instrument, not an
+  // administrator. It owns no claim, holds no standing, receives no
   // constitution, and writes nothing to the graph; its prompt is the
   // one short block written without the skill or the constitution.
-  { key: "math-solver", name: "Solver", stage: 11, group: "commissioned",
-    tagline: "The platform's own prover. It works without the constitution, owns no node, and writes nothing to the graph: one bounded attempt on one published formal statement, with Lean, a computer-algebra sandbox, and a notebook; its report goes to the claim's Steward, who decides what it means.",
+  { key: "math-solver", name: "Solver", stage: 11, group: "instruments",
+    tagline: "The platform's own prover, an instrument rather than an administrator: it receives no constitution, owns nothing, and writes nothing to the graph. One bounded attempt on one published formal statement, with Lean, a computer-algebra sandbox, and a notebook; its report goes to the claim's Steward, who decides what it means.",
     invokedWhen: "A funded attempt_proof action on a claim with a published formal statement is covered on the ledger; the solver worker runs it and hands the result to the Steward.",
     model: modelLabel(MODELS.frontier), fn: getMathSolverSystemPrompt },
-  // The researcher (#298): the general case, of which the solver is a
-  // narrower one. An administrator briefs it, picks its tier and budget,
-  // and chooses whether it carries the constitution (the default); or it
-  // takes up a funded request. It records no assessment; its report is
-  // evidence the administrator weighs.
-  { key: "researcher", name: "Researcher", stage: 10, group: "commissioned",
-    tagline: "Does one bounded investigation: replicate a finding, trace a statistic to its origin, read and map a literature, check an inference. An administrator commissions it with a brief, or it takes up a funded request on its own account. It carries the constitution unless told otherwise. Where its run records on the graph, it records sources, provenance and the instances it finds, and may get or mint a node through the Matcher; it records no assessment, and returns a report: to the administrator that commissioned it, who weighs it, or on the request it answers.",
-    invokedWhen: "An administrator commissions it (commission, kind research) with a brief, a model tier, and a budget, and its report returns into that administrator's work; or a request's work is funded on the ledger (fund_request_work pays toward it) and the engine runs it.",
+  // The researcher (#298): the general instrument, of which the solver is
+  // the special case. An administrator briefs it, picks its tier and budget,
+  // and chooses whether it carries the constitution (the default). It
+  // writes only provenance rows and its notebook; its report is context the
+  // launcher weighs.
+  { key: "researcher", name: "Researcher", stage: 10, group: "instruments",
+    tagline: "An instrument for one bounded investigation: replicate a finding, trace a statistic to its origin, read and map a literature, check an inference. An administrator launches it with a brief, or it takes up a funded request on its own account. It carries the constitution unless told otherwise, writes nothing to the graph but provenance rows and the instances it finds on its node (and, on a funded request, may file a request of its own), and returns a report: to its launcher, who weighs it, or on the request it answers.",
+    invokedWhen: "A Claim Steward or a Grantmaker calls delegate_research with a brief, a model tier, and a budget (the run is synchronous, and the report comes back as the tool result); or a request's work is funded on the ledger (fund_request_work pays toward it) and the engine runs it.",
     model: `Chosen per launch: ${modelLabel(MODELS.frontier)} (strong), ${modelLabel(MODELS.sonnet)} (standard), ${modelLabel(OPENROUTER_MODELS.flash)} (cheap)`, fn: getResearcherSystemPrompt },
-  // The Assistant (#646): not an administrator. It
+  // The Assistant (#646): not an administrator and not an instrument. It
   // works for one user with the tools that user's account has over MCP,
   // and reads the constitution without being bound by it.
   { key: "assistant", name: "Assistant", stage: 12, group: "assistant",
@@ -229,7 +230,7 @@ export interface AgentIndexEntry {
   key: string;
   name: string;
   stage: number;
-  group: "processing" | "governance" | "commissioned" | "assistant";
+  group: "processing" | "governance" | "instruments" | "assistant";
   tagline: string;
   invokedWhen: string;
   model: string;

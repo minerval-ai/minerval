@@ -23,9 +23,12 @@
  * This module gives
  * them to the other agents that read sources: the
  * Curator, the Consistency Checker, the Contribution Reviewer, the Dispute
- * Arbitrator, Audit and the Redactor. Not offered to:
- * - a mandate's agents (the Grantmaker in its sessions, planning and
- *   reviews, program officers, lookouts, correspondents): they "write
+ * Arbitrator, Audit, the Redactor and every lookout, a mandate's and a
+ * node's (agents/lookout.ts). A mandate's lookout has them although §VI.3,
+ * as written, says a mandate's agents write nothing to the graph directly;
+ * that sentence does not yet make the exception. Not offered to:
+ * - a mandate's other agents (the Grantmaker in its sessions, planning and
+ *   reviews, program officers, correspondents): they "write
  *   nothing to the graph directly, except that they may note a finding",
  *   and contribute through the Contribution
  *   Reviewer (§VI.3), so that what a mandate's money buys is not judged by

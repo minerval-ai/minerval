@@ -459,8 +459,8 @@ The body is Markdown with H2 headings the loader recognizes by exact text:
 `For every administrator`, `For the Claim Steward`, `For the Grantmaker`,
 `For the Contribution Reviewer and the Dispute Arbitrator`, `For the Audit
 Agent`, `For the Curator`, `For the Matcher`, `For the Extractor`,
-`Standards for judging`, `Failure modes`. The solver has no section: its
-prompt is its own (section 7.1). Rules
+`Standards for judging`, `Failure modes`. The solver has no section: it is
+not an administrator, and its prompt is its own (section 7.1). Rules
 enforced by tests:
 under 600 lines; only recognized H2s; no em-dashes; no time-sensitive text.
 
@@ -633,8 +633,8 @@ receives. Add:
   skill is, how it is selected, and the precedence rule.
   `docs/architecture.md` ("The Agent Pipeline") replaces "a single cached
   block" with "one cached block, plus one per active domain skill."
-- The solver gets a page of its own under `/docs/agents` that shows its
-  whole prompt, which carries
+- The solver gets a page of its own under `/docs/agents` that says it is an
+  instrument and not an admin and shows its whole prompt, which carries
   neither the constitution nor any part of the skill.
 
 ### 3.7 Vendoring and the drift test
@@ -706,8 +706,8 @@ The skill's complete text is Appendix A, ready to become
   statement; proofs as arguments and the relation vocabulary; the status
   mapping and credence; importance and liveness anchors; what a
   machine-checked proof is as evidence and what a failed check is not; the
-  prize concept, the money boundary, and the disclosure rule; the checker
-  and the solver in a paragraph each; voice notes for
+  prize concept, the money boundary, and the disclosure rule; the two
+  instruments (checker and solver) in a paragraph each; voice notes for
   mathematical prose.
 - **For the Claim Steward.** Publishing a formal statement (draft,
   elaborate, vacuity review, correspondence note, publication, the second
@@ -1257,8 +1257,8 @@ and metering the product, and the in-repo design gets both for free.
 
 The agent is `math_solver` (`src/llm/agents/math-solver.ts`), entered through
 `withAgent("math_solver", ...)` inside `runWithUsageContext({claimId,
-jobId})`. It owns no node, receives no constitution, and writes nothing to
-the graph. Its system prompt is Appendix
+jobId})`. It is not an admin: it owns no domain, has no standing, receives no
+constitution, and writes nothing to the graph. Its system prompt is Appendix
 C: one short block, written for a reader who knows mathematics and Lean and
 nothing about this platform. It carries no part of the constitution or the
 skill and none of the graph's vocabulary (no claims, stewards, mandates,
@@ -1319,8 +1319,8 @@ series. A larger `campaign` variant and cross-day accumulation are deferred
 until the live series exists.
 
 Who starts an attempt (#768): a mandate's plan, or a claim's Steward paying
-from its budget or its node's fund (constitution §VI.3 and §VII.3;
-docs/allocation.md, "A node's fund"). The Steward commissions it
+from its budget or its node's fund (constitution §VI.3 and Part VII,
+instruments; docs/allocation.md, "A node's fund"). The Steward commissions it
 with `commission`, kind `proof_attempt` (src/llm/tools/commission-ledger.ts),
 after kind `formalize` where the claim has no published statement; the row
 opens the next attempt group as a plan item would, without the mandate's
@@ -1445,7 +1445,7 @@ retention.
 
 Before any open problem is attempted, the harness is calibrated on problems
 the discourse has already settled, so the platform learns what its
-solver can do and what an attempt costs before the numbers matter. The
+instrument can do and what an attempt costs before the numbers matter. The
 calibration set is two or three settled entries from a public formalization
 project with known answers (Erdős problem 2, answered in the negative, is
 one; the others are chosen for a spread of difficulty), plus one Mathlib
@@ -2058,8 +2058,8 @@ claim in `checking`, `check_error`, `checked`, `in_review`, or
 `PRIZE_CHECK_RECLAIM_MINUTES` (30). Transitions: `accepted` → `checked`,
 bounty `claim_pending`, `review_status = 'pending'`, Reviewer run;
 `rejected` → `rejected` at stage `check`: the gate result is recorded on
-the prize claim, not as a `contribution_reviews` row (the checker is a
-service and writes no review), the contribution shows the `checks`
+the prize claim, not as a `contribution_reviews` row (the checker is an
+instrument and writes no review), the contribution shows the `checks`
 summary in plain words, the cooldown starts, and there is no reputation
 event (a kernel result is a mechanism, not a judgment); a `check`
 rejection is appealable on the ordinary route, where the Reviewer engages
@@ -3482,16 +3482,16 @@ attempt the platform makes is disclosed on the claim page before a bounty
 opens. Funders are never named on claim surfaces; Minerval is named as
 sponsor because the rules require one.
 
-**The checker and the solver.** The checker is a Minerval-owned service that
+**The two instruments.** The checker is a Minerval-owned service that
 elaborates statements and checks proofs against a pinned Lean and Mathlib;
-its verdicts are mechanical and public. The solver works without the
-constitution: it receives the problem, the statement, and a
+its verdicts are mechanical and public. The solver is an instrument, not an
+administrator: it receives the problem, the statement, and a
 computer-algebra toolkit, works alone within a fixed budget of metered
 work, writes nothing to the graph, and reports to the steward. Its prompt
 carries none of this document, so nothing it says uses the graph's terms
 or standards; read its report as a mathematician's notes. Its narrative is data;
-the checker rows it produced are the record. What either produces is
-evidence the steward weighs.
+the checker rows it produced are the record. Neither instrument decides
+anything an administrator would deliberate over.
 
 **Voice.** Mathematical prose in the graph's voice states the proposition
 plainly, names results by their standard names, gives credences as numbers
@@ -3987,7 +3987,7 @@ docs, and the site agree.
 | Contribution type | `claim_prize` | A prize claim; in `prizeContributionTypeEnum`, folded into `anyContributionTypeEnum`, never in `contributionTypeEnum`. |
 | Ledger reason | `prize_award` | Prize owls on `owl_ledger`. |
 | Action kinds | `formalize`, `attempt_proof`, `prize_review` | The three new kinds on the action ledger. |
-| Agent | `math_solver` | The solver; it works without the constitution. |
+| Agent | `math_solver` | The solver; an instrument, not an admin. |
 | Steward tools | `lean_search`, `lean_elaborate`, `lean_check`, `publish_formalization`, `set_claim_domains`, `get_prize_claim`, `decide_prize_claim`, `get_proof_attempt`, `mark_problem_solved_by_platform`; `load_skill` deferred | |
 | Grantmaker tools | `post_bounty`, `withdraw_bounty` | |
 | Solver tools | `lean_search`, `lean_elaborate`, `lean_check`, code execution, `notebook_write`, `notebook_read`, `report` | |
