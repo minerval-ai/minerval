@@ -538,6 +538,33 @@ export const quantityEstimateSchema = z
 export type QuantityEstimate = z.infer<typeof quantityEstimateSchema>;
 
 /**
+ * Why an estimate's figures fall outside its unit's natural bounds, or null
+ * when they do not. A proportion runs 0..1 (83% is 0.83), and a unit's own
+ * min and max hold for every kind. The order of magnitude is not checked: it
+ * is a power of ten, not a value.
+ */
+export function estimateOutsideUnit(e: QuantityEstimate, unit: QuantityUnit): string | null {
+  const min = unit.min ?? (unit.kind === "proportion" ? 0 : null);
+  const max = unit.max ?? (unit.kind === "proportion" ? 1 : null);
+  if (min == null && max == null) return null;
+  const figures = [
+    ...(e.quantiles ?? []).map((q) => q.v),
+    e.low,
+    e.high,
+    e.central,
+    e.bound?.value,
+  ].filter((v): v is number => v != null);
+  const out = figures.filter((v) => (min != null && v < min) || (max != null && v > max));
+  if (out.length === 0) return null;
+  const range = `${min ?? "-∞"} to ${max ?? "∞"}`;
+  const hint =
+    unit.kind === "proportion" && out.every((v) => v > 1 && v <= 100)
+      ? ` A proportion is a share from 0 to 1, shown as a percentage: write 83% as 0.83.`
+      : "";
+  return `The figures ${out.join(", ")} lie outside this quantity's unit, which runs ${range}.${hint}`;
+}
+
+/**
  * A place on a value's axis: a figure ("at", or "about" it), a range
  * ("between"), or a side of a figure ("above", "below"; `inclusive` reads
  * "at least" or "at most"). A figure or a lower bound sits in `low`, an

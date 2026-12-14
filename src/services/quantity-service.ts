@@ -13,6 +13,7 @@ import { sameLabelOnly, writtenAtOwnLabel } from "../db/clearance.js";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { currentLabel, getUsageContext } from "../llm/usage-context.js";
 import {
+  estimateOutsideUnit,
   quantityDefinitionSchema,
   quantityEstimateSchema,
   valueShownSchema,
@@ -91,8 +92,13 @@ export async function recordEstimate(input: {
   if (await publicGraphJudges(input.claimId)) throw new KindError(publicJudgmentMessage("An estimate of it"));
   return withTransaction(async (tx) => {
     await requireKind(tx, input.claimId, "quantity");
-    const [def] = await tx.query(`SELECT 1 FROM quantity_definitions WHERE claim_id = $1`, [input.claimId]);
+    const [def] = await tx.query<{ unit: QuantityUnit }>(
+      `SELECT unit FROM quantity_definitions qd WHERE claim_id = $1${oneDefinitionForQuantitySql("qd")}`,
+      [input.claimId]
+    );
     if (!def) throw new KindError(`Quantity ${input.claimId} has no definition yet; define it first`);
+    const outside = estimateOutsideUnit(estimate, def.unit);
+    if (outside) throw new KindError(outside);
     // This label's current estimate is retired, and no other label's
     // (db/schema.ts, "a version at each label").
     await tx.query(
@@ -129,6 +135,14 @@ export async function recordEstimate(input: {
   });
 }
 
+/** Why a figure for this quantity falls outside its unit's bounds, or null (estimateOutsideUnit in schemas/kinds.ts). */
+export async function estimateUnitProblem(claimId: string, estimate: unknown): Promise<string | null> {
+  const parsed = quantityEstimateSchema.safeParse(estimate);
+  if (!parsed.success) return null; // the writer's own parse reports the shape
+  const def = await getQuantityDefinition(claimId);
+  return def ? estimateOutsideUnit(parsed.data, def.unit) : null;
+}
+
 /** Record a source's statement of a quantity's value on its instance, and the argument that rests on it. */
 export async function setStatedEstimate(input: {
   instanceId: string;
@@ -143,6 +157,14 @@ export async function setStatedEstimate(input: {
     );
     if (!inst) throw new KindError(`Instance ${input.instanceId} not found`);
     await requireKind(tx, inst.claim_id, "quantity");
+    // A source's figure in another convention (a percentage) is recorded in
+    // the quantity's unit, so it reads on the same axis as the estimate.
+    const [def] = await tx.query<{ unit: QuantityUnit }>(
+      `SELECT unit FROM quantity_definitions qd WHERE claim_id = $1${oneDefinitionForQuantitySql("qd")}`,
+      [inst.claim_id]
+    );
+    const outside = def ? estimateOutsideUnit(stated, def.unit) : null;
+    if (outside) throw new KindError(outside);
     if (input.argumentId) await requireArgumentOf(tx, input.argumentId, inst.claim_id);
     await tx.query(
       `UPDATE claim_instances SET stance = 'states', stated_estimate = $2, argument_id = $3 WHERE id = $1`,

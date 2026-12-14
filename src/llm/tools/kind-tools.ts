@@ -44,6 +44,7 @@ import { KindError, lockNodeKind } from "../../services/node-kind.js";
 import {
   addReading,
   defineQuantity,
+  estimateUnitProblem,
   recordCut,
   recordEstimate,
   setArgumentShows,
@@ -1025,6 +1026,10 @@ async function executeKindToolImpl(
       const argumentId = optStr(input.argument_id) ?? null;
       let instanceId = optStr(input.instance_id);
       let sourceKind: SourceKindOutcome | Record<string, never> = {};
+      // Checked before the instance is written, so a refused figure leaves no
+      // instance behind.
+      const unitProblem = await estimateUnitProblem(quantityId, input.stated);
+      if (unitProblem) return refuse(unitProblem);
       if (!instanceId) {
         const source = await sourceFor(input);
         if ("error" in source) return refuse(source.error);
