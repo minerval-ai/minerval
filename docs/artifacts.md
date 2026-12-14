@@ -244,5 +244,5 @@ cites a source the graph does not hold is refused
 `query_sql` reads `artifacts` (each artifact's specification),
 `artifact_assessments` (the judgments in force), `list_entries` (a list's
 or a timeline's),
-`case_elements`, `model_relations` and
+`case_elements`, `case_successions`, `model_relations` and
 `artifact_documents` (skills/sql/SKILL.md).

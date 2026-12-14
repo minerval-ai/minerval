@@ -196,6 +196,8 @@ const id = {
   standing: randomUUID(),
   listJudgment: randomUUID(),
   safetyCase: randomUUID(),
+  earlierCase: randomUUID(),
+  caseSuccession: randomUUID(),
   model: randomUUID(),
   rivalModel: randomUUID(),
   modelRival: randomUUID(),
@@ -352,6 +354,28 @@ async function seedPublicGraph(): Promise<void> {
     block: "concretion",
     statement: "Regrowth is the replacement of lost muscle.",
     position: 1,
+    created_by: "artifact_steward",
+  });
+
+  // An earlier case for the same protocol, which the case above succeeds (#1441).
+  await claim("earlierCase", "Safety case: zebrafish husbandry protocol, heart resection, before the 2026 tanks", 12, { kind: "artifact" });
+  await ins(pub, "artifact_specs", {
+    claim_id: id.earlierCase,
+    subtype: "safety_case",
+    statement: "That the resection protocol was humane in the facility's earlier tanks, to the animal care committee's standard.",
+    system: "The 20% apical resection protocol",
+    deployment: "Adult zebrafish in the facility's tanks before 2026",
+    conclusion_claim_id: id.parent,
+    standard: "The standard the animal care committee requires",
+    standard_of: "The facility's animal care committee",
+    framework: "assurance_2_cae",
+    created_by: "user",
+  });
+  await ins(pub, "case_successions", {
+    id: id.caseSuccession,
+    case_id: id.safetyCase,
+    earlier_case_id: id.earlierCase,
+    note: "Another deployment: the facility's standard tanks of 2026.",
     created_by: "artifact_steward",
   });
 
@@ -681,7 +705,7 @@ describe("applying: a mirror from nothing", () => {
       feed_id: last.feed_id,
       key_id: keyIdOf(publicKeyString(signing.publicKey)),
       public_web_base_url: "https://public.example",
-      searchable_claims: 12,
+      searchable_claims: 13,
       last_refusal: null,
     });
     expect(Date.parse(status.applied_at!)).toBeGreaterThanOrEqual(Date.parse(last.cut_at));

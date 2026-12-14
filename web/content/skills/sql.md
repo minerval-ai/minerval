@@ -162,7 +162,15 @@ unknown.
 - `case_elements`: a safety case's structure. id, case_id, element_type,
   parent_id, node_id, argument_id, block, statement, standing,
   standing_reason, accepted_by, acceptance, departure, raised_in_published,
-  position
+  position, regime. element_type is claim, step, side_claim, evidence,
+  defeater, assumption (taken as given; accepted_by and acceptance say who
+  accepted it and why, as they do for a defeater sustained and accepted as a
+  residual doubt), case (node_id is another safety case whose conclusion this
+  one relies on) or model (node_id is a model, relied on in the regime named
+  in regime)
+- `case_successions`: that a safety case succeeds an earlier one for a later
+  model or deployment. id, case_id (the later case), earlier_case_id, note
+  (what changed), created_at
 - `model_relations`: id, model_id, other_model_id, relation (rival,
   refines, special_case_of, variant_of, builds_on, component_of: model_id
   refines other_model_id; a rival pair is one row, read from both sides, and
