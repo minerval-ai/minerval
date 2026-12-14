@@ -14,7 +14,7 @@ const SERVICE_KEY = "releases-web-tier-key";
 const OPERATOR_KEY = "releases-operator-key-0123456789";
 const FIRST_ADMINISTRATOR = "oidc:dbtest-releases-administrator";
 
-// A release key made for this file stands in for Minerval's: the code's own list is empty until Minerval makes its key.
+// A release key made for this file stands in for Minerval's, whose private half the tests do not have.
 const signing = vi.hoisted(() => {
   process.env.READS = "members";
   process.env.API_KEYS = "releases-web-tier-key";
