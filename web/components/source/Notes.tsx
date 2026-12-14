@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Link from "next/link";
 import type { DocumentInstance, ExaminationFinding } from "@/lib/types";
 import { Swatch } from "@/components/Assessment";
@@ -19,38 +20,79 @@ export function Tick({ ev, small }: { ev: ExamView; small?: boolean }) {
 }
 
 // One claim's appearance at a passage, and that claim's Steward's reading of
-// it, in that claim's voice. The page's own words stop at the label.
+// it, in that claim's voice. The page's own words stop at the labels, which
+// say whose each fact is: the claim's status, how the passage stands toward
+// the claim, and what its Steward made of the passage. A long reading opens
+// on request, so a margin does not run far past its passage.
+const STANCE_WORD: Record<string, string> = {
+  affirms: "Affirms it",
+  denies: "Denies it",
+  poses: "Asks it",
+  mentions: "Mentions it",
+};
+const STANCE_TITLE: Record<string, string> = {
+  affirms: "This passage affirms the claim as stated.",
+  denies: "This passage denies the claim as stated.",
+  poses: "This passage asks the question without answering it.",
+  mentions: "This passage refers to the claim without taking a side.",
+};
+/** A reading longer than this shows its start, and the rest on request. */
+const READING_SHOWN = 280;
+
 export function ReadingNote({ inst }: { inst: DocumentInstance }) {
   const r = inst.reading;
+  const [whole, setWhole] = useState(false);
+  const note = r?.note?.trim() ?? "";
+  const long = note.length > READING_SHOWN + 60;
+  const shown = long && !whole ? `${note.slice(0, note.lastIndexOf(" ", READING_SHOWN)).replace(/[\s,;:]+$/, "")}…` : note;
   return (
     <div className={s.note}>
       <Link className={s.nclaim} href={`/claims/${inst.claim.id}`}>{inst.claim.text}</Link>
-      <span className={s.nmeta}>
-        {inst.claim.status ? (
+      <dl className={s.nfacts}>
+        <dt>Claim</dt>
+        <dd>
+          {inst.claim.status ? (
+            <>
+              <Swatch status={inst.claim.status} />
+              <span className={statusMeta(inst.claim.status).cls}>{statusMeta(inst.claim.status).label}</span>
+            </>
+          ) : (
+            <>
+              <span className="swatch st-unassessed" aria-hidden />
+              <span>Unassessed</span>
+            </>
+          )}
+        </dd>
+        {STANCE_WORD[inst.stance] && (
           <>
-            <Swatch status={inst.claim.status} />
-            <span className={statusMeta(inst.claim.status).cls}>{statusMeta(inst.claim.status).label}</span>
-          </>
-        ) : (
-          <>
-            <span className="swatch st-unassessed" aria-hidden />
-            <span>Unassessed</span>
+            <dt>This passage</dt>
+            <dd title={STANCE_TITLE[inst.stance]}>{STANCE_WORD[inst.stance]}</dd>
           </>
         )}
-        {inst.stance === "denies" && <span className="tag" title="This passage denies the claim as stated.">denies</span>}
-        {inst.stance === "mentions" && <span className="tag" title="This passage refers to the claim without taking a side.">mentions</span>}
-      </span>
-      {r ? (
-        <>
-          <span className={s.nvoice}>Reading · this claim&rsquo;s Steward</span>
-          <p className={s.nread}>
-            <b className={SUPPORT_CLS[r.support]}>{SUPPORT_WORD[r.support] ?? r.support}.</b>
-            {r.note ? ` ${r.note}` : ""}
-            {!r.source_read && <span className={s.caution}> Read from the quoted passage alone.</span>}
-          </p>
-        </>
-      ) : (
-        <p className={`${s.nread} ${s.caution}`}>Not yet read by this claim&rsquo;s Steward.</p>
+        <dt>Its Steward</dt>
+        <dd>
+          {r ? (
+            <>
+              <b className={SUPPORT_CLS[r.support]}>{SUPPORT_WORD[r.support] ?? r.support}</b>
+              {r.source_read ? " · read whole" : <span className={s.caution}> · read from the quoted passage alone</span>}
+            </>
+          ) : (
+            <span className={s.caution}>Not yet read</span>
+          )}
+        </dd>
+      </dl>
+      {note && (
+        <p className={s.nread}>
+          {shown}
+          {long && (
+            <>
+              {" "}
+              <button type="button" className={s.nmore} aria-expanded={whole} onClick={() => setWhole(!whole)}>
+                {whole ? "Less" : "The whole reading"}
+              </button>
+            </>
+          )}
+        </p>
       )}
       {inst.quoted_parts && <QuotedCuts parts={inst.quoted_parts} />}
     </div>
