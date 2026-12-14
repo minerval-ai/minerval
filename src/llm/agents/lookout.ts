@@ -38,7 +38,11 @@
  *    budget, and petition_mandate to ask the mandate behind its money for
  *    more;
  *  - note_finding and search_findings, and get_research_run to read the
- *    research it commissioned.
+ *    research it commissioned;
+ *  - the instance tools (record_claim_instance, record_question_instance,
+ *    record_argument_instance, instance-tools.ts), to record where a
+ *    source it read states a node. What it records is not yet reviewed by
+ *    the node's Steward, who is told (§VII.4; instance-review-service.ts).
  *
  * What it cannot do is the point: it writes no assessment and sets no
  * importance. Its flags are recorded so its precision can be read
@@ -58,9 +62,7 @@
  *
  * Not offered: the session tools (wait_for_answers), since a lookout run
  * has no session to pause and resume in, so what it asks for returns to
- * whoever posted it or to the node it bears on; and the instance tools,
- * which record where a source states a node and which no lookout has been
- * given yet (an open question, docs/allocation.md, "A lookout's budget").
+ * whoever posted it or to the node it bears on.
  */
 import { keepGrantmakingPromise } from "../private-grantmaking.js";
 import { RUN_TURN_GUARD, runBudgetSentence } from "../prompts/turn-budget.js";
@@ -113,6 +115,7 @@ import { executeSpendTool, getSpendToolDefinitions } from "../tools/spend-tools.
 import { executeNotifySteward, getNotifyStewardToolDefinition } from "../tools/notify-steward.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { executeKindTool, getRequestToolDefinitions } from "../tools/kind-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { getUsageContext } from "../usage-context.js";
@@ -366,6 +369,7 @@ async function runLookoutImpl(input: {
     getNotifyStewardToolDefinition("lookout"),
     ...findingTools.definitions,
     ...researchTools.definitions,
+    ...getInstanceToolDefinitions(),
     ...(mandateAgent ? [] : [getNodeProposalToolDefinition(), ...getRequestToolDefinitions("lookout")]),
     ...(summarized.length > 0
       ? [
@@ -726,6 +730,8 @@ async function runLookoutImpl(input: {
           if (finding !== null) return finding;
           const research = await researchTools.execute(name, toolInput);
           if (research !== null) return research;
+          const instance = await executeInstanceTool(name, toolInput, { role: "lookout", model, trigger: "lookout" });
+          if (instance !== null) return instance;
           if (!mandateAgent) {
             const node = await executeNodeProposalTool(name, toolInput, { role: "lookout", claimId: null });
             if (node !== null) return node;

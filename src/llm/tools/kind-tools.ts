@@ -269,8 +269,10 @@ export function getQuantityToolDefinitions(): Tool[] {
         "otherwise url and the passage. verbatim_text may be omitted for a figure read from a " +
         "table. argument_id names the quantity's argument that rests on this figure, if one does. " +
         "A new instance recorded by anyone but the quantity's Steward shows on its page at once, " +
-        "marked as not yet reviewed by its Steward until the Steward reviews it, and a note naming " +
-        "it goes to the quantity's inbox (one note for all a run records on one quantity).",
+        "not yet reviewed by its Steward. Once the quantity has a judgment in force, the page marks " +
+        "it as not yet reviewed until the Steward reviews it, and a note naming it goes to the " +
+        "quantity's inbox (one note for all a run records on one quantity); while it has none, " +
+        "neither, and the quantity's first assessing pass reviews it.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -489,9 +491,11 @@ export function getQuestionToolDefinitions(): Tool[] {
         "(get_claim lists them); a node outside the set is refused, and without answer_id the " +
         "answer matches none. The source is found or created by URL and is not queued for " +
         "extraction. The instance is recorded at this run's label, as recorded by you. Recorded " +
-        "by anyone but the question's Steward, it shows on the question's page at once, marked as " +
-        "not yet reviewed by its Steward until the Steward reviews it, and a note naming it goes " +
-        "to the question's inbox (one note for all a run records on one question). Pass " +
+        "by anyone but the question's Steward, it shows on the question's page at once, not yet " +
+        "reviewed by its Steward. Once the question has a judgment in force, the page marks it as " +
+        "not yet reviewed until the Steward reviews it, and a note naming it goes to the " +
+        "question's inbox (one note for all a run records on one question); while it has none, " +
+        "neither, and the question's first assessing pass reviews it. Pass " +
         "instance_id instead of url and the passage to reclassify an instance already recorded " +
         "on the question: refused unless this run is the question's Steward, who owns which " +
         "instances its page carries and may correct or detach any of them. Returns the " +

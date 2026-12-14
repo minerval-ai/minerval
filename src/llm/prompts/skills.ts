@@ -68,11 +68,11 @@ const ALL_ADMIN_SECTIONS: readonly SkillSection[] = [
 /**
  * The composition table: which sections of a skill each role receives, in
  * document order. Keys are the agent keys the site uses (`web/content/
- * agents/index.json`). The solver is not among them: it is an instrument,
- * not an administrator, and its prompt (src/llm/prompts/math-solver.ts)
- * is written without the skill or the constitution. The researcher (#298)
- * is an instrument too, but one an administrator briefs and equips, so it
- * can load skills and is offered the tools a skill declares for it.
+ * agents/index.json`). The solver is not among them: its prompt
+ * (src/llm/prompts/math-solver.ts) is written without the skill or the
+ * constitution, so that nothing competes with the problem. The researcher
+ * (#298) is briefed and equipped by whoever commissions it, so it can load
+ * skills and is offered the tools a skill declares for it.
  */
 export const ROLE_VIEW = {
   // The Steward's own section and the sections on the structural calls it

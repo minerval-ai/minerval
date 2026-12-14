@@ -1,6 +1,6 @@
 /**
- * The solver (docs/mathematics.md §7): the platform's own prover, an
- * instrument rather than an administrator.
+ * The solver (docs/mathematics.md §7): the platform's own prover, which
+ * works on one published statement without the constitution.
  *
  * It runs one bounded attempt on one published statement through the
  * long-run seam (client.ts longRunToolLoop): the strong model at the
@@ -73,8 +73,8 @@ type ToolUnion = Anthropic.Messages.ToolUnion;
 
 export const SOLVER_AGENT = "math_solver";
 
-// The solver is the first instrument and a special case of the general
-// harness (src/llm/instrument-harness.ts, #298): the stop reasons, the
+// The solver was the first agent on this harness and is a special case of
+// the general harness (src/llm/instrument-harness.ts, #298): the stop reasons, the
 // reminder fraction, the turn guard, and the container
 // rate are shared with the researcher and re-exported here under the names
 // the solver's tests and worker use.

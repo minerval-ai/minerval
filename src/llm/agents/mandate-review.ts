@@ -300,7 +300,7 @@ async function runMandateReviewImpl(input: {
   const mandateTools = createMandateTools({ grantId: grant.id });
   // Contributions through the Reviewer, paid from the escrow (§VI.3).
   const contributionTools = createGrantContributionTools(grant.id);
-  // The delegation channel (#298, #683): the same instrument and the same
+  // The delegation channel (#298, #683): the same research commission and the same
   // request funding the management chat carries. The pass is where a
   // mandate is stewarded, so it holds the affordances its prompt describes
   // (§VI.3); research commissions and fund_request refuse past the uncommitted

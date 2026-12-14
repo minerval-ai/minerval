@@ -6,7 +6,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
  * earlier flags; the toolset is the watcher's (graph reads, scope sources,
  * the retraction record, page reads, the ways to pass a find on unpaid)
  * and the tools every agent with a budget has (commission, petition,
- * notify_steward, findings, research), with web search on every model;
+ * notify_steward, findings, research), and the instance tools, a mandate's
+ * lookout's and a node's alike, with web search on every model;
  * propose_ingest carries the budget it suggests, with no count per run
  * (#695); the queued inputs are consumed after the run; the note is the
  * model's closing text. A lookout that follows feeds also gets its inbox
@@ -44,6 +45,7 @@ const { state } = vi.hoisted(() => ({
     retractionPage: { total: 0, offset: 0, next_offset: null, rows: [] } as unknown,
     scopeSourcesInput: null as null | Record<string, unknown>,
     connectionOpts: null as null | Record<string, unknown>,
+    instanceCalls: [] as Array<{ name: string; input: Record<string, unknown>; ctx: Record<string, unknown> }>,
     connections: null as null | {
       definitions: Array<{ name: string; description: string; input_schema: Record<string, unknown> }>;
       note: string;
@@ -60,6 +62,18 @@ vi.mock("../../../src/llm/tools/connection-tools.js", () => ({
     return state.connections ?? { definitions: [], note: "", execute: async () => null };
   }),
 }));
+
+vi.mock("../../../src/llm/tools/instance-tools.js", () => {
+  const names = ["record_claim_instance", "record_question_instance", "record_argument_instance"];
+  return {
+    getInstanceToolDefinitions: () => names.map((name) => ({ name })),
+    executeInstanceTool: vi.fn(async (name: string, input: Record<string, unknown>, ctx: Record<string, unknown>) => {
+      if (!names.includes(name)) return null;
+      state.instanceCalls.push({ name, input, ctx });
+      return JSON.stringify({ success: true, reviewed: false });
+    }),
+  };
+});
 
 vi.mock("../../../src/db/client.js", () => ({
   rawQuery: vi.fn(async (q: string) => {
@@ -229,6 +243,7 @@ beforeEach(() => {
   state.retractionPage = { total: 0, offset: 0, next_offset: null, rows: [] };
   state.scopeSourcesInput = null;
   state.connectionOpts = null;
+  state.instanceCalls = [];
   state.connections = null;
 });
 
@@ -320,6 +335,8 @@ describe("runLookout", () => {
       // What every agent with a budget has, and its findings and research reads.
       "commission", "petition_mandate", "notify_steward",
       "note_finding", "search_findings", "get_research_run",
+      // Where a source it read states a node (instance-tools.ts).
+      "record_claim_instance", "record_question_instance", "record_argument_instance",
       "scope_sources", "check_doi", "recent_retractions",
       "read_listing",
       "flag_reassessment", "propose_ingest", "leave_note", "return_budget", "update_workspace",
@@ -340,6 +357,24 @@ describe("runLookout", () => {
     expect(state.loop!.tools[0]!.name).toBe("web_search");
     expect("input_schema" in state.loop!.tools[0]!).toBe(true);
     expect(state.loop!.model).toBe("openai/gpt-6-luna");
+  });
+
+  it("records where a source states a node with the instance tools, a mandate's lookout and a node's alike", async () => {
+    for (const grant of [GRANT, null]) {
+      state.lookout = lookout({ grant_id: grant });
+      state.instanceCalls = [];
+      await runLookout({ lookoutId: LOOKOUT });
+      const names = state.loop!.tools.map((t) => t.name);
+      expect(names).toEqual(
+        expect.arrayContaining(["record_claim_instance", "record_question_instance", "record_argument_instance"])
+      );
+      const input = { claim_id: "c-1", url: "https://example.org/paper", verbatim_text: "It holds.", stance: "affirms" };
+      const out = await state.loop!.executeTool("record_claim_instance", input);
+      expect(JSON.parse(out)).toMatchObject({ success: true, reviewed: false });
+      expect(state.instanceCalls).toEqual([
+        { name: "record_claim_instance", input, ctx: expect.objectContaining({ role: "lookout" }) },
+      ]);
+    }
   });
 
   it("runs read_listing for a Steward's lookout, one with no feeds (#1339)", async () => {

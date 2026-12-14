@@ -285,6 +285,7 @@ export async function getClaimInstances(claimId: string) {
     // Who recorded it, and whether the claim's Steward has reviewed it (§VII.4).
     recorded_by: r.recorded_by,
     reviewed: r.reviewed,
+    marked_unreviewed: r.marked_unreviewed,
   }));
 }
 

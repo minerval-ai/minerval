@@ -1938,7 +1938,7 @@ export const claimProvenanceEdges = pgTable(
     // used to cap confidence (Part VII): the fact is what the Steward and
     // the reader need, and the confidence stays the agent's.
     targetRead: boolean("target_read").notNull().default(false),
-    // The agent key of the writer: the Steward, or an instrument it launched.
+    // The agent key of the writer: the Steward, or a researcher it commissioned.
     createdBy: text("created_by").notNull().default("claim_steward"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -2010,7 +2010,7 @@ export const sourceRelationships = pgTable(
 // ---------------------------------------------------------------------------
 // claim_instance_readings (#286)
 //
-// What the Steward (or an instrument working for it) concluded from actually
+// What the Steward (or a researcher working for it) concluded from actually
 // opening one source and reading it against the claim it is an instance of.
 // Kept off claim_instances deliberately: an instance is the Extractor's record
 // of what a document said, and this is a later agent's judgment about it. Same
@@ -7282,16 +7282,15 @@ export const platformFlags = pgTable("platform_flags", {
 // ---------------------------------------------------------------------------
 // research_runs (#298)
 //
-// One bounded investigation by the researcher: an instrument an administrator
-// (the Claim Steward, or a Grantmaker for its mandate) launches with a task,
-// a model tier, and a dollar ceiling, and that answers only to the agent that
-// launched it. The row is the durable record of the delegation: what was
-// asked, on which model, what it cost, how it ended, the report it returned,
-// and the notebook it kept. The researcher writes nothing to the graph
-// beyond the provenance tables the Provenance skill gives it; its report is
-// context the launching administrator weighs, never a verdict of its own.
-// Same shape as proof_attempts, whose solver is the special case of this
-// instrument that runs with Lean, no network, and no constitution.
+// One bounded investigation by the researcher: an administrator (the Claim
+// Steward, or a Grantmaker for its mandate) commissions it with a task, a
+// model tier, and a dollar ceiling, or it takes up a funded request
+// (constitution §VII.3). The row is the durable record of the work: what
+// was asked, on which model, what it cost, how it ended, the report it
+// returned, and the notebook it kept. The researcher records no assessment;
+// its report is evidence the commissioning administrator weighs. Same shape
+// as proof_attempts, whose solver is a narrower agent of the same kind that
+// runs with Lean, no network, and no constitution.
 // ---------------------------------------------------------------------------
 export const researchRuns = pgTable(
   "research_runs",
@@ -7317,18 +7316,18 @@ export const researchRuns = pgTable(
     runId: uuid("run_id"),
     jobId: uuid("job_id"),
     // The launcher's brief, verbatim: the question, the context, and the
-    // guidance it wrote for the instrument.
+    // guidance it wrote for the researcher.
     task: text("task").notNull(),
     model: text("model").notNull(),
     // strong | standard | cheap: the tier the launcher chose.
     modelTier: text("model_tier").notNull(),
     effort: text("effort"),
-    // Whether the constitution was prepended to the instrument's prompt.
+    // Whether the constitution was prepended to the researcher's prompt.
     includeConstitution: boolean("include_constitution").notNull().default(true),
     // running | completed | no_report | budget | paused | timeout | refused | failed
     status: text("status").notNull().default("running"),
     // The tools the run was offered, by name, so a reader of the report knows
-    // what the instrument could and could not do.
+    // what the researcher could and could not do.
     tools: jsonb("tools").notNull().default([]),
     ceilingMicroUsd: bigint("ceiling_micro_usd", { mode: "number" }).notNull(),
     // For research a mandate funds: the budget its Grantmaker delegated for
@@ -7380,7 +7379,7 @@ export const researchRuns = pgTable(
 // eval_sessions
 //
 // A commissioned Claude Code session that designs and runs evals of Minerval
-// (docs/eval-sessions.md, #1183): an instrument like the Researcher, launched
+// (docs/eval-sessions.md, #1183): commissioned like the Researcher,
 // by a person or by an agent from its budget, run on the ledger as an
 // `eval_session` row by the eval session worker, in a container of its own
 // whose model calls go through the worker's gateway and are metered and
@@ -7465,8 +7464,8 @@ export const evalSessions = pgTable(
 // experiment_sessions
 //
 // A commissioned Claude Code session that designs and runs an experiment on
-// models (docs/experiment-sessions.md, #1351): an instrument like the
-// Researcher, launched by a person or by an agent from its budget, run on
+// models (docs/experiment-sessions.md, #1351): commissioned like the
+// Researcher, by a person or by an agent from its budget, run on
 // the ledger as an `experiment_session` row by the experiment session
 // worker, in a container of its own on the container session harness. Its
 // own calls and its calls to the models under test go through the worker's

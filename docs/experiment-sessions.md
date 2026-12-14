@@ -1,16 +1,14 @@
 # Experiment sessions: pre-registered experiments on models
 
-An experiment session is an instrument for experiments on models: a Claude
-Code session, launched by Minerval, that designs and runs an experiment, or
+An experiment session is a Claude Code session for experiments on models,
+launched by Minerval, that designs and runs an experiment, or
 replicates a published one, and hands back what it found and the record of
 how. It works with Inspect (`inspect_ai`), its published evals
 (`inspect_evals`) and Petri (`inspect-petri`), or with code of its own. It
 was built for #1351.
 
-It is an instrument in the constitution's sense (§VII.3), like the
-Researcher and eval sessions: funded, briefed, working to a budget it can
-see, owning nothing, deciding nothing about what the graph says, and
-reporting back. It carries the constitution, and its report is evidence for
+It is commissioned as the Researcher and eval sessions are (§VII.3):
+funded, briefed, working to a budget it can see, and reporting back. It carries the constitution, and its report is evidence for
 the Stewards of the claims it bears on to weigh (§IV.1).
 
 It is not an eval session. Eval sessions evaluate Minerval and need its

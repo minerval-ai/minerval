@@ -23,13 +23,14 @@
  * This module gives
  * them to the other agents that read sources: the
  * Curator, the Consistency Checker, the Contribution Reviewer, the Dispute
- * Arbitrator, Audit and the Redactor. Not offered to:
- * - a mandate's agents (the Grantmaker in its sessions, planning and
- *   reviews, program officers, lookouts, correspondents): they "write
- *   nothing to the graph directly, except that they may note a finding",
- *   and contribute through the Contribution
- *   Reviewer (§VI.3), so that what a mandate's money buys is not judged by
- *   those who spend it. An instance is a write to the graph;
+ * Arbitrator, Audit, the Redactor and every lookout, a mandate's and a
+ * node's (agents/lookout.ts). §VI.3 lets a mandate's agents record where a
+ * source they read states a node (§VII.4), beside noting a finding. Not
+ * offered to:
+ * - a mandate's other agents (the Grantmaker in its sessions, planning and
+ *   reviews, program officers, correspondents): not yet wired; §VI.3 no
+ *   longer withholds the instance tools from them, and what they record
+ *   would be reviewed by each node's Steward as any non-Steward's is;
  * - the Assistant, which acts for a person outside the graph's
  *   administration: what its user would add reaches the graph as a
  *   contribution (§II.7, "through a contribution"; Part VII);
