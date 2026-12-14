@@ -164,8 +164,14 @@ names them.
   exploration); each finding with what it rests on; the design and why it
   measures what the claim asks; every model called, as asked for and as
   served, with its role; effect sizes with intervals; and the deviations
-  from the pre-registration. A session that ended without one is asked once
-  to give it.
+  from the pre-registration; with a title, a short headline for each
+  finding, and the files the findings rest on (`evidence_files`). A session
+  that ended without one is asked once to give it.
+- **The files the findings rest on**, read by the runner from the
+  workspace when the session ends, under the limits an eval session's are
+  read under ([eval-sessions.md](eval-sessions.md), "What comes back"). The
+  workspace is for a person to download and no agent of the graph reads it,
+  so these are filed with the report for the Stewards who weigh it.
 - **The workspace**: `/work/experiment` with its git history, Inspect's
   logs and the session's data, as a gzipped tarball, caches and virtual
   environments left out.
@@ -174,7 +180,10 @@ names them.
 When the report bears on claims, it is filed as a source on each, at
 `<API>/experiment-sessions/<id>/report`, with its pre-registrations,
 provenance (the model that designed and ran it, who commissioned it, its
-label) and the models it called. The Steward weighs it as any source; the
+label) and the models it called. It is a markdown document, each field of
+the report under its own heading, then the files, the plan it
+pre-registered and the session's record
+(`src/services/session-report-text.ts`). The Steward weighs it as any source; the
 session decides nothing about the claim.
 
 ### Who reads what

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { SourcePage } from "@/lib/types";
-import { EVENT_WORD, kindLabel, partialDate, when, type ExamView, type Group } from "./model";
+import { EVENT_WORD, kindLabel, noneLine, partialDate, when, type ExamView, type Group } from "./model";
 import { Prominence } from "./Prominence";
 import s from "./source.module.css";
 import { PageHead } from "@/components/PageHead";
@@ -105,32 +105,26 @@ export function SourceHead({
       ))}
 
       {busy && <>
+      {/* Each figure that has something in it; what is absent is said once, at the end. */}
       <div className={s.band}>
-        <Fact k="Claims" v={claimIds.size ? String(claimIds.size) : "None"} quiet={!claimIds.size} />
-        <Fact
-          k="Examinations"
-          v={exams.length ? `${exams.length} · ${nFindings} ${nFindings === 1 ? "finding" : "findings"}` : "None"}
-          quiet={!exams.length}
-        />
+        {claimIds.size > 0 && <Fact k="Claims" v={String(claimIds.size)} />}
+        {exams.length > 0 && <Fact k="Examinations" v={`${exams.length} · ${nFindings} ${nFindings === 1 ? "finding" : "findings"}`} />}
         <Fact
           k="Text"
           v={!doc ? "Not recorded" : !stored ? "Not stored" : doc.segmented ? `${groups.length} ${groups.length === 1 ? "section" : "sections"}` : "Stored, not divided"}
           quiet={!stored}
         />
-        <Fact k="Versions" v={versions.length ? `${versions.length + 1} known` : "One known"} quiet={!versions.length} />
-        <Fact k="Copies" v={copies.length ? `${copies.length} recorded` : "None recorded"} quiet={!copies.length} />
-        <Fact
-          k="Corrections"
-          v={lastEvent
-            ? `${EVENT_WORD[lastEvent.kind]} ${when(lastEvent.occurred_at ?? lastEvent.detected_at)}`
-            : source.facts_checked_at ? "None recorded" : "Not checked"}
-          quiet={!lastEvent}
-        />
+        {versions.length > 0 && <Fact k="Versions" v={`${versions.length + 1} known`} />}
+        {copies.length > 0 && <Fact k="Copies" v={`${copies.length} recorded`} />}
+        {lastEvent && <Fact k="Corrections" v={`${EVENT_WORD[lastEvent.kind]} ${when(lastEvent.occurred_at ?? lastEvent.detected_at)}`} />}
         <span className={s.when}>
-          {source.facts_checked_at ? `Facts checked ${when(source.facts_checked_at)}` : "Facts not yet checked"}
+          {[
+            noneLine(versions.length, copies.length, lastEvent ? 1 : 0, !!source.facts_checked_at),
+            source.facts_checked_at ? `Facts checked ${when(source.facts_checked_at)}` : "Facts not yet checked",
+          ].filter(Boolean).join(" · ")}
         </span>
       </div>
-      <Prominence context={page.context} />
+      <Prominence context={page.context} notes={!doc?.segmented && (doc?.unanchored.length ?? 0) === 0} />
       </>}
     </div>
   );
