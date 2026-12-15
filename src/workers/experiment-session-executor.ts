@@ -48,6 +48,7 @@ import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
 import { getOrCreateSource } from "../services/source-service.js";
+import { reportTitle } from "../services/session-report-text.js";
 import {
   prefixedLogger,
   processNextSession,
@@ -176,7 +177,7 @@ async function fileAsSources(session: ExperimentSessionRow): Promise<string[]> {
   const content = renderExperimentReport(session);
   const source = await getOrCreateSource({
     url,
-    title: `Experiment session ${session.id}: ${session.brief.slice(0, 120)}`,
+    title: reportTitle("Experiment", session.report, session.brief),
     content,
   });
   for (const claimId of session.claim_ids) {
@@ -195,7 +196,7 @@ async function fileAsSources(session: ExperimentSessionRow): Promise<string[]> {
 
 /** Where the report goes when an agent asked for it: its node's inbox, or its mandate's. */
 async function deliver(session: ExperimentSessionRow): Promise<void> {
-  const text = renderExperimentReport(session);
+  const text = renderExperimentReport(session, { files: false });
   const filedThere = session.source_ids.length > 0 && session.deliver_to_node && session.claim_ids.includes(session.deliver_to_node);
   if (session.deliver_to_node && !filedThere) {
     await postMessage({

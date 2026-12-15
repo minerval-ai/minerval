@@ -49,8 +49,10 @@ export type ResearchCommissionResult =
 
 export async function commissionResearch(input: {
   payer: CommissionPayer;
-  /** The node the research serves; its inbox gets the report if no session waits. */
+  /** The node the research serves; its inbox gets the report if no session waits, unless deliverToNode names another. */
   nodeId: string | null;
+  /** Where the report goes when no session waits, when not nodeId: a node commission's report_to named (null: no node). */
+  deliverToNode?: string | null;
   task: string;
   budgetMicroUsd: number;
   tier: ResearchModelTier;
@@ -163,7 +165,7 @@ export async function commissionResearch(input: {
   const sessionId = input.wait ? await registerAwait("research", run.id) : null;
   await rawQuery(
     `UPDATE research_runs SET reply_to_session = $2, deliver_to_node = $3 WHERE id = $1`,
-    [run.id, sessionId, input.nodeId]
+    [run.id, sessionId, input.deliverToNode === undefined ? input.nodeId : input.deliverToNode]
   );
   return {
     ok: true,

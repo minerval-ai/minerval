@@ -1152,7 +1152,7 @@ describe("what a reader is shown", () => {
     const steward = { role: "claim-steward" as const, claimId: ids.claim };
     const researcherTools = createResearcherReadTools({ requests: false });
     const feedTools = createLookoutFeedTools({
-      lookoutId: ids.lookout.lookoutId, grantId: ids.lookout.grantId, commissionLimitMicroUsd: 0, onIngested: () => {},
+      lookoutId: ids.lookout.lookoutId, grantId: ids.lookout.grantId, onIngested: () => {},
     });
     const [item] = await rawQuery<{ id: string }>(`SELECT id FROM lookout_feed_items WHERE lookout_id = $1 LIMIT 1`, [ids.lookout.lookoutId]);
     stage.pages.set(`${ids.lookout.site}/p/a`, `<html><body><article><p>The whole post.</p></article></body></html>`);

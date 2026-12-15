@@ -3,19 +3,18 @@
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import type { FormState } from "@/components/admin/ActionForm";
 import { Icon } from "@/components/work/icons";
-import { Tip } from "@/components/work/Tip";
 
 // The form for the item chosen at a gate: the parts are whatever the page
-// puts inside it, each with a tick box, and the bar at its foot approves,
-// consents, holds, delays or lifts on the ticked ones in one act, or
-// removes a passage from a ticked part. Each button is disabled while the
-// act runs, since a consent is not taken back and must not be sent twice.
+// puts inside it, each with a tick box, and the bar at its foot consents,
+// holds or delays the ticked ones in one act, or removes a passage from a
+// ticked part. A held part has no tick box to tick: "Lift hold" on the part
+// itself (`lift_one`) lifts it. Each button is disabled while the act runs,
+// since a consent is not taken back and must not be sent twice.
 export function QueueForm({
   action,
   partyId,
   itemKey,
   reasons,
-  anyHeld,
   categories,
   acts,
   children,
@@ -25,8 +24,6 @@ export function QueueForm({
   /** The item shown: when it changes, the count of ticks is taken again. */
   itemKey: string;
   reasons: Record<string, string>;
-  /** Whether anything of the item is held or delayed, so that lifting is offered. */
-  anyHeld: boolean;
   /** The categories a passage can be removed under: those of the policy the item was redacted under (GET /gate/queue). */
   categories: string[];
   /** The acts at a gate, in the API's words. */
@@ -41,7 +38,8 @@ export function QueueForm({
   const [ticked, setTicked] = useState(0);
   const [total, setTotal] = useState(0);
   const form = useRef<HTMLFormElement>(null);
-  const boxes = () => [...(form.current?.querySelectorAll<HTMLInputElement>('input[name="item"]') ?? [])];
+  // A held part's box is disabled: it is neither counted nor ticked by "Tick all".
+  const boxes = () => [...(form.current?.querySelectorAll<HTMLInputElement>('input[name="item"]:not(:disabled)') ?? [])];
   const count = () => {
     const all = boxes();
     setTotal(all.length);
@@ -56,7 +54,7 @@ export function QueueForm({
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const data = new FormData(event.currentTarget);
     // "Put back" on one removal names its own part; nothing need be ticked.
-    if (submitter?.name === "restore") {
+    if (submitter?.name === "restore" || submitter?.name === "lift_one") {
       setMissing(null);
       return;
     }
@@ -87,7 +85,7 @@ export function QueueForm({
       <div className="w-review-doc-s">{children}</div>
       <div className="w-review-bar" role="toolbar" aria-label="Decide on the ticked parts">
         <div className="w-review-bar-r">
-          <label className="w-review-bar-n" title={ticked < total ? "Tick every part" : "Untick every part"}>
+          <label className="w-review-bar-n" title={ticked < total ? "Tick every part that is not held" : "Untick every part"}>
             <input
               type="checkbox"
               checked={total > 0 && ticked === total}
@@ -95,17 +93,20 @@ export function QueueForm({
                 if (box) box.indeterminate = ticked > 0 && ticked < total;
               }}
               onChange={(e) => tickAll(e.target.checked)}
-              aria-label="Tick every part"
+              disabled={total === 0}
             />
-            <b>{ticked}</b> of {total}
+            Tick all
           </label>
-          <button className="w-btn w-sm w-pri" type="submit" name="decision" value="approve" disabled={pending}>
-            {pending ? "Working…" : "Approve as redacted"}
-          </button>
-          <Tip>Consents to what nobody holds, as the Redactor left it. The Redactor&apos;s holds and delays stay.</Tip>
-          <button className="w-btn w-sm" type="submit" name="decision" value="consent" disabled={pending} title={`${acts.consent ?? "Consent."} Can't be undone.`}>
+          <button
+            className="w-btn w-sm w-pri"
+            type="submit"
+            name="decision"
+            value="consent"
+            disabled={pending}
+            title={`${acts.consent ?? "Consent."} Can't be undone.`}
+          >
             <Icon name="lock" size={13} />
-            Consent
+            {pending ? "Working…" : ticked > 0 ? `Consent to ${ticked} ticked` : "Consent to ticked"}
           </button>
           <details className="w-menu">
             <summary className="w-btn w-sm">Hold…</summary>
@@ -140,11 +141,6 @@ export function QueueForm({
               </button>
             </div>
           </details>
-          {anyHeld && (
-            <button className="w-btn w-sm w-ghost" type="submit" name="decision" value="lift" disabled={pending} title={acts.lift}>
-              Lift
-            </button>
-          )}
           <details className="w-menu w-review-end">
             <summary className="w-btn w-sm w-ghost" title={acts.remove}>Remove…</summary>
             <div className="w-pop">

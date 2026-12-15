@@ -139,7 +139,9 @@ export async function decideAction(_previous: FormState, form: FormData): Promis
   if (!user) return NOT_SIGNED_IN;
   // "Put back" on a removal is its own button, naming the item, the part and the removal; nothing need be ticked.
   const restore = text(form, "restore");
-  const decision = (restore ? "restore" : text(form, "decision")) as GateDecision;
+  // "Lift hold" or "Lift delay" on one part is its own button too, naming `<item>:<part>`.
+  const liftOne = text(form, "lift_one");
+  const decision = (restore ? "restore" : liftOne ? "lift" : text(form, "decision")) as GateDecision;
   if (!DECISIONS.includes(decision)) return { error: "Choose what to do with the ticked items." };
   const reason = text(form, "reason");
   if (decision === "hold" && !reason) return { error: "A hold gives a reason from the list. It is all the other side is told." };
@@ -147,9 +149,7 @@ export async function decideAction(_previous: FormState, form: FormData): Promis
   if (decision === "delay" && !until) return { error: "A delay gives the date and time it runs until." };
   const items: Array<{ item_id: string; part: number | null; removal_id?: string }> = restore
     ? [restoring(restore)]
-    : form
-        .getAll("item")
-        .map(String)
+    : (liftOne ? [liftOne] : form.getAll("item").map(String))
         .filter(Boolean)
         .map((value) => {
           const [itemId, part] = value.split(":");
@@ -177,18 +177,18 @@ export async function decideAction(_previous: FormState, form: FormData): Promis
     const s = n === 1 ? "" : "s";
     const done =
       decision === "consent"
-        ? `Consented to ${n} item${s}. Consent is not taken back.`
+        ? `Consented to ${n} part${s}. Consent is not taken back.`
         : decision === "approve"
           ? `Approved ${n} item${s} as the Redactor left ${n === 1 ? "it" : "them"}. What it held or delayed stays back.`
           : decision === "hold"
-            ? `Held ${n} item${s}. Each hold shows on the other side and can be lifted.`
+            ? `Held ${n} part${s}. Each hold shows on the other side and can be lifted.`
             : decision === "delay"
               ? `Delayed ${n} item${s}. ${n === 1 ? "It goes" : "They go"} when the time comes, unless someone holds ${n === 1 ? "it" : "them"}.`
               : decision === "remove"
                 ? `Removed the passage from ${n} part${s}, with the category's mark in its place.`
                 : decision === "restore"
                   ? "Put the passage back as written. Audit did not check this, and its answer says so."
-                  : `Lifted the hold or delay on ${n} item${s}.`;
+                  : `Lifted the hold or delay on ${n} part${s}.`;
     const nowReleased = result.released.length > 0 ? ` ${result.released.length === 1 ? "An item is" : `${result.released.length} items are`} now released.` : "";
     const same = result.unchanged > 0 ? ` ${result.unchanged} already stood that way.` : "";
     const not = result.refused.length > 0 ? ` Not done for ${result.refused.length}: ${[...new Set(result.refused.map((r) => r.why))].join(" ")}` : "";

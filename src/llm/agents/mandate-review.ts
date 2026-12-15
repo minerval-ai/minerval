@@ -42,6 +42,7 @@ import { getUsageContext, runBudget, withAgent, withSkills } from "../usage-cont
 import { reviewPassBudgetBasis } from "../prompts/pass-budget.js";
 import { reviewPassBudget, type OperatingPolicy } from "../../services/operating-policy-service.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { getGrantmakerSystemPromptBlocks } from "../prompts/grantmaker.js";
@@ -295,12 +296,13 @@ async function runMandateReviewImpl(input: {
   const webSearch = createWebSearch(model);
   // Every agent carries the report channel (#366).
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model, mandate: true });
   const mandateTools = createMandateTools({ grantId: grant.id });
   // Contributions through the Reviewer, paid from the escrow (§VI.3).
   const contributionTools = createGrantContributionTools(grant.id);
-  // The delegation channel (#298, #683): the same instrument and the same
+  // The delegation channel (#298, #683): the same research commission and the same
   // request funding the management chat carries. The pass is where a
   // mandate is stewarded, so it holds the affordances its prompt describes
   // (§VI.3); research commissions and fund_request refuse past the uncommitted
@@ -309,7 +311,7 @@ async function runMandateReviewImpl(input: {
   // A decomposition's Grantmaker share, in owls (0 for every other mandate).
   const shareOwls = Number(grant.mandate?.grantmaker_share_owls ?? 0);
   const tools: Tool[] = [
-    ...reportTools.definitions, ...findingTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions, ...findingTools.definitions,
     ...connectionTools.definitions,
     // Shared graph reads: semantic search plus the three structural reads
     // (get_claim, get_decomposition, get_dependents). Valuing the ledger is a
@@ -588,15 +590,15 @@ async function runMandateReviewImpl(input: {
           .join("\n");
   const lookoutText =
     lookouts.length === 0
-      ? `(none. post_lookout posts a cheap standing watch over part of the ` +
+      ? `(none. post_lookout posts a standing watch over part of the ` +
         `mission: a retraction watch over your sources, a new-results watch ` +
         `on a live crux, feeds to follow such as an author, a publication, or a topic.)`
       : lookouts
           .map(
             (l) =>
-              `- "${l.title}" [${l.status}; ${l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-only"}` +
-              `${l.triggers.length ? `; triggers ${l.triggers.join(", ")}` : ""}; commissions up to ${l.commission_limit_owls} owls an item alone` +
-              `${l.commission_window ? `, ${l.commission_window.owls} owls in any ${l.commission_window.hours}h` : ", no window across items"}] ` +
+              `- "${l.title}" [${l.paused_for_fund ? "paused: its budget cannot pay for a run, so it awaits your decision: give it a budget with update_lookout budget_owls, and it resumes on its own, or retire it" : l.status}; ${l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-only"}` +
+              `${l.triggers.length ? `; triggers ${l.triggers.join(", ")}` : ""}; budget ${l.budget.held_owls} owls held` +
+              `${l.budget.out_owls ? `, ${l.budget.out_owls} out with runs` : ""}${l.budget.guidance ? `, guidance: ${l.budget.guidance.slice(0, 160)}` : ""}] ` +
               `${l.runs} runs, ${l.flags} flags; precision ${l.precision.moved}/${l.precision.ran} passes moved a verdict ` +
               `(${l.precision.flagged} asked)${l.pending_events ? `; ${l.pending_events} inputs pending` : ""}` +
               `${l.last_note ? `. Last: ${l.last_note.slice(0, 200)}` : ""}` +
@@ -822,6 +824,8 @@ async function runMandateReviewImpl(input: {
       // The report channel first (#366): null means "not my tool".
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const candidate = await candidateTools.execute(name, toolInput);
+      if (candidate !== null) return candidate;
       const finding = await findingTools.execute(name, toolInput);
       if (finding !== null) return finding;
       const connection = await connectionTools.execute(name, toolInput);

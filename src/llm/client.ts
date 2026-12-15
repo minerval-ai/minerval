@@ -695,7 +695,7 @@ export async function toolUseLoop(options: {
   turnCounter?: boolean;
   /**
    * Replaces the turn counter's line with the caller's own, asked for after
-   * every turn with the turns used and the cap: an instrument whose binding
+   * every turn with the turns used and the cap: a run whose binding
    * budget is dollars says what has been spent instead (instrument-harness
    * spendLine). An empty string appends nothing.
    */
@@ -716,7 +716,7 @@ export async function toolUseLoop(options: {
   };
   /**
    * Called before every model turn, pause_turn continuations included, with
-   * the 0-based turn index. An instrument's harness uses it to enforce what
+   * the 0-based turn index. The solver's and the researcher's harness uses it to enforce what
    * the executor alone cannot see (a dollar ceiling crossed by server tools,
    * a wall-clock cap, an operator pause); to end the loop it throws, and the
    * caller catches its own error.
@@ -1004,7 +1004,7 @@ export async function toolUseLoop(options: {
       ...toolResults,
     ];
     // A run with a budget is told its spend against it (the binding
-    // constraint) as well as the turn guard; an instrument that writes its
+    // constraint) as well as the turn guard; a run that writes its
     // own line (turnNote) already does both.
     const budget = options.turnNote ? null : runBudget();
     if (turnCounter) {

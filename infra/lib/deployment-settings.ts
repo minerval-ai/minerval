@@ -109,10 +109,11 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // Pinned to the config default so the model guard covers it.
   TAGGER_MODEL: "openai/gpt-6-luna",
   // The Lookout (docs/allocation.md, "Lookouts"): a mandate's standing
-  // watch. Choosing what is worth raising is a judgment, so Sonnet.
+  // watch. What it raises and what it pays for from its budget are
+  // judgments, so the model the other administrators run on, Opus.
   // Pinned to the config default so the model guard covers it; a
-  // lookout can carry its own model, Opus or Fable included.
-  LOOKOUT_MODEL: "claude-sonnet-5-5",
+  // lookout can carry its own model, Fable included.
+  LOOKOUT_MODEL: "claude-opus-5-5",
   // Program officers: a mandate's routine funding decisions under its
   // written operating policy, escalating what needs judgment to the
   // Grantmaker, so the cheap tier. Pinned to the config default so the

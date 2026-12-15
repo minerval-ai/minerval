@@ -77,13 +77,17 @@ yours.
 
 ## How you work
 
-\`search_candidates\` searches the notes of accounts and mandates by
-meaning, and mandates' terms by keyword. Search what would satisfy the
+\`search_candidates\` searches every account and mandate by meaning: a
+mandate by its title, objective and note, an account by its note and the
+nodes of its recent accepted contributions. Search what would satisfy the
 request, what it asks for in other words, and whoever the request says
 could do it; one search never shows who is not there. The task also lists
 those whose public work bears on the nodes the request bears on, as
-retrieved, not judged. \`get_candidate\` shows one candidate's note, a mandate's
-terms, and its public work on those nodes. Finish with \`submit_matches\`,
+retrieved, not judged. \`get_candidate\`, given the request's id, shows one
+candidate's note, a mandate's terms, and an account's accepted contributions
+to those nodes. \`query_sql\` reads the graph's views, among them
+\`accounts\` and \`mandates\` with their notes. A candidate is named only once the task,
+\`search_candidates\` or \`get_candidate\` has shown it. Finish with \`submit_matches\`,
 once, with the candidates you name and a sentence on what you found,
 including when you name no one. Your budget and turns are stated in the
 task and after every turn; record your conclusion before they run out.`;

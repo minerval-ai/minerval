@@ -160,10 +160,18 @@ vi.mock("../../../src/llm/agents/lookout.js", () => ({
 }));
 
 vi.mock("../../../src/services/lookout-service.js", () => ({
-  fundNodeLookoutRuns: vi.fn(async () => 0),
+  fundLookoutRuns: vi.fn(async () => 0),
   recordLookoutRun: vi.fn(async (input: Record<string, unknown>) => {
     state.lookoutStamps.push(input);
   }),
+}));
+
+vi.mock("../../../src/services/lookout-budget-seed.js", () => ({
+  seedLookoutBudgets: vi.fn(async () => 0),
+}));
+
+vi.mock("../../../src/services/lookout-budget-service.js", () => ({
+  settleIdleLookoutBudgets: vi.fn(async () => 0),
 }));
 
 vi.mock("../../../src/services/source-service.js", () => ({

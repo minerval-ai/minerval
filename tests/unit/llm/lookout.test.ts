@@ -2,14 +2,16 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 /**
  * The Lookout run (llm/agents/lookout.ts): the briefing carries the brief,
- * the delegated bounds, the queued inputs, and the record of earlier
- * flags; the toolset is the watcher's (graph reads, scope sources, the
- * retraction record, page reads, the three ways to raise a candidate) with
- * web search on every model; propose_ingest carries the lookout's urgency
- * and ceiling, with no count per run (#695); the queued inputs are
- * consumed after the run; the note is the model's closing text. A lookout
- * that follows feeds also gets its inbox tools and a feeds section in its
- * briefing, and its triage carries the same ceiling. The tool loop and the
+ * its budget and the guidance on it, the queued inputs, and the record of
+ * earlier flags; the toolset is the watcher's (graph reads, scope sources,
+ * the retraction record, page reads, the ways to pass a find on unpaid)
+ * and the tools every agent with a budget has (commission, petition,
+ * notify_steward, findings, research), and the instance tools, a mandate's
+ * lookout's and a node's alike, with web search on every model;
+ * propose_ingest carries the budget it suggests, with no count per run
+ * (#695); the queued inputs are consumed after the run; the note is the
+ * model's closing text. A lookout that follows feeds also gets its inbox
+ * tools and a feeds section in its briefing. The tool loop and the
  * services are mocked.
  */
 
@@ -43,6 +45,7 @@ const { state } = vi.hoisted(() => ({
     retractionPage: { total: 0, offset: 0, next_offset: null, rows: [] } as unknown,
     scopeSourcesInput: null as null | Record<string, unknown>,
     connectionOpts: null as null | Record<string, unknown>,
+    instanceCalls: [] as Array<{ name: string; input: Record<string, unknown>; ctx: Record<string, unknown> }>,
     connections: null as null | {
       definitions: Array<{ name: string; description: string; input_schema: Record<string, unknown> }>;
       note: string;
@@ -60,6 +63,18 @@ vi.mock("../../../src/llm/tools/connection-tools.js", () => ({
   }),
 }));
 
+vi.mock("../../../src/llm/tools/instance-tools.js", () => {
+  const names = ["record_claim_instance", "record_question_instance", "record_argument_instance"];
+  return {
+    getInstanceToolDefinitions: () => names.map((name) => ({ name })),
+    executeInstanceTool: vi.fn(async (name: string, input: Record<string, unknown>, ctx: Record<string, unknown>) => {
+      if (!names.includes(name)) return null;
+      state.instanceCalls.push({ name, input, ctx });
+      return JSON.stringify({ success: true, reviewed: false });
+    }),
+  };
+});
+
 vi.mock("../../../src/db/client.js", () => ({
   rawQuery: vi.fn(async (q: string) => {
     if (q.includes("LEFT JOIN grants g ON g.id = l.grant_id")) return state.lookout ? [state.lookout] : [];
@@ -74,7 +89,7 @@ vi.mock("../../../src/llm/usage-context.js", () => ({
   budgetRefusal: () => null,
   withAgent: (_a: string, fn: () => unknown) => fn(),
   withSkills: (_s: string[], fn: () => unknown) => fn(),
-  getUsageContext: () => ({}),
+  getUsageContext: () => ({ passBudget: { funding: { actionId: "run-1" } } }),
   markCurrentRunPrivate: vi.fn(),
 }));
 vi.mock("../../../src/llm/prompts/lookout.js", () => ({
@@ -228,6 +243,7 @@ beforeEach(() => {
   state.retractionPage = { total: 0, offset: 0, next_offset: null, rows: [] };
   state.scopeSourcesInput = null;
   state.connectionOpts = null;
+  state.instanceCalls = [];
   state.connections = null;
 });
 
@@ -277,10 +293,12 @@ describe("runLookout", () => {
     const res = await runLookout({ lookoutId: LOOKOUT });
     const b = state.loop!.briefing;
     expect(b).toContain("Watch the retraction record behind the nutrition sources.");
-    // What it raises goes to the officers unless its Grantmaker gave it a limit; no count of ingests (#695).
-    expect(b).toContain("everything you raise goes to the mandate's program officers");
-    // The stored bounds govern, whatever the brief says, and say why.
-    expect(b).toContain("these govern");
+    // Its budget pays for the run and what it commissions (#695: no count of ingests).
+    expect(b).toContain("### Your budget");
+    expect(b).not.toContain("watch alone");
+    expect(b).toContain("the mandate's program officers, who decide under its operating policy");
+    // The stored budget governs, whatever the brief says.
+    expect(b).toContain("What binds your spending is the budget below, not a figure in your brief.");
     expect(b).toMatch(/Heartbeat: every \d+h \(a run opens within about 15 minutes of falling due\)|Heartbeat: none/);
     expect(b).not.toMatch(/ingests? this run/);
     expect(b).toContain("[retraction] 2026-09-10T08:00");
@@ -290,6 +308,18 @@ describe("runLookout", () => {
     expect(res).toMatchObject({ note: "Checked the sources; nothing warranted work.", flagsRaised: 0, eventsConsumed: 1 });
   });
 
+  it("tells a run its budget pays for it and what it commissions, with its poster's instructions, and that the rest stays", async () => {
+    state.lookout = lookout({ budget_guidance: "Pay for one item at a time, up to about 3 owls." });
+    await runLookout({ lookoutId: LOOKOUT });
+    const b = state.loop!.briefing;
+    expect(b).toContain("Your Grantmaker put a budget in your charge, from the mandate's escrow, and what it held was placed on this run");
+    expect(b).toContain("It pays for this run and for whatever you commission");
+    expect(b).toContain("what the run does not spend stays in your budget for your next run");
+    expect(b).toContain("When your budget cannot pay for a run you pause, and your Grantmaker is told");
+    expect(b).toContain("Your Grantmaker's instructions for your budget: Pay for one item at a time, up to about 3 owls.");
+    expect(b).not.toContain("watch alone");
+  });
+
   it("carries the watcher's toolset, with web search on every model", async () => {
     state.lookout = lookout({ model: "claude-sonnet-5-5" });
     await runLookout({ lookoutId: LOOKOUT });
@@ -297,13 +327,21 @@ describe("runLookout", () => {
     expect(names).toEqual([
       "web_search",
       "raise_issue",
+      "search_candidates",
+      "get_candidate",
       "search_claims", "get_claim", "get_decomposition", "get_dependents",
       "query_sql",
       "feed_items",
       "submit_contribution",
-      "read_page", "scope_sources", "check_doi", "recent_retractions",
+      "read_page",
+      // What every agent with a budget has, and its findings and research reads.
+      "commission", "petition_mandate", "notify_steward",
+      "note_finding", "search_findings", "get_research_run",
+      // Where a source it read states a node (instance-tools.ts).
+      "record_claim_instance", "record_question_instance", "record_argument_instance",
+      "scope_sources", "check_doi", "recent_retractions",
       "read_listing",
-      "flag_reassessment", "propose_ingest", "leave_note", "update_workspace",
+      "flag_reassessment", "propose_ingest", "leave_note", "return_budget", "update_workspace",
       // The costing skill's tool, which the two candidate tools budget from.
       "cost_sheet",
     ]);
@@ -315,12 +353,30 @@ describe("runLookout", () => {
     // Room to rewrite a whole workspace in one call (#689).
     expect(state.maxTokens).toBe(16384);
 
-    // No pin: the cheap-tier default, with the client-side tool of the same name.
+    // No pin: the deployment's LOOKOUT_MODEL (mocked here as a non-Claude one), with the client-side tool of the same name.
     state.lookout = lookout({ model: null });
     await runLookout({ lookoutId: LOOKOUT });
     expect(state.loop!.tools[0]!.name).toBe("web_search");
     expect("input_schema" in state.loop!.tools[0]!).toBe(true);
     expect(state.loop!.model).toBe("openai/gpt-6-luna");
+  });
+
+  it("records where a source states a node with the instance tools, a mandate's lookout and a node's alike", async () => {
+    for (const grant of [GRANT, null]) {
+      state.lookout = lookout({ grant_id: grant });
+      state.instanceCalls = [];
+      await runLookout({ lookoutId: LOOKOUT });
+      const names = state.loop!.tools.map((t) => t.name);
+      expect(names).toEqual(
+        expect.arrayContaining(["record_claim_instance", "record_question_instance", "record_argument_instance"])
+      );
+      const input = { claim_id: "c-1", url: "https://example.org/paper", verbatim_text: "It holds.", stance: "affirms" };
+      const out = await state.loop!.executeTool("record_claim_instance", input);
+      expect(JSON.parse(out)).toMatchObject({ success: true, reviewed: false });
+      expect(state.instanceCalls).toEqual([
+        { name: "record_claim_instance", input, ctx: expect.objectContaining({ role: "lookout" }) },
+      ]);
+    }
   });
 
   it("runs read_listing for a Steward's lookout, one with no feeds (#1339)", async () => {
@@ -332,7 +388,7 @@ describe("runLookout", () => {
     expect(JSON.parse(out)).toEqual({ ok: true, rows: [] });
   });
 
-  it("routes the candidate tools to the service with the delegated limit, and counts no ingests", async () => {
+  it("routes the pass-on tools to the service with the budget they suggest, and counts no ingests", async () => {
     state.script = [
       { name: "flag_reassessment", input: { claim_id: "c-1", rationale: "retracted primary source", budget_owls: 2 } },
       { name: "propose_ingest", input: { url: "https://example.org/a", rationale: "primary source missing", budget_owls: 0.5 } },
@@ -343,13 +399,13 @@ describe("runLookout", () => {
       { name: "nope", input: {} },
     ];
     const res = await runLookout({ lookoutId: LOOKOUT });
-    expect(state.reassess[0]).toMatchObject({ lookoutId: LOOKOUT, grantId: GRANT, commissionLimitMicroUsd: 0, claimId: "c-1", budgetMicroUsd: 2_000_000 });
-    // Both ingests reach the service, each with the limit and its budget
-    // (no budget raises it to the officers).
+    expect(state.reassess[0]).toMatchObject({ lookoutId: LOOKOUT, grantId: GRANT, claimId: "c-1", budgetMicroUsd: 2_000_000 });
+    // Both ingests reach the service, each with the budget it suggests, and neither is paid for here.
     expect(state.ingests).toEqual([
-      expect.objectContaining({ url: "https://example.org/a", commissionLimitMicroUsd: 0, budgetMicroUsd: 500_000 }),
-      expect.objectContaining({ url: "https://example.org/b", commissionLimitMicroUsd: 0, budgetMicroUsd: 0 }),
+      expect.objectContaining({ url: "https://example.org/a", budgetMicroUsd: 500_000 }),
+      expect.objectContaining({ url: "https://example.org/b", budgetMicroUsd: 0 }),
     ]);
+    expect(state.ingests.every((i) => !i.payFromBudget)).toBe(true);
     expect(state.notes[0]).toMatchObject({ text: expect.stringContaining("noting them") });
     expect(state.workspace).toBe("checked: 10.1/x");
     expect(res).toMatchObject({ flagsRaised: 4, ingestsProposed: 2, notesLeft: 1 });
@@ -360,8 +416,8 @@ describe("runLookout", () => {
     expect(JSON.parse(await state.loop!.executeTool("nope", {}))).toEqual({ error: "unknown tool nope" });
   });
 
-  it("gives a lookout that follows feeds its inbox and a feeds briefing, and triages within its ceiling", async () => {
-    state.lookout = lookout({ commission_limit_micro_usd: 4_000_000 });
+  it("gives a lookout that follows feeds its inbox and a feeds briefing, and passes its triage on", async () => {
+    state.lookout = lookout();
     state.feeds = [
       { feed_id: "f-1", title: "Some Substack", url: "https://x.substack.com/feed", status: "active", wake: "batch", waiting: 7, deferred: 2, oldest_waiting: "2026-09-09T10:00:00.000Z", last_polled_at: null, last_error: null },
     ];
@@ -376,7 +432,7 @@ describe("runLookout", () => {
     expect(state.maxIterations).toBe(200);
     expect(state.loop!.briefing).toContain('f-1 "Some Substack"');
     expect(state.loop!.briefing).toContain("7 waiting, 2 deferred");
-    expect(state.triage[0]).toMatchObject({ lookoutId: LOOKOUT, grantId: GRANT, commissionLimitMicroUsd: 4_000_000 });
+    expect(state.triage[0]).toMatchObject({ lookoutId: LOOKOUT, grantId: GRANT });
     expect(state.triage[0]).not.toHaveProperty("ingestAllowance");
     expect(state.ingests).toHaveLength(2);
     expect(res).toMatchObject({ ingestsProposed: 4 });

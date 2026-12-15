@@ -1,3 +1,4 @@
+import { UnreviewedLine } from "@/components/claim/UnreviewedLine";
 import Link from "next/link";
 import type { ArgumentPage, ArgumentInstanceItem, ArgumentEvaluationEntry } from "@/lib/types";
 import type { DataSource } from "@/lib/data";
@@ -226,6 +227,7 @@ function Instance({ item }: { item: ArgumentInstanceItem }) {
       <blockquote className={styles.quote}>{item.verbatim_text}</blockquote>
       {item.stated_shows && <p className={styles.muted}>The source says it shows: {item.stated_shows.text}</p>}
       {where && <p className={styles.muted}>{where}</p>}
+      <UnreviewedLine inst={item} steward="the Steward of the node it bears on" />
     </li>
   );
 }

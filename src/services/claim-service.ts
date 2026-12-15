@@ -282,6 +282,10 @@ export async function getClaimInstances(claimId: string) {
     source_title: r.source_title,
     source_url: r.source_url,
     source_interest: r.source_interest,
+    // Who recorded it, and whether the claim's Steward has reviewed it (§VII.4).
+    recorded_by: r.recorded_by,
+    reviewed: r.reviewed,
+    marked_unreviewed: r.marked_unreviewed,
   }));
 }
 

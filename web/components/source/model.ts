@@ -211,9 +211,23 @@ export { partialDate };
 export function tableRows(text: string): string[][] | null {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2) return null;
+  const md = markdownTableRows(lines);
+  if (md) return md;
   const sep = lines.every((l) => l.includes(" | ")) ? " | " : lines.every((l) => l.includes("\t")) ? "\t" : null;
   if (!sep) return null;
   return lines.map((l) => l.split(sep).map((c) => c.trim()));
+}
+
+/**
+ * A markdown table ("| a | b |" rows under a "|---|---|" rule) as rows of
+ * cells, the rule left out; null when the lines are not one.
+ */
+export function markdownTableRows(lines: string[]): string[][] | null {
+  if (lines.length < 2 || !lines.every((l) => l.startsWith("|") && l.endsWith("|") && l.length > 1)) return null;
+  const cells = (l: string) => l.slice(1, -1).split("|").map((c) => c.trim());
+  const rule = (l: string) => cells(l).every((c) => /^:?-{2,}:?$/.test(c));
+  if (!rule(lines[1]!)) return null;
+  return [lines[0]!, ...lines.slice(2)].map(cells);
 }
 
 /** A date-only value at its own precision; a timestamp as the site's meta lines show it. */
@@ -353,4 +367,97 @@ export function absentLine(page: SourcePage, shape: SourceShape): string | null 
   if (page.examinations.length === 0) parts.push(asked ? "Not examined; a review has been asked for." : "Not examined or reviewed.");
   if (page.context && shape.lineage === 0) parts.push("No other source draws on it or is drawn on by it.");
   return parts.length ? parts.join(" ") : null;
+}
+
+/** The facts a source has none of, in one phrase: "No other versions, copies or corrections recorded". */
+export function noneLine(versions: number, copies: number, corrections: number, checked: boolean): string | null {
+  const none = [versions ? null : "other versions", copies ? null : "copies", corrections || !checked ? null : "corrections"].filter(
+    (x): x is string => !!x,
+  );
+  if (!none.length) return null;
+  const list = none.length === 1 ? none[0] : `${none.slice(0, -1).join(", ")} or ${none[none.length - 1]}`;
+  return `No ${list} recorded`;
+}
+
+// --- the text: what opens and what folds ------------------------------------------
+
+/**
+ * A document of at most this many passages is shown whole. Longer, a
+ * section opens only where a claim marks a passage or an examination found
+ * something, and the rest fold to their headings, each opened on request.
+ * Every passage is drawn once, in its place, with its notes beside it.
+ */
+export const WHOLE_TEXT_PASSAGES = 30;
+/** Passages kept around a marked one inside an open section. */
+export const CONTEXT_PASSAGES = 2;
+/** Fewer passages than this between shown ones are shown, not folded. */
+export const MIN_FOLD = 3;
+
+export type TextPart = { kind: "leaf"; leaf: Leaf } | { kind: "fold"; id: string; leaves: Leaf[] };
+
+export interface SectionPlan {
+  g: Group;
+  /** Nothing in it is marked or found and it is long enough to fold, so it is shown as its heading until opened. */
+  folded: boolean;
+  /** Passages in it a claim marks or an examination found something in. */
+  touched: number;
+  /** Its passages in order, runs far from anything marked gathered into folds. */
+  parts: TextPart[];
+  /** The headings inside it, in order: what a folded section holds. */
+  subs: string[];
+  /** The start of its first passage, for a folded section without headings inside. */
+  preview: string;
+}
+
+/** How a folded section begins, in words: its first passage without markdown's marks, or what kind of block it is. */
+export function previewOf(text: string): string {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const rows = markdownTableRows(lines);
+  if (rows) return clip(`A table: ${rows[0]!.filter(Boolean).join(", ")}`, 180);
+  if (/^(`{3,}|~{3,})/.test(lines[0] ?? "")) return "A block of code or data.";
+  const plain = lines
+    .map((l) => l.replace(/^(?:[-*•]|\d+[.)]|#{1,6}|>)\s+/, ""))
+    .join(" ")
+    .replace(/\*\*|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return clip(plain, 180);
+}
+
+/**
+ * How the text is drawn: each section with something marked open, its
+ * passages far from a marked one folded, and every other section folded to
+ * its heading; or, for a short document or when `whole` is asked, all of it.
+ */
+export function textPlan(groups: Group[], touched: (l: Leaf) => boolean, whole: boolean): SectionPlan[] {
+  const withText = groups.filter((g) => g.leaves.length > 0);
+  const all = whole || withText.reduce((n, g) => n + g.leaves.length, 0) <= WHOLE_TEXT_PASSAGES;
+  return withText.map((g) => {
+    const hits = g.leaves.map(touched);
+    const n = hits.filter(Boolean).length;
+    const subs: string[] = [];
+    for (const l of g.leaves) if (l.sub && !subs.includes(l.sub)) subs.push(l.sub);
+    const preview = previewOf(g.leaves[0]?.seg.text ?? "");
+    // A section too short to fold is shown: opening it would take a click to save nothing.
+    if (all || n === 0) {
+      const folded = !all && g.leaves.length >= MIN_FOLD;
+      return { g, folded, touched: n, parts: g.leaves.map((leaf) => ({ kind: "leaf" as const, leaf })), subs, preview };
+    }
+    const near = g.leaves.map((_, i) => hits.some((h, j) => h && Math.abs(i - j) <= CONTEXT_PASSAGES));
+    const parts: TextPart[] = [];
+    let run: Leaf[] = [];
+    const flush = () => {
+      if (run.length >= MIN_FOLD) parts.push({ kind: "fold", id: `${g.id}:${run[0]!.seg.id}`, leaves: run });
+      else parts.push(...run.map((leaf) => ({ kind: "leaf" as const, leaf })));
+      run = [];
+    };
+    g.leaves.forEach((leaf, i) => {
+      if (near[i]) {
+        flush();
+        parts.push({ kind: "leaf", leaf });
+      } else run.push(leaf);
+    });
+    flush();
+    return { g, folded: false, touched: n, parts, subs, preview };
+  });
 }

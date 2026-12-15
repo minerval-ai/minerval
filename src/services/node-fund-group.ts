@@ -20,3 +20,22 @@ export function nodeOfFundGroup(group: string): string | null {
   const at = rest.indexOf(" @");
   return at === -1 ? rest : rest.slice(0, at);
 }
+
+/**
+ * The group a lookout's delegated budget is kept on (lookout-budget-service.ts):
+ * money its poster put in its charge, from the mandate's escrow or the node's
+ * fund. Like a node's fund, no ledger row is opened in it.
+ */
+export const LOOKOUT_BUDGET_PREFIX = "lookout-budget:";
+
+export const LOOKOUT_BUDGET_GROUP = (lookoutId: string) => `${LOOKOUT_BUDGET_PREFIX}${lookoutId}`;
+
+/** The lookout a budget group belongs to, or null when the group is not a lookout's budget. */
+export function lookoutOfBudgetGroup(group: string): string | null {
+  return group.startsWith(LOOKOUT_BUDGET_PREFIX) ? group.slice(LOOKOUT_BUDGET_PREFIX.length) : null;
+}
+
+/** A group money is kept on with no ledger row in it: a node's fund or a lookout's budget. */
+export function isHoldingGroup(group: string): boolean {
+  return group.startsWith(NODE_FUND_PREFIX) || group.startsWith(LOOKOUT_BUDGET_PREFIX);
+}

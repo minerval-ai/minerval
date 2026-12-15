@@ -67,6 +67,7 @@ export const SQL_VIEWS = [
   "commissions",
   "messages",
   "mandates",
+  "accounts",
   "mandate_decisions",
   "plan_items",
   "petitions",
@@ -79,6 +80,7 @@ export const SQL_VIEWS = [
   "artifact_assessments",
   "list_entries",
   "case_elements",
+  "case_successions",
   "model_relations",
   "artifact_documents",
 ] as const;

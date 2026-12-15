@@ -42,6 +42,7 @@ import { toolUseLoop } from "../client.js";
 import { loadConfig } from "../../config.js";
 import { getUsageContext, withAgent } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createWebTools } from "../tools/web-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
@@ -179,6 +180,7 @@ async function runConsistencyCheckerImpl(input: {
   const connectionTools = await createConnectionTools({ config, role: "consistency_checker", keeps: false });
   const system = withConnectionsBlock(getConsistencyCheckerSystemPromptBlocks(), connectionTools);
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // ...and the finding channel (#394): a pattern across many claims is a
   // finding, and a sweep is where one is seen (#742).
   const findingTools = createFindingTools({ model });
@@ -203,7 +205,7 @@ async function runConsistencyCheckerImpl(input: {
   const tools: Anthropic.Messages.ToolUnion[] = [
     ...webTools.definitions,
     ...connectionTools.definitions,
-    ...reportTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions,
     ...findingTools.definitions,
     ...skillLoader.definitions,
     ...skillTools,
@@ -430,6 +432,8 @@ async function runConsistencyCheckerImpl(input: {
       }
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const candidate = await candidateTools.execute(name, toolInput);
+      if (candidate !== null) return candidate;
       const web = await webTools.execute(name, toolInput);
       if (web !== null) return web;
       const connection = await connectionTools.execute(name, toolInput);

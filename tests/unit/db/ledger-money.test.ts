@@ -43,6 +43,11 @@ const ON_THE_TABLE: Record<string, string[]> = {
   "src/services/mandate-service.ts": [
     "FROM action_allocations: a mandate's commissions as a reader is shown them, each with its reason. A listing with text, so it shows the rows the reader's clearance reads.",
   ],
+  "src/services/lookout-budget-service.ts": [
+    "INTO action_allocations: the record of a lookout's budget given back, a released row at the lookout's label.",
+    "INTO action_allocations: money back into a lookout's budget, unspent by a run it paid for, at the lookout's label, with a fixed reason.",
+    "INTO action_allocations: the record of the part a lookout gave back with return_budget, a released row at the lookout's label.",
+  ],
   "src/services/node-fund-service.ts": [
     "FROM action_allocations: a node's fund's history as a reader is shown it: what was added, returned and refunded, each with its reason. A listing with text, so it shows the rows the reader's clearance reads.",
     "FROM action_allocations: the same history's draws onto runs, each with its reason.",
