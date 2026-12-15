@@ -53,6 +53,8 @@ export interface GateOffer {
     | { petitionId: string }
     | { reportId: string }
     | { proposalId: string }
+    /** A selection of nodes (gate-selection.ts), to arrive as themselves. */
+    | { selectionId: string }
     /** `versionAt`: the version at `fromLabel` whose change is the reason for asking, where there is one. */
     | { nodeId: string; amountMicroUsd: number; versionAt?: string };
   /** The row at `toLabel` that asked, where one did. Toward outside, the public graph's own id for it. */
@@ -76,7 +78,9 @@ const subjectRefOf = (s: GateOffer["subject"]): string =>
             ? s.reportId
             : "proposalId" in s
               ? s.proposalId
-              : s.nodeId;
+              : "selectionId" in s
+                ? s.selectionId
+                : s.nodeId;
 const replyRefOf = (r: GateOffer["replyTo"]): string | null =>
   !r ? null : "requestId" in r ? r.requestId : "grantId" in r ? r.grantId : r.messageId;
 
@@ -90,8 +94,11 @@ const OUTCOME_SAID: Record<string, string> = {
 interface Composed {
   at: Date;
   header: Record<string, unknown>;
-  /** `needs`: the parties besides the organization itself whose material the part rests on, where that is known. */
-  parts: Array<{ kind: string; text: string; needs?: string[] }>;
+  /**
+   * `needs`: the parties besides the organization itself whose material the part rests on, where that is known.
+   * `descriptor`: the part's kind as the record names it, where it says more than `kind` (an argument's stance).
+   */
+  parts: Array<{ kind: string; text: string; needs?: string[]; descriptor?: string }>;
 }
 
 /** What an account says when it will not do work a request asks for: the public graph's fixed list (request-take-up-service.ts). */
@@ -309,6 +316,23 @@ async function compose(offer: GateOffer): Promise<Composed | null> {
       parts: [{ kind: "title", text: report.title }, ...paragraphsOf(report.body).map((text) => ({ kind: "words", text }))],
     };
   }
+  if (offer.kind === "selection") {
+    const own = await ownOrganizationParty();
+    if (!own) return null;
+    const { composeSelection } = await import("./gate-selection.js");
+    const composed = await composeSelection({
+      selectionId: (offer.subject as { selectionId: string }).selectionId,
+      fromLabel: offer.fromLabel,
+      toLabel: offer.toLabel,
+      ownOrganization: own.id,
+    });
+    if (!composed) return null;
+    return {
+      at: composed.at,
+      header: header({ ...composed.header }),
+      parts: composed.parts.map((p) => ({ kind: p.kind, descriptor: p.descriptor, text: p.text, needs: p.needs })),
+    };
+  }
   if (offer.kind === "proposal") {
     const id = (offer.subject as { proposalId: string }).proposalId;
     const [proposal] = await rawQuery<{ text: string; node_kind: string; needs: string[]; written_at: Date; state: string }>(
@@ -427,7 +451,7 @@ export async function offerToGate(offer: GateOffer): Promise<{ item_id: string; 
       // wording), so that party's own setting of the gate applies to it.
       needs: [own.id],
       sourceIds: [],
-      parts: composed.parts.map((p) => ({ kind: p.kind, descriptor: p.kind, refId: null, original: p.text, needs: [...new Set([own.id, ...(p.needs ?? [])])] })),
+      parts: composed.parts.map((p) => ({ kind: p.kind, descriptor: p.descriptor ?? p.kind, refId: null, original: p.text, needs: [...new Set([own.id, ...(p.needs ?? [])])] })),
     };
     const itemId = existing?.id ?? (await recordVersion(release!, destination, version));
     return { item_id: itemId, state: await stateOf(itemId) };

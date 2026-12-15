@@ -18,8 +18,9 @@ Input: `$ARGUMENTS`
    the passage's disputable claims, matches each into the graph, and judges
    each from the graph's pre-computed assessments, in the background: it
    returns a `job_id` at once. Read the per-claim verdicts with
-   `get_text_analysis` every 20 to 30 seconds until `status` is `complete`
-   (or `failed`, with the reason). For passages over ~40k characters, chunk
+   `get_text_analysis`: the judgments made so far while `status` is
+   `processing`, all of them once it is `complete` (or `failed`, with the
+   reason). For passages over ~40k characters, chunk
    on section boundaries and assess each chunk. This is a metered call
    attributed to the user's Minerval account.
 3. Interpret each judgment carefully:
