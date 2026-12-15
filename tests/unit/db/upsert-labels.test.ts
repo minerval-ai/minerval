@@ -27,6 +27,8 @@ const OTHERWISE: Record<string, string> = {
   "src/services/mirror-feed-service.ts feed_requests": "As feed_contributions: a copy of a request's public columns, on a graph whose only label is `public`.",
   "src/services/gate-outside.ts report_sendings":
     "The sending of one report, keyed by the report and written at the report's own label by work at that label: on a conflict it sets the time, the public graph's id for the report and a count, and no words.",
+  "src/services/gate-selection.ts gate_arrivals":
+    "Where a row that came through a gate now stands at its destination, keyed by the release, the row's key at its origin and the label: the label is in the key and the row is written at the destination, so an upsert lands only on a row at that label. It sets the page it came with, what was held and the face it came from.",
   "src/services/action-service.ts actions":
     "The ledger's rows. A row's label never changes, and work at each label has its own key for a subject several labels can work on (groupAtLabel), so the row an upsert lands on is at the writer's own label; the database refuses any other. A finished row that is reopened takes the new work's text and target (LABEL_ON_REOPEN_SQL).",
   "src/services/release-service.ts actions":
@@ -97,7 +99,7 @@ describe("an upsert onto a labelled table", () => {
   const tables = labelledTables();
 
   it("writes its words only into a row at its writer's own label, or is listed here with why it writes none", () => {
-    expect(tables.sql.size).toBe(158);
+    expect(tables.sql.size).toBe(161);
     const unheld = new Set<string>();
     let held = 0;
     for (const path of sourceFiles(join(repo, "src"))) {

@@ -33,9 +33,9 @@ skill bundles it in full, and the section numbers below point into it.
   a finding that the graph lacks the claim.
 - **A passage or document**: `assess_text`. Extracts the checkable claims
   and judges each, in the background: it returns a `job_id` at once. Read the
-  verdicts with `get_text_analysis` every 20 to 30 seconds until `status` is
-  `complete` (each judgment appears as it is made; a long passage takes
-  minutes) or `failed`. Never start the same passage twice to hurry it.
+  verdicts with `get_text_analysis`: `status` is `processing` with the
+  judgments made so far (each appears as it is made; a long passage takes
+  minutes), then `complete` or `failed`. Never start the same passage twice to hurry it.
   Metered; cap `max_claims` sensibly. `extract_claims` works the same way.
 - **Just looking**: `search_claims` / `get_claim` / `get_decomposition` are
   free reads: search the graph, fetch a claim's assessment, or see its
