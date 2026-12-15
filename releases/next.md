@@ -1,194 +1,33 @@
 ---
 security: false
 settings:
-  added:
-    - key: accounts.support_act_max_owls
-      note: "The most owls one supporter's correction may return (SUPPORT_ACT_MAX_OWLS). Starts at 25; a larger correction takes the operator key. Set on the machine."
-    - key: accounts.support_day_max_owls
-      note: "The most owls one supporter may return in a rolling 24 hours (SUPPORT_DAY_MAX_OWLS). Starts at 100. Set on the machine."
-    - key: releases.check
-      note: "Whether the deployment reads the list of releases from the public graph: \"daily\", the starting value, or \"never\" where it must reach nothing outside."
-    - key: releases.url
-      note: "Where the list of releases is read from. The starting value is the public graph's API."
-    - key: build.version
-      note: "The version an image was built as (MINERVAL_VERSION). Set when the image is built, never by hand; an image knows its version without it."
-    - key: build.commit
-      note: "The commit an image was built from (MINERVAL_COMMIT). Set when the image is built. GIT_SHA, its older name, is still read."
-    - key: accounts.members_label
-      note: "The name of the label for the organization's own material that every member reads (MEMBERS_LABEL). Leave it unset unless the deployment had already defined a label named members."
-    - key: accounts.published_label
-      note: "The name of the label for what the organization released outside (PUBLISHED_LABEL). Leave it unset unless the deployment had already defined a label named published."
-    - key: limits.event_webhooks_per_account
-      note: "How many webhook subscriptions to events an account may hold at once (EVENT_WEBHOOK_MAX_PER_ACCOUNT). Starts at 20."
-    - key: hosting.webhook_allowed_hosts
-      note: "Hosts a webhook may deliver to although their addresses are not public (EVENT_WEBHOOK_ALLOWED_HOSTS): a receiver on the deployment's own network. Set on the machine. Empty, the starting value, reaches public addresses only."
-    - key: fetches.proxy_checks_addresses
-      note: "Whether the proxy in HTTPS_PROXY and HTTP_PROXY resolves each host and refuses a non-public address, so a fetch leaves the name to it (FETCH_PROXY_CHECKS_ADDRESSES). Set on the machine. Off, the starting value; an eval session's runner sets it in the copy of Minerval it runs."
-    - key: model_providers.allowed
-      note: "The model providers the deployment may call at all (MODEL_PROVIDERS_ALLOWED). Empty, the starting value, allows every one."
-    - key: model_providers.bedrock_region
-      note: "The region for Claude on Amazon Bedrock (BEDROCK_REGION). Needed only where a role's model is a bedrock: one."
-    - key: model_providers.vertex_region
-      note: "The region for Claude on Google Vertex (VERTEX_REGION). Needed only where a role's model is a vertex: one."
-    - key: model_providers.vertex_project_id
-      note: "The Google Cloud project for Claude on Vertex (VERTEX_PROJECT_ID)."
-    - key: model_providers.bedrock_api_key
-      note: "A Bedrock API key (AWS_BEARER_TOKEN_BEDROCK), used in place of the machine's AWS credentials. A secret: given on Settings or in the environment."
-    - key: eval_sessions.enabled
-      note: "Whether the eval session worker launches commissioned Claude Code sessions (EVAL_SESSIONS_ENABLED). Off, the starting value: nothing launches a container until someone chooses it."
-    - key: eval_sessions.model
-      note: "The Claude model an eval session runs on unless its commission names another (EVAL_SESSION_MODEL). Starts at Opus 5.5."
-    - key: eval_sessions.hour_cost_micro_usd
-      note: "What an hour of an eval session's container is charged to its budget, in millionths of a dollar (EVAL_SESSION_HOUR_COST_MICRO_USD). Starts at 250000."
-    - key: eval_sessions.repo
-      note: "The private repository an eval session's branch is pushed to (EVAL_SESSION_REPO). None by default, and eval_sessions.enabled cannot be turned on until one is named: a private repository the deployment's GitHub credential can push to, since a session's commits can quote the deployment's graph. It may start empty."
-    - key: eval_sessions.source_repo
-      note: "The repository an eval session's code is read from (EVAL_SESSION_SOURCE_REPO). Starts at minerval-ai/minerval; a deployment built from a fork names the fork. A session runs the commit the deployment runs unless its commission names another."
-    - key: eval_sessions.branch_prefix
-      note: "The prefix of an eval session's branch (EVAL_SESSION_BRANCH_PREFIX). Starts at eval/."
-    - key: eval_sessions.launcher
-      note: "How eval sessions are started, ecs or docker (EVAL_SESSION_LAUNCHER). Set on the machine; starts at docker."
-    - key: eval_sessions.image
-      note: "The eval session image (EVAL_SESSION_IMAGE), built from eval-session/. Set on the machine."
-    - key: eval_sessions.gateway_port
-      note: "The port the eval session worker's model gateway listens on (EVAL_GATEWAY_PORT). Starts at 8790."
-    - key: eval_sessions.gateway_url
-      note: "The address a session's container reaches the gateway at (EVAL_GATEWAY_URL). Set on the machine."
-    - key: eval_sessions.ecs_cluster
-      note: "The ECS cluster eval sessions run in, for the ecs launcher (EVAL_SESSION_ECS_CLUSTER)."
-    - key: eval_sessions.ecs_task_definition
-      note: "The task definition a session's task starts from, for the ecs launcher (EVAL_SESSION_ECS_TASK_DEFINITION)."
-    - key: eval_sessions.ecs_subnets
-      note: "The subnets a session's task is placed in, for the ecs launcher (EVAL_SESSION_ECS_SUBNETS)."
-    - key: eval_sessions.ecs_security_groups
-      note: "The security groups a session's task is placed in, for the ecs launcher (EVAL_SESSION_ECS_SECURITY_GROUPS)."
-    - key: eval_sessions.ecs_public_ip
-      note: "Whether a session's task gets a public address, where its subnets have no NAT (EVAL_SESSION_ECS_PUBLIC_IP). Starts false."
-    - key: eval_sessions.docker_network
-      note: "The Docker network a session's container joins, for the docker launcher (EVAL_SESSION_DOCKER_NETWORK)."
-    - key: eval_sessions.docker_memory
-      note: "The memory a session's container may use, for the docker launcher (EVAL_SESSION_DOCKER_MEMORY), with swap held to the same. Starts at 8g, the Fargate task's size; empty leaves it unlimited. Set on the machine."
-    - key: eval_sessions.docker_cpus
-      note: "The CPUs a session's container may use, for the docker launcher (EVAL_SESSION_DOCKER_CPUS). Starts at 2; empty leaves it unlimited. Set on the machine."
-    - key: eval_sessions.egress
-      note: "Whether an eval session's container reaches only the hosts on the list, through the gateway (EVAL_SESSION_EGRESS). Starts at allowlist: a session whose container could reach anything else is not started, or is stopped before it is told its brief. open gives it whatever its network reaches."
-    - key: eval_sessions.allowed_hosts
-      note: "The hosts the gateway tunnels a session's container to (EVAL_SESSION_ALLOWED_HOSTS). Starts at the npm and Python package registries."
-    - key: fetches.allowlist
-      note: "Whether an agent's fetches are held to the list of hosts (FETCH_ALLOWLIST): auto, the starting value, holds them where the deployment holds material at a label other than public; on and off say so either way."
-    - key: fetches.allowed_hosts
-      note: "The hosts an agent's fetches may go to where the list is in force (FETCH_ALLOWED_HOSTS). Starts at a list of scholarly, reference and official hosts (src/egress-lists.ts); set to nothing, no host."
-    - key: fetches.web_tools_off_for
-      note: "Agent roles whose runs are offered no web search and no tool that reads the open web (WEB_TOOLS_OFF_FOR), by agent key, such as redactor. Empty, the starting value: every role has the open web, the Redactor now among them. A run of a role named here is told which tools it lacks."
-    - key: outside_services.common_notes.url
-      note: "The Common Notes notewriter API (COMMON_NOTES_URL). Starts at Common Notes' own; change it only to point at a test copy."
-    - key: outside_services.common_notes.public_key
-      note: "Common Notes' public API key (COMMON_NOTES_PUBLIC_KEY), as its documentation gives it. Not a secret. Empty, the starting value, leaves Common Notes off."
-    - key: outside_services.common_notes.notewriter_key
-      note: "The key Common Notes issued for Minerval as a notewriter (COMMON_NOTES_NOTEWRITER_KEY). A secret. Empty, the starting value, leaves Common Notes off. The public graph only: a members-only deployment never connects."
-    - key: model_providers.openrouter_base_url
-      note: "OpenRouter's API address (OPENROUTER_BASE_URL). Starts at https://openrouter.ai/api/v1; an eval session's copy of Minerval sets it to the session's gateway, and a deployment leaves it alone."
-    - key: email.enabled
-      note: "Whether correspondents' outputs are mailed to people who follow them by email (EMAIL_ENABLED). Off, the starting value: nothing is mailed, and following by email is refused, until an administrator turns it on."
-    - key: email.from
-      note: "The address mail is sent from (EMAIL_FROM), on a domain verified in SES. Set on the machine."
-    - key: email.ses_region
-      note: "The AWS region SES sends from (EMAIL_SES_REGION). Set on the machine; empty, the machine's AWS region."
-    - key: email.sns_topic_arn
-      note: "The SNS topic SES reports bounces and complaints to (EMAIL_SNS_TOPIC_ARN). Set on the machine; a notice from any other topic is refused."
-    - key: publishing.previous_signing_key
-      note: "The key PUBLISH_SIGNING_KEY replaced (PUBLISH_SIGNING_KEY_PREVIOUS), where the machine set that one too and still holds it: the new key's registration then says it continues the old key's record. A secret, set on the machine. Unset, the starting value, where there is none."
-    - key: experiment_sessions.enabled
-      note: "Whether the experiment session worker launches commissioned experiment sessions (EXPERIMENT_SESSIONS_ENABLED). Off, the starting value: nothing launches a container until someone chooses it. Independent of eval_sessions.enabled."
-    - key: experiment_sessions.model
-      note: "The Claude model an experiment session runs on unless its commission names another (EXPERIMENT_SESSION_MODEL). Starts at Opus 5.5. The models it experiments on are any the deployment's providers serve."
-    - key: experiment_sessions.hour_cost_micro_usd
-      note: "What an hour of an experiment session's container is charged to its budget, in millionths of a dollar (EXPERIMENT_SESSION_HOUR_COST_MICRO_USD). Starts at 250000."
-    - key: experiment_sessions.launcher
-      note: "How experiment sessions are started, ecs or docker (EXPERIMENT_SESSION_LAUNCHER). Set on the machine; starts at docker."
-    - key: experiment_sessions.image
-      note: "The experiment session image (EXPERIMENT_SESSION_IMAGE), built from experiment-session/. Set on the machine."
-    - key: experiment_sessions.gateway_port
-      note: "The port the experiment session worker's gateway listens on (EXPERIMENT_GATEWAY_PORT). Starts at 8791."
-    - key: experiment_sessions.gateway_url
-      note: "The address a session's container reaches the gateway at (EXPERIMENT_GATEWAY_URL). Set on the machine."
-    - key: experiment_sessions.ecs_cluster
-      note: "The ECS cluster experiment sessions run in, for the ecs launcher (EXPERIMENT_SESSION_ECS_CLUSTER)."
-    - key: experiment_sessions.ecs_task_definition
-      note: "The task definition an experiment session's task starts from, for the ecs launcher (EXPERIMENT_SESSION_ECS_TASK_DEFINITION)."
-    - key: experiment_sessions.ecs_subnets
-      note: "The subnets an experiment session's task is placed in, for the ecs launcher (EXPERIMENT_SESSION_ECS_SUBNETS)."
-    - key: experiment_sessions.ecs_security_groups
-      note: "The security groups an experiment session's task is placed in, for the ecs launcher (EXPERIMENT_SESSION_ECS_SECURITY_GROUPS)."
-    - key: experiment_sessions.ecs_public_ip
-      note: "Whether an experiment session's task gets a public address, where its subnets have no NAT (EXPERIMENT_SESSION_ECS_PUBLIC_IP). Starts false."
-    - key: experiment_sessions.docker_network
-      note: "The Docker network an experiment session's container joins, for the docker launcher (EXPERIMENT_SESSION_DOCKER_NETWORK)."
-    - key: experiment_sessions.docker_memory
-      note: "The memory an experiment session's container may use, for the docker launcher (EXPERIMENT_SESSION_DOCKER_MEMORY). Starts at 8g; empty leaves it unlimited. Set on the machine."
-    - key: experiment_sessions.docker_cpus
-      note: "The CPUs an experiment session's container may use, for the docker launcher (EXPERIMENT_SESSION_DOCKER_CPUS). Starts at 2; empty leaves it unlimited. Set on the machine."
-    - key: experiment_sessions.egress
-      note: "Whether an experiment session's container reaches only the hosts on its list, through the gateway (allowlist, the starting value), or whatever its network reaches (open) (EXPERIMENT_SESSION_EGRESS)."
-    - key: experiment_sessions.allowed_hosts
-      note: "The hosts the gateway tunnels an experiment session to (EXPERIMENT_SESSION_ALLOWED_HOSTS). Starts at the package registries, Hugging Face and GitHub, where published evals and their datasets come from."
-    - key: budgets.cap_request_matching_owls
-      note: "The most one matching run on a filed request costs (CAP_REQUEST_MATCHING_OWLS). Starts at 0.5. Whoever filed the request pays it; 0 turns matching off."
-  retired:
-    - key: models.extractor_fallback
-      replaced_by: "nothing: a model's refusal is no longer retried on another model, and the Extractor's refusal is shown as one"
-      note: "EXTRACTOR_FALLBACK_MODEL is read by nothing. Delete it from .env or api.env; a config file that still holds models.extractor_fallback is read, with a warning."
+  added: []
+  retired: []
   defaults_changed:
-    - key: processing.trace_always_agents
-      from: "math_solver"
-      to: "math_solver,eval_session,experiment_session"
-      why: "An eval session's run is the record of every model call it made, and an experiment session's is the record that its pre-registration came before its data, so both are logged whatever TRACE_LEVEL says. A deployment that set TRACE_ALWAYS_AGENTS itself keeps its own list."
-    - key: researcher.enabled
-      from: "false"
-      to: "true"
-      why: "With the Researcher off, every request on the graph had no one to take it up, and work on requests could still be commissioned and then never ran, its money held. A research run spends only what someone commissioned it with. A deployment that set RESEARCHER_ENABLED itself keeps its own value."
-    - key: allocation.officer_sittings
-      from: "false"
-      to: "true"
-      why: "Without sittings nothing but a waiting petition is decided, and the General mandate funds nothing it is asked. What a sitting spends is the mandate's money. A deployment that set OFFICER_SITTINGS_ENABLED itself keeps its own value."
-    - key: allocation.consistency_sweeps
-      from: "false"
-      to: "true"
-      why: "Off, the Consistency Checker never runs. How many sweeps run is the General mandate's escrow and pace, with a partition swept at most once a day. A deployment that set CONSISTENCY_SWEEPS_ENABLED itself keeps its own value."
-    - key: budgets.cap_correspondent_run_owls
-      from: "0.25"
-      to: "5"
-      why: "A Correspondent run is shown this as its budget, and at 0.25 owls it could not read the assessments it writes from. Five owls is what a Curator's or Audit's run gets. What a run does not spend goes back to the mandate."
-    - key: budgets.cap_lookout_run_owls
-      from: "0.05"
-      to: "1"
-      why: "A lookout run is shown this as its budget, and 0.05 owls was set at a run that finds nothing, not one that reads what it needs to. What a run does not spend goes back to the mandate."
-    - key: models.correspondent
+    - key: models.lookout
       from: "claude-sonnet-5-5"
       to: "claude-opus-5-5"
-      why: "A Correspondent writes what people read, the notes on Common Notes included. A correspondent with its own model keeps it, and a Grantmaker may pin any model the deployment serves, Fable included."
-    - key: models.lookout
-      from: "openai/gpt-6-luna"
-      to: "claude-sonnet-5-5"
-      why: "A lookout chooses what is worth the graph's work, which is a judgment. A deployment without an Anthropic key sets LOOKOUT_MODEL to a model it can call. A lookout with its own model keeps it."
-operator_steps:
-  - "Where eval or experiment sessions run: rebuild their images (docker build -t minerval-eval-session:latest eval-session, and the same for experiment-session), which docker compose build does not, so that a session's report carries the files its findings rest on."
-  - "Only where email is to be turned on: verify the EMAIL_FROM domain in SES (SPF, DKIM, DMARC) and leave the SES sandbox; create an SNS topic, point the identity's bounce and complaint notifications at it, subscribe https://<api>/email/sns to it over HTTPS, and set EMAIL_SNS_TOPIC_ARN; give the API's role ses:SendEmail. Then set EMAIL_FROM and turn email.enabled on."
+      why: "A lookout chooses what is worth the graph's work and, from the budget it now holds, what to pay for: judgments, so it runs on the model the other administrators run on in production. A deployment without an Anthropic key sets LOOKOUT_MODEL to a model it can call. A lookout with its own model keeps it."
+    - key: models.researcher_standard
+      from: "claude-sonnet-5-5"
+      to: "claude-opus-5-5"
+      why: "The standard tier is the one a commission for research gets when it names none, and it now runs on the model the other administrators run on in production. A deployment that set RESEARCHER_STANDARD_MODEL itself keeps its own value."
+operator_steps: []
 ---
 
 ## What is new
 
-**Settings an administrator changes in the app.** The settings that are choices about how a deployment works (which model serves each role, what is switched on, what a run may spend, the outside services) no longer need a shell on the machine. An administrator changes them on the Settings page, over the API or over MCP; each change is checked before it is saved, logged with who made it and why, and most are in force within seconds. A setting whoever runs the machine has put in the environment or the config file is fixed there, as before, and the page says so. What stays on the machine is the database, the trust root and the facts about the machine itself. [docs/settings.md](../docs/settings.md) has the whole of it.
+**An instance someone else records is marked until the node's Steward reviews it.** An instance recorded through `record_claim_instance`, `record_question_instance`, `record_estimate` or `record_argument_instance` by any run but the node's own Steward's, and one that ingestion records (a source's statement matched to a node, or an argument passage placed on one of its arguments), is live on the node's page at once and not yet reviewed. On a node that has been assessed (it has a judgment in force), the page shows one quiet line under it: "Not yet reviewed by this claim's Steward", and who recorded it; in the default order it comes after the reviewed instances that have no rank; and the node's Steward is sent an unpaid note (trigger `instance_recorded`) naming the source, the passage, the stance and who recorded it, one note per recording run, or per ingestion job, and node. It opens no pass and is read on the node's next one. On a node not yet assessed, the page, which already says the node is not assessed, marks none of its instances, and no note is sent: a Steward pass that begins with no judgment in force reviews, as it ends, every instance recorded on the node before it began, and its brief says so. The Steward reviews an instance by correcting, detaching, reattaching or ordering it, or with `set_instance_order`'s new `reviewed_instance_ids`, which reviews instances with no other change (`instance_ids` is now optional there; a call without it leaves the order as it is). What the Steward records itself is reviewed as it records it. Instances that merges, stated views, published pages and the gate write are recorded reviewed and send no note. `GET /claims/:id`, `get_claim_instances`, a question's and a quantity's instances and an argument's instances now carry `recorded_by`, `reviewed` (with `reviewed_at` and `reviewed_by` where the read gives them) and `marked_unreviewed`, true where the page marks the instance. Migration 0240 adds `reviewed_at` and `reviewed_by` to `claim_instances` and `argument_instances`; every instance already recorded predates the review and is backfilled as reviewed, at the time it was recorded. [docs/architecture.md](../docs/architecture.md), "Reviewed and not yet reviewed".
 
-**Keys given in the app.** The model providers' keys, Elicit's, Pangram's, Stripe's and the GitHub App's can be given on the Settings page, where they are sealed under `CREDENTIAL_ENCRYPTION_KEY` and never shown again. The environment variable of the same name still fixes each where it is set.
+**Who records an instance, in the constitution.** §VII.4 now says that an admin that reads a source may record where it states a node; on an assessed node its Steward is told and the page marks the instance until the Steward has reviewed it, and on a node not yet assessed the Steward's first assessment reviews what was recorded before it. §VI.3 lets a mandate's agents record instances, and every lookout, a mandate's and a node's, now has `record_claim_instance`, `record_question_instance` and `record_argument_instance`; a mandate's other agents do not yet. §VII.3, which was titled Instruments, is now titled Research and describes the Researcher and the solver by the work they are commissioned for; links to `#vii3-instruments` still land on it. §VI.3 says a mandate's lookouts act on what they find within their remit. [docs/architecture.md](../docs/architecture.md), "Who records an instance".
 
-**A deployment can be set up without a shell.** Once whoever runs the machine has started it, the first person to sign in becomes the first administrator by giving the one-time code the API prints in its log, and names the organization and chooses the models on Health's first day. `FIRST_ADMINISTRATOR` still works for a scripted install.
+**A Researcher a Steward commissions may propose a node.** `propose_node`, which gets a node through the Matcher or mints it there and hands it to its own Steward, is offered to a Researcher on every run that records on the graph: one a Steward commissioned, as well as one that takes up a request. It records provenance on a node it gets that way as on its own. Research a mandate, the Curator or the Audit Agent commissions still reads and reports. The constitution's §VII.3, now titled Research, describes the Researcher and the solver by the work they are commissioned for, and §VI.3 says that a mandate's lookouts act on what they find within their remit. [docs/architecture.md](../docs/architecture.md), "The researcher".
 
-**Versions.** Every build of Minerval now says what it is: at `GET /setup/version`, in the web app's footer and in the sandbox's health answer. Health says which version the deployment runs, what it ran before, and what changed between the two. An upgrade checks out a tag, not `main`. [docs/releases.md](../docs/releases.md) has the whole of it.
+**A lookout holds a budget, which pays for everything it does.** A lookout used to commission what it found item by item, within a per-item limit (`commission_limit_owls`) and a commission window (`commission_window`), from its poster's money, and its poster paid for its runs one at a time. Both limits are gone, and so is paying run by run. Its poster now gives it a budget (`budget_owls` on `post_lookout` and `update_lookout`), placed from the mandate's escrow or from the node's fund, with guidance in words on how to spend it (`budget_guidance`). The budget pays for the lookout's runs and for what they buy: what it commissions with `commission` (the tool every other agent has, with `report_to` naming the node or mandate whose inbox hears of the result) and paid tools. Each run is placed with what the budget holds; its money is held on the run while it runs, and what it does not spend stays in the lookout's budget. A lookout whose budget cannot pay for a run (it holds less than a run's cap, `CAP_LOOKOUT_RUN_OWLS`, or than `REVIEW_PASS_FLOOR_OWLS` when that is less) does not run: it pauses, and its poster is told in the node's or the mandate's inbox; it resumes on its own once its budget can pay. A budget of 0 means the lookout does not run. A lookout or its poster can give the budget back (`return_budget`; `update_lookout` with a smaller `budget_owls`; retiring it); what is given back goes where it came from. A lookout's briefing and every turn tell it its budget, its guidance and what is left. A lookout now also has `notify_steward`, `petition_mandate`, research and findings tools, the instance tools (`record_claim_instance`, `record_question_instance`, `record_argument_instance`), and a node's lookout `propose_node` and `file_request` (constitution §VI.3 and §VII.3 keep a mandate's from proposing nodes and filing requests). A Correspondent now has `submit_contribution`. [docs/allocation.md](../docs/allocation.md), "A lookout's budget".
 
-**New checks.** `version` fails when the API, the web app and the sandbox were not built from one version. `unknown_settings` names environment variables that look like settings and are read by nothing, with the nearest name, and retired settings that are still set. `settings` says whether what was set in the app is in force. `models_chosen` fails in production while a load-bearing role's model is nobody's choice. `releases` says whether the deployment learns of new releases.
+**Existing lookouts are given starting budgets from their posters' money.** Their posters chose them and paid for their runs one at a time, so on the executor's first ticks after the upgrade each existing lookout that was running is given a budget of about two weeks of runs at its heartbeat at the run's cap (one run a day for a lookout with no heartbeat; at the default 1-owl cap, 14 owls for a daily lookout, 56 for one every 6 hours), moved from its node's fund (each share keeping its funder) or from its mandate's escrow within the mandate's pace, and capped by what that has room for. A lookout that cannot be given enough for one run is paused; one its poster had paused is given nothing. Every poster gets one note in its inbox (the node's for a Steward, the mandate's for its officers and Grantmaker) listing what was done for each of its lookouts, how long the budget lasts at its cadence, and that `update_lookout` raises, lowers or refunds it (`budget_owls`) or retires the lookout. A lookout paused for want of a budget shows as paused on the mandate's page and in `GET /claims/:id/lookouts` (`paused_for_fund`). Nothing to do on the machine. [docs/allocation.md](../docs/allocation.md), "Lookouts posted before budgets".
 
-**An accepted contribution gets its pass.** A challenge or other contribution the Contribution Reviewer admitted used to wait in its node's inbox until something else paid for a pass, which could be never. Now a contribution that asks for a fresh pass can pay for it when it is made (`assess`, by default whenever the contributor's balance covers the assessment cap, refunded on rejection), and the node is reassessed at once when it is accepted. A free one's pass is put to the General mandate's officers on acceptance, as a consistency flag is. [docs/accounts.md](../docs/accounts.md), "Contributing to a node", has the whole of it. A contributor with owls is now charged up to the assessment cap by default on these contributions; the claim page's form and the API say so, and `assess: false` turns it off.
+**The General mandate's seeded lookouts are given 14 owls each.** A General mandate stood up from now on gives each of its two lookouts about two weeks of daily runs at the 1-owl cap (both within its first day's pace of 30); this pays for their runs as well as what they commission. An existing General mandate's lookouts are given their starting budgets like any other lookout's, above; the platform's seed run with `--replace-policy` sets 14 owls on them, as it writes the rest of the seeded policy.
 
 **Artifacts are proposed like every other node.** A list or a safety case proposed from outside used to be minted at once, with no review, and the charge for its first pass was never settled. Now `POST /claims/propose-artifact` (MCP `propose_artifact`) replaces `POST /claims/propose-list` and `POST /claims/propose-case` (`propose_list`, `propose_safety_case`), which are gone. The proposal is reviewed by the Contribution Reviewer, the Matcher decides whether the graph already holds an artifact with the same specification, and its first pass is paid and settled as a proposed claim's is. The parts of a list's or a case's structure are optional on a proposal, and the artifact's Steward writes out what the proposer leaves out. A mandate's Grantmaker can now plan an artifact as it plans a claim. A caller of the two old tools moves to `propose_artifact` with `subtype` `list` or `safety_case`. [docs/artifacts.md](../docs/artifacts.md) has the whole of it.
 
@@ -288,3 +127,5 @@ Nothing beyond the upgrade's own commands. A deployment that publishes pages sen
 **A session's report reads as a document, with its evidence.** An eval or experiment session's report used to be filed as raw JSON under the first words of its brief. It is now filed as markdown, under a title the session gives it (or one made from its brief): the outcome first, then each finding under its own heading, then how it was measured, the scores, what remains open, and the session's record last. The session can name the files its findings rest on (`evidence_files`), and they are filed whole with the report, up to 20 files and 400,000 characters, so the Stewards who weigh it can read the evidence and not only the session's word for it. A source's page now shows a long document folded to its marked passages, with each folded section's headings, and opens the whole on request; markdown tables, lists and code in a source's text are shown as such. Reports filed before this release keep their old text. The session images must be rebuilt for the new report. [docs/eval-sessions.md](../docs/eval-sessions.md), "What comes back".
 **The gate no longer waits for Audit's check of a redaction.** When the Redactor finishes, the item is fingerprinted and at the gate, and the gate's setting decides what goes, as before (constitution §VII.2 and §VIII.6, amended). Audit no longer has the `redaction_fidelity` audit or its three tools, and a version's page, the gate's queue, the backlog and the releases pages no longer have a stage, a step or a column for the check. A version that Audit checked keeps its answer, shown where it was shown. Each version now costs one run at the gate, the Redactor's, where it cost two. The migration sends on to the gate any item waiting for a check when it runs, and closes those checks with their money back to whoever paid; it needs nothing from whoever runs the machine. [docs/releasing-a-page.md](../docs/releasing-a-page.md) and [docs/the-gate.md](../docs/the-gate.md).
 **A rejected proposal is cancelled, not left waiting.** A mandate's propose item whose proposal the Contribution Reviewer rejected used to read "blocked" among the actions waiting or running, though nothing was left to wait for, while the passes that named it were cancelled. It now reads cancelled with the Reviewer's reasons, and so does every item that names it by `claim_ref`; an appeal that overturns the decision still binds the node. The Grantmaker's inbox line for the decision now carries the Reviewer's reasons. Existing items move on the next reconcile sweep; nothing to do on the machine.
+**`REVIEW_PASS_FLOOR_OWLS` also sets the least a lookout's budget must hold for a run,** when that is less than a run's cap; at the defaults (1 owl each) a lookout runs when its budget holds 1 owl.
+Nothing yet.

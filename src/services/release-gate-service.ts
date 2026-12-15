@@ -142,6 +142,15 @@ function standingOf(acts: readonly ActRow[], partId: string | null, partyId: str
 }
 
 /**
+ * Whether a part is decided: held, by the gate or for a party it rests on, or
+ * consented by every party it rests on with no delay on it.
+ */
+function decidedPart(acts: readonly ActRow[], part: { id: string; rests_on: readonly string[] }): boolean {
+  if (gateHold(acts, part.id) || part.rests_on.some((party) => standingOf(acts, part.id, party) === "held")) return true;
+  return !delayOn(acts, part.id) && part.rests_on.every((party) => standingOf(acts, part.id, party) === "consented");
+}
+
+/**
  * The Redactor's referral of an item, or of one part, to a person: the act
  * that stands, or null. A referral of the item itself covers every part of
  * it. It is not lifted: a person's act on what was referred answers it.
@@ -326,6 +335,10 @@ async function settleLocked(pageId: string): Promise<{ released: boolean; newlyR
   if (!isReleased) {
     const verdictReleased = page.rests_on.every((party) => standingOf(acts, null, party) === "consented");
     if (!verdictReleased || !free(null) || pageHeldByDirect(acts)) return { released: false, newlyReleased: 0 };
+    // Anything but a node's page leaves this deployment once, as it stands when it is through (gate-outside.ts), so
+    // a part decided after that would never reach the other side. Such an item waits until each of its parts is
+    // decided: consented by every party it rests on, or held. A part delayed or still waiting on a party keeps it back.
+    if (release!.to_outside && release!.kind !== "page" && parts.some((part) => !decidedPart(acts, part))) return { released: false, newlyReleased: 0 };
     const first = await rawQuery(
       `UPDATE received_pages SET header = $2, header_salt = $3, released_at = now() WHERE id = $1 AND released_at IS NULL RETURNING id`,
       [pageId, page.header, page.header_salt]
@@ -1573,6 +1586,11 @@ const SEEN_AS_RELEASED =
   "material of an outside party you consent for, which is that party's own. An administrator of this deployment " +
   "grants reading at a label.";
 
+/** Said on an item that leaves this deployment once (settle). */
+const LEAVES_ONCE =
+  "This item leaves once, and nothing is added to it afterwards. It goes when the item itself is consented and each of its " +
+  "parts is consented or held: until then it waits, whatever has been consented. A held part goes as held, with its reason.";
+
 /**
  * What waits on a person at the gate: every item at the gate that rests on
  * a party they release for and that party has not released, oldest page
@@ -1763,6 +1781,7 @@ export async function gateQueue(
         ...(about ? { about } : {}),
         audit: auditAnswerWords(page.audit_answer, acts),
         waiting_since: page.checked_at?.toISOString() ?? null,
+        ...(release!.to_outside && release!.kind !== "page" ? { leaves_once: LEAVES_ONCE } : {}),
         ...(reads ? {} : { seen_as_released: SEEN_AS_RELEASED }),
       };
       // A part that rests on the material of outside parties this person releases for, and on nobody else's:

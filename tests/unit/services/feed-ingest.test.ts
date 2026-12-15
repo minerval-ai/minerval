@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 /**
- * How a feed's items reach the ledger (#695): the lookout's triage raises
- * each ingest at its own urgency within the lookout's ceiling, with no
- * count per run; an auto_ingest feed raises every new item at the
- * lookout's ceiling, with no count per day, and the mandate's allocator
- * decides what that buys. flagIngest and the DB are mocked.
+ * How a feed's items reach the ledger (#695): the lookout's triage passes
+ * each ingest on with the budget it suggests, with no count per run; an
+ * auto_ingest feed pays for every new item from the lookout's budget
+ * (payFromBudget), passing on what that cannot pay for, with no count per
+ * day. flagIngest and the DB are mocked.
  */
 
 const LOOKOUT = "22222222-2222-4222-8222-222222222222";
@@ -29,8 +29,8 @@ vi.mock("../../../src/db/client.js", () => ({
         title: "A post", status: "new", feed: "Feed", ingest_focus: null,
       }];
     }
-    if (q.includes("SELECT grant_id, status, commission_limit_micro_usd FROM lookouts")) {
-      return [{ grant_id: GRANT, status: "active", commission_limit_micro_usd: 4_000_000 }];
+    if (q.includes("SELECT grant_id, status FROM lookouts")) {
+      return [{ grant_id: GRANT, status: "active" }];
     }
     if (q.includes("FROM lookout_feed_items") && q.includes("status = 'new'") && q.includes("ORDER BY first_seen_at")) {
       state.waitingLimit = params[1];
@@ -61,16 +61,17 @@ beforeEach(() => {
 });
 
 describe("triageItems", () => {
-  it("raises every ingest decision at its budget within the limit, with no allowance", async () => {
+  it("passes every ingest decision on at its suggested budget, with no allowance", async () => {
     const decisions = Array.from({ length: 12 }, (_, i) => ({
       item_id: ITEM(i), decision: "ingest", ...(i === 0 ? { budget_owls: 0.75 } : {}),
     }));
-    const res = await triageItems({ lookoutId: LOOKOUT, grantId: GRANT, decisions, commissionLimitMicroUsd: 4_000_000 });
+    const res = await triageItems({ lookoutId: LOOKOUT, grantId: GRANT, decisions });
     expect(res.ingested).toBe(12);
     expect(state.flagged).toHaveLength(12);
-    expect(state.flagged[0]).toMatchObject({ lookoutId: LOOKOUT, grantId: GRANT, commissionLimitMicroUsd: 4_000_000, budgetMicroUsd: 750_000 });
-    // No budget given reads as the ingest's cap; flagIngest commissions it within the limit or raises it.
-    expect(state.flagged[1]).toMatchObject({ commissionLimitMicroUsd: 4_000_000, budgetMicroUsd: expect.any(Number) });
+    expect(state.flagged[0]).toMatchObject({ lookoutId: LOOKOUT, grantId: GRANT, budgetMicroUsd: 750_000 });
+    // No budget given reads as the ingest's cap, as a suggestion; triage pays for nothing.
+    expect(state.flagged[1]).toMatchObject({ budgetMicroUsd: expect.any(Number) });
+    expect(state.flagged.every((f) => !f.payFromBudget)).toBe(true);
   });
 });
 
@@ -83,7 +84,7 @@ describe("auto_ingest", () => {
     last_error: null, created_by: null, created_at: new Date(),
   });
 
-  it("raises every new item within the lookout's limit, a poll's worth at a time, with no daily count", async () => {
+  it("pays for every new item from the lookout's budget, a poll's worth at a time, with no daily count", async () => {
     state.waiting = Array.from({ length: 30 }, (_, i) => ({ id: ITEM(i), url: `https://x.org/p/${i}`, title: `Post ${i}` }));
     state.waiting.push({ id: ITEM(99), url: null, title: "No link" });
     const res = await pollFeed(feed(), { parsed: { format: "rss", title: "T", siteUrl: null, items: [] } as never });
@@ -91,7 +92,7 @@ describe("auto_ingest", () => {
     expect(res.autoIngested).toBe(30);
     expect(state.waitingLimit).toBe(FEED_BOUNDS.itemsPerPoll);
     expect(state.flagged).toHaveLength(30);
-    expect(state.flagged[0]).toMatchObject({ grantId: GRANT, commissionLimitMicroUsd: 4_000_000, focus: "housing" });
+    expect(state.flagged[0]).toMatchObject({ grantId: GRANT, payFromBudget: true, focus: "housing" });
     expect(state.marked).toContainEqual({ id: ITEM(99), status: "skipped" });
   });
 });

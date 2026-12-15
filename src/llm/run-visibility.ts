@@ -286,6 +286,7 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   notebook_read: { reads: "public", why: "a Researcher's own working notes, public with its run; the solver's runs, whose notebooks are unpublished until the platform publishes them, are private by agent" },
   notebook_write: { reads: "public", why: "a Researcher's own working notes, public with its run; the solver's runs, whose notebooks are unpublished until the platform publishes them, are private by agent" },
   notify_claim_steward: { reads: "public", why: "confirms the run's own write to public graph records" },
+  return_budget: { reads: "public", why: "confirms the lookout's own move; its budget is public on the lookout routes (GET /claims/:id/lookouts, the mandate's lookout route)" },
   node_fund: { reads: "public", why: "confirms the run's own move; the fund left and the run's budget are public on GET /claims/:claim_id/fund and GET /changes" },
   notify_steward: { reads: "public", why: "confirms the message; the budget left it reports is run spend, public on GET /changes" },
   open_output: { reads: "private", why: "the output of a command run over an organization's own files" },

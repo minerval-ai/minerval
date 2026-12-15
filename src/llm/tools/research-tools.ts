@@ -9,7 +9,7 @@
  *
  * Also here: the sentences every brief-writer reads about what the
  * Researcher's tiers can do (tools, the sandbox, figures), so a brief is
- * written with the instrument's affordances in mind.
+ * written with the Researcher's affordances in mind.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;

@@ -1379,6 +1379,12 @@ a.fnd-card:hover, a.fnd-card:target {
   margin: 0.2rem 0 0;
 }
 .instance-byline a, .instance-cite a.instance-original { color: var(--muted); }
+/* An instance its node's Steward has not yet reviewed (§VII.4): live, with one quiet line saying so. */
+.instance.unreviewed { border-left-style: dashed; }
+.instance-unreviewed {
+  font-family: var(--sans); font-size: 0.72rem; color: var(--faint);
+  margin: 0.25rem 0 0;
+}
 .instance-byline a:hover, .instance-cite a.instance-original:hover { color: var(--link); }
 
 /* ----- contribution record (#171) ----- */

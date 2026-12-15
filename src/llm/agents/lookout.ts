@@ -1,16 +1,16 @@
 /**
  * The Lookout run — a mandate's standing watch, woken by a trigger.
  *
- * A Lookout is the cheapest agent in the system with the narrowest
- * question: has anything happened, in the scope its brief describes, that
- * warrants work on the graph? Its Grantmaker wrote the brief (scope in
- * words, where to look, what to look out for), chose its triggers (a
- * heartbeat, the retraction poller, the graph feed, a manual poke) and
- * delegated a bounded slice of the mandate's spending: the most it may
- * commission alone for one item, the rest raised to the mandate's program
- * officers. The ledger funds each run
- * from the mandate's escrow (`lookout_run`, fundGrantSelfActions) and the
- * engine executor runs this agent with the affordances a watcher needs —
+ * A Lookout is the agent with the narrowest question: has anything
+ * happened, in the scope its brief describes, that warrants work on the
+ * graph? Its Grantmaker wrote the brief (scope in words, where to look,
+ * what to look out for), chose its triggers (a heartbeat, the retraction
+ * poller, the graph feed, a manual poke) and may have put a budget in its
+ * charge with guidance on spending it (lookout-budget-service.ts). That
+ * budget pays for each run (`lookout_run`) and for whatever the run buys;
+ * a lookout whose budget cannot pay for a run pauses until it can
+ * (fundLookoutRuns), and the engine executor runs this agent with the
+ * affordances a watcher needs —
  *
  *  - its brief, its own durable workspace, and the inputs queued for it;
  *  - the graph reads (search, open, walk down, walk up) and a scope survey;
@@ -28,23 +28,41 @@
  *    tools, the ones its administrator picked, under the limits every run
  *    is told (tools/connection-tools.ts). Nothing else tells the graph that
  *    data behind a connection changed. It keeps no reading as a source;
- *  - three ways to act: flag_reassessment (a pass, commissioned within its
- *    limit or raised to the officers), propose_ingest (the same for a
- *    source), leave_note (for the next review);
- *  - submit_contribution: what it found, through the Contribution Reviewer
- *    like anyone's, the review paid from the mandate's escrow (§VI.3).
+ *  - ways to pass on what it finds without paying for it:
+ *    flag_reassessment (a pass) and propose_ingest (a source), raised to
+ *    whoever posted it with the budget it suggests; notify_steward (a note
+ *    to any node's Steward); leave_note (for its poster);
+ *  - ways to pay for work from its run's budget, as every agent with a
+ *    budget does (spend-tools.ts): commission (passes, research, ingests,
+ *    curation, sessions, the work on a request), notify_steward with a
+ *    budget, and petition_mandate to ask the mandate behind its money for
+ *    more;
+ *  - note_finding and search_findings, and get_research_run to read the
+ *    research it commissioned;
+ *  - the instance tools (record_claim_instance, record_question_instance,
+ *    record_argument_instance, instance-tools.ts), to record where a
+ *    source it read states a node. What it records is not yet reviewed by
+ *    the node's Steward, who is told (§VII.4; instance-review-service.ts).
  *
  * What it cannot do is the point: it writes no assessment and sets no
- * importance. It spends only within its limit; the rest is the officers'
- * call. Its flags are recorded so its precision can be read
+ * importance. Its flags are recorded so its precision can be read
  * (lookout-service.ts).
  *
  * A node's Steward may post a lookout too. It runs the same way, feeds
- * included, with three differences, each said in its briefing and tools:
- * it is paid from the node's fund, run by run, not a mandate's escrow
- * (lookout-service.ts, fundNodeLookoutRuns); what it raises and does not
- * pay for itself goes to its Steward's inbox, not to program officers; and it has no paid
- * contribution review, which a mandate's escrow pays for (§VI.3).
+ * included, with these differences, each said in its briefing and tools.
+ * Its budget comes from the node's fund. What it passes on goes to its
+ * Steward's inbox, not to
+ * program officers. It is the node's, not a mandate's, so §VI.3's "a
+ * mandate's agents ... write nothing to the graph directly" and §VII.3's "A
+ * mandate's agents do not file requests directly" do not bind it: it has
+ * propose_node and file_request, which a mandate's lookout does not, and it
+ * notes findings of its own where a mandate's only cites records. It has no
+ * paid contribution review, which a mandate's escrow pays for (§VI.3); a
+ * node's lookout records what a contribution would carry directly.
+ *
+ * Not offered: the session tools (wait_for_answers), since a lookout run
+ * has no session to pause and resume in, so what it asks for returns to
+ * whoever posted it or to the node it bears on.
  */
 import { keepGrantmakingPromise } from "../private-grantmaking.js";
 import { RUN_TURN_GUARD, runBudgetSentence } from "../prompts/turn-budget.js";
@@ -88,12 +106,19 @@ import {
   LOOKOUT_BOUNDS,
   type LookoutEventRow,
   LOOKOUT_COLUMNS,
-  lookoutRunCostMicroUsd,
-  nodeLookoutFundLeftMicroUsd,
   type LookoutRow,
 } from "../../services/lookout-service.js";
 import { createLookoutFeedTools, executeReadListing, getReadListingToolDefinition } from "../tools/feed-tools.js";
-import { lookoutWindow, lookoutWindowSentence } from "../../services/lookout-window.js";
+import { giveBackFromRun, lookoutBudgetSentence, lookoutBudgetState } from "../../services/lookout-budget-service.js";
+import { debitRunBudget, runBudgetLeft } from "../run-funding.js";
+import { executeSpendTool, getSpendToolDefinitions } from "../tools/spend-tools.js";
+import { executeNotifySteward, getNotifyStewardToolDefinition } from "../tools/notify-steward.js";
+import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
+import { executeKindTool, getRequestToolDefinitions } from "../tools/kind-tools.js";
+import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
+import { createFindingTools } from "../tools/finding-tools.js";
+import { createResearchTools } from "../tools/research-tools.js";
+import { getUsageContext } from "../usage-context.js";
 import {
   checkDoi,
   claimsRestingOnSources,
@@ -219,7 +244,6 @@ async function runLookoutImpl(input: {
   // (private-grantmaking.ts); any other lookout's run is public.
   await keepGrantmakingPromise({ grantId });
   const stewardNode = grantId ? null : lookout.node_id;
-  const fundLeft = stewardNode ? await nodeLookoutFundLeftMicroUsd(lookout.id) : null;
 
   // Skills load on demand; the mandate's skills point the lookout to the
   // ones its watch may need, as they do the review pass.
@@ -283,7 +307,6 @@ async function runLookoutImpl(input: {
   const feedTools = createLookoutFeedTools({
     lookoutId: lookout.id,
     grantId,
-    commissionLimitMicroUsd: Number(lookout.commission_limit_micro_usd ?? 0),
     onIngested: (n) => {
       ingestsProposed += n;
       flagsRaised += n;
@@ -303,6 +326,17 @@ async function runLookoutImpl(input: {
   // lookout records nothing on the graph, and what it raises says what it
   // called so that a Steward can make the call itself.
   const connectionTools = await createConnectionTools({ config, role: "lookout", keeps: false });
+  // A mandate's agents write nothing to the graph directly and do not file
+  // requests directly (§VI.3; §VII.3, Requests); a node's lookout is the
+  // node's, not a mandate's, so the rule is read from who posted it.
+  const mandateAgent = Boolean(grantId);
+  // note_finding and search_findings: a mandate's agent cites records and makes none (§VI.3).
+  const findingTools = createFindingTools({ model, mandate: mandateAgent });
+  // get_research_run: what the research it commissioned found (research-tools.ts).
+  const researchTools = createResearchTools();
+  // The budget in its charge, read as the run starts: what it held was
+  // placed on this run (fundLookoutRuns).
+  const budgetNow = await lookoutBudgetState(lookout.id);
 
   // Queued inputs in full, up to EVENTS_FULL_CHARS; the rest one line each.
   const shownInFull: string[] = [];
@@ -330,6 +364,13 @@ async function runLookoutImpl(input: {
     ...contributionTools.definitions,
     ...mandateTools.definitions,
     ...connectionTools.definitions,
+    // Paying for work from its run's budget, and asking for more, as every agent with a budget does.
+    ...getSpendToolDefinitions(),
+    getNotifyStewardToolDefinition("lookout"),
+    ...findingTools.definitions,
+    ...researchTools.definitions,
+    ...getInstanceToolDefinitions(),
+    ...(mandateAgent ? [] : [getNodeProposalToolDefinition(), ...getRequestToolDefinitions("lookout")]),
     ...(summarized.length > 0
       ? [
           {
@@ -412,21 +453,16 @@ async function runLookoutImpl(input: {
     {
       name: "flag_reassessment",
       description:
-        "Raise a claim for a fresh Steward pass because something you saw " +
-        "bears on it. With budget_owls within the limit your task message " +
+        "Pass a claim on for a fresh Steward pass because something you saw bears on it, without paying for " +
         (stewardNode
-          ? "states, the pass is commissioned from the node's fund at once; " +
-            "otherwise it goes to the inbox of the Steward who posted you, who " +
-            "decides whether it is worth the node's money. Your rationale reaches the " +
-            "claim's Steward as its brief, so say concretely what happened, where you " +
-            "saw it, and why it bears on this claim. A "
-          : "states, the pass is commissioned from the mandate at once; " +
-            "otherwise it is raised to the mandate's program officers, who " +
-            "decide under its operating policy. Your rationale reaches the " +
-            "Steward as its brief, so say concretely what happened, where you " +
-            "saw it, and why it bears on this claim; never name the mandate. A ") +
-        "claim you already flagged and that is still waiting counts as a " +
-        "repeat, not a new flag.",
+          ? "the pass: it goes to the inbox of the Steward who posted you, who decides whether it is worth the " +
+            "node's money. "
+          : "the pass: it is raised to the mandate's program officers, who decide under its operating policy. ") +
+        "Your rationale reaches the claim's Steward as its brief, so say concretely what happened, where you saw " +
+        "it, and why it bears on this claim" +
+        (stewardNode ? ". " : "; never name the mandate. ") +
+        "commission (kind pass) pays for the pass yourself instead. A claim you already flagged and that is " +
+        "still waiting counts as a repeat, not a new flag.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -434,11 +470,7 @@ async function runLookoutImpl(input: {
           rationale: { type: "string" },
           budget_owls: {
             type: "number",
-            description:
-              "Optional: the pass's budget, from cost_sheet's high end for a pass " +
-              (stewardNode
-                ? "on such a node. Leave it out to send the claim to your Steward."
-                : "on such a node. Leave it out to raise the claim to the officers."),
+            description: "Optional: the budget you suggest for the pass, from cost_sheet's high end for a pass on such a node.",
           },
         },
         required: ["claim_id", "rationale"],
@@ -447,15 +479,13 @@ async function runLookoutImpl(input: {
     {
       name: "propose_ingest",
       description:
-        "Raise a source you have actually seen for ingestion (extract and " +
-        "match its claims into the graph). It becomes open work on the " +
-        "ledger; with budget_owls within the limit your task message states " +
+        "Pass on a source you have actually seen for ingestion (extract and " +
+        "match its claims into the graph), without paying for it. It becomes open work on the " +
+        "ledger, and " +
         (stewardNode
-          ? "it is commissioned from the node's fund at once, and otherwise it goes to " +
-            "your Steward's inbox. Refused for a URL already in the graph or already " +
+          ? "goes to your Steward's inbox. Refused for a URL already in the graph or already " +
             "ingested; one you raised that still waits is "
-          : "it is commissioned at once, and otherwise it is raised to the " +
-            "mandate's program officers. Refused for a URL already in the graph, already on " +
+          : "is raised to the mandate's program officers. Refused for a URL already in the graph, already on " +
             "the plan, or already ingested; one you raised that still waits is ") +
         "a repeat. A source the graph holds whose readings on record do not cover it (one " +
         "left proposals undecided, the Extractor reported a problem with the document, or, " +
@@ -475,8 +505,7 @@ async function runLookoutImpl(input: {
           budget_owls: {
             type: "number",
             description:
-              "Optional: the ingest's budget, from cost_sheet. Leave it out to " +
-              (stewardNode ? "send the source to your Steward." : "raise the source to the officers."),
+              "Optional: the budget you suggest for the ingest, from cost_sheet. commission (kind ingest) pays for it yourself instead.",
           },
           focus: {
             type: "string",
@@ -507,6 +536,24 @@ async function runLookoutImpl(input: {
           url: { type: "string" },
         },
         required: ["text"],
+      },
+    },
+    {
+      name: "return_budget",
+      description:
+        "Give back part or all of the budget in your charge to where it came from (" +
+        (stewardNode ? "the node's fund" : "the mandate's escrow") +
+        "): first from what this run has left of it, which lowers this run's budget by as much, then from what " +
+        "the budget still holds. owls omitted gives back all this run has left and all the budget holds. Money " +
+        "out with work you commissioned is not given back here; what that work leaves comes back to the budget. " +
+        "Once this run ends, a budget that cannot pay for a run pauses you until your poster adds to it.",
+      input_schema: {
+        type: "object" as const,
+        properties: {
+          owls: { type: "number", description: "How much to give back; omit for all of it." },
+          reason: { type: "string", description: "Why, for the record your poster reads." },
+        },
+        required: [],
       },
     },
     {
@@ -576,52 +623,25 @@ async function runLookoutImpl(input: {
           })
           .join("\n");
 
-  // The commission window and what of it is used, read as the run starts;
-  // each commission's result says what is left after it (lookout-window.ts).
-  const commissionWindow = Number(lookout.commission_window_micro_usd ?? 0) > 0 ? await lookoutWindow(lookout.id) : null;
-  const windowLine =
-    commissionWindow && commissionWindow.windowMicroUsd > 0
-      ? `- Across items, you may commit at most ${commissionWindow.windowMicroUsd / 1_000_000} owls on your own in any ` +
-        `${commissionWindow.hours} hours. ${lookoutWindowSentence(commissionWindow)} An item that would take you past it goes to ` +
-        (stewardNode
-          ? `your Steward's inbox with its budget, as one above the per-item limit does: several small items in a short ` +
-            `time add up to a large call on the node's fund, and that is your Steward's to weigh.\n`
-          : `the program officers with its budget, as one above the per-item limit does: several small items in a short ` +
-            `time add up to a large call on the funder's money, and that is the officers' to weigh.\n`)
-      : "";
   const owls = (micro: number) => Math.round(micro / 10_000) / 100;
-  const mandateBounds = (): string =>
-    `These are the figures your Grantmaker set when it posted you, and the ones you are held to. Where your ` +
-    `brief names a different figure (a daily allowance, another amount), these govern.\n\n` +
-    (Number(lookout.commission_limit_micro_usd ?? 0) > 0
-      ? `- You may commission work yourself up to ${Number(lookout.commission_limit_micro_usd ?? 0) / 1_000_000} owls for ` +
-        `each item (name budget_owls). This is a per-item limit. ` +
-        (windowLine
-          ? `Your total across items is bounded by the window below. `
-          : `You have no allowance per day or per run of your own. `) +
-        `What you commission comes out of the mandate's pace like the rest of its work, so a ` +
-        `commission the pace or the escrow has no room for goes to the officers instead. Anything above the limit, or raised ` +
-        `without a budget, goes to the mandate's program officers, who weigh it against everything else the ` +
-        `mandate could buy; the limit exists so that larger calls on the funder's money get that weighing.\n` +
-        windowLine
-      : `- Your commission limit is 0: everything you raise goes to the mandate's program officers, who decide ` +
-        `under its operating policy. Your Grantmaker kept every spending decision for them.\n`);
-  const stewardLimit = Number(lookout.commission_limit_micro_usd ?? 0);
-  const stewardBounds = (): string =>
-    `These are the figures your Steward set when it posted you, and the ones you are held to. Where your ` +
-      `brief names a different figure, these govern.\n\n` +
-      `- You run on the node's fund: money given to the node, which its Steward also spends on its own work ` +
-      `on the node. It holds ${owls(fundLeft ?? 0)} owls now. Each run is paid from it at ` +
-      `${owls(lookoutRunCostMicroUsd())} owls, and what a run does not spend goes back to it. When it cannot pay ` +
-      `for a run you pause, and your Steward is told; you resume once it can.\n` +
-      (stewardLimit > 0
-        ? `- You may commission work yourself up to ${owls(stewardLimit)} owls for each item (name budget_owls), paid ` +
-          `from the same fund, so every owl you commission is an owl fewer for watching and for the node's other ` +
-          `work. Anything above the limit, ` +
-          `or raised without a budget, goes to your Steward's inbox for its next pass, and your Steward decides.\n` +
-          windowLine
-        : `- Your commission limit is 0: everything you raise goes to your Steward's inbox for its next pass, ` +
-          `and your Steward decides what is worth the node's money.\n`);
+  const poster = stewardNode ? "your Steward" : "your Grantmaker";
+  const moneyBounds = (): string =>
+    `What binds your spending is the budget below, not a figure in your brief.\n\n` +
+    `- ${poster === "your Steward" ? "Your Steward" : "Your Grantmaker"} put a budget in your charge, ` +
+    `${stewardNode ? "from the node's fund" : "from the mandate's escrow"}, and what it held was placed on this ` +
+    `run: it is this run's budget below. It pays for this run and for whatever you commission (commission, ` +
+    `notify_steward with budget_owls); the money is held on the run while it runs, and what the run does not ` +
+    `spend stays in your budget for your next run.` +
+    (budgetNow.outMicroUsd > 0 ? ` ${lookoutBudgetSentence(budgetNow)}` : "") +
+    ` When your budget cannot pay for a run you pause, and ${poster} is told; you resume once ${poster} adds ` +
+    `to it. What you will not need you may give back with return_budget.\n` +
+    (lookout.budget_guidance?.trim()
+      ? `- ${poster === "your Steward" ? "Your Steward's" : "Your Grantmaker's"} instructions for your budget: ` +
+        `${lookout.budget_guidance.trim()}\n`
+      : "") +
+    `- What you pass on without paying for goes to ${
+      stewardNode ? "your Steward's inbox for its next pass" : "the mandate's program officers, who decide under its operating policy"
+    }, with the budget you suggest.\n`;
   const briefing =
     `## Lookout run\n\n` +
     (stewardNode
@@ -635,8 +655,8 @@ async function runLookoutImpl(input: {
       ? `The mandate's objective, for context (your brief is your scope): ${lookout.mandate_objective.trim()}\n\n`
       : "") +
     `### Your brief\n\n${lookout.brief}\n\n` +
-    `### Your ${stewardNode ? "money and bounds" : "delegated bounds"}\n\n` +
-    (stewardNode ? stewardBounds() : mandateBounds()) +
+    `### Your budget\n\n` +
+    moneyBounds() +
     `- ${runBudgetSentence() || "This run has no budget of its own."} Each tool result shows what you have spent.\n` +
     `- Heartbeat: ${
       lookout.heartbeat_hours > 0
@@ -703,6 +723,22 @@ async function runLookoutImpl(input: {
           const feedItems = await executeFeedItemsTool(name, toolInput);
           if (feedItems !== null) return feedItems;
 
+          const spend = await executeSpendTool(name, toolInput);
+          if (spend !== null) return spend;
+          if (name === "notify_steward") return executeNotifySteward({ role: "lookout", lookoutId: lookout.id }, toolInput);
+          const finding = await findingTools.execute(name, toolInput);
+          if (finding !== null) return finding;
+          const research = await researchTools.execute(name, toolInput);
+          if (research !== null) return research;
+          const instance = await executeInstanceTool(name, toolInput, { role: "lookout", model, trigger: "lookout" });
+          if (instance !== null) return instance;
+          if (!mandateAgent) {
+            const node = await executeNodeProposalTool(name, toolInput, { role: "lookout", claimId: null });
+            if (node !== null) return node;
+            const kindOut = await executeKindTool(name, toolInput, { role: "lookout", model });
+            if (kindOut !== null) return kindOut;
+          }
+
           const mandateTool = await mandateTools.execute(name, toolInput);
           if (mandateTool !== null) return mandateTool;
           const connection = await connectionTools.execute(name, toolInput);
@@ -765,7 +801,6 @@ async function runLookoutImpl(input: {
             const res = await flagReassessment({
               lookoutId: lookout.id,
               grantId: lookout.grant_id,
-              commissionLimitMicroUsd: Number(lookout.commission_limit_micro_usd ?? 0),
               claimId: String(toolInput.claim_id ?? ""),
               rationale: String(toolInput.rationale ?? ""),
               budgetMicroUsd: Math.round(Number(toolInput.budget_owls ?? 0) * 1_000_000),
@@ -780,7 +815,6 @@ async function runLookoutImpl(input: {
               url: String(toolInput.url ?? ""),
               rationale: String(toolInput.rationale ?? ""),
               focus: typeof toolInput.focus === "string" ? toolInput.focus : null,
-              commissionLimitMicroUsd: Number(lookout.commission_limit_micro_usd ?? 0),
               budgetMicroUsd: Math.round(Number(toolInput.budget_owls ?? 0) * 1_000_000),
             });
             if (res.ok && !res.duplicate) {
@@ -801,6 +835,29 @@ async function runLookoutImpl(input: {
               flagsRaised++;
             }
             return JSON.stringify(res);
+          }
+          if (name === "return_budget") {
+            const runLeft = Math.max(0, runBudgetLeft() ?? 0);
+            const asked =
+              toolInput.owls === undefined || toolInput.owls === null
+                ? runLeft + budgetNow.heldMicroUsd
+                : Math.round(Number(toolInput.owls) * 1_000_000);
+            if (!(asked > 0)) return JSON.stringify({ success: false, message: "There is nothing to give back." });
+            const actionId = getUsageContext().passBudget?.funding?.actionId;
+            if (!actionId) {
+              return JSON.stringify({ success: false, message: "This run did not draw your budget, so there is nothing of it to give back here." });
+            }
+            const reason = String(toolInput.reason ?? "").trim() || "Given back by the lookout.";
+            // Never more of the run's money than the run has left to spend.
+            const res = await giveBackFromRun({ lookoutId: lookout.id, actionId, amountMicroUsd: asked, reason, runLeftMicroUsd: runLeft });
+            if (!res.ok) return JSON.stringify({ success: false, message: res.message });
+            debitRunBudget(res.fromRunMicroUsd ?? 0);
+            return JSON.stringify({
+              success: true,
+              message:
+                `Gave back ${owls(res.movedMicroUsd)} owls to ${stewardNode ? "the node's fund" : "the mandate's escrow"}. ` +
+                `This run has ${owls(Math.max(0, runBudgetLeft() ?? 0))} owls left. ${lookoutBudgetSentence(res.state)}`,
+            });
           }
           if (name === "update_workspace") {
             const chars = await updateLookoutWorkspace(

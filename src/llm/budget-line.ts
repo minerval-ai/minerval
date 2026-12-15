@@ -1,8 +1,9 @@
 /**
  * The spend line an agent sees after every turn of a run with a budget
- * (instruments and every metered run alike): what it has spent, of what,
- * and about how many turns that leaves. Kept free of imports so the tool
- * loop can use it without pulling in the instruments' harness.
+ * (the solver, the researcher and every metered run alike): what it has
+ * spent, of what, and about how many turns that leaves. Kept free of imports
+ * so the tool loop can use it without pulling in their harness
+ * (instrument-harness.ts).
  */
 
 function usd(micro: number): string {

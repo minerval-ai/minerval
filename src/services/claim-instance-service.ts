@@ -13,8 +13,12 @@
  * claim's instances filters it out (ACTIVE_INSTANCE_SQL).
  *
  * Order. The Steward's explicit order first (`display_rank`, 1 upward), then
- * the provenance story's order (origins first, by depth, then divergence,
- * then how many sources rest on the source), then the date of the statement.
+ * the instances its Steward has reviewed before those the page marks as not
+ * yet reviewed (instance-review-service.ts; on a claim not yet assessed none
+ * is marked), then the provenance story's order (origins
+ * first, by depth, then divergence, then how many sources rest on the
+ * source), then the date of the statement. An instance the Steward has not
+ * reviewed is not its judgment yet, so it does not come before one that is.
  * Insertion order never decides anything a reader sees: it would put
  * whichever source happened to be ingested first at the top.
  */
@@ -29,6 +33,7 @@ import {
 import type { InstanceReadingView, QuoteCheckResult } from "./source-map-service.js";
 import { interestsForClaim, type SourceInterestView } from "./source-interest-service.js";
 import { currentLabel } from "../llm/usage-context.js";
+import { markedUnreviewedSql, reviewView } from "./instance-review-service.js";
 
 /** The SQL predicate for an instance that belongs to its claim, for a given table alias. */
 export function activeInstanceSql(alias = "ci"): string {
@@ -56,12 +61,17 @@ export interface OrderableInstance {
   /** The document's publication date, the fallback when the instance has no date. */
   source_published_date?: string | null;
   detached_at?: string | Date | null;
+  /** Null while the node's Steward has not reviewed the instance; absent means reviewed. */
+  reviewed_at?: string | Date | null;
+  /** Whether the page marks it as not yet reviewed (instance-review-service.ts); absent, an unreviewed one is. */
+  marked_unreviewed?: boolean;
 }
 
 const STANDING_RANK: Record<StoryStanding, number> = { origin: 0, untraced: 1, derived: 2 };
 
 /**
- * Order instances: the Steward's ranks first (ascending), then the story's
+ * Order instances: the Steward's ranks first (ascending), then reviewed
+ * before not yet reviewed, then the story's
  * structure for the instance's source, then the statement's date (earliest
  * first, undated last), then id for a stable result. Detached instances, when
  * a caller includes them, come after every instance that belongs. Pure, so
@@ -76,6 +86,9 @@ export function orderClaimInstances<T extends OrderableInstance>(
   const dateOf = (r: T): string | null => r.source_date?.trim() || r.source_published_date?.trim() || null;
   const detached = (r: T): number => (r.detached_at ? 1 : 0);
   const rank = (r: T): number => (r.display_rank == null ? Infinity : r.display_rank);
+  // Only an instance the page marks as not yet reviewed comes after the
+  // reviewed ones: on a node not yet assessed none is marked.
+  const unreviewed = (r: T): number => ((r.marked_unreviewed ?? r.reviewed_at === null) ? 1 : 0);
   const depth = (n: StoryNode | undefined): number => (n ? (n.depth ?? Infinity) : Infinity);
   const standing = (n: StoryNode | undefined): number => (n ? STANDING_RANK[n.standing] : 3);
 
@@ -87,6 +100,7 @@ export function orderClaimInstances<T extends OrderableInstance>(
     return (
       detached(a) - detached(b) ||
       rank(a) - rank(b) ||
+      unreviewed(a) - unreviewed(b) ||
       depth(na) - depth(nb) ||
       standing(na) - standing(nb) ||
       Number(nb?.diverges ?? false) - Number(na?.diverges ?? false) ||
@@ -110,6 +124,9 @@ interface InstanceRow extends OrderableInstance {
   detached_at: Date | null;
   detached_reason: string | null;
   detached_by: string | null;
+  reviewed_at: Date | null;
+  reviewed_by: string | null;
+  marked_unreviewed: boolean;
   source_title: string;
   source_url: string | null;
   source_type: string;
@@ -124,6 +141,7 @@ async function loadInstanceRows(claimId: string, includeDetached: boolean): Prom
     `SELECT ci.id, ci.source_id, ci.verbatim_text, ci.context, ci.stance, ci.confidence,
             ci.speaker, ci.publication, ci.source_date, ci.link, ci.created_by, ci.created_at,
             ci.display_rank, ci.detached_at, ci.detached_reason, ci.detached_by,
+            ci.reviewed_at, ci.reviewed_by, ${markedUnreviewedSql("ci.reviewed_at", "ci.claim_id")} AS marked_unreviewed,
             s.title AS source_title, s.url AS source_url, s.source_type,
             s.published_date AS source_published_date,
             s.authors AS source_authors, s.publisher AS source_publisher, s.doi AS source_doi
@@ -174,6 +192,14 @@ export async function listOrderedClaimInstances(claimId: string): Promise<
     source_doi: string | null;
     display_rank: number | null;
     source_interest: SourceInterestView | null;
+    /** Who recorded the instance (claim_instances.created_by). */
+    recorded_by: string;
+    /** Whether the claim's Steward has reviewed it (§VII.4). */
+    reviewed: boolean;
+    reviewed_at: string | null;
+    reviewed_by: string | null;
+    /** Whether the page marks it as not yet reviewed: unreviewed, on a claim that is assessed. */
+    marked_unreviewed: boolean;
   }>
 > {
   const [rows, story] = await Promise.all([
@@ -201,6 +227,8 @@ export async function listOrderedClaimInstances(claimId: string): Promise<
     source_doi: r.source_doi,
     display_rank: r.display_rank,
     source_interest: interests.get(r.source_id) ?? null,
+    recorded_by: r.created_by,
+    ...reviewView(r),
   }));
 }
 
@@ -319,6 +347,8 @@ export async function getClaimInstancePage(
         // fact about the source, never a finding against it.
         source_interest: interests.get(r.source_id) ?? null,
         recorded_by: r.created_by,
+        // Whether the claim's Steward has reviewed it (§VII.4).
+        ...reviewView(r),
         display_rank: r.display_rank,
         reading: readings.get(r.id) ?? null,
         draws_on: edgeRows
@@ -410,7 +440,8 @@ export async function detachClaimInstance(input: {
   await withTransaction(async (tx) => {
     await tx.query(
       `UPDATE claim_instances
-          SET detached_at = now(), detached_reason = $2, detached_by = $3, display_rank = NULL
+          SET detached_at = now(), detached_reason = $2, detached_by = $3, display_rank = NULL,
+              reviewed_at = COALESCE(reviewed_at, now()), reviewed_by = CASE WHEN reviewed_at IS NULL THEN 'claim_steward' ELSE reviewed_by END
         WHERE id = $1`,
       [existing.id, reason, input.detachedBy]
     );
@@ -450,7 +481,8 @@ export async function reattachClaimInstance(input: {
   await withTransaction(async (tx) => {
     await tx.query(
       `UPDATE claim_instances
-          SET detached_at = NULL, detached_reason = NULL, detached_by = NULL
+          SET detached_at = NULL, detached_reason = NULL, detached_by = NULL,
+              reviewed_at = COALESCE(reviewed_at, now()), reviewed_by = CASE WHEN reviewed_at IS NULL THEN 'claim_steward' ELSE reviewed_by END
         WHERE id = $1`,
       [existing.id]
     );
@@ -516,7 +548,13 @@ export async function setInstanceOrder(input: {
       [input.claimId, ids]
     );
     for (let i = 0; i < ids.length; i++) {
-      await tx.query(`UPDATE claim_instances SET display_rank = $2 WHERE id = $1`, [ids[i], i + 1]);
+      // Placing an instance in the order is the Steward's review of it (§VII.4).
+      await tx.query(
+        `UPDATE claim_instances SET display_rank = $2,
+                reviewed_at = COALESCE(reviewed_at, now()), reviewed_by = CASE WHEN reviewed_at IS NULL THEN 'claim_steward' ELSE reviewed_by END
+          WHERE id = $1`,
+        [ids[i], i + 1]
+      );
     }
     await tx.query(
       `INSERT INTO audit_log (claim_id, action, reasoning, created_by, sensitivity_label) VALUES ($1, $2, $3, $4, $5)`,

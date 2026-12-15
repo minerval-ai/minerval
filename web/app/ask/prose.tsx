@@ -3,6 +3,9 @@
 import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import { remarkMathGuard } from "../../lib/remark-math-guard";
 import { OwlMark } from "../../components/OwlMark";
 import { StandingBadge, StatusBadge } from "../../components/Assessment";
 import { statusMeta, UNASSESSED_META } from "../../lib/ontology";
@@ -64,6 +67,7 @@ export function Prose({
   citations = [],
   cite,
   named,
+  math = false,
 }: {
   content: string;
   citations?: AssistantCitationView[];
@@ -75,6 +79,13 @@ export function Prose({
    * "node-mark", as a mark after words that already say it.
    */
   named?: Map<string, NamedNode>;
+  /**
+   * Read $…$ and $$…$$ as TeX and typeset it (lib/remark-math-guard keeps
+   * money as money). Only for a document whose writer was told it may hold
+   * math (an artifact's document); the page that passes it loads KaTeX's
+   * stylesheet.
+   */
+  math?: boolean;
 }) {
   const byId = new Map(citations.map((c) => [c.id, c]));
   const components: Components = {
@@ -141,7 +152,11 @@ export function Prose({
   };
   return (
     <div className="ask-prose">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={math ? [remarkGfm, remarkMath, remarkMathGuard] : [remarkGfm]}
+        rehypePlugins={math ? [[rehypeKatex, { throwOnError: false }]] : []}
+        components={components}
+      >
         {withCitations(content, citations)}
       </ReactMarkdown>
     </div>

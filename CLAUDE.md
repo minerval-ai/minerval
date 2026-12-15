@@ -42,6 +42,8 @@ Agents, like anyone, need to know their affordances and the constraints they wor
 
 - A tool you add is offered to every one of Minerval's agents unless there is a compelling reason one should not have it, written beside the exclusion. Roles say what each agent is for, not what it may know or do: a tool whose heartland is one role's concerns still belongs to the others, who judge for themselves when it serves.
 
+- Lookouts and Correspondents are meant to be flexible: standing agents that act on what they find within their remit, not watchers confined to a few fixed actions.
+
 - A tool behaves the same whichever agent calls it. Avoid variations of a tool by role: a refusal, a narrower reach or a different result for one agent.
 
 - A tool's description says what the tool does: its inputs, its effects, what it returns, and facts about its behaviour needed to use it correctly. It does not advise when, how or by whom it ought to be used; that judgment is the agent's, in the context of its prompt.

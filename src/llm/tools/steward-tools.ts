@@ -103,6 +103,14 @@ import {
   setInstanceOrder,
 } from "../../services/claim-instance-service.js";
 import { instanceRecorder, ownershipRefusal } from "./steward-ownership.js";
+import {
+  markClaimInstancesReviewed,
+  noteInstanceRecorded,
+  reviewNodeInstances,
+  reviewOnRecord,
+  runStewardsNode,
+  unreviewedRecordedWords,
+} from "../../services/instance-review-service.js";
 import { adoptionInstruction } from "./edge-proposal.js";
 import { SOURCE_KIND_PROPERTY, applyStatedSourceKind, sourceKindRefusal } from "./source-kind.js";
 import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
@@ -409,10 +417,16 @@ export function getStewardToolDefinitions(): Tool[] {
         "which several people each speak in their own voice (the signed sections of a jointly " +
         "authored paper, a panel transcript) holds one instance per speaker, each with speaker " +
         "set; a call without one deduplicates against the whole source. The instance is " +
-        "recorded at this run's label, as recorded by you. Which instances a claim's page " +
+        "recorded at this run's label, as recorded by you. Recorded by anyone but the claim's " +
+        "Steward, it shows on the claim's page at once, not yet reviewed by its Steward. Once " +
+        "the claim has a judgment in force, the page marks it as not yet reviewed until the " +
+        "Steward reviews it, and a note naming it goes to the claim's inbox (one note for all a " +
+        "run records on one claim); while it has none, neither, and the claim's first assessing " +
+        "pass reviews it. Recorded by the Steward, it is reviewed. " +
+        "Which instances a claim's page " +
         "carries, and in what order, is its Steward's judgment: the Steward may correct, " +
-        "detach or reattach any instance, whoever recorded it. Returns the instance_id and " +
-        "source_id.",
+        "detach or reattach any instance, whoever recorded it. Returns the instance_id, the " +
+        "source_id and whether the instance is reviewed.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -649,12 +663,22 @@ export function getStewardToolDefinitions(): Tool[] {
     {
       name: "set_instance_order",
       description:
-        "Set the order in which a reader sees the claim's instances. The ids " +
-        "you list are shown first, in the order given; every other instance " +
-        "follows in the default order (origins before what derives from " +
-        "them, then by date). Each call replaces the previous order, and an " +
-        "empty list clears it. Order by what a reader should see first, not " +
-        "by when an instance was recorded. Detached instances cannot be listed.",
+        "Set the order in which a reader sees the claim's instances, and " +
+        "review instances (§VII.4). The ids in instance_ids are shown first, " +
+        "in the order given; every other instance follows in the default " +
+        "order (origins before what derives from them, then by date), with " +
+        "instances the page marks as not yet reviewed after those reviewed. Each call that " +
+        "passes instance_ids replaces the previous order, and an empty list " +
+        "clears it; a call without it leaves the order as it is. Order by what " +
+        "a reader should see first, not by when an instance was recorded. " +
+        "Detached instances cannot be listed. An instance recorded by anyone " +
+        "but the claim's Steward is not yet reviewed, and once the claim has a " +
+        "judgment in force the page marks it so until the Steward reviews it " +
+        "(a pass that begins with none reviews, as it ends, every instance " +
+        "recorded before it began): listing it in " +
+        "instance_ids reviews it, as correcting, detaching or reattaching it " +
+        "does, and reviewed_instance_ids reviews instances with no other " +
+        "change. get_claim_instances gives each instance's review.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -665,14 +689,23 @@ export function getStewardToolDefinitions(): Tool[] {
           instance_ids: {
             type: "array",
             items: { type: "string" },
-            description: "Instance ids from get_claim_instances, first to be shown first.",
+            description:
+              "Instance ids from get_claim_instances, first to be shown first. Omit to leave the order as it is.",
+          },
+          reviewed_instance_ids: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "Instances of this node you have reviewed and keep as recorded, with no other change: claim, " +
+              "question or figure instances from get_claim_instances, or instances of the node's arguments " +
+              "from get_argument. Each loses the page's not-yet-reviewed mark.",
           },
           reasoning: {
             type: "string",
             description: "Optional: why this order, for the audit trail.",
           },
         },
-        required: ["claim_id", "instance_ids"],
+        required: ["claim_id"],
       },
     },
     {
@@ -1894,17 +1927,34 @@ export async function executeStewardTool(
             link: optText(input.link),
             statedProbability,
             createdBy: recordedBy,
+            // Reviewed when the claim's own Steward records it; otherwise
+            // live but marked unreviewed, and its Steward is told (§VII.4).
+            ...reviewOnRecord(claimId),
             // The instance is the recording run's, whatever the source's
             // label or the claim's (src/labels.ts).
             sensitivityLabel: currentLabel(),
           })
           .returning();
+        const ownSteward = runStewardsNode(claimId);
+        if (!ownSteward) {
+          await noteInstanceRecorded({
+            nodeId: claimId,
+            instanceId: instance!.id,
+            kind: "claim",
+            sourceTitle: source.title ?? optText(input.title) ?? null,
+            sourceUrl: source.url ?? url,
+            passage: verbatimText,
+            stance,
+            recordedBy,
+          });
+        }
 
         return JSON.stringify({
             ...sourceKind,
           success: true,
           instance_id: instance!.id,
           source_id: source.id,
+          reviewed: ownSteward,
           message:
             `Recorded a ${stance} instance of claim ${claimId} from ` +
             `${source.url ?? url}, recorded as yours. ` +
@@ -1912,7 +1962,9 @@ export async function executeStewardTool(
               ? `The claim page shows it among the sources that mention the ` +
                 `claim; it takes no side and is never counted as affirming or denying. `
               : `It now counts among the claim's source instances. `) +
-            `The claim's Steward owns the instance set and may correct or detach it.`,
+            (ownSteward
+              ? `As the claim's Steward, you have reviewed it by recording it.`
+              : `${await unreviewedRecordedWords(claimId, "claim")}; the Steward owns the instance set and may correct or detach it.`),
         });
       }
 
@@ -2060,6 +2112,8 @@ export async function executeStewardTool(
           .update(claimInstances)
           .set(patch)
           .where(eq(claimInstances.id, instanceId));
+        // Correcting an instance is the Steward's review of it (§VII.4).
+        await markClaimInstancesReviewed([instanceId]);
 
         // The correction lands in the claim's audit trail with its reason,
         // so the change to another agent's record is inspectable.
@@ -2141,21 +2195,53 @@ export async function executeStewardTool(
 
       case "set_instance_order": {
         const claimId = String(input.claim_id ?? "").trim();
-        try {
-          const r = await setInstanceOrder({
-            claimId,
-            instanceIds: input.instance_ids,
-            setBy: "claim_steward",
-            reasoning: typeof input.reasoning === "string" ? input.reasoning : null,
-          });
+        const ordering = input.instance_ids !== undefined && input.instance_ids !== null;
+        const reviewing = input.reviewed_instance_ids;
+        if (!ordering && (reviewing === undefined || reviewing === null)) {
           return JSON.stringify({
-            success: true,
-            ranked: r.ranked,
-            message:
+            success: false,
+            message: "Pass instance_ids to set the order, reviewed_instance_ids to review instances, or both.",
+          });
+        }
+        if (reviewing !== undefined && reviewing !== null && !Array.isArray(reviewing)) {
+          return JSON.stringify({ success: false, message: "reviewed_instance_ids must be an array of instance ids." });
+        }
+        try {
+          const [claimRow] = await rawQuery<{ id: string }>(`SELECT id FROM claims WHERE id = $1`, [claimId]);
+          if (!claimRow) return JSON.stringify({ success: false, message: `Claim not found: ${claimId}` });
+          const r = ordering
+            ? await setInstanceOrder({
+                claimId,
+                instanceIds: input.instance_ids,
+                setBy: "claim_steward",
+                reasoning: typeof input.reasoning === "string" ? input.reasoning : null,
+              })
+            : null;
+          const rv = Array.isArray(reviewing) ? await reviewNodeInstances(claimId, reviewing as string[]) : null;
+          const parts: string[] = [];
+          if (r) {
+            parts.push(
               r.ranked.length > 0
                 ? `The claim page now shows these ${r.ranked.length} instance(s) first, in ` +
-                  `the order given; the rest follow in the default order.`
-                : `Cleared the instance order; every instance follows the default order.`,
+                    `the order given, each now reviewed; the rest follow in the default order.`
+                : `Cleared the instance order; every instance follows the default order.`
+            );
+          }
+          if (rv) {
+            parts.push(
+              `Reviewed ${rv.reviewed.length} instance(s)` +
+                (rv.already.length > 0 ? `; ${rv.already.length} already reviewed` : "") +
+                `.` +
+                (rv.foreign.length > 0
+                  ? ` Not instances of this node, so not reviewed: ${rv.foreign.join(", ")}.`
+                  : "")
+            );
+          }
+          return JSON.stringify({
+            success: true,
+            ...(r ? { ranked: r.ranked } : {}),
+            ...(rv ? { reviewed: rv.reviewed, already_reviewed: rv.already, not_found: rv.foreign } : {}),
+            message: parts.join(" "),
           });
         } catch (err) {
           if (err instanceof ClaimInstanceError) {
