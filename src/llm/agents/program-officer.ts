@@ -21,7 +21,7 @@ import { toolUseLoop } from "../client.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { currentLabel, getUsageContext, runBudget, runWithUsageContext, withAgent, withPassBudget, withSkills } from "../usage-context.js";
-import { commissionKinds, evalSessionSentence, experimentSessionSentence, instrumentKindsDescription } from "../tools/spend-tools.js";
+import { commissionKinds, evalSessionSentence, experimentSessionSentence, sessionKindsDescription } from "../tools/spend-tools.js";
 import { commissionEvalSession } from "../../services/eval-session-service.js";
 import { commissionExperimentSession } from "../../services/experiment-session-service.js";
 import { getProgramOfficerSystemPromptBlocks } from "../prompts/program-officer.js";
@@ -178,7 +178,7 @@ export function commissionForMandate(): Tool {
               type: "string",
               enum: commissionKinds().filter((k) => k !== "research" || researcher),
               description:
-                `pass (the default, with target or action_id)${researcher ? " or research" : ""}.` + instrumentKindsDescription(),
+                `pass (the default, with target or action_id)${researcher ? " or research" : ""}.` + sessionKindsDescription(),
             },
             research_tier: { type: "string", enum: ["cheap", "standard", "strong"], description: "For research: the Researcher's tier." },
             contribution_budget_owls: {

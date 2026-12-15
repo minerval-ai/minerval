@@ -414,7 +414,7 @@ describe("an instance is recorded on the claim a source states, whoever reads it
       [recorded.instance_id]
     );
     expect(row).toEqual({ claim_id: b, created_by: "claim_steward" });
-    expect(recorded.message).toMatch(/The claim's Steward owns the instance set and may correct or detach it/);
+    expect(recorded.message).toMatch(/the Steward owns the instance set and may correct or detach it/);
 
     // A's run may not curate B's instances.
     const update = await atRun({ claimId: a, agent: "steward" }, () =>

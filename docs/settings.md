@@ -284,7 +284,7 @@ still fix it. A machine setting always applies at a restart.
 | `models.arbitration` | `ARBITRATION_MODEL` | administrators | live | `claude-sonnet-5-5` | Arbitration of an appeal: few runs, each one final. |
 | `models.grantmaker` | `GRANTMAKER_MODEL` | administrators | live | `claude-fable-5-2` | The Grantmaker: designs mandates and decides what they fund. |
 | `models.program_officer` | `PROGRAM_OFFICER_MODEL` | administrators | live | `openai/gpt-6-luna` | Program officers: routine decisions under a mandate's written policy. |
-| `models.lookout` | `LOOKOUT_MODEL` | administrators | live | `claude-sonnet-5-5` | Lookouts: a mandate's standing watches. |
+| `models.lookout` | `LOOKOUT_MODEL` | administrators | live | `claude-opus-5-5` | Lookouts: standing watches a mandate or a node's Steward posts. |
 | `models.correspondent` | `CORRESPONDENT_MODEL` | administrators | live | `claude-opus-5-5` | Correspondents: write updates on the graph for an audience. |
 | `models.consistency` | `CONSISTENCY_MODEL` | administrators | live | `openai/gpt-6-luna` | The Consistency Checker's standard sweep. |
 | `models.consistency_strong` | `CONSISTENCY_STRONG_MODEL` | administrators | live | `claude-sonnet-5-5` | The Consistency Checker's strong sweep. |
@@ -293,7 +293,7 @@ still fix it. A machine setting always applies at a restart.
 | `models.assistant_title` | `ASSISTANT_TITLE_MODEL` | administrators | live | `claude-haiku-5-5` | Names a conversation with the Assistant from its first message. |
 | `models.assistant_markup` | `ASSISTANT_MARKUP_MODEL` | administrators | live | `claude-sonnet-5-5` | The Assistant's verdicts on a page's wording, which the browser extension draws. |
 | `models.researcher_strong` | `RESEARCHER_STRONG_MODEL` | administrators | live | `claude-fable-5-2` | The researcher's strong tier. |
-| `models.researcher_standard` | `RESEARCHER_STANDARD_MODEL` | administrators | live | `claude-sonnet-5-5` | The researcher's standard tier. |
+| `models.researcher_standard` | `RESEARCHER_STANDARD_MODEL` | administrators | live | `claude-opus-5-5` | The researcher's standard tier. |
 | `models.researcher_cheap` | `RESEARCHER_CHEAP_MODEL` | administrators | live | `openai/gpt-6-luna` | The researcher's cheap tier. |
 | `models.solver` | `SOLVER_MODEL` | administrators | live | `claude-fable-5-2` | The solver: proof attempts, where mathematics is on. |
 | `models.judge` | `JUDGE_MODEL` | administrators | live | `claude-sonnet-5-5` | The judge that scores agents' output in evaluation runs. |
@@ -546,7 +546,7 @@ still fix it. A machine setting always applies at a restart.
 | `budgets.officer_run_owls` | `OFFICER_RUN_BUDGET_OWLS` | administrators | live | `1` | The budget of a program officer's run over a mandate's inbox. |
 | `budgets.default_officer_limit_owls` | `DEFAULT_OFFICER_LIMIT_OWLS` | administrators | live | `5` | The most a program officer commits in one decision, unless the mandate's policy says otherwise. |
 | `budgets.default_review_pass_owls` | `DEFAULT_REVIEW_PASS_BUDGET_OWLS` | administrators | live | `5` | The budget of a mandate's review pass when its policy names none. |
-| `budgets.review_pass_floor_owls` | `REVIEW_PASS_FLOOR_OWLS` | administrators | live | `1` | The least a review pass is started with. |
+| `budgets.review_pass_floor_owls` | `REVIEW_PASS_FLOOR_OWLS` | administrators | live | `1` | The least a review pass is started with, and the least a lookout's budget must hold for a run when that is less than a run's cap. |
 | `budgets.matcher_usd` | `MATCHER_BUDGET_USD` | administrators | live | `0.1` | What one Matcher decision may spend, in US dollars. |
 | `budgets.contribution_review_estimate_usd` | `CONTRIBUTION_REVIEW_ESTIMATE_USD` | administrators | live | `0.25` | What a contribution's review is expected to cost, until there are reviews to average. |
 | `budgets.contribution_review_usd` | `CONTRIBUTION_REVIEW_BUDGET_USD` | administrators | live | `1` | What one contribution review may spend, in US dollars. |

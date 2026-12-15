@@ -152,7 +152,7 @@ endpoint, or a rate negotiated with the cloud, is stated in
 | `arbitration` | The Dispute Arbitrator. | `ARBITRATION_MODEL` |
 | `grantmaker` | The Grantmaker, in conversation and in its review passes. | `GRANTMAKER_MODEL` |
 | `program_officer` | Program officers: routine decisions on a mandate's inbox. | `PROGRAM_OFFICER_MODEL` |
-| `lookout` | Lookouts: standing watches a mandate funds. | `LOOKOUT_MODEL` |
+| `lookout` | Lookouts: standing watches a mandate or a node's Steward posts. | `LOOKOUT_MODEL` |
 | `correspondent` | Correspondents: updates written for an audience. | `CORRESPONDENT_MODEL` |
 | `consistency`, `consistency_strong` | The Consistency Checker's standard and strong sweeps. | `CONSISTENCY_MODEL`, `CONSISTENCY_STRONG_MODEL` |
 | `assistant`, `assistant_standard`, `assistant_title` | The Assistant, its cheaper choice, and the small model that names a conversation. | `ASSISTANT_MODEL`, `ASSISTANT_STANDARD_MODEL`, `ASSISTANT_TITLE_MODEL` |

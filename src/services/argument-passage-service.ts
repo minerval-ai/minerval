@@ -8,6 +8,10 @@
  * argument. A passage that matches none is kept on the claim, unplaced,
  * since only the claim's Steward creates arguments (Part VII); its Steward
  * sees it in get_claim and places it on an argument or dismisses it.
+ *
+ * A placed passage is an instance ingestion recorded, not yet reviewed by
+ * the node's Steward, as for any recorder but the Steward
+ * (instance-review-service.ts).
  */
 import { rawQuery } from "../db/client.js";
 import { matchArgumentPassage, type ArgumentCandidate } from "../llm/agents/argument-matcher.js";
@@ -18,6 +22,7 @@ import {
   insertArgumentInstance,
   insertUnplacedPassage,
 } from "./argument-instance-service.js";
+import { noteInstanceRecorded } from "./instance-review-service.js";
 
 /** The claim's arguments as candidates for a passage: live first, then retired. */
 export async function argumentCandidates(claimId: string): Promise<ArgumentCandidate[]> {
@@ -57,6 +62,8 @@ export async function recordArgumentPassages(input: {
   /** The source's instance stance on the claim. */
   sourceStance: string | null;
   passages: readonly ArgumentPassage[];
+  /** The ingestion job, which names the note its placements send (one per job and node). */
+  jobId: string;
 }): Promise<{ placed: number; unplaced: number; skipped: number }> {
   const counts = { placed: 0, unplaced: 0, skipped: 0 };
   // A question has no arguments of its own (§II.5).
@@ -95,7 +102,7 @@ export async function recordArgumentPassages(input: {
         counts.skipped++;
         continue;
       }
-      await insertArgumentInstance({
+      const instanceId = await insertArgumentInstance({
         argumentId: placement.argument_id,
         sourceId: input.sourceId,
         verbatimText: passage.verbatim_text,
@@ -104,7 +111,28 @@ export async function recordArgumentPassages(input: {
         reading: placement.reading,
         statedShows: null,
         createdBy: INGEST_RECORDER,
+        reviewedAt: null,
+        reviewedBy: null,
       });
+      const argument = candidates.find((c) => c.id === placement.argument_id);
+      const [source] = await rawQuery<{ title: string | null; url: string | null }>(
+        `SELECT title, url FROM sources WHERE id = $1`,
+        [input.sourceId]
+      );
+      await noteInstanceRecorded(
+        {
+          nodeId: input.claimId,
+          instanceId,
+          kind: "argument",
+          argument: argument?.name ?? placement.argument_id,
+          sourceTitle: source?.title ?? null,
+          sourceUrl: source?.url ?? null,
+          passage: passage.verbatim_text,
+          stance: placement.stance,
+          recordedBy: INGEST_RECORDER,
+        },
+        { senderRef: `job:${input.jobId}` }
+      );
       counts.placed++;
     } else {
       await insertUnplacedPassage({

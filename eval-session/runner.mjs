@@ -33,6 +33,7 @@ import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk"
 import { z } from "zod";
 import { copyEnv, copySentence, dotenvText } from "./copy-env.mjs";
 import { dataSentence, loadSql, migrateScript, splitDataLine } from "./copy-data.mjs";
+import { REPORT_FILE_LIMITS, readReportFiles } from "./report-files.mjs";
 
 const GATEWAY = (process.env.EVAL_GATEWAY_URL ?? "").replace(/\/$/, "");
 const TOKEN = process.env.EVAL_SESSION_TOKEN ?? "";
@@ -323,7 +324,9 @@ function briefPrompt(session, base, prepared) {
     `and merge; uncommitted work is committed for you at the end. Keep commits focused and their messages clear.\n` +
     `2. A report, through the report tool (mcp__eval__report), outcome first: what you found, the evidence each finding rests on ` +
     `(commands, data, scores, where they are in your commits), the eval's design and why it measures what the ` +
-    `brief asks, and what remains open. Call it once, when you are done or near the end of your budget.\n` +
+    `brief asks, and what remains open. Call it once, when you are done or near the end of your budget. Your ` +
+    `commits wait on a person's review and the graph's agents do not read them; the files you name in the report's ` +
+    `evidence_files are filed with it, where the Stewards who weigh it can read them.\n` +
     `3. Your transcript is kept whole as the record of what you did.` +
     claims +
     graph +
@@ -391,16 +394,39 @@ async function main() {
     tools: [
       tool(
         "report",
-        "Hand back this eval session's report, outcome first. Call it once, when you are done or near the end of your budget.",
+        "Hand back this eval session's report, outcome first. Call it once, when you are done or near the end of your budget. " +
+          "It is filed as one markdown document under its title: each field under its own heading (Outcome; Findings, one " +
+          "heading per finding; How it was measured; Scores; What remains open; What the commits change), then the files " +
+          "named in evidence_files, whole, then the session's record (spend, branch, run). Fields are markdown.",
         {
+          title: z
+            .string()
+            .optional()
+            .describe("The report's title: what was measured, in under about 100 characters. Without one, the brief's first sentence is used."),
           outcome: z.string().describe("What you found, in a few sentences, first."),
           findings: z
-            .array(z.object({ finding: z.string(), rests_on: z.string().describe("The evidence: commands, data, scores, commits.") }))
+            .array(
+              z.object({
+                headline: z.string().optional().describe("The finding in a few words: its heading in the filed report."),
+                finding: z.string(),
+                rests_on: z.string().describe("The evidence: commands, data, scores, commits."),
+              })
+            )
             .describe("Each finding and what it rests on."),
           eval_design: z.string().describe("What you measured and how, and why that measures what the brief asks."),
-          scorecards: z.string().optional().describe("Scores and comparisons, as a table or text."),
+          scorecards: z.string().optional().describe("Scores and comparisons, as markdown tables or text."),
           open_questions: z.string().optional().describe("What remains open, and what would settle it."),
           changes: z.string().optional().describe("What your commits change, and why."),
+          evidence_files: z
+            .array(z.string())
+            .optional()
+            .describe(
+              `Paths, relative to ${REPO}, of files the findings rest on. Each is read when the session ends and filed ` +
+                `with the report, whole: at most ${REPORT_FILE_LIMITS.files} files, ` +
+                `${REPORT_FILE_LIMITS.perFileChars.toLocaleString("en-US")} characters each and ` +
+                `${REPORT_FILE_LIMITS.totalChars.toLocaleString("en-US")} in all. A file past a limit is cut short or ` +
+                `left out, and the report says which and why; a binary file is not filed.`
+            ),
         },
         async (args) => {
           report = args;
@@ -482,6 +508,13 @@ async function main() {
     diffStat = git("diff", "--stat", base, "HEAD");
   } catch (err) {
     console.error("[runner] taking the patches failed:", err instanceof Error ? err.message : err);
+  }
+  if (report && Array.isArray(report.evidence_files) && report.evidence_files.length) {
+    try {
+      report.files = readReportFiles(REPO, report.evidence_files);
+    } catch (err) {
+      console.error("[runner] reading the evidence files failed:", err instanceof Error ? err.message : err);
+    }
   }
   const transcript = await collectTranscript();
   await gateway("/session/result", {

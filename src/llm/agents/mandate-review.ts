@@ -302,7 +302,7 @@ async function runMandateReviewImpl(input: {
   const mandateTools = createMandateTools({ grantId: grant.id });
   // Contributions through the Reviewer, paid from the escrow (§VI.3).
   const contributionTools = createGrantContributionTools(grant.id);
-  // The delegation channel (#298, #683): the same instrument and the same
+  // The delegation channel (#298, #683): the same research commission and the same
   // request funding the management chat carries. The pass is where a
   // mandate is stewarded, so it holds the affordances its prompt describes
   // (§VI.3); research commissions and fund_request refuse past the uncommitted
@@ -590,15 +590,15 @@ async function runMandateReviewImpl(input: {
           .join("\n");
   const lookoutText =
     lookouts.length === 0
-      ? `(none. post_lookout posts a cheap standing watch over part of the ` +
+      ? `(none. post_lookout posts a standing watch over part of the ` +
         `mission: a retraction watch over your sources, a new-results watch ` +
         `on a live crux, feeds to follow such as an author, a publication, or a topic.)`
       : lookouts
           .map(
             (l) =>
-              `- "${l.title}" [${l.status}; ${l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-only"}` +
-              `${l.triggers.length ? `; triggers ${l.triggers.join(", ")}` : ""}; commissions up to ${l.commission_limit_owls} owls an item alone` +
-              `${l.commission_window ? `, ${l.commission_window.owls} owls in any ${l.commission_window.hours}h` : ", no window across items"}] ` +
+              `- "${l.title}" [${l.paused_for_fund ? "paused: its budget cannot pay for a run, so it awaits your decision: give it a budget with update_lookout budget_owls, and it resumes on its own, or retire it" : l.status}; ${l.heartbeat_hours > 0 ? `every ${l.heartbeat_hours}h` : "event-only"}` +
+              `${l.triggers.length ? `; triggers ${l.triggers.join(", ")}` : ""}; budget ${l.budget.held_owls} owls held` +
+              `${l.budget.out_owls ? `, ${l.budget.out_owls} out with runs` : ""}${l.budget.guidance ? `, guidance: ${l.budget.guidance.slice(0, 160)}` : ""}] ` +
               `${l.runs} runs, ${l.flags} flags; precision ${l.precision.moved}/${l.precision.ran} passes moved a verdict ` +
               `(${l.precision.flagged} asked)${l.pending_events ? `; ${l.pending_events} inputs pending` : ""}` +
               `${l.last_note ? `. Last: ${l.last_note.slice(0, 200)}` : ""}` +

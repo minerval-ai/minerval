@@ -207,6 +207,8 @@ describe("runCorrespondent", () => {
         "get_research_run",
         "search_candidates",
         "get_candidate",
+        // The paid contribution review its mandate's escrow pays for (§VI.3).
+        "submit_contribution",
       ].sort()
     );
   });

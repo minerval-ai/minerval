@@ -1,5 +1,5 @@
 {
-  "id": "35c3ad77-fa9b-447b-9618-8d5f5a22f6f7",
+  "id": "64e59b15-accd-4894-b5b5-29e590004809",
   "prevId": "bfb8f97a-0cc5-499d-a36b-6e9cfc6ee589",
   "version": "7",
   "dialect": "postgresql",
@@ -481,6 +481,22 @@
           ],
           "isUnique": true,
           "where": "released_at IS NULL AND grant_id IS NOT NULL AND spent_micro_usd < amount_micro_usd",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_action_allocations_fund_group": {
+          "name": "idx_action_allocations_fund_group",
+          "columns": [
+            {
+              "expression": "fund_group",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "fund_group IS NOT NULL AND released_at IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -13683,7 +13699,7 @@
       "checkConstraints": {
         "ck_curation_requests_source": {
           "name": "ck_curation_requests_source",
-          "value": "source IN ('steward_escalation', 'consistency_sweep', 'audit', 'matcher', 'reconcile_candidate', 'operator')"
+          "value": "source IN ('steward_escalation', 'consistency_sweep', 'audit', 'matcher', 'reconcile_candidate', 'operator', 'commission')"
         },
         "ck_curation_requests_defect": {
           "name": "ck_curation_requests_defect",
@@ -21555,6 +21571,13 @@
           "notNull": true,
           "default": false
         },
+        "budget_seed_pending": {
+          "name": "budget_seed_pending",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "heartbeat_hours": {
           "name": "heartbeat_hours",
           "type": "integer",
@@ -21575,26 +21598,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "commission_limit_micro_usd": {
-          "name": "commission_limit_micro_usd",
-          "type": "bigint",
+        "budget_guidance": {
+          "name": "budget_guidance",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "commission_window_micro_usd": {
-          "name": "commission_window_micro_usd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "commission_window_hours": {
-          "name": "commission_window_hours",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 24
+          "notNull": false
         },
         "territory_claim_ids": {
           "name": "territory_claim_ids",
@@ -21794,10 +21802,6 @@
         "ck_lookouts_heartbeat": {
           "name": "ck_lookouts_heartbeat",
           "value": "\"lookouts\".\"heartbeat_hours\" >= 0"
-        },
-        "ck_lookouts_commission_window": {
-          "name": "ck_lookouts_commission_window",
-          "value": "\"lookouts\".\"commission_window_micro_usd\" >= 0 AND \"lookouts\".\"commission_window_hours\" >= 1"
         }
       },
       "isRLSEnabled": false

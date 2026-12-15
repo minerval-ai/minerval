@@ -44,7 +44,9 @@ import { recordEnqueueEvent } from "./enqueue-events-service.js";
 //  - matcher: at ingestion, the Matcher minted a node on balance and named
 //    a near-miss a Curator should check (curator_review, #738);
 //  - reconcile_candidate: the similarity scan;
-//  - operator: a person running the platform.
+//  - operator: a person running the platform;
+//  - commission: an agent that commissioned the curation with the commission
+//    tool (kind curate), naming the defect, and paid for it as it asked.
 export const CURATION_SOURCES = [
   "steward_escalation",
   "consistency_sweep",
@@ -52,6 +54,7 @@ export const CURATION_SOURCES = [
   "matcher",
   "reconcile_candidate",
   "operator",
+  "commission",
 ] as const;
 export type CurationSource = (typeof CURATION_SOURCES)[number];
 
@@ -115,6 +118,12 @@ export interface CurationRequestInput {
   signal?: number | null;
   requestedByClaimId?: string | null;
   requestedByRunId?: string | null;
+  /**
+   * False when the requester pays for the curation itself as it asks (the
+   * commission tool's kind curate): the row is not put in front of the
+   * General mandate's officers, since it is about to be paid for.
+   */
+  offer?: boolean;
 }
 
 export type CurationRequestResult =
@@ -223,7 +232,7 @@ export async function requestCuration(
       claimId: input.anchorClaimId,
     });
     // Priced and offered to the funders now, not at the next sweep.
-    if (actionId) {
+    if (actionId && input.offer !== false) {
       const { fundCurationNow } = await import("./maintenance-funding.js");
       await fundCurationNow(actionId, { requestId: inserted[0]!.id });
     }
@@ -314,6 +323,8 @@ export function describeCurationRaiser(
       return `the reconcile-candidate scan (embedding similarity ${Number(r.signal ?? 0).toFixed(3)}; a scan, not a judgment)`;
     case "operator":
       return "an operator";
+    case "commission":
+      return "an agent that paid for this curation as it asked for it";
   }
 }
 
