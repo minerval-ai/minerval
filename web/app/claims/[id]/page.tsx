@@ -2,7 +2,7 @@ import { OnThePublicGraph } from "@/components/outside/OnThePublicGraph";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { loadClaim, loadFeatures, loadMergedFrom, loadPublishedLayers, loadPublishedPage, loadPublishedPages } from "@/lib/data";
+import { loadClaim, loadFeatures, loadMergedFrom, loadNodeAtLayer, loadPublishedLayers, loadPublishedPage, loadPublishedPages } from "@/lib/data";
 import { membersOnly } from "@/lib/members";
 import { ReadingBar } from "@/components/published/ReadingBar";
 import { loadInsideNode } from "@/lib/inside-node";
@@ -102,6 +102,9 @@ export default async function ClaimPage({
   // The reading bar: shown on the public graph only once a reader has chosen a publisher's layer.
   const readingAt = atLayer ?? (published ? published.publisher.account_id : null);
   const layers = readingAt ? await loadPublishedLayers() : null;
+  // The node's subclaims read at that layer: the public graph's, with the publisher's judgment of each where it
+  // has one, and those its page adds (docs/published-pages.md, "Reading a node at a layer").
+  const atNode = readingAt && source === "live" ? await loadNodeAtLayer(readingAt, detail.claim.id) : null;
   const readingName =
     layers?.find((l) => l.account_id === readingAt)?.publisher?.name ?? publishedPages.find((p) => p.publisher.account_id === readingAt)?.publisher.name;
   // Inside a private deployment that holds material at more than one label:
@@ -138,7 +141,7 @@ export default async function ClaimPage({
           )}
         </div>
       )}
-      <ClaimMargins detail={detail} source={source} features={await loadFeatures()} publishedPages={publishedPages} published={published} inside={inside} />
+      <ClaimMargins detail={detail} source={source} features={await loadFeatures()} publishedPages={publishedPages} published={published} inside={inside} atLayer={atNode} />
       {/* In a private deployment, for a node the mirror holds: paying for its public assessment (docs/outward-acts.md). */}
       {source === "live" && !published && <OnThePublicGraph nodeId={detail.claim.id} />}
     </>

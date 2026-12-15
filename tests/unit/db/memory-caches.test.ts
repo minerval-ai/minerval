@@ -87,6 +87,7 @@ const MODULE_STATE: Record<string, string> = {
   "src/llm/tools/skill-tools.ts:registry": "The tools a skill brings, registered by code at startup.",
   "src/mcp/caller-skills.ts:_skills": "The caller skills, read from files in the repository.",
   "src/mcp/route-tools.ts:inputCache": "Each route's input schema, worked out from the route catalog. No rows.",
+  "src/mcp/route-tools.ts:labelledInputCache": "Each route's input schema with the `label` field a members-only deployment adds, worked out from the route catalog. No rows.",
   "src/services/embedding-service.ts:_client": "The embedding provider's client.",
   "src/services/github-app-auth.ts:cached": "The GitHub App's installation token.",
   "src/services/github-app-auth.ts:inflight": "The one request for that token in flight.",

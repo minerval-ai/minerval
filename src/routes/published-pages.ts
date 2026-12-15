@@ -20,6 +20,10 @@
  *   GET  /published-layers/:account_id: one publisher's layer: its roots,
  *     its releases, and its judgments against the public graph's.
  *   GET  /published-layers/:account_id/nodes: the nodes of a layer.
+ *   GET  /published-layers/:account_id/nodes/:node_id: a node of this graph
+ *     read at a layer: its judgment there and its subclaims composed there.
+ *   GET  /published-layers/:account_id/differences: where a layer's
+ *     judgments and subclaims are not the public graph's.
  *
  * A publisher has no standing an account lacks. Its page is its own record
  * here, public as its own and in nobody else's voice. Where the page names
@@ -35,7 +39,15 @@ import { gateContributor } from "../server/contributor-gate.js";
 import { chargeAgenticOp, refundAgenticOp } from "../server/plugins/quota.js";
 import { attachChargeContribution } from "../services/owl-ledger-service.js";
 import { HOSTING_WORDS } from "../published-page/verify.js";
-import { COMPARED, listLayerNodes, listPublishedLayers, readPublishedLayer, type Compared } from "../services/published-layer-service.js";
+import {
+  COMPARED,
+  listLayerNodes,
+  listPublishedLayers,
+  readLayerDifferences,
+  readNodeAtLayer,
+  readPublishedLayer,
+  type Compared,
+} from "../services/published-layer-service.js";
 import {
   DECLARED_INTEREST_MAX_CHARS,
   PublishedPageError,
@@ -417,6 +429,47 @@ export async function publishedPageRoutes(app: FastifyInstance): Promise<void> {
         limit: q.limit ?? 50,
         offset: q.offset,
       });
+      if (!found) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "That account has published no page." } });
+      return reply.send(found);
+    },
+  });
+
+  app.get<{ Params: { account_id: string; node_id: string } }>("/published-layers/:account_id/nodes/:node_id", {
+    schema: {
+      tags: ["published pages"],
+      summary: "A node of this graph read at a publisher's layer: the publisher's judgment of it, and its subclaims there",
+      description:
+        "`node` is the layer's own judgment of the node, as in the layer's nodes, or null where the publisher has published none. `subclaims` " +
+        "are the node's direct subclaims read at the layer: the public graph's, each with `on_public_decomposition` true, and those the " +
+        "publisher's page of the node releases that the public graph does not hold under it. Each says whose judgment it reads (`read_at`: " +
+        "`layer` where the publisher judges the subclaim or cites a node of its graph whose page is not published, `public_graph` otherwise), the " +
+        "judgment in a word, and `on_public`, the public graph's. A subclaim with a `ref` and no `published_page_id` is a node of the " +
+        "publisher's graph whose page is not published here. `on_layer_page` says whether the publisher's page of the node releases it, and " +
+        "`leaves_out` how many of the public graph's subclaims that page does not; both are null where the page does not release its " +
+        "subclaims whole. Judgments read at the layer are the publisher's, never this graph's.",
+      params: { type: "object", required: ["account_id", "node_id"], properties: { account_id: UUID, node_id: UUID } },
+    },
+    handler: async (request, reply) => {
+      const found = await readNodeAtLayer(request.params.account_id, request.params.node_id);
+      if (!found) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "That account has published no page, or this graph holds no such node." } });
+      return reply.send(found);
+    },
+  });
+
+  app.get<{ Params: { account_id: string } }>("/published-layers/:account_id/differences", {
+    schema: {
+      tags: ["published pages"],
+      summary: "Where a publisher's layer differs from the public graph: judgments side by side, and subclaims it adds or leaves out",
+      description:
+        "`differs` are the public nodes both judge where the publisher's judgment is not the public graph's, each with both, a summary of " +
+        "each where one is shown (`summary_held` where the publisher's is held), and when each was made. Neither is the other's correction. " +
+        "`structure` are the public nodes whose page in the layer releases subclaims the public graph does not hold under them (`adds`, of " +
+        "which `adds_unpublished` are nodes of the publisher's graph whose page is not published) or leaves out some it does (`leaves_out`, " +
+        "null where the page does not release its subclaims whole). `counts.judged_on_both` is how many public nodes both have judged.",
+      params: { type: "object", required: ["account_id"], properties: { account_id: UUID } },
+    },
+    handler: async (request, reply) => {
+      const found = await readLayerDifferences(request.params.account_id);
       if (!found) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "That account has published no page." } });
       return reply.send(found);
     },

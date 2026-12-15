@@ -36,15 +36,17 @@
  * Standing is resolved here, once (services/permission-service.ts), put on
  * request.auth, and its clearance entered into the async context for the
  * rest of the request (currentClearance in llm/usage-context.ts). A request
- * made with an API key or an access token also has that credential's one
- * label entered there (server/request-labels.ts); a session's request gets
- * its label later, from the route (plugins/request-label.ts).
+ * made with an API key or an access token has that clearance narrowed to
+ * what the credential's label reads; the Assistant's request in one
+ * conversation also has the conversation's label entered there
+ * (server/request-labels.ts). Any other request gets its label later, from
+ * the route (plugins/request-label.ts).
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from "fastify";
 import { runWithUsageContext } from "../../llm/usage-context.js";
 import { membersOnly } from "../../permissions.js";
 import { bearerToApiKey } from "../../routes/mcp.js";
-import { resolveStanding } from "../../services/permission-service.js";
+import { labelsReadableFrom, resolveStanding } from "../../services/permission-service.js";
 import { deploymentHoldsLabels } from "../../db/client.js";
 import { refuse } from "../require-permission.js";
 import { LABEL_MESSAGES } from "./request-label.js";
@@ -52,7 +54,7 @@ import { markAuthenticated, presentsCredentials } from "./auth.js";
 import { routeKey } from "./route-catalog.js";
 
 /**
- * The fixed label of the credential a request came with, where the
+ * The label of the Assistant's conversation a request came from, where the
  * deployment holds more than one label. Entered on the async context with
  * the clearance, so every read and write of the request is held to it.
  */
@@ -185,17 +187,34 @@ export async function registerMembersOnly(app: FastifyInstance): Promise<void> {
     }
     // An identity carried over from an MCP request or an Assistant run was
     // given its standing when that began; anything else gets it now.
-    const standing = auth.standing ?? (await resolveStanding(auth.userId));
+    let standing = auth.standing ?? (await resolveStanding(auth.userId));
     request.auth = { ...auth, standing };
     if (signIn === "signed_in" || signIn === "service") return;
     if (!standing.member) {
       return refuse(reply, 403, { error: NOT_A_MEMBER_MESSAGE, code: "NOT_A_MEMBER" });
     }
-    // A key, a token and the Assistant in one conversation work at one
-    // label (server/request-labels.ts). Where the deployment holds more
-    // than one, the whole request is held to it, reads included, and a
-    // credential whose label the person may no longer read is refused: it
-    // never reads more than the person it acts for.
+    // A key or a token reads what the label it was made at reads, within
+    // what the person may read, and acts as the person within that
+    // (server/request-labels.ts). One whose label the person may no longer
+    // read is refused: it never reads more than the person it acts for.
+    const made = auth.credentialLabel;
+    if (made && (await deploymentHoldsLabels())) {
+      if (!standing.clearance.includes(made.label)) {
+        return refuse(reply, 403, {
+          error: LABEL_MESSAGES.credentialNotReadable(made),
+          code: "CREDENTIAL_LABEL_NOT_READABLE",
+        });
+      }
+      // Narrowing again what was narrowed (a tool call carried over from the
+      // MCP request) changes nothing.
+      const reach = new Set(await labelsReadableFrom([made.label]));
+      const within = (labels: readonly string[]) => labels.filter((l) => reach.has(l));
+      standing = { ...standing, clearance: within(standing.clearance), rawSourceLabels: within(standing.rawSourceLabels) };
+      request.auth = { ...auth, standing };
+    }
+    // The Assistant in one conversation works at the conversation's label.
+    // Where the deployment holds more than one, the whole request is held to
+    // it, reads included.
     const fixed = auth.fixedLabel;
     if (fixed && (await deploymentHoldsLabels())) {
       if (!standing.clearance.includes(fixed.label)) {

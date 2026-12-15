@@ -496,44 +496,67 @@ describe("an API key", () => {
     expect((await withKey(key, { url: `/claims/${claimAt[B]}` })).statusCode).toBe(404);
   });
 
-  it("starts new things at its own label, with no parameter, and refuses a request that names another", async () => {
-    const { key } = await mintKey(both, A);
+  it("starts new things at the label it was made at when it names none, and at a label it reads when it names one", async () => {
+    const { key } = await mintKey(top, TOP);
     const started = await withKey(key, { method: "POST", url: "/grant-conversations", payload: { message: "Draft." } });
     expect(started.statusCode, started.body).toBe(201);
     await settleGrantConversationTurns();
-    expect(await labelOf("grant_conversations", started.json().conversation.id)).toBe(A);
-    expect(agents.runs).toEqual([{ agent: "grantmaker", label: A, reads: [A, "public"].sort() }]);
+    expect(await labelOf("grant_conversations", started.json().conversation.id)).toBe(TOP);
+    expect(agents.runs).toEqual([{ agent: "grantmaker", label: TOP, reads: [A, TOP, "public"].sort() }]);
 
+    // rl-top reads rl-a, so the key may file at rl-a, as its person may from the site.
+    agents.runs = [];
+    const lower = await withKey(key, {
+      method: "POST",
+      url: "/grant-conversations",
+      payload: { message: "Draft.", label: A },
+    });
+    expect(lower.statusCode, lower.body).toBe(201);
+    await settleGrantConversationTurns();
+    expect(await labelOf("grant_conversations", lower.json().conversation.id)).toBe(A);
+    expect(agents.runs).toEqual([{ agent: "grantmaker", label: A, reads: [A, "public"].sort() }]);
+  });
+
+  it("names no label past the one it was made at, even one its person reads", async () => {
+    const { key } = await mintKey(both, A);
     const other = await withKey(key, {
       method: "POST",
       url: "/grant-conversations",
       payload: { message: "Draft.", label: B },
     });
-    expect(other.statusCode).toBe(400);
-    expect(other.json()).toMatchObject({ code: "LABEL_FIXED", label: A });
-    expect(other.json().error).toBe(LABEL_MESSAGES.fixed({ label: A, of: "API key" }, B));
+    expect(other.statusCode).toBe(403);
+    expect(other.json()).toMatchObject({ code: "LABEL_NOT_READABLE", labels: [A, "public"].sort() });
   });
 
-  it("acts only on what carries its own label: a row it reads at another label is refused, with the reason", async () => {
+  it("acts on a row it reads at the row's own label, as its person does", async () => {
     const { key } = await mintKey(top, TOP);
-    // rl-top reads rl-a, so the key can read the node. It may not write beside it.
-    expect((await withKey(key, { url: `/claims/${claimAt[A]}` })).statusCode).toBe(200);
+    // rl-top reads rl-a, so the key reads the node, and what it adds there is at rl-a.
     const res = await withKey(key, {
       method: "POST",
       url: "/contributions",
-      payload: { claim_id: claimAt[A], contribution_type: "challenge", content: "Text read at rl-top." },
+      payload: { claim_id: claimAt[A], contribution_type: "challenge", content: "A challenge." },
     });
-    expect(res.statusCode).toBe(409);
-    expect(res.json()).toMatchObject({ code: "LABEL_MISMATCH", label: TOP });
-    expect(res.json().error).toBe(LABEL_MESSAGES.mismatch({ label: TOP, of: "API key" }, "node", A));
-    // On a node at its own label it goes through, at that label.
-    const own = await withKey(key, {
+    expect(res.statusCode, res.body).toBe(201);
+    expect(await labelOf("contributions", res.json().contribution.id)).toBe(A);
+
+    // A message into a conversation at a label it reads goes there, and the
+    // Grantmaker's turn runs at that conversation's label.
+    const asPerson = await as(top, {
       method: "POST",
-      url: "/contributions",
-      payload: { claim_id: claimAt[TOP], contribution_type: "challenge", content: "A challenge." },
+      url: "/grant-conversations",
+      payload: { message: "Draft.", label: A },
     });
-    expect(own.statusCode, own.body).toBe(201);
-    expect(await labelOf("contributions", own.json().contribution.id)).toBe(TOP);
+    expect(asPerson.statusCode, asPerson.body).toBe(201);
+    await settleGrantConversationTurns();
+    agents.runs = [];
+    const sent = await withKey(key, {
+      method: "POST",
+      url: `/grant-conversations/${asPerson.json().conversation.id}/messages`,
+      payload: { message: "One more thing." },
+    });
+    expect(sent.statusCode, sent.body).toBe(202);
+    await settleGrantConversationTurns();
+    expect(agents.runs.map((r) => r.label)).toEqual([A]);
   });
 
   it("minted before the deployment had a second label works at public", async () => {
@@ -592,7 +615,7 @@ describe("an access token", () => {
     return { client, verifier, requestId: request.id };
   }
 
-  it("works at the label the person named when they approved the client, through every refresh", async () => {
+  it("reaches as far as the label the person named when they approved the client, through every refresh", async () => {
     const consent = await pendingConsent();
     const unnamed = await as(both, { method: "POST", url: `/oauth/requests/${consent.requestId}/approve`, payload: {} });
     expect(unnamed.statusCode).toBe(400);
@@ -628,12 +651,17 @@ describe("an access token", () => {
     const client = await connect({ Authorization: `Bearer ${second.accessToken}` });
     expect(client.getInstructions()).toContain(connectionLabelNote(B));
     const tools = (await client.listTools()).tools;
-    // No tool that starts something new offers a label to choose.
-    for (const name of ["start_grant_conversation", "propose_claim", "submit_source", "submit_contribution", "save_page"]) {
+    const inputs = (name: string) => {
       const tool = tools.find((t) => t.name === name);
       expect(tool, name).toBeTruthy();
-      expect(Object.keys((tool!.inputSchema as { properties?: object }).properties ?? {}), name).not.toContain("label");
+      return Object.keys((tool!.inputSchema as { properties?: object }).properties ?? {});
+    };
+    // A tool that starts something new may name a label; one that adds to
+    // what is there takes that thing's.
+    for (const name of ["start_grant_conversation", "propose_claim", "submit_source", "save_page", "order_assessment"]) {
+      expect(inputs(name), name).toContain("label");
     }
+    for (const name of ["submit_contribution", "send_grant_message"]) expect(inputs(name), name).not.toContain("label");
     const mine = toolJson(await client.callTool({ name: "get_my_labels", arguments: {} }));
     expect(mine).toMatchObject({ must_choose: false, works_at: B });
     expect((mine.labels as Array<{ name: string }>).map((l) => l.name)).toEqual(["public", B]);
@@ -649,12 +677,24 @@ describe("an access token", () => {
     });
     expect(unreadableNode.isError).toBe(true);
     expect(JSON.stringify(unreadableNode.content)).toContain("NOT_FOUND");
-    const elsewhere = await client.callTool({
-      name: "submit_contribution",
-      arguments: { claim_id: claimAt.public, contribution_type: "challenge", content: "Text read at rl-b." },
-    });
-    expect(elsewhere.isError).toBe(true);
-    expect(JSON.stringify(elsewhere.content)).toContain("LABEL_MISMATCH");
+    // On a node at a label rl-b reads, what it adds carries the node's label,
+    // through the hand-written tool as through the route.
+    const elsewhere = toolJson(
+      await client.callTool({
+        name: "submit_contribution",
+        arguments: { claim_id: claimAt.public, contribution_type: "challenge", content: "A challenge." },
+      })
+    );
+    expect(await labelOf("contributions", (elsewhere.contribution as { id: string }).id)).toBe("public");
+    // And a tool that starts something may name a label rl-b reads, and no other.
+    const lower = toolJson(
+      await client.callTool({ name: "start_grant_conversation", arguments: { message: "Draft.", label: "public" } })
+    );
+    await settleGrantConversationTurns();
+    expect(await labelOf("grant_conversations", (lower.conversation as { id: string }).id)).toBe("public");
+    const past = await client.callTool({ name: "start_grant_conversation", arguments: { message: "Draft.", label: A } });
+    expect(past.isError).toBe(true);
+    expect(JSON.stringify(past.content)).toContain("LABEL_NOT_READABLE");
     const own = toolJson(
       await client.callTool({
         name: "submit_contribution",

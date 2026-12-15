@@ -278,14 +278,14 @@
  * (server/request-labels.ts): the label of the row it is about (a
  * contribution's node, a message's conversation, the mandate money is put
  * behind), or the label the person names when they start something new. A
- * request made with an API key or an access token, and each call the
- * Assistant makes for its user, works at the one label that credential was
- * made for: it changes only rows that carry it, and may start work at its
- * own label on a node that label reads. A signed-in person who starts work
- * on a node that is already there (an order, funding, a decomposition) may
- * name a label they hold that reads the node's, and the work is then at
- * that label. No agent chooses a label here either, and a request that
- * should have a label and has none is refused.
+ * request made with an API key or an access token does the same within
+ * what the label it was made at reads, and naming none works at that label.
+ * Each call the Assistant makes for its user works at its conversation's
+ * one label: it changes only rows that carry it, and may start work at that
+ * label on a node the label reads. A person who starts work on a node that
+ * is already there (an order, funding, a decomposition) may name a label
+ * they hold that reads the node's, and the work is then at that label. A
+ * request that should have a label and has none is refused.
  *
  * The public graph has one label, the one named here, and no pairs, and
  * there nothing is held: every query runs as it always did. Where a

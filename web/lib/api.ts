@@ -115,7 +115,7 @@ function pathSegment(id: string): string {
 }
 
 import type { PublishedPageSummary, PublishedPageView } from "./published";
-import type { LayerNode, PublishedLayer, PublishedLayerSummary } from "./published-layers";
+import type { LayerDifferences, LayerNode, NodeAtLayer, PublishedLayer, PublishedLayerSummary } from "./published-layers";
 import type { ListedTool } from "./tool-catalog";
 import type { GraphEdges, GraphLayout, GraphTags, GraphTagView } from "./graph";
 
@@ -1027,6 +1027,16 @@ export async function fetchPublishedLayers(): Promise<PublishedLayerSummary[]> {
 // One publisher's layer: its roots, its releases, and its judgments against the public graph's.
 export async function fetchPublishedLayer(accountId: string): Promise<PublishedLayer> {
   return apiGet<PublishedLayer>(`/published-layers/${pathSegment(accountId)}`);
+}
+
+// A public node read at a publisher's layer: its judgment there and its subclaims composed there.
+export async function fetchNodeAtLayer(accountId: string, nodeId: string): Promise<NodeAtLayer> {
+  return apiGet<NodeAtLayer>(`/published-layers/${pathSegment(accountId)}/nodes/${pathSegment(nodeId)}`);
+}
+
+// Where a publisher's layer differs from the public graph.
+export async function fetchLayerDifferences(accountId: string): Promise<LayerDifferences> {
+  return apiGet<LayerDifferences>(`/published-layers/${pathSegment(accountId)}/differences`);
 }
 
 // The nodes of a publisher's layer, newest first, narrowed as the API allows.
