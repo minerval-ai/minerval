@@ -9,6 +9,7 @@
  * against the run's budget (#299). Acts through tools -- no structured
  * return value.
  */
+import { getSourceReadToolDefinitions } from "../tools/source-read-tools.js";
 import { nodeAssessed, reviewBeforeFirstAssessment, unreviewedInstancesNote } from "../../services/instance-review-service.js";
 import { PublicGraphNodeError, publicGraphJudges } from "../../services/mirrored-node-service.js";
 import { toolUseLoop } from "../client.js";
@@ -1003,6 +1004,8 @@ async function runClaimStewardImpl(input: {
     // node (§II.6), a rival to link laterally.
     getNodeProposalToolDefinition(),
     ...getRequestToolDefinitions(kindRole),
+    // What the graph holds from a document, and how the document is used.
+    ...getSourceReadToolDefinitions(),
     getMatcherToolDefinition(),
     ...elicitTools,
     ...pangramTools.definitions,

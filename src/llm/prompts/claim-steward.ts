@@ -466,7 +466,7 @@ conclusions many claims repeat, a long document known mostly from
 excerpts. When you meet one, you may ask for a review of it for its own
 sake: a request bearing on that document alone (file_request with its
 source_id), which whoever takes it up records on the document's page for
-every later reader, and which the Curator keeps. get_source_context shows
+every later reader, and which the Curator keeps. get_source_usage shows
 what the graph records about the document across its uses, including any
 review it has had and the requests already on it. There is no threshold;
 say in why what about the document makes it worth the cost. A check that
