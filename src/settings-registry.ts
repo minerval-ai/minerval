@@ -80,11 +80,18 @@ export interface Setting {
    * the same way as any other.
    */
   tuning?: true;
+  /**
+   * For a setting that takes one of a few words: each word, with what it
+   * means in a line. They are the config schema's words exactly
+   * (tests/unit/settings-registry.test.ts), so the app offers them to choose
+   * from rather than as text to type.
+   */
+  choices?: Readonly<Record<string, string>>;
   /** Nothing reads it any more. */
   retired?: { in: string; replacedBy: string };
 }
 
-type Extra = Partial<Pick<Setting, "members" | "tuning">>;
+type Extra = Partial<Pick<Setting, "members" | "tuning" | "choices">>;
 
 /** A setting the administrators change in the app, in force within seconds. */
 const live = (key: string, env: string, kind: SettingKind, field: string, about: string, extra: Extra = {}): Setting => ({
@@ -159,7 +166,11 @@ export const SETTINGS: readonly Setting[] = [
   model("redactor", "REDACTOR_MODEL", "redactorModel", "The Redactor. Empty, it runs on the Steward's model."),
 
   live("model_providers.openrouter_provider_sort", "OPENROUTER_PROVIDER_SORT", "text", "openrouterProviderSort",
-    "How OpenRouter picks among a model's hosts: by price, throughput or latency."),
+    "How OpenRouter picks among a model's hosts. Not set, it keeps OpenRouter's own routing.", { choices: {
+      price: "The cheapest host, as OpenRouter does when this is not set.",
+      throughput: "The host that answers fastest over a long run.",
+      latency: "The host that starts answering soonest.",
+    } }),
   live("model_providers.openrouter_base_url", "OPENROUTER_BASE_URL", "text", "openrouterBaseUrl",
     "OpenRouter's API address."),
   issuedKey("model_providers.anthropic_api_key", "ANTHROPIC_API_KEY", "Anthropic's key."),
@@ -233,19 +244,36 @@ export const SETTINGS: readonly Setting[] = [
   // Before the first private label this is the administrators'; with one
   // defined it is the machine's (services/settings-service.ts, guards).
   atStart("run_log.mode", "RUN_LOG_MODE", "text", "runLogMode",
-    "How much a run depends on its log: best_effort, or record, where a run whose log cannot be written whole fails."),
-  live("run_log.level", "TRACE_LEVEL", "text", "traceLevel", "Whether runs are logged at all: full or off."),
+    "How much a run depends on its log.", { choices: {
+      best_effort: "A step that cannot be written is noted, and the run carries on.",
+      record: "Every run is logged whole and kept, and a run whose log cannot be written fails.",
+    } }),
+  live("run_log.level", "TRACE_LEVEL", "text", "traceLevel", "Whether runs are logged at all.", { choices: {
+      full: "Every run and its steps are logged.",
+      off: "Nothing is logged.",
+    } }),
   atStart("run_log.retention_days", "TRACE_RETENTION_DAYS", "number", "traceRetentionDays",
     "How many days the logs of runs that wrote nothing are kept. 0 keeps everything."),
 
-  machine("hosting.environment", "ENVIRONMENT", "text", "env", "Whether this is development, staging or production."),
+  machine("hosting.environment", "ENVIRONMENT", "text", "env", "What kind of deployment this is.", { choices: {
+    development: "A developer's own, on a laptop or in a test.",
+    staging: "A rehearsal of production.",
+    production: "One people rely on.",
+  } }),
   atStart("hosting.web_base_url", "PUBLIC_WEB_BASE_URL", "text", "publicWebBaseUrl", "The address people reach the site at."),
   atStart("hosting.api_base_url", "PUBLIC_API_BASE_URL", "text", "publicApiBaseUrl", "The address callers reach the API at."),
   live("hosting.citation_url_base", "CITATION_URL_BASE", "text", "citationUrlBase", "The base of the permanent address a citation carries. Empty, it is the node's page."),
   atStart("hosting.cors_origins", "CORS_ORIGINS", "list", "corsOrigins", "The other sites whose pages may call the API from a browser."),
   machine("hosting.host", "HOST", "text", "host", "The address the API listens on."),
   machine("hosting.port", "PORT", "number", "port", "The port the API listens on."),
-  atStart("hosting.log_level", "LOG_LEVEL", "text", "logLevel", "How much the API writes to its own log."),
+  atStart("hosting.log_level", "LOG_LEVEL", "text", "logLevel", "How much the API writes to its own log.", { choices: {
+    fatal: "Only what stops the API.",
+    error: "Errors.",
+    warn: "Errors and warnings.",
+    info: "Those, and each request and step of note.",
+    debug: "Those, and detail for finding a fault.",
+    trace: "Everything.",
+  } }),
   atStart("hosting.anonymous_rate_limit_per_minute", "ANONYMOUS_RATE_LIMIT_PER_MINUTE", "number", "anonymousRateLimitPerMinute",
     "Requests a minute one address may make without credentials."),
   // On the machine: it names hosts on the deployment's own network that the
@@ -262,7 +290,9 @@ export const SETTINGS: readonly Setting[] = [
   // How the connection is secured where the database is not on RDS: "off"
   // for one on a network of the deployment's own, or the authority its
   // certificate is checked against. One of the two, never both.
-  machine("database.tls", "DATABASE_TLS", "text", "databaseTls", "\"off\" where the database is reached over the deployment's own network."),
+  machine("database.tls", "DATABASE_TLS", "text", "databaseTls", "Whether connections to the database are encrypted. Not set, they are in production.", { choices: {
+      off: "No TLS: the database is reached over the deployment's own network.",
+    } }),
   machine("database.ca_file", "DATABASE_CA_FILE", "text", "databaseCaFile", "The authority the database's certificate is checked against."),
   machine("database.sql_host", "SQL_DB_HOST", "text", "sqlDbHost", "The replica read-only SQL runs on.", T),
   machine("database.sql_port", "SQL_DB_PORT", "number", "sqlDbPort", "The replica's port.", T),
@@ -289,10 +319,14 @@ export const SETTINGS: readonly Setting[] = [
   live("pricing.cap_assessment_owls", "CAP_ASSESSMENT_OWLS", "number", "capAssessmentOwls", "The most an ordered assessment costs its buyer."),
   live("pricing.cap_source_ingest_owls", "CAP_SOURCE_INGEST_OWLS", "number", "capSourceIngestOwls", "The most reading a submitted source costs."),
   live("pricing.cap_extension_analysis_owls", "CAP_EXTENSION_ANALYSIS_OWLS", "number", "capExtensionAnalysisOwls", "The most the analysis of one page costs, and that run's budget."),
-  live("pricing.cap_text_analysis_owls", "CAP_TEXT_ANALYSIS_OWLS", "number", "capTextAnalysisOwls", "The most the analysis of a pasted text costs."),
+  live("pricing.cap_text_analysis_owls", "CAP_TEXT_ANALYSIS_OWLS", "number", "capTextAnalysisOwls", "The most a call to match_claim or extract_claims costs."),
+  live("pricing.cap_text_assessment_owls", "CAP_TEXT_ASSESSMENT_OWLS", "number", "capTextAssessmentOwls", "The most a call to assess_text costs, and that run's budget."),
   // Whether owls are sold or the deployment's administrators create them.
   // The billing routes or the creating ones are mounted as the process starts.
-  atStart("pricing.owls", "OWLS", "text", "owls", "Whether owls are sold, or created by this deployment's administrators."),
+  atStart("pricing.owls", "OWLS", "text", "owls", "Whether owls are sold, or created by this deployment's administrators.", { choices: {
+      sold: "Owls are bought, through Stripe where it is set up.",
+      created: "The administrators create owls; nothing is sold. Needs accounts.reads at members.",
+    } }),
   // How often the public price lists are read (services/model-price-service.ts).
   atStart("pricing.model_price_refresh_hours", "MODEL_PRICE_REFRESH_HOURS", "number", "modelPriceRefreshHours",
     "How many hours apart the public lists of model prices are read. 0 never reads them."),
@@ -311,11 +345,18 @@ export const SETTINGS: readonly Setting[] = [
 
   // Which addresses the tools of a run that reads a private label take.
   live("private_runs.fetches", "PRIVATE_RUN_FETCHES", "text", "privateRunFetches",
-    "Whether a run that reads a private label may fetch any address, or only one the deployment was given."),
+    "Whether a run that reads a private label may fetch any address, or only one the deployment was given.", { choices: {
+      any: "Any address, as on the public graph.",
+      given: "Only an address the run was given from outside: a search result, a link in a page it read, a recorded source.",
+    } }),
 
   // Where an agent's fetches may go (docs/egress.md).
   live("fetches.allowlist", "FETCH_ALLOWLIST", "text", "fetchAllowlist",
-    "Whether an agent's fetches are held to the list of hosts: auto (where the deployment holds private material), on or off."),
+    "Whether an agent's fetches are held to the list of hosts.", { choices: {
+      auto: "On where the deployment holds material at a label other than public; off on the public graph.",
+      on: "Fetches go only to the hosts on the list.",
+      off: "Fetches may go to any host.",
+    } }),
   live("fetches.allowed_hosts", "FETCH_ALLOWED_HOSTS", "list", "fetchAllowedHosts",
     "The hosts an agent's fetches may go to, each with every host under it, where the list is in force."),
   live("fetches.web_tools_off_for", "WEB_TOOLS_OFF_FOR", "list", "webToolsOffFor",
@@ -326,15 +367,27 @@ export const SETTINGS: readonly Setting[] = [
 
   // Releasing pages outside (docs/published-pages.md). The signing key is a
   // secret, and the deployment's own: it is what a reader outside trusts.
-  live("publishing.hosting", "DEPLOYMENT_HOSTING", "text", "deploymentHosting", "Where this deployment runs, stated on every page it releases outside."),
+  live("publishing.hosting", "DEPLOYMENT_HOSTING", "text", "deploymentHosting", "Where this deployment runs, stated on every page it releases outside.", { choices: {
+      "": "Not said yet. No page is released outside until it is.",
+      own_machines: "On the organization's own machines.",
+      minerval: "On Minerval's machines.",
+      third_party: "On a third party's machines.",
+    } }),
   machineSecret("publishing.signing_key", "PUBLISH_SIGNING_KEY", "The key pages released outside are signed with. Unset, the deployment makes its own when an administrator registers it as a publisher."),
   machineSecret("publishing.previous_signing_key", "PUBLISH_SIGNING_KEY_PREVIOUS", "The key the machine set before PUBLISH_SIGNING_KEY, kept so the new key's registration can say it continues the old one's record."),
 
   // The public graph, as this deployment reaches it and pays toward it
   // (docs/outward-acts.md, docs/usage-report.md).
   atStart("public_graph.api_url", "PUBLIC_GRAPH_API_URL", "text", "publicGraphApiUrl", "The public graph's API address."),
-  live("public_graph.acts_by", "PUBLIC_ACTS_BY", "text", "publicActsBy", "Which permission's holders may act on the public graph in the organization's name."),
-  atStart("public_graph.price", "PUBLIC_GRAPH_PRICE", "text", "publicGraphPrice", "How this deployment pays toward the public graph: metered or flat."),
+  live("public_graph.acts_by", "PUBLIC_ACTS_BY", "text", "publicActsBy", "Which permission's holders may act on the public graph in the organization's name.", { choices: {
+      direct: "Holders of the direct permission.",
+      fund: "Holders of the fund permission.",
+      administer: "Holders of the administer permission.",
+    } }),
+  atStart("public_graph.price", "PUBLIC_GRAPH_PRICE", "text", "publicGraphPrice", "How this deployment pays toward the public graph.", { choices: {
+      metered: "Reports the owls its runs spent each day, one total, and pays in proportion.",
+      flat: "Pays a flat price and reports nothing.",
+    } }),
   machineSecret("public_graph.hosting_token", "MINERVAL_HOSTING_TOKEN", "The token Minerval's provisioning gives a deployment Minerval runs."),
   machineSecret("oidc.signing_key", "OIDC_SIGNING_KEY", "The key minerval.ai signs sign-in tokens with for organizations."),
 
@@ -365,11 +418,17 @@ export const SETTINGS: readonly Setting[] = [
 
   // ---- Releases (docs/releases.md) ----
   atStart("releases.check", "RELEASES_CHECK", "text", "releasesCheck",
-    "Whether this deployment reads the list of releases from the public graph: daily or never."),
+    "Whether this deployment reads the list of releases from the public graph.", { choices: {
+      daily: "Reads the list of releases from the public graph once a day.",
+      never: "Reaches nothing outside for it; learns of releases from its own images or a file an administrator uploads.",
+    } }),
   atStart("releases.url", "RELEASES_URL", "text", "releasesUrl", "The address the list of releases is read from."),
 
   // ---- Who is served. Needed before anyone can sign in. ----
-  machine("accounts.reads", "READS", "text", "reads", "Whether anyone may read (open) or only signed-in members (members).", T),
+  machine("accounts.reads", "READS", "text", "reads", "Who may read the graph.", { ...T, choices: {
+      open: "Anyone may read the graph, signed in or not.",
+      members: "Only signed-in members may read.",
+    } }),
   machine("accounts.first_administrator", "FIRST_ADMINISTRATOR", "text", "firstAdministrator",
     "The sign-in identity made the first administrator, for an install that is scripted.", T),
   // The two labels a members-only deployment's `public` is split into at
@@ -474,7 +533,10 @@ export const SETTINGS: readonly Setting[] = [
 
   // ---- Processing ----
   live("processing.pipeline_epoch", "PIPELINE_EPOCH", "text", "pipelineEpoch", "The cohort every new node is stamped with.", T),
-  live("processing.prompt_cache_ttl", "PROMPT_CACHE_TTL", "text", "promptCacheTtl", "How long cached prompts live at the provider: 5m or 1h.", T),
+  live("processing.prompt_cache_ttl", "PROMPT_CACHE_TTL", "text", "promptCacheTtl", "How long cached prompts live at the provider.", { ...T, choices: {
+      "5m": "Cached prompts live five minutes.",
+      "1h": "Cached prompts live an hour, at a higher price to write.",
+    } }),
   live("processing.matching_top_k", "MATCHING_TOP_K", "number", "matchingTopK", "How many near nodes a match search returns.", T),
   live("processing.extraction_max_tokens", "EXTRACTION_MAX_TOKENS", "number", "extractionMaxTokens", "The output allowance of one turn of the Extractor.", T),
   atStart("processing.tagging_interval_seconds", "TAGGING_INTERVAL_SECONDS", "number", "taggingIntervalSeconds", "How often untagged nodes are tagged. 0 switches tagging off.", T),
@@ -484,7 +546,10 @@ export const SETTINGS: readonly Setting[] = [
   atStart("processing.url_extraction_stall_minutes", "URL_EXTRACTION_STALL_MINUTES", "number", "urlExtractionStallMinutes", "How long a page's reading may go without progress before it is given up.", T),
   atStart("processing.queue_stall_minutes", "QUEUE_STALL_MINUTES", "number", "queueStallMinutes", "How long any queued work may go without progress before it is given up.", T),
   atStart("processing.queue_depth_sample_interval_hours", "QUEUE_DEPTH_SAMPLE_INTERVAL_HOURS", "number", "queueDepthSampleIntervalHours", "How many hours apart the queues' depth is recorded. 0 never records it.", T),
-  live("processing.enqueue_events", "ENQUEUE_EVENTS", "text", "enqueueEvents", "Whether each enqueue is recorded: on or off.", T),
+  live("processing.enqueue_events", "ENQUEUE_EVENTS", "text", "enqueueEvents", "Whether each enqueue is recorded.", { ...T, choices: {
+      on: "Each enqueue is recorded.",
+      off: "Nothing is recorded.",
+    } }),
   live("processing.trace_always_agents", "TRACE_ALWAYS_AGENTS", "list", "traceAlwaysAgents", "Agents whose runs are logged whatever the log's level.", T),
   live("processing.label_posture", "LABEL_POSTURE", "text", "labelPosture", "Settings a label changes for its own runs, as JSON from a label's name to them.", T),
   atStart("processing.usage_report_interval_seconds", "USAGE_REPORT_INTERVAL_SECONDS", "number", "usageReportIntervalSeconds", "How often closed days are looked for to report.", T),
@@ -563,7 +628,10 @@ export const SETTINGS: readonly Setting[] = [
   atStart("eval_sessions.repo", "EVAL_SESSION_REPO", "text", "evalSessionRepo", "The private repository a session's branch is pushed to, as owner/name. None by default, and sessions cannot be switched on until one is named."),
   atStart("eval_sessions.source_repo", "EVAL_SESSION_SOURCE_REPO", "text", "evalSessionSourceRepo", "The repository a session's code is read from, as owner/name: the one the deployment was built from, so the commit it runs is there."),
   atStart("eval_sessions.branch_prefix", "EVAL_SESSION_BRANCH_PREFIX", "text", "evalSessionBranchPrefix", "The prefix of the branch a session's changes are pushed to.", T),
-  machine("eval_sessions.launcher", "EVAL_SESSION_LAUNCHER", "text", "evalSessionLauncher", "How sessions are started: ecs (a Fargate task each) or docker (a container on this machine)."),
+  machine("eval_sessions.launcher", "EVAL_SESSION_LAUNCHER", "text", "evalSessionLauncher", "How sessions are started.", { choices: {
+      ecs: "A Fargate task for each session.",
+      docker: "A container on this machine.",
+    } }),
   machine("eval_sessions.image", "EVAL_SESSION_IMAGE", "text", "evalSessionImage", "The session image the launcher starts."),
   machine("eval_sessions.gateway_port", "EVAL_GATEWAY_PORT", "number", "evalGatewayPort", "The port the eval session worker's model gateway listens on.", T),
   machine("eval_sessions.gateway_url", "EVAL_GATEWAY_URL", "text", "evalGatewayUrl", "The address a session's container reaches the model gateway at."),
@@ -575,14 +643,20 @@ export const SETTINGS: readonly Setting[] = [
   machine("eval_sessions.docker_network", "EVAL_SESSION_DOCKER_NETWORK", "text", "evalSessionDockerNetwork", "The Docker network a session's container joins."),
   machine("eval_sessions.docker_memory", "EVAL_SESSION_DOCKER_MEMORY", "text", "evalSessionDockerMemory", "The memory a session's container may use, as docker run --memory takes it. Empty leaves it unlimited."),
   machine("eval_sessions.docker_cpus", "EVAL_SESSION_DOCKER_CPUS", "text", "evalSessionDockerCpus", "The CPUs a session's container may use, as docker run --cpus takes it. Empty leaves it unlimited."),
-  live("eval_sessions.egress", "EVAL_SESSION_EGRESS", "text", "evalSessionEgress", "Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open)."),
+  live("eval_sessions.egress", "EVAL_SESSION_EGRESS", "text", "evalSessionEgress", "Where a session's container may reach.", { choices: {
+      allowlist: "A session's container reaches only the hosts on the list, through the gateway.",
+      open: "A session's container reaches whatever its network reaches.",
+    } }),
   live("eval_sessions.allowed_hosts", "EVAL_SESSION_ALLOWED_HOSTS", "list", "evalSessionAllowedHosts", "The hosts the gateway tunnels a session's container to, each with every host under it."),
   // Experiment sessions (docs/experiment-sessions.md). A worker of their own,
   // read as it starts like the eval session worker's.
   atStart("experiment_sessions.enabled", "EXPERIMENT_SESSIONS_ENABLED", "boolean", "experimentSessionsEnabled", "Whether the experiment session worker launches commissioned experiment sessions."),
   live("experiment_sessions.model", "EXPERIMENT_SESSION_MODEL", "text", "experimentSessionModel", "The Claude model a session runs on unless its commission names another."),
   live("experiment_sessions.hour_cost_micro_usd", "EXPERIMENT_SESSION_HOUR_COST_MICRO_USD", "number", "experimentSessionHourCostMicroUsd", "What an hour of a session's container is charged at, in millionths of a US dollar.", T),
-  machine("experiment_sessions.launcher", "EXPERIMENT_SESSION_LAUNCHER", "text", "experimentSessionLauncher", "How sessions are started: ecs (a Fargate task each) or docker (a container on this machine)."),
+  machine("experiment_sessions.launcher", "EXPERIMENT_SESSION_LAUNCHER", "text", "experimentSessionLauncher", "How sessions are started.", { choices: {
+      ecs: "A Fargate task for each session.",
+      docker: "A container on this machine.",
+    } }),
   machine("experiment_sessions.image", "EXPERIMENT_SESSION_IMAGE", "text", "experimentSessionImage", "The session image the launcher starts."),
   machine("experiment_sessions.gateway_port", "EXPERIMENT_GATEWAY_PORT", "number", "experimentGatewayPort", "The port the experiment session worker's gateway listens on.", T),
   machine("experiment_sessions.gateway_url", "EXPERIMENT_GATEWAY_URL", "text", "experimentGatewayUrl", "The address a session's container reaches the gateway at."),
@@ -594,7 +668,10 @@ export const SETTINGS: readonly Setting[] = [
   machine("experiment_sessions.docker_network", "EXPERIMENT_SESSION_DOCKER_NETWORK", "text", "experimentSessionDockerNetwork", "The Docker network a session's container joins."),
   machine("experiment_sessions.docker_memory", "EXPERIMENT_SESSION_DOCKER_MEMORY", "text", "experimentSessionDockerMemory", "The memory a session's container may use, as docker run --memory takes it. Empty leaves it unlimited."),
   machine("experiment_sessions.docker_cpus", "EXPERIMENT_SESSION_DOCKER_CPUS", "text", "experimentSessionDockerCpus", "The CPUs a session's container may use, as docker run --cpus takes it. Empty leaves it unlimited."),
-  live("experiment_sessions.egress", "EXPERIMENT_SESSION_EGRESS", "text", "experimentSessionEgress", "Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open)."),
+  live("experiment_sessions.egress", "EXPERIMENT_SESSION_EGRESS", "text", "experimentSessionEgress", "Where a session's container may reach.", { choices: {
+      allowlist: "A session's container reaches only the hosts on the list, through the gateway.",
+      open: "A session's container reaches whatever its network reaches.",
+    } }),
   live("experiment_sessions.allowed_hosts", "EXPERIMENT_SESSION_ALLOWED_HOSTS", "list", "experimentSessionAllowedHosts", "The hosts the gateway tunnels a session's container to, each with every host under it."),
 
   // ---- The mirror feed (docs/mirror.md). Its workers start with the process. ----

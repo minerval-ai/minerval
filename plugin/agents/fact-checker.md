@@ -26,8 +26,8 @@ to fill.
 
 - Whole passages → `assess_text` (chunk long documents on section boundaries).
   It answers with a `job_id`, not the verdicts: read them with
-  `get_text_analysis` every 20 to 30 seconds until `status` is `complete` or
-  `failed`. Start every chunk first, then read them; each runs on its own.
+  `get_text_analysis`, which holds the judgments made so far while `status`
+  is `processing`, and the rest once it is `complete` or `failed`. Start every chunk first, then read them; each runs on its own.
 - A single assertion → `match_claim`, then `get_claim`/`get_decomposition`
   for the full picture.
 - `assess_text` and `match_claim` run models and are metered to the user's

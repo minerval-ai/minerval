@@ -201,12 +201,19 @@ async function matchClaimImpl(input: {
   // The decision's money (#727): its own pass budget, never more than the
   // caller's pass has left, so a Matcher nested in a Steward's run cannot
   // spend past the Steward's ceiling.
-  const callerLeft = runBudget()?.remainingMicroUsd;
+  const callerBudget = runBudget();
+  const callerLeft = callerBudget?.remainingMicroUsd;
   const ownMicroUsd = Math.round(config.matcherBudgetUsd * 1_000_000);
   const firstBudgetMicroUsd = Math.max(
     0,
     callerLeft === undefined ? ownMicroUsd : Math.min(ownMicroUsd, callerLeft)
   );
+  // Set when the caller's run had less left than a decision's own budget, so
+  // an undecided result can say the run, not this claim, ran out.
+  const shortByCaller =
+    firstBudgetMicroUsd < ownMicroUsd
+      ? { hadMicroUsd: firstBudgetMicroUsd, source: callerBudget?.source ?? "the run it was part of" }
+      : null;
   const retryBudgetMicroUsd = Math.round(firstBudgetMicroUsd * MATCHER_RETRY_BUDGET_FRACTION);
   const artifact = input.kind === "artifact" ? input.artifact ?? null : null;
   if (input.kind === "artifact" && !artifact) throw new Error("Matching an artifact needs its subtype.");
@@ -655,12 +662,28 @@ async function matchClaimImpl(input: {
     instance_stance: "affirms",
     direction_note: null,
     confidence: 0,
-    reasoning:
-      "Matcher did not submit a decision within its budget (after one retry). " +
-      "No identity verdict was reached: this is not a finding that the claim is new.",
+    reasoning: undecidedReasoning(ownMicroUsd, shortByCaller),
     alternative_matches: [],
     relationship_notes: null,
   };
+}
+
+/**
+ * Why a decision ended undecided. When the caller's run had less left than a
+ * decision's own budget, that is the cause to name: the claim was not hard,
+ * the run was spent, and running it again on its own (match_claim) can decide.
+ */
+export function undecidedReasoning(
+  ownMicroUsd: number,
+  shortByCaller: { hadMicroUsd: number; source: string } | null
+): string {
+  const usd = (micro: number) => `$${(micro / 1_000_000).toFixed(micro < 10_000 ? 4 : 2)}`;
+  const cause = shortByCaller
+    ? `The Matcher ran out of budget before deciding (after one retry): it had ` +
+      `${usd(shortByCaller.hadMicroUsd)} of a decision's ${usd(ownMicroUsd)}, ` +
+      `because that is all ${shortByCaller.source} had left. `
+    : "Matcher did not submit a decision within its budget (after one retry). ";
+  return cause + "No identity verdict was reached: this is not a finding that the claim is new.";
 }
 
 /**

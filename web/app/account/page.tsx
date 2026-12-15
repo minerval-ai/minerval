@@ -272,7 +272,8 @@ export default async function AccountPage({
     ["Order a claim assessment", caps.assessment],
     ["Submit a source for extraction", caps.source_ingest],
     ...(extensionOn ? [["Extension page analysis", caps.extension_analysis]] : []),
-    ["API text analysis (match, extract, assess)", caps.text_analysis],
+    ["API text analysis (match, extract)", caps.text_analysis],
+    ["API text assessment (assess_text)", caps.text_assessment],
   ].filter((row): row is [string, number] => typeof row[1] === "number");
   const contributionDays = [...new Set(recent.map((r) => dateish(r.submitted_at)))];
 

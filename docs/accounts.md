@@ -1137,12 +1137,16 @@ spent (§V.3):
 | order a claim assessment | **up to 2 owls** | `CAP_ASSESSMENT_OWLS` |
 | submit a source (`POST /sources`) | **up to 10 owls** | `CAP_SOURCE_INGEST_OWLS` |
 | extension page analysis | up to 1 owl | `CAP_EXTENSION_ANALYSIS_OWLS` |
-| MCP text tools (match/extract/assess) | up to 0.1 owl | `CAP_TEXT_ANALYSIS_OWLS` |
+| MCP `match_claim`, `extract_claims` | up to 0.1 owl | `CAP_TEXT_ANALYSIS_OWLS` |
+| MCP `assess_text` | up to 10 owls | `CAP_TEXT_ASSESSMENT_OWLS` |
 
 A source's cap is a ceiling, not a price: the submitter pays what the
 extraction and its Matcher runs actually cost (about half an owl to a few
 owls for an article or a paper), up to the cap. It is held from the balance
 when the source is submitted, so submitting one needs a balance of the cap.
+`assess_text` is the same: its cap is held when the call starts and is the
+call's budget (the Extractor and a Matcher run for each claim it judges), and
+it settles to what the work cost.
 A mandate's ingest rows are not priced at the cap: they carry the ledger's
 own figure for an ingest (the p80 of recent ones, else
 `est_ingest_cost_owls`).
