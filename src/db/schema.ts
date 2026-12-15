@@ -10341,7 +10341,7 @@ export const releases = pgTable(
     check("ck_releases_destination", sql`(${table.toLabel} IS NULL) = ${table.toOutside}`),
     check("ck_releases_form", sql`${table.form} IN ('once', 'standing')`),
     check("ck_releases_scope", sql`${table.scope} IN ('node', 'under', 'mandate', 'boundary', 'item')`),
-    check("ck_releases_kind", sql`${table.kind} IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal')`),
+    check("ck_releases_kind", sql`${table.kind} IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection')`),
     check(
       "ck_releases_subject",
       sql`CASE WHEN ${table.scope} IN ('node', 'under') THEN ${table.nodeId} IS NOT NULL AND ${table.kind} = 'page'
@@ -10658,6 +10658,96 @@ export const receivedParts = pgTable(
     sensitivityLabel: sensitivityLabelColumn(),
   },
   (table) => [uniqueIndex("uq_received_parts_position").on(table.pageId, table.position)]
+);
+
+// A selection of rows offered to a gate to go down as themselves (#1363;
+// docs/the-gate.md, "A selection"). It names nodes; each goes with its
+// wording, its arguments, the edges among the selected nodes and to nodes
+// the destination already reads, and its judgment at this label. The
+// selection is the subject of its release (releases.subject_ref), and
+// offering it again composes it again from the rows as they now stand.
+export const gateSelections = pgTable("gate_selections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nodeIds: uuid("node_ids").array().notNull(),
+  madeBy: uuid("made_by").references((): AnyPgColumn => contributors.id),
+  // The permissions the person held when they made it.
+  madeHolding: text("made_holding").array().notNull().default([]),
+  madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+  // The label the rows are at.
+  sensitivityLabel: sensitivityLabelColumn(),
+});
+
+// A row that came through a gate as itself, written at the destination
+// label (#1363). `origin_key` is the key the item's header gave the row:
+// a hash of the release and the row it came from, which names nothing on
+// the other side and lets a later version of the same row update what
+// arrived. `held` counts, by kind of part, what of the row was held back.
+export const gateArrivals = pgTable(
+  "gate_arrivals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    releaseId: uuid("release_id").notNull(),
+    // The version of the item that last wrote it (received_pages.id).
+    receivedPageId: uuid("received_page_id").notNull(),
+    originKey: text("origin_key").notNull(),
+    rowTable: text("row_table").notNull(),
+    rowId: uuid("row_id").notNull(),
+    held: jsonb("held").notNull().default({}),
+    // How the label it came from is named here (label_faces), or null where it shows no face.
+    fromFace: text("from_face"),
+    firstArrivedAt: timestamp("first_arrived_at", { withTimezone: true }).notNull().defaultNow(),
+    lastArrivedAt: timestamp("last_arrived_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    check("ck_gate_arrivals_table", sql`${table.rowTable} IN ('claims', 'arguments', 'claim_relationships')`),
+    uniqueIndex("uq_gate_arrivals_origin").on(table.releaseId, table.originKey, table.sensitivityLabel),
+    index("idx_gate_arrivals_row").on(table.rowTable, table.rowId),
+  ]
+);
+
+// A node's judgment at a label the destination does not read, come through
+// a gate with the node (#1363; constitution §VIII.4, §VIII.6). It is that
+// label's judgment and never this one's: it is not a row of the judgment
+// tables, is never in force for a reader here, and is listed beside the
+// versions a reader reads. An argument's evaluation arrives the same way,
+// with the argument. One per node and release is current; an earlier
+// one is kept with when it was replaced.
+export const arrivedJudgments = pgTable(
+  "arrived_judgments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    claimId: uuid("claim_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    // For an argument's evaluation: the argument it came with, as it arrived here.
+    argumentId: uuid("argument_id").references(() => arguments_.id, { onDelete: "cascade" }),
+    releaseId: uuid("release_id").notNull(),
+    receivedPageId: uuid("received_page_id").notNull(),
+    // assessment, quantity_estimate, question_assessment, artifact_assessment, argument_evaluation.
+    judgmentKind: text("judgment_kind").notNull(),
+    // The verdict as the item's header gave it, always released with it.
+    verdict: jsonb("verdict").notNull(),
+    // The summary and reasoning as released: each held paragraph named in its place.
+    summary: text("summary"),
+    reasoning: text("reasoning"),
+    heldParts: integer("held_parts").notNull().default(0),
+    fromFace: text("from_face"),
+    judgedAt: timestamp("judged_at", { withTimezone: true }).notNull(),
+    arrivedAt: timestamp("arrived_at", { withTimezone: true }).notNull().defaultNow(),
+    replacedAt: timestamp("replaced_at", { withTimezone: true }),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    check(
+      "ck_arrived_judgments_kind",
+      sql`${table.judgmentKind} IN ('assessment', 'quantity_estimate', 'question_assessment', 'artifact_assessment', 'argument_evaluation')
+          AND (${table.argumentId} IS NOT NULL) = (${table.judgmentKind} = 'argument_evaluation')`
+    ),
+    uniqueIndex("uq_arrived_judgments_current")
+      .on(table.claimId, sql`COALESCE(argument_id, '00000000-0000-0000-0000-000000000000'::uuid)`, table.releaseId, table.sensitivityLabel)
+      .where(sql`replaced_at IS NULL`),
+  ]
 );
 
 // Everything a person, a rule or the process did on a release, in order.

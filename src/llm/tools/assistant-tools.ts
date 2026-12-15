@@ -309,7 +309,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   set_gate_mode: "Set a gate to open, to the Redactor's decision, or to a person's decision as well",
   end_gate_setting: "End one setting of a gate",
   decide_at_gate: "Consent, approve, hold, delay, remove from or put back into items at a gate",
-  offer_to_gate: "Offer a mandate, or a mandate's funding of work, to a gate",
+  offer_to_gate: "Offer a mandate, a mandate's funding of work, or a selection of nodes to arrive as themselves, to a gate",
   set_page_flow: "Set a flow of pages through a gate",
   end_page_flow: "End a flow of pages through a gate",
   hold_gate_item: "Hold an item at a gate before it is released, or lift that hold",
