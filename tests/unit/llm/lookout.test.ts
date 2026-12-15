@@ -332,6 +332,7 @@ describe("runLookout", () => {
       "search_claims", "get_claim", "get_decomposition", "get_dependents",
       "query_sql",
       "feed_items",
+      "read_session_files",
       "submit_contribution",
       "read_page",
       // What every agent with a budget has, and its findings and research reads.

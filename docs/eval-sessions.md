@@ -81,7 +81,8 @@ being the Researcher's.
 
 `GET /eval-sessions` lists a person's sessions, `GET /eval-sessions/:id`
 shows one (status, spend, report, branch), `GET /eval-sessions/:id/report`
-is the report as text, `GET /eval-sessions/:id/transcript` downloads the
+is the report as text, `GET /eval-sessions/:id/files` reads its branch a file
+at a time, `GET /eval-sessions/:id/transcript` downloads the
 transcript (for whoever commissioned it or funds the mandate that did; it
 is not an MCP tool, since it is a file of megabytes for a person to read),
 and `POST /eval-sessions/:id/cancel` stops it.
@@ -154,9 +155,9 @@ that never reports closes `budget` or `failed`, with its spend settled.
   inside it that is a text file, at most 20 files, 100,000 characters each
   and 400,000 in all, a file past a limit cut short or left out with the
   reason. The session is told these limits in the tool. They are filed with
-  the report because its commits wait on a person's review, on a branch no
-  agent of the graph reads: without them every figure in a report was
-  evidence not shown (constitution §IV.1). The limits are on what one
+  the report so that the evidence is in the source a Steward weighs
+  (constitution §IV.1); the rest of the branch is read a file at a time
+  (below). The limits are on what one
   source holds (`REPORT_FILE_LIMITS` in `src/services/session-report-text.ts`
   says why); the session's record (`GET /eval-sessions/:id`) lists the
   files by path, and their text is in the report.
@@ -172,6 +173,14 @@ that never reports closes `budget` or `failed`, with its spend settled.
   them, and none of the source's belongs there (Deploy runs on a push). The
   worker is the only writer, so the branch is always under the configured
   prefix.
+- **Reading the branch.** `GET /eval-sessions/:id/files?path=` (MCP
+  `read_eval_session_files`; the agents' `read_session_files`) serves the
+  branch at the commit the worker pushed, through the deployment's GitHub
+  credential: a directory's entries, or a file's text in windows
+  (`offset`, `max_chars`, as a source is read), a file that is not text by
+  its size and kind only. It is open to whoever reads the session's label,
+  as the report is; nothing else of the repository is served, and nothing
+  is written (`src/services/session-files.ts`).
 - **The transcript**: the session's Claude Code JSONL files, gzipped, kept
   on the row. The run log has every model call; the shell commands and
   edits are only in the transcript.

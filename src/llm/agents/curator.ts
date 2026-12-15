@@ -48,6 +48,7 @@ import { createConnectionTools, withConnectionsBlock } from "../tools/connection
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { rawQuery } from "../../db/client.js";
 
@@ -138,7 +139,7 @@ async function runCuratorImpl(input: {
     ...getSpendToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     // Kinds and requests (§II.1, §II.5, Part VII): correcting a node's kind, and
     // keeping the requests that bear on several nodes or on none.
     getChangeKindToolDefinition(),
@@ -232,6 +233,8 @@ ${turnBudgetLine(CURATOR_MAX_TURNS, { canSpend: true })}${skillLoader.pointerNot
       if (sqlOut !== null) return sqlOut;
       const feedItems = await executeFeedItemsTool(name, toolInput);
       if (feedItems !== null) return feedItems;
+      const sessionFiles = await executeSessionFilesTool(name, toolInput);
+      if (sessionFiles !== null) return sessionFiles;
       // The Matcher receives the domains its caller knows.
       if (name === "match_claim") {
         return executeMatcherTool(name, toolInput, { domains: claimDomains });

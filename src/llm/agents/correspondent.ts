@@ -44,6 +44,7 @@ import { createGrantContributionTools } from "../tools/grant-contribution-tools.
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { toolUseLoop } from "../client.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
@@ -261,7 +262,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
     ...researchTools.definitions,
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     { name: changesDef.name, description: changesDef.description, input_schema: changesDef.input_schema },
     {
       name: "publish_update",
@@ -509,6 +510,8 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
         if (sql !== null) return sql;
         const feedItems = await executeFeedItemsTool(name, toolInput);
         if (feedItems !== null) return feedItems;
+        const sessionFiles = await executeSessionFilesTool(name, toolInput);
+        if (sessionFiles !== null) return sessionFiles;
         if (name === changesDef.name) {
           const res = await runGraphChanges(toolInput);
           return JSON.stringify(res.ok ? res.payload : { error: res.message, code: res.code });
