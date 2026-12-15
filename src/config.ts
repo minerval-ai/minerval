@@ -2037,6 +2037,24 @@ export function configFieldDefault(field: string): string | null {
 }
 
 /**
+ * The words a field of the schema takes, where it takes one of a few
+ * (a z.enum); null for any other field. The registry gives each word its
+ * meaning, and a test holds the two to the same words.
+ */
+export function configFieldChoices(field: string): string[] | null {
+  let schema = (configSchema.shape as Record<string, z.ZodType | undefined>)[field] as
+    | { def?: { type?: string; entries?: Record<string, string>; in?: unknown; innerType?: unknown } }
+    | undefined;
+  for (let depth = 0; schema?.def && depth < 12; depth++) {
+    const { type, entries } = schema.def;
+    if (type === "enum") return Object.values(entries ?? {});
+    if (type !== "default" && type !== "prefault" && type !== "optional" && type !== "nullable" && type !== "pipe") return null;
+    schema = (type === "pipe" ? schema.def.in : schema.def.innerType) as typeof schema;
+  }
+  return null;
+}
+
+/**
  * The configuration an environment makes: the schema's reading of it, and
  * the rules that hold between settings. Throws, saying what to change,
  * where the settings cannot hold together. It keeps nothing: loadConfig
