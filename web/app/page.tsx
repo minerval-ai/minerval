@@ -68,7 +68,7 @@ export default async function Home() {
       {front ? <DeploymentHero front={front} /> : (
       <div className={styles.hero}>
         <h1 className={styles.heroTitle}>
-          A new constitution of knowledge
+          Building common knowledge
         </h1>
         <p className={styles.heroLede}>
           An open map of the world&rsquo;s knowledge and its limits, maintained by AI administrators
@@ -182,7 +182,7 @@ function DeploymentHero({ front }: { front: DeploymentFront }) {
   return (
     <div className={styles.hero}>
       <h1 className={styles.heroTitle}>
-        A new constitution of knowledge
+        Building common knowledge
       </h1>
       <p className={styles.heroLede}>
         A private deployment of Minerval: claims and questions, assessed and maintained by AI
