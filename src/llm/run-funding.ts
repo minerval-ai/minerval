@@ -34,3 +34,41 @@ export function creditRunBudget(microUsd: number): void {
   const budget = getUsageContext().passBudget;
   if (budget) budget.microUsd += Math.round(microUsd);
 }
+
+const owlsOf = (micro: number) => Math.round(micro / 10_000) / 100;
+
+/** Why this run cannot pay for other work, when runPayer is null: `fallback`. */
+export function noPayerMessage(fallback = "This run isn't paid in a way that can pay for other work."): string {
+  return fallback;
+}
+
+/** Who pays for one commission from this run, or why nothing can be commissioned. */
+export type Spend = { ok: true; payer: CommissionPayer } | { ok: false; message: string };
+
+/**
+ * Who pays for a commission of `budgetMicroUsd` from this run: the run's own
+ * budget, when it can pay for other work and has that much left. The refusal
+ * says why nothing was commissioned.
+ */
+export function spendFrom(budgetMicroUsd: number, opts: { noPayer?: string; overBudget?: string } = {}): Spend {
+  const payer = runPayer();
+  if (!payer) return { ok: false, message: noPayerMessage(opts.noPayer) };
+  const left = runBudgetLeft();
+  if (left !== null && budgetMicroUsd > left) {
+    return {
+      ok: false,
+      message:
+        `A budget of ${owlsOf(budgetMicroUsd)} owls is more than this run has left (${owlsOf(left)}). Nothing was ` +
+        `commissioned. ` +
+        (opts.overBudget ?? "Commission with less, or petition for more and commission once it is granted."),
+    };
+  }
+  return { ok: true, payer };
+}
+
+/** After a commission is placed: the run's ceiling comes down by what it paid; returns the running state as a sentence. */
+export function afterSpend(budgetMicroUsd: number): string {
+  debitRunBudget(budgetMicroUsd);
+  const left = runBudgetLeft();
+  return left !== null ? `You have ${owlsOf(left)} owls left.` : "";
+}

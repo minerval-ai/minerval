@@ -240,7 +240,7 @@ export default function Page() {
           </tbody>
         </table>
       </div>
-      <p>Two <b>instruments</b>, the Researcher and the Solver (a prover), do bounded work that an agent or a funder commissions. They own nothing and decide nothing about what the graph says. The <b>Assistant</b> at <code>/ask</code> works for one signed-in person with that account's tools. It is not an administrator. Each agent's prompt is on <Link href="/docs/agents">the agents page</Link>.</p>
+      <p>The <b>Researcher</b> and the <b>Solver</b> (a prover) do bounded work that an agent or a funder commissions, and report what they find. The <b>Assistant</b> at <code>/ask</code> works for one signed-in person with that account's tools. It is not an administrator. Each agent's prompt is on <Link href="/docs/agents">the agents page</Link>.</p>
       <h2 id="money">Owls, mandates and requests</h2>
       <p>Work on the graph is paid for in <b>owls</b>. One owl of spend covers one dollar of metered model cost, whatever the owl sold for. Every piece of work is an agent's run with a budget it is told; what it does not spend goes back to whoever paid.</p>
       <ul>

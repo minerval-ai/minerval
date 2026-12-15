@@ -1249,15 +1249,16 @@ async function maybeWake(feed: FeedRow, now: Date, queuedNow: string[] = []): Pr
 }
 
 /**
- * auto_ingest: each new item becomes a candidate ingest, commissioned
- * within the lookout's per-item limit and window from the money behind it
- * (flagIngest), and raised otherwise (#695). Nothing is counted: a busy
- * feed spends what those limits and that money allow and no more. Items
- * are taken a poll's worth at a time; the rest wait for the next poll.
+ * auto_ingest: each new item becomes a candidate ingest, paid from the
+ * budget in the lookout's charge at what an ingest costs while that budget
+ * can pay (flagIngest, payFromBudget), and passed on to its poster otherwise
+ * (#695). Nothing is counted: a busy feed spends what that budget allows
+ * and no more. Items are taken a poll's worth at a time; the rest wait for
+ * the next poll.
  */
 async function autoIngest(feed: FeedRow, now: Date): Promise<number> {
-  const [lookout] = await rawQuery<{ grant_id: string | null; status: string; commission_limit_micro_usd: number }>(
-    `SELECT grant_id, status, commission_limit_micro_usd FROM lookouts WHERE id = $1`,
+  const [lookout] = await rawQuery<{ grant_id: string | null; status: string }>(
+    `SELECT grant_id, status FROM lookouts WHERE id = $1`,
     [feed.lookout_id]
   );
   if (!lookout || lookout.status !== "active") return 0;
@@ -1279,11 +1280,11 @@ async function autoIngest(feed: FeedRow, now: Date): Promise<number> {
       url: item.url,
       rationale: `[feed auto_ingest] "${feed.title ?? feed.url}": ${item.title ?? item.url}`,
       focus: feed.ingest_focus,
-      // An auto_ingest feed ingests within the lookout's limit at what an
-      // ingest costs (the ledger's figure), and raises what the limit can't
-      // cover.
-      commissionLimitMicroUsd: Number(lookout.commission_limit_micro_usd),
+      // An auto_ingest feed pays for each ingest from the lookout's budget at
+      // what an ingest costs (the ledger's figure), and passes on what that
+      // budget can't cover.
       budgetMicroUsd: await estimateLedgerKindCostMicroUsd("ingest"),
+      payFromBudget: true,
     });
     if (res.ok && !res.duplicate) {
       await markItem(item.id, "ingested", "auto", null, now);
@@ -1585,8 +1586,6 @@ export async function triageItems(input: {
   grantId: string | null;
   decisions?: Array<{ item_id?: unknown; decision?: unknown; reason?: unknown; focus?: unknown; budget_owls?: unknown }>;
   skipRest?: { feedId: string; before?: string | null; reason?: string | null } | null;
-  /** The most the lookout may commission alone (`lookouts.commission_limit_micro_usd`). */
-  commissionLimitMicroUsd: number;
 }): Promise<{ outcomes: TriageOutcome[]; ingested: number; skipped_in_bulk: number }> {
   const outcomes: TriageOutcome[] = [];
   let ingested = 0;
@@ -1628,7 +1627,6 @@ export async function triageItems(input: {
         url: item.url,
         rationale: reason && reason.length >= 10 ? reason : `From the feed "${item.feed ?? ""}": ${item.title ?? item.url}`,
         focus: typeof d.focus === "string" ? normalizeFocus(d.focus) : item.ingest_focus,
-        commissionLimitMicroUsd: input.commissionLimitMicroUsd,
         budgetMicroUsd:
           d.budget_owls === undefined || d.budget_owls === null
             ? await estimateLedgerKindCostMicroUsd("ingest")

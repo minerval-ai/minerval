@@ -77,7 +77,9 @@ function writeDocumentDefinition(noun: "model" | "artifact"): Tool {
     name: WRITE_DOCUMENT_TOOL,
     description:
       `Write this ${noun}'s ${noun === "model" ? "description" : "document"}. Markdown, with figures: a fenced block whose ` +
-      "info string is svg holds one SVG figure, and the text after svg on the fence line is its caption. Name a node where " +
+      "info string is svg holds one SVG figure, and the text after svg on the fence line is its caption. Math is TeX, " +
+      "typeset with KaTeX: $…$ inline, and $$…$$ as a paragraph of its own for a displayed formula; a $ that is not " +
+      "math is written \\$. Name a node where " +
       "the sentence that states it stands, as [[claim:<uuid>|the words you would use anyway]], or [[claim:<uuid>]] where the " +
       "node's own words fit the sentence: the reader sees the words as a link to the node. {{node <uuid>}}, " +
       "{{nodes <uuid> <uuid> ...}} and " +

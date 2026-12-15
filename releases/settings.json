@@ -1,9 +1,19 @@
 {
-  "version": null,
+  "version": "0.2.0",
   "settings": [
     {
       "key": "accounts.first_administrator",
       "env": "FIRST_ADMINISTRATOR",
+      "default": ""
+    },
+    {
+      "key": "accounts.members_label",
+      "env": "MEMBERS_LABEL",
+      "default": ""
+    },
+    {
+      "key": "accounts.published_label",
+      "env": "PUBLISHED_LABEL",
       "default": ""
     },
     {
@@ -15,6 +25,16 @@
       "key": "accounts.sign_in_valid_hours",
       "env": "SIGN_IN_VALID_HOURS",
       "default": "12"
+    },
+    {
+      "key": "accounts.support_act_max_owls",
+      "env": "SUPPORT_ACT_MAX_OWLS",
+      "default": "25"
+    },
+    {
+      "key": "accounts.support_day_max_owls",
+      "env": "SUPPORT_DAY_MAX_OWLS",
+      "default": "100"
     },
     {
       "key": "allocation.background_fallback_lane",
@@ -29,7 +49,7 @@
     {
       "key": "allocation.consistency_sweeps",
       "env": "CONSISTENCY_SWEEPS_ENABLED",
-      "default": "false"
+      "default": "true"
     },
     {
       "key": "allocation.correspondent_runs",
@@ -94,7 +114,7 @@
     {
       "key": "allocation.officer_sittings",
       "env": "OFFICER_SITTINGS_ENABLED",
-      "default": "false"
+      "default": "true"
     },
     {
       "key": "allocation.proposed_claim_importance_prior",
@@ -159,12 +179,17 @@
     {
       "key": "budgets.cap_correspondent_run_owls",
       "env": "CAP_CORRESPONDENT_RUN_OWLS",
-      "default": "0.25"
+      "default": "5"
     },
     {
       "key": "budgets.cap_lookout_run_owls",
       "env": "CAP_LOOKOUT_RUN_OWLS",
-      "default": "0.05"
+      "default": "1"
+    },
+    {
+      "key": "budgets.cap_request_matching_owls",
+      "env": "CAP_REQUEST_MATCHING_OWLS",
+      "default": "0.5"
     },
     {
       "key": "budgets.contribution_award_owl_per_point",
@@ -215,6 +240,16 @@
       "key": "budgets.review_pass_floor_owls",
       "env": "REVIEW_PASS_FLOOR_OWLS",
       "default": "1"
+    },
+    {
+      "key": "build.commit",
+      "env": "MINERVAL_COMMIT",
+      "default": null
+    },
+    {
+      "key": "build.version",
+      "env": "MINERVAL_VERSION",
+      "default": ""
     },
     {
       "key": "connections.credential_key",
@@ -312,8 +347,233 @@
       "default": null
     },
     {
+      "key": "email.enabled",
+      "env": "EMAIL_ENABLED",
+      "default": "false"
+    },
+    {
+      "key": "email.from",
+      "env": "EMAIL_FROM",
+      "default": ""
+    },
+    {
+      "key": "email.ses_region",
+      "env": "EMAIL_SES_REGION",
+      "default": ""
+    },
+    {
+      "key": "email.sns_topic_arn",
+      "env": "EMAIL_SNS_TOPIC_ARN",
+      "default": ""
+    },
+    {
+      "key": "eval_sessions.allowed_hosts",
+      "env": "EVAL_SESSION_ALLOWED_HOSTS",
+      "default": "registry.npmjs.org,pypi.org,files.pythonhosted.org"
+    },
+    {
+      "key": "eval_sessions.branch_prefix",
+      "env": "EVAL_SESSION_BRANCH_PREFIX",
+      "default": "eval/"
+    },
+    {
+      "key": "eval_sessions.docker_cpus",
+      "env": "EVAL_SESSION_DOCKER_CPUS",
+      "default": "2"
+    },
+    {
+      "key": "eval_sessions.docker_memory",
+      "env": "EVAL_SESSION_DOCKER_MEMORY",
+      "default": "8g"
+    },
+    {
+      "key": "eval_sessions.docker_network",
+      "env": "EVAL_SESSION_DOCKER_NETWORK",
+      "default": ""
+    },
+    {
+      "key": "eval_sessions.ecs_cluster",
+      "env": "EVAL_SESSION_ECS_CLUSTER",
+      "default": ""
+    },
+    {
+      "key": "eval_sessions.ecs_public_ip",
+      "env": "EVAL_SESSION_ECS_PUBLIC_IP",
+      "default": "false"
+    },
+    {
+      "key": "eval_sessions.ecs_security_groups",
+      "env": "EVAL_SESSION_ECS_SECURITY_GROUPS",
+      "default": ""
+    },
+    {
+      "key": "eval_sessions.ecs_subnets",
+      "env": "EVAL_SESSION_ECS_SUBNETS",
+      "default": ""
+    },
+    {
+      "key": "eval_sessions.ecs_task_definition",
+      "env": "EVAL_SESSION_ECS_TASK_DEFINITION",
+      "default": ""
+    },
+    {
+      "key": "eval_sessions.egress",
+      "env": "EVAL_SESSION_EGRESS",
+      "default": "allowlist"
+    },
+    {
+      "key": "eval_sessions.enabled",
+      "env": "EVAL_SESSIONS_ENABLED",
+      "default": "false"
+    },
+    {
+      "key": "eval_sessions.gateway_port",
+      "env": "EVAL_GATEWAY_PORT",
+      "default": "8790"
+    },
+    {
+      "key": "eval_sessions.gateway_url",
+      "env": "EVAL_GATEWAY_URL",
+      "default": "http://host.docker.internal:8790"
+    },
+    {
+      "key": "eval_sessions.hour_cost_micro_usd",
+      "env": "EVAL_SESSION_HOUR_COST_MICRO_USD",
+      "default": "250000"
+    },
+    {
+      "key": "eval_sessions.image",
+      "env": "EVAL_SESSION_IMAGE",
+      "default": "minerval-eval-session:latest"
+    },
+    {
+      "key": "eval_sessions.launcher",
+      "env": "EVAL_SESSION_LAUNCHER",
+      "default": "docker"
+    },
+    {
+      "key": "eval_sessions.model",
+      "env": "EVAL_SESSION_MODEL",
+      "default": "claude-opus-5-5"
+    },
+    {
+      "key": "eval_sessions.repo",
+      "env": "EVAL_SESSION_REPO",
+      "default": ""
+    },
+    {
+      "key": "eval_sessions.source_repo",
+      "env": "EVAL_SESSION_SOURCE_REPO",
+      "default": "minerval-ai/minerval"
+    },
+    {
+      "key": "experiment_sessions.allowed_hosts",
+      "env": "EXPERIMENT_SESSION_ALLOWED_HOSTS",
+      "default": "registry.npmjs.org,pypi.org,files.pythonhosted.org,huggingface.co,hf.co,github.com,githubusercontent.com"
+    },
+    {
+      "key": "experiment_sessions.docker_cpus",
+      "env": "EXPERIMENT_SESSION_DOCKER_CPUS",
+      "default": "2"
+    },
+    {
+      "key": "experiment_sessions.docker_memory",
+      "env": "EXPERIMENT_SESSION_DOCKER_MEMORY",
+      "default": "8g"
+    },
+    {
+      "key": "experiment_sessions.docker_network",
+      "env": "EXPERIMENT_SESSION_DOCKER_NETWORK",
+      "default": ""
+    },
+    {
+      "key": "experiment_sessions.ecs_cluster",
+      "env": "EXPERIMENT_SESSION_ECS_CLUSTER",
+      "default": ""
+    },
+    {
+      "key": "experiment_sessions.ecs_public_ip",
+      "env": "EXPERIMENT_SESSION_ECS_PUBLIC_IP",
+      "default": "false"
+    },
+    {
+      "key": "experiment_sessions.ecs_security_groups",
+      "env": "EXPERIMENT_SESSION_ECS_SECURITY_GROUPS",
+      "default": ""
+    },
+    {
+      "key": "experiment_sessions.ecs_subnets",
+      "env": "EXPERIMENT_SESSION_ECS_SUBNETS",
+      "default": ""
+    },
+    {
+      "key": "experiment_sessions.ecs_task_definition",
+      "env": "EXPERIMENT_SESSION_ECS_TASK_DEFINITION",
+      "default": ""
+    },
+    {
+      "key": "experiment_sessions.egress",
+      "env": "EXPERIMENT_SESSION_EGRESS",
+      "default": "allowlist"
+    },
+    {
+      "key": "experiment_sessions.enabled",
+      "env": "EXPERIMENT_SESSIONS_ENABLED",
+      "default": "false"
+    },
+    {
+      "key": "experiment_sessions.gateway_port",
+      "env": "EXPERIMENT_GATEWAY_PORT",
+      "default": "8791"
+    },
+    {
+      "key": "experiment_sessions.gateway_url",
+      "env": "EXPERIMENT_GATEWAY_URL",
+      "default": "http://host.docker.internal:8791"
+    },
+    {
+      "key": "experiment_sessions.hour_cost_micro_usd",
+      "env": "EXPERIMENT_SESSION_HOUR_COST_MICRO_USD",
+      "default": "250000"
+    },
+    {
+      "key": "experiment_sessions.image",
+      "env": "EXPERIMENT_SESSION_IMAGE",
+      "default": "minerval-experiment-session:latest"
+    },
+    {
+      "key": "experiment_sessions.launcher",
+      "env": "EXPERIMENT_SESSION_LAUNCHER",
+      "default": "docker"
+    },
+    {
+      "key": "experiment_sessions.model",
+      "env": "EXPERIMENT_SESSION_MODEL",
+      "default": "claude-opus-5-5"
+    },
+    {
       "key": "features.off",
       "env": "FEATURES_OFF",
+      "default": ""
+    },
+    {
+      "key": "fetches.allowed_hosts",
+      "env": "FETCH_ALLOWED_HOSTS",
+      "default": "doi.org,crossref.org,openalex.org,semanticscholar.org,openlibrary.org,orcid.org,archive.org,arxiv.org,biorxiv.org,medrxiv.org,ssrn.com,osf.io,zenodo.org,openreview.net,aclanthology.org,philpapers.org,repec.org,nber.org,ncbi.nlm.nih.gov,europepmc.org,cochranelibrary.com,clinicaltrials.gov,nature.com,science.org,sciencedirect.com,elsevier.com,cell.com,thelancet.com,springer.com,springernature.com,wiley.com,tandfonline.com,sagepub.com,cambridge.org,oup.com,plos.org,pnas.org,nejm.org,bmj.com,jamanetwork.com,acm.org,ieee.org,jstor.org,mdpi.com,frontiersin.org,annualreviews.org,aps.org,iop.org,acs.org,rsc.org,wikipedia.org,wikimedia.org,wikidata.org,britannica.com,plato.stanford.edu,gov,gov.uk,europa.eu,who.int,un.org,oecd.org,worldbank.org,imf.org,ourworldindata.org"
+    },
+    {
+      "key": "fetches.allowlist",
+      "env": "FETCH_ALLOWLIST",
+      "default": "auto"
+    },
+    {
+      "key": "fetches.proxy_checks_addresses",
+      "env": "FETCH_PROXY_CHECKS_ADDRESSES",
+      "default": "false"
+    },
+    {
+      "key": "fetches.web_tools_off_for",
+      "env": "WEB_TOOLS_OFF_FOR",
       "default": ""
     },
     {
@@ -382,6 +642,11 @@
       "default": "https://minerval.ai"
     },
     {
+      "key": "hosting.webhook_allowed_hosts",
+      "env": "EVENT_WEBHOOK_ALLOWED_HOSTS",
+      "default": ""
+    },
+    {
       "key": "limits.agentic_rate_limit_per_hour",
       "env": "AGENTIC_RATE_LIMIT_PER_HOUR",
       "default": "30"
@@ -390,6 +655,11 @@
       "key": "limits.contribution_rate_limit_per_hour",
       "env": "CONTRIBUTION_RATE_LIMIT_PER_HOUR",
       "default": "10"
+    },
+    {
+      "key": "limits.event_webhooks_per_account",
+      "env": "EVENT_WEBHOOK_MAX_PER_ACCOUNT",
+      "default": "20"
     },
     {
       "key": "limits.extension_max_claims",
@@ -697,9 +967,24 @@
       "default": null
     },
     {
+      "key": "model_providers.allowed",
+      "env": "MODEL_PROVIDERS_ALLOWED",
+      "default": ""
+    },
+    {
       "key": "model_providers.anthropic_api_key",
       "env": "ANTHROPIC_API_KEY",
       "default": null
+    },
+    {
+      "key": "model_providers.bedrock_api_key",
+      "env": "AWS_BEARER_TOKEN_BEDROCK",
+      "default": null
+    },
+    {
+      "key": "model_providers.bedrock_region",
+      "env": "BEDROCK_REGION",
+      "default": ""
     },
     {
       "key": "model_providers.endpoints",
@@ -717,9 +1002,24 @@
       "default": null
     },
     {
+      "key": "model_providers.openrouter_base_url",
+      "env": "OPENROUTER_BASE_URL",
+      "default": "https://openrouter.ai/api/v1"
+    },
+    {
       "key": "model_providers.openrouter_provider_sort",
       "env": "OPENROUTER_PROVIDER_SORT",
       "default": null
+    },
+    {
+      "key": "model_providers.vertex_project_id",
+      "env": "VERTEX_PROJECT_ID",
+      "default": ""
+    },
+    {
+      "key": "model_providers.vertex_region",
+      "env": "VERTEX_REGION",
+      "default": ""
     },
     {
       "key": "models.arbitration",
@@ -769,7 +1069,7 @@
     {
       "key": "models.correspondent",
       "env": "CORRESPONDENT_MODEL",
-      "default": "claude-sonnet-5-5"
+      "default": "claude-opus-5-5"
     },
     {
       "key": "models.curator",
@@ -779,11 +1079,6 @@
     {
       "key": "models.extractor",
       "env": "EXTRACTOR_MODEL",
-      "default": "claude-sonnet-5-5"
-    },
-    {
-      "key": "models.extractor_fallback",
-      "env": "EXTRACTOR_FALLBACK_MODEL",
       "default": "claude-sonnet-5-5"
     },
     {
@@ -799,7 +1094,7 @@
     {
       "key": "models.lookout",
       "env": "LOOKOUT_MODEL",
-      "default": "openai/gpt-6-luna"
+      "default": "claude-sonnet-5-5"
     },
     {
       "key": "models.matcher",
@@ -855,6 +1150,21 @@
       "key": "oidc.signing_key",
       "env": "OIDC_SIGNING_KEY",
       "default": null
+    },
+    {
+      "key": "outside_services.common_notes.notewriter_key",
+      "env": "COMMON_NOTES_NOTEWRITER_KEY",
+      "default": null
+    },
+    {
+      "key": "outside_services.common_notes.public_key",
+      "env": "COMMON_NOTES_PUBLIC_KEY",
+      "default": ""
+    },
+    {
+      "key": "outside_services.common_notes.url",
+      "env": "COMMON_NOTES_URL",
+      "default": "https://ugytvkevhsmcpunfvncw.supabase.co"
     },
     {
       "key": "outside_services.elicit.api_key",
@@ -1114,7 +1424,7 @@
     {
       "key": "processing.trace_always_agents",
       "env": "TRACE_ALWAYS_AGENTS",
-      "default": "math_solver"
+      "default": "math_solver,eval_session,experiment_session"
     },
     {
       "key": "processing.url_extraction_concurrency",
@@ -1162,6 +1472,11 @@
       "default": ""
     },
     {
+      "key": "publishing.previous_signing_key",
+      "env": "PUBLISH_SIGNING_KEY_PREVIOUS",
+      "default": null
+    },
+    {
       "key": "publishing.signing_key",
       "env": "PUBLISH_SIGNING_KEY",
       "default": null
@@ -1197,6 +1512,16 @@
       "default": ""
     },
     {
+      "key": "releases.check",
+      "env": "RELEASES_CHECK",
+      "default": "daily"
+    },
+    {
+      "key": "releases.url",
+      "env": "RELEASES_URL",
+      "default": "https://api.claimgraph.io"
+    },
+    {
       "key": "researcher.daily_cap_owls",
       "env": "RESEARCHER_DAILY_CAP_OWLS",
       "default": "50"
@@ -1204,7 +1529,7 @@
     {
       "key": "researcher.enabled",
       "env": "RESEARCHER_ENABLED",
-      "default": "false"
+      "default": "true"
     },
     {
       "key": "researcher.request_max_wall_minutes",

@@ -11,13 +11,13 @@ How to estimate what a piece of work will cost before anyone pays for it: a requ
 
 Sections: For every administrator; For the Grantmaker; For the Contribution Reviewer and the Dispute Arbitrator; For the researcher; Failure modes.
 
-### Mathematics (`skills/mathematics.md`, version 8, domain skill)
+### Mathematics (`skills/mathematics.md`, version 9, domain skill)
 
 How the constitution applies to propositions of mathematics: proofs as arguments, how statuses and credence read for theorems and conjectures, machine-checked proofs as evidence, formal statements in Lean 4, the solver and the prize program, and what money may never touch. Does not apply to claims that merely use a number or a model.
 
 Sections: For every administrator; For the Claim Steward; For the Grantmaker; For the Contribution Reviewer and the Dispute Arbitrator; For the Audit Agent; For the Curator; For the Matcher; For the Extractor; For the researcher; Standards for judging; Failure modes.
 
-### Provenance (`skills/provenance.md`, version 11, method skill)
+### Provenance (`skills/provenance.md`, version 12, method skill)
 
 How to trace what a claim's support rests on: whether each source's own evidence bears what it asserts, which documents each assertion draws on, which sources are one voice repeated, and a short account for readers where it matters.
 
@@ -29,7 +29,7 @@ How to search for evidence on a claim or question so that what the search did no
 
 Sections: For every administrator.
 
-### Sql (`skills/sql.md`, version 19, method skill)
+### Sql (`skills/sql.md`, version 20, method skill)
 
 How to query the graph and the action ledger with read-only SQL: what each view holds, how they join, what is fast, and queries for the questions readers and agents most often ask.
 
@@ -103,11 +103,11 @@ Works at the gate where something written at one label goes to readers who may n
 
 ### Solver (`roles/math-solver.md`)
 
-The platform's own prover, an instrument rather than an administrator: it receives no constitution, owns nothing, and writes nothing to the graph. One bounded attempt on one published formal statement, with Lean, a computer-algebra sandbox, and a notebook; its report goes to the claim's Steward, who decides what it means.
+The platform's own prover. It works without the constitution, owns no node, and writes nothing to the graph: one bounded attempt on one published formal statement, with Lean, a computer-algebra sandbox, and a notebook; its report goes to the claim's Steward, who decides what it means.
 
 ### Researcher (`roles/researcher.md`)
 
-An instrument for one bounded investigation: replicate a finding, trace a statistic to its origin, read and map a literature, check an inference. An administrator launches it with a brief, or it takes up a funded request on its own account. It carries the constitution unless told otherwise, writes nothing to the graph but provenance rows and the instances it finds on its node (and, on a funded request, may file a request of its own), and returns a report: to its launcher, who weighs it, or on the request it answers.
+Does one bounded investigation: replicate a finding, trace a statistic to its origin, read and map a literature, check an inference. An administrator commissions it with a brief, or it takes up a funded request on its own account. It carries the constitution unless told otherwise. Where its run records on the graph, it records sources, provenance and the instances it finds, and may get or mint a node through the Matcher; it records no assessment, and returns a report: to the administrator that commissioned it, who weighs it, or on the request it answers.
 
 ### Assistant (`roles/assistant.md`)
 

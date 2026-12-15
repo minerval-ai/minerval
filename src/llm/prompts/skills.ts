@@ -68,11 +68,11 @@ const ALL_ADMIN_SECTIONS: readonly SkillSection[] = [
 /**
  * The composition table: which sections of a skill each role receives, in
  * document order. Keys are the agent keys the site uses (`web/content/
- * agents/index.json`). The solver is not among them: it is an instrument,
- * not an administrator, and its prompt (src/llm/prompts/math-solver.ts)
- * is written without the skill or the constitution. The researcher (#298)
- * is an instrument too, but one an administrator briefs and equips, so it
- * can load skills and is offered the tools a skill declares for it.
+ * agents/index.json`). The solver is not among them: its prompt
+ * (src/llm/prompts/math-solver.ts) is written without the skill or the
+ * constitution, so that nothing competes with the problem. The researcher
+ * (#298) is briefed and equipped by whoever commissions it, so it can load
+ * skills and is offered the tools a skill declares for it.
  */
 export const ROLE_VIEW = {
   // The Steward's own section and the sections on the structural calls it
@@ -91,9 +91,10 @@ export const ROLE_VIEW = {
   ],
   "audit-agent": [...ALL_ADMIN_SECTIONS, "Standards for judging"],
   grantmaker: ["For every administrator", "For the Grantmaker"],
-  // The Lookout watches on a mandate's behalf and carries that mandate's
-  // skills; it raises candidates and writes no verdict, so it receives
-  // only the section addressed to everyone.
+  // The Lookout watches on its poster's behalf, a mandate's or a node's;
+  // it pays for work from its budget or passes it on and writes no verdict,
+  // so it receives the section addressed to everyone, which carries the
+  // costing skill's guidance on budgets.
   lookout: ["For every administrator"],
   // The Correspondent (#563) reads the graph for an audience and reports
   // the graph's judgment to it; it writes no verdict, so it too receives

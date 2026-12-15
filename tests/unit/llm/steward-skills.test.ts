@@ -164,12 +164,14 @@ describe("Steward toolset without a domain tag", () => {
       ...PROVENANCE_TOOLS,
     ];
     expect(names.slice(first + 1, first + 1 + skillTools.length)).toEqual(skillTools);
-    expect(names.slice(-9)).toEqual([
+    expect(names.slice(-11)).toEqual([
       "get_research_run",
       "raise_issue",
       "update_issue",
       "search_issues",
       "get_issue",
+      "search_candidates",
+      "get_candidate",
       "note_finding",
       "search_findings",
       "web_search",
@@ -193,7 +195,7 @@ describe("Steward toolset without a domain tag", () => {
       view: await opts.executeTool("load_skill", { name: "provenance" }),
       recorded: [...(getUsageContext().skills ?? [])],
     }));
-    expect(view.startsWith("# Method skill: Provenance (version 11)")).toBe(true);
+    expect(view.startsWith("# Method skill: Provenance (version 12)")).toBe(true);
     expect(view).toContain("## For the Claim Steward");
     expect(recorded).toEqual(["provenance"]);
     const unknown = JSON.parse(await opts.executeTool("load_skill", { name: "alchemy" }));

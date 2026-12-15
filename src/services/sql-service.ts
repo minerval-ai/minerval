@@ -67,6 +67,7 @@ export const SQL_VIEWS = [
   "commissions",
   "messages",
   "mandates",
+  "accounts",
   "mandate_decisions",
   "plan_items",
   "petitions",
