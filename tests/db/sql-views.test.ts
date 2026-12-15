@@ -39,7 +39,9 @@ const REVIEWED_COLUMNS: Record<string, string[]> = {
   ledger: ["action_id", "kind", "variant", "target_node_id", "target_ref", "label", "status", "spent_owls", "opened_at", "updated_at", "waiting_on", "waiting_since", "next_attempt_at", "extraction", "extraction_started_at", "queued_ahead", "partition", "closed_reason"],
   commissions: ["commission_id", "action_id", "exclusion_group", "payer_kind", "payer_mandate_id", "budget_owls", "spent_owls", "returned_owls", "commissioned_by", "brief", "reason", "parent_action_id", "created_at", "settled_at"],
   messages: ["message_id", "node_id", "trigger", "sender_kind", "sender_node_id", "paid", "body", "created_at", "read_at", "outcome", "outcome_note"],
-  mandates: ["mandate_id", "title", "objective", "status", "is_platform", "pace", "reserve_owls", "reserve_reason", "escrow_owls", "operating_policy", "created_at"],
+  mandates: ["mandate_id", "title", "objective", "status", "is_platform", "pace", "reserve_owls", "reserve_reason", "escrow_owls", "operating_policy", "created_at", "capability_note"],
+  // The accounts a request may be matched with, and what each says it can supply (#1330).
+  accounts: ["account_id", "name", "kind", "capability_note", "created_at"],
   mandate_decisions: ["decision_id", "mandate_id", "decided_by", "item_kind", "decision", "target", "owls", "reason", "petition_id", "action_id", "created_at"],
   plan_items: ["mandate_id", "item_index", "plan_cursor", "action", "node_id", "url", "partition", "variant", "focus", "rationale", "ledger_status", "ledger_reason", "action_id", "exclusion_group", "ledger_checked_at", "proposed_kind", "proposed_text", "proposal_ref", "node_ref", "contribution_id", "added_by", "added_at", "added_run_id"],
   petitions: ["petition_id", "mandate_id", "kind", "asked_owls", "granted_owls", "requester_agent", "requester_node_id", "status", "plan", "reason", "created_at", "decided_at"],
@@ -49,7 +51,8 @@ const REVIEWED_COLUMNS: Record<string, string[]> = {
   artifacts: ["node_id", "subtype", "statement", "purpose", "span", "inclusion", "exclusion", "ordering", "entry_description", "entry_fields", "system", "deployment", "conclusion_id", "standard", "standard_of", "framework", "not_covered", "phenomenon", "orientation", "held_by", "updated_at"],
   artifact_assessments: ["id", "node_id", "fidelity", "is_current", "assessed_at", "trigger", "summary", "reasoning_head", "gaps", "entry_order", "left_out", "verdict", "verdict_basis", "would_change", "coherence", "coherence_basis", "regimes", "comparison", "headline", "confidence"],
   list_entries: ["id", "list_id", "node_id", "name", "starts_on", "ends_on", "date_note", "body", "fields", "note", "created_at", "updated_at"],
-  case_elements: ["id", "case_id", "element_type", "parent_id", "node_id", "argument_id", "block", "statement", "standing", "standing_reason", "accepted_by", "acceptance", "departure", "raised_in_published", "position"],
+  case_elements: ["id", "case_id", "element_type", "parent_id", "node_id", "argument_id", "block", "statement", "standing", "standing_reason", "accepted_by", "acceptance", "departure", "raised_in_published", "position", "regime"],
+  case_successions: ["id", "case_id", "earlier_case_id", "note", "created_at"],
   model_relations: ["id", "model_id", "other_model_id", "relation", "note", "created_at"],
   artifact_documents: ["node_id", "body", "revision", "updated_at"],
 };

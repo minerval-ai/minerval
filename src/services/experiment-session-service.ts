@@ -3,7 +3,7 @@
  * sessions, commissioned like research, that design and run experiments on
  * models, with Inspect and its evals or with code of their own.
  *
- * A session is an instrument, as an eval session is, and runs on the same
+ * A session is commissioned work, as an eval session is, and runs on the same
  * container session harness (src/workers/session-harness.ts); it is not an
  * eval session and needs nothing of Minerval's code: no checkout, no copy of
  * the deployment. Whoever commissions it, a person from their owls or an
@@ -28,6 +28,7 @@ import { currentLabel } from "../llm/usage-context.js";
 import { providerForModel } from "../llm/providers/routing.js";
 import { placeCommission, type CommissionPayer } from "./commission-service.js";
 import { microUsdToOwls } from "./owl.js";
+import { demoteHeadings, filesOf, reportFiles, reportSections, reportWithoutFileText } from "./session-report-text.js";
 import { sessionLauncher, type ContainerSettings, type SessionLauncher } from "./session-launcher.js";
 import { SESSION_CLOSED, type SessionStatus } from "../workers/session-harness.js";
 
@@ -344,7 +345,8 @@ export function experimentSessionView(s: ExperimentSessionRow): Record<string, u
     run_id: s.run_id,
     preregistrations: s.preregistrations,
     models_under_test: s.models_under_test,
-    report: s.report,
+    // The files filed with the report are in its text (the report address), not repeated here.
+    report: reportWithoutFileText(s.report),
     workspace_bytes: s.workspace_bytes,
     transcript_bytes: s.transcript_bytes,
     source_ids: s.source_ids,
@@ -372,28 +374,58 @@ function renderPreregistrations(s: ExperimentSessionRow): string {
   return `${lines.join("\n")}${tested ? `\nModels under test: ${tested}.` : ""}`;
 }
 
-/** How a closed session reads where it is delivered (an agent's inbox, a mandate's) and where it is filed as a source. */
-export function renderExperimentReport(s: ExperimentSessionRow): string {
+/**
+ * How a closed session's report reads: filed as a source on the claims it
+ * bears on and served at its report address (`files`: the files its
+ * findings rest on filed whole), and delivered to an agent's or a mandate's
+ * inbox (their names only). A markdown document, outcome first, each field
+ * of the report under its own heading (session-report-text.ts), then the
+ * plan it pre-registered, verbatim, and the record of the session.
+ */
+export function renderExperimentReport(s: ExperimentSessionRow, opts: { files?: boolean } = {}): string {
   const owls = (m: number) => Math.round(microUsdToOwls(m) * 100) / 100;
-  const head =
-    `Experiment session ${s.id} ended ${s.status}, having spent ${owls(s.spent_micro_usd)} of its ` +
-    `${owls(s.ceiling_micro_usd)} owls (${owls(s.hosting_micro_usd)} of it the container's hours). It was designed ` +
-    `and run by ${s.model}, commissioned by ${s.requested_by === "person" ? "a person" : `the ${s.requested_by}`}, ` +
-    `at label ${s.sensitivity_label}.`;
-  const outcome = typeof s.report?.outcome === "string" ? s.report.outcome.trim() : "";
-  const full = s.report ? JSON.stringify(s.report, null, 1) : "";
-  const body = s.report
-    ? `${outcome ? `${outcome}\n\n` : ""}The full report:\n${full.length > 30000 ? `${full.slice(0, 30000)}…` : full}`
-    : s.error
-      ? `It did not report: ${s.error}`
-      : "It did not report; its transcript is what there is.";
-  const prereg = s.preregistrations.length
-    ? `\n\nThe plan it pre-registered, verbatim:\n${s.preregistrations[0]!.plan.slice(0, 12000)}`
+  const r = s.report;
+  const models = Array.isArray(r?.models)
+    ? (r.models as Array<Record<string, unknown>>)
+        .filter((m) => m && typeof m.asked === "string")
+        .map((m) => `- ${m.asked}${typeof m.served === "string" && m.served && m.served !== m.asked ? `, served as ${m.served}` : ""}${typeof m.role === "string" && m.role ? `: ${m.role}` : ""}`)
+        .join("\n")
     : "";
-  const sources = s.source_ids.length ? `\n\nThe report was submitted as source ${s.source_ids.join(", ")} on the claims it bears on.` : "";
-  return (
-    `${head}\n\n${renderPreregistrations(s)}\n\n${body}${prereg}${sources}\n\nThe report is the session's account and is ` +
-    `evidence to weigh, not a verified result: its pre-registrations, its workspace (code, logs, data), its transcript and ` +
-    `its run (${s.run_id ?? "none"}) are the record of what it did and in what order.`
-  );
+  const KIND: Record<string, string> = {
+    new: "A new experiment.",
+    exact_replication: "A replication, as published.",
+    modified_replication: "A replication, with changes.",
+    reanalysis: "A reanalysis of existing logs or data.",
+    exploratory: "Exploration.",
+  };
+  const body = r
+    ? reportSections({ ...r, kind: typeof r.kind === "string" ? (KIND[r.kind] ?? r.kind) : undefined, models: models || undefined }, [
+        ["outcome", "Outcome"],
+        ["kind", "What kind of work this was"],
+        ["findings", "Findings"],
+        ["design", "How it was run"],
+        ["models", "Models it called"],
+        ["results", "Results"],
+        ["deviations", "Deviations from the pre-registration"],
+        ["open_questions", "What remains open"],
+      ])
+    : s.error
+      ? `## Outcome\n\nIt did not report: ${s.error}`
+      : "## Outcome\n\nIt did not report; its transcript is what there is.";
+  const files = reportFiles(filesOf(r), opts.files ?? true, "the session's workspace");
+  const prereg = s.preregistrations.length
+    ? `## The plan it pre-registered\n\nVerbatim, as first registered.\n\n${demoteHeadings(s.preregistrations[0]!.plan.slice(0, 12000).trim(), 2)}`
+    : "";
+  const about = [
+    `Experiment session ${s.id} ended ${s.status}, having spent ${owls(s.spent_micro_usd)} of its ` +
+      `${owls(s.ceiling_micro_usd)} owls (${owls(s.hosting_micro_usd)} of it the container's hours). It was designed ` +
+      `and run by ${s.model}, commissioned by ${s.requested_by === "person" ? "a person" : `the ${s.requested_by}`}, ` +
+      `at label ${s.sensitivity_label}.`,
+    renderPreregistrations(s),
+    s.source_ids.length ? `The report was submitted as source ${s.source_ids.join(", ")} on the claims it bears on.` : "",
+    `The report is the session's account and is evidence to weigh, not a verified result: its pre-registrations, its ` +
+      `workspace (code, logs, data), its transcript and its run (${s.run_id ?? "none"}) are the record of what it did ` +
+      `and in what order.`,
+  ].filter(Boolean);
+  return [body, files, prereg, `## About this session\n\n${about.join("\n\n")}`].filter(Boolean).join("\n\n");
 }

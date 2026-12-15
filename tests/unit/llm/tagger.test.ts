@@ -76,6 +76,8 @@ describe("tagClaim", () => {
       "search_tags",
       "submit_tags",
       "raise_issue",
+      "search_candidates",
+      "get_candidate",
     ]);
     expect(opts.model).toBe("openai/gpt-6-luna");
     // No constitution: the system prompt is the tagger's own, and short.

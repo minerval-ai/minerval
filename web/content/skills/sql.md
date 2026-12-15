@@ -88,7 +88,14 @@ unknown.
   (jsonb: `{"kind":"as_needed"}`, or `{"kind":"steady","owls":…,
   "period_hours":…}` for at most that much allocated to runs in
   any rolling window), reserve_owls and reserve_reason (what only the Grantmaker may
-  commit, and why), escrow_owls, operating_policy, created_at
+  commit, and why), escrow_owls, operating_policy, created_at,
+  capability_note (what the mandate says it can supply or pay for, in its
+  funder's words, or null)
+- `accounts`: the people and organizations a request may be matched with
+  (not guests, not suspended). account_id, name, kind (person,
+  organization), capability_note (what the account says it holds or can
+  do, or null), created_at. search_candidates searches the same
+  notes, and mandates' terms, by meaning
 - `mandate_decisions`: every commission, grant, refusal, decline and note
   a mandate's agents made. decision_id, mandate_id, decided_by, item_kind,
   decision, target, owls, reason, petition_id, action_id, created_at
@@ -162,7 +169,15 @@ unknown.
 - `case_elements`: a safety case's structure. id, case_id, element_type,
   parent_id, node_id, argument_id, block, statement, standing,
   standing_reason, accepted_by, acceptance, departure, raised_in_published,
-  position
+  position, regime. element_type is claim, step, side_claim, evidence,
+  defeater, assumption (taken as given; accepted_by and acceptance say who
+  accepted it and why, as they do for a defeater sustained and accepted as a
+  residual doubt), case (node_id is another safety case whose conclusion this
+  one relies on) or model (node_id is a model, relied on in the regime named
+  in regime)
+- `case_successions`: that a safety case succeeds an earlier one for a later
+  model or deployment. id, case_id (the later case), earlier_case_id, note
+  (what changed), created_at
 - `model_relations`: id, model_id, other_model_id, relation (rival,
   refines, special_case_of, variant_of, builds_on, component_of: model_id
   refines other_model_id; a rival pair is one row, read from both sides, and

@@ -19,6 +19,7 @@ import {
 import { loadConfig } from "../../config.js";
 import { withAgent, withDefaultPassBudget, withSkills } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { executeSqlTool, getSqlToolDefinition } from "../tools/sql-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
@@ -72,6 +73,7 @@ async function runArbitrationImpl(input: {
 
   // Every agent carries the report channel (#366).
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model });
 
@@ -109,7 +111,7 @@ async function runArbitrationImpl(input: {
     webSearch.tool,
     ...skillLoader.definitions,
     ...getActiveSkillToolDefinitions(listSkills(), "dispute-arbitrator"),
-    ...reportTools.definitions, ...findingTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions, ...findingTools.definitions,
   ];
 
   const system = withConnectionsBlock(getDisputeArbitratorSystemPromptBlocks(), connectionTools);
@@ -166,6 +168,8 @@ ${turnBudgetLine(ARBITRATION_MAX_TURNS)}${skillLoader.pointerNote}`;
       // The report channel first (#366): null means "not my tool".
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const candidate = await candidateTools.execute(name, toolInput);
+      if (candidate !== null) return candidate;
       const sql = await executeSqlTool(name, toolInput);
       if (sql !== null) return sql;
       const feedItems = await executeFeedItemsTool(name, toolInput);

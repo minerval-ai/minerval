@@ -1165,12 +1165,13 @@ export interface MandateLookoutView {
   title: string;
   brief: string;
   status: "active" | "paused" | "retired";
+  /** Paused because its budget cannot pay for a run; it resumes once its poster gives it one. Absent from an older API. */
+  paused_for_fund?: boolean;
   heartbeat_hours: number;
   triggers: string[];
   model: string | null;
-  commission_limit_owls: number;
-  /** The most it may commit alone across items in any `hours` (#1043); null with none, absent from an older API. */
-  commission_window?: { owls: number; hours: number } | null;
+  /** The budget in its charge: held, out with runs, and its poster's guidance; absent from an older API. */
+  budget?: { held_owls: number; out_owls: number; guidance: string | null };
   territory: { claim_ids: string[]; tag_ids: string[] };
   runs: number;
   flags: number;

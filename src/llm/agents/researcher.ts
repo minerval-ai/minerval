@@ -1,11 +1,11 @@
 /**
- * The researcher (#298): an instrument an administrator launches for one
- * bounded investigation, answerable only to the administrator that launched
- * it. The Claim Steward delegates the sub-questions it should not work
+ * The researcher (#298): an agent an administrator commissions for one
+ * bounded investigation, or that takes up a funded request (constitution
+ * §VII.3). The Claim Steward delegates the sub-questions it should not work
  * inline (replicate a finding, trace a statistic to its origin, read and map
  * a literature, attempt a computation) and gets a report back to weigh; a
- * Grantmaker delegates a survey for its mandate. The solver is the special
- * case of this instrument that runs with Lean, no network, and no
+ * Grantmaker delegates a survey for its mandate. The solver is a narrower
+ * agent of the same kind that runs with Lean, no network, and no
  * constitution; this is the general case, and the two share a harness
  * (src/llm/instrument-harness.ts).
  *
@@ -15,8 +15,8 @@
  * turn, one wrap-up notice, an operator pause flag polled every turn, wall
  * and turn caps, and a terminal `report` tool. What the researcher may
  * write: its notebook, the provenance tables through the Provenance skill's
- * tools, instances through the instance tools (instance-tools.ts), and the stored
- * copy of a source it fetched, besides the issue reports any agent may raise
+ * tools, instances through the instance tools (instance-tools.ts), a node
+ * through propose_node, and the stored copy of a source it fetched, besides the issue reports any agent may raise
  * for the maintainers. Nothing else; a unit test holds that line. A run a Grantmaker launched writes only its
  * notebook: the provenance and examination tools are withheld from it
  * whatever it was given (research-run-service.ts says why).
@@ -82,6 +82,7 @@ import {
 } from "../tools/elicit-tools.js";
 import { createPangramTools } from "../tools/pangram-tools.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createResearcherReadTools } from "../tools/researcher-read-tools.js";
 import { executeKindTool, getRequestToolDefinitions } from "../tools/kind-tools.js";
 import { executeInstanceTool, getInstanceToolDefinitions, INSTANCE_TOOL_NAMES } from "../tools/instance-tools.js";
@@ -442,7 +443,7 @@ export interface ResearcherInput {
   };
   /**
    * The node the run serves. kind is the node's kind; absent is read as
-   * "claim". It decides which instance tools an instrument run is offered:
+   * "claim". It decides which instance tools a launched run is offered:
    * record_claim_instance on a claim or an artifact, record_question_instance
    * on a question, record_argument_instance on a claim or a quantity. A
    * quantity's figures are not recorded by this run (record_estimate).
@@ -548,8 +549,9 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   // on a claim, since they read or record on a claim, or on the nodes a
   // request bears on, except that an examination needs
   // provenance_read_source to read its document, and a run taking up a
-  // request reads sources whole whatever it bears on (#728), and records on
-  // the nodes it gets through propose_node (#1384); the examination tools
+  // request reads sources whole whatever it bears on (#728); a run that may
+  // record also records on the nodes it gets through propose_node (#1384);
+  // the examination tools
   // only on a run launched as an examination.
   const examination = input.examination ?? null;
   const graphWrites = launcherWritesGraph(run.requested_by);
@@ -561,12 +563,11 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   // request's, and, on a run that takes up a request, each node it got
   // through propose_node, the call by which it states as a node what a
   // source says that the graph did not hold (§II.7, "created if need be").
-  // A Researcher working as an instrument mints nothing: what it finds
-  // enters the graph as its admin records it (§VII.3).
   const recordable = new Set<string>([...(input.claim ? [input.claim.id] : []), ...requestNodeIds].map((id) => id.toLowerCase()));
-  // On its own account it may get or mint a node (propose_node) and record
-  // on it; as an instrument it mints nothing (§VII.3, above).
-  const proposesNodes = takesUpRequest && graphWrites;
+  // A run that may record on the graph, on a node of its own or on a
+  // request, may get or mint a node (propose_node) and record on it: a node
+  // it mints goes through the Matcher and is assessed by its own Steward.
+  const proposesNodes = graphWrites && (takesUpRequest || !!input.claim);
   // On a request with no node of its own the run records only on nodes it
   // proposes, so its node tools name the node, as on a request on several.
   const namesNodes = (proposesNodes || onRequestNodes) && !input.claim;
@@ -610,10 +611,11 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
   // every agent carries, for a tool that failed or misled it (#743).
   const readTools = createResearcherReadTools({ requests: runsRequest });
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // The instance tools (instance-tools.ts), on the runs that write the
   // graph: the Researcher records what a source states on whichever node it
-  // states it about, as any reader does (§II.7), and each node's Steward
-  // curates its own instance set.
+  // states it about, as an admin may (§VII.3, §VII.4), and each node's
+  // Steward is told and curates its own instance set.
   const instanceTools = !graphWrites || (!input.claim && !takesUpRequest) ? [] : getInstanceToolDefinitions();
   const submitsContributions =
     run.requested_by === "grantmaker" && !!run.grant_id && (run.contribution_budget_micro_usd ?? 0) > 0;
@@ -637,7 +639,7 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     // SQL over the public views. The Researcher runs inside another run's
     // budget (a commission) or a request's, so it has no commission or
     // petition of its own: what its work shows is needed, its report says.
-    // The one thing it commissions is the instrument for what it cannot do
+    // The one thing it commissions is a session for what it cannot do
     // itself, an experiment on models, from its own budget where the
     // deployment runs them (docs/experiment-sessions.md).
     getSqlToolDefinition(),
@@ -656,7 +658,7 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     ...skillTools,
     ...instanceTools,
     ...(proposesNodes ? [getNodeProposalToolDefinition()] : []),
-    ...reportTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions,
     NOTEBOOK_WRITE_TOOL,
     NOTEBOOK_READ_TOOL,
     // A run that takes up a request reports its outcome, and may file the
@@ -820,6 +822,8 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     if (feedItems !== null) return feedItems;
     const issue = await reportTools.execute(name, toolInput);
     if (issue !== null) return issue;
+    const candidate = await candidateTools.execute(name, toolInput);
+    if (candidate !== null) return candidate;
     if (isElicitTool(name)) return executeElicitTool(name, toolInput, config);
     const pangram = await pangramTools.execute(name, toolInput);
     if (pangram !== null) return pangram;
@@ -828,8 +832,8 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     const fileSet = await fileSetTools.execute(name, toolInput);
     if (fileSet !== null) return fileSet;
     if (isSkillTool(name)) {
-      // Provenance records land on the run's claim, and on a run taking up a
-      // request on the nodes it got through propose_node (#1384): a claim_id
+      // Provenance records land on the run's claim and on the nodes the run
+      // got through propose_node (#1384): a claim_id
       // in the input that names any other is refused, not honoured.
       if (isProvenanceTool(name) && input.claim) {
         const named = typeof toolInput.claim_id === "string" ? toolInput.claim_id.trim() : "";

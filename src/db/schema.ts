@@ -1271,6 +1271,10 @@ export const argumentInstances = pgTable(
     link: text("link"),
     // claim_steward | researcher | matcher (ingestion)
     createdBy: text("created_by").notNull(),
+    // Whether the Steward of the argument's node has reviewed the instance,
+    // as on claim_instances (reviewed_at, reviewed_by there).
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).defaultNow(),
+    reviewedBy: text("reviewed_by"),
     segmentId: uuid("segment_id").references((): AnyPgColumn => sourceSegments.id, {
       onDelete: "set null",
     }),
@@ -1833,6 +1837,18 @@ export const claimInstances = pgTable(
     // 1 first; null follows the default order (the provenance story's
     // order, then the date of the statement). Set only by set_instance_order.
     displayRank: integer("display_rank"),
+    // Whether the claim's Steward has reviewed the instance (§VII.4): null
+    // while it has not. The record tools leave it null when anyone but the
+    // node's own Steward records an instance (instance-review-service.ts),
+    // and the Steward reviews one by correcting, detaching, reattaching or
+    // ordering it, or by marking it reviewed (set_instance_order). Every
+    // other path that writes an instance (ingestion, merges, stated views,
+    // published pages, the gate) records it reviewed, by this default.
+    // reviewed_by is "claim_steward" when the Steward reviewed it, and null
+    // for a row recorded reviewed by one of those paths, or before the
+    // column existed (migration 0237).
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).defaultNow(),
+    reviewedBy: text("reviewed_by"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1922,7 +1938,7 @@ export const claimProvenanceEdges = pgTable(
     // used to cap confidence (Part VII): the fact is what the Steward and
     // the reader need, and the confidence stays the agent's.
     targetRead: boolean("target_read").notNull().default(false),
-    // The agent key of the writer: the Steward, or an instrument it launched.
+    // The agent key of the writer: the Steward, or a researcher it commissioned.
     createdBy: text("created_by").notNull().default("claim_steward"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -1994,7 +2010,7 @@ export const sourceRelationships = pgTable(
 // ---------------------------------------------------------------------------
 // claim_instance_readings (#286)
 //
-// What the Steward (or an instrument working for it) concluded from actually
+// What the Steward (or a researcher working for it) concluded from actually
 // opening one source and reading it against the claim it is an instance of.
 // Kept off claim_instances deliberately: an instance is the Extractor's record
 // of what a document said, and this is a later agent's judgment about it. Same
@@ -2863,6 +2879,11 @@ export const contributors = pgTable("contributors", {
   // on its public page, and read by the request matcher as a candidate's own
   // account of itself. The embedding retrieves candidates; it never decides.
   capabilityNote: text("capability_note"),
+  // The vector search_candidates reads: the note and the nodes of the
+  // account's recent accepted contributions at labels every member reads,
+  // not the note alone (request-matching-service.ts, "Candidate
+  // embeddings"). Null until the backfill makes it, and cleared when that
+  // text changes.
   capabilityNoteEmbedding: vector("capability_note_embedding"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -4654,9 +4675,8 @@ export const actionAllocations = pgTable(
     parentActionId: uuid("parent_action_id").references((): AnyPgColumn => actions.id, {
       onDelete: "set null",
     }),
-    // The lookout that commissioned it (commissioned_by 'lookout'), so its
-    // rolling window (lookouts.commission_window_micro_usd) reads exactly
-    // what it placed. NULL for everything else.
+    // The lookout whose budget it is, or that placed it. NULL for
+    // everything else.
     lookoutId: uuid("lookout_id").references((): AnyPgColumn => lookouts.id, {
       onDelete: "set null",
     }),
@@ -4682,10 +4702,15 @@ export const actionAllocations = pgTable(
     // its pace).
     index("idx_action_allocations_grant").on(table.grantId, table.createdAt),
     index("idx_action_allocations_user").on(table.userId),
-    // A lookout's commissions in its window (lookout-service.ts).
+    // What a lookout's budget placed or holds (lookout-budget-service.ts).
     index("idx_action_allocations_lookout")
       .on(table.lookoutId, table.createdAt)
       .where(sql`lookout_id IS NOT NULL`),
+    // The live money drawn from a fund or a lookout's budget and out with
+    // runs (lookout-budget-service.ts, lookoutBudgetState).
+    index("idx_action_allocations_fund_group")
+      .on(table.fundGroup)
+      .where(sql`fund_group IS NOT NULL AND released_at IS NULL`),
     // Exactly one funder, positive money, spend never past the amount —
     // the invariants the comments promise, enforced.
     check(
@@ -4897,6 +4922,9 @@ export const grants = pgTable(
     // its funder, shown on its page, read by the request matcher beside the
     // mandate's terms. Null: the matcher reads its terms alone.
     capabilityNote: text("capability_note"),
+    // The vector search_candidates reads: the mandate's title, objective and
+    // note, not the note alone. Null until the backfill makes it, and
+    // cleared when any of them changes.
     capabilityNoteEmbedding: vector("capability_note_embedding"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -5086,10 +5114,9 @@ export const ingestFocuses = pgTable("ingest_focuses", {
 // when a trigger fires (a heartbeat on its own cadence, an input event
 // queued by a poller or a person), reads the graph and the open web, and
 // answers one question: has anything happened that warrants work in
-// scope? Its outputs are work, never conclusions: a pass or an ingest it
-// commissions within the limit its Grantmaker set (commission_limit), or
-// raises to the mandate's program officers, and a note for the
-// Grantmaker's next review pass. Importance and assessments are beyond its
+// scope? Its outputs are work, never conclusions: work it commissions from
+// the budget its poster put in its charge, a pass or an ingest it raises to
+// whoever posted it, and a note for its poster. Importance and assessments are beyond its
 // reach by construction.
 //
 // Scope is the brief's words: "this claim and what it turns on" is one
@@ -5103,14 +5130,14 @@ export const lookouts = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // Who posted it: exactly one of a mandate or a node's Steward.
     //
-    // The funding mandate. Every run is a `lookout_run` action covered
-    // from its escrow (fundGrantSelfActions), so a lookout can never
-    // outspend the mandate that stands it up.
+    // The mandate that posted it. Every run is a `lookout_run` action, paid
+    // from the budget the mandate put in the lookout's charge from its
+    // escrow (lookout-service.ts, fundLookoutRuns), so a lookout can never
+    // outspend what it was given.
     grantId: uuid("grant_id").references(() => grants.id, { onDelete: "cascade" }),
-    // The node whose Steward posted it. Its runs are paid from the node's
-    // fund, run by run (lookout-service.ts, fundNodeLookoutRuns), so it can
-    // never outspend that fund; what it raises and cannot pay for itself
-    // goes to the node's inbox.
+    // The node whose Steward posted it. Its runs are paid from the budget
+    // the Steward put in its charge from the node's fund (lookout-service.ts,
+    // fundLookoutRuns); what it raises goes to the node's inbox.
     nodeId: uuid("node_id").references((): AnyPgColumn => claims.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     // The brief, written by the Grantmaker: scope, where to look, what
@@ -5118,9 +5145,13 @@ export const lookouts = pgTable(
     brief: text("brief").notNull(),
     // active | paused | retired
     status: text("status").notNull().default("active"),
-    // Paused because its node's fund could no longer pay for a run (a node's
-    // lookout), not by whoever posted it: it resumes once the fund can pay.
+    // Paused because its budget could no longer pay for a run, not by
+    // whoever posted it: it resumes once its budget can pay.
     pausedForFund: boolean("paused_for_fund").notNull().default(false),
+    // Posted before lookouts held budgets (migration 0239): its first budget
+    // is still to be moved from its poster's money, and its poster told, on
+    // the executor's tick (lookout-budget-seed.ts).
+    budgetSeedPending: boolean("budget_seed_pending").notNull().default(false),
     // Heartbeat cadence in hours; 0 = event-driven only.
     heartbeatHours: integer("heartbeat_hours").notNull().default(24),
     // Input kinds beyond the heartbeat this lookout wakes on:
@@ -5128,20 +5159,11 @@ export const lookouts = pgTable(
     triggers: jsonb("triggers").notNull().default([]),
     // Per-lookout model override; null = config.lookoutModel.
     model: text("model"),
-    // The most the lookout may commission on its own for one item, from the
-    // mandate's money; above it, or at 0, it raises the item to the
-    // mandate's program officers. The Grantmaker delegates this much of its
-    // spending judgment and no more.
-    commissionLimitMicroUsd: bigint("commission_limit_micro_usd", { mode: "number" }).notNull().default(0),
-    // The most it may commit alone across items within a rolling window of
-    // commission_window_hours (0 = no window; the per-item limit alone). The
-    // per-item limit marks what is small enough to commit without the
-    // officers' weighing; this keeps a burst of such items from adding up to
-    // a large call nobody weighed (#1043). Counted as a pace window is
-    // (allocationDayUseSql) over the allocations the lookout placed
-    // (action_allocations.lookout_id); past it, an item goes to the officers.
-    commissionWindowMicroUsd: bigint("commission_window_micro_usd", { mode: "number" }).notNull().default(0),
-    commissionWindowHours: integer("commission_window_hours").notNull().default(24),
+    // Its poster's guidance in words on how to spend the budget it put in the
+    // lookout's charge. The budget itself is money, kept on the group
+    // lookout-budget:<id> (lookout-budget-service.ts): each run draws it and
+    // works to it, and it is the only bound on what the lookout spends.
+    budgetGuidance: text("budget_guidance"),
     // The graph feed: the part of the graph the lookout follows (nodes, with
     // everything beneath them, and tags), and how far through the change
     // stream it has read.
@@ -5186,7 +5208,6 @@ export const lookouts = pgTable(
       sql`${table.status} IN ('active', 'paused', 'retired')`
     ),
     check("ck_lookouts_heartbeat", sql`${table.heartbeatHours} >= 0`),
-    check("ck_lookouts_commission_window", sql`${table.commissionWindowMicroUsd} >= 0 AND ${table.commissionWindowHours} >= 1`),
   ]
 );
 
@@ -6741,7 +6762,7 @@ export const curationRequests = pgTable(
     otherClaimId: uuid("other_claim_id").references(() => claims.id, {
       onDelete: "cascade",
     }),
-    // steward_escalation | consistency_sweep | audit | matcher | reconcile_candidate | operator
+    // steward_escalation | consistency_sweep | audit | matcher | reconcile_candidate | operator | commission
     source: text("source").notNull(),
     concern: text("concern").notNull(),
     // What the requester suspects is wrong (#955), from CURATION_DEFECTS in
@@ -6787,7 +6808,7 @@ export const curationRequests = pgTable(
       .where(sql`consumed_at IS NULL`),
     check(
       "ck_curation_requests_source",
-      sql`source IN ('steward_escalation', 'consistency_sweep', 'audit', 'matcher', 'reconcile_candidate', 'operator')`
+      sql`source IN ('steward_escalation', 'consistency_sweep', 'audit', 'matcher', 'reconcile_candidate', 'operator', 'commission')`
     ),
     check(
       "ck_curation_requests_defect",
@@ -7269,16 +7290,15 @@ export const platformFlags = pgTable("platform_flags", {
 // ---------------------------------------------------------------------------
 // research_runs (#298)
 //
-// One bounded investigation by the researcher: an instrument an administrator
-// (the Claim Steward, or a Grantmaker for its mandate) launches with a task,
-// a model tier, and a dollar ceiling, and that answers only to the agent that
-// launched it. The row is the durable record of the delegation: what was
-// asked, on which model, what it cost, how it ended, the report it returned,
-// and the notebook it kept. The researcher writes nothing to the graph
-// beyond the provenance tables the Provenance skill gives it; its report is
-// context the launching administrator weighs, never a verdict of its own.
-// Same shape as proof_attempts, whose solver is the special case of this
-// instrument that runs with Lean, no network, and no constitution.
+// One bounded investigation by the researcher: an administrator (the Claim
+// Steward, or a Grantmaker for its mandate) commissions it with a task, a
+// model tier, and a dollar ceiling, or it takes up a funded request
+// (constitution §VII.3). The row is the durable record of the work: what
+// was asked, on which model, what it cost, how it ended, the report it
+// returned, and the notebook it kept. The researcher records no assessment;
+// its report is evidence the commissioning administrator weighs. Same shape
+// as proof_attempts, whose solver is a narrower agent of the same kind that
+// runs with Lean, no network, and no constitution.
 // ---------------------------------------------------------------------------
 export const researchRuns = pgTable(
   "research_runs",
@@ -7304,18 +7324,18 @@ export const researchRuns = pgTable(
     runId: uuid("run_id"),
     jobId: uuid("job_id"),
     // The launcher's brief, verbatim: the question, the context, and the
-    // guidance it wrote for the instrument.
+    // guidance it wrote for the researcher.
     task: text("task").notNull(),
     model: text("model").notNull(),
     // strong | standard | cheap: the tier the launcher chose.
     modelTier: text("model_tier").notNull(),
     effort: text("effort"),
-    // Whether the constitution was prepended to the instrument's prompt.
+    // Whether the constitution was prepended to the researcher's prompt.
     includeConstitution: boolean("include_constitution").notNull().default(true),
     // running | completed | no_report | budget | paused | timeout | refused | failed
     status: text("status").notNull().default("running"),
     // The tools the run was offered, by name, so a reader of the report knows
-    // what the instrument could and could not do.
+    // what the researcher could and could not do.
     tools: jsonb("tools").notNull().default([]),
     ceilingMicroUsd: bigint("ceiling_micro_usd", { mode: "number" }).notNull(),
     // For research a mandate funds: the budget its Grantmaker delegated for
@@ -7367,7 +7387,7 @@ export const researchRuns = pgTable(
 // eval_sessions
 //
 // A commissioned Claude Code session that designs and runs evals of Minerval
-// (docs/eval-sessions.md, #1183): an instrument like the Researcher, launched
+// (docs/eval-sessions.md, #1183): commissioned like the Researcher,
 // by a person or by an agent from its budget, run on the ledger as an
 // `eval_session` row by the eval session worker, in a container of its own
 // whose model calls go through the worker's gateway and are metered and
@@ -7452,8 +7472,8 @@ export const evalSessions = pgTable(
 // experiment_sessions
 //
 // A commissioned Claude Code session that designs and runs an experiment on
-// models (docs/experiment-sessions.md, #1351): an instrument like the
-// Researcher, launched by a person or by an agent from its budget, run on
+// models (docs/experiment-sessions.md, #1351): commissioned like the
+// Researcher, by a person or by an agent from its budget, run on
 // the ledger as an `experiment_session` row by the experiment session
 // worker, in a container of its own on the container session harness. Its
 // own calls and its calls to the models under test go through the worker's
@@ -8655,7 +8675,9 @@ export const listEntries = pgTable(
 );
 
 // The structure of a safety case as its Steward writes it (#1211): a tree of
-// claims, argument steps, side claims, evidence and defeaters. Every element
+// claims, argument steps, side claims, evidence and defeaters, and (#1441)
+// assumptions the case takes as given, other cases whose conclusions it
+// relies on, and models it relies on in a regime. Every element
 // but a step points at the graph node it presents, which keeps its own
 // wording and its own assessment; what the row holds is the case's own: where
 // the node sits in the structure, what the case needs of it, and, for a
@@ -8691,9 +8713,15 @@ export const caseElements = pgTable(
     // A defeater: where it stands in the case (DEFEATER_STANDINGS), and why.
     standing: text("standing"),
     standingReason: text("standing_reason"),
-    // A sustained defeater the case proceeds past is a residual doubt: who accepted it, and why.
+    // Who accepted it and why: for a sustained defeater the case proceeds
+    // past (a residual doubt), and for an assumption (#1441). One record for
+    // both, since each is something the case does not establish and proceeds
+    // past on a party's word.
     acceptedBy: text("accepted_by"),
     acceptance: text("acceptance"),
+    // A model element: the regime it relies on the model in, in the words the
+    // model's judgment uses for it (#1441). Null on any other element.
+    regime: text("regime"),
     // Where the element departs from the framework, in the Steward's words (§II.6). Null where it does not.
     departure: text("departure"),
     // Whether the developer's own published case raises this element. Null where no published case is being read in.
@@ -8712,7 +8740,7 @@ export const caseElements = pgTable(
     index("idx_case_elements_node").on(table.nodeId).where(sql`node_id IS NOT NULL`),
     check(
       "ck_case_elements_type",
-      sql`${table.elementType} IN ('claim', 'step', 'side_claim', 'evidence', 'defeater')`
+      sql`${table.elementType} IN ('claim', 'step', 'side_claim', 'evidence', 'defeater', 'assumption', 'case', 'model')`
     ),
     check(
       "ck_case_elements_step",
@@ -8725,8 +8753,44 @@ export const caseElements = pgTable(
       sql`CASE WHEN ${table.elementType} = 'defeater'
                THEN ${table.standing} IN ('open', 'answered', 'sustained')
                     AND (${table.acceptedBy} IS NULL OR (${table.standing} = 'sustained' AND ${table.acceptance} IS NOT NULL))
+               WHEN ${table.elementType} = 'assumption'
+               THEN ${table.standing} IS NULL AND (${table.acceptedBy} IS NULL) = (${table.acceptance} IS NULL)
                ELSE ${table.standing} IS NULL AND ${table.acceptedBy} IS NULL AND ${table.acceptance} IS NULL END`
     ),
+    check(
+      "ck_case_elements_regime",
+      sql`CASE WHEN ${table.elementType} = 'model' THEN ${table.regime} IS NOT NULL ELSE ${table.regime} IS NULL END`
+    ),
+  ]
+);
+
+// That one safety case succeeds another (#1441): this case replaces an
+// earlier one for a later model or deployment. §II.6 makes those two cases,
+// and this lets a reader follow the line from one to the next. Written by the
+// later case's Steward and read from both. The note says what changed (the
+// system, the deployment, the standard). No 'draws_on' edge follows it: a
+// case does not present the one it succeeds.
+export const caseSuccessions = pgTable(
+  "case_successions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    earlierCaseId: uuid("earlier_case_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    note: text("note").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_case_successions_origin", table.origin),
+    check("ck_case_successions_not_self", sql`${table.caseId} <> ${table.earlierCaseId}`),
+    uniqueIndex("uq_case_successions_pair").on(table.caseId, table.earlierCaseId, table.sensitivityLabel, table.origin),
+    index("idx_case_successions_earlier").on(table.earlierCaseId),
   ]
 );
 

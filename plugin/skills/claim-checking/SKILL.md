@@ -247,7 +247,14 @@ skill bundles it in full, and the section numbers below point into it.
   in it. Its `standing` (`open`, `answered`, `sustained`) is the case's;
   the claim it presents keeps its own status, and outside the case it is
   not a defeater of anything. A sustained defeater with `accepted_by` is a
-  residual doubt: say who accepted it. `safety_case.form.failures` says
+  residual doubt: say who accepted it. An `assumption` is something the
+  case takes as given without establishing it; with `accepted_by` it is
+  accepted, and say by whom. A `case` element relies on another case's
+  conclusion and its verdict; a `model` element relies on a model in the
+  `regime` it names, with the model's judgment there. `succeeds` and
+  `succeeded_by` name earlier and later cases for other models or
+  deployments: report the case you were asked about, not its successor.
+  `safety_case.form.failures` says
   where the case does not have its framework's form; that is a check of
   form and not a judgment of whether any step is sound.
 - **A model's judgment is about the model.** A model (`model` on

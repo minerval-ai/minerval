@@ -25,6 +25,7 @@ import {
   withPassBudget,
 } from "../llm/usage-context.js";
 import { generateEmbedding } from "./embedding-service.js";
+import { memberLabels } from "../labels.js";
 import { GUEST_EXTERNAL_ID_PREFIX } from "./guest-account.js";
 import { capMicroUsd } from "./owl.js";
 import { CLOSED_REQUEST_STATES } from "../schemas/kinds.js";
@@ -67,6 +68,12 @@ export interface Candidate {
   similarity?: number;
 }
 
+/** Accounts a request may be matched with: people and organizations in good standing, not guests. */
+const ELIGIBLE_ACCOUNT = `c.kind IN ('person', 'organization') AND NOT c.is_suspended
+  AND (c.external_id IS NULL OR c.external_id NOT LIKE '${GUEST_EXTERNAL_ID_PREFIX}%')`;
+/** Mandates a request may be matched with: those still running. */
+const ELIGIBLE_MANDATE = `g.status IN ('active', 'planning', 'pending_approval')`;
+
 // ---------------------------------------------------------------------------
 // Capability notes
 // ---------------------------------------------------------------------------
@@ -80,27 +87,16 @@ function cleanNote(note: string | null): string | null {
   return text;
 }
 
-async function embedNote(note: string | null): Promise<string | null> {
-  if (!note) return null;
-  try {
-    return `[${(await generateEmbedding(note)).join(",")}]`;
-  } catch (err) {
-    // The note is kept and shown; it is found by keyword until it is embedded again.
-    console.error("[matching] note embedding failed:", err instanceof Error ? err.message : String(err));
-    return null;
-  }
-}
-
 /** Write or clear an account's capability note. Shown on its public page. */
 export async function setAccountCapabilityNote(accountId: string, note: string | null): Promise<{ capability_note: string | null }> {
   const text = cleanNote(note);
-  const embedding = await embedNote(text);
   const rows = await rawQuery<{ capability_note: string | null }>(
-    `UPDATE contributors SET capability_note = $2, capability_note_embedding = $3::vector
+    `UPDATE contributors SET capability_note = $2, capability_note_embedding = NULL
       WHERE id = $1 RETURNING capability_note`,
-    [accountId, text, embedding]
+    [accountId, text]
   );
   if (rows.length === 0) throw new MatchingError("Account not found", 404);
+  await embedCandidateNow("account", accountId);
   return rows[0]!;
 }
 
@@ -116,24 +112,139 @@ export async function setMandateCapabilityNote(input: {
     throw new MatchingError("A mandate's capability note is written by its funder", 403);
   }
   const text = cleanNote(input.note);
-  const embedding = await embedNote(text);
   const [row] = await rawQuery<{ capability_note: string | null }>(
-    `UPDATE grants SET capability_note = $2, capability_note_embedding = $3::vector, updated_at = now()
+    `UPDATE grants SET capability_note = $2, capability_note_embedding = NULL, updated_at = now()
       WHERE id = $1 RETURNING capability_note`,
-    [input.mandateId, text, embedding]
+    [input.mandateId, text]
   );
+  await embedCandidateNow("mandate", input.mandateId);
   return row!;
+}
+
+// ---------------------------------------------------------------------------
+// Candidate embeddings
+// ---------------------------------------------------------------------------
+//
+// search_candidates searches every account and mandate by meaning, not only
+// those that wrote a note. Each carries one vector
+// (capability_note_embedding) of everything the search reads of it: a
+// mandate's title, objective and note; an account's note and the nodes of
+// its most recent accepted contributions at a label every member reads.
+// Retrieval only: what an account
+// has worked on is not what it can supply, and the matcher reads and judges
+// each candidate (§VII.4). Whatever changes that text clears the vector
+// (clearCandidateEmbedding), and the backfill (workers/
+// candidate-embedding-backfill.ts) gives a vector to every row that lacks
+// one, existing rows included.
+
+/** How many of an account's most recent accepted contributions its vector reads. */
+const ACCOUNT_RECENT_NODES = 10;
+
+/** The text a mandate's vector is made from. */
+export function mandateEmbeddingText(m: { title: string | null; objective: string | null; note: string | null }): string | null {
+  const parts = [m.title, m.objective, m.note].map((p) => p?.trim()).filter((p): p is string => !!p);
+  return parts.length ? parts.join("\n\n") : null;
+}
+
+/** The text an account's vector is made from. */
+export function accountEmbeddingText(a: { note: string | null; nodes: string[] }): string | null {
+  const parts = [
+    ...(a.note?.trim() ? [a.note.trim()] : []),
+    ...(a.nodes.length ? [`Has contributed to: ${a.nodes.map((n) => n.slice(0, 300)).join("; ")}`] : []),
+  ];
+  return parts.length ? parts.join("\n\n") : null;
+}
+
+async function candidateEmbeddingText(kind: MatchKind, id: string): Promise<string | null> {
+  if (kind === "mandate") {
+    const [g] = await rawQuery<{ title: string | null; objective: string | null; note: string | null }>(
+      `SELECT mandate->>'title' AS title, mandate->>'objective' AS objective, capability_note AS note FROM grants WHERE id = $1`,
+      [id]
+    );
+    return g ? mandateEmbeddingText(g) : null;
+  }
+  const [c] = await rawQuery<{ note: string | null }>(`SELECT capability_note AS note FROM contributors WHERE id = $1`, [id]);
+  if (!c) return null;
+  const nodes = await rawQuery<{ text: string }>(
+    `SELECT cl.text FROM (
+        SELECT k.claim_id, max(k.submitted_at) AS at FROM contributions k
+         WHERE k.contributor_id = $1 AND k.review_status = 'accepted' AND k.claim_id IS NOT NULL
+           AND k.sensitivity_label = ANY($3::text[])
+         GROUP BY k.claim_id ORDER BY at DESC LIMIT $2
+      ) r JOIN claims cl ON cl.id = r.claim_id AND cl.sensitivity_label = ANY($3::text[])
+      ORDER BY r.at DESC`,
+    // Only what every member reads: the vector is searched by readers at
+    // every label, so a node at a label above would rank accounts by text
+    // those readers cannot read.
+    [id, ACCOUNT_RECENT_NODES, memberLabels()]
+  );
+  return accountEmbeddingText({ note: c.note, nodes: nodes.map((n) => n.text) });
+}
+
+/**
+ * Give one candidate its vector. False when it has nothing to embed or the
+ * embedder failed; the row is then left for the backfill.
+ */
+export async function embedCandidate(kind: MatchKind, id: string): Promise<boolean> {
+  const text = await candidateEmbeddingText(kind, id);
+  if (!text) return false;
+  const vector = `[${(await generateEmbedding(text)).join(",")}]`;
+  await rawQuery(
+    `UPDATE ${kind === "mandate" ? "grants" : "contributors"} SET capability_note_embedding = $2::vector WHERE id = $1`,
+    [id, vector]
+  );
+  return true;
+}
+
+/** Embed now where the embedder answers; otherwise the backfill does it. */
+async function embedCandidateNow(kind: MatchKind, id: string): Promise<void> {
+  await embedCandidate(kind, id).catch((err: unknown) => {
+    console.error(`[matching] embedding ${kind} ${id} failed; left for the backfill:`, err instanceof Error ? err.message : String(err));
+  });
+}
+
+/** What the search reads of a candidate changed: its vector is made again by the backfill. */
+export async function clearCandidateEmbedding(kind: MatchKind, id: string): Promise<void> {
+  await rawQuery(`UPDATE ${kind === "mandate" ? "grants" : "contributors"} SET capability_note_embedding = NULL WHERE id = $1`, [id]);
+}
+
+/**
+ * Give a vector to a bounded batch of eligible candidates that lack one and
+ * have something to embed. A row that fails stays pending for the next tick.
+ */
+export async function backfillCandidateEmbeddings(limit: number): Promise<{ pending: number; embedded: number; failed: number }> {
+  const rows = await rawQuery<{ kind: MatchKind; id: string }>(
+    `(SELECT 'mandate' AS kind, g.id FROM grants g
+       WHERE g.capability_note_embedding IS NULL AND ${ELIGIBLE_MANDATE}
+         AND (g.capability_note IS NOT NULL OR g.mandate->>'title' IS NOT NULL OR g.mandate->>'objective' IS NOT NULL)
+       ORDER BY g.created_at LIMIT $1)
+     UNION ALL
+     (SELECT 'account' AS kind, c.id FROM contributors c
+       WHERE c.capability_note_embedding IS NULL AND ${ELIGIBLE_ACCOUNT}
+         AND (c.capability_note IS NOT NULL
+              OR EXISTS (SELECT 1 FROM contributions k JOIN claims cl ON cl.id = k.claim_id
+                          WHERE k.contributor_id = c.id AND k.review_status = 'accepted'
+                            AND k.sensitivity_label = ANY($2::text[]) AND cl.sensitivity_label = ANY($2::text[])))
+       ORDER BY c.created_at LIMIT $1)`,
+    [Math.max(1, limit), memberLabels()]
+  );
+  const batch = rows.slice(0, Math.max(1, limit));
+  const result = { pending: batch.length, embedded: 0, failed: 0 };
+  for (const r of batch) {
+    try {
+      if (await embedCandidate(r.kind, r.id)) result.embedded++;
+      else result.failed++;
+    } catch (err) {
+      result.failed++;
+      console.error(`[matching] candidate embedding backfill failed for ${r.kind} ${r.id}:`, err instanceof Error ? err.message : String(err));
+    }
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------
 // Candidates
 // ---------------------------------------------------------------------------
-
-/** Accounts a request may be matched with: people and organizations in good standing, not guests. */
-const ELIGIBLE_ACCOUNT = `c.kind IN ('person', 'organization') AND NOT c.is_suspended
-  AND (c.external_id IS NULL OR c.external_id NOT LIKE '${GUEST_EXTERNAL_ID_PREFIX}%')`;
-/** Mandates a request may be matched with: those still running. */
-const ELIGIBLE_MANDATE = `g.status IN ('active', 'planning', 'pending_approval')`;
 
 /** Whom a request is never matched with: whoever filed it. */
 export interface MatchExclusions {
@@ -212,7 +323,7 @@ export async function nearbyCandidates(requestId: string, exclude: MatchExclusio
  * Search accounts' and mandates' capability notes by meaning, and mandates'
  * terms by keyword. Retrieval only: the closest are not thereby well placed.
  */
-export async function searchCandidates(query: string, exclude: MatchExclusions, limit = 8): Promise<Candidate[]> {
+export async function searchCandidates(query: string, limit = 8): Promise<Candidate[]> {
   const q = query.trim();
   if (!q) return [];
   let vector: string | null = null;
@@ -227,23 +338,23 @@ export async function searchCandidates(query: string, exclude: MatchExclusions, 
       `SELECT c.id, c.display_name AS name, c.capability_note AS note,
               ${vector ? `1 - (c.capability_note_embedding <=> $1::vector)` : "NULL::float"} AS similarity
          FROM contributors c
-        WHERE c.capability_note IS NOT NULL AND ${ELIGIBLE_ACCOUNT} AND c.id IS DISTINCT FROM $2
-          AND (${vector ? "c.capability_note_embedding IS NOT NULL OR " : ""}c.capability_note ILIKE $3)
+        WHERE ${ELIGIBLE_ACCOUNT}
+          AND (${vector ? "c.capability_note_embedding IS NOT NULL OR " : ""}c.capability_note ILIKE $2)
         ORDER BY ${vector ? "c.capability_note_embedding <=> $1::vector NULLS LAST," : ""} c.id
-        LIMIT $4`,
-      [vector, exclude.accountId, keyword, limit]
+        LIMIT $3`,
+      [vector, keyword, limit]
     ),
     rawQuery<{ id: string; name: string; note: string | null; objective: string | null; similarity: number | null }>(
       `SELECT g.id, COALESCE(g.mandate->>'title', 'A mandate') AS name, g.capability_note AS note,
               g.mandate->>'objective' AS objective,
               ${vector ? `1 - (g.capability_note_embedding <=> $1::vector)` : "NULL::float"} AS similarity
          FROM grants g
-        WHERE ${ELIGIBLE_MANDATE} AND g.id IS DISTINCT FROM $2
-          AND (${vector ? "g.capability_note_embedding IS NOT NULL OR " : ""}g.capability_note ILIKE $3
-               OR g.mandate->>'title' ILIKE $3 OR g.mandate->>'objective' ILIKE $3 OR g.scope_query ILIKE $3)
+        WHERE ${ELIGIBLE_MANDATE}
+          AND (${vector ? "g.capability_note_embedding IS NOT NULL OR " : ""}g.capability_note ILIKE $2
+               OR g.mandate->>'title' ILIKE $2 OR g.mandate->>'objective' ILIKE $2 OR g.scope_query ILIKE $2)
         ORDER BY ${vector ? "g.capability_note_embedding <=> $1::vector NULLS LAST," : ""} g.created_at
-        LIMIT $4`,
-      [vector, exclude.mandateId, keyword, limit]
+        LIMIT $3`,
+      [vector, keyword, limit]
     ),
   ]);
   const round = (s: number | null) => (s == null ? undefined : Number(s.toFixed(3)));
@@ -255,23 +366,35 @@ export async function searchCandidates(query: string, exclude: MatchExclusions, 
   ];
 }
 
-/** One candidate in full: its note, a mandate's terms, and its public work on the request's nodes. */
-export async function getCandidate(kind: MatchKind, id: string, requestId: string): Promise<(Candidate & { work: string[] }) | null> {
+/**
+ * One candidate in full: its note, a mandate's terms, and an account's
+ * accepted contributions: those to the nodes a request bears on when a
+ * request is given, else its most recent anywhere.
+ */
+export async function getCandidate(kind: MatchKind, id: string, requestId: string | null = null): Promise<(Candidate & { work: string[] }) | null> {
   if (kind === "account") {
     const [c] = await rawQuery<{ id: string; name: string; kind: string; note: string | null }>(
       `SELECT c.id, c.display_name AS name, c.kind, c.capability_note AS note FROM contributors c WHERE c.id = $1 AND ${ELIGIBLE_ACCOUNT}`,
       [id]
     );
     if (!c) return null;
-    const work = await rawQuery<{ contribution_type: string; content: string; text: string }>(
-      `SELECT k.contribution_type, k.content, cl.text
-         FROM request_targets t
-         JOIN contributions k ON k.claim_id = t.claim_id AND k.review_status = 'accepted' AND k.contributor_id = $2
-         JOIN claims cl ON cl.id = t.claim_id
-        WHERE t.request_id = $1
-        ORDER BY k.submitted_at DESC LIMIT 5`,
-      [requestId, id]
-    );
+    const work = requestId
+      ? await rawQuery<{ contribution_type: string; content: string; text: string }>(
+          `SELECT k.contribution_type, k.content, cl.text
+             FROM request_targets t
+             JOIN contributions k ON k.claim_id = t.claim_id AND k.review_status = 'accepted' AND k.contributor_id = $2
+             JOIN claims cl ON cl.id = t.claim_id
+            WHERE t.request_id = $1
+            ORDER BY k.submitted_at DESC LIMIT 5`,
+          [requestId, id]
+        )
+      : await rawQuery<{ contribution_type: string; content: string; text: string }>(
+          `SELECT k.contribution_type, k.content, cl.text
+             FROM contributions k JOIN claims cl ON cl.id = k.claim_id
+            WHERE k.contributor_id = $1 AND k.review_status = 'accepted'
+            ORDER BY k.submitted_at DESC LIMIT 5`,
+          [id]
+        );
     return {
       kind, id: c.id, name: c.name, note: c.note,
       work: work.map((w) => `${w.contribution_type} on "${w.text.slice(0, 200)}": ${w.content.replace(/\s+/g, " ").slice(0, 400)}`),
@@ -391,6 +514,13 @@ export async function matchRequest(requestId: string, opts: { model?: string } =
     return { ran: false, reason: "The matcher did not record a conclusion within its budget; the request is left unmatched." };
   }
   await recordMatches(requestId, decision.matches, decision.runId);
+  // A mandate named is told in its inbox, where its officers decide whether
+  // to pay for the work; a person named finds it among the requests for them.
+  const named = decision.matches.filter((m) => m.kind === "mandate");
+  if (named.length > 0) {
+    const { raiseMatchedRequest } = await import("./maintenance-funding.js");
+    for (const m of named) await raiseMatchedRequest({ requestId, grantId: m.id, reason: m.reason });
+  }
   const views = (await matchViews([{ id: requestId, matches: storedFrom(decision.matches) }])).get(requestId) ?? [];
   return { ran: true, matches: views, reasoning: decision.reasoning, spentMicroUsd: (meter?.billedMicroUsd ?? 0) - before };
 }

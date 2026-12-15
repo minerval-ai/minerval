@@ -119,8 +119,10 @@ export const CLAIM_VIEW_DESCRIPTION =
   "what was considered and left out, its fidelity with the assessment (`assessment.id` is what a finding cites, as an artifact_assessment), " +
   "and `stale`, true when an entry moved, joined or left since the list was judged; a list's fidelity is never a verdict on its entries; " +
   "`safety_case` on a safety case (§II.6): its specification (system, deployment, standard, framework), `conclusion` with the graph's own " +
-  "assessment of it, its structure (`elements`: claims, steps with their building block, side claims, evidence, and defeaters with where each " +
-  "stands, each presenting a graph node with that node's own judgment), `form` (where it fails its framework's form), `counts_against`, its " +
+  "assessment of it, its structure (`elements`: claims, steps with their building block, side claims, evidence, defeaters with where each " +
+  "stands, assumptions with who accepted them, other cases it relies on with their verdicts, and models it relies on with the `regime` and " +
+  "the model's judgment there, each presenting a graph node with that node's own judgment), `form` (where it fails its framework's form), " +
+  "`counts_against`, `succeeds` and `succeeded_by` (earlier and later cases, each with what changed), its " +
   "fidelity, and `verdict`: whether the case establishes its conclusion to its standard, which is a statement about the case and is not the " +
   "conclusion's assessment; a defeater is the case's name for the part an ordinary claim plays in it; " +
   "`model` on a model (§II.6), which is the one its title names: `document` " +

@@ -1,7 +1,7 @@
 /**
  * The tools of a safety case's Steward (constitution §II.6, #1211): keep the
  * specification clear, write and revise the structure, record where each
- * defeater stands, and judge the case. Each acts on the run's own node and
+ * defeater stands, record the case it succeeds (#1441), and judge the case. Each acts on the run's own node and
  * takes no node id for the case, so a Steward cannot write to another
  * node's case (Part VII, "Working Together").
  *
@@ -26,7 +26,9 @@ import {
   getCaseDetail,
   recordCaseAssessment,
   removeCaseElement,
+  removeCaseSuccession,
   restateCaseSpec,
+  setCaseSuccession,
   setDefeaterStanding,
   writeCaseElement,
 } from "../../services/safety-case-service.js";
@@ -95,15 +97,38 @@ export function getCaseToolDefinitions(): Tool[] {
         "hangs under and is one of the framework's building blocks; a side claim hangs under its step and says why " +
         "the step is legitimate; a claim hangs under the step it is a premise of, or under the defeater its subcase " +
         "answers; evidence hangs under an evidence incorporation step; a defeater hangs under what it doubts and " +
-        "starts open. Every element but a step presents a node the graph holds: find it with match_claim, or mint it " +
-        "with propose_node. The answer lists where the case's form now fails; nothing is refused for a failure of form.",
+        "starts open. An assumption hangs under the claim, step or side claim that takes it as given, presents a " +
+        "claim, and is not argued for; it counts against the case until accepted_by and acceptance record who " +
+        "accepted it and why. A case element presents another safety case and relies on its conclusion; it hangs " +
+        "where a premise claim would (under a step, or under a defeater it answers), and counts against this case " +
+        "while that case's verdict is not established. A case that relies on this one, directly or through others, " +
+        "is refused. A model element presents a model and names the regime the case relies on it in; it hangs " +
+        "under what relies on it, and the page shows the model's judgment in a regime of the same words. Every " +
+        "element but a step presents a node the graph holds: find it with match_claim, or mint it with " +
+        "propose_node. The answer lists where the case's form now fails; nothing is refused for a failure of form.",
       input_schema: {
         type: "object",
         properties: {
           element_id: { type: "string", description: "The element to revise. Omit to add one." },
           type: { type: "string", enum: [...CASE_ELEMENT_TYPES] },
           parent_id: { type: "string", description: "The element this one hangs under. Required when adding; an element keeps its place when revised." },
-          node_id: { type: "string", description: "The claim (or quantity) the element presents. Required for every element but a step." },
+          node_id: {
+            type: "string",
+            description:
+              "The node the element presents: a claim (or quantity), another safety case for a case element, a model for a " +
+              "model element. Required for every element but a step.",
+          },
+          regime: {
+            type: "string",
+            description: "A model element: the regime or question the case relies on the model in. Required of a model element and of no other.",
+          },
+          accepted_by: {
+            type: "string",
+            description:
+              "An assumption: the party that accepted it, only where that party has said so. On a revision, omit to keep the " +
+              "acceptance recorded; give an empty string to take it back.",
+          },
+          acceptance: { type: "string", description: "An assumption: why it was accepted, and where that party said so." },
           block: { type: "string", enum: [...CASE_BLOCKS], description: "A step's building block: the case's own reading of the inference." },
           argument_id: { type: "string", description: "A step: the argument (§III.2) it is the case's reading of, where the graph holds one." },
           statement: {
@@ -151,6 +176,30 @@ export function getCaseToolDefinitions(): Tool[] {
       },
     },
     {
+      name: "set_case_succession",
+      description:
+        "Record that this case succeeds an earlier safety case: it replaces that case for a later model or deployment " +
+        "(§II.6). Shown on both cases' pages. Recording again for the same earlier case replaces the note. A case " +
+        "that already succeeds this one, directly or through others, is refused.",
+      input_schema: {
+        type: "object",
+        properties: {
+          earlier_case_id: { type: "string" },
+          note: { type: "string", description: "Reader-facing: what changed from the earlier case (the system, the deployment, the standard)." },
+        },
+        required: ["earlier_case_id", "note"],
+      },
+    },
+    {
+      name: "remove_case_succession",
+      description: "Take back that this case succeeds an earlier one. Say why in reason.",
+      input_schema: {
+        type: "object",
+        properties: { earlier_case_id: { type: "string" }, reason: { type: "string" } },
+        required: ["earlier_case_id", "reason"],
+      },
+    },
+    {
       name: "check_case_form",
       description:
         "Read this case's structure as it stands: every element with its id, where the form fails under the case's " +
@@ -167,8 +216,8 @@ export function getCaseToolDefinitions(): Tool[] {
         "structure does not support, and you cannot yet repair it); ill_specified (the specification does not fix " +
         "which system, deployment or standard the case is about, or quietly asserts something contested). verdict " +
         "says whether the case establishes its conclusion to the standard in its specification. The burden is on " +
-        "the case: established is refused while a defeater is open, a sustained one is unaccepted, or a failure of " +
-        "form has no stated departure. The verdict is about the case; it is not the conclusion's assessment and " +
+        "the case: established is refused while a defeater is open, a sustained one or an assumption is unaccepted, " +
+        "a case it relies on does not establish its conclusion, or a failure of form has no stated departure. The verdict is about the case; it is not the conclusion's assessment and " +
         "changes nothing in it.",
       input_schema: {
         type: "object",
@@ -279,6 +328,7 @@ async function executeCaseToolImpl(name: string, input: Record<string, unknown>,
           return refuse((await mergedAliasRefusal(nodeId))?.message ?? `No active node ${nodeId}.`);
         }
       }
+      const acceptanceGiven = "accepted_by" in input || "acceptance" in input;
       const { id } = await writeCaseElement({
         caseId,
         elementId: optStr(input.element_id) ?? null,
@@ -287,6 +337,8 @@ async function executeCaseToolImpl(name: string, input: Record<string, unknown>,
         nodeId: nodeId ?? null,
         argumentId: optStr(input.argument_id) ?? null,
         block: (optStr(input.block) as CaseBlock | undefined) ?? null,
+        regime: optStr(input.regime) ?? null,
+        ...(acceptanceGiven ? { acceptedBy: optStr(input.accepted_by) ?? null, acceptance: optStr(input.acceptance) ?? null } : {}),
         statement: str(input.statement),
         departure: optStr(input.departure) ?? null,
         raisedInPublished: typeof input.raised_in_published === "boolean" ? input.raised_in_published : null,
@@ -311,6 +363,15 @@ async function executeCaseToolImpl(name: string, input: Record<string, unknown>,
       });
       return ok(`Recorded the defeater as ${standing}.`, await formNote(caseId));
     }
+    case "set_case_succession": {
+      await setCaseSuccession({ caseId, earlierCaseId: str(input.earlier_case_id), note: str(input.note), createdBy: by });
+      return ok("Recorded that this case succeeds the earlier one.");
+    }
+    case "remove_case_succession": {
+      if (!str(input.reason)) return refuse("Say why the succession is taken back.");
+      await removeCaseSuccession({ caseId, earlierCaseId: str(input.earlier_case_id) });
+      return ok("Took back the succession.");
+    }
     case "check_case_form": {
       const detail = await getCaseDetail(caseId);
       return ok("The structure as it stands.", {
@@ -322,12 +383,18 @@ async function executeCaseToolImpl(name: string, input: Record<string, unknown>,
           statement: e.statement,
           ...(e.node ? { node_id: e.node.id, node: e.node.text, graph_judgment: e.node.judgment } : {}),
           ...(e.type === "defeater" ? { standing: e.standing, accepted_by: e.accepted_by ?? null } : {}),
+          ...(e.type === "assumption" ? { accepted_by: e.accepted_by ?? null } : {}),
+          ...(e.type === "case" && e.node ? { conclusion: e.node.conclusion ?? null } : {}),
+          ...(e.type === "model" ? { regime: e.regime ?? null } : {}),
           ...(e.departure ? { departure: e.departure } : {}),
           changed_since_judged: e.changed_since,
         })),
         form: detail.form,
         counts_against: detail.counts_against,
         residual_doubts: detail.residual_doubts,
+        accepted_assumptions: detail.accepted_assumptions,
+        succeeds: detail.succeeds,
+        succeeded_by: detail.succeeded_by,
       });
     }
     case CASE_ASSESSMENT_TOOL: {

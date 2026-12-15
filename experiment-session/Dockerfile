@@ -26,7 +26,7 @@ RUN useradd -m -s /bin/bash session && chown -R session:session /opt/venv
 WORKDIR /opt/runner
 COPY package.json ./
 RUN npm install --omit=dev && npm cache clean --force
-COPY runner.mjs ./
+COPY *.mjs ./
 RUN mkdir -p /work && chown session:session /work
 
 USER session

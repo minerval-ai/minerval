@@ -340,7 +340,10 @@ report Audit's triage finds to be about Minerval's machinery (`about` on
   whether a person decides as well. A report is the one kind whose gate
   starts with a person deciding, since nobody outside asked for it; an
   administrator can leave it to the Redactor. A person at the gate can let
-  the facts go and hold the words.
+  the facts go and hold the words. A report leaves once, so it waits at the
+  gate until the report itself is consented and each of its parts is
+  consented or held (below, "What goes outside" in
+  [the-gate.md](the-gate.md)).
 - **What leaves**: the public graph's `POST /reports` under the
   organization's account, marked `private`, with the parts as released
   (`src/services/gate-outside.ts`).

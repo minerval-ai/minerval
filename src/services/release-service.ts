@@ -900,10 +900,11 @@ async function readPage(
       ? await rawQuery<{
           id: string; element_type: string; parent_id: string | null; block: string | null; statement: string;
           standing: string | null; standing_reason: string | null; accepted_by: string | null; acceptance: string | null;
-          departure: string | null; node_id: string | null; node_text: string | null; node_label: string | null; mirrored: boolean | null;
+          departure: string | null; regime: string | null; node_id: string | null; node_text: string | null; node_label: string | null;
+          mirrored: boolean | null;
         }>(
           `SELECT e.id, e.element_type, e.parent_id, e.block, e.statement, e.standing, e.standing_reason, e.accepted_by,
-                  e.acceptance, e.departure, e.node_id, c.text AS node_text, c.sensitivity_label AS node_label,
+                  e.acceptance, e.departure, e.regime, e.node_id, c.text AS node_text, c.sensitivity_label AS node_label,
                   c.origin = 'mirror' AS mirrored
              FROM case_elements e LEFT JOIN claims c ON c.id = e.node_id
             WHERE e.case_id = $1 AND e.sensitivity_label = $2
@@ -913,14 +914,17 @@ async function readPage(
       : [];
   const numberOf = new Map(elements.map((e, n) => [e.id, n + 1]));
   for (const e of elements) {
-    const what = e.element_type.replace(/_/g, " ");
+    const what = e.element_type === "case" ? "another case relied on" : e.element_type === "model" ? "a model relied on" : e.element_type.replace(/_/g, " ");
     const under = e.parent_id === null ? "the case's top claim" : numberOf.has(e.parent_id) ? `under element ${numberOf.get(e.parent_id)}` : "under an element recorded at another label";
     const text = [
       `Case element ${numberOf.get(e.id)} (${what}${e.block ? `: ${e.block.replace(/_/g, " ")}` : ""}; ${under})`,
       ...(e.node_text !== null && e.node_label === label ? [`Presents: ${e.node_text}`] : []),
       e.statement,
       ...(e.standing ? [`Standing in the case: ${e.standing}${e.standing_reason ? `. ${e.standing_reason}` : ""}`] : []),
-      ...(e.accepted_by ? [`Accepted as a residual doubt by: ${e.accepted_by}. ${e.acceptance ?? ""}`.trim()] : []),
+      ...(e.regime ? [`In the regime: ${e.regime}`] : []),
+      ...(e.accepted_by
+        ? [`Accepted as ${e.element_type === "assumption" ? "an assumption" : "a residual doubt"} by: ${e.accepted_by}. ${e.acceptance ?? ""}`.trim()]
+        : []),
       ...(e.departure ? [`Departs from the framework: ${e.departure}`] : []),
     ];
     whole(
