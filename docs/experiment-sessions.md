@@ -1,16 +1,14 @@
 # Experiment sessions: pre-registered experiments on models
 
-An experiment session is an instrument for experiments on models: a Claude
-Code session, launched by Minerval, that designs and runs an experiment, or
+An experiment session is a Claude Code session for experiments on models,
+launched by Minerval, that designs and runs an experiment, or
 replicates a published one, and hands back what it found and the record of
 how. It works with Inspect (`inspect_ai`), its published evals
 (`inspect_evals`) and Petri (`inspect-petri`), or with code of its own. It
 was built for #1351.
 
-It is an instrument in the constitution's sense (§VII.3), like the
-Researcher and eval sessions: funded, briefed, working to a budget it can
-see, owning nothing, deciding nothing about what the graph says, and
-reporting back. It carries the constitution, and its report is evidence for
+It is commissioned as the Researcher and eval sessions are (§VII.3):
+funded, briefed, working to a budget it can see, and reporting back. It carries the constitution, and its report is evidence for
 the Stewards of the claims it bears on to weigh (§IV.1).
 
 It is not an eval session. Eval sessions evaluate Minerval and need its
@@ -164,8 +162,14 @@ names them.
   exploration); each finding with what it rests on; the design and why it
   measures what the claim asks; every model called, as asked for and as
   served, with its role; effect sizes with intervals; and the deviations
-  from the pre-registration. A session that ended without one is asked once
-  to give it.
+  from the pre-registration; with a title, a short headline for each
+  finding, and the files the findings rest on (`evidence_files`). A session
+  that ended without one is asked once to give it.
+- **The files the findings rest on**, read by the runner from the
+  workspace when the session ends, under the limits an eval session's are
+  read under ([eval-sessions.md](eval-sessions.md), "What comes back"). The
+  workspace is for a person to download and no agent of the graph reads it,
+  so these are filed with the report for the Stewards who weigh it.
 - **The workspace**: `/work/experiment` with its git history, Inspect's
   logs and the session's data, as a gzipped tarball, caches and virtual
   environments left out.
@@ -174,7 +178,10 @@ names them.
 When the report bears on claims, it is filed as a source on each, at
 `<API>/experiment-sessions/<id>/report`, with its pre-registrations,
 provenance (the model that designed and ran it, who commissioned it, its
-label) and the models it called. The Steward weighs it as any source; the
+label) and the models it called. It is a markdown document, each field of
+the report under its own heading, then the files, the plan it
+pre-registered and the session's record
+(`src/services/session-report-text.ts`). The Steward weighs it as any source; the
 session decides nothing about the claim.
 
 ### Who reads what

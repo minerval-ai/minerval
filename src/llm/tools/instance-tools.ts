@@ -13,20 +13,24 @@
  * detach_claim_instance, reattach_claim_instance and set_instance_order stay
  * its own (steward-ownership.ts), as does correcting a recorded instance
  * through a record tool's instance_id. A quantity's figures are recorded
- * with record_estimate, which every Steward already carries.
+ * with record_estimate, which every Steward already carries. An instance
+ * recorded by anyone but the node's Steward is live at once, marked as not
+ * yet reviewed by the Steward, who is sent a note (§VII.4;
+ * instance-review-service.ts).
  *
  * The Stewards carry these with the rest of their tools (claim-steward.ts)
  * and the Researcher on the runs that record on the graph (researcher.ts).
  * This module gives
  * them to the other agents that read sources: the
  * Curator, the Consistency Checker, the Contribution Reviewer, the Dispute
- * Arbitrator, Audit and the Redactor. Not offered to:
- * - a mandate's agents (the Grantmaker in its sessions, planning and
- *   reviews, program officers, lookouts, correspondents): they "write
- *   nothing to the graph directly, except that they may note a finding",
- *   and contribute through the Contribution
- *   Reviewer (§VI.3), so that what a mandate's money buys is not judged by
- *   those who spend it. An instance is a write to the graph;
+ * Arbitrator, Audit, the Redactor and every lookout, a mandate's and a
+ * node's (agents/lookout.ts). §VI.3 lets a mandate's agents record where a
+ * source they read states a node (§VII.4), beside noting a finding. Not
+ * offered to:
+ * - a mandate's other agents (the Grantmaker in its sessions, planning and
+ *   reviews, program officers, correspondents): not yet wired; §VI.3 no
+ *   longer withholds the instance tools from them, and what they record
+ *   would be reviewed by each node's Steward as any non-Steward's is;
  * - the Assistant, which acts for a person outside the graph's
  *   administration: what its user would add reaches the graph as a
  *   contribution (§II.7, "through a contribution"; Part VII);

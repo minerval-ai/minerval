@@ -8,7 +8,17 @@ import s from "./source.module.css";
 // reading it, and whether it has been reviewed as a whole (#865). Figures as
 // they are; no score is computed from them, and none of them asks for a
 // review: that is a request someone files.
-export function Prominence({ context }: { context: SourceContext | null | undefined }) {
+export function Prominence({
+  context, notes = true,
+}: {
+  context: SourceContext | null | undefined;
+  /**
+   * The Stewards' notes as a list. Each is also its reading, beside its
+   * passage in the text, so the list is for a page whose text shows no
+   * passages to put them beside.
+   */
+  notes?: boolean;
+}) {
   if (!context) return null;
   const { reach, structure: st, evidence: ev } = context.prominence;
 
@@ -54,11 +64,13 @@ export function Prominence({ context }: { context: SourceContext | null | undefi
   return (
     <div className={s.promWrap}>
       <div className={s.prom}>
-        <div>
-          <span className="sc">Reach</span>
-          <span className={s.pv}>{reachV}</span>
-          {reachS && <span className={s.ps}>{reachS}</span>}
-        </div>
+        {reach.copies > 0 && (
+          <div>
+            <span className="sc">Reach</span>
+            <span className={s.pv}>{reachV}</span>
+            {reachS && <span className={s.ps}>{reachS}</span>}
+          </div>
+        )}
         <div>
           <span className="sc">Structure</span>
           <span className={s.pv}>{structV}</span>
@@ -85,7 +97,7 @@ export function Prominence({ context }: { context: SourceContext | null | undefi
             </span>
           )}
         </div>
-        {rv && (
+        {rv && (reviews.length > 0 || liveAsks.length > 0 || rv.claim_examinations > 0) && (
           <div>
             <span className="sc">Reviews</span>
             <span className={s.pv}>
@@ -95,7 +107,7 @@ export function Prominence({ context }: { context: SourceContext | null | undefi
           </div>
         )}
       </div>
-      {ev.notes.length > 0 && (
+      {notes && ev.notes.length > 0 && (
         <details className={s.flist}>
           <summary>Stewards&rsquo; notes · {ev.notes.length}</summary>
           <ul className={s.snotes}>

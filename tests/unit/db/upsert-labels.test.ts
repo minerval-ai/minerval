@@ -34,6 +34,7 @@ const OTHERWISE: Record<string, string> = {
   "src/llm/agents/program-officer.ts actions": "A sitting's ledger row, for its mandate, at the mandate's label (LABEL_ON_REOPEN_SQL).",
   "src/services/prize-claim-service.ts actions": "A prize review's ledger row: the update sets a time and nothing else.",
   "src/services/commission-service.ts action_allocations": "Money added to a placement already there: an amount.",
+  "src/services/lookout-budget-service.ts action_allocations": "Money added back to a lookout's budget (unspent by a run it paid for), onto the same mandate's row already there: an amount.",
   "src/services/node-fund-service.ts action_allocations": "Money added back to a node's fund (unspent by a run, or from a merged node's fund), onto the same mandate's row already there: an amount.",
   "src/services/report-service.ts agent_reports":
     "A repeat of a report. The update applies only where the row is at the reporter's own label (its own WHERE says so, with the incoming row's label); a repeat at another label changes nothing on the row and is recorded as a sighting at the reporter's label.",
@@ -96,7 +97,7 @@ describe("an upsert onto a labelled table", () => {
   const tables = labelledTables();
 
   it("writes its words only into a row at its writer's own label, or is listed here with why it writes none", () => {
-    expect(tables.sql.size).toBe(157);
+    expect(tables.sql.size).toBe(158);
     const unheld = new Set<string>();
     let held = 0;
     for (const path of sourceFiles(join(repo, "src"))) {
@@ -109,12 +110,12 @@ describe("an upsert onto a labelled table", () => {
     // The quantity's definition (three writers), a claim's cut of a
     // quantity, the three question edges, the five rows of a node's source
     // map, a page's shared analysis, a list's specification and entries,
-    // a safety case's specification and the edges to what it draws on, a
-    // model's specification and its relations to other models, the
+    // a safety case's specification, the edges to what it draws on and the
+    // cases it succeeds (#1441), a model's specification and its relations to other models, the
     // specification of an artifact of another kind, the document either keeps and the edges to
     // what it draws on (#488, #1324), and a follow of a Correspondent, and an
     // email follow of one, two ways.
-    expect(held).toBe(25);
+    expect(held).toBe(26);
   });
 
   it("never takes a row's label from the incoming row: a ledger row reopened takes the new work's text and target, and keeps its label", () => {

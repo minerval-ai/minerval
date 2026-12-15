@@ -49,7 +49,8 @@ const REVIEWED_COLUMNS: Record<string, string[]> = {
   artifacts: ["node_id", "subtype", "statement", "purpose", "span", "inclusion", "exclusion", "ordering", "entry_description", "entry_fields", "system", "deployment", "conclusion_id", "standard", "standard_of", "framework", "not_covered", "phenomenon", "orientation", "held_by", "updated_at"],
   artifact_assessments: ["id", "node_id", "fidelity", "is_current", "assessed_at", "trigger", "summary", "reasoning_head", "gaps", "entry_order", "left_out", "verdict", "verdict_basis", "would_change", "coherence", "coherence_basis", "regimes", "comparison", "headline", "confidence"],
   list_entries: ["id", "list_id", "node_id", "name", "starts_on", "ends_on", "date_note", "body", "fields", "note", "created_at", "updated_at"],
-  case_elements: ["id", "case_id", "element_type", "parent_id", "node_id", "argument_id", "block", "statement", "standing", "standing_reason", "accepted_by", "acceptance", "departure", "raised_in_published", "position"],
+  case_elements: ["id", "case_id", "element_type", "parent_id", "node_id", "argument_id", "block", "statement", "standing", "standing_reason", "accepted_by", "acceptance", "departure", "raised_in_published", "position", "regime"],
+  case_successions: ["id", "case_id", "earlier_case_id", "note", "created_at"],
   model_relations: ["id", "model_id", "other_model_id", "relation", "note", "created_at"],
   artifact_documents: ["node_id", "body", "revision", "updated_at"],
 };

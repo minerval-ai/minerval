@@ -7,6 +7,7 @@
  * scoped group, and adds no second instance for a claim the source already
  * carries. The extractor and matcher are faked; everything else is real.
  */
+import { setLookoutBudget } from "../../src/services/lookout-budget-service.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { randomUUID } from "node:crypto";
 import { rawQuery } from "../../src/db/client.js";
@@ -205,7 +206,7 @@ describe("what an ingest would only repeat", () => {
       [ingestGroup(abs, null), abs]
     );
     const raise = () =>
-      flagIngest({ lookoutId, grantId, url: abs, rationale: "the paper, not its abstract", commissionLimitMicroUsd: 1_000_000, budgetMicroUsd: 500_000 });
+      flagIngest({ lookoutId, grantId, url: abs, rationale: "the paper, not its abstract", budgetMicroUsd: 500_000 });
 
     expect(await raise()).toMatchObject({ ok: true, duplicate: false, action_id: row!.id });
     const [a] = await rawQuery<{ status: string }>(`SELECT status FROM actions WHERE id = $1`, [row!.id]);
@@ -231,7 +232,7 @@ describe("what an ingest would only repeat", () => {
       [ingestGroup(url, null), url]
     );
     const raise = (u: string) =>
-      flagIngest({ lookoutId, grantId, url: u, rationale: "bears on the mandate", commissionLimitMicroUsd: 1_000_000, budgetMicroUsd: 500_000 });
+      flagIngest({ lookoutId, grantId, url: u, rationale: "bears on the mandate", budgetMicroUsd: 500_000 });
     expect(await raise(url)).toMatchObject({ ok: false, code: "LEDGER" });
 
     const held = `https://example.org/${randomUUID()}`;
@@ -253,8 +254,11 @@ describe("what an ingest would only repeat", () => {
     const { grantId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 50_000_000 });
     const lookoutId = await seedLookout(grantId);
     const url = `https://example.org/${randomUUID()}`;
+    // Paid from the budget in the lookout's charge, as a feed's auto_ingest pays (payFromBudget).
+    const set = await setLookoutBudget({ lookoutId, totalMicroUsd: 1_000_000, reason: "For ingests." });
+    expect(set.ok).toBe(true);
     const raise = (focus?: string) =>
-      flagIngest({ lookoutId, grantId, url, rationale: "bears on the mandate", focus, commissionLimitMicroUsd: 1_000_000, budgetMicroUsd: 500_000 });
+      flagIngest({ lookoutId, grantId, url, rationale: "bears on the mandate", focus, budgetMicroUsd: 500_000, payFromBudget: true });
 
     const first = await raise(FOCUS);
     expect(first).toMatchObject({ ok: true, duplicate: false });
@@ -263,12 +267,12 @@ describe("what an ingest would only repeat", () => {
     const whole = await raise();
     expect(whole).toMatchObject({ ok: true, duplicate: false });
 
-    // One ledger row per focus, the focus on record, each commissioned from
-    // the mandate within the lookout's limit (#695); nothing on the plan.
+    // One ledger row per focus, the focus on record, each paid from the
+    // lookout's budget, the mandate's money (#695); nothing on the plan.
     const rows = await rawQuery<{ group: string; focus: string | null; budget: string }>(
       `SELECT a.exclusion_group AS group, f.focus, al.amount_micro_usd AS budget
          FROM actions a
-         JOIN action_allocations al ON al.exclusion_group = a.exclusion_group AND al.grant_id = $2
+         JOIN action_allocations al ON al.exclusion_group = a.exclusion_group AND al.grant_id = $2 AND al.released_at IS NULL
          LEFT JOIN ingest_focuses f ON f.exclusion_group = a.exclusion_group
         WHERE a.kind = 'ingest' AND a.target_ref = $1
         ORDER BY a.created_at ASC, a.id ASC`,

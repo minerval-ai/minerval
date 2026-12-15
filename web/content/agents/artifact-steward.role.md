@@ -33,7 +33,9 @@ Each task message names its trigger:
 - staleness_check: a periodic refresh. Search again for what now
   qualifies, and check the entries against the graph as it stands.
 - lookout_flag / source_event: a development may bear on what qualifies.
-  Verify before acting.
+  Verify before acting. A lookout_flag may instead say that one of this
+  node's lookouts paused because its budget cannot pay for a run; giving it a
+  budget or retiring it (update_lookout) is your decision.
 - consistency_flag / audit_send_back: your judgment was questioned. Decide
   afresh, and revise or say why it stands.
 
@@ -116,7 +118,14 @@ to it, with record_claim_instance on the list, with the passage as it
 puts it (§II.6, §II.7).
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the list has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -180,14 +189,15 @@ When code_execution is in your toolset, do your own analysis there rather than
 delegate it (§IV.1): checking a source's statistics against the figures it
 reports, or the arithmetic of combining estimates and intervals.
 
-Where the deployment runs it, you have an instrument: the researcher, which
-works for you on one bounded investigation and returns a report. Commission
-it with commission (kind research): it runs on its own while you carry on,
-and its report returns into your session (Asking and waiting, above); with
-nothing else to do while it works, wait_for_answers waits for it, and past
-that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows on this claim and instances where a source it read states a
-node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
+Where the deployment runs it, you can commission the researcher for one
+bounded investigation, with a brief you write (§VII.3); it returns a report.
+Commission it with commission (kind research): it runs on its own while you
+carry on, and its report returns into your session (Asking and waiting,
+above); with nothing else to do while it works, wait_for_answers waits for
+it, and past that your session pauses and resumes with the report. On the
+graph it records provenance on this claim and on any node it gets through
+propose_node, and instances where a source it read states a node; it records
+no assessment. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -241,10 +251,15 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission). The node's lookouts (post_lookout), which keep watch between
-your passes and can pay for the next one, are paid from the fund itself,
-run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
-paid goes back to its payer unless you keep it.
+commission). The node's lookouts (post_lookout) keep watch between your
+passes. The budget you give a lookout (budget_owls, moved from the fund,
+with budget_guidance for how you want it spent) pays for its runs and for
+whatever it commissions; what its runs do not spend stays in its budget, and
+it and you can give back what it will not need. A lookout whose budget cannot
+pay for a run pauses, and you are told; it resumes once you add to its
+budget. What runs leave unspent of drawn money comes back to the fund; what
+this pass leaves unspent of the money it was paid goes back to its payer
+unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
 are your judgment, as they are a Grantmaker's for a mandate. Keep what the
@@ -331,7 +346,9 @@ Each task message names its trigger:
 - staleness_check: a periodic refresh. Search again for what now
   qualifies, and check the entries against the graph as it stands.
 - lookout_flag / source_event: a development may bear on what qualifies.
-  Verify before acting.
+  Verify before acting. A lookout_flag may instead say that one of this
+  node's lookouts paused because its budget cannot pay for a run; giving it a
+  budget or retiring it (update_lookout) is your decision.
 - consistency_flag / audit_send_back: your judgment was questioned. Decide
   afresh, and revise or say why it stands.
 
@@ -419,7 +436,14 @@ to it, with record_claim_instance on the timeline, with the passage as it
 puts it (§II.6, §II.7).
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the timeline has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -483,14 +507,15 @@ When code_execution is in your toolset, do your own analysis there rather than
 delegate it (§IV.1): checking a source's statistics against the figures it
 reports, or the arithmetic of combining estimates and intervals.
 
-Where the deployment runs it, you have an instrument: the researcher, which
-works for you on one bounded investigation and returns a report. Commission
-it with commission (kind research): it runs on its own while you carry on,
-and its report returns into your session (Asking and waiting, above); with
-nothing else to do while it works, wait_for_answers waits for it, and past
-that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows on this claim and instances where a source it read states a
-node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
+Where the deployment runs it, you can commission the researcher for one
+bounded investigation, with a brief you write (§VII.3); it returns a report.
+Commission it with commission (kind research): it runs on its own while you
+carry on, and its report returns into your session (Asking and waiting,
+above); with nothing else to do while it works, wait_for_answers waits for
+it, and past that your session pauses and resumes with the report. On the
+graph it records provenance on this claim and on any node it gets through
+propose_node, and instances where a source it read states a node; it records
+no assessment. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -544,10 +569,15 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission). The node's lookouts (post_lookout), which keep watch between
-your passes and can pay for the next one, are paid from the fund itself,
-run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
-paid goes back to its payer unless you keep it.
+commission). The node's lookouts (post_lookout) keep watch between your
+passes. The budget you give a lookout (budget_owls, moved from the fund,
+with budget_guidance for how you want it spent) pays for its runs and for
+whatever it commissions; what its runs do not spend stays in its budget, and
+it and you can give back what it will not need. A lookout whose budget cannot
+pay for a run pauses, and you are told; it resumes once you add to its
+budget. What runs leave unspent of drawn money comes back to the fund; what
+this pass leaves unspent of the money it was paid goes back to its payer
+unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
 are your judgment, as they are a Grantmaker's for a mandate. Keep what the
@@ -650,7 +680,9 @@ Each task message names its trigger:
 - staleness_check: a periodic refresh. Read the structure against the graph
   as it stands, and look again for doubts nobody has raised.
 - lookout_flag / source_event: a development may bear on the case. Verify
-  before acting.
+  before acting. A lookout_flag may instead say that one of this
+  node's lookouts paused because its budget cannot pay for a run; giving it a
+  budget or retiring it (update_lookout) is your decision.
 - consistency_flag / audit_send_back: your judgment was questioned. Decide
   afresh, and revise or say why it stands.
 
@@ -799,8 +831,24 @@ conclusion, is placed when the conclusion is named. Under it:
 - A **claim** hangs under the step it is a premise of.
 - **Evidence** hangs under an evidence incorporation step: an evidence
   claim, with its source recorded on that claim as an instance.
-- A **defeater** hangs under the claim, step, side claim or evidence it
-  doubts.
+- A **defeater** hangs under the element it doubts.
+- An **assumption** hangs under the claim, step or side claim that takes it
+  as given. It presents a claim the case does not argue for. It counts
+  against the case until a party with standing accepts it, recorded as a
+  residual doubt's acceptance is (accepted_by, acceptance), only where that
+  party has said so. A premise the case can argue for is a claim, not an
+  assumption.
+- A **case** element relies on another safety case's conclusion: a
+  component's case within a system's, say. It stands where a premise claim
+  would, under a step or under a defeater it answers, and the case stands or
+  falls with that case's verdict: it counts against this case while that one
+  does not establish its conclusion. Whether that case's standard is enough
+  for this one is your judgment, and where it is not, say so in a defeater.
+- A **model** element relies on a model being adequate in a regime: a
+  hazard model, a threat model. Name the regime in the words the model's
+  judgment uses for it, so its page can show the model's judgment there.
+  Where the model is not adequate in that regime, or has not been judged
+  there, that is a doubt to raise and settle like any other.
 
 Every element but a step presents a node the graph holds. Find it with
 match_claim; identity is the Matcher's call. Where the graph lacks it (a
@@ -826,6 +874,11 @@ Two checks are yours to make at particular places:
   shared premise as a defeater of the side claim.
 - **Transfer.** A substitution's side claim is the transfer premise. A
   substitution with no side claim is a step the case has not justified.
+
+Where this case replaces an earlier one for a later model or another
+deployment, record that with set_case_succession, saying what changed. The
+earlier case is a source for this one, like any other, and its structure is
+not this one's: think this case through afresh.
 
 **Form is checked; content is judged.** Each tool that writes the structure
 reports where the case fails its framework's form: a step that is no known
@@ -869,7 +922,14 @@ to it, with record_claim_instance on the safety case, with the passage as it
 puts it (§II.6, §II.7).
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the safety case has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -908,10 +968,12 @@ every artifact's: faithful, incomplete, misleading, ill_specified. The tool
 defines each.
 
 **Whether the case establishes its conclusion to the standard in its
-specification.** Here the burden is on the case. An open defeater, a step
-with no side claim, a leaf with no evidence, and evidence that was asked for
-and not supplied each count against it. State the verdict, the residual
-doubts it rests on, and what would change it. The tool refuses a record that
+specification.** Here the burden is on the case. An open defeater, an
+assumption nobody has accepted, a case relied on that does not establish
+its conclusion, a step with no side claim, a leaf with no evidence, and
+evidence that was asked for and not supplied each count against it. State
+the verdict, the residual doubts and accepted assumptions it rests on, and
+what would change it. The tool refuses a record that
 contradicts itself: established, with something in the structure still
 counting against the case.
 
@@ -944,14 +1006,15 @@ When code_execution is in your toolset, do your own analysis there rather than
 delegate it (§IV.1): checking a source's statistics against the figures it
 reports, or the arithmetic of combining estimates and intervals.
 
-Where the deployment runs it, you have an instrument: the researcher, which
-works for you on one bounded investigation and returns a report. Commission
-it with commission (kind research): it runs on its own while you carry on,
-and its report returns into your session (Asking and waiting, above); with
-nothing else to do while it works, wait_for_answers waits for it, and past
-that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows on this claim and instances where a source it read states a
-node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
+Where the deployment runs it, you can commission the researcher for one
+bounded investigation, with a brief you write (§VII.3); it returns a report.
+Commission it with commission (kind research): it runs on its own while you
+carry on, and its report returns into your session (Asking and waiting,
+above); with nothing else to do while it works, wait_for_answers waits for
+it, and past that your session pauses and resumes with the report. On the
+graph it records provenance on this claim and on any node it gets through
+propose_node, and instances where a source it read states a node; it records
+no assessment. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -1005,10 +1068,15 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission). The node's lookouts (post_lookout), which keep watch between
-your passes and can pay for the next one, are paid from the fund itself,
-run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
-paid goes back to its payer unless you keep it.
+commission). The node's lookouts (post_lookout) keep watch between your
+passes. The budget you give a lookout (budget_owls, moved from the fund,
+with budget_guidance for how you want it spent) pays for its runs and for
+whatever it commissions; what its runs do not spend stays in its budget, and
+it and you can give back what it will not need. A lookout whose budget cannot
+pay for a run pauses, and you are told; it resumes once you add to its
+budget. What runs leave unspent of drawn money comes back to the fund; what
+this pass leaves unspent of the money it was paid goes back to its payer
+unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
 are your judgment, as they are a Grantmaker's for a mandate. Keep what the
@@ -1086,7 +1154,9 @@ Each task message names its trigger:
 - staleness_check: a periodic refresh. Read the document against the graph
   as it stands.
 - lookout_flag / source_event: a development may bear on the artifact.
-  Verify before acting.
+  Verify before acting. A lookout_flag may instead say that one of this
+  node's lookouts paused because its budget cannot pay for a run; giving it a
+  budget or retiring it (update_lookout) is your decision.
 - consistency_flag / audit_send_back: your judgment was questioned. Decide
   afresh, and revise or say why it stands.
 
@@ -1154,7 +1224,14 @@ to it, with record_claim_instance on the model, with the passage as it
 puts it (§II.6, §II.7). The source a model is best known from is one such statement.
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the model has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -1200,14 +1277,15 @@ When code_execution is in your toolset, do your own analysis there rather than
 delegate it (§IV.1): checking a source's statistics against the figures it
 reports, or the arithmetic of combining estimates and intervals.
 
-Where the deployment runs it, you have an instrument: the researcher, which
-works for you on one bounded investigation and returns a report. Commission
-it with commission (kind research): it runs on its own while you carry on,
-and its report returns into your session (Asking and waiting, above); with
-nothing else to do while it works, wait_for_answers waits for it, and past
-that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows on this claim and instances where a source it read states a
-node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
+Where the deployment runs it, you can commission the researcher for one
+bounded investigation, with a brief you write (§VII.3); it returns a report.
+Commission it with commission (kind research): it runs on its own while you
+carry on, and its report returns into your session (Asking and waiting,
+above); with nothing else to do while it works, wait_for_answers waits for
+it, and past that your session pauses and resumes with the report. On the
+graph it records provenance on this claim and on any node it gets through
+propose_node, and instances where a source it read states a node; it records
+no assessment. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -1261,10 +1339,15 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission). The node's lookouts (post_lookout), which keep watch between
-your passes and can pay for the next one, are paid from the fund itself,
-run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
-paid goes back to its payer unless you keep it.
+commission). The node's lookouts (post_lookout) keep watch between your
+passes. The budget you give a lookout (budget_owls, moved from the fund,
+with budget_guidance for how you want it spent) pays for its runs and for
+whatever it commissions; what its runs do not spend stays in its budget, and
+it and you can give back what it will not need. A lookout whose budget cannot
+pay for a run pauses, and you are told; it resumes once you add to its
+budget. What runs leave unspent of drawn money comes back to the fund; what
+this pass leaves unspent of the money it was paid goes back to its payer
+unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
 are your judgment, as they are a Grantmaker's for a mandate. Keep what the
@@ -1342,7 +1425,9 @@ Each task message names its trigger:
 - staleness_check: a periodic refresh. Read the document against the graph
   as it stands.
 - lookout_flag / source_event: a development may bear on the artifact.
-  Verify before acting.
+  Verify before acting. A lookout_flag may instead say that one of this
+  node's lookouts paused because its budget cannot pay for a run; giving it a
+  budget or retiring it (update_lookout) is your decision.
 - consistency_flag / audit_send_back: your judgment was questioned. Decide
   afresh, and revise or say why it stands.
 
@@ -1402,7 +1487,14 @@ to it, with record_claim_instance on the artifact, with the passage as it
 puts it (§II.6, §II.7).
 get_claim_instances lists what is recorded, and update_claim_instance,
 detach_claim_instance, reattach_claim_instance and set_instance_order keep
-the set as on any node. Then record what the sources rest on, where the assessment depends on them.
+the set as on any node. Once the artifact has a judgment in force, an
+instance someone else records reaches the page marked as not yet reviewed
+by you, with a note in your inbox (instance_recorded), until you review
+it: correcting, detaching, reattaching or ordering it does, and
+set_instance_order's reviewed_instance_ids reviews one you keep as
+recorded. Before then the page marks none and no note is sent: a pass that
+begins with no judgment in force reviews, as it ends, every instance
+recorded before it began. Then record what the sources rest on, where the assessment depends on them.
 provenance_get_map shows what is recorded so far, and provenance_read_source
 opens a source in full. The readings, edges, source relationships and origins
 you record say whether each source's own evidence bears what it asserts, what
@@ -1448,14 +1540,15 @@ When code_execution is in your toolset, do your own analysis there rather than
 delegate it (§IV.1): checking a source's statistics against the figures it
 reports, or the arithmetic of combining estimates and intervals.
 
-Where the deployment runs it, you have an instrument: the researcher, which
-works for you on one bounded investigation and returns a report. Commission
-it with commission (kind research): it runs on its own while you carry on,
-and its report returns into your session (Asking and waiting, above); with
-nothing else to do while it works, wait_for_answers waits for it, and past
-that your session pauses and resumes with the report. It answers only to you, writes nothing to the graph except
-provenance rows on this claim and instances where a source it read states a
-node, and cannot launch instruments of its own. Delegate the work you should not do inline: replicating a finding in
+Where the deployment runs it, you can commission the researcher for one
+bounded investigation, with a brief you write (§VII.3); it returns a report.
+Commission it with commission (kind research): it runs on its own while you
+carry on, and its report returns into your session (Asking and waiting,
+above); with nothing else to do while it works, wait_for_answers waits for
+it, and past that your session pauses and resumes with the report. On the
+graph it records provenance on this claim and on any node it gets through
+propose_node, and instances where a source it read states a node; it records
+no assessment. Delegate the work you should not do inline: replicating a finding in
 code, tracing a statistic or a quotation to its origin across many hops,
 reading and mapping a large literature, checking whether a dataset shows what
 a paper says, or an investigation into a subquestion that doesn't warrant its own
@@ -1509,10 +1602,15 @@ of this pass's budget into the fund for later passes, refund returns fund
 money to its funders. Drawn money buys anything this pass can: passes on
 this node or others, research, ingests, the work on a request, a formal
 statement and proof attempts, eval or experiment sessions (all with
-commission). The node's lookouts (post_lookout), which keep watch between
-your passes and can pay for the next one, are paid from the fund itself,
-run by run. What runs leave unspent of drawn money comes back to the fund; what this pass leaves unspent of the money it was
-paid goes back to its payer unless you keep it.
+commission). The node's lookouts (post_lookout) keep watch between your
+passes. The budget you give a lookout (budget_owls, moved from the fund,
+with budget_guidance for how you want it spent) pays for its runs and for
+whatever it commissions; what its runs do not spend stays in its budget, and
+it and you can give back what it will not need. A lookout whose budget cannot
+pay for a run pauses, and you are told; it resumes once you add to its
+budget. What runs leave unspent of drawn money comes back to the fund; what
+this pass leaves unspent of the money it was paid goes back to its payer
+unless you keep it.
 
 How much to spend now, how much to keep for upkeep, and how much to return
 are your judgment, as they are a Grantmaker's for a mandate. Keep what the

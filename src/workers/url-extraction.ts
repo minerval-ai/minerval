@@ -54,6 +54,7 @@ import { parseArxivIdStrict } from "../services/identifiers.js";
 import { segmentSourceOnce } from "../services/source-segment-service.js";
 import { normalizeFocus, recordExtraction, type UndecidedProposal } from "../services/ingest-focus-service.js";
 import { recordArgumentPassages } from "../services/argument-passage-service.js";
+import { noteInstanceRecorded } from "../services/instance-review-service.js";
 import { PLATFORM_FAULT_LABELS, deploymentFaultOf } from "../services/deployment-fault.js";
 
 /**
@@ -515,6 +516,8 @@ async function processUrlExtraction(
           sourceId: source.id,
           sourceStance,
           passages: claim.argument_passages,
+          // One note per ingestion job and node for what it places.
+          jobId: message.jobId,
         });
         argumentPassagesPlaced += counts.placed;
         argumentPassagesUnplaced += counts.unplaced;
@@ -642,7 +645,7 @@ async function processUrlExtraction(
         return;
       }
       const stance = instanceStanceFor(proposedKind, nodeKind, matchResult.instance_stance);
-      await db.insert(claimInstances).values({
+      const [instance] = await db.insert(claimInstances).values({
         claimId,
         sourceId: source.id,
         verbatimText: claim.verbatim_text,
@@ -657,7 +660,32 @@ async function processUrlExtraction(
         // The extraction runs at its job's label, so the instance carries
         // the label the document was submitted at.
         sensitivityLabel: currentLabel(),
-      });
+        // Not yet reviewed by the node's Steward, as for any recorder but
+        // the Steward (instance-review-service.ts). On a node with no
+        // judgment in force the page marks none and no note is sent: the
+        // node's first assessing pass reviews it. On an assessed node its
+        // Steward is told, one note per ingestion job and node.
+        reviewedAt: null,
+        reviewedBy: null,
+      }).returning({ id: claimInstances.id });
+      await noteInstanceRecorded(
+        {
+          nodeId: claimId,
+          instanceId: instance!.id,
+          kind: nodeKind === "question" ? "question" : nodeKind === "quantity" ? "quantity" : "claim",
+          sourceTitle: source.title ?? null,
+          sourceUrl: source.url ?? null,
+          passage: claim.verbatim_text,
+          stance,
+          recordedBy: "extractor",
+        },
+        { senderRef: `job:${message.jobId}` }
+      ).catch((err) =>
+        console.error(
+          "[url-extraction] instance note not sent:",
+          err instanceof Error ? err.message : err
+        )
+      );
       await placeArgumentPassages(claim, claimId, nodeKind, stance);
     };
 

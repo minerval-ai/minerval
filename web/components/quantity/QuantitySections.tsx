@@ -1,3 +1,4 @@
+import { UnreviewedLine } from "@/components/claim/UnreviewedLine";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ArgumentItem, ClaimDetail, QuantityDefinition, QuantityEstimate, QuantityUnit, ThresholdOf } from "@/lib/types";
@@ -165,6 +166,7 @@ export function QuantityEstimates({ detail }: { detail: ClaimDetail }) {
                         <>{describeEstimate(e.stated, unit, 3).words}, from the source&apos;s tables</>
                       )}
                     </span>
+                    <UnreviewedLine inst={e} noun="quantity" />
                   </div>
                   <EstimateStrip
                     scale={scale} estimate={e.stated} tone="source" context={est}

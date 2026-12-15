@@ -7,7 +7,7 @@ description: >-
   where it matters.
 metadata:
   minerval:
-    version: 11
+    version: 12
     since_epoch: 2026-09-domain-skills
     kind: method
     changelog:
@@ -20,6 +20,7 @@ metadata:
       8: "a source's interest, a stake its author or publisher has in what it says, is recorded with record_source_interest as a fact about the source, and is shown on each instance's source in provenance_get_map"
       10: "an examination is commissioned with commission (kind research), and its report returns into the Steward's session; delegate_research is retired for Stewards"
       11: "a recorded passage may leave text out, marked [...]: each piece is checked on its own, in the source's order (quote check elided_match), and the reader is shown what each cut left out"
+      12: "wording only: work delegated to a researcher is named as such; the procedure is unchanged"
       9: A reading and an edge say what kind of document the source is (source_kind, to_source_kind), from one list; the kind recorded on a source decides whether it reads as an origin or as untraced, and an agent that read the document corrects a kind recorded by one that only cited it.
 ---
 
@@ -240,7 +241,7 @@ count of claims or citations settles it.
 **Delegation.** Where a claim warrants more reading than one pass can give
 it, record what you have read and what remains, and set `marginal_yield`
 honestly so a later pass can continue. The mapping procedure is written so
-that an instrument working on your behalf could carry it out and hand you
+that a researcher working on your behalf could carry it out and hand you
 the map to weigh; the judgment that converts the map into a verdict is
 yours and is never delegated.
 
@@ -342,8 +343,8 @@ your proposed summary, in the graph's voice, with a plain
 statement of whether you think the structure is material and why, and the
 Steward writes it or rewrites it.
 
-The rules for the rows are the rules above and admit no shortcut for an
-instrument: a reading only for a source you opened, an edge only with the
+The rules for the rows are the rules above and admit no shortcut for
+delegated work: a reading only for a source you opened, an edge only with the
 located passage, `source_read` and `target_read` honest, and a reading
 about whether the source bears its own assertion, never about whether the
 claim is true. Where you could not open a source, say so in the report

@@ -60,7 +60,7 @@ describe("what can invoke the Curator", () => {
     ]);
   });
 
-  it("is requested only by an agent's judgment: a Steward's or the Consistency Checker's escalation, an Audit send-back, or the Matcher's curator_review at ingestion (the scan lives beside requestCuration)", () => {
+  it("is requested only by an agent's judgment: a Steward's or the Consistency Checker's escalation, an Audit send-back, the Matcher's curator_review at ingestion, or an agent's commission of a curation it pays for (the scan lives beside requestCuration)", () => {
     // The Audit's recommend_recuration (#693) requires a persisted finding,
     // so it is a judgment, not an automatic trigger.
     expect(
@@ -68,6 +68,7 @@ describe("what can invoke the Curator", () => {
     ).toEqual([
       "src/llm/agents/consistency-checker.ts",
       "src/llm/tools/audit-tools.ts",
+      "src/llm/tools/commission-ledger.ts",
       "src/llm/tools/steward-tools.ts",
       "src/workers/url-extraction.ts",
     ]);

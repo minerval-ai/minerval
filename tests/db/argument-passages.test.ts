@@ -57,6 +57,7 @@ describe("argument passages at ingestion", () => {
       sourceId,
       sourceStance: "denies",
       passages: [passage("Since X, not C.")],
+      jobId: "argument-passages-test",
     });
     expect(counts).toEqual({ placed: 0, unplaced: 1, skipped: 0 });
     const view = (await getClaimView(claimId, { include: ["arguments"] })) as Record<string, unknown>;
@@ -77,6 +78,7 @@ describe("argument passages at ingestion", () => {
       sourceId: other,
       sourceStance: "denies",
       passages: [passage("X, so C fails.")],
+      jobId: "argument-passages-test",
     });
     expect(first).toEqual({ placed: 1, unplaced: 0, skipped: 0 });
     const again = await recordArgumentPassages({
@@ -86,6 +88,7 @@ describe("argument passages at ingestion", () => {
       sourceId: other,
       sourceStance: "denies",
       passages: [passage("X, so C fails.")],
+      jobId: "argument-passages-test",
     });
     expect(again).toEqual({ placed: 0, unplaced: 0, skipped: 1 });
     const [row] = await rawQuery<{ reading: string; created_by: string; claim_id: string | null }>(
@@ -103,6 +106,7 @@ describe("argument passages at ingestion", () => {
       sourceId,
       sourceStance: "asks",
       passages: [passage("Because Y.")],
+      jobId: "argument-passages-test",
     });
     expect(counts).toEqual({ placed: 0, unplaced: 0, skipped: 0 });
   });
@@ -119,6 +123,7 @@ describe("place_argument_passage", () => {
       sourceId,
       sourceStance: "affirms",
       passages: [passage("Because P, C."), passage("C, obviously.")],
+      jobId: "argument-passages-test",
     });
     const [p1, p2] = await rawQuery<{ id: string }>(
       `SELECT id FROM argument_instances WHERE claim_id = $1 ORDER BY verbatim_text`,
@@ -160,6 +165,7 @@ describe("place_argument_passage", () => {
       sourceId,
       sourceStance: "affirms",
       passages: [passage("Because Q, C.")],
+      jobId: "argument-passages-test",
     });
     const [p] = await rawQuery<{ id: string }>(`SELECT id FROM argument_instances WHERE claim_id = $1`, [claimId]);
     const argument = await addArgument({ claimId: elsewhere, stance: "for", content: "Q.", name: "from Q" });
@@ -180,6 +186,7 @@ describe("merges carry unplaced passages", () => {
       sourceId,
       sourceStance: "affirms",
       passages: [passage("Because R, not C.")],
+      jobId: "argument-passages-test",
     });
     const { eventId } = await mergeClaims({
       survivorId: survivor,

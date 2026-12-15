@@ -181,7 +181,7 @@
       "name": "mathematics",
       "displayName": "Mathematics",
       "description": "How the constitution applies to propositions of mathematics: proofs as arguments, how statuses and credence read for theorems and conjectures, machine-checked proofs as evidence, formal statements in Lean 4, the solver and the prize program, and what money may never touch. Does not apply to claims that merely use a number or a model.",
-      "version": 8,
+      "version": 9,
       "sinceEpoch": "2026-09-domain-skills",
       "kind": "domain",
       "domains": [
@@ -578,13 +578,13 @@
           }
         }
       ],
-      "bodyChars": 29895
+      "bodyChars": 29840
     },
     {
       "name": "provenance",
       "displayName": "Provenance",
       "description": "How to trace what a claim's support rests on: whether each source's own evidence bears what it asserts, which documents each assertion draws on, which sources are one voice repeated, and a short account for readers where it matters.",
-      "version": 11,
+      "version": 12,
       "sinceEpoch": "2026-09-domain-skills",
       "kind": "method",
       "domains": [],
@@ -1288,7 +1288,7 @@
       "name": "sql",
       "displayName": "Sql",
       "description": "How to query the graph and the action ledger with read-only SQL: what each view holds, how they join, what is fast, and queries for the questions readers and agents most often ask.",
-      "version": 18,
+      "version": 19,
       "sinceEpoch": "2026-11-responsive-funding",
       "kind": "method",
       "domains": [],
@@ -1367,7 +1367,7 @@
         }
       ],
       "tools": [],
-      "bodyChars": 16680
+      "bodyChars": 17241
     }
   ]
 }

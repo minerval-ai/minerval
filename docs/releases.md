@@ -209,11 +209,10 @@ can invent a release, withdraw one or change its facts. A release's prose
 is kept beside its facts and not inside them, so the list can be read
 without it; the entry carries the prose's hash, which fixes it.
 
-The code carries no release key until Minerval makes one
-(`npm run release:sign -- keygen`) and writes its public half in
-`src/release-key.ts`. Until then no entry verifies: the public graph's list
-takes none, and a deployment's `releases` check says that it knows of
-releases from the notes in its own images.
+The key's private half is the repository secret `RELEASE_SIGNING_KEY`, which
+the release workflow signs with. A version of Minerval from before the key
+was made (anything before 0.2.0) lists no key, verifies no entry, and knows
+of releases only from the notes in its own images.
 
 **Corrections and withdrawal are new entries, not edits.** A release's
 facts and prose can be corrected: the next `revision`, with what changed and

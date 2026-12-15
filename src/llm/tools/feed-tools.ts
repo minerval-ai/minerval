@@ -114,10 +114,9 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
       name: "triage_items",
       description:
         "Record your decision on inbox items, many per call. ingest: raise " +
-        "the item's URL for ingestion, as propose_ingest does: commissioned " +
-        "within your limits, or raised as propose_ingest raises (refused for a " +
-        "URL already read in full or for the same focus, or already on the " +
-        "mandate's plan). skip: not worth ingesting. defer: come back " +
+        "the item's URL for ingestion, as propose_ingest does: passed on to " +
+        "whoever posted you, without paying (refused for a URL already read " +
+        "in full or for the same focus, or already on the mandate's plan). skip: not worth ingesting. defer: come back " +
         "to it on a later run. A reason is optional, and for an ingest it " +
         "becomes the plan item's rationale. An ingest carries the feed's " +
         "default focus, if it has one, unless you give your own: a focus " +
@@ -139,7 +138,7 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
                 focus: { type: "string", description: "ingest only: the subject to read it for; \"\" for the whole document." },
                 budget_owls: {
                   type: "number",
-                  description: "ingest only: the ingest's budget, as for propose_ingest; within your limit it is commissioned, otherwise raised.",
+                  description: "ingest only: the budget you suggest for the ingest, as for propose_ingest.",
                 },
               },
               required: ["item_id", "decision"],
@@ -167,8 +166,8 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
         "waited max_wait_hours; wake=each: on any new item; wake=heartbeat: " +
         "never, its items wait for your heartbeat; wake=paused: never, it keeps " +
         "polling; wake=auto_ingest: no run, each new item is an ingest, " +
-        "commissioned within your limits from the money you run on and raised " +
-        "otherwise, as triage_items' ingest is, without your reading it. " +
+        "commissioned from your budget while it holds the ingest's cost and " +
+        "otherwise passed on as triage_items' ingest is, without your reading it. " +
         "min_wake_hours spaces wakes out; poll_hours is how often it is " +
         "checked; retain_days is how long an untriaged item waits before it " +
         "expires. ingest_focus is the subject every ingest from it is read " +
@@ -201,15 +200,11 @@ export function getLookoutFeedToolDefinitions(): Tool[] {
   ];
 }
 
-/**
- * The executor for one run. `commissionLimitMicroUsd` is the most the
- * lookout may commission alone; `onIngested` counts what it raised.
- */
+/** The executor for one run. `onIngested` counts what it raised. */
 export function createLookoutFeedTools(ctx: {
   lookoutId: string;
   /** The lookout's mandate; null for a node's lookout. */
   grantId: string | null;
-  commissionLimitMicroUsd: number;
   onIngested: (n: number) => void;
 }): {
   definitions: Tool[];
@@ -268,7 +263,6 @@ export function createLookoutFeedTools(ctx: {
                   reason: typeof skip.reason === "string" ? skip.reason : null,
                 }
               : null,
-          commissionLimitMicroUsd: ctx.commissionLimitMicroUsd,
         });
         if (res.ingested > 0) ctx.onIngested(res.ingested);
         return JSON.stringify(res);
