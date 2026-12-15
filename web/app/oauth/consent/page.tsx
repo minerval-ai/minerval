@@ -51,9 +51,9 @@ export default async function ConsentPage({
   }
 
   // On a members-only deployment that holds more than one label, the person
-  // approving names the label the client's tokens work at: the client is an
-  // agent, and an agent holding a token never chooses one, so the API refuses
-  // an approval without it (routes/oauth.ts).
+  // approving names the label the client's tokens are made at: how far the
+  // client reaches is the person's choice, so the API refuses an approval
+  // without it (routes/oauth.ts).
   const labels: MyLabels | null = membersOnly()
     ? await fetchMyLabels(session!.externalId!).catch(() => null)
     : null;
@@ -104,7 +104,7 @@ export default async function ConsentPage({
       )}
       {error === "label" && (
         <p className="signin-note">
-          Choose a label you may work at for the application&apos;s access.
+          Choose the label the application&apos;s access reaches.
         </p>
       )}
       {error === "forbidden" && (
@@ -128,7 +128,7 @@ export default async function ConsentPage({
           {labels && (
             <LabelChoice
               mine={labels}
-              what="The application works at this label alone: it reads what the label reads, files what it adds there, and can act only on things that carry it. It cannot change the label."
+              what="The application reads what this label reads, and within that acts for you as you do: something it adds to (a conversation, a contribution) keeps its own label, and what it starts new is filed at a label it names among these, or at this one when it names none. It cannot reach past this label."
             />
           )}
           {actable.length > 0 && (

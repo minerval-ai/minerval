@@ -9,9 +9,8 @@
  *    names one (for something new), or may name one (for work on a node
  *    that is already there, at a label that reads the node's), so the
  *    OpenAPI document shows it. The catalog recorded the
- *    route before this hook ran, so the MCP tool built from the route has
- *    no such parameter: a key or a token works at its own label and an
- *    agent holding one is not offered a choice;
+ *    route before this hook ran; the MCP tool built from the route is given
+ *    the field where it is built (mcp/route-tools.ts, labelInputFor);
  *  - wraps the route's handler. The wrapper runs after every guard the
  *    route lists (sign-in, permission, quota), decides the label, and runs
  *    the handler with that label on the async context, beside the
@@ -34,7 +33,7 @@ import { LABEL_DESCRIPTION, VERSIONS_DESCRIPTION } from "../../services/judgment
 import { LEFT_STANDING_DESCRIPTION, NOT_EXAMINED_AT_DESCRIPTION } from "../../services/left-standing-service.js";
 import { membersOnly, standingOf } from "../../permissions.js";
 import { CARRIERS, REQUEST_LABELS, takesChosenLabel, type RequestLabelRule } from "../request-labels.js";
-import type { FixedLabel, RequestAuth } from "./auth.js";
+import type { CredentialLabel, FixedLabel, RequestAuth } from "./auth.js";
 import { routeKey } from "./route-catalog.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,9 +44,9 @@ export const LABEL_FIELD = {
   description:
     "Which label this is for: who may read it. Required from a signed-in session where the " +
     "deployment holds material at more than one label, and it must be a label the account may " +
-    "read (GET /labels/mine lists them and says who reads each). There is no default. A " +
-    "request made with an API key or an access token leaves it out: a key and a token each " +
-    "work at one label, fixed when they were made.",
+    "read (GET /labels/mine lists them and says who reads each). There is no default for a " +
+    "signed-in session. A request made with an API key or an access token may name any label " +
+    "its key or token reads, and left out, it is the label the key or token was made at.",
 } as const;
 
 /** The `label` field on a route that starts work on a node that is already there. */
@@ -59,13 +58,12 @@ export const WORK_LABEL_FIELD = {
     "that reads the node's label, to have the node worked on at that label: an internal " +
     "assessment of a public claim, say. What that work writes is read only at the label named, and " +
     "the node's own judgment stays as it is. A request made with an API key or an access token " +
-    "leaves it out: its work is at the one label the key or token was made for.",
+    "may name such a label among those its key or token reads; left out, its work is at the label " +
+    "the key or token was made at.",
 } as const;
 
 const quoted = (labels: readonly string[]) => labels.map((l) => `"${l}"`).join(", ");
 
-/** The credential as the sentence names it: the Assistant is told of "this conversation". */
-const credentialName = (fixed: FixedLabel) => (fixed.of === "Assistant conversation" ? "conversation" : fixed.of);
 
 /** What a refusal says, in one place. Each is a sentence a person or an agent reads. */
 export const LABEL_MESSAGES = {
@@ -78,16 +76,13 @@ export const LABEL_MESSAGES = {
     `The request named the label "${named}". This account can add material only at a label it ` +
     `may read: ${quoted(choices)}.`,
   fixed: (fixed: FixedLabel, asked: string) =>
-    `This ${credentialName(fixed)} works at the label "${fixed.label}", fixed when it was ` +
-    `${fixed.of === "Assistant conversation" ? "started" : "made"}, and the request named ` +
-    `"${asked}". It does not choose a label for each request. Leave "label" out.`,
+    `This conversation works at the label "${fixed.label}", fixed when it was started, and the ` +
+    `request named "${asked}". It does not choose a label for each request. Leave "label" out.`,
   mismatch: (fixed: FixedLabel, noun: string, rowLabel: string) =>
-    `This ${credentialName(fixed)} works at the label "${fixed.label}", and the ${noun} this request is about ` +
+    `This conversation works at the label "${fixed.label}", and the ${noun} this request is about ` +
     `is labeled "${rowLabel}". It can read that ${noun}, and it acts only on what carries its own ` +
     `label, so that nothing read at one label is written where another label's readers see it. ` +
-    (fixed.of === "Assistant conversation"
-      ? `Your user can do this themselves from the ${noun}'s page, or in a conversation started at "${rowLabel}".`
-      : `Use a credential made for "${rowLabel}".`),
+    `Your user can do this themselves from the ${noun}'s page, or in a conversation started at "${rowLabel}".`,
   doesNotRead: (named: string, noun: string, rowLabel: string, choices: readonly string[]) =>
     `The request named the label "${named}", and the ${noun} is labeled "${rowLabel}", which "${named}" ` +
     `does not read. Work on a ${noun} is done at the ${noun}'s own label or at a label that reads it, ` +
@@ -101,9 +96,9 @@ export const LABEL_MESSAGES = {
     `This endpoint works at the label of the API key or access token that calls it, and this ` +
     `request comes from a signed-in session, which has no label of its own. Call it with a key ` +
     `or a token.`,
-  credentialNotReadable: (fixed: FixedLabel) =>
-    `This ${credentialName(fixed)} works at the label "${fixed.label}", which this account may no longer ` +
-    `read, so it is refused. A run or a credential never reads more than the person it acts for.`,
+  credentialNotReadable: (fixed: FixedLabel | CredentialLabel) =>
+    `This ${fixed.of === "Assistant conversation" ? "conversation" : fixed.of} was made at the label "${fixed.label}", which this ` +
+    `account may no longer read, so it is refused. A run or a credential never reads more than the person it acts for.`,
   notFiledAt: (named: string, choices: readonly string[]) =>
     `Nothing is filed at "${named}" here. ` +
     (named === PUBLIC_LABEL
@@ -129,10 +124,12 @@ function sendRefusal(reply: FastifyReply, refusal: Refusal): FastifyReply {
 
 /**
  * The label a person named for something new, checked against what they may
- * read, or the fixed label of the credential the request came with. Used by
- * the wrapper below, and by the two routes that make a credential and so
- * take the label it will work at (routes/api-keys.ts, routes/oauth.ts).
- * `held` is whether the deployment holds more than one label.
+ * read, or the conversation's label for the Assistant. A key or a token
+ * names one as a person does, among the labels it reads, and naming none
+ * works at the label it was made at. Used by the wrapper below, and by the
+ * two routes that make a credential and so take the label it is made at
+ * (routes/api-keys.ts, routes/oauth.ts). `held` is whether the deployment
+ * holds more than one label.
  */
 export function chooseLabel(
   auth: RequestAuth | null | undefined,
@@ -158,8 +155,15 @@ export function chooseLabel(
   }
   // What a person may file at: the labels they read that work is done at.
   // On a deployment split into its bottom layers that leaves out the two
-  // anyone may read, which the mirror and the gate to outside write.
+  // anyone may read, which the mirror and the gate to outside write. A key's
+  // or a token's clearance was narrowed to what its label reads.
   const choices = workableLabels(standingOf(auth).clearance);
+  const made = auth?.credentialLabel;
+  if (made && (named === undefined || named === null || named === "")) {
+    // Its own label has the fewest readers of those it reads, so naming
+    // none never files anything where more people see it.
+    return { label: made.label };
+  }
   if (typeof named !== "string" || named.length === 0) {
     return {
       refusal: { status: 400, code: "LABEL_REQUIRED", error: LABEL_MESSAGES.required(choices), labels: [...choices] },
@@ -199,6 +203,7 @@ export async function decideRequestLabel(
   if (rule.rule === "none") return {};
   if (rule.rule === "credential") {
     if (fixed) return { label: fixed.label };
+    if (request.auth?.credentialLabel) return { label: request.auth.credentialLabel.label };
     return {
       refusal: { status: 400, code: "CREDENTIAL_LABEL_REQUIRED", error: LABEL_MESSAGES.credentialRequired },
     };
@@ -233,7 +238,8 @@ export async function decideRequestLabel(
   if (rule.orReader) {
     // Work on the row, at the row's own label or at one that reads it. The
     // row was read on the request's own connection, so a credential's label
-    // reads it, and the credential's work is at its own label.
+    // reads it. The Assistant's work is at its conversation's label, and a
+    // key's or a token's that names none at the label it was made at.
     if (fixed) {
       if (body.label !== undefined && body.label !== null && body.label !== fixed.label) {
         return {
@@ -241,6 +247,10 @@ export async function decideRequestLabel(
         };
       }
       return { label: fixed.label };
+    }
+    const made = request.auth?.credentialLabel;
+    if (made && (body.label === undefined || body.label === null || body.label === "")) {
+      return { label: made.label };
     }
     if (body.label === undefined || body.label === null || body.label === "" || body.label === rowLabel) {
       return { label: rowLabel };
