@@ -4,6 +4,8 @@ settings:
   added:
     - key: sweeps.candidate_embedding_backfill_per_tick
       note: "Accounts and mandates given the vector search_candidates reads, in one pass every five minutes (CANDIDATE_EMBEDDING_BACKFILL_PER_TICK). Starts at 20; 0 switches the pass off. Read when the API starts."
+    - key: pricing.cap_text_assessment_owls
+      note: "The most a call to assess_text costs, and that call's budget (CAP_TEXT_ASSESSMENT_OWLS). Starts at 10. assess_text used to share text_analysis's 0.1-owl cap with match_claim and extract_claims; CAP_TEXT_ANALYSIS_OWLS now covers only those two."
   retired: []
   defaults_changed:
     - key: models.lookout
@@ -35,4 +37,7 @@ operator_steps: []
 
 **`REVIEW_PASS_FLOOR_OWLS` also sets the least a lookout's budget must hold for a run,** when that is less than a run's cap; at the defaults (1 owl each) a lookout runs when its budget holds 1 owl.
 
+## What an upgrade asks
+
+**`assess_text` has a budget that covers its work.** The call's cap is also its budget, and the Extractor and a Matcher run for each claim it judges all spend from it. It shared `text_analysis`'s 0.1 owl with `match_claim` and `extract_claims`, which the extraction could spend nearly alone, so most of a passage's claims came back `undecided`, their Matchers stopped before searching. It now has its own cap, `text_assessment`, at 10 owls (`CAP_TEXT_ASSESSMENT_OWLS`), held when the call starts and settled to what the work cost, so a caller's balance must cover it. An `undecided` judgment now says when the call's budget, rather than the claim, ran out. `assess_text` no longer tells the caller how often to read the result; it says what `get_text_analysis` returns while the work runs and once it ends, in a `note` that replaces `next`.
 **Settings that take one of a few words are chosen from a list.** On the Settings page, a setting such as `fetches.allowlist` (`auto`, `on` or `off`) is now a list to choose from, each word with its meaning, where it was a box to type in. Where the value leaves the answer to the deployment, the page says what is in force here and why: `auto` for the fetch list says whether it is on, and `run_log.level` says it is full while `run_log.mode` is `record`, whatever it is set to.
