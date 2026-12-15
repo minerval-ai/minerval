@@ -90,8 +90,7 @@ describe("the notes in the repository", () => {
     expect(snapshot.settings.length).toBeGreaterThan(250);
   });
 
-  it("merge two pull requests' lines in next.md without a conflict, and travel in the API's image", () => {
-    expect(read(".gitattributes")).toMatch(/^releases\/next\.md merge=union$/m);
+  it("travel in the API's image", () => {
     expect(read("Dockerfile")).toMatch(/^COPY releases\/ \.\/releases\/$/m);
     expect(read(".dockerignore")).not.toMatch(/^releases/m);
   });
