@@ -340,6 +340,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
         "and a pair at two labels that do not read each other raises nothing. Nothing is written at the lower node's label. Queue priorities are numbers.",
     ],
   ],
+  "src/workers/candidate-embedding-backfill.ts": [
+    [
+      "The backfill gives a vector to the accounts and mandates of every label that lack one. It writes into the candidate's own row.",
+      "A vector into the candidate's own row. A mandate's is made from its own terms and note; an account's from its note and the nodes of its accepted contributions at labels every member reads, since the vector is searched at every label. That text goes to the embedding provider and nowhere else.",
+    ],
+  ],
   "src/services/steward-lease.ts": [
     [
       "A process that exits mid-run hands back the leases it holds, which were taken by runs at any label.",

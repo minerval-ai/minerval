@@ -194,6 +194,8 @@ describe("runGrantor", () => {
     expect(state.loop!.tools.map((t) => t.name)).toEqual([
       "web_search",
       "raise_issue",
+      "search_candidates",
+      "get_candidate",
       "note_finding",
       "search_claims", "get_claim", "get_decomposition", "get_dependents",
       "query_sql",

@@ -88,7 +88,14 @@ unknown.
   (jsonb: `{"kind":"as_needed"}`, or `{"kind":"steady","owls":…,
   "period_hours":…}` for at most that much allocated to runs in
   any rolling window), reserve_owls and reserve_reason (what only the Grantmaker may
-  commit, and why), escrow_owls, operating_policy, created_at
+  commit, and why), escrow_owls, operating_policy, created_at,
+  capability_note (what the mandate says it can supply or pay for, in its
+  funder's words, or null)
+- `accounts`: the people and organizations a request may be matched with
+  (not guests, not suspended). account_id, name, kind (person,
+  organization), capability_note (what the account says it holds or can
+  do, or null), created_at. search_candidates searches the same
+  notes, and mandates' terms, by meaning
 - `mandate_decisions`: every commission, grant, refusal, decline and note
   a mandate's agents made. decision_id, mandate_id, decided_by, item_kind,
   decision, target, owls, reason, petition_id, action_id, created_at
