@@ -91,7 +91,7 @@ current").
 ### Hook (opt-in, off by default)
 
 A `PostToolUse` hook that, after Claude writes Markdown, nudges it to run the
-new prose through `assess_text` and warn about high-confidence contradicted
+new prose through `extract_claims` and `match_claim` and warn about high-confidence contradicted
 claims. Off by default — it spends metered calls and most edits assert
 nothing checkable. Enable with:
 
@@ -104,10 +104,10 @@ export MINERVAL_FACTCHECK_HOOK=1
 Tool tiers mirror the API (see [docs/mcp.md](../docs/mcp.md)): reads
 (`search_claims`, `get_claim`, `get_claim_card`, `get_decomposition`,
 `get_contribution_status`, `get_text_analysis`) are free; agentic calls
-(`match_claim`, `extract_claims`, `assess_text`) run models and spend owls
-from your balance (capped per call, settled to metered cost), and the last
-two run in the background, answered with a `job_id` that `get_text_analysis`
-reads; `submit_contribution` is free for
+(`match_claim`, `extract_claims`) run models and spend owls from your
+balance (capped per call, settled to metered cost), and `extract_claims`
+runs in the background, answered with a `job_id` that `get_text_analysis`
+reads; `assess_text` escrows owls on a public mandate to assess a passage; `submit_contribution` is free for
 good-faith contributors and goes through the contribution review pipeline and
 reputation rules. The server also carries a tool for every other REST route
 an account can call (proposing claims, submitting sources, appeals, ordering

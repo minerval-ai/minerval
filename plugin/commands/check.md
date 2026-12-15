@@ -14,21 +14,24 @@ Input: `$ARGUMENTS`
 1. Resolve the input. If it is a path to an existing file, read the file and
    check its prose. If it is inline text, check that. If it is empty, ask what
    to check.
-2. Run the passage through the `assess_text` tool (Minerval MCP). It extracts
-   the passage's disputable claims, matches each into the graph, and judges
-   each from the graph's pre-computed assessments, in the background: it
-   returns a `job_id` at once. Read the per-claim verdicts with
-   `get_text_analysis`: the judgments made so far while `status` is
-   `processing`, all of them once it is `complete` (or `failed`, with the
-   reason). For passages over ~40k characters, chunk
-   on section boundaries and assess each chunk. This is a metered call
-   attributed to the user's Minerval account.
-3. Interpret each judgment carefully:
-   - The `verdict` comes from the graph: `verified`, `supported`,
-     `inconclusive`, `doubtful`, `contradicted`, `unknown` (assessed: the
-     evidence is insufficient) — or `unassessed` (the claim exists but has
-     no assessment yet), `not_in_graph` (the graph holds no such claim), or
-     `undecided` (the Matcher reached no verdict; not the same as absent).
+2. Run the passage through the `extract_claims` tool (Minerval MCP). It finds
+   the passage's checkable claims in the background and returns a `job_id`
+   at once. Read the claims with `get_text_analysis`: those recorded so far
+   while `status` is `processing`, all of them once it is `complete` (or
+   `failed`, with the reason). For passages over ~90k characters, chunk on
+   section boundaries and extract each chunk.
+3. Run `match_claim` on each extracted claim, with its `verbatim_text` as the
+   assertion and its `kind`. It says whether the graph holds the claim and,
+   for a matched node, the graph's judgment of it: a claim's `assessment`, a
+   quantity's `estimate`, a question's `standing`. Both tools are metered
+   calls attributed to the user's Minerval account.
+4. Interpret each match carefully:
+   - The verdict comes from the graph: the assessment's status is
+     `verified`, `supported`, `inconclusive`, `doubtful`, `contradicted` or
+     `unknown` (assessed: the evidence is insufficient). A matched claim with
+     no assessment is unassessed; `matched: false` means the graph holds no
+     such claim; `matched: null` means the Matcher reached no verdict (not
+     the same as absent).
    - Watch `stance`. `denies` means the passage asserts the **negation** of
      the canonical claim, so read the assessment inverted: denying a
      `contradicted` claim is fine; denying a `verified` one is the problem.
@@ -50,9 +53,13 @@ Group the results, worst first:
 - **Supported** — sentences the graph affirms.
 - **Insufficient evidence** — claims the graph assessed as `unknown`: a
   finding, so say the evidence does not settle them.
-- **Not in the graph** — `not_in_graph`/`unassessed` claims; the graph is
-  silent, which is not evidence either way. Offer `/minerval:contribute` if one seems
-  worth filing.
+- **Not in the graph** — claims the graph does not hold or has not
+  assessed; the graph is silent, which is not evidence either way. Offer
+  `/minerval:contribute` if one seems worth filing. Where such claims matter,
+  say that `assess_text` funds a public mandate on the passage, whose
+  Grantmaker proposes the missing claims and funds assessments (10 owls
+  unless the user names another budget, escrowed, the unspent part
+  refunded). Call it only if the user agrees.
 
 For every matched claim, cite its canonical form, the verdict with its
 confidence (and `claim_credence` when present), and link its `page_url`. End

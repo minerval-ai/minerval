@@ -159,12 +159,17 @@ async function runGrantorImpl(input: {
     `fill from the world. An empty plan is a last resort, and its strategy ` +
     `note must say what you looked for and did not find.`;
 
-  // A decomposition's passes share a tenth of its budget: say so, and what
-  // is left of it.
+  // A decomposition's passes share a tenth of its budget, and a passage's
+  // (text-mandate-service.ts) a fifth: say so, and what is left of it.
   const shareOwls = Number((grant.mandate as { grantmaker_share_owls?: number } | null)?.grantmaker_share_owls ?? 0);
   if (shareOwls > 0) {
     const share = await grantmakerShareLeftMicroUsd({ id: grant.id, mandate: { grantmaker_share_owls: shareOwls } });
-    system[0] += grantmakerShareNote(shareOwls, microUsdToOwls(share?.leftMicroUsd ?? 0), "planning");
+    system[0] += grantmakerShareNote(
+      shareOwls,
+      microUsdToOwls(share?.leftMicroUsd ?? 0),
+      "planning",
+      (grant.mandate as { origin?: string } | null)?.origin
+    );
   }
 
   const model = input.model ?? config.grantmakerModel;

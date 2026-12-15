@@ -2925,7 +2925,8 @@ A remote MCP server, speaking streamable HTTP at `POST /mcp` on the API host,
 exposes the graph to agentic clients under the same accounts and quotas: tools
 for searching and reading claims (`search_claims`, `get_claim`,
 `get_decomposition`), for the pipeline's judgments (`match_claim`,
-`extract_claims`, `assess_text`), and for contributing
+`extract_claims`), for funding the assessment of a passage (`assess_text`),
+and for contributing
 (`submit_contribution`, `get_contribution_status`), for the machine-readable
 terms of a prize (`get_bounty_terms`), for read-only SQL over the public
 views (`query_sql`), plus claim resources and fact-checking prompts. Every

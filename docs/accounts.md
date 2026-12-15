@@ -1138,15 +1138,11 @@ spent (§V.3):
 | submit a source (`POST /sources`) | **up to 10 owls** | `CAP_SOURCE_INGEST_OWLS` |
 | extension page analysis | up to 1 owl | `CAP_EXTENSION_ANALYSIS_OWLS` |
 | MCP `match_claim`, `extract_claims` | up to 0.1 owl | `CAP_TEXT_ANALYSIS_OWLS` |
-| MCP `assess_text` | up to 10 owls | `CAP_TEXT_ASSESSMENT_OWLS` |
 
 A source's cap is a ceiling, not a price: the submitter pays what the
 extraction and its Matcher runs actually cost (about half an owl to a few
 owls for an article or a paper), up to the cap. It is held from the balance
 when the source is submitted, so submitting one needs a balance of the cap.
-`assess_text` is the same: its cap is held when the call starts and is the
-call's budget (the Extractor and a Matcher run for each claim it judges), and
-it settles to what the work cost.
 A mandate's ingest rows are not priced at the cap: they carry the ledger's
 own figure for an ingest (the p80 of recent ones, else
 `est_ingest_cost_owls`).
@@ -1854,7 +1850,7 @@ have to cover (#1309), so the promise stays keepable as tables are added.
   only in an in-memory cache (see the extension section of
   [architecture.md](architecture.md)). Erasure has nothing to find here,
   which is the point of keeping it that way. One thing is kept for a short
-  while: a text analysis's result (`extract_claims`, `assess_text`) quotes
+  while: a text analysis's result (`extract_claims`) quotes
   the passages it found claims in, and is deleted a day after it finishes
   (`TEXT_ANALYSIS_KEEP_HOURS`, `expireTextAnalyses`, run by the
   trace-retention sweep in every mode). This is true of a deployment

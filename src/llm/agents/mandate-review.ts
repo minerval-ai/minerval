@@ -640,7 +640,7 @@ async function runMandateReviewImpl(input: {
     ? await grantmakerShareLeftMicroUsd({ id: grant.id, mandate: { grantmaker_share_owls: shareOwls } })
     : null;
   const shareNote = shareLeft
-    ? grantmakerShareNote(shareOwls, microUsdToOwls(shareLeft.leftMicroUsd), "review").trimStart() + "\n\n"
+    ? grantmakerShareNote(shareOwls, microUsdToOwls(shareLeft.leftMicroUsd), "review", grant.mandate?.origin).trimStart() + "\n\n"
     : "";
   // The inbox: what the mandate's work produced since the last pass
   // (mandate-event-service.ts). Whatever this pass is shown is marked

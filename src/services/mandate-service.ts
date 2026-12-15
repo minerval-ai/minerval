@@ -100,7 +100,7 @@ interface GrantRow {
  * state, its planning and its wait for approval included: the Grantmaker
  * drafted it, and directing the public graph is public. One made before
  * that rule is public once live, as it was promised, and a decomposition
- * from the moment it is bought.
+ * or a passage submitted with assess_text from the moment it is bought.
  */
 export function mandateIsPublic(row: {
   status: string;
@@ -110,7 +110,7 @@ export function mandateIsPublic(row: {
   return (
     row.directed_in_public ||
     ["active", "completed", "cancelled"].includes(row.status) ||
-    (row.status === "planning" && row.origin === "deep_decomposition")
+    (row.status === "planning" && (row.origin === "deep_decomposition" || row.origin === "assess_text"))
   );
 }
 
@@ -139,7 +139,8 @@ function actionMix(plan: GrantRow["plan"]): Record<string, number> {
  * organization's own and are shown under the name its own account carries
  * (owl-creation-service.ts, deploymentOwnAccountId). A funder who
  * chose not to be named is "an anonymous funder", or "a reader" for a
- * decomposition (one reader buying depth on one claim); their stake, if
+ * decomposition (one reader buying depth on one claim) and for a passage
+ * submitted with assess_text; their stake, if
  * they declared one, is shown either way. A mandate funded before funders
  * were asked shows its funder's display name, as it always did.
  */
@@ -157,7 +158,7 @@ export function funderDisclosure(row: {
       : "Minerval"
     : named
       ? row.manager_name
-      : m?.origin === "deep_decomposition"
+      : m?.origin === "deep_decomposition" || m?.origin === "assess_text"
         ? "a reader"
         : "an anonymous funder";
   const stake = m?.funder_stake?.trim() || null;
