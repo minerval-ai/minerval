@@ -21,6 +21,7 @@
  * message written for the agent; the tool executors turn that into a
  * structured refusal (§VI.4).
  */
+import { assertWebFetchAllowedHere } from "../llm/web-tools-off.js";
 import { MAX_CUT_CHARS, hasCut, placePieces, quotePieces, substringsFrom } from "./quote-elision.js";
 import { layered, oneForKeySql, oneReadingForInstanceSql, oneSourceForAddressSql, refuseWhereHeldBelow } from "./layer-service.js";
 import { overlaid } from "./overlay-service.js";
@@ -291,6 +292,9 @@ export async function readSourceContent(input: {
     // The same holds for an analysis or a file kept from a file set.
     const notKept = noKeptSource(input.url);
     if (notKept) throw new SourceMapError(notKept);
+    // A new source would be fetched at once: refused before it is recorded,
+    // so a run kept off the open web leaves no empty source behind.
+    assertWebFetchAllowedHere(input.url);
     const created = await getOrCreateSource({ url: input.url });
     source = {
       id: created.id,

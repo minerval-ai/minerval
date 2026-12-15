@@ -26,6 +26,7 @@
  * Every executor returns a string and never throws, like the other tool
  * families: a refusal is a structured result the agent routes around.
  */
+import { WebFetchOffError } from "../web-tools-off.js";
 import type { SkillToolContext, SkillToolExecutor } from "./skill-tools.js";
 import {
   SourceMapError,
@@ -102,7 +103,8 @@ async function guarded(fn: () => Promise<string>): Promise<string> {
     if (
       err instanceof SourceMapError ||
       err instanceof ExaminationError ||
-      err instanceof SourceInterestError
+      err instanceof SourceInterestError ||
+      err instanceof WebFetchOffError
     ) {
       return refuse(err.message);
     }

@@ -28,6 +28,7 @@ import { assertProviderCleared } from "../llm/provider-clearance.js";
 import { addressForRun } from "./given-addresses.js";
 import { assertHostListed } from "./egress-hosts.js";
 import { loadConfig } from "../config.js";
+import { assertWebFetchAllowedHere } from "../llm/web-tools-off.js";
 
 const MAX_REDIRECTS = 5;
 const FETCH_TIMEOUT_MS = 60_000;
@@ -227,7 +228,8 @@ export interface PublicBody {
  * Being the one way, it is where the `web_pages` service is held to the
  * label of the run or request fetching (src/provider-labels.ts), and where
  * a run that reads material that is not public is held to addresses it was
- * given (given-addresses.ts), and where an agent's run is held to a list
+ * given (given-addresses.ts), where a run of a role kept off the open web
+ * is refused any fetch (web-tools-off.ts), and where an agent's run is held to a list
  * of hosts (egress-hosts.ts) every hop, redirects included, goes to a host
  * on it or is refused with HostNotListedError. Such a run's address is fetched as it was
  * given, and one that was not given is refused with AddressNotGivenError
@@ -273,6 +275,9 @@ export async function fetchPublicBytes(rawUrl: string, init: PublicFetchInit = {
   // An address is text too, and a run may have composed it: nothing is
   // fetched for a run at a label the open web is not cleared for.
   await assertProviderCleared("web_pages");
+  // A run whose role an administrator kept off the open web fetches
+  // nothing, whichever tool asks (src/llm/web-tools-off.ts).
+  assertWebFetchAllowedHere(rawUrl);
   const maxBytes = init.maxBytes ?? MAX_RESPONSE_BYTES;
   let current = init.notFromTheRun ? rawUrl : await addressForRun(rawUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
