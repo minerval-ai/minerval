@@ -5,7 +5,7 @@ import { WorkForm } from "@/components/work/WorkForm";
 import { Banner, ButtonLink, Count, Drawer, Pill, Section, Table, Tip, WorkHead, WorkPage, plural, shortDay, type Tone } from "@/components/work/ui";
 import { AccountApiError } from "@/lib/account-api";
 import { fetchSettings, fetchSettingsFile, type SettingView, type SettingsListing } from "@/lib/admin-api";
-import { groupSettings, settingName, sourceWords, valueWords, type SettingGroup } from "@/lib/settings";
+import { groupSettings, inForceSentence, settingName, sourceWords, valueWords, type SettingGroup } from "@/lib/settings";
 import { SettingForm } from "./SettingForm";
 import { restartAction } from "./actions";
 
@@ -132,6 +132,7 @@ export default async function SettingsPage({
               <p>{editing.about}</p>
               <p className="w-muted">{editing.fixed_by}</p>
               {!editing.secret && <p className="w-muted w-small">It is {valueWords(editing, editing.value)} now.</p>}
+              {inForceSentence(editing) && <p className="w-muted w-small">{inForceSentence(editing)}</p>}
             </>
           )}
           <p className="w-help">
@@ -184,6 +185,12 @@ function SettingsTable({ group, back }: { group: SettingGroup; back?: string }) 
               </td>
               <td style={{ maxWidth: 320, overflowWrap: "anywhere" }}>
                 {valueWords(s, s.value)}
+                {s.in_force_here && (
+                  <span className="w-muted w-small" title={inForceSentence(s) ?? undefined}>
+                    {" "}
+                    · {s.in_force_here.value} here
+                  </span>
+                )}
                 {s.waiting && (
                   <div className="w-small">
                     <Pill tone="warn" title="Saved, and read only where the API starts.">

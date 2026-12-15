@@ -261,6 +261,40 @@ export interface SettingView {
   waiting: { value: ConfigFileValue | null } | null;
   /** A key given in the app that the deployment's sealing keys no longer open: set, and not in force. */
   unopened: boolean;
+  /** For a setting that takes one of a few words: each, with what it means. Null for any other. */
+  choices: Array<{ value: string; meaning: string }> | null;
+  /**
+   * Where the value shown does not say what is in force here (a word such
+   * as "auto", a setting not set, one another setting overrides): what is,
+   * and why. Null where the value says it.
+   */
+  in_force_here: { value: string; because: string } | null;
+}
+
+/**
+ * What a setting whose value leaves it to the deployment comes to here.
+ * Each case reads the same facts its reader does (named beside it).
+ */
+function inForceHere(row: Setting, value: ConfigFileValue | null, holdsPrivate: boolean): SettingView["in_force_here"] {
+  switch (row.key) {
+    // services/egress-hosts.ts, fetchListInForce.
+    case "fetches.allowlist":
+      if (value !== "auto") return null;
+      return holdsPrivate
+        ? { value: "on", because: "this deployment holds material at a label other than public" }
+        : { value: "off", because: "this deployment holds nothing at a label other than public" };
+    // services/trace-service.ts, traceLevel.
+    case "run_log.level":
+      if (loadConfig().runLogMode === "record") {
+        return value === "full" ? null : { value: "full", because: "run_log.mode is record, which logs every run" };
+      }
+      return value === null ? { value: "full", because: "runs are logged unless this says off" } : null;
+    // services/enqueue-events-service.ts, enqueueEventsEnabled.
+    case "processing.enqueue_events":
+      return value === null ? { value: "on", because: "enqueues are recorded unless this says off" } : null;
+    default:
+      return null;
+  }
 }
 
 function typed(row: Setting, text: string | undefined | null): ConfigFileValue | null {
@@ -300,6 +334,7 @@ function viewOf(row: Setting, holdsPrivate: boolean): SettingView {
   const running = row.applies === "restart" ? atStart : now;
   const inForce = by ? process.env[row.env] : machineOnly ? undefined : running[row.env];
   const waits = !machineOnly && !by && row.applies === "restart" && now[row.env] !== atStart[row.env];
+  const value = secret ? null : typed(row, inForce ?? defaultText);
   return {
     key: row.key,
     env: row.env,
@@ -316,7 +351,7 @@ function viewOf(row: Setting, holdsPrivate: boolean): SettingView {
       row.key === RUN_LOG_MODE && holdsPrivate && row.where !== "machine" && !by
         ? "This deployment defines a label besides public, so how much a run depends on its log is for whoever runs the machine to decide: RUN_LOG_MODE in its environment, or run_log.mode in its config file."
         : fixedSentence(row, by),
-    value: secret ? null : typed(row, inForce ?? defaultText),
+    value,
     default: secret ? null : typed(row, defaultText),
     is_set: secret ? Boolean(by) || (inApp && !meta?.unopened) : null,
     last_four: secret && inApp ? (meta?.lastFour ?? null) : null,
@@ -324,6 +359,8 @@ function viewOf(row: Setting, holdsPrivate: boolean): SettingView {
     set_at: inApp || waits ? (meta?.setAt.toISOString() ?? null) : null,
     waiting: waits ? { value: secret ? null : typed(row, now[row.env] ?? defaultText) } : null,
     unopened: Boolean(meta?.unopened) && !by,
+    choices: row.choices ? Object.entries(row.choices).map(([word, meaning]) => ({ value: word, meaning })) : null,
+    in_force_here: secret ? null : inForceHere(row, value, holdsPrivate),
   };
 }
 
@@ -362,6 +399,8 @@ function endpointKeyViews(config: Config): SettingView[] {
       set_at: inApp ? (meta?.setAt.toISOString() ?? null) : null,
       waiting: null,
       unopened: Boolean(meta?.unopened) && !onTheMachine,
+      choices: null,
+      in_force_here: null,
     });
   }
   return views;

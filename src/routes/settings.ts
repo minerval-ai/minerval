@@ -88,7 +88,10 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         "fixes it; \"app\" where an administrator set it here; \"default\" otherwise. `changeable` says whether it can " +
         "be changed here now, and `fixed_by` says where it is changed when it cannot. `applies` is \"live\" for a " +
         "setting in force within seconds of a change and \"restart\" for one read only where the API starts; " +
-        "`waiting` holds a saved value the API is not yet running with. A key someone outside issued (`secret`) is " +
+        "`waiting` holds a saved value the API is not yet running with. `choices`, for a setting that takes one of a " +
+        "few words, lists each with its meaning; a value is one of them. `in_force_here` says what is in force where " +
+        "the value leaves it to the deployment (\"auto\", not set, or overridden by another setting), and why. " +
+        "A key someone outside issued (`secret`) is " +
         "never returned: `is_set` says whether one is set and `last_four` its last four characters. `problem` says " +
         "why the settings saved in the app are not in force, when together with the machine's they cannot be used.",
     },
