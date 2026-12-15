@@ -198,6 +198,15 @@ away below them and is changed the same way. A setting the machine has fixed
 opens to say where it is set. The page also gives what is set in the app as
 a config file, and offers the restart when a change waits on one.
 
+A setting that takes one of a few words (`auto`, `on` or `off`, say) is
+chosen from a list, each word with its meaning beside it. The registry gives
+the meanings (`choices`), and a test holds its words to the config schema's.
+Where the value leaves the answer to the deployment, the page says what is in
+force here and why: `fetches.allowlist` at `auto` is on where the deployment
+holds material at a label other than public; `run_log.level` is full whatever
+it says while `run_log.mode` is `record`. The API gives the same as
+`in_force_here` (`inForceHere` in `src/services/settings-service.ts`).
+
 **Health's first day** (`/admin`) asks, in order, for what a new deployment
 decides first: the organization's name, the model of each load-bearing role,
 the features, and where owls come from. Each is the same setting the
@@ -303,7 +312,7 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `model_providers.openrouter_provider_sort` | `OPENROUTER_PROVIDER_SORT` | administrators | live | none | How OpenRouter picks among a model's hosts: by price, throughput or latency. |
+| `model_providers.openrouter_provider_sort` | `OPENROUTER_PROVIDER_SORT` | administrators | live | none | How OpenRouter picks among a model's hosts. Not set, it keeps OpenRouter's own routing. `price`: The cheapest host, as OpenRouter does when this is not set. `throughput`: The host that answers fastest over a long run. `latency`: The host that starts answering soonest. |
 | `model_providers.openrouter_base_url` | `OPENROUTER_BASE_URL` | administrators | live | `https://openrouter.ai/api/v1` | OpenRouter's API address. |
 | `model_providers.anthropic_api_key` | `ANTHROPIC_API_KEY` | administrators (sealed) | live |  | Anthropic's key. |
 | `model_providers.openai_api_key` | `OPENAI_API_KEY` | administrators (sealed) | live |  | OpenAI's key, for its models and for embeddings. |
@@ -376,22 +385,22 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `run_log.mode` | `RUN_LOG_MODE` | administrators | restart | `best_effort` | How much a run depends on its log: best_effort, or record, where a run whose log cannot be written whole fails. |
-| `run_log.level` | `TRACE_LEVEL` | administrators | live | none | Whether runs are logged at all: full or off. |
+| `run_log.mode` | `RUN_LOG_MODE` | administrators | restart | `best_effort` | How much a run depends on its log. `best_effort`: A step that cannot be written is noted, and the run carries on. `record`: Every run is logged whole and kept, and a run whose log cannot be written fails. |
+| `run_log.level` | `TRACE_LEVEL` | administrators | live | none | Whether runs are logged at all. `full`: Every run and its steps are logged. `off`: Nothing is logged. |
 | `run_log.retention_days` | `TRACE_RETENTION_DAYS` | administrators | restart | `30` | How many days the logs of runs that wrote nothing are kept. 0 keeps everything. |
 
 #### `hosting`
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `hosting.environment` | `ENVIRONMENT` | the machine | restart | `development` | Whether this is development, staging or production. |
+| `hosting.environment` | `ENVIRONMENT` | the machine | restart | `development` | What kind of deployment this is. `development`: A developer's own, on a laptop or in a test. `staging`: A rehearsal of production. `production`: One people rely on. |
 | `hosting.web_base_url` | `PUBLIC_WEB_BASE_URL` | administrators | restart | `https://minerval.ai` | The address people reach the site at. |
 | `hosting.api_base_url` | `PUBLIC_API_BASE_URL` | administrators | restart | `http://localhost:3000` | The address callers reach the API at. |
 | `hosting.citation_url_base` | `CITATION_URL_BASE` | administrators | live | empty | The base of the permanent address a citation carries. Empty, it is the node's page. |
 | `hosting.cors_origins` | `CORS_ORIGINS` | administrators | restart | empty | The other sites whose pages may call the API from a browser. |
 | `hosting.host` | `HOST` | the machine | restart | `0.0.0.0` | The address the API listens on. |
 | `hosting.port` | `PORT` | the machine | restart | `3000` | The port the API listens on. |
-| `hosting.log_level` | `LOG_LEVEL` | administrators | restart | `info` | How much the API writes to its own log. |
+| `hosting.log_level` | `LOG_LEVEL` | administrators | restart | `info` | How much the API writes to its own log. `fatal`: Only what stops the API. `error`: Errors. `warn`: Errors and warnings. `info`: Those, and each request and step of note. `debug`: Those, and detail for finding a fault. `trace`: Everything. |
 | `hosting.anonymous_rate_limit_per_minute` | `ANONYMOUS_RATE_LIMIT_PER_MINUTE` | administrators | restart | `300` | Requests a minute one address may make without credentials. |
 | `hosting.webhook_allowed_hosts` | `EVENT_WEBHOOK_ALLOWED_HOSTS` | the machine | restart | empty | Hosts a webhook may deliver to although their addresses are not public. |
 | `hosting.api_keys` | `API_KEYS` | the machine | restart |  | The service keys the API accepts, the web app's among them. |
@@ -405,7 +414,7 @@ still fix it. A machine setting always applies at a restart.
 | `database.port` | `DB_PORT` | the machine | restart | none | The database's port. |
 | `database.name` | `DB_NAME` | the machine | restart | none | The database's name. |
 | `database.user` | `DB_USERNAME` | the machine | restart | none | The role the API connects as. |
-| `database.tls` | `DATABASE_TLS` | the machine | restart | none | "off" where the database is reached over the deployment's own network. |
+| `database.tls` | `DATABASE_TLS` | the machine | restart | none | Whether connections to the database are encrypted. Not set, they are in production. `off`: No TLS: the database is reached over the deployment's own network. |
 | `database.ca_file` | `DATABASE_CA_FILE` | the machine | restart | none | The authority the database's certificate is checked against. |
 | `database.sql_host` | `SQL_DB_HOST` | the machine | restart | none | The replica read-only SQL runs on. |
 | `database.sql_port` | `SQL_DB_PORT` | the machine | restart | none | The replica's port. |
@@ -435,8 +444,9 @@ still fix it. A machine setting always applies at a restart.
 | `pricing.cap_assessment_owls` | `CAP_ASSESSMENT_OWLS` | administrators | live | `2` | The most an ordered assessment costs its buyer. |
 | `pricing.cap_source_ingest_owls` | `CAP_SOURCE_INGEST_OWLS` | administrators | live | `10` | The most reading a submitted source costs. |
 | `pricing.cap_extension_analysis_owls` | `CAP_EXTENSION_ANALYSIS_OWLS` | administrators | live | `1` | The most the analysis of one page costs, and that run's budget. |
-| `pricing.cap_text_analysis_owls` | `CAP_TEXT_ANALYSIS_OWLS` | administrators | live | `0.1` | The most the analysis of a pasted text costs. |
-| `pricing.owls` | `OWLS` | administrators | restart | `sold` | Whether owls are sold, or created by this deployment's administrators. |
+| `pricing.cap_text_analysis_owls` | `CAP_TEXT_ANALYSIS_OWLS` | administrators | live | `0.1` | The most a call to match_claim or extract_claims costs. |
+| `pricing.cap_text_assessment_owls` | `CAP_TEXT_ASSESSMENT_OWLS` | administrators | live | `10` | The most a call to assess_text costs, and that run's budget. |
+| `pricing.owls` | `OWLS` | administrators | restart | `sold` | Whether owls are sold, or created by this deployment's administrators. `sold`: Owls are bought, through Stripe where it is set up. `created`: The administrators create owls; nothing is sold. Needs accounts.reads at members. |
 | `pricing.model_price_refresh_hours` | `MODEL_PRICE_REFRESH_HOURS` | administrators | restart | `6` | How many hours apart the public lists of model prices are read. 0 never reads them. |
 | `pricing.model_prices` | `MODEL_PRICES` | administrators | live | empty | Prices this deployment states for models, for one the catalog does not price or in place of the catalog's. |
 
@@ -444,13 +454,13 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `private_runs.fetches` | `PRIVATE_RUN_FETCHES` | administrators | live | `any` | Whether a run that reads a private label may fetch any address, or only one the deployment was given. |
+| `private_runs.fetches` | `PRIVATE_RUN_FETCHES` | administrators | live | `any` | Whether a run that reads a private label may fetch any address, or only one the deployment was given. `any`: Any address, as on the public graph. `given`: Only an address the run was given from outside: a search result, a link in a page it read, a recorded source. |
 
 #### `fetches`
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `fetches.allowlist` | `FETCH_ALLOWLIST` | administrators | live | `auto` | Whether an agent's fetches are held to the list of hosts: auto (where the deployment holds private material), on or off. |
+| `fetches.allowlist` | `FETCH_ALLOWLIST` | administrators | live | `auto` | Whether an agent's fetches are held to the list of hosts. `auto`: On where the deployment holds material at a label other than public; off on the public graph. `on`: Fetches go only to the hosts on the list. `off`: Fetches may go to any host. |
 | `fetches.allowed_hosts` | `FETCH_ALLOWED_HOSTS` | administrators | live | `doi.org,crossref.org,openalex.org,semanticscholar.org,ope...` | The hosts an agent's fetches may go to, each with every host under it, where the list is in force. |
 | `fetches.web_tools_off_for` | `WEB_TOOLS_OFF_FOR` | administrators | live | empty | Agent roles whose runs are offered no web search and no tool that reads the open web, by agent key (redactor, steward, audit, ...). Empty, every role has them. |
 | `fetches.proxy_checks_addresses` | `FETCH_PROXY_CHECKS_ADDRESSES` | the machine | restart | `false` | Whether the proxy in HTTPS_PROXY and HTTP_PROXY resolves each host itself and refuses a non-public address, so a fetch through it leaves the name to the proxy. |
@@ -459,7 +469,7 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `publishing.hosting` | `DEPLOYMENT_HOSTING` | administrators | live | empty | Where this deployment runs, stated on every page it releases outside. |
+| `publishing.hosting` | `DEPLOYMENT_HOSTING` | administrators | live | empty | Where this deployment runs, stated on every page it releases outside. empty: Not said yet. No page is released outside until it is. `own_machines`: On the organization's own machines. `minerval`: On Minerval's machines. `third_party`: On a third party's machines. |
 | `publishing.signing_key` | `PUBLISH_SIGNING_KEY` | the machine | restart |  | The key pages released outside are signed with. Unset, the deployment makes its own when an administrator registers it as a publisher. |
 | `publishing.previous_signing_key` | `PUBLISH_SIGNING_KEY_PREVIOUS` | the machine | restart |  | The key the machine set before PUBLISH_SIGNING_KEY, kept so the new key's registration can say it continues the old one's record. |
 
@@ -468,8 +478,8 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `public_graph.api_url` | `PUBLIC_GRAPH_API_URL` | administrators | restart | empty | The public graph's API address. |
-| `public_graph.acts_by` | `PUBLIC_ACTS_BY` | administrators | live | `direct` | Which permission's holders may act on the public graph in the organization's name. |
-| `public_graph.price` | `PUBLIC_GRAPH_PRICE` | administrators | restart | `metered` | How this deployment pays toward the public graph: metered or flat. |
+| `public_graph.acts_by` | `PUBLIC_ACTS_BY` | administrators | live | `direct` | Which permission's holders may act on the public graph in the organization's name. `direct`: Holders of the direct permission. `fund`: Holders of the fund permission. `administer`: Holders of the administer permission. |
+| `public_graph.price` | `PUBLIC_GRAPH_PRICE` | administrators | restart | `metered` | How this deployment pays toward the public graph. `metered`: Reports the owls its runs spent each day, one total, and pays in proportion. `flat`: Pays a flat price and reports nothing. |
 | `public_graph.hosting_token` | `MINERVAL_HOSTING_TOKEN` | the machine | restart |  | The token Minerval's provisioning gives a deployment Minerval runs. |
 
 #### `oidc`
@@ -521,14 +531,14 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `releases.check` | `RELEASES_CHECK` | administrators | restart | `daily` | Whether this deployment reads the list of releases from the public graph: daily or never. |
+| `releases.check` | `RELEASES_CHECK` | administrators | restart | `daily` | Whether this deployment reads the list of releases from the public graph. `daily`: Reads the list of releases from the public graph once a day. `never`: Reaches nothing outside for it; learns of releases from its own images or a file an administrator uploads. |
 | `releases.url` | `RELEASES_URL` | administrators | restart | `https://api.claimgraph.io` | The address the list of releases is read from. |
 
 #### `accounts`
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `accounts.reads` | `READS` | the machine | restart | `open` | Whether anyone may read (open) or only signed-in members (members). |
+| `accounts.reads` | `READS` | the machine | restart | `open` | Who may read the graph. `open`: Anyone may read the graph, signed in or not. `members`: Only signed-in members may read. |
 | `accounts.first_administrator` | `FIRST_ADMINISTRATOR` | the machine | restart | empty | The sign-in identity made the first administrator, for an install that is scripted. |
 | `accounts.members_label` | `MEMBERS_LABEL` | the machine | restart | empty | The name of the label for the organization's own material that every member reads. Left empty, it is members. |
 | `accounts.published_label` | `PUBLISHED_LABEL` | the machine | restart | empty | The name of the label for what the organization released outside. Left empty, it is published. |
@@ -635,7 +645,7 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `processing.pipeline_epoch` | `PIPELINE_EPOCH` | administrators | live | `2026-10-assessment-as-thinking` | The cohort every new node is stamped with. |
-| `processing.prompt_cache_ttl` | `PROMPT_CACHE_TTL` | administrators | live | `5m` | How long cached prompts live at the provider: 5m or 1h. |
+| `processing.prompt_cache_ttl` | `PROMPT_CACHE_TTL` | administrators | live | `5m` | How long cached prompts live at the provider. `5m`: Cached prompts live five minutes. `1h`: Cached prompts live an hour, at a higher price to write. |
 | `processing.matching_top_k` | `MATCHING_TOP_K` | administrators | live | `20` | How many near nodes a match search returns. |
 | `processing.extraction_max_tokens` | `EXTRACTION_MAX_TOKENS` | administrators | live | `16384` | The output allowance of one turn of the Extractor. |
 | `processing.tagging_interval_seconds` | `TAGGING_INTERVAL_SECONDS` | administrators | restart | `30` | How often untagged nodes are tagged. 0 switches tagging off. |
@@ -645,7 +655,7 @@ still fix it. A machine setting always applies at a restart.
 | `processing.url_extraction_stall_minutes` | `URL_EXTRACTION_STALL_MINUTES` | administrators | restart | `15` | How long a page's reading may go without progress before it is given up. |
 | `processing.queue_stall_minutes` | `QUEUE_STALL_MINUTES` | administrators | restart | `30` | How long any queued work may go without progress before it is given up. |
 | `processing.queue_depth_sample_interval_hours` | `QUEUE_DEPTH_SAMPLE_INTERVAL_HOURS` | administrators | restart | `6` | How many hours apart the queues' depth is recorded. 0 never records it. |
-| `processing.enqueue_events` | `ENQUEUE_EVENTS` | administrators | live | none | Whether each enqueue is recorded: on or off. |
+| `processing.enqueue_events` | `ENQUEUE_EVENTS` | administrators | live | none | Whether each enqueue is recorded. `on`: Each enqueue is recorded. `off`: Nothing is recorded. |
 | `processing.trace_always_agents` | `TRACE_ALWAYS_AGENTS` | administrators | live | `math_solver,eval_session,experiment_session` | Agents whose runs are logged whatever the log's level. |
 | `processing.label_posture` | `LABEL_POSTURE` | administrators | live | empty | Settings a label changes for its own runs, as JSON from a label's name to them. |
 | `processing.usage_report_interval_seconds` | `USAGE_REPORT_INTERVAL_SECONDS` | administrators | restart | `3600` | How often closed days are looked for to report. |
@@ -735,7 +745,7 @@ still fix it. A machine setting always applies at a restart.
 | `eval_sessions.repo` | `EVAL_SESSION_REPO` | administrators | restart | empty | The private repository a session's branch is pushed to, as owner/name. None by default, and sessions cannot be switched on until one is named. |
 | `eval_sessions.source_repo` | `EVAL_SESSION_SOURCE_REPO` | administrators | restart | `minerval-ai/minerval` | The repository a session's code is read from, as owner/name: the one the deployment was built from, so the commit it runs is there. |
 | `eval_sessions.branch_prefix` | `EVAL_SESSION_BRANCH_PREFIX` | administrators | restart | `eval/` | The prefix of the branch a session's changes are pushed to. |
-| `eval_sessions.launcher` | `EVAL_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started: ecs (a Fargate task each) or docker (a container on this machine). |
+| `eval_sessions.launcher` | `EVAL_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started. `ecs`: A Fargate task for each session. `docker`: A container on this machine. |
 | `eval_sessions.image` | `EVAL_SESSION_IMAGE` | the machine | restart | `minerval-eval-session:latest` | The session image the launcher starts. |
 | `eval_sessions.gateway_port` | `EVAL_GATEWAY_PORT` | the machine | restart | `8790` | The port the eval session worker's model gateway listens on. |
 | `eval_sessions.gateway_url` | `EVAL_GATEWAY_URL` | the machine | restart | `http://host.docker.internal:8790` | The address a session's container reaches the model gateway at. |
@@ -747,7 +757,7 @@ still fix it. A machine setting always applies at a restart.
 | `eval_sessions.docker_network` | `EVAL_SESSION_DOCKER_NETWORK` | the machine | restart | empty | The Docker network a session's container joins. |
 | `eval_sessions.docker_memory` | `EVAL_SESSION_DOCKER_MEMORY` | the machine | restart | `8g` | The memory a session's container may use, as docker run --memory takes it. Empty leaves it unlimited. |
 | `eval_sessions.docker_cpus` | `EVAL_SESSION_DOCKER_CPUS` | the machine | restart | `2` | The CPUs a session's container may use, as docker run --cpus takes it. Empty leaves it unlimited. |
-| `eval_sessions.egress` | `EVAL_SESSION_EGRESS` | administrators | live | `allowlist` | Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open). |
+| `eval_sessions.egress` | `EVAL_SESSION_EGRESS` | administrators | live | `allowlist` | Where a session's container may reach. `allowlist`: A session's container reaches only the hosts on the list, through the gateway. `open`: A session's container reaches whatever its network reaches. |
 | `eval_sessions.allowed_hosts` | `EVAL_SESSION_ALLOWED_HOSTS` | administrators | live | `registry.npmjs.org,pypi.org,files.pythonhosted.org` | The hosts the gateway tunnels a session's container to, each with every host under it. |
 
 #### `experiment_sessions`
@@ -757,7 +767,7 @@ still fix it. A machine setting always applies at a restart.
 | `experiment_sessions.enabled` | `EXPERIMENT_SESSIONS_ENABLED` | administrators | restart | `false` | Whether the experiment session worker launches commissioned experiment sessions. |
 | `experiment_sessions.model` | `EXPERIMENT_SESSION_MODEL` | administrators | live | `claude-opus-5-5` | The Claude model a session runs on unless its commission names another. |
 | `experiment_sessions.hour_cost_micro_usd` | `EXPERIMENT_SESSION_HOUR_COST_MICRO_USD` | administrators | live | `250000` | What an hour of a session's container is charged at, in millionths of a US dollar. |
-| `experiment_sessions.launcher` | `EXPERIMENT_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started: ecs (a Fargate task each) or docker (a container on this machine). |
+| `experiment_sessions.launcher` | `EXPERIMENT_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started. `ecs`: A Fargate task for each session. `docker`: A container on this machine. |
 | `experiment_sessions.image` | `EXPERIMENT_SESSION_IMAGE` | the machine | restart | `minerval-experiment-session:latest` | The session image the launcher starts. |
 | `experiment_sessions.gateway_port` | `EXPERIMENT_GATEWAY_PORT` | the machine | restart | `8791` | The port the experiment session worker's gateway listens on. |
 | `experiment_sessions.gateway_url` | `EXPERIMENT_GATEWAY_URL` | the machine | restart | `http://host.docker.internal:8791` | The address a session's container reaches the gateway at. |
@@ -769,7 +779,7 @@ still fix it. A machine setting always applies at a restart.
 | `experiment_sessions.docker_network` | `EXPERIMENT_SESSION_DOCKER_NETWORK` | the machine | restart | empty | The Docker network a session's container joins. |
 | `experiment_sessions.docker_memory` | `EXPERIMENT_SESSION_DOCKER_MEMORY` | the machine | restart | `8g` | The memory a session's container may use, as docker run --memory takes it. Empty leaves it unlimited. |
 | `experiment_sessions.docker_cpus` | `EXPERIMENT_SESSION_DOCKER_CPUS` | the machine | restart | `2` | The CPUs a session's container may use, as docker run --cpus takes it. Empty leaves it unlimited. |
-| `experiment_sessions.egress` | `EXPERIMENT_SESSION_EGRESS` | administrators | live | `allowlist` | Whether a session's container reaches only the hosts on the list, through the gateway (allowlist), or whatever its network reaches (open). |
+| `experiment_sessions.egress` | `EXPERIMENT_SESSION_EGRESS` | administrators | live | `allowlist` | Where a session's container may reach. `allowlist`: A session's container reaches only the hosts on the list, through the gateway. `open`: A session's container reaches whatever its network reaches. |
 | `experiment_sessions.allowed_hosts` | `EXPERIMENT_SESSION_ALLOWED_HOSTS` | administrators | live | `registry.npmjs.org,pypi.org,files.pythonhosted.org,huggin...` | The hosts the gateway tunnels a session's container to, each with every host under it. |
 
 #### `mirror`

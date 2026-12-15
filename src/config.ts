@@ -431,6 +431,12 @@ const configSchema = z.object({
   // run, which settles back well under it.
   capExtensionAnalysisOwls: z.coerce.number().default(1),
   capTextAnalysisOwls: z.coerce.number().default(0.1),
+  // An assess_text call's cap is also its run budget: the Extractor and a
+  // Matcher for each judged claim (up to 20, each with up to
+  // matcherBudgetUsd) spend from it, and a Matcher gets no more than the run
+  // has left. Set for the most claims a call may judge, not the average
+  // call, which settles back well under it.
+  capTextAssessmentOwls: z.coerce.number().default(10),
   // One lookout run (kind 'lookout_run'): an agent reading its brief, its
   // inbox, the graph and the open web, and raising candidates. The run is
   // shown this as its budget and works to it, so it is set for a run that
@@ -2037,6 +2043,24 @@ export function configFieldDefault(field: string): string | null {
 }
 
 /**
+ * The words a field of the schema takes, where it takes one of a few
+ * (a z.enum); null for any other field. The registry gives each word its
+ * meaning, and a test holds the two to the same words.
+ */
+export function configFieldChoices(field: string): string[] | null {
+  let schema = (configSchema.shape as Record<string, z.ZodType | undefined>)[field] as
+    | { def?: { type?: string; entries?: Record<string, string>; in?: unknown; innerType?: unknown } }
+    | undefined;
+  for (let depth = 0; schema?.def && depth < 12; depth++) {
+    const { type, entries } = schema.def;
+    if (type === "enum") return Object.values(entries ?? {});
+    if (type !== "default" && type !== "prefault" && type !== "optional" && type !== "nullable" && type !== "pipe") return null;
+    schema = (type === "pipe" ? schema.def.in : schema.def.innerType) as typeof schema;
+  }
+  return null;
+}
+
+/**
  * The configuration an environment makes: the schema's reading of it, and
  * the rules that hold between settings. Throws, saying what to change,
  * where the settings cannot hold together. It keeps nothing: loadConfig
@@ -2112,6 +2136,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     capSourceIngestOwls: env.CAP_SOURCE_INGEST_OWLS,
     capExtensionAnalysisOwls: env.CAP_EXTENSION_ANALYSIS_OWLS,
     capTextAnalysisOwls: env.CAP_TEXT_ANALYSIS_OWLS,
+    capTextAssessmentOwls: env.CAP_TEXT_ASSESSMENT_OWLS,
     capLookoutRunOwls: env.CAP_LOOKOUT_RUN_OWLS,
     capCorrespondentRunOwls: env.CAP_CORRESPONDENT_RUN_OWLS,
     capRequestMatchingOwls: env.CAP_REQUEST_MATCHING_OWLS,

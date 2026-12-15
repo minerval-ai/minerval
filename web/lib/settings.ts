@@ -91,6 +91,17 @@ export function valueWords(setting: Pick<SettingView, "kind" | "secret" | "is_se
   return names.length === 0 ? "None" : names.join(", ");
 }
 
+/** What is in force here, in a sentence, where the value leaves it to the deployment; null where the value says it. */
+export function inForceSentence(setting: Pick<SettingView, "in_force_here">): string | null {
+  const here = setting.in_force_here;
+  return here ? `Here it is ${here.value}, because ${here.because}.` : null;
+}
+
+/** A word a setting takes, as a person reads it: the empty word has none of its own. */
+export function choiceWords(value: string): string {
+  return value === "" ? "Not said" : value;
+}
+
 /** Where a value comes from, as the pill beside it says. */
 export function sourceWords(setting: Pick<SettingView, "source" | "where">): { word: string; title: string } {
   if (setting.where === "machine") {

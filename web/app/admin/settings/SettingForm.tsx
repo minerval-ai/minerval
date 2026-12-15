@@ -1,17 +1,19 @@
 import { WorkForm } from "@/components/work/WorkForm";
 import type { SettingView } from "@/lib/admin-api";
-import { fieldText, settingName, valueWords } from "@/lib/settings";
+import { choiceWords, fieldText, inForceSentence, settingName, valueWords } from "@/lib/settings";
 import { resetSettingAction, setSettingAction } from "./actions";
 
 // The form that changes one setting (docs/settings.md), the same wherever
 // the setting is shown: on the settings page and on Health's first day.
-// What a value may be is the API's to say; the form only offers the kind.
+// What a value may be is the API's to say; the form offers the kind, or
+// the words a setting takes where the API lists them.
 
 export function SettingForm({ setting, idPrefix = "setting" }: { setting: SettingView; idPrefix?: string }) {
   const id = `${idPrefix}-${setting.key.replace(/[^a-z0-9]+/gi, "-")}`;
   const current = setting.waiting ? setting.waiting.value : setting.source === "app" ? setting.value : null;
   const shown = fieldText(setting, current ?? (setting.secret ? null : setting.value));
   const restart = setting.applies === "restart";
+  const here = inForceSentence(setting);
   return (
     <>
       <WorkForm action={setSettingAction} submit={setting.secret ? "Save the key" : "Save"} primary>
@@ -30,6 +32,7 @@ export function SettingForm({ setting, idPrefix = "setting" }: { setting: Settin
                 : ""}
             {restart ? " A change takes effect when the API is next started." : " A change is in force within seconds."}
           </span>
+          {here && <span className="w-help">{here}</span>}
         </div>
         <div className="w-field">
           <label htmlFor={`${id}-reason`}>Why (optional)</label>
@@ -50,6 +53,35 @@ export function SettingForm({ setting, idPrefix = "setting" }: { setting: Settin
 function Field({ id, setting, shown }: { id: string; setting: SettingView; shown: string }) {
   if (setting.secret) {
     return <input id={id} className="w-input" name="value" type="password" required autoComplete="off" spellCheck={false} />;
+  }
+  if (setting.choices) {
+    // Not set and with no default, no word is chosen yet: the empty
+    // placeholder, which is required away, keeps the form from sending one.
+    const chosen = setting.choices.some((c) => c.value === shown) ? shown : null;
+    return (
+      <>
+        <select id={id} className="w-input" name="value" defaultValue={chosen ?? ""} required>
+          {chosen === null && (
+            <option value="" disabled>
+              Choose one
+            </option>
+          )}
+          {setting.choices.map((c) => (
+            <option key={c.value} value={c.value}>
+              {choiceWords(c.value)}
+            </option>
+          ))}
+        </select>
+        <dl className="w-help" style={{ margin: 0 }}>
+          {setting.choices.map((c) => (
+            <div key={c.value}>
+              <dt style={{ display: "inline", fontWeight: 500 }}>{choiceWords(c.value)}:</dt>{" "}
+              <dd style={{ display: "inline", margin: 0 }}>{c.meaning}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    );
   }
   switch (setting.kind) {
     case "boolean":

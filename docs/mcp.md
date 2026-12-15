@@ -144,7 +144,7 @@ Tool calls follow the same free-vs-metered split as the REST API (#70):
 | Tier | Tools | Cost |
 |------|-------|------|
 | Free reads | `search_claims`, `list_tags`, `get_claim`, `get_argument`, `get_decomposition`, `get_dependents`, `list_graph_changes`, `get_contribution_status`, `get_bounty_terms`, `get_page_analysis`, `get_page_claims`, `get_text_analysis` | never metered |
-| Agentic | `match_claim`, `extract_claims`, `assess_text` | charged in owls as `text_analysis` (cap `CAP_TEXT_ANALYSIS_OWLS`, settled to metered cost); rate-limited; `INSUFFICIENT_OWLS` when the balance doesn't cover the cap; `PLATFORM_FAULT` when a deployment fault kept the work from running (the platform's account with a model provider out of credits, or its key rejected: not the caller's balance, and nothing is charged). `extract_claims` and `assess_text` run in the background (read them with the free `get_text_analysis`); the quota is checked before they start, and the charge is taken when the work starts |
+| Agentic | `match_claim`, `extract_claims`, `assess_text` | charged in owls, settled to metered cost: `match_claim` and `extract_claims` as `text_analysis` (cap `CAP_TEXT_ANALYSIS_OWLS`), `assess_text` as `text_assessment` (cap `CAP_TEXT_ASSESSMENT_OWLS`, which is also the call's budget: the Extractor and every claim's Matcher spend from it); rate-limited; `INSUFFICIENT_OWLS` when the balance doesn't cover the cap; `PLATFORM_FAULT` when a deployment fault kept the work from running (the platform's account with a model provider out of credits, or its key rejected: not the caller's balance, and nothing is charged). `extract_claims` and `assess_text` run in the background (read them with the free `get_text_analysis`); the quota is checked before they start, and the charge is taken when the work starts |
 | Writes | `submit_contribution` | free for good-faith contributors unless they pay for the pass it asks for (`assess`, [accounts.md](accounts.md), "Contributing to a node"); goes through the contribution review pipeline and reputation rules (#71) — a free one is capped at 10 an hour, 3 for new/low-reputation accounts (`CONTRIBUTION_RATE_LIMITED`), stated in the tool description; paid contributions and priced proposals (`propose_claim`, `submit_source`) are bounded by the caller's balance instead and don't count, and an account flagged for suspected bad faith is blocked with `DEPOSIT_REQUIRED` until the flag is appealed |
 | Feedback | `raise_issue` | free; attributed and rate-limited (`REPORT_RATE_LIMITED`). Reports about the server or its tools land in the same `agent_reports` table as the internal agents' own reports (#366) and are triaged separately as external testimony; in production each is also filed as a GitHub issue labelled `origin/external` |
 | Route tools | everything listed under [Route tools](#route-tools) | exactly what the REST route charges, because the route runs: reads are free, `propose_claim` / `submit_source` / `order_assessment` charge their caps, funding tools escrow owls ([accounts.md](accounts.md)) |
@@ -417,8 +417,10 @@ read is free, an agent which signals allocation turns on.
   finding of insufficient evidence; `unassessed` if matched but not yet
   assessed; `not_in_graph` if the graph has no such claim, a value of its
   own since #752; `undecided` if the Matcher reached no verdict for that
-  claim). At most 50,000 characters and 20 judged claims a call, so one
-  call stays within the `text_analysis` charge.
+  claim; its `reasoning` says when the call's budget, not the claim, ran
+  out). At most 50,000 characters and 20 judged claims a call. The call's
+  cap, `text_assessment`, is its budget: it is set for a Matcher run on each
+  of 20 claims, and settles to what the work cost.
   A figure's verdict is `estimated` when its quantity has an estimate
   (beside it as `estimate`); a question's verdict is its standing
   (`answered`, `leaning`, `open`, `ill_posed`, `unknown`).

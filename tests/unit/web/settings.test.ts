@@ -8,8 +8,10 @@ import type { SettingView } from "../../../web/lib/admin-api";
 import {
   LOAD_BEARING_MODELS,
   SETTING_GROUPS,
+  choiceWords,
   fieldText,
   firstDaySteps,
+  inForceSentence,
   groupSettings,
   parseField,
   settingName,
@@ -40,6 +42,8 @@ function view(over: Partial<SettingView> & { key: string }): SettingView {
     set_at: null,
     waiting: null,
     unopened: false,
+    choices: null,
+    in_force_here: null,
     ...over,
   };
 }
@@ -81,6 +85,17 @@ describe("a value as a person reads it", () => {
     expect(sourceWords(view({ key: "a.b", source: "app" })).word).toBe("Set here");
     expect(sourceWords(view({ key: "a.b", source: "environment" })).word).toBe("Fixed · environment");
     expect(sourceWords(view({ key: "a.b", where: "machine", source: "default" })).word).toBe("On the machine");
+  });
+});
+
+describe("what is in force here", () => {
+  it("says it in a sentence where the value leaves it to the deployment, and nothing where the value says it", () => {
+    expect(
+      inForceSentence(view({ key: "fetches.allowlist", value: "auto", in_force_here: { value: "on", because: "this deployment holds private material" } }))
+    ).toBe("Here it is on, because this deployment holds private material.");
+    expect(inForceSentence(view({ key: "fetches.allowlist", value: "on" }))).toBeNull();
+    expect(choiceWords("")).toBe("Not said");
+    expect(choiceWords("auto")).toBe("auto");
   });
 });
 

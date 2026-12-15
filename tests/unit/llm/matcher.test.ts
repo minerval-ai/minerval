@@ -56,7 +56,7 @@ vi.mock("../../../src/llm/tools/report-tools.js", () => ({
   }),
 }));
 
-import { matchClaim, priorSearchesNote } from "../../../src/llm/agents/matcher.js";
+import { matchClaim, priorSearchesNote, undecidedReasoning } from "../../../src/llm/agents/matcher.js";
 import { findSimilarClaims, keywordClaimSearch } from "../../../src/services/search-service.js";
 import { generateEmbedding } from "../../../src/services/embedding-service.js";
 import { getUsageContext, withCostMeter } from "../../../src/llm/usage-context.js";
@@ -276,5 +276,17 @@ describe("matchClaim", () => {
     expect(d.new_canonical_form).toBeNull();
     expect(d.confidence).toBe(0);
     expect(d.reasoning).toMatch(/not a finding that the claim is new/);
+    // Its own budget was whole, so the run is not named as the cause.
+    expect(d.reasoning).toMatch(/within its budget/);
+  });
+
+  it("says the caller's run ran out when it left a decision less than its budget", () => {
+    const own = 100_000;
+    expect(undecidedReasoning(own, null)).toMatch(/within its budget/);
+    const short = undecidedReasoning(own, { hadMicroUsd: 0, source: "the cap quoted for this operation" });
+    expect(short).toContain("$0.0000 of a decision's $0.10");
+    expect(short).toContain("the cap quoted for this operation had left");
+    expect(short).toMatch(/not a finding that the claim is new/);
+    expect(undecidedReasoning(own, { hadMicroUsd: 42_000, source: "s" })).toContain("$0.04 of");
   });
 });

@@ -72,7 +72,7 @@ export default function Page() {
       </div>
       <p>These are MCP tools. There is no REST route for <code>match_claim</code>, <code>extract_claims</code> or <code>assess_text</code>; the page reads have one (below).</p>
       <h2 id="cost">What a check costs</h2>
-      <p>The three charged tools share one cap, <code>text_analysis</code>, which is 0.1 owl on the public graph. The cap is the most a call can take from your balance. You pay the metered cost of the work, and recent calls have settled at a few thousandths of an owl.</p>
+      <p><code>match_claim</code> and <code>extract_claims</code> share one cap, <code>text_analysis</code>, which is 0.1 owl on the public graph. <code>assess_text</code> has its own, <code>text_assessment</code>, 10 owls, because it runs the Extractor and a Matcher for every claim it judges and its cap is that work's budget. A cap is the most a call can take from your balance, and it is held when the call starts, so your balance must cover it. You pay the metered cost of the work, and the rest of the hold comes back when the call ends.</p>
       <ol className="dc-steps">
         <li>
           <strong>Check</strong>
@@ -181,11 +181,11 @@ export default function Page() {
 }`}</Code>
       <p>Two things in it are easy to misread. The top-level <code>confidence</code> and <code>reasoning</code> are the Matcher's, about the match; the verdict's own figures are <code>assessment.confidence</code> and <code>assessment.claim_credence</code>. And a match carries no contestation: read the node's card (<code>get_claim_cards</code> takes every matched id in one call) before you report it.</p>
       <h2 id="assess">A passage</h2>
-      <p><code>assess_text</code> extracts the checkable claims in a passage, matches each into the graph and reports each one's verdict. It runs in the background and returns a <code>job_id</code> at once. Read the result with <code>get_text_analysis</code> every 20 to 30 seconds until <code>status</code> is <code>complete</code> or <code>failed</code>. A long passage takes minutes. Each judgment appears as soon as it is made, so a <code>processing</code> result already holds the ones done so far.</p>
+      <p><code>assess_text</code> extracts the checkable claims in a passage, matches each into the graph and reports each one's verdict. It runs in the background and returns a <code>job_id</code> at once. Read the result with <code>get_text_analysis</code>: its <code>status</code> is <code>processing</code> while it runs, then <code>complete</code> or <code>failed</code>. A long passage takes minutes. Each judgment appears as soon as it is made, so a <code>processing</code> result already holds the ones done so far.</p>
       <CodeTabs
         tabs={[
           { label: "MCP", code: `assess_text({ text: draft, max_claims: 20 })
-// -> { job_id, status: "processing", next: "...call get_text_analysis every 20-30 seconds..." }
+// -> { job_id, status: "processing", note: "...get_text_analysis with this job_id reads it..." }
 
 get_text_analysis({ job_id })
 // -> { job_id, type: "assess_text", status: "processing",

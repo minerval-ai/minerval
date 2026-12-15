@@ -20,8 +20,8 @@
  *     hold, delay or lift, many items at once (consent).
  *   GET    /gate/items: what came through a gate to a label the caller
  *     reads, other than nodes' pages.
- *   POST   /gate/offers: offer a mandate, or a mandate's funding of work,
- *     to a gate (direct).
+ *   POST   /gate/offers: offer a mandate, a mandate's funding of work, or
+ *     a selection of nodes to arrive as themselves, to a gate (direct).
  *   GET    /releases, /releases/:release_id, /releases/:release_id/pages/:page_id:
  *     releases: flows of nodes' pages and what they released, from either side.
  *   POST   /releases: set a flow of pages for a node, what sits under it,
@@ -49,7 +49,7 @@
  * each route checks the account's permission and the service then writes
  * as the tables' owner. The reads run with the caller's own clearance.
  */
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { holdsPermission, standingOf } from "../permissions.js";
 import { requirePermission } from "../server/require-permission.js";
 import { rawQuery } from "../db/client.js";
@@ -58,6 +58,7 @@ import { owlsToMicroUsd } from "../services/owl.js";
 import { listParties } from "../services/party-service.js";
 import { GATE_ACTS, GATE_KINDS, GATE_MODES, GATE_SCOPES } from "../services/gate-kinds.js";
 import { fundBelow, offerToGate } from "../services/gate-service.js";
+import { makeSelection } from "../services/gate-selection.js";
 import { FLOW_WORDS, GateError, endGateSetting, gatesFor, keepCurrentWords, setGate, setGateMode } from "../services/gate-settings-service.js";
 import { destinationProblem, keptReferWhen, policyVersionRecord, readablePolicies, savePolicyVersion } from "../services/redaction-policy.js";
 import {
@@ -80,6 +81,7 @@ import {
   RELEASE_SCOPES,
   ReleaseError,
   askRelease,
+  bothSides,
   endRelease,
   releasePage,
 } from "../services/release-service.js";
@@ -112,6 +114,63 @@ const STATUS: Record<string, number> = {
   SETTING_NOT_FOUND: 404,
   MANDATE_NOT_FOUND: 404,
 };
+
+interface OfferBody {
+  kind: "mandate" | "funding" | "selection";
+  mandate_id?: string;
+  to_label?: string;
+  outside?: boolean;
+  node_id?: string;
+  owls?: number;
+  node_ids?: string[];
+  from_label?: string;
+  selection_id?: string;
+}
+
+/**
+ * Offer a selection of nodes to the gate toward `toLabel` (gate-selection.ts).
+ * The nodes are looked up under the person's own clearance, so a node they
+ * do not read is refused as not there; the selection is then recorded at
+ * the label its nodes are at, and offered from there.
+ */
+async function offerSelection(request: FastifyRequest<{ Body: OfferBody }>, reply: FastifyReply, toLabel: string, outside: boolean) {
+  const body = request.body;
+  if (outside) {
+    return reply.code(400).send({ error: "A selection goes to a label inside the deployment. Sending one outside is not built yet.", code: "NOT_OUTSIDE" });
+  }
+  let selectionId = body.selection_id ?? null;
+  let fromLabel: string;
+  if (selectionId) {
+    const [selection] = await rawQuery<{ label: string }>(`SELECT sensitivity_label AS label FROM gate_selections WHERE id = $1`, [selectionId]);
+    if (!selection) return reply.code(404).send({ error: "No selection with that id is at a label you read.", code: "SELECTION_NOT_FOUND" });
+    fromLabel = selection.label;
+  } else {
+    const nodeIds = [...new Set(body.node_ids ?? [])];
+    if (nodeIds.length === 0 || !body.from_label) {
+      return reply.code(400).send({ error: "Name the nodes (`node_ids`) and the label they are at (`from_label`), or a selection already made (`selection_id`).", code: "NO_NODES" });
+    }
+    const visible = await rawQuery<{ id: string; label: string }>(`SELECT id, sensitivity_label AS label FROM claims WHERE id = ANY($1::uuid[])`, [nodeIds]);
+    const missing = nodeIds.filter((id) => !visible.some((v) => v.id === id));
+    if (missing.length > 0) return reply.code(404).send({ error: `No node with the id ${missing[0]} is at a label you read.`, code: "NODE_NOT_FOUND" });
+    if (!visible.some((v) => v.label === body.from_label)) {
+      return reply.code(409).send({ error: `None of the nodes named is at "${body.from_label}". Only nodes at the label a selection is made at go with it.`, code: "NOTHING_AT_LABEL" });
+    }
+    fromLabel = body.from_label;
+    const actor = await actorOf(request);
+    selectionId = await bothSides(() => makeSelection({ nodeIds, label: body.from_label!, madeBy: actor.id, holding: actor.holding }));
+  }
+  const subject = { selectionId: selectionId! };
+  try {
+    const offered = await offerToGate({ kind: "selection", fromLabel, toLabel, subject });
+    if (!offered) {
+      return reply.code(409).send({ error: `Readers at "${toLabel}" already read the selection's label, or there is nothing to offer.`, code: "NOTHING_TO_OFFER", selection_id: selectionId });
+    }
+    return reply.code(201).send({ ...offered, selection_id: selectionId });
+  } catch (err) {
+    if (err instanceof ReleaseError || err instanceof GateError) return reply.code(STATUS[err.code] ?? 400).send({ error: err.message, code: err.code });
+    throw err;
+  }
+}
 
 /** The person acting, with the permissions they hold as the record will show them. */
 async function actorOf(request: FastifyRequest): Promise<GateActor & { administer: boolean }> {
@@ -714,10 +773,13 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     handler: async (request, reply) => reply.send({ items: await receivedItems({ kind: request.query.kind, replyRef: request.query.answers }) }),
   });
 
-  app.post<{ Body: { kind: "mandate" | "funding"; mandate_id: string; to_label?: string; outside?: boolean; node_id?: string; owls?: number } }>("/gate/offers", {
+  app.post<{
+    Body: OfferBody;
+  }>("/gate/offers", {
     schema: {
       tags: ["gate"],
-      summary: "Offer to a gate that a mandate exists, with its terms, or a mandate's funding of a fresh assessment of a node on the other side (people who direct the graph)",
+      summary:
+        "Offer to a gate that a mandate exists, with its terms, a mandate's funding of a fresh assessment of a node on the other side, or a selection of nodes to arrive there as themselves (people who direct the graph)",
       description:
         "`mandate`: the mandate's name, terms and budget are offered to readers at `to_label`, who do not read the mandate's label. " +
         "With `outside` in place of `to_label`, the mandate is offered to the gate to outside: once through, it stands on the organization's " +
@@ -726,14 +788,23 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
         "taken up or declined, and the page of each node it bears on, then go to the gate to outside as they are ready. " + OFFERING_OUTSIDE_SHOWS + " " +
         "`funding`: the mandate pays `owls` for a pass on `node_id` at `to_label`; the pass is commissioned there from the mandate's budget " +
         "when the offer is through the gate. " +
-        "Either goes through the gate under its setting. Offering the same thing again returns the item already there. Ending the offer " +
+        "`selection`: the nodes `node_ids` at `from_label` go to `to_label` as themselves: each arrives there as a node, with its arguments, " +
+        "the edges among the selected nodes and to nodes `to_label` already reads, and its judgment at `from_label` beside it as that label's " +
+        "judgment, never in force there. Their wordings, judgments' summaries and reasoning, arguments, evaluations and edges' reasoning are " +
+        "the item's parts, redacted and decided as a page's are; a node whose wording is held does not arrive. A named node not at " +
+        "`from_label` is not carried. Offering the same selection again (`selection_id`, returned) sends what changed since. Not yet to outside. " +
+        "Each goes through the gate under its setting. Offering the same thing again returns the item already there. Ending the offer " +
         "(POST /releases/:release_id/end, with the offer's id) withdraws a mandate that was offered outside.",
       body: {
         type: "object",
-        required: ["kind", "mandate_id"],
+        required: ["kind"],
         properties: {
-          kind: { type: "string", enum: ["mandate", "funding"] },
+          kind: { type: "string", enum: ["mandate", "funding", "selection"] },
           mandate_id: UUID,
+          // A halting bound for a request a person waits on: the selection is composed while they wait.
+          node_ids: { type: "array", items: UUID, minItems: 1, maxItems: 200 },
+          from_label: { type: "string", minLength: 1 },
+          selection_id: UUID,
           to_label: { type: "string", minLength: 1 },
           outside: { type: "boolean" },
           node_id: UUID,
@@ -747,6 +818,8 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
       const outside = request.body.outside === true;
       const to_label = request.body.to_label ?? "";
       if (outside === (to_label !== "")) return reply.code(400).send({ error: "Say where it goes: `to_label`, or `outside`.", code: "NO_DESTINATION" });
+      if (kind === "selection") return offerSelection(request, reply, to_label, outside);
+      if (!mandate_id) return reply.code(400).send({ error: "Say which mandate.", code: "NO_MANDATE" });
       if (outside && kind !== "mandate") {
         return reply.code(400).send({ error: "A fresh public assessment is asked of a public mandate by naming it on the gate to outside (keep_current_mandate), or by a person from the node's page.", code: "NOT_OUTSIDE" });
       }

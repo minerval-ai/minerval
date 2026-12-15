@@ -26,6 +26,12 @@ function defaultWords(row: Setting, defaultOf: (field: string) => string | null)
   return `\`${cell(value.length > 60 ? `${value.slice(0, 57)}...` : value)}\``;
 }
 
+/** What a setting decides, and for one that takes a few words, each word and what it means. */
+function decides(row: Setting): string {
+  const choices = Object.entries(row.choices ?? {}).map(([word, meaning]) => `${word === "" ? "empty" : `\`${word}\``}: ${meaning}`);
+  return cell([row.about, ...choices].join(" "));
+}
+
 /** The table, one section a group, in the registry's order. */
 export function settingsTable(defaultOf: (field: string) => string | null): string {
   const groups: Array<{ group: string; rows: Setting[] }> = [];
@@ -41,7 +47,7 @@ export function settingsTable(defaultOf: (field: string) => string | null): stri
     lines.push(`#### \`${group}\``, "", "| Setting | Environment variable | Changed by | Applies | Default | What it decides |", "|---|---|---|---|---|---|");
     for (const row of rows) {
       lines.push(
-        `| \`${row.key}\` | \`${row.env}\` | ${WHO[row.where]} | ${row.where === "machine" ? "restart" : row.applies} | ${defaultWords(row, defaultOf)} | ${cell(row.about)} |`
+        `| \`${row.key}\` | \`${row.env}\` | ${WHO[row.where]} | ${row.where === "machine" ? "restart" : row.applies} | ${defaultWords(row, defaultOf)} | ${decides(row)} |`
       );
     }
     lines.push("");

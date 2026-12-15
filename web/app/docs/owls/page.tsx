@@ -99,7 +99,7 @@ export default function Page() {
           <p>When the run ends, its metered cost is compared with the cap and the unused part is returned to your balance. If the run fails, the whole cap is returned. If it costs more than the cap, the platform absorbs the difference.</p>
         </li>
       </ol>
-      <p>So a cap is a ceiling, never a price. A call to <code>assess_text</code> holds 0.1 owl and returns most of it: recent calls on the public graph have settled at a few thousandths of an owl. In your owl history the hold and its return are two entries, linked by <code>settles_entry_id</code>; the cost of the work is the hold less the return.</p>
+      <p>So a cap is a ceiling, never a price. A call to <code>assess_text</code> holds 10 owls and returns what the work did not cost. In your owl history the hold and its return are two entries, linked by <code>settles_entry_id</code>; the cost of the work is the hold less the return.</p>
       <h3 id="caplist">The cap list</h3>
       <p>The entitlement returns every cap in force, in owls, under <code>caps_owls</code>. On the public graph:</p>
       <Code label="get_account → entitlement.caps_owls">{`{
@@ -108,6 +108,7 @@ export default function Page() {
   "source_ingest": 10,
   "extension_analysis": 1,
   "text_analysis": 0.1,
+  "text_assessment": 10,
   "lookout_run": 0.05,
   "correspondent_run": 0.25,
   "consistency_sweep": 2,
@@ -125,8 +126,13 @@ export default function Page() {
           <tbody>
             <tr>
               <td><code>text_analysis</code></td>
-              <td>One call to <code>match_claim</code>, <code>extract_claims</code> or <code>assess_text</code></td>
+              <td>One call to <code>match_claim</code> or <code>extract_claims</code></td>
               <td className="dc-num">0.1</td>
+            </tr>
+            <tr>
+              <td><code>text_assessment</code></td>
+              <td>One call to <code>assess_text</code>. The cap is the call's budget: the Extractor and a Matcher run for each claim it judges spend from it.</td>
+              <td className="dc-num">10</td>
             </tr>
             <tr>
               <td><code>assessment</code></td>

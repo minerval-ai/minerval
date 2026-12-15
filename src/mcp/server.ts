@@ -319,11 +319,12 @@ async function startAgentic(
   return jsonResult({
     job_id: job.id,
     status: "processing",
-    next:
-      "The analysis runs in the background. Call get_text_analysis with this " +
-      "job_id every 20-30 seconds until status is \"complete\" (the result is " +
-      "there) or \"failed\" (error says why). Partial results appear as they " +
-      "are ready.",
+    note:
+      "The analysis runs in the background; get_text_analysis with this " +
+      "job_id reads it. Its status is \"processing\" while it runs, with what " +
+      "is ready so far, then \"complete\" with the full result or " +
+      "\"failed\" with the error. It takes from under a minute to several " +
+      "minutes, growing with the text.",
   });
 }
 
@@ -904,10 +905,11 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         "quantity it is a value of ('estimated', with the graph's " +
         "`estimate`) and a question to the question it asks (its standing: " +
         "answered, leaning, open, ill_posed, or unknown). Runs a model: " +
-        "metered to your account and quota-gated. At most 50,000 characters " +
-        "and 20 judged claims per call, because each claim is a Matcher run " +
-        "and one call must stay within the text_analysis charge; split a " +
-        "longer document into passages." +
+        "metered to your account and quota-gated, under its own cap " +
+        "(text_assessment), which is also the call's budget: the Extractor " +
+        "and each claim's Matcher run spend from it. At most 50,000 " +
+        "characters and 20 judged claims per call; split a longer document " +
+        "into passages." +
         RUNS_IN_BACKGROUND +
         " While it runs, the result holds the judgments made so far.",
       inputSchema: {
@@ -924,7 +926,7 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
     async ({ text, max_claims }) =>
       startAgentic(
         ctx,
-        "text_analysis",
+        "text_assessment",
         "assess_text",
         { text_chars: text.length, max_claims },
         async (progress) => {

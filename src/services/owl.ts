@@ -47,6 +47,7 @@ export type PricedOp =
   | "source_ingest"
   | "extension_analysis"
   | "text_analysis"
+  | "text_assessment"
   | "lookout_run"
   | "correspondent_run"
   // Matching a filed request to who is well placed to supply it (request-matching-service.ts).
@@ -127,8 +128,11 @@ export function capListOwls(): Record<PricedOp, number> {
     source_ingest: c.capSourceIngestOwls,
     // Browser-extension page analysis.
     extension_analysis: c.capExtensionAnalysisOwls,
-    // MCP text tools (match_claim, extract_claims, assess_text).
+    // MCP text tools that run one agent: match_claim, extract_claims.
     text_analysis: c.capTextAnalysisOwls,
+    // assess_text: the Extractor and a Matcher run for each claim it judges,
+    // all from this one cap (it is the run's budget).
+    text_assessment: c.capTextAssessmentOwls,
     // One run of a mandate's lookout: brief + graph + web.
     lookout_run: c.capLookoutRunOwls,
     // One run of a mandate's Correspondent: change stream + graph, one update.
