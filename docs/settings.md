@@ -765,6 +765,7 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `experiment_sessions.enabled` | `EXPERIMENT_SESSIONS_ENABLED` | administrators | restart | `false` | Whether the experiment session worker launches commissioned experiment sessions. |
+| `experiment_sessions.repo` | `EXPERIMENT_SESSION_REPO` | administrators | restart | empty | The repository a session's history is pushed to as its branch, as owner/name: private unless anyone reads the deployment and its sessions work at an open label. None by default, and sessions cannot be switched on until one is named. |
 | `experiment_sessions.model` | `EXPERIMENT_SESSION_MODEL` | administrators | live | `claude-opus-5-5` | The Claude model a session runs on unless its commission names another. |
 | `experiment_sessions.hour_cost_micro_usd` | `EXPERIMENT_SESSION_HOUR_COST_MICRO_USD` | administrators | live | `250000` | What an hour of a session's container is charged at, in millionths of a US dollar. |
 | `experiment_sessions.launcher` | `EXPERIMENT_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started. `ecs`: A Fargate task for each session. `docker`: A container on this machine. |
