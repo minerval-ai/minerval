@@ -25,6 +25,8 @@ import { getCurrentAssessment } from "./assessment-service.js";
 import { judgmentsInForce, nodeVersions, severalInForceNote } from "./judgment-version-service.js";
 import { lowerRowSql } from "./layer-service.js";
 import { mirroredFacts } from "./mirrored-node-service.js";
+import { arrivedOn } from "./gate-selection.js";
+import { oneLabelOnly } from "./judgment-version-service.js";
 import {
   getArgumentsForClaim,
   getEvaluationStateForClaim,
@@ -306,6 +308,7 @@ export async function getClaimView(
     covered,
     labelled,
     mirrored,
+    arrived,
     lastPass,
   ] = await Promise.all([
     getCurrentAssessment(claimId),
@@ -348,6 +351,11 @@ export async function getClaimView(
     // Where the deployment mirrors the public graph and this node is one
     // of the public graph's: that it is, and as of when (null elsewhere).
     mirroredFacts(claimId),
+    // Where the node came through a gate from a label the reader's does not
+    // read (gate-selection.ts, #1363): from where, what was held back, and
+    // that label's judgments, never in force here. Nothing is asked on a
+    // graph with one label, and a failed read loses the field, never the view.
+    oneLabelOnly() ? null : arrivedOn(claimId).catch(() => null),
     // What the last finished pass concluded (#1027), beside stewarded_at.
     // A failed read loses the line, never the view.
     lastPassOutcome(claimId).catch(() => null),
@@ -434,6 +442,7 @@ export async function getClaimView(
     // of when (mirrored-node-service.ts). Absent for a node of this
     // deployment's own.
     ...(mirrored ? { mirrored } : {}),
+    ...(arrived ? { came_through_a_gate: arrived } : {}),
     assessment: withDeveloperDisclosure(
       formatClaimViewAssessment(assessment),
       assessment?.model,

@@ -37,6 +37,7 @@ const NOT_SECRET: Record<string, string> = {
   signature: "a release entry's signature, which anyone may check",
   period_key: "the period a snapshot is of",
   version_key: "a released page's version",
+  origin_key: "a row's key at the label it came through a gate from, a hash of ids",
   credential: "which kind of credential an act was made with, not the credential",
 };
 
