@@ -594,6 +594,7 @@ describe("what a permission guards", () => {
       "POST /grant-conversations/:id/fund": ["fund"],
       "POST /grants/:id/topup": ["fund"],
       "POST /mandates/:id/contribute": ["fund"],
+      "POST /mandates/text": ["fund"],
       "POST /claims/:claim_id/order": ["fund"],
       "POST /claims/:claim_id/contribute": ["fund"],
       "POST /claims/:claim_id/decompose": ["fund"],

@@ -1957,6 +1957,8 @@ describe("every route that writes, driven against a private target", () => {
         withKey(key.plaintext, { method: "POST", url: "/grants", payload: { name: "A direct mandate", policy: "agent", budget_owls: 5, scope_query: "the first partner" } });
     },
     "POST /grant-conversations": async () => () => post(both, "/grant-conversations", { message: "Draft.", label: A }),
+    "POST /mandates/text": async () => () =>
+      post(both, "/mandates/text", { text: "The first partner signed in 2021.", budget_owls: 1, label: A }),
     "POST /assistant/conversations": async () => () => post(both, "/assistant/conversations", { message: "Hello.", label: A }),
     "POST /pages": async () => () => post(both, "/pages", { title: "A new page", body: "Some text.", label: A }),
     // None gets as far as writing: the registration is signed by no key, and neither package is one.
@@ -2014,6 +2016,7 @@ describe("every route that writes, driven against a private target", () => {
     "POST /sources",
     "POST /grants",
     "POST /grant-conversations",
+    "POST /mandates/text",
     "POST /assistant/conversations",
   ];
   const MUST_SUCCEED = [
