@@ -10,13 +10,15 @@
  * Steward is refused another node's lookout and every mandate's, and a
  * mandate's agents every node's.
  *
- * Money. A lookout's runs, and what it commissions within its limit, are
- * paid from its poster's money run by run, with nothing set aside in
- * advance: a mandate's from the mandate's escrow, within its pace
- * (fundGrantSelfActions), and a node's from the node's fund
- * (lookout-service.ts, fundNodeLookoutRuns). A node's lookout pauses when
- * the fund cannot pay for a run and resumes when it can. The description
- * says both, as facts about the money. Nothing here names who pays a
+ * Money. A poster may put a budget in a lookout's charge, moved from the
+ * mandate's escrow or the node's fund, with guidance on spending it
+ * (budget_owls, budget_guidance; lookout-budget-service.ts). That budget pays
+ * for the lookout's runs and whatever they commission; a run's money is
+ * held on the run while it runs, and what it does not spend stays in the
+ * budget. A lookout whose budget cannot pay for a run pauses, its poster is
+ * told, and it resumes on its own once the budget can (lookout-service.ts,
+ * fundLookoutRuns). The descriptions say all of this, as facts about the
+ * money. Nothing here names who pays a
  * Steward's pass (spend-tools.ts) or who funded a node: the Steward knows
  * its budget and its node's fund, never their funders.
  *
@@ -35,7 +37,7 @@
  *    Matcher, the Extractor and the Request Matcher;
  *  - a Correspondent, whose run is a mandate's but whose mandate's lookouts
  *    are its Grantmaker's and officers';
- *  - a lookout itself, which is its poster's instrument and changes only
+ *  - a lookout itself, which works for whoever posted it and changes only
  *    its own feeds' rules (set_feed_rule, feed-tools.ts).
  * feed_items, which every agent has, reads any lookout's items by its id.
  *
@@ -54,8 +56,9 @@ import {
   queueLookoutEvent,
   getLookout,
   lookoutRunCostMicroUsd,
+  lookoutRunFloorMicroUsd,
   nodeLookoutFundLeftMicroUsd,
-  pauseIfFundShort,
+  pauseIfBudgetShort,
   LOOKOUT_BOUNDS,
   LOOKOUT_TRIGGER_KINDS,
   type LookoutRow,
@@ -72,7 +75,11 @@ import {
 import { microUsdToOwls } from "../../services/owl.js";
 import { executeReadListing, getReadListingToolDefinition } from "./feed-tools.js";
 import { STANDING_ORDER_RETRY_MINUTES } from "../../services/standing-order-service.js";
-import { COMMISSION_WINDOW_MAX_HOURS } from "../../services/lookout-window.js";
+import {
+  lookoutBudgetSentence,
+  lookoutBudgetState,
+  setLookoutBudget,
+} from "../../services/lookout-budget-service.js";
 
 type Tool = Anthropic.Tool;
 
@@ -133,37 +140,36 @@ const TERRITORY_PROPERTY = {
 };
 
 const money = (): string =>
-  "Its runs, and what it commissions within its limit, are paid run by run from the money of whoever it is " +
-  "posted for; nothing is set aside for it in advance. A lookout posted for a mandate is paid from the " +
-  "mandate's escrow, within the mandate's pace, and a run the pace or the escrow has no room for waits for " +
-  "room. A lookout posted for a node is paid from the node's fund (the money given to the node, held across " +
-  "passes, which its Steward also spends on the node's own work): when the fund cannot pay for a run, the " +
-  "lookout pauses and the node's inbox is told, and it resumes on its own once the fund can pay for one " +
-  "again, so posted while the fund holds less than a run it starts paused. Each run is paid at " +
-  `${owls(lookoutRunCostMicroUsd())} owls, the most a lookout run may spend, and what a run does not spend goes ` +
-  "back where it came from.";
+  "budget_owls puts that much in its charge, moved now from the mandate's escrow (within the mandate's pace, " +
+  "as any commission) or from the node's fund (the money given to the node, held across passes, which its " +
+  "Steward also spends on the node's own work); budget_guidance says in words how you want it spent. The " +
+  "budget pays for everything the lookout does: its runs (their model calls and any paid tool) and what they " +
+  "commission (passes, research, ingests, curation, sessions). Each run is placed with what the budget holds " +
+  "and works to it; the money is held on the run while it runs, and what the run does not spend stays in the " +
+  `budget. A run costs at most ${owls(lookoutRunCostMicroUsd())} owls before what it commissions. Its every ` +
+  "run is told the budget, the guidance and what is left. When the budget cannot pay for a run (a budget of " +
+  `0, or less than ${owls(lookoutRunFloorMicroUsd())} owls) the lookout does not run: it pauses and you are ` +
+  "told, and it resumes on its own once the budget can pay. It may give back what it will not need, and you " +
+  "may lower the budget or give it back (update_lookout); either way the money goes back to the escrow or the " +
+  "fund it came from, as it does when the lookout is retired.";
 
 export function getLookoutToolDefinitions(): Tool[] {
   return [
     {
       name: "post_lookout",
       description:
-        "Post a lookout: a standing agent that keeps watch after this run ends, for the mandate this run " +
+        "Post a lookout: an agent that keeps watch after this run ends, for the mandate this run " +
         "works for or for the node this pass is on. It runs on a heartbeat and on its triggers. It can look " +
         "outward (the retraction record, feeds, the open web) and inward: with the graph feed it reads the " +
         "change stream for its territory from where it last stopped (new and reopened work on the ledger, " +
         "messages arriving on nodes, accepted contributions, rulings, finished runs and what they changed, " +
-        "verdicts moving, requests filed), and queries the graph with SQL. It writes no assessment. Within " +
-        "the limits set here it commissions work itself (a pass on a node, an ingest); what it raises above " +
-        "them, or without a budget, goes to the mandate's program officers, or to the node's inbox for its " +
-        "next pass, with its reasons, and so does every note it leaves.\n\n" +
+        "verdicts moving, requests filed), and queries the graph with SQL. It writes no assessment. It pays " +
+        "for work from the budget set here; what it passes on without paying for goes to the mandate's " +
+        "program officers, or to the node's inbox for its next pass, with its reasons and the budget it " +
+        "suggests, and so does every note it leaves.\n\n" +
         `${money()}\n\n` +
-        "The brief is its whole instruction set. Its limits are the fields set here, not figures in the " +
-        "brief: commission_limit_owls is the most it may commission alone for one item; " +
-        "commission_window_owls, if set, the most it may commit alone across items in any " +
-        "commission_window_hours (24 by default); without a window, what it commissions is bounded by the " +
-        "per-item limit and the money behind it. Every run is told these figures as the ones it is held to, " +
-        "with what of its window is used; a different figure in the brief is not what binds it. Its first " +
+        "The brief is its whole instruction set. What binds its spending is the budget set here, not a " +
+        "figure in the brief. Its first " +
         `run opens at once and is paid at the next tick; later ones within about ${STANDING_ORDER_RETRY_MINUTES} ` +
         "minutes of falling due. list_lookouts, lookout_report and feed_report read back what it did.",
       input_schema: {
@@ -188,29 +194,18 @@ export function getLookoutToolDefinitions(): Tool[] {
             description: TRIGGERS_DESCRIPTION,
           },
           territory: TERRITORY_PROPERTY,
-          commission_limit_owls: {
+          budget_owls: {
             type: "number",
-            description:
-              "The most it may commission on its own for one item (one pass, one ingest): a per-item limit, " +
-              "not a daily one. Above it, or at 0 (the default), it raises the item. This stored figure is " +
-              "the one it is told and held to.",
+            description: "The budget to put in its charge, in owls (default 0: it does not run until it has one).",
           },
-          commission_window_owls: {
-            type: "number",
-            description:
-              "The most it may commit on its own across items within any commission_window_hours (default 0: " +
-              "no window, the per-item limit alone). Counted as a pace is: running work holds its budget, " +
-              "settled work its spend. An item past it is raised, as one past the per-item limit is.",
-          },
-          commission_window_hours: {
-            type: "number",
-            description: `The window's length in hours (default 24; 1 to ${COMMISSION_WINDOW_MAX_HOURS}).`,
+          budget_guidance: {
+            type: "string",
+            description: "How you want its budget spent, in words: what is worth paying for, and what to pass on instead.",
           },
           model: {
             type: "string",
             description:
-              "Optional model id, any the deployment serves (Opus or Fable for a harder watch); default " +
-              "LOOKOUT_MODEL. Every model has web search.",
+              "Optional model id, any the deployment serves; default LOOKOUT_MODEL. Every model has web search.",
           },
           feeds: {
             type: "array",
@@ -227,12 +222,16 @@ export function getLookoutToolDefinitions(): Tool[] {
     {
       name: "update_lookout",
       description:
-        "Change one of your lookouts: its brief, title, cadence, triggers, territory, limits, model or " +
+        "Change one of your lookouts: its brief, title, cadence, triggers, territory, budget and guidance, model or " +
         "status. Only the fields given change. status 'paused' keeps it and its workspace for later; " +
         "'active' resumes it; 'retired' is final. A status set here is decided: a lookout paused here stays " +
-        "paused until it is resumed, whatever money is behind it, while one that paused because its node's " +
-        "fund could not pay for a run resumes on its own once the fund can. The limits changed here are the " +
-        "ones its runs are told and held to.",
+        "paused until it is resumed, whatever money is behind it, while one that paused because its budget " +
+        "could not pay for a run resumes on its own once the budget can; resumed with a budget that cannot pay " +
+        "for a run, it stays paused until it can. budget_owls sets the budget in its " +
+        "charge to that figure, counting what is out with runs that have not settled: more is moved from the " +
+        "mandate's escrow or the node's fund, less is given back to it from what the budget holds (0 gives all " +
+        "of it back), and what is out with runs comes back to the budget as they settle. Retiring gives the " +
+        "budget back too.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -247,18 +246,8 @@ export function getLookoutToolDefinitions(): Tool[] {
             description: "Replaces the list. " + TRIGGERS_DESCRIPTION,
           },
           territory: TERRITORY_PROPERTY,
-          commission_limit_owls: {
-            type: "number",
-            description: "The most it may commission alone for one item, in owls.",
-          },
-          commission_window_owls: {
-            type: "number",
-            description: "The most it may commit alone across items within any commission_window_hours, in owls; 0 removes the window.",
-          },
-          commission_window_hours: {
-            type: "number",
-            description: `The window's length in hours (1 to ${COMMISSION_WINDOW_MAX_HOURS}); given alone, the owls stay as they are.`,
-          },
+          budget_owls: { type: "number", description: "The budget in its charge, in owls: what it holds and what is out with runs." },
+          budget_guidance: { type: "string", description: "Replaces the guidance on spending its budget; \"\" clears it." },
           model: { type: "string", description: "\"\" returns it to the default (LOOKOUT_MODEL)." },
         },
         required: ["lookout_id"],
@@ -272,8 +261,8 @@ export function getLookoutToolDefinitions(): Tool[] {
         "land in the lookout's inbox. The wake rule says when they wake the lookout for a paid run: batch " +
         "(default: batch_size new items, or the oldest has waited max_wait_hours), each (any new item), " +
         "heartbeat (they wait for its heartbeat), paused (polled, never wakes), or auto_ingest (no run: each " +
-        "new item is an ingest, commissioned within the lookout's limits and otherwise raised as the " +
-        "lookout's own raises are). min_wake_hours spaces wakes out. The first poll records the items the " +
+        "new item is an ingest, paid from the budget in the lookout's charge at what an ingest costs when it " +
+        "holds that much, and otherwise passed on as the lookout's own raises are). min_wake_hours spaces wakes out. The first poll records the items the " +
         "feed carries now as seen, without queueing them; with queue_current they go in the inbox as new. " +
         "ingest_focus has every ingest from the feed extract only the claims bearing on that subject. " +
         "https://commonnotes.net is a feed too, on the public graph: the posts Common Notes lists for notes " +
@@ -331,8 +320,8 @@ export function getLookoutToolDefinitions(): Tool[] {
       name: "list_lookouts",
       description:
         "Your lookouts (the mandate's, on a mandate's run; the node's, on a pass on a node): brief, cadence, " +
-        "triggers, limits, for a node's lookout what the node's fund holds and whether it paused for want of " +
-        "money, runs so far, pending inputs, feeds, the last note, and " +
+        "triggers, its budget and guidance, whether it paused because its budget cannot pay for a run " +
+        "(paused_for_fund), runs so far, pending inputs, feeds, the last note, and " +
         "each one's precision: of the passes it asked for, how many ran and how many changed a verdict or " +
         "moved credence.",
       input_schema: { type: "object" as const, properties: {}, required: [] },
@@ -397,32 +386,18 @@ function feedRuleFrom(input: Record<string, unknown>): FeedRuleInput {
   };
 }
 
-/** The commission window from a post or update input; undefined when neither part is given. */
-function windowOf(toolInput: Record<string, unknown>): { owls?: number; hours?: number } | undefined {
-  const o = toolInput.commission_window_owls;
-  const hours = toolInput.commission_window_hours;
-  if (o === undefined && hours === undefined) return undefined;
-  return {
-    ...(o !== undefined ? { owls: Number(o) } : {}),
-    ...(hours !== undefined ? { hours: Number(hours) } : {}),
-  };
-}
-
 function territoryOf(raw: unknown): { claimIds?: unknown; tagSlugs?: unknown } | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const t = raw as { claim_ids?: unknown; tags?: unknown };
   return { claimIds: t.claim_ids, tagSlugs: t.tags };
 }
 
-/** The limits a lookout is held to, as stored: what its every run is told. */
-function heldTo(l: LookoutRow) {
+/** What a lookout's runs are told they work to, as stored. */
+async function heldTo(l: LookoutRow) {
+  const b = await lookoutBudgetState(l.id);
   return {
     heartbeat_hours: l.heartbeat_hours,
-    commission_limit_owls_per_item: owls(Number(l.commission_limit_micro_usd ?? 0)),
-    commission_window:
-      Number(l.commission_window_micro_usd ?? 0) > 0
-        ? { owls: owls(Number(l.commission_window_micro_usd)), hours: Number(l.commission_window_hours ?? 24) }
-        : "none: the per-item limit alone, within the money behind it",
+    budget: { held_owls: owls(b.heldMicroUsd), out_with_runs_owls: owls(b.outMicroUsd), guidance: l.budget_guidance },
   };
 }
 
@@ -456,25 +431,32 @@ export async function executeLookoutTool(
       heartbeatHours: toolInput.heartbeat_hours === undefined ? undefined : Number(toolInput.heartbeat_hours),
       triggers,
       model: typeof toolInput.model === "string" ? toolInput.model : null,
-      commissionLimitOwls:
-        toolInput.commission_limit_owls === undefined ? undefined : Number(toolInput.commission_limit_owls),
-      commissionWindow: windowOf(toolInput),
+      budgetGuidance: typeof toolInput.budget_guidance === "string" ? toolInput.budget_guidance : null,
       territory: territoryOf(toolInput.territory),
       createdBy: ctx.createdBy,
     });
     if (!created.ok) return fail(created.message, created.code);
-    let moneyNote = " Its runs are paid from the mandate's escrow within its pace.";
-    if (p.kind === "node") {
-      const runCost = lookoutRunCostMicroUsd();
-      const paused = await pauseIfFundShort(created.lookoutId);
-      const left = (await nodeLookoutFundLeftMicroUsd(created.lookoutId)) ?? 0;
-      moneyNote =
-        ` Its runs are paid from this node's fund, which holds ${owls(left)} owls; a run costs ${owls(runCost)} owls.` +
-        (paused
-          ? " That is less than a run, so it is paused until the fund can pay for one, and starts on its own then " +
-            "(node_fund keep puts part of this pass's budget in the fund)."
-          : "");
+    // The budget first, so a lookout it can pay for does not start paused.
+    let budgetNote = "";
+    const budgetOwls = Number(toolInput.budget_owls ?? 0);
+    if (Number.isFinite(budgetOwls) && budgetOwls > 0) {
+      const set = await setLookoutBudget({
+        lookoutId: created.lookoutId,
+        totalMicroUsd: Math.round(budgetOwls * 1_000_000),
+        reason: `The budget put in the charge of the lookout "${title}".`,
+      });
+      budgetNote = set.ok ? ` ${set.note}` : ` No budget was put in its charge: ${set.message}`;
     }
+    const paused = await pauseIfBudgetShort(created.lookoutId);
+    const moneyNote = paused
+      ? ` Its budget cannot pay for a run (a run needs at least ${owls(lookoutRunFloorMicroUsd())} owls, and costs at ` +
+        `most ${owls(lookoutRunCostMicroUsd())}), so it is paused; it starts on its own once update_lookout's ` +
+        `budget_owls gives it one that can.` +
+        (p.kind === "node"
+          ? ` This node's fund holds ${owls((await nodeLookoutFundLeftMicroUsd(created.lookoutId)) ?? 0)} owls ` +
+            `(node_fund keep puts part of this pass's budget in it).`
+          : "")
+      : "";
     const feeds = [];
     for (const url of feedUrls) {
       const f = await addFeed({ ...owner(p), lookoutId: created.lookoutId, url, createdBy: ctx.createdBy });
@@ -494,15 +476,16 @@ export async function executeLookoutTool(
     return JSON.stringify({
       success: true,
       lookout_id: created.lookoutId,
-      ...(posted ? heldTo(posted) : {}),
+      ...(posted ? await heldTo(posted) : {}),
       ...(feeds.length > 0 ? { feeds } : {}),
       note:
         "Posted." +
+        budgetNote +
         moneyNote +
         " Unless it is paused, its first run is open now and is paid at the executor's next tick; after that it runs at its " +
         `heartbeat, within about ${STANDING_ORDER_RETRY_MINUTES} minutes of each falling due, and when a ` +
-        "trigger fires. Its runs are told the heartbeat, the per-item limit and the window above as the " +
-        "figures they are held to, whatever the brief says. What it raises and does not pay for goes to " +
+        "trigger fires. Its runs are told the budget and guidance above, with what is left, as what binds " +
+        "their spending, whatever the brief says. What it passes on goes to " +
         (p.kind === "mandate" ? "the mandate's program officers." : "this node's inbox.") +
         (feeds.length > 0 ? " Each feed's current items are recorded as already seen; new ones wake it by the feed's rule." : ""),
     });
@@ -527,9 +510,11 @@ export async function executeLookoutTool(
         title: lookout.title,
         status: lookout.status,
         workspace: lookout.workspace,
+        ...(await heldTo(lookout)),
         ...(lookout.node_id
-          ? { node_fund_owls: owls((await nodeLookoutFundLeftMicroUsd(lookout.id)) ?? 0), paused_for_fund: lookout.paused_for_fund }
+          ? { node_fund_owls: owls((await nodeLookoutFundLeftMicroUsd(lookout.id)) ?? 0) }
           : {}),
+        paused_for_fund: lookout.paused_for_fund,
         precision: await lookoutPrecision(lookout.id),
       },
       flags: flags.length,
@@ -545,10 +530,7 @@ export async function executeLookoutTool(
       ...(toolInput.brief !== undefined ? { brief: String(toolInput.brief) } : {}),
       ...(toolInput.heartbeat_hours !== undefined ? { heartbeatHours: Number(toolInput.heartbeat_hours) } : {}),
       ...(toolInput.triggers !== undefined ? { triggers: toolInput.triggers } : {}),
-      ...(toolInput.commission_limit_owls !== undefined
-        ? { commissionLimitOwls: Number(toolInput.commission_limit_owls) }
-        : {}),
-      ...(windowOf(toolInput) ? { commissionWindow: windowOf(toolInput) } : {}),
+      ...(toolInput.budget_guidance !== undefined ? { budgetGuidance: String(toolInput.budget_guidance ?? "") } : {}),
       ...(toolInput.territory !== undefined ? { territory: territoryOf(toolInput.territory) } : {}),
       ...(toolInput.model !== undefined ? { model: String(toolInput.model) } : {}),
     };
@@ -556,18 +538,41 @@ export async function executeLookoutTool(
       const amended = await updateLookout({ ...owner(p), lookoutId: lookout.id, ...changes });
       if (!amended.ok) return fail(amended.message, amended.code);
     }
+    let budgetNote = "";
+    if (toolInput.budget_owls !== undefined && toolInput.status !== "retired") {
+      const set = await setLookoutBudget({
+        lookoutId: lookout.id,
+        totalMicroUsd: Math.round(Number(toolInput.budget_owls) * 1_000_000),
+        reason: `The budget in the charge of the lookout "${lookout.title}", set by whoever posted it.`,
+      });
+      if (!set.ok) return fail(`The budget was not changed: ${set.message}`, set.code);
+      budgetNote = ` ${set.note}`;
+    }
     let statusNote = "";
     if (typeof toolInput.status === "string") {
       const set = await updateLookout({ ...owner(p), lookoutId: lookout.id, status: toolInput.status });
       if (!set.ok) return fail(set.message, set.code);
-      statusNote = toolInput.status === "retired" ? " Retired." : ` It is ${toolInput.status}.`;
+      if (toolInput.status === "retired") {
+        const { refundLookoutBudget } = await import("../../services/lookout-budget-service.js");
+        const back = await refundLookoutBudget({ lookoutId: lookout.id, amountMicroUsd: null, reason: "The lookout was retired." });
+        statusNote =
+          " Retired." +
+          (back.ok && back.movedMicroUsd > 0 ? ` ${owls(back.movedMicroUsd)} owls of its budget went back where it came from.` : "") +
+          (back.ok && back.state.outMicroUsd > 0
+            ? ` ${owls(back.state.outMicroUsd)} owls out with runs goes back as they settle.`
+            : "");
+      } else if (toolInput.status === "active" && (await pauseIfBudgetShort(lookout.id))) {
+        statusNote =
+          ` Its budget cannot pay for a run (a run needs at least ${owls(lookoutRunFloorMicroUsd())} owls), so it ` +
+          `stays paused until budget_owls gives it one that can, and then resumes on its own.`;
+      } else statusNote = ` It is ${toolInput.status}.`;
     }
     const now = await getLookout(lookout.id);
     return JSON.stringify({
       success: true,
       lookout_id: lookout.id,
-      ...(now && now.status !== "retired" ? heldTo(now) : {}),
-      message: `Updated.${statusNote}`,
+      ...(now && now.status !== "retired" ? await heldTo(now) : {}),
+      message: `Updated.${budgetNote}${statusNote}`,
     });
   }
 
@@ -626,8 +631,9 @@ export async function executeLookoutTool(
 
 /**
  * The lookouts posted for a node, for its Steward's task message: each with
- * its state, its feeds and what its flags came to, and what the node's fund
- * they run on holds. "" when there are none.
+ * its state (a lookout paused for want of a budget, with the decision it
+ * awaits), its budget and what its flags came to, and what the node's fund
+ * its budget comes from holds. "" when there are none.
  */
 export async function nodeLookoutNote(nodeId: string): Promise<string> {
   const rows = (await listNodeLookouts(nodeId)).filter((l) => l.status !== "retired");
@@ -638,16 +644,14 @@ export async function nodeLookoutNote(nodeId: string): Promise<string> {
       const state =
         l.status === "paused"
           ? l.paused_for_fund
-            ? "paused: the node's fund cannot pay for a run; it resumes on its own once it can"
+            ? "paused: its budget cannot pay for a run. It awaits your decision: give it a budget with update_lookout budget_owls, and it resumes on its own, or retire it"
             : "paused"
           : "active";
       return (
         `- ${l.id} "${l.title}" (${state}): heartbeat ` +
         `${l.heartbeat_hours > 0 ? `${l.heartbeat_hours}h` : "none"}; triggers ${(l.triggers ?? []).join(", ") || "none"}; ` +
-        `commission limit ${owls(Number(l.commission_limit_micro_usd ?? 0))} owls` +
-        (Number(l.commission_window_micro_usd ?? 0) > 0
-          ? ` per item, ${owls(Number(l.commission_window_micro_usd))} owls in any ${Number(l.commission_window_hours ?? 24)}h`
-          : "") +
+        `budget: ${lookoutBudgetSentence(await lookoutBudgetState(l.id)).replace(/^The budget holds /, "holds ").replace(/\.$/, "")}` +
+        (l.budget_guidance ? ` (guidance: ${l.budget_guidance.slice(0, 200)})` : "") +
         `; ${l.runs} run${l.runs === 1 ? "" : "s"}` +
         (l.last_run_at ? `, last ${new Date(l.last_run_at).toISOString().slice(0, 10)}` : "") +
         `. Raised ${pr.flagged} pass${pr.flagged === 1 ? "" : "es"} (${pr.ran} ran, ${pr.moved} moved a verdict), ` +
@@ -660,10 +664,11 @@ export async function nodeLookoutNote(nodeId: string): Promise<string> {
   const left = await nodeFundLeftMicroUsd(nodeId);
   return (
     `Lookouts posted for this node (update_lookout changes, pauses or retires one; list_lookouts, lookout_report ` +
-    `and feed_report read them). Their runs, and what they commission within their limits, are paid from this ` +
-    `node's fund, which holds ${owls(left)} owls: ${owls(lookoutRunCostMicroUsd())} owls a run, with what a run ` +
-    `does not spend coming back. A lookout pauses when the fund cannot pay for a run, and this inbox is told; it ` +
-    `resumes on its own once the fund can pay for one again.\n` +
+    `and feed_report read them; update_lookout's budget_owls sets the budget in one's charge, moved from this ` +
+    `node's fund, which holds ${owls(left)} owls). A lookout's budget pays for its runs, at most ` +
+    `${owls(lookoutRunCostMicroUsd())} owls a run, and for what they commission; what a run does not spend stays ` +
+    `in the budget. A lookout whose budget cannot pay for a run pauses, and this inbox is told; it resumes on its ` +
+    `own once its budget can.\n` +
     lines.join("\n")
   );
 }

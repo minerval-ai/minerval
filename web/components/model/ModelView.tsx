@@ -13,6 +13,7 @@ import { buildClaimTextMap } from "@/lib/claim-links";
 import { modelDisplayName } from "@/lib/model-names";
 import { Importance } from "@/components/Assessment";
 import { AssessmentText } from "@/components/AssessmentText";
+import { ArgumentText } from "@/components/ArgumentText";
 import { Term } from "@/components/Term";
 import { Contribute } from "@/components/claim/Contribute";
 import { CiteClaim } from "@/components/claim/CiteClaim";
@@ -99,7 +100,7 @@ function InBrief({ m }: { m: ModelDetail }) {
   );
 }
 
-function Judgments({ m }: { m: ModelDetail }) {
+function Judgments({ m, texts }: { m: ModelDetail; texts: Map<string, string> }) {
   const a = m.assessment;
   return (
     <>
@@ -114,7 +115,11 @@ function Judgments({ m }: { m: ModelDetail }) {
               <dt>Coherence</dt>
               <dd>
                 <CoherenceMark value={a.coherence} />
-                {a.coherence_basis && <span className={styles.basis}>{a.coherence_basis}</span>}
+                {a.coherence_basis && (
+                  <span className={styles.basis}>
+                    <ArgumentText content={a.coherence_basis} texts={texts} />
+                  </span>
+                )}
               </dd>
             </>
           )}
@@ -137,7 +142,9 @@ function Judgments({ m }: { m: ModelDetail }) {
   );
 }
 
-function Regimes({ m }: { m: ModelDetail }) {
+// A regime's basis is assessment prose like the summary, so its [[claim:]]
+// and [[source:]] references are links here too.
+function Regimes({ m, texts }: { m: ModelDetail; texts: Map<string, string> }) {
   const regimes = m.assessment?.regimes ?? [];
   if (regimes.length === 0) return null;
   return (
@@ -158,7 +165,9 @@ function Regimes({ m }: { m: ModelDetail }) {
               <td>
                 <AdequacyMark value={r.adequacy} />
               </td>
-              <td>{r.basis}</td>
+              <td>
+                <ArgumentText content={r.basis} texts={texts} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -256,7 +265,7 @@ export function ModelView({ detail, fixture = false }: { detail: ClaimDetail; fi
             The judgment below was made against the graph as it was.
           </p>
         )}
-        {a ? <Judgments m={m} /> : <p className={listStyles.empty}>Not yet judged.</p>}
+        {a ? <Judgments m={m} texts={texts} /> : <p className={listStyles.empty}>Not yet judged.</p>}
         {a?.summary && (
           <div className="assessment-body">
             <AssessmentText content={a.summary} texts={texts} />
@@ -267,7 +276,7 @@ export function ModelView({ detail, fixture = false }: { detail: ClaimDetail; fi
             <span className="sc">Known to be missing</span> {a.gaps}
           </p>
         )}
-        <Regimes m={m} />
+        <Regimes m={m} texts={texts} />
         {a?.reasoning_trace && a.reasoning_trace !== a.summary && (
           <details className="reasoning-detail">
             <summary>Full reasoning</summary>

@@ -22,6 +22,7 @@ import { getRedactorSystemPromptBlocks } from "../prompts/redactor.js";
 import { listSkills } from "../prompts/skills.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { createWebTools } from "../tools/web-tools.js";
@@ -103,6 +104,7 @@ export function runRedactor(input: { pageId: string; model?: string }): Promise<
     const page = await releasePage(input.pageId);
     if (!page) throw new Error(`No page ${input.pageId} is read at this run's label.`);
     const reportTools = createReportTools({ model });
+    const candidateTools = createCandidateTools();
     const findingTools = createFindingTools({ model });
     const readTools = createRedactorReadTools(model);
     const skillTools = getActiveSkillToolDefinitions(listSkills(), "redactor");
@@ -123,7 +125,7 @@ export function runRedactor(input: { pageId: string; model?: string }): Promise<
           // recorded on that node, and its Steward curates the set (instance-tools.ts).
           ...getInstanceToolDefinitions(),
           ...skillTools,
-          ...reportTools.definitions,
+          ...reportTools.definitions, ...candidateTools.definitions,
           ...findingTools.definitions,
           ...connectionTools.definitions,
         ],
@@ -136,6 +138,8 @@ export function runRedactor(input: { pageId: string; model?: string }): Promise<
         executeTool: async (name, toolInput) => {
           const report = await reportTools.execute(name, toolInput);
           if (report !== null) return report;
+          const candidate = await candidateTools.execute(name, toolInput);
+          if (candidate !== null) return candidate;
           const finding = await findingTools.execute(name, toolInput);
           if (finding !== null) return finding;
           const read = await readTools.execute(name, toolInput);

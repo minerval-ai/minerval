@@ -1,18 +1,20 @@
-import { useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { DocumentInstance, DocumentSegment, ExaminationFinding, SourceDocument } from "@/lib/types";
-import { tableRows, type ExamView, type Group, type Leaf } from "./model";
+import { markdownTableRows, tableRows, textPlan, WHOLE_TEXT_PASSAGES, type ExamView, type Group, type Leaf, type SectionPlan } from "./model";
 import { FindingNote, ReadingNote, Tick } from "./Notes";
 import { CoverageStrip, EXAMINED_ANY } from "./CoverageStrip";
 import s from "./source.module.css";
 
 type Findings = Map<string, Array<{ f: ExaminationFinding; ev: ExamView }>>;
 
-// The document as annotated text (#507). What the graph's work touched
-// leads: each passage a claim asserts or engages, or an examination found
-// something in, in the document's order, with the section it sits in and
-// each claim's reading in the margin. The whole text follows behind one
-// fold. A scraped page is mostly its site's navigation; drawn section by
-// section, it buried one quoted passage under dozens of empty headings.
+// The document as annotated text (#507), drawn once, in its own order, each
+// claim's reading and each finding beside the passage it is about. A short
+// document is shown whole. A longer one opens the sections the graph's work
+// touched and folds the rest to their headings, and inside an open section
+// the passages far from anything marked fold too (model.ts, textPlan): a
+// scraped page is mostly its site's navigation, and a report is mostly
+// sections no claim quotes. Each fold opens where it is, so a passage and
+// its notes appear once on the page, never again in a copy below.
 export function AnnotatedText({
   doc, groups, exams, findings, names, shown, setShown, map = true,
 }: {
@@ -30,19 +32,57 @@ export function AnnotatedText({
    */
   map?: boolean;
 }) {
-  const [whole, setWhole] = useState(false);
+  const [all, setAll] = useState(false);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [goTo, setGoTo] = useState<string | null>(null);
   const only = exams.find((e) => e.exam.id === shown) ?? null;
   const leaves = groups.flatMap((g) => g.leaves);
   const marked = leaves.filter((l) => l.seg.instances.length > 0).length;
-  const touched = (l: Leaf) => l.seg.instances.length > 0 || (findings.get(l.seg.id)?.length ?? 0) > 0;
-  const lead = groups.flatMap((g) => g.leaves.filter(touched).map((l) => ({ g, l })));
-  // Headings with nothing under them (a page's navigation) are left out.
-  const withText = groups.filter((g) => g.leaves.length > 0);
+  const touchedCount = leaves.filter((l) => l.seg.instances.length > 0 || (findings.get(l.seg.id)?.length ?? 0) > 0).length;
   // Showing one examination over the text is reading its coverage, which
   // needs the whole text.
-  const showWhole = whole || !!only;
+  const whole = all || !!only;
+  const plan = useMemo(
+    () => textPlan(groups, (l) => l.seg.instances.length > 0 || (findings.get(l.seg.id)?.length ?? 0) > 0, whole),
+    [groups, findings, whole],
+  );
+  const folds = !whole && leaves.length > WHOLE_TEXT_PASSAGES;
   const anchored = leaves.reduce((n, l) => n + (findings.get(l.seg.id)?.length ?? 0), 0);
   const unanchored = doc?.unanchored ?? [];
+  const sections = plan.filter((p) => p.g.label).length;
+
+  const open = (...ids: string[]) => setOpened((cur) => new Set([...cur, ...ids]));
+
+  // A link to a passage or a section (the rail's, or one from another page)
+  // opens whatever folds it, then goes there.
+  useEffect(() => {
+    const follow = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      const seg = id.startsWith("seg-") ? id.slice(4) : null;
+      const sec = id.startsWith("sec-") ? id.slice(4) : null;
+      if (!seg && !sec) return;
+      const ids: string[] = [];
+      for (const p of plan) {
+        if (sec && p.g.id === sec) ids.push(p.g.id);
+        for (const part of p.parts) {
+          if (part.kind === "fold" && part.leaves.some((l) => l.seg.id === seg)) ids.push(p.g.id, part.id);
+          if (part.kind === "leaf" && part.leaf.seg.id === seg) ids.push(p.g.id);
+        }
+      }
+      if (ids.length) {
+        open(...ids);
+        setGoTo(id);
+      }
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [plan]);
+  useEffect(() => {
+    if (!goTo) return;
+    document.getElementById(goTo)?.scrollIntoView({ block: "start" });
+    setGoTo(null);
+  }, [goTo, opened]);
 
   return (
     <section id="text">
@@ -50,6 +90,7 @@ export function AnnotatedText({
         Text
         {groups.length > 0 && (
           <span className={s.cnt}>
+            {sections > 1 && `${sections} sections · `}
             {leaves.length} passages · {marked} marked
             {exams.length > 0 && ` · ${anchored} ${anchored === 1 ? "finding" : "findings"} anchored`}
           </span>
@@ -105,29 +146,25 @@ export function AnnotatedText({
           </div>
           </>}
 
-          {lead.length === 0 && <p className={s.empty} style={{ margin: ".6rem 0" }}>No claim quotes it yet.</p>}
-          {lead.map(({ g, l }) => (
-            <div key={l.seg.id}>
-              <div className={s.where}>{[g.label, l.sub].filter(Boolean).join(" · ") || "Opening"}</div>
-              <PassageRow leaf={l.seg} exams={exams} only={only} findings={findings.get(l.seg.id) ?? []} names={names} anchor />
-            </div>
-          ))}
-
-          <button
-            type="button"
-            className={s.wholeFold}
-            aria-expanded={showWhole}
-            disabled={!!only}
-            onClick={() => setWhole((w) => !w)}
-          >
-            {showWhole
-              ? only ? `The full text, as ${only.code} examined it` : "Fold the full text"
-              : `Read the full text: ${leaves.length} ${leaves.length === 1 ? "passage" : "passages"}${
-                  withText.length > 1 ? ` in ${withText.length} sections` : ""
-                }`}
-          </button>
-          {showWhole && withText.map((g) => (
-            <GroupBlock key={g.id} g={g} exams={exams} only={only} findings={findings} names={names} />
+          {touchedCount === 0 && <p className={s.empty} style={{ margin: ".6rem 0" }}>No claim quotes it yet.</p>}
+          {(folds || all) && (
+            <button type="button" className={s.wholeFold} aria-expanded={all} onClick={() => setAll((w) => !w)}>
+              {all ? "Fold to the marked passages" : "Open the whole text"}
+            </button>
+          )}
+          {only && !all && <p className={s.empty} style={{ margin: ".4rem 0" }}>The full text, as {only.code} examined it.</p>}
+          {plan.map((p) => (
+            <SectionBlock
+              key={p.g.id}
+              p={p}
+              opened={opened}
+              open={open}
+              go={(id) => setGoTo(id)}
+              exams={exams}
+              only={only}
+              findings={findings}
+              names={names}
+            />
           ))}
         </>
       )}
@@ -151,43 +188,96 @@ export function AnnotatedText({
   );
 }
 
-// One section of the full text, every passage in place. The passages the
-// lead list already shows are marked here too, so each reads in context.
-function GroupBlock({
-  g, exams, only, findings, names,
+// One section: its heading, then its passages, or, folded, what it holds
+// (the headings inside it, else how it begins) and a way to open it.
+function SectionBlock({
+  p, opened, open, go, exams, only, findings, names,
 }: {
-  g: Group;
+  p: SectionPlan;
+  opened: ReadonlySet<string>;
+  open: (...ids: string[]) => void;
+  go: (id: string) => void;
   exams: ExamView[];
   only: ExamView | null;
   findings: Findings;
   names: Map<string, string>;
 }) {
+  const { g } = p;
+  const folded = p.folded && !opened.has(g.id);
   const marks = g.leaves.filter((l) => l.seg.instances.length > 0).length;
+  const label = g.label ?? (folded ? "Opening" : null);
   let lastSub: string | null = null;
+  const row = (l: Leaf) => {
+    const showSub = l.sub && l.sub !== lastSub;
+    lastSub = l.sub;
+    return (
+      <Fragment key={l.seg.id}>
+        {showSub && <div className={s.sub}>{l.sub}</div>}
+        <PassageRow leaf={l.seg} exams={exams} only={only} findings={findings.get(l.seg.id) ?? []} names={names} />
+      </Fragment>
+    );
+  };
 
   return (
-    <div className={s.group}>
-      {g.label && (
+    <div className={s.group} id={`sec-${g.id}`}>
+      {label && (
         <div className={s.gh}>
-          {g.label}
+          {label}
           <span className={s.cnt}>
             {g.leaves.length} {unitOf(g.leaves, g.leaves.length)}
             {marks > 0 && ` · ${marks} marked`}
           </span>
         </div>
       )}
-      {g.leaves.map((l) => {
-        const showSub = l.sub && l.sub !== lastSub;
-        lastSub = l.sub;
-        return (
-          <div key={l.seg.id}>
-            {showSub && <div className={s.sub}>{l.sub}</div>}
-            <PassageRow leaf={l.seg} exams={exams} only={only} findings={findings.get(l.seg.id) ?? []} names={names} />
-          </div>
-        );
-      })}
+      {folded ? (
+        <div className={s.folded}>
+          {p.subs.length > 0 ? (
+            <ul className={s.subList}>
+              {p.subs.map((sub) => {
+                const first = g.leaves.find((l) => l.sub === sub)!;
+                return (
+                  <li key={sub}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        open(g.id);
+                        go(`seg-${first.seg.id}`);
+                      }}
+                    >
+                      {sub}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            p.preview && <p className={s.preview}>{p.preview}</p>
+          )}
+          <button type="button" className={s.fold} aria-expanded={false} onClick={() => open(g.id)}>
+            Open this section
+          </button>
+        </div>
+      ) : (
+        p.parts.map((part) =>
+          part.kind === "leaf" ? (
+            row(part.leaf)
+          ) : opened.has(part.id) ? (
+            <Fragment key={part.id}>{part.leaves.map(row)}</Fragment>
+          ) : (
+            <button key={part.id} type="button" className={s.fold} aria-expanded={false} onClick={() => open(part.id)}>
+              {foldWords(part.leaves)}
+            </button>
+          ),
+        )
+      )}
     </div>
   );
+}
+
+function foldWords(leaves: Leaf[]): ReactNode {
+  const subs = [...new Set(leaves.map((l) => l.sub).filter(Boolean))];
+  const n = leaves.length;
+  return `${n} more ${unitOf(leaves, n)}${subs.length ? `, under ${subs.length > 2 ? `${subs.slice(0, 2).join(", ")} and ${subs.length - 2} more headings` : subs.join(" and ")}` : ""}`;
 }
 
 function unitOf(leaves: Leaf[], n = 2): string {
@@ -198,22 +288,20 @@ function unitOf(leaves: Leaf[], n = 2): string {
 }
 
 function PassageRow({
-  leaf, exams, only, findings, names, anchor = false,
+  leaf, exams, only, findings, names,
 }: {
   leaf: DocumentSegment;
   exams: ExamView[];
   only: ExamView | null;
   findings: Array<{ f: ExaminationFinding; ev: ExamView }>;
   names: Map<string, string>;
-  /** The lead list's copy carries the passage's anchor; the full text's does not, so ids stay unique. */
-  anchor?: boolean;
 }) {
   const by = (only ? [only] : exams).filter((ev) => ev.covered.has(leaf.id));
   const dim = only && by.length === 0;
   const marked = leaf.instances.length > 0;
   const kindCls = leaf.kind === "reference" ? s.ref : leaf.kind === "note" ? s.knote : "";
   return (
-    <div className={`${s.prow} ${dim ? s.dim : ""}`} id={anchor ? `seg-${leaf.id}` : undefined}>
+    <div className={`${s.prow} ${dim ? s.dim : ""}`} id={`seg-${leaf.id}`}>
       <div className={s.gut}>
         {by.map((ev) => <Tick key={ev.exam.id} ev={ev} small />)}
       </div>
@@ -233,30 +321,96 @@ function PassageRow({
   );
 }
 
+function Table({ rows }: { rows: string[][] }) {
+  return (
+    <table>
+      <thead>
+        <tr>{rows[0]!.map((c, i) => <th key={i}><Inline text={c} /></th>)}</tr>
+      </thead>
+      <tbody>
+        {rows.slice(1).map((r, i) => (
+          <tr key={i}>{r.map((c, j) => <td key={j}><Inline text={c} /></td>)}</tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function SegmentText({ seg }: { seg: DocumentSegment }) {
   const text = seg.text ?? "";
   if (seg.kind === "table") {
     const rows = tableRows(text);
-    return (
-      <div className={s.ptab}>
-        {rows ? (
-          <table>
-            <thead>
-              <tr>{rows[0]!.map((c, i) => <th key={i}>{c}</th>)}</tr>
-            </thead>
-            <tbody>
-              {rows.slice(1).map((r, i) => (
-                <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <pre>{text}</pre>
-        )}
-      </div>
-    );
+    return <div className={s.ptab}>{rows ? <Table rows={rows} /> : <pre>{text}</pre>}</div>;
   }
-  return <p>{text}</p>;
+  return <Blocks text={text} />;
+}
+
+const FENCE = /^(`{3,}|~{3,})/;
+const ITEM = /^\s*(?:[-*•]|\d+[.)])\s+/;
+
+/**
+ * A passage's text with the light markdown a document written in it uses
+ * (a report an agent filed, a README): lists, a table, a fenced block,
+ * bold and code. The words are the document's; only their layout is read.
+ * Anything else is the text as stored.
+ */
+function Blocks({ text }: { text: string }) {
+  const lines = text.split("\n");
+  const trimmed = lines.map((l) => l.trim()).filter(Boolean);
+  const rows = markdownTableRows(trimmed);
+  if (rows) return <div className={s.ptab}><Table rows={rows} /></div>;
+  // A fenced block, or a piece of one the blank lines inside it divided.
+  if (FENCE.test(trimmed[0] ?? "") || FENCE.test(trimmed[trimmed.length - 1] ?? "")) {
+    const body = lines.filter((l, i) => !((i === 0 || i === lines.length - 1) && FENCE.test(l.trim()))).join("\n");
+    return <div className={s.ptab}><pre>{body}</pre></div>;
+  }
+  const out: ReactNode[] = [];
+  let para: string[] = [];
+  let items: string[] = [];
+  let ordered = false;
+  const flushPara = () => {
+    if (para.length) out.push(<p key={out.length}><Inline text={para.join(" ")} /></p>);
+    para = [];
+  };
+  const flushItems = () => {
+    if (!items.length) return;
+    const list = items.map((it, i) => <li key={i}><Inline text={it} /></li>);
+    out.push(ordered ? <ol key={out.length} className={s.plist}>{list}</ol> : <ul key={out.length} className={s.plist}>{list}</ul>);
+    items = [];
+  };
+  for (const line of lines) {
+    if (ITEM.test(line)) {
+      flushPara();
+      if (!items.length) ordered = /^\s*\d/.test(line);
+      items.push(line.replace(ITEM, ""));
+    } else if (items.length && /^\s{2,}\S/.test(line)) {
+      items[items.length - 1] += ` ${line.trim()}`;
+    } else {
+      flushItems();
+      if (line.trim()) para.push(line.trim());
+    }
+  }
+  flushPara();
+  flushItems();
+  return <>{out}</>;
+}
+
+/** Bold (**…**) and code (`…`) inside a line; everything else as written. */
+function Inline({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.startsWith("**") && p.endsWith("**") && p.length > 4 ? (
+          <b key={i}>{p.slice(2, -2)}</b>
+        ) : p.startsWith("`") && p.endsWith("`") && p.length > 2 ? (
+          <code key={i}>{p.slice(1, -1)}</code>
+        ) : (
+          <Fragment key={i}>{p}</Fragment>
+        ),
+      )}
+    </>
+  );
 }
 
 // A claim's quoted passage that is not in (or has no) stored text: shown as

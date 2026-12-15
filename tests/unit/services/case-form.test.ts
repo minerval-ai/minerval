@@ -102,11 +102,67 @@ describe("what counts against a case that carries the burden", () => {
   });
 });
 
+describe("assumptions, other cases and models (#1441)", () => {
+  const caseNode = (id: string, verdict: string | null) => ({ id, kind: "artifact", text: id, judgment: verdict ? { fidelity: "faithful", verdict } : null });
+
+  it("hang where what relies on them is, and a defeater may doubt each", () => {
+    expect(misplacement("assumption", "claim")).toBeNull();
+    expect(misplacement("assumption", "side_claim")).toBeNull();
+    expect(misplacement("assumption", "evidence")).toMatch(/^An assumption hangs under/);
+    expect(misplacement("case", "step")).toBeNull();
+    expect(misplacement("case", "defeater")).toBeNull();
+    expect(misplacement("case", "claim")).toMatch(/case hangs under a step or a defeater/);
+    expect(misplacement("model", "step")).toBeNull();
+    expect(misplacement("model", null)).toMatch(/Only the case's top claim/);
+    for (const doubted of ["assumption", "case", "model"]) expect(misplacement("defeater", doubted)).toBeNull();
+    expect(misplacement("claim", "assumption")).toMatch(/not under an assumption/);
+  });
+
+  it("are not developed by a step, and another case is a premise a step argues from and a subcase that answers a doubt", () => {
+    const relying = [
+      el("top", "claim", null),
+      el("s1", "step", "top", { block: "decomposition", departure: "x" }),
+      el("s1-side", "side_claim", "s1", { departure: "Taken as given." }),
+      el("other", "case", "s1", { node: caseNode("other", "established") }),
+      el("given", "assumption", "top", { accepted_by: "The board", acceptance: "In its minute." }),
+      el("m", "model", "s1", { regime: "Novices working alone" }),
+      el("d", "defeater", "top", { standing: "answered" }),
+      el("answer", "case", "d", { node: caseNode("answer", "established") }),
+    ];
+    expect(rules(relying)).toEqual([]);
+    expect(rules(relying.map((e) => (e.id === "m" ? { ...e, regime: null } : e)), "none")).toEqual(["model_without_regime@m"]);
+  });
+
+  it("count against the case while an assumption is unaccepted or a case relied on does not establish its conclusion", () => {
+    const elements = [
+      el("top", "claim", null),
+      el("s1", "step", "top", { block: "decomposition" }),
+      el("given", "assumption", "top"),
+      el("accepted", "assumption", "top", { accepted_by: "The board", acceptance: "In its minute." }),
+      el("weak", "case", "s1", { node: caseNode("weak", "not_established") }),
+      el("unjudged", "case", "s1", { node: caseNode("unjudged", null) }),
+      el("unread", "case", "s1", { node: null }),
+      el("sound", "case", "s1", { node: caseNode("sound", "established") }),
+      el("m", "model", "s1", { regime: "Novices working alone" }),
+    ];
+    const against = countsAgainst(elements, []);
+    expect(against.map((a) => `${a.kind}@${a.element}`).sort()).toEqual([
+      "assumption_not_accepted@given",
+      "relied_case_not_established@unjudged",
+      "relied_case_not_established@unread",
+      "relied_case_not_established@weak",
+    ]);
+    expect(against.find((a) => a.element === "unread")!.message).toMatch(/cannot read/);
+  });
+});
+
 describe("reading an export back", () => {
   it("checks the form afresh from the elements, and refuses what is not an export", () => {
     const doc = { format: CASE_EXPORT_FORMAT, case: { framework: "assurance_2_cae" }, elements: SOUND.filter((e) => e.id !== "s1-side"), form: { failures: [] } };
     expect(readCaseExport(doc).failures.map((f) => f.rule)).toContain("no_side_claim");
     expect(() => readCaseExport({ format: "something-else", elements: [] })).toThrow(/Not a case export/);
     expect(() => readCaseExport(null)).toThrow(/Not a case export/);
+    // A document of the first format is one of this format without the newer elements.
+    expect(readCaseExport({ ...doc, format: "minerval-cae/1" }).failures.map((f) => f.rule)).toContain("no_side_claim");
   });
 });

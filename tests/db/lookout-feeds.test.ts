@@ -4,16 +4,18 @@
  * items land once each however often the feed is polled; a wake rule
  * queues one `feed` event, not one per item, and not again while that one
  * waits; the inbox lists and triages items, and an ingest opens a ledger
- * row commissioned within the lookout's limit or raised to the officers, never a plan
- * item, with no count per run (#695); auto_ingest raises every new item at
- * the ceiling with no daily cap, and the mandate's allocator funds those
- * rows; untriaged items expire; a failing feed backs off and breaks; a page the
+ * row passed on to the officers, never a plan item, with no count per run
+ * (#695); auto_ingest pays for every new item from the lookout's budget
+ * while it can, with no daily cap, and passes the rest on; untriaged items
+ * expire; a failing feed backs off and breaks; a page the
  * lookout read is cached for the ingest.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { randomUUID } from "node:crypto";
 import { rawQuery } from "../../src/db/client.js";
 import { seedGrantWithJob, seedUser } from "./helpers.js";
+import { LOOKOUT_BUDGET_GROUP, lookoutBudgetState, setLookoutBudget } from "../../src/services/lookout-budget-service.js";
+import { estimateLedgerKindCostMicroUsd } from "../../src/services/cost-estimate-service.js";
 
 const net = vi.hoisted(() => ({ pages: new Map<string, string>(), fetched: [] as string[] }));
 
@@ -289,18 +291,17 @@ describe("the inbox", () => {
     return { ...s, feedId: added.feed_id };
   }
 
-  it("lists waiting items, and triage raises ingests valued within the ceiling, skips, defers, and skips the rest", async () => {
+  it("lists waiting items, and triage passes ingests on at their suggested budget, skips, defers, and skips the rest", async () => {
     const { grantId, lookoutId, site, feedId } = await withItems(5);
     const inbox = await feedInbox({ lookoutId });
     expect(inbox.total).toBe(5);
     const ids = inbox.rows.map((r) => r.item_id);
 
     // No count per run (#695): every ingest decision is acted on, each
-    // commissioned from the mandate within the lookout's limit.
+    // passed on to the mandate's officers unpaid (commission is what pays).
     const res = await triageItems({
       lookoutId,
       grantId,
-      commissionLimitMicroUsd: 6_000_000,
       decisions: [
         { item_id: ids[0], decision: "ingest", reason: "A substantive argument on the crux.", budget_owls: 0.5 },
         { item_id: ids[1], decision: "ingest" },
@@ -312,22 +313,22 @@ describe("the inbox", () => {
     expect(res.ingested).toBe(2);
     expect(res.outcomes.map((o) => o.ok)).toEqual([true, true, true, true, false]);
     expect(await ledgerIngests(grantId)).toMatchObject([
-      { url: inbox.rows[0]!.url, how: "commissioned", status: "open" },
-      { url: inbox.rows[1]!.url, how: "commissioned", status: "open" },
+      { url: inbox.rows[0]!.url, how: "raised", status: "open" },
+      { url: inbox.rows[1]!.url, how: "raised", status: "open" },
     ]);
     // Nothing goes on the plan, where it would be self-funded outside the allocator.
     expect(await planUrls(grantId)).toEqual([]);
 
     // An item already ingested is not raised twice.
-    const again = await triageItems({ lookoutId, grantId, commissionLimitMicroUsd: 6_000_000, decisions: [{ item_id: ids[0], decision: "ingest" }] });
+    const again = await triageItems({ lookoutId, grantId, decisions: [{ item_id: ids[0], decision: "ingest" }] });
     expect(again).toMatchObject({ ingested: 0, outcomes: [{ ok: false, note: "Already ingested" }] });
-    // A limit of 0 delegates no spending: the ingest goes to the program officers.
-    const none = await triageItems({ lookoutId, grantId, commissionLimitMicroUsd: 0, decisions: [{ item_id: ids[2], decision: "ingest" }] });
+    // A deferred item can still be ingested later.
+    const none = await triageItems({ lookoutId, grantId, decisions: [{ item_id: ids[2], decision: "ingest" }] });
     expect(none.outcomes[0]).toMatchObject({ ok: true, status: "ingested" });
     expect((await ledgerIngests(grantId)).at(-1)).toMatchObject({ url: inbox.rows[2]!.url, how: "raised" });
 
     const dup = await triageItems({
-      lookoutId, grantId, commissionLimitMicroUsd: 6_000_000,
+      lookoutId, grantId,
       decisions: [{ item_id: ids[2], decision: "skip" }],
       skipRest: { feedId, reason: "caught up" },
     });
@@ -405,7 +406,7 @@ describe("rules", () => {
     await pollFeed((await getFeed(auto.feed_id))!);
     const rows = (await feedInbox({ lookoutId, order: "oldest" })).rows;
     await triageItems({
-      lookoutId, grantId, commissionLimitMicroUsd: 6_000_000,
+      lookoutId, grantId,
       decisions: [
         { item_id: rows[0]!.item_id, decision: "ingest" },
         { item_id: rows[1]!.item_id, decision: "ingest", focus: "" },
@@ -419,9 +420,12 @@ describe("rules", () => {
     expect(report!.ingest_focus).toBe(focus);
   });
 
-  it("auto_ingest commissions every new item within the lookout's limit, with no run and no daily cap", async () => {
+  it("auto_ingest pays for every new item from the lookout's budget, with no run and no daily cap, and passes on what it cannot pay for", async () => {
     const { grantId, lookoutId, site } = await seedLookout();
-    await rawQuery(`UPDATE lookouts SET commission_limit_micro_usd = 4000000 WHERE id = $1`, [lookoutId]);
+    const ingestCost = await estimateLedgerKindCostMicroUsd("ingest");
+    // A budget for two ingests and a little over: the third is passed on.
+    const set = await setLookoutBudget({ lookoutId, totalMicroUsd: 2 * ingestCost + 1, reason: "For the feed's ingests." });
+    expect(set.ok).toBe(true);
     net.pages.set(`${site}/feed`, rss(site, []));
     const added = await addFeed({
       grantId, lookoutId, url: `${site}/feed`, createdBy: "x",
@@ -432,7 +436,7 @@ describe("rules", () => {
     const r = await pollFeed((await getFeed(added.feed_id))!);
     expect(r).toMatchObject({ autoIngested: 3, woke: false });
     const rows = await ledgerIngests(grantId);
-    expect(rows.map((i) => i.how)).toEqual(["commissioned", "commissioned", "commissioned"]);
+    expect(rows.map((i) => i.how)).toEqual(["commissioned", "commissioned", "raised"]);
     expect(await planUrls(grantId)).toEqual([]);
     expect(await feedEvents(lookoutId)).toHaveLength(0);
     // Nothing new on the next poll, so nothing more is raised.
@@ -441,12 +445,16 @@ describe("rules", () => {
     const [report] = await feedReport(lookoutId);
     expect(report!.items).toMatchObject({ new: 0, ingested: 3, auto_ingested: 3 });
 
-    // Each was paid for whole from the mandate, at the ingest's cap.
-    const placed = await rawQuery<{ exclusion_group: string }>(
-      `SELECT exclusion_group FROM action_allocations WHERE grant_id = $1 AND released_at IS NULL`,
+    // The two it paid for were paid whole from the lookout's budget, still the mandate's money.
+    const placed = await rawQuery<{ exclusion_group: string; fund_group: string | null }>(
+      `SELECT exclusion_group, fund_group FROM action_allocations
+        WHERE grant_id = $1 AND released_at IS NULL AND action_id IS NOT NULL`,
       [grantId]
     );
-    expect(placed.map((p) => p.exclusion_group)).toEqual(expect.arrayContaining(rows.map((i) => i.group)));
+    const paid = placed.filter((p) => rows.slice(0, 2).some((i) => i.group === p.exclusion_group));
+    expect(paid.length).toBeGreaterThanOrEqual(2);
+    expect(paid.every((p) => p.fund_group === LOOKOUT_BUDGET_GROUP(lookoutId))).toBe(true);
+    expect((await lookoutBudgetState(lookoutId)).heldMicroUsd).toBe(1);
   });
 
   it("a lookout may set any rule on its own feed, auto_ingest, focus and removal included, with a note to its poster", async () => {
@@ -455,7 +463,7 @@ describe("rules", () => {
     const added = await addFeed({ grantId, lookoutId, url: `${site}/feed`, createdBy: "x" });
     if (!added.ok) throw new Error(added.problem);
     const { createLookoutFeedTools } = await import("../../src/llm/tools/feed-tools.js");
-    const tools = createLookoutFeedTools({ lookoutId, grantId, commissionLimitMicroUsd: 0, onIngested: () => {} });
+    const tools = createLookoutFeedTools({ lookoutId, grantId, onIngested: () => {} });
     const set = async (input: Record<string, unknown>) =>
       JSON.parse((await tools.execute("set_feed_rule", { feed_id: added.feed_id, ...input }))!);
 

@@ -19,8 +19,14 @@ import {
   type CaseFramework,
 } from "../schemas/kinds.js";
 
-/** The format an export names itself by. A change to its shape takes a new name. */
-export const CASE_EXPORT_FORMAT = "minerval-cae/1";
+/**
+ * The format an export names itself by. A change to its shape takes a new
+ * name. /2 added assumptions, cases and models as elements and a model
+ * element's regime (#1441); a /1 document is a /2 document without them,
+ * and is read as one.
+ */
+export const CASE_EXPORT_FORMAT = "minerval-cae/2";
+const READABLE_FORMATS: readonly string[] = [CASE_EXPORT_FORMAT, "minerval-cae/1"];
 
 /** A graph node as a case presents it: the node, and the graph's judgment of it at the time, unchanged. */
 export interface CaseNodeRef {
@@ -35,7 +41,14 @@ export interface CaseNodeRef {
     standing?: string | null;
     estimate?: unknown;
     fidelity?: string | null;
+    /** Another safety case: whether it establishes its conclusion to its standard. */
+    verdict?: string | null;
+    /** A model: its headline, where it has one, and its judgment in the regime the element names, where it has one in those words. */
+    headline?: string | null;
+    regime?: { regime: string; adequacy: string; basis: string } | null;
   } | null;
+  /** Another safety case: the conclusion it argues for. */
+  conclusion?: { id: string; text: string } | null;
 }
 
 /** One element of a case's structure, in the exported form. */
@@ -55,9 +68,11 @@ export interface CaseExportElement {
   /** A defeater: where it stands in the case, and why. */
   standing?: string | null;
   standing_reason?: string | null;
-  /** A residual doubt: who accepted it, and why. */
+  /** A residual doubt, or an assumption: who accepted it, and why. */
   accepted_by?: string | null;
   acceptance?: string | null;
+  /** A model element: the regime the case relies on the model in. */
+  regime?: string | null;
   /** Where the element departs from the framework, in the Steward's words. */
   departure?: string | null;
   /** Whether the developer's published case raises this element. Null where none is being read in. */
@@ -87,29 +102,44 @@ export const FORM_RULES = [
   "undeveloped_claim",
   "unknown_standing",
   "answered_without_subcase",
+  "model_without_regime",
 ] as const;
 export type FormRule = (typeof FORM_RULES)[number];
 
-/** Where each kind of element may hang. A claim under a defeater is the top of the subcase that answers it. */
+/**
+ * Where each kind of element may hang. A claim under a defeater is the top of
+ * the subcase that answers it; another case under a defeater answers it with
+ * that case's conclusion. An assumption and a model hang under what relies on
+ * them; another case stands where a premise would.
+ */
 const PARENTS: Record<string, readonly string[]> = {
   claim: ["step", "defeater"],
   step: ["claim", "side_claim"],
   side_claim: ["step"],
   evidence: ["step"],
-  defeater: ["claim", "step", "side_claim", "evidence"],
+  defeater: ["claim", "step", "side_claim", "evidence", "assumption", "case", "model"],
+  assumption: ["claim", "step", "side_claim"],
+  case: ["step", "defeater"],
+  model: ["claim", "step", "side_claim"],
 };
+
+/** What answers a defeater, or a step argues from: a claim of the case's own, or another case's conclusion. */
+const PREMISES: readonly string[] = ["claim", "case"];
 
 /** Why an element of `type` may not hang under one of `parentType`, or null where it may. */
 export function misplacement(type: string, parentType: string | null): string | null {
-  if (parentType === null) return type === "claim" ? null : `Only the case's top claim hangs under nothing; a ${words(type)} hangs under ${under(type)}.`;
+  if (parentType === null) return type === "claim" ? null : `Only the case's top claim hangs under nothing; ${a(type)} hangs under ${under(type)}.`;
   if (PARENTS[type]?.includes(parentType)) return null;
-  return `A ${words(type)} hangs under ${under(type)}, not under a ${words(parentType)}.`;
+  const what = a(type);
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)} hangs under ${under(type)}, not under ${a(parentType)}.`;
 }
 
 const words = (type: string) => type.replace(/_/g, " ");
+/** A kind of element with its article: "a claim", "an assumption". */
+const a = (type: string) => `${/^[aeiou]/.test(type) ? "an" : "a"} ${words(type)}`;
 function under(type: string): string {
   const parents = PARENTS[type] ?? [];
-  return parents.map((p) => `a ${words(p)}`).join(" or ") || "nothing";
+  return parents.map(a).join(" or ") || "nothing";
 }
 
 /**
@@ -126,7 +156,7 @@ export function checkCaseForm(elements: readonly CaseExportElement[], framework:
     if (e.parent === null) continue;
     children.set(e.parent, [...(children.get(e.parent) ?? []), e]);
   }
-  const kids = (e: CaseExportElement, type: string) => (children.get(e.id) ?? []).filter((c) => c.type === type);
+  const kids = (e: CaseExportElement, ...types: string[]) => (children.get(e.id) ?? []).filter((c) => types.includes(c.type));
   const fail = (e: CaseExportElement | null, rule: FormRule, message: string) =>
     failures.push({ element: e?.id ?? null, rule, message, departure: e?.departure?.trim() || null });
 
@@ -150,9 +180,12 @@ export function checkCaseForm(elements: readonly CaseExportElement[], framework:
     if (e.type === "defeater") {
       if (!(DEFEATER_STANDINGS as readonly string[]).includes(e.standing ?? "")) {
         fail(e, "unknown_standing", `A defeater stands as one of ${DEFEATER_STANDINGS.join(", ")}.`);
-      } else if (e.standing === "answered" && kids(e, "claim").length === 0) {
+      } else if (e.standing === "answered" && kids(e, ...PREMISES).length === 0) {
         fail(e, "answered_without_subcase", "This defeater is recorded as answered, and no subcase under it answers it.");
       }
+    }
+    if (e.type === "model" && !e.regime?.trim()) {
+      fail(e, "model_without_regime", "This model element names no regime: a model is relied on in a regime, and judged regime by regime.");
     }
     if (framework !== "assurance_2_cae") continue;
 
@@ -172,7 +205,7 @@ export function checkCaseForm(elements: readonly CaseExportElement[], framework:
       }
       if (block === "evidence_incorporation") {
         if (kids(e, "evidence").length === 0) fail(e, "no_evidence", "This step brings in evidence and names none.");
-      } else if (kids(e, "claim").length === 0) {
+      } else if (kids(e, ...PREMISES).length === 0) {
         fail(e, "no_subclaims", "This step argues from no claims.");
       }
     }
@@ -195,25 +228,41 @@ export function checkCaseForm(elements: readonly CaseExportElement[], framework:
 /** One thing that counts against a case that carries the burden. */
 export interface CountsAgainst {
   element: string | null;
-  kind: "open_defeater" | "sustained_defeater_not_accepted" | "form";
+  kind: "open_defeater" | "sustained_defeater_not_accepted" | "assumption_not_accepted" | "relied_case_not_established" | "form";
   message: string;
 }
 
 /**
  * What counts against the case under its own burden, as far as its
  * structure shows it: a defeater not yet answered, a sustained one nobody
- * has accepted, and a failure of form the Steward has not said is a
- * departure. A residual doubt (sustained and accepted) is not listed here:
- * the verdict rests on it, and says so. Evidence asked for and not supplied
- * is on the case's page as its open requests.
+ * has accepted, an assumption nobody has accepted, another case relied on
+ * that does not establish its conclusion (or that this reader cannot read,
+ * so cannot be shown to), and a failure of form the Steward has not said is
+ * a departure. A residual doubt (sustained and accepted) and an accepted
+ * assumption are not listed here: the verdict rests on them, and says so.
+ * Evidence asked for and not supplied is on the case's page as its open
+ * requests.
  */
 export function countsAgainst(elements: readonly CaseExportElement[], failures: readonly FormFailure[]): CountsAgainst[] {
   const out: CountsAgainst[] = [];
   for (const e of elements) {
-    if (e.type !== "defeater") continue;
-    if (e.standing === "open") out.push({ element: e.id, kind: "open_defeater", message: "A defeater is open: it has been neither answered nor sustained." });
-    if (e.standing === "sustained" && !e.accepted_by?.trim()) {
+    if (e.type === "defeater" && e.standing === "open") {
+      out.push({ element: e.id, kind: "open_defeater", message: "A defeater is open: it has been neither answered nor sustained." });
+    }
+    if (e.type === "defeater" && e.standing === "sustained" && !e.accepted_by?.trim()) {
       out.push({ element: e.id, kind: "sustained_defeater_not_accepted", message: "A defeater is sustained and nobody has accepted it as a residual doubt." });
+    }
+    if (e.type === "assumption" && !e.accepted_by?.trim()) {
+      out.push({ element: e.id, kind: "assumption_not_accepted", message: "An assumption is taken as given and nobody has accepted it." });
+    }
+    if (e.type === "case" && e.node?.judgment?.verdict !== "established") {
+      out.push({
+        element: e.id,
+        kind: "relied_case_not_established",
+        message: !e.node
+          ? "The case relies on another case this reader cannot read, so cannot be shown to establish its conclusion."
+          : "The case relies on another case that does not establish its conclusion.",
+      });
     }
   }
   for (const f of failures) {
@@ -256,7 +305,7 @@ export interface CaseExport {
 /** Read an export back: that it is one, and its form checked afresh from its elements. */
 export function readCaseExport(raw: unknown): { export: CaseExport; failures: FormFailure[] } {
   const doc = raw as Partial<CaseExport> | null;
-  if (!doc || doc.format !== CASE_EXPORT_FORMAT || !doc.case || !Array.isArray(doc.elements)) {
+  if (!doc || !READABLE_FORMATS.includes(doc.format ?? "") || !doc.case || !Array.isArray(doc.elements)) {
     throw new Error(`Not a case export: expected format "${CASE_EXPORT_FORMAT}" with a case and its elements.`);
   }
   return { export: doc as CaseExport, failures: checkCaseForm(doc.elements, doc.case.framework ?? "none") };

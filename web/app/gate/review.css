@@ -126,3 +126,7 @@ details.w-review-part-n > .w-code { margin-top: 8px; max-height: 280px; overflow
   .w-review-ctx { max-height: none; }
 }
 .w-review-part-b .w-review-putback { padding: 0 6px; font-size: 11px; vertical-align: baseline; }
+/* A held part is decided for now: set back, dimmed, and not ticked by "Tick all". */
+.w-review-part.w-held { margin-left: 18px; background: var(--w-sunk); border-style: dashed; }
+.w-review-part.w-held .w-review-part-b { color: var(--w-muted); }
+.w-review-part.w-held .w-review-part-h input { cursor: not-allowed; }

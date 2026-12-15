@@ -574,25 +574,47 @@ to ask; for a mandate, the work its mission would pay for). An account
 writes its own (`PUT /users/me/capability-note`), an organization's admins
 write its (`PUT /organizations/:id/capability-note`), and a mandate's funder
 writes the mandate's (`PUT /grants/:id/capability-note`). The note is shown
-on the account's or mandate's public page, at most 2,000 characters, and
-embedded for retrieval (`contributors.capability_note`,
-`grants.capability_note`).
+on the account's or mandate's public page, at most 2,000 characters
+(`contributors.capability_note`, `grants.capability_note`).
+
+Every account and mandate a request may be matched with is searched by
+meaning, whether or not it wrote a note. Each carries one vector
+(`capability_note_embedding`) of everything the search reads of it: a
+mandate's title, objective and note; an account's note and the text of the
+nodes of its ten most recent accepted contributions, at labels every member
+reads, since the vector is searched by readers at every label. What changes
+that text clears the vector: writing a note, a trigger when a mandate's terms
+change, and one when a contribution of the account's is accepted
+(migration 0241). The backfill (`src/workers/candidate-embedding-backfill.ts`)
+gives one to every row that lacks it, `sweeps.candidate_embedding_backfill_per_tick`
+every five minutes; until then a candidate is found by the whole query as a
+phrase in its note or a mandate's terms. `search_candidates` and
+`get_candidate` (`src/llm/tools/candidate-tools.ts`) are offered to every
+agent that has the report tools, all but the Solver, whose tools are its
+instruments. `query_sql` reads `accounts` (the people and organizations a
+request may be matched with, with their notes) and each mandate's
+`capability_note`.
 
 When a request is filed in a run that has a budget, the **request matcher**
 (`src/llm/agents/request-matcher.ts`, its prompt in
 `src/llm/prompts/request-matcher.ts`) reads it, on the Matcher's model and
 with the constitution. It is shown the accounts with accepted contributions
 to the nodes the request bears on and the mandates scoped to them, searches
-the capability notes by meaning and mandates' terms by keyword
-(`search_candidates`), reads candidates (`get_candidate`), and names, with
+(`search_candidates`), reads candidates (`get_candidate`) and the SQL views
+(`query_sql`), and names, with
 `submit_matches`, those it judges well placed to supply what would satisfy
 the request, each with a reason of at most 400 characters. Retrieval finds
 candidates and never decides (§VII.4). Whoever filed the request is never
-offered or named, nor a suspended or guest account, nor a mandate that has
-ended. What it names is written on the request (`requests.matches`,
+named (`submit_matches` refuses it), nor a suspended or guest account, nor a
+mandate that has ended. What it names is written on the request (`requests.matches`,
 `matched_at`, `matched_run_id`), so the matches keep the request's label,
 and each request's read carries `matches` with names: null until a matching
-run has read it, empty when it named no one.
+run has read it, empty when it named no one. A mandate named finds the
+request in its inbox (`raiseMatchedRequest`,
+`src/services/maintenance-funding.ts`), with the matcher's reason, beside the
+General mandate's item for the same ledger row; its program officers decide
+under its operating policy whether its money pays for the work. Being named
+obliges it to nothing.
 
 The filing run pays (`src/services/request-matching-service.ts`,
 `matchWithinRun`): the matcher's budget is `budgets.cap_request_matching_owls`
@@ -680,9 +702,9 @@ voices that take a position. The Matcher assigns `affirms`, `denies` or
 `poses` at ingestion; a mention is an agent's reading of a source, recorded
 with `record_claim_instance`.
 
-**Who records an instance.** Any agent that reads a source records where it
+**Who records an instance.** An admin that reads a source may record where it
 states a node, on the node it states it about, whichever node the agent's own
-run is on: `record_claim_instance` on a claim or an artifact,
+run is on (§VII.4): `record_claim_instance` on a claim or an artifact,
 `record_question_instance` on a question, `record_argument_instance` on an
 argument, and `record_estimate` for a quantity's figure. These are one tool
 each, with one definition and one behaviour for every agent that carries
@@ -694,7 +716,69 @@ judgment (§II.7): `update_claim_instance`, `detach_claim_instance`,
 instance through a record tool's `instance_id`, are refused to any run but
 the node's own Steward's (`src/llm/tools/steward-ownership.ts`). Recording
 an instance is not a write across a boundary (§VII.4), so a Researcher
-launched as a Steward's instrument records on any node too (§VII.3).
+a Steward commissioned records on any node too (§VII.3).
+
+**Reviewed and not yet reviewed.** Which instances a node's page carries
+is its Steward's judgment (§VII.4;
+`src/services/instance-review-service.ts`). `claim_instances` and
+`argument_instances` carry `reviewed_at` and `reviewed_by`. An instance the
+node's own Steward records through a record tool is reviewed as it is
+recorded. One recorded through a record tool by any other run (another
+node's Steward, a Researcher, the Curator, a lookout, any of the agents
+above), and one ingestion records (the Extractor's instances through the
+Matcher, `created_by` `extractor`, and the argument passages the Matcher
+places, `created_by` `matcher`), is recorded with `reviewed_at` null. It is
+live on the page at once.
+
+What follows depends on whether the node is assessed: whether it has a
+judgment in force, read through the `*_in_force` views
+(`nodeAssessedSql`). It is one rule, by timing, whoever recorded the
+instance.
+
+- **On a node not yet assessed** the page already says the node is not
+  assessed, so it marks none of its instances, and no note is sent. A
+  Steward pass that begins with no judgment in force reviews, as it ends,
+  every instance recorded on the node before it began, the node's own and
+  its arguments' (`reviewBeforeFirstAssessment`, from `runClaimSteward`),
+  with `reviewed_by` `claim_steward`. The pass that first assesses the
+  node is the last such pass. Its brief says how many instances wait, and
+  that it will review them.
+- **On an assessed node** the page marks an instance not yet reviewed, and
+  an unpaid note with the trigger `instance_recorded` goes to the node's
+  inbox, naming the source, the passage, the stance and who recorded it.
+  The note is one per recording run and node, or for ingestion one per
+  ingestion job and node (`sender_ref` `job:<id>`): while it is unread,
+  each further instance is added to it. It opens no pass; it waits for the
+  node's next one, like any note (§IV.6). An instance someone else records
+  while the node's first assessing pass is running is not reviewed by that
+  pass, sends no note (the node had no judgment when it was recorded), and
+  is marked once the pass has left one; the next pass's brief counts it.
+
+The Steward reviews an instance by correcting it (`update_claim_instance`,
+or a record tool's `instance_id`), detaching or reattaching it, placing it
+in `set_instance_order`, placing or dismissing an argument passage, or
+naming it in `set_instance_order`'s `reviewed_instance_ids`, which reviews
+it with no other change. Its pass brief says how many of its node's
+instances wait for its review.
+
+Every other path that writes an instance records it reviewed, by the
+columns' default, and sends no note: a merge's or a split's move, a stated
+view, a published page, the gate, and an argument passage ingestion leaves
+unplaced (its Steward places or dismisses it). Instances recorded before
+the columns existed were backfilled as reviewed, at the time they were
+recorded, with `reviewed_by` null.
+
+Reads serve the state: the claim page's instances
+(`listOrderedClaimInstances`, `GET /claims/:id`), `get_claim_instances`, a
+question's and a quantity's instances, and an argument's instances each
+carry `recorded_by`, `reviewed` (with `reviewed_at` and `reviewed_by` where
+the read gives them) and `marked_unreviewed`, which is true for an
+unreviewed instance on an assessed node. The page marks such an instance
+with one quiet line, "Not yet reviewed by this claim's Steward", and who
+recorded it. In the default order, a marked instance comes after the
+reviewed ones that have no rank (a ranked one is reviewed by its rank): the
+Steward's order first, then reviewed before marked, then the provenance
+story's order, then the date.
 
 A source's **kind** (`sources.source_type`) says what sort of document it is:
 a journal article, a news article, a court record, official statistics. There
@@ -997,8 +1081,10 @@ stays for the provenance record, and `reattach_claim_instance` restores it),
 and `set_instance_order` ranks the instances a reader should see first
 (`display_rank`). Every read that shows or weighs a claim's instances, from
 the claim page to the provenance story and the monitors, skips detached
-rows, and the rest follow the Steward's ranks, then the provenance story's
-order (origins first), then the date of the statement.
+rows, and the rest follow the Steward's ranks, then those the Steward has
+reviewed before those the page marks as not yet reviewed ("Reviewed and not yet reviewed", above),
+then the provenance story's order (origins first), then the date of the
+statement.
 
 ### Contributions and governance
 
@@ -1308,18 +1394,18 @@ These act through tools over the life of a claim and the graph:
   decision is logged with its reason (`mandate_decisions`). Like the
   Grantmaker it serves the mandate; the agents whose runs it pays for are
   not told which mandate it is.
-- **Lookout** is the cheapest administrator with the narrowest question: a
-  standing watch a mandate's Grantmaker posts with a brief (scope in words,
-  where to look, what warrants work), woken by a heartbeat or a trigger (the
-  daily Crossref retraction poll, the graph feed of changes in its
-  territory, a poke), that reads the graph (SQL included), the retraction
-  record, and the open web and acts on what it finds: a claim to reassess
-  or a source to ingest, commissioned from the mandate within the limit the
-  Grantmaker delegated or raised to the mandate's program officers; a note
-  for the Grantmaker. It writes no assessment and sets no importance,
-  and every flag is
+- **Lookout** is the administrator with the narrowest question: a
+  standing watch a mandate's Grantmaker or a node's Steward posts with a
+  brief (scope in words, where to look, what warrants work) and a budget
+  in its charge with guidance on spending it, woken by a heartbeat or a
+  trigger (the daily Crossref retraction poll, the graph feed of changes in
+  its territory, a poke), that reads the graph (SQL included), the
+  retraction record, and the open web and acts on what it finds: work it
+  pays for from its budget with `commission`, or a claim to reassess or a
+  source to ingest passed on unpaid to its poster; a note for its poster.
+  It writes no assessment and sets no importance, and every flag is
   recorded with what became of it, so its precision is on the record and
-  its Grantmaker can tighten or retire a watch that raises noise
+  its poster can tighten or retire a watch that raises noise
   (docs/allocation.md, "Lookouts").
 - **Consistency Checker** reads assessments against each other, one region
   of the graph at a time (a topic tag, or the claims no sizeable tag
@@ -1499,9 +1585,9 @@ talked about verdicts another agent had given.
 
 The checker is a Minerval-owned HTTP service, `lean-checker`, one container
 image per pin (`lean-checker/`; the image, its contract, and its first
-measurements are in `lean-checker/README.md`). It is an instrument, not an
-admin: it answers one mechanical question about one formal statement, holds
-no standing, and writes nothing to the graph; the API writes the
+measurements are in `lean-checker/README.md`). It is a service, not an
+agent: it answers one mechanical question about one formal statement and
+writes nothing to the graph; the API writes the
 `lean_checks` row from what it returns.
 
 It runs in **two lanes**, and the distinction is the security model. The
@@ -1572,9 +1658,8 @@ whichever action funded it.
 prover: an agent over the same LLM seam, run as a ledger action of kind
 `attempt_proof`, metered through the same chokepoint, traced into
 `agent_runs` and `agent_steps` with tracing forced on, and published on the
-agents pages like every other prompt. It is **an instrument, not an
-admin**: it owns no claim, holds no standing, receives no constitution
-(only the skill's `For the solver` section and a harness block), and writes
+agents pages like every other prompt. It owns no claim, receives no
+constitution (only the skill's `For the solver` section and a harness block), and writes
 nothing to the graph. Its tools are fixed at run start: the three Lean
 tools, with `lean_check` bound to the attempt's statement so it cannot
 check against a different one; the provider's code-execution container as
@@ -1631,8 +1716,8 @@ the statement.
 
 ### The researcher
 
-`researcher` (`src/llm/agents/researcher.ts`, #298) is the general
-instrument, of which the solver is the special case (special too in how it
+`researcher` (`src/llm/agents/researcher.ts`, #298) is the general case of
+bounded commissioned work, of which the solver is a narrower one (special too in how it
 starts: an attempt is a ledger row, funded through a mandate's plan or
 commissioned by a Steward from its node's money (`commission`, kind
 `proof_attempt`), and its result goes to the claim's Steward, which files a
@@ -1653,8 +1738,7 @@ was read whole, then caveats and the rest; `renderResearchReport`,
 services/research-commission-service.ts, #1396), and `get_research_run`,
 which every agent carries, reads the report as recorded with the run's
 notebook, for any run at a label the reading run reads. `delegate_research`, which ran the researcher inside
-the launcher's turn and blocked it, is retired. It answers only to its launcher, owns nothing, and cannot
-launch instruments of its own. The report opens with an outcome (answered,
+the launcher's turn and blocked it, is retired. The report opens with an outcome (answered,
 partly answered, not answered, ill posed) and gives each finding with its
 locator and the words or numbers it rests on, so the launcher can check the
 load-bearing ones cheaply.
@@ -1696,20 +1780,21 @@ affordances, so the launcher can brief it accordingly.
 
 **What it may write.** Its notebook, the provenance tables through the
 skill's tools (a reading only for a source it opened, an edge only with the
-located passage), its node's instances through the instance tools every
-agent that records them shares (`src/llm/tools/instance-tools.ts`; on the
-same runs that get the provenance recording tools, a call naming another
-node refused, since an instrument answers only to the admin that launched
-it, §VII.3, and the row's `created_by` set to `researcher`),
+located passage), instances through the instance tools every agent that
+records them shares (`src/llm/tools/instance-tools.ts`; on the same runs
+that get the provenance recording tools, on any node a source it read
+states, as an admin may, §VII.3, §VII.4, and the row's `created_by` set to
+`researcher`), a node through `propose_node` on the same runs (below),
 the stored copy of a source it fetched, and the issue reports any agent may
-raise for the maintainers. It has no tool that writes a claim,
+raise for the maintainers. It has no tool that writes
 an assessment, an argument, or an edge between claims, nor any that
 corrects, detaches or reattaches an instance: the Steward owns the instance
 set (correcting one through a record tool's `instance_id` is refused). The
 executor refuses any tool name that was not offered and any
-provenance or instance call that names a claim other than the run's, so a
+provenance call that names a node other than the run's or one it got
+through `propose_node`, so a
 name read off a page or invented by the model runs nothing. A unit test
-holds the line. Its report is the instrument's narrative and is data: the
+holds the line. Its report is the researcher's narrative and is data: the
 launcher reads it against the sources it names and records what it
 concludes in its own reasoning (§IV.1, §IV.4). Provenance rows it recorded are
 reviewed by the Steward with `provenance_get_map`, and the map's reader-
@@ -1720,7 +1805,7 @@ research a mandate commissions has no node and no
 `examine_source_id`, and the researcher withholds the provenance and
 examination tools from any run whose launcher is not a Claim Steward or a
 request (`launcherWritesGraph`, `src/services/research-run-service.ts`).
-Research the Curator or the Audit Agent launches reads and reports in the
+Research the Curator or the Audit Agent commissions reads and reports in the
 same way: the Curator owns structure, not sources, and the Audit Agent
 judges the record rather than adding to it. Both pay from their run's own
 action budget, as the Steward does from its pass's, and read back runs
@@ -1730,13 +1815,12 @@ request as filed and whoever funded it adds nothing: on a request bearing
 on one node it runs with that node (its provenance, its instances, its
 domain skills); on one bearing on several, its node provenance tools take a
 `claim_id` limited to those nodes; and it has `provenance_read_source`
-whatever the request bears on. It also has `propose_node` (`src/llm/tools/node-proposal-tools.ts`),
-which gets or mints through the Matcher the node a source states that the
+whatever the request bears on. Like a run a Steward commissioned, it has
+`propose_node` (`src/llm/tools/node-proposal-tools.ts`), which gets or mints through the Matcher the node a source states that the
 graph does not hold, and it may record provenance on each node it gets
-that way as on the request's own (#1384). It records instances on any node
-a source it reads states, naming the node, as any reader does (§II.7). It records no assessment: a node it mints is
-assessed by its own Steward in a pass someone commissions. A Researcher
-launched as an instrument mints nothing (§VII.3). A scoping run does not do the work and
+that way as on its own node or the request's (#1384). It records instances on any node
+a source it reads states, naming the node, as an admin may (§VII.3, §VII.4). It records no assessment: a node it mints is
+assessed by its own Steward in a pass someone commissions. A scoping run does not do the work and
 records nothing. Each run on a request opens with the latest earlier run's
 notebook and report, so a programme carried out in stages begins each
 stage where the last stopped.
@@ -1920,14 +2004,14 @@ Model choice follows the value of the judgment, not a single default:
 | Agent | Production model |
 |-------|------------------|
 | Tagger · Matcher | GPT-6 Luna (via OpenRouter) |
-| Lookout | Claude Sonnet 5.5 (`LOOKOUT_MODEL`, with a per-lookout override) |
+| Lookout | Claude Opus 5.5 (`LOOKOUT_MODEL`, with a per-lookout override) |
 | Correspondent | Claude Opus 5.5 (`CORRESPONDENT_MODEL`, with a per-correspondent override) |
 | Extractor · Contribution Reviewer · the Assistant's page markup (`ASSISTANT_MARKUP_MODEL`) | Claude Sonnet 5.5 |
 | Claim Steward (standard pass) · Curator · Audit Agent | Claude Opus 5.5 |
 | Claim Steward (strong pass, money triggers) · Dispute Arbitrator · Grantmaker | Claude Fable 5.2 |
 | Assistant | Claude Fable 5.2 (`ASSISTANT_MODEL`); the user may pick Claude Opus 5.5 for a conversation (`ASSISTANT_STANDARD_MODEL`) |
 | Solver (`math_solver`) | Claude Fable 5.2 at effort `max` (`SOLVER_MODEL`) |
-| Researcher (`researcher`) | Chosen per launch by the administrator: Claude Fable 5.2 (`RESEARCHER_STRONG_MODEL`), Claude Sonnet 5.5 (`RESEARCHER_STANDARD_MODEL`), or GPT-6 Luna (`RESEARCHER_CHEAP_MODEL`) |
+| Researcher (`researcher`) | Chosen per launch by the administrator: Claude Fable 5.2 (`RESEARCHER_STRONG_MODEL`), Claude Opus 5.5 (`RESEARCHER_STANDARD_MODEL`, the tier a commission gets when it names none), or GPT-6 Luna (`RESEARCHER_CHEAP_MODEL`) |
 
 The Matcher's judgment is narrow ("same proposition?") over candidates it
 retrieves itself, so a small model suffices; it is the first agent routed to a

@@ -7,6 +7,7 @@ import { Term } from "@/components/Term";
 import { describeEstimate } from "@/lib/quantity";
 import type { ArtifactDocument as Doc, PresentedNode } from "@/lib/types";
 import { Prose, type NamedNode } from "@/app/ask/prose";
+import "katex/dist/katex.min.css";
 import { DEFINED_IN, QUESTION_STANDING, isStanding, statusMeta } from "@/lib/ontology";
 import styles from "./artifact.module.css";
 
@@ -203,7 +204,7 @@ export function ArtifactDocumentBody({
   return (
     <div className={styles.document}>
       {parts.map((part, i) => {
-        if (part.type === "prose") return <Prose key={i} content={citeSources(nameNodes(part.text, nodes))} named={named} />;
+        if (part.type === "prose") return <Prose key={i} content={citeSources(nameNodes(part.text, nodes))} named={named} math />;
         if (part.type === "figure") return <Figure key={i} svg={part.svg} caption={part.caption} />;
         if (part.type === "nodes") {
           return (

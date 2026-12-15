@@ -27,6 +27,7 @@ import { startCorrespondentTriggers } from "./workers/correspondent-triggers.js"
 import { startGithubIssueSync } from "./workers/github-issue-sync.js";
 import { fillSourcePageHashes } from "./services/source-service.js";
 import { startReportEmbeddingBackfill } from "./workers/report-embedding-backfill.js";
+import { startCandidateEmbeddingBackfill } from "./workers/candidate-embedding-backfill.js";
 import { startSourceBackfill } from "./workers/source-backfill.js";
 import { startMirrorPublisher } from "./workers/mirror-publisher.js";
 import { startMirrorApplier } from "./workers/mirror-applier.js";
@@ -174,6 +175,7 @@ function startWork(
   // search_issues can see it. The update lands only where the embedding
   // is still null, so every task may run it.
   pollers.push(startReportEmbeddingBackfill({ logger }));
+  pollers.push(startCandidateEmbeddingBackfill({ logger }));
 
   // Sources from before sources.page_url_hash existed get their hash, so the
   // browser extension can find the pages the graph already read. Detached:

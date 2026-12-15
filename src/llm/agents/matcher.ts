@@ -10,6 +10,7 @@ import { getUsageContext, runBudget, withAgent, withPassBudget, withSkills } fro
 import { executeGraphReadTool, getGraphReadToolDefinitions } from "../tools/graph-read-tools.js";
 import { SeenIds, resolveId } from "../seen-ids.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import {
   MATCHED_INSTANCE_STANCES,
@@ -363,6 +364,7 @@ async function matchClaimImpl(input: {
     });
   // Every agent carries the report channel (#366).
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // A connection's reading tools only where an administrator ticked the
   // Matcher on it: a new connection is not offered to this role, which runs
   // often enough that every run would carry the tool definitions
@@ -435,7 +437,7 @@ async function matchClaimImpl(input: {
         // the issue channel; the open web, SQL, commissioning and the write
         // tools would add cost to every match and decide nothing about
         // identity. propose_node in particular runs the Matcher itself.
-        tools: [searchTool, ...readTools, submitTool, ...skillLoader.definitions, ...reportTools.definitions, ...connectionTools.definitions],
+        tools: [searchTool, ...readTools, submitTool, ...skillLoader.definitions, ...reportTools.definitions, ...candidateTools.definitions, ...connectionTools.definitions],
         system: withConnectionsBlock(system, connectionTools),
         model,
         seenIds,
@@ -479,6 +481,8 @@ async function matchClaimImpl(input: {
           // The report channel first (#366): null means "not my tool".
           const report = await reportTools.execute(name, toolInput);
           if (report !== null) return report;
+          const candidate = await candidateTools.execute(name, toolInput);
+          if (candidate !== null) return candidate;
           const connection = await connectionTools.execute(name, toolInput);
           if (connection !== null) return connection;
           if (MATCHER_READS.has(name)) {

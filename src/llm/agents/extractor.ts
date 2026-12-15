@@ -10,6 +10,7 @@ import { runBudget, withAgent, withSkills } from "../usage-context.js";
 import { loadConfig } from "../../config.js";
 import { RUN_TURN_GUARD } from "../prompts/turn-budget.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import {
   claimTypeEnum,
@@ -430,6 +431,7 @@ async function extractClaimsImpl(input: {
     let finished = false;
     input.onClaims?.([]);
     const reportTools = createReportTools({ model });
+    const candidateTools = createCandidateTools();
     // A connection's reading tools only where an administrator ticked the
     // Extractor on it: a new connection is not offered to this role, which runs
     // often enough that every run would carry the tool definitions
@@ -448,7 +450,7 @@ async function extractClaimsImpl(input: {
     try {
       result = await toolUseLoop({
         initialMessages: [{ role: "user", content: userPrompt() }],
-        tools: [recordTool, finishTool, ...reportTools.definitions, ...connectionTools.definitions],
+        tools: [recordTool, finishTool, ...reportTools.definitions, ...candidateTools.definitions, ...connectionTools.definitions],
         system: withConnectionsBlock(system, connectionTools),
         ...(model ? { model } : {}),
         maxTokens: config.extractionMaxTokens,
@@ -474,6 +476,8 @@ async function extractClaimsImpl(input: {
         executeTool: async (name, toolInput) => {
           const report = await reportTools.execute(name, toolInput);
           if (report !== null) return report;
+          const candidate = await candidateTools.execute(name, toolInput);
+          if (candidate !== null) return candidate;
           const connection = await connectionTools.execute(name, toolInput);
           if (connection !== null) return connection;
           if (name === FINISH_TOOL) {

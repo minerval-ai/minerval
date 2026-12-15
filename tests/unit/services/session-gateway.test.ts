@@ -321,14 +321,14 @@ describe("the routes for a model under test", () => {
       body: JSON.stringify({ model: "claude-haiku-5-5", messages: [], max_tokens: 10 }),
     });
 
-  it("are not served to a session whose instrument offers none", async () => {
+  it("are not served to a session whose session kind offers none", async () => {
     const base = await up(session());
     const res = await call(base, "/test/v1/messages");
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error: { message: string } }).error.message).toContain("no routes for a model under test");
   });
 
-  it("are held with the instrument's reason while it refuses, and relayed as calls under test once it does not", async () => {
+  it("are held with the session kind's reason while it refuses, and relayed as calls under test once it does not", async () => {
     let refusal: string | null = "Pre-register first.";
     const seen: Array<{ path: string; underTest?: boolean }> = [];
     const base = await up(
@@ -369,8 +369,8 @@ describe("the routes for a model under test", () => {
   });
 });
 
-describe("an instrument's own routes", () => {
-  it("are served with the JSON body, and answered as the instrument answers", async () => {
+describe("a session kind's own routes", () => {
+  it("are served with the JSON body, and answered as the session kind answers", async () => {
     const bodies: unknown[] = [];
     const base = await up(
       session({

@@ -88,6 +88,7 @@ import {
 import { currentLabel, getUsageContext } from "../usage-context.js";
 import { MARGINAL_YIELD_DESCRIPTION, QUESTION_CONFIDENCE_DESCRIPTION } from "./judgment-fields.js";
 import { instanceRecorder, instanceSetRefusal, ownershipRefusal } from "./steward-ownership.js";
+import { markClaimInstancesReviewed, noteInstanceRecorded, reviewOnRecord } from "../../services/instance-review-service.js";
 
 /** Who is calling, and on which node. */
 export interface KindToolContext {
@@ -103,7 +104,9 @@ export interface KindToolContext {
     | "contribution_reviewer"
     | "dispute_arbitrator"
     | "audit"
-    | "redactor";
+    | "redactor"
+    // A node's lookout, which may file a request; a mandate's may not (§VII.3).
+    | "lookout";
   /** The node this run stewards; absent for the Curator. */
   claimId?: string | null;
   model?: string | null;
@@ -264,7 +267,12 @@ export function getQuantityToolDefinitions(): Tool[] {
         "instance of that quantity (§II.7): what the source said, as it said it, never your own " +
         "estimate. Pass instance_id to record the figure on an instance already recorded; " +
         "otherwise url and the passage. verbatim_text may be omitted for a figure read from a " +
-        "table. argument_id names the quantity's argument that rests on this figure, if one does.",
+        "table. argument_id names the quantity's argument that rests on this figure, if one does. " +
+        "A new instance recorded by anyone but the quantity's Steward shows on its page at once, " +
+        "not yet reviewed by its Steward. Once the quantity has a judgment in force, the page marks " +
+        "it as not yet reviewed until the Steward reviews it, and a note naming it goes to the " +
+        "quantity's inbox (one note for all a run records on one quantity); while it has none, " +
+        "neither, and the quantity's first assessing pass reviews it.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -482,7 +490,12 @@ export function getQuestionToolDefinitions(): Tool[] {
         "source, answer_id names the node in the question's answer set that its answer matches " +
         "(get_claim lists them); a node outside the set is refused, and without answer_id the " +
         "answer matches none. The source is found or created by URL and is not queued for " +
-        "extraction. The instance is recorded at this run's label, as recorded by you. Pass " +
+        "extraction. The instance is recorded at this run's label, as recorded by you. Recorded " +
+        "by anyone but the question's Steward, it shows on the question's page at once, not yet " +
+        "reviewed by its Steward. Once the question has a judgment in force, the page marks it as " +
+        "not yet reviewed until the Steward reviews it, and a note naming it goes to the " +
+        "question's inbox (one note for all a run records on one question); while it has none, " +
+        "neither, and the question's first assessing pass reviews it. Pass " +
         "instance_id instead of url and the passage to reclassify an instance already recorded " +
         "on the question: refused unless this run is the question's Steward, who owns which " +
         "instances its page carries and may correct or detach any of them. Returns the " +
@@ -901,6 +914,11 @@ async function sourceFor(
   return { id: source.id, kind: await applyStatedSourceKind(source.id, input.source_kind) };
 }
 
+/**
+ * Record an instance on a question or a quantity. It is reviewed when the
+ * node's own Steward records it; otherwise it is live but marked as not yet
+ * reviewed, and the node's Steward is sent a note (instance-review-service.ts).
+ */
 async function insertInstance(input: {
   claimId: string;
   sourceId: string;
@@ -908,12 +926,14 @@ async function insertInstance(input: {
   stance: string;
   fields: Record<string, unknown>;
   createdBy: string;
+  kind: "question" | "quantity";
 }): Promise<string> {
+  const review = reviewOnRecord(input.claimId);
   const [row] = await rawQuery<{ id: string }>(
     `INSERT INTO claim_instances
        (claim_id, source_id, verbatim_text, stance, speaker, publication, source_date, created_by,
-        sensitivity_label)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        sensitivity_label, reviewed_at, reviewed_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
     [
       input.claimId,
       input.sourceId,
@@ -924,8 +944,26 @@ async function insertInstance(input: {
       optStr(input.fields.source_date) ?? null,
       input.createdBy,
       currentLabel(),
+      review.reviewedAt,
+      review.reviewedBy,
     ]
   );
+  if (!review.reviewedAt) {
+    const [source] = await rawQuery<{ title: string | null; url: string | null }>(
+      `SELECT title, url FROM sources WHERE id = $1`,
+      [input.sourceId]
+    );
+    await noteInstanceRecorded({
+      nodeId: input.claimId,
+      instanceId: row!.id,
+      kind: input.kind,
+      sourceTitle: source?.title ?? null,
+      sourceUrl: source?.url ?? null,
+      passage: input.verbatimText,
+      stance: input.stance,
+      recordedBy: input.createdBy,
+    });
+  }
   return row!.id;
 }
 
@@ -1037,6 +1075,7 @@ async function executeKindToolImpl(
           stance: "states",
           fields: input,
           createdBy,
+          kind: "quantity",
         });
       }
       await setStatedEstimate({ instanceId, stated: input.stated as never, argumentId });
@@ -1280,7 +1319,11 @@ async function executeKindToolImpl(
           fields: input,
           // Who recorded it: the Steward's role, or the agent that read the source.
           createdBy: STEWARD_ROLES.has(ctx.role) ? createdBy : instanceRecorder(),
+          kind: "question",
         });
+      } else {
+        // Reclassifying an instance is the Steward's review of it (§VII.4).
+        await markClaimInstancesReviewed([instanceId]);
       }
       await setQuestionInstance({ instanceId, role, answerClaimId: answerId });
       return ok(`Recorded the source as one that ${role === "asks" ? "asks" : "answers"} the question.`, {
