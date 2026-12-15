@@ -188,7 +188,18 @@ export async function extensionRoutes(app: FastifyInstance): Promise<void> {
     preHandler: [app.authenticate],
     handler: async (request, reply) => {
       const params = extensionAnalysisParams.parse(request.params);
-      return sendAnalysisState(reply, getAnalysisByHash(params.content_hash));
+      // The poll answers only an account that sent the page, and the service
+      // reads who is asking from the usage context, as on POST. Without it
+      // every poll after a 202 read as nobody and got 404.
+      const state = runWithUsageContext(
+        {
+          userId: request.auth?.userId ?? null,
+          apiKeyId: request.auth?.apiKeyId ?? null,
+          requestId: request.id,
+        },
+        () => getAnalysisByHash(params.content_hash)
+      );
+      return sendAnalysisState(reply, state);
     },
   });
 
