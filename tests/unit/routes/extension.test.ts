@@ -286,6 +286,12 @@ describe("extension routes", () => {
       });
       expect(res.statusCode).toBe(expected);
     }
+    // The poll says who is asking: the service answers only an account
+    // that sent the page.
+    expect(mocks.usageContexts[0]).toMatchObject({
+      userId: "user-1",
+      apiKeyId: "key-1",
+    });
     // Poll is authenticated but NOT quota-gated: it does no LLM work.
     expect(gates.authenticate).toBe(4);
     expect(gates.quota).toBe(0);
