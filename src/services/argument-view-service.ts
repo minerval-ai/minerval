@@ -18,6 +18,7 @@ import { loadConfig } from "../config.js";
 import { rawQuery } from "../db/client.js";
 import { EVALUATION_STALE_SQL, getArgument, hasWrittenForm, parseClaimLinks } from "./argument-service.js";
 import { listArgumentInstances } from "./argument-instance-service.js";
+import { reviewView } from "./instance-review-service.js";
 import { withLayer, withSetAside } from "./overlay-service.js";
 
 export const ARGUMENT_VIEW_INCLUDES = ["evaluation", "premises", "instances"] as const;
@@ -239,6 +240,8 @@ export async function getArgumentView(
           link: i.link,
           recorded_by: i.created_by,
           recorded_at: iso(i.created_at),
+          // Whether the Steward of the argument's node has reviewed it (§VII.4).
+          ...reviewView(i),
         }));
         payload.instances_total = total;
       })()

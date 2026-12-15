@@ -21,6 +21,11 @@
  *    a reader could open (CONNECTION_ROLE_INFO in src/connections.ts). Not
  *    a file set's tools: those go to roles that record sources;
  *  - note_finding and search_findings, as every administrator has;
+ *  - commission and petition_mandate, paying from its run's budget as every
+ *    agent with a budget does, and get_research_run;
+ *  - submit_contribution: what it finds that the graph should hold, through
+ *    the Contribution Reviewer, the review paid from the mandate's escrow
+ *    (§VI.3: a mandate's agents write nothing to the graph directly);
  *  - publish_update: one update a run, its items validated against the
  *    window and the graph, its "not covered" changes computed here, never
  *    by the agent;
@@ -35,6 +40,7 @@ type Tool = Anthropic.Tool;
 import { RUN_TURN_GUARD, runBudgetSentence } from "../prompts/turn-budget.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
+import { createGrantContributionTools } from "../tools/grant-contribution-tools.js";
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
@@ -226,7 +232,18 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
   const changesDef = graphChangeDefinition("agent");
 
   const researchTools = createResearchTools();
+  // What it finds that the graph should hold goes through the Contribution
+  // Reviewer, the review paid from the mandate's escrow, as for the mandate's
+  // other agents: a mandate's agents write nothing to the graph directly and
+  // like anyone may contribute (§VI.3).
+  const contributionTools = createGrantContributionTools(c.grant_id);
+  // Not offered, as a mandate's agent: propose_node, the instance tools and
+  // the edits a Steward or the Curator makes ("a mandate's agents ... write
+  // nothing to the graph directly", §VI.3), and file_request ("A mandate's
+  // agents do not file requests directly", §VII.3, Requests); it proposes a
+  // node or a request through submit_contribution, like anyone.
   const tools: Tool[] = [
+    ...contributionTools.definitions,
     ...reportTools.definitions,
     ...findingTools.definitions,
     ...getGraphReadToolDefinitions(),
@@ -480,6 +497,8 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
         if (sessionOut !== null) return sessionOut;
         const spend = await executeSpendTool(name, toolInput);
         if (spend !== null) return spend;
+        const contributed = await contributionTools.execute(name, toolInput);
+        if (contributed !== null) return contributed;
         const research = await researchTools.execute(name, toolInput);
         if (research !== null) return research;
         const sql = await executeSqlTool(name, toolInput);

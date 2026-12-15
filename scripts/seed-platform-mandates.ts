@@ -63,8 +63,8 @@
  *                            file is the platform's approval of its terms.
  *   --replace-policy         with --update-mandate: also write this file's
  *                            operating policy over the one in force, and
- *                            this file's briefs onto the seeded lookouts
- *                            (by title). For when the platform, as funder,
+ *                            this file's briefs and budgets onto the seeded
+ *                            lookouts (by title). For when the platform, as funder,
  *                            changes what the mandate is for: the Grantmaker
  *                            revises from the new policy afterwards, as
  *                            before. Every version is kept
@@ -693,9 +693,19 @@ async function replacePolicy(m: PlatformMandate, grantId: string, note: string):
       brief: l.brief,
       heartbeatHours: l.heartbeatHours,
       triggers: l.triggers,
-      commissionLimitOwls: l.commissionLimitOwls,
+      budgetGuidance: l.budgetGuidance,
     });
     console.log(r.ok ? `  ~ lookout "${l.title}" brief replaced` : `  ! lookout "${l.title}": ${r.message}`);
+    if (!r.ok) continue;
+    // The file's budget is part of the brief the platform sets: placed from
+    // the mandate's escrow, or the excess given back (lookout-budget-service.ts).
+    const { setLookoutBudget } = await import("../src/services/lookout-budget-service.js");
+    const b = await setLookoutBudget({
+      lookoutId: existing.id,
+      totalMicroUsd: Math.round(l.budgetOwls * 1_000_000),
+      reason: `The budget the platform set for the standing lookout "${l.title}": ${note}`,
+    });
+    console.log(b.ok ? `    budget ${l.budgetOwls} owls` : `    ! budget for "${l.title}": ${b.message}`);
   }
 }
 

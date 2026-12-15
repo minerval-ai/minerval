@@ -71,3 +71,44 @@ export function instanceByline(
   const when = partialDate(i.source_date?.trim() || i.source_published_date?.trim() || null) ?? "";
   return [who, where, when].filter(Boolean).join(" · ");
 }
+
+/** Who recorded an instance, in a reader's words (claim_instances.created_by). */
+const RECORDERS: Record<string, string> = {
+  claim_steward: "another node's Steward",
+  question_steward: "another node's Steward",
+  artifact_steward: "another node's Steward",
+  steward: "another node's Steward",
+  extractor: "ingestion of a submitted source",
+  matcher: "ingestion of a submitted source",
+  lookout: "a lookout",
+  researcher: "the Researcher",
+  curator: "the Curator",
+  consistency_checker: "the Consistency Checker",
+  contribution_reviewer: "the Contribution Reviewer",
+  dispute_arbitrator: "the Dispute Arbitrator",
+  audit: "the Audit agent",
+  redactor: "the Redactor",
+};
+
+export function recorderWords(recordedBy: string | null | undefined): string | null {
+  if (!recordedBy) return null;
+  return RECORDERS[recordedBy] ?? recordedBy.replace(/_/g, " ");
+}
+
+/**
+ * The caveat an instance carries while the node's Steward has not reviewed
+ * it (§VII.4): it is live on the page, recorded by someone else, and not yet
+ * the Steward's judgment. Only where the API marks it (marked_unreviewed):
+ * a node not yet assessed marks none, since its page already says it is not
+ * assessed and its first assessing pass reviews them. Null otherwise, and
+ * for an API that predates the field.
+ */
+export function unreviewedCaveat(
+  inst: { marked_unreviewed?: boolean; recorded_by?: string | null },
+  noun = "claim",
+  steward = `this ${noun}'s Steward`
+): string | null {
+  if (inst.marked_unreviewed !== true) return null;
+  const who = recorderWords(inst.recorded_by);
+  return `Not yet reviewed by ${steward}${who ? ` · recorded by ${who}` : ""}`;
+}

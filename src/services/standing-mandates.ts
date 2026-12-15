@@ -90,7 +90,13 @@ export interface StandingMandate {
     brief: string;
     heartbeatHours: number;
     triggers: string[];
-    commissionLimitOwls: number;
+    /**
+     * The budget put in its charge from the mandate's escrow when it is
+     * stood up (lookout-budget-service.ts), which pays for its runs and what
+     * they commission. A lookout with none does not run.
+     */
+    budgetOwls: number;
+    budgetGuidance: string;
   }>;
   /** The longer sections a mandate page carries beyond objective and strategy. */
   sections?: {
@@ -234,13 +240,18 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
             "request was filed, a message arrived on a node and is waiting, a " +
             "run finished and named work it could not do. Commission a fresh " +
             "pass where the change plausibly alters a verdict that matters; " +
-            "raise to the officers what is larger than your limit or unclear. " +
+            "raise to the officers what is larger than your budget's guidance allows or unclear. " +
             "New claims needing a first assessment are not this mandate's " +
             "unless a published verdict rests on them. Leave alone changes that " +
             "already have work commissioned or running.",
           heartbeatHours: 24,
           triggers: ["graph"],
-          commissionLimitOwls: 3,
+          // About two weeks of daily runs at the run's cap (1 owl): the two
+          // lookouts' budgets together fit within one day of the pace below.
+          budgetOwls: 14,
+          budgetGuidance:
+            "Pay for one item at a time, up to about 3 owls each; raise anything larger, or any call you are unsure of, " +
+            "to the officers with a suggested budget and why.",
         },
         {
           title: "Upkeep",
@@ -250,13 +261,18 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
             "consistency flags whose pass has not run; requests with no work " +
             "commissioned; messages on nodes unread for more than a day; and " +
             "unassessed claims that a published verdict rests on. Commission " +
-            "the clear cases within your limit and raise the rest to the " +
+            "the clear cases from your budget and raise the rest to the " +
             "officers with a suggested budget and why. Do not commission work " +
             "that has a commission or is running, and do not commission a pass " +
             "for age alone.",
           heartbeatHours: 24,
           triggers: [],
-          commissionLimitOwls: 3,
+          // About two weeks of daily runs at the run's cap (1 owl): the two
+          // lookouts' budgets together fit within one day of the pace below.
+          budgetOwls: 14,
+          budgetGuidance:
+            "Pay for one item at a time, up to about 3 owls each; raise anything larger, or any call you are unsure of, " +
+            "to the officers with a suggested budget and why.",
         },
       ],
       // The escrow is the only hard ceiling on this mandate's spend, since the
@@ -319,10 +335,19 @@ export async function ensureLookouts(
       brief: l.brief,
       heartbeatHours: l.heartbeatHours,
       triggers: l.triggers,
-      commissionLimitOwls: l.commissionLimitOwls,
+      budgetGuidance: l.budgetGuidance,
       createdBy: "platform",
     });
     log(r.ok ? `  + lookout "${l.title}"` : `  ! lookout "${l.title}": ${r.message}`);
+    if (r.ok && l.budgetOwls > 0) {
+      const { setLookoutBudget } = await import("./lookout-budget-service.js");
+      const b = await setLookoutBudget({
+        lookoutId: r.lookoutId,
+        totalMicroUsd: Math.round(l.budgetOwls * 1_000_000),
+        reason: `The budget put in the charge of the standing lookout "${l.title}".`,
+      });
+      log(b.ok ? `    budget ${l.budgetOwls} owls` : `    ! budget for "${l.title}": ${b.message}`);
+    }
   }
 }
 
