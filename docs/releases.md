@@ -134,9 +134,9 @@ operator_steps:
 **The next release's notes are `releases/next.md`.** It has the same facts
 without a version or a day. A pull request that adds a setting, retires one
 or changes a default adds its line there, and writes what a person should
-know under its prose. Two open pull requests that each add to it do not
-conflict: `.gitattributes` gives the file git's union merge, which keeps
-both sides' lines.
+know under its prose. Two open pull requests that add to it at the same
+place conflict there, as any file does; the one merged second keeps both
+entries, each in its section, and keeps what `main` removed removed.
 
 **Tests keep the facts true.** The point of facts over prose is that a
 deployment can check them against itself, so they must be right
