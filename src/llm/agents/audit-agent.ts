@@ -27,6 +27,7 @@ import { withoutOffFeatureTools } from "../tools/feature-tools.js";
 import { loadConfig } from "../../config.js";
 import { withAgent, withSkills } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createWebTools } from "../tools/web-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
@@ -82,6 +83,7 @@ async function runAuditImpl(input: {
   const skillTools = getActiveSkillToolDefinitions(listSkills(), "audit-agent");
   // Every agent carries the report channel (#366).
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model });
   // get_research_run: any research run this label reads (research-tools.ts).
@@ -112,7 +114,7 @@ async function runAuditImpl(input: {
     ...getInstanceToolDefinitions(),
     ...skillLoader.definitions,
     ...skillTools,
-    ...reportTools.definitions, ...findingTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions, ...findingTools.definitions,
     ...researchTools.definitions,
   ];
   const system = withConnectionsBlock(getAuditAgentSystemPromptBlocks(), connectionTools);
@@ -152,6 +154,8 @@ ${turnBudgetLine(AUDIT_MAX_TURNS, { canSpend: true })}`;
       // The report channel first (#366): null means "not my tool".
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const candidate = await candidateTools.execute(name, toolInput);
+      if (candidate !== null) return candidate;
       const connection = await connectionTools.execute(name, toolInput);
       if (connection !== null) return connection;
       const finding = await findingTools.execute(name, toolInput);

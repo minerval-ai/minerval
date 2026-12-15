@@ -237,3 +237,38 @@ export async function fundRequestNow(actionId: string): Promise<void> {
     console.warn(`[maintenance] raising request ${actionId} failed:`, err instanceof Error ? err.message : err);
   }
 }
+
+/**
+ * A request the Request Matcher named a mandate for (#1330): put in front of
+ * that mandate's officers, beside the General mandate's, with the matcher's
+ * reason. Its officers decide under its operating policy whether its money
+ * pays for the work; being named obliges it to nothing. A request with no
+ * open row at this label (closed, or asked of a label above) is not raised.
+ * A second raise of the same row folds into the item still waiting.
+ */
+export async function raiseMatchedRequest(input: { requestId: string; grantId: string; reason: string }): Promise<void> {
+  try {
+    const { REQUEST_GROUP } = await import("./action-service.js");
+    const [actionId] = await rawQuery<{ id: string }>(
+      `SELECT id FROM actions WHERE kind = 'request' AND exclusion_group = $1 AND status IN ('open', 'running')
+        ORDER BY created_at DESC LIMIT 1`,
+      [REQUEST_GROUP(input.requestId)]
+    );
+    const r = actionId ? await row(actionId.id) : null;
+    if (!r) return;
+    await atRowLabel(r, () =>
+      raiseToMandate({
+        grantId: input.grantId,
+        targetNodeId: r.claim_id,
+        targetRef: r.claim_id ? null : r.target_ref,
+        source: "the Request Matcher",
+        summary:
+          `Work on a request this mandate was named as well placed to supply or pay for: ${r.label}\n` +
+          `The Request Matcher's reason: ${input.reason}`,
+        detail: { action_id: r.id, kind: r.kind, request_id: input.requestId, matched: true },
+      })
+    );
+  } catch (err) {
+    console.warn(`[maintenance] raising matched request ${input.requestId} to ${input.grantId} failed:`, err instanceof Error ? err.message : err);
+  }
+}

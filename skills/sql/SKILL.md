@@ -6,9 +6,10 @@ description: >-
   readers and agents most often ask.
 metadata:
   minerval:
-    version: 19
+    version: 20
     since_epoch: 2026-11-responsive-funding
     changelog:
+      20: "accounts (#1330): the accounts a request may be matched with, people and organizations, each with its capability note; mandates carries capability_note"
       19: "safety cases (#1441): case_elements has element types assumption, case and model, and regime (a model element's regime, in the words of the model's judgment); case_successions records that one case succeeds another, with what changed"
       18: "timelines (#1357): artifacts has subtype timeline and carries span; list_entries carries starts_on, ends_on and date_note, a timeline's entries' dates to the precision known"
       17: "list_entries (#1359): a list's entries, each a node or a thing named, with its body, fields and note; artifacts carries entry_description and entry_fields in place of entry_kinds; entry_order names entry ids"
@@ -120,7 +121,14 @@ unknown.
   (jsonb: `{"kind":"as_needed"}`, or `{"kind":"steady","owls":…,
   "period_hours":…}` for at most that much allocated to runs in
   any rolling window), reserve_owls and reserve_reason (what only the Grantmaker may
-  commit, and why), escrow_owls, operating_policy, created_at
+  commit, and why), escrow_owls, operating_policy, created_at,
+  capability_note (what the mandate says it can supply or pay for, in its
+  funder's words, or null)
+- `accounts`: the people and organizations a request may be matched with
+  (not guests, not suspended). account_id, name, kind (person,
+  organization), capability_note (what the account says it holds or can
+  do, or null), created_at. search_candidates searches the same
+  notes, and mandates' terms, by meaning
 - `mandate_decisions`: every commission, grant, refusal, decline and note
   a mandate's agents made. decision_id, mandate_id, decided_by, item_kind,
   decision, target, owls, reason, petition_id, action_id, created_at

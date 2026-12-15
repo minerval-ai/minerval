@@ -36,6 +36,7 @@ import { runBudget, withAgent, withSkills } from "../usage-context.js";
 import { planningPassBudgetBasis } from "../prompts/pass-budget.js";
 import { createWebSearch, WEB_SEARCH_TOOL_NAME } from "../tools/web-search-tool.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createConnectionTools } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createMandateTools, planCostFloorOwls } from "../tools/mandate-tools.js";
@@ -172,6 +173,7 @@ async function runGrantorImpl(input: {
   const webSearch = createWebSearch(model);
   // Every agent carries the report channel (#366)...
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model, mandate: true });
   // The mandate toolbox (#333): read_page and update_workspace, one
@@ -194,7 +196,7 @@ async function runGrantorImpl(input: {
   // never kept (tools/connection-tools.ts).
   const connectionTools = await createConnectionTools({ config, role: "grantmaker", keeps: false });
   const tools: Tool[] = [
-    ...reportTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions,
     ...findingTools.definitions,
     ...getGraphReadToolDefinitions(),
     ...connectionTools.definitions,
@@ -274,6 +276,8 @@ async function runGrantorImpl(input: {
         // The report channel first (#366): null means "not my tool".
         const report = await reportTools.execute(name, toolInput);
         if (report !== null) return report;
+        const candidate = await candidateTools.execute(name, toolInput);
+        if (candidate !== null) return candidate;
         const finding = await findingTools.execute(name, toolInput);
         if (finding !== null) return finding;
         const connection = await connectionTools.execute(name, toolInput);

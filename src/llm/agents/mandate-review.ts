@@ -42,6 +42,7 @@ import { getUsageContext, runBudget, withAgent, withSkills } from "../usage-cont
 import { reviewPassBudgetBasis } from "../prompts/pass-budget.js";
 import { reviewPassBudget, type OperatingPolicy } from "../../services/operating-policy-service.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { createFindingTools } from "../tools/finding-tools.js";
 import { getGrantmakerSystemPromptBlocks } from "../prompts/grantmaker.js";
@@ -295,6 +296,7 @@ async function runMandateReviewImpl(input: {
   const webSearch = createWebSearch(model);
   // Every agent carries the report channel (#366).
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // ...and the finding channel (#394), the same shape without a cap.
   const findingTools = createFindingTools({ model, mandate: true });
   const mandateTools = createMandateTools({ grantId: grant.id });
@@ -309,7 +311,7 @@ async function runMandateReviewImpl(input: {
   // A decomposition's Grantmaker share, in owls (0 for every other mandate).
   const shareOwls = Number(grant.mandate?.grantmaker_share_owls ?? 0);
   const tools: Tool[] = [
-    ...reportTools.definitions, ...findingTools.definitions,
+    ...reportTools.definitions, ...candidateTools.definitions, ...findingTools.definitions,
     ...connectionTools.definitions,
     // Shared graph reads: semantic search plus the three structural reads
     // (get_claim, get_decomposition, get_dependents). Valuing the ledger is a
@@ -822,6 +824,8 @@ async function runMandateReviewImpl(input: {
       // The report channel first (#366): null means "not my tool".
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const candidate = await candidateTools.execute(name, toolInput);
+      if (candidate !== null) return candidate;
       const finding = await findingTools.execute(name, toolInput);
       if (finding !== null) return finding;
       const connection = await connectionTools.execute(name, toolInput);
