@@ -667,6 +667,7 @@ still fix it. A machine setting always applies at a restart.
 | `sweeps.report_triage_interval_hours` | `REPORT_TRIAGE_INTERVAL_HOURS` | administrators | restart | `24` | How many hours apart problem reports are triaged. 0 never triages. |
 | `sweeps.report_match_similarity` | `REPORT_MATCH_SIMILARITY` | administrators | live | `0.8` | How alike two problem reports are before one is shown as related to the other. |
 | `sweeps.report_embedding_backfill_per_tick` | `REPORT_EMBEDDING_BACKFILL_PER_TICK` | administrators | restart | `20` | Reports given an embedding in one pass. 0 switches the pass off. |
+| `sweeps.candidate_embedding_backfill_per_tick` | `CANDIDATE_EMBEDDING_BACKFILL_PER_TICK` | administrators | restart | `20` | Accounts and mandates given the vector search_candidates reads in one pass. 0 switches the pass off. |
 | `sweeps.report_embedding_backfill_interval_seconds` | `REPORT_EMBEDDING_BACKFILL_INTERVAL_SECONDS` | administrators | restart | `300` | How often that pass runs. |
 | `sweeps.source_backfill_per_tick` | `SOURCE_BACKFILL_PER_TICK` | administrators | restart | `20` | Sources whose facts are filled in one pass. 0 switches the pass off. |
 | `sweeps.source_backfill_interval_seconds` | `SOURCE_BACKFILL_INTERVAL_SECONDS` | administrators | restart | `120` | How often that pass runs. |

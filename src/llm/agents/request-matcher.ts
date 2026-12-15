@@ -3,17 +3,17 @@
  * the accounts and mandates on this graph, is well placed to supply what it
  * asks for. Its prompt is in prompts/request-matcher.ts.
  *
- * The shape is the Matcher's and the tagger's: a tool-use loop armed with a
- * search over the candidates (their capability notes, mandates' terms), a
- * read of one candidate, and one submit. Retrieval is the tools'; the
- * decision is the model's; the write is code's
- * (request-matching-service.recordMatches). The agent returns a decision and
- * does not write, so it can be run dry from a test.
+ * The shape is the Matcher's and the tagger's: a tool-use loop armed with the
+ * candidate tools every agent has (tools/candidate-tools.ts: a search over
+ * accounts' and mandates' capability notes and terms, a read of one) and one
+ * submit. Retrieval is the tools'; the decision is the model's; the write is
+ * code's (request-matching-service.recordMatches). The agent returns a
+ * decision and does not write, so it can be run dry from a test.
  *
- * Its tools are not offered to other agents: each reads candidates for the
- * one request this run was opened on, leaving out whoever filed it, and the
- * submit writes that request's matches. Connections are not offered either:
- * it judges from what accounts and mandates say of themselves here.
+ * submit_matches is offered to no other agent: it records this run's
+ * conclusion on the one request the run was opened on, and only this run
+ * has that request in hand. Connections are not offered: it judges from
+ * what accounts and mandates say of themselves here.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
@@ -28,16 +28,11 @@ import {
   MATCH_REASON_MAX_CHARS,
   type RequestForMatching,
 } from "../prompts/request-matcher.js";
-import {
-  getCandidate,
-  searchCandidates,
-  type MatchExclusions,
-  type MatchKind,
-} from "../../services/request-matching-service.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
+import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
+import { type MatchExclusions, type MatchKind } from "../../services/request-matching-service.js";
 
 export const REQUEST_MATCHER_AGENT = "request-matcher";
-export const SEARCH_TOOL = "search_candidates";
-export const GET_TOOL = "get_candidate";
 export const SUBMIT_TOOL = "submit_matches";
 
 export interface MatchingDecision {
@@ -55,35 +50,13 @@ const KIND_SCHEMA = { type: "string", enum: ["account", "mandate"] };
 
 const TOOLS: Tool[] = [
   {
-    name: SEARCH_TOOL,
-    description:
-      "Search the capability notes of accounts (people and organizations) and mandates by meaning, and " +
-      "mandates' terms by keyword. Returns the closest candidates with their notes. Retrieval only: being " +
-      "close to a query does not make a candidate well placed. Whoever filed the request is never returned.",
-    input_schema: {
-      type: "object" as const,
-      properties: { query: { type: "string", description: "What a well-placed candidate would hold or be able to do" } },
-      required: ["query"],
-    },
-  },
-  {
-    name: GET_TOOL,
-    description:
-      "One candidate in full: its capability note, a mandate's objective and scope, and its accepted " +
-      "contributions to the nodes this request bears on.",
-    input_schema: {
-      type: "object" as const,
-      properties: { kind: KIND_SCHEMA, id: { type: "string" } },
-      required: ["kind", "id"],
-    },
-  },
-  {
     name: SUBMIT_TOOL,
     description:
       "Record whom you judge well placed to supply what this request asks for, once, and finish. An empty " +
       "list records that you found no one. Each reason is shown to the candidate and on the request, at most " +
       `${MATCH_REASON_MAX_CHARS} characters. A submission naming whoever filed the request, a candidate twice, ` +
-      "an id no tool returned, or an over-long reason is refused with what to fix.",
+      "an id that neither the task, search_candidates nor get_candidate showed, or an over-long reason is " +
+      "refused with what to fix.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -133,11 +106,13 @@ async function run(input: Parameters<typeof runRequestMatcher>[0]): Promise<Matc
   const runId = getUsageContext().runId ?? null;
   const reportTools = createReportTools({ model });
   const shown = new Set(input.nearby.map((c) => `${c.kind}:${c.id}`));
+  const candidateTools = createCandidateTools({ onShown: (kind, id) => shown.add(`${kind}:${id}`) });
   let decision: MatchingDecision | null = null;
 
-  // Every id a tool returned is one a request can be matched with and not
-  // whoever filed it (the tools leave those out), so naming only what was
-  // shown is the check that the submission can be written as given.
+  // Every id a tool returned is an account or mandate a request can be
+  // matched with, so naming only what was shown (and not the filer, which
+  // matchesDefect refuses) is the check that the submission can be written
+  // as given.
   const defect = (toolInput: Record<string, unknown>): string | null =>
     matchesDefect(parseMatches(toolInput), shown, input.exclude);
 
@@ -148,7 +123,7 @@ async function run(input: Parameters<typeof runRequestMatcher>[0]): Promise<Matc
         content: getRequestMatchingPrompt({ request: input.request, nearby: input.nearby }) + `\n\n${turnBudgetLine(MAX_TURNS)}`,
       },
     ],
-    tools: [...TOOLS, ...reportTools.definitions],
+    tools: [...candidateTools.definitions, getSqlToolDefinition(), ...TOOLS, ...reportTools.definitions],
     system: getRequestMatcherSystemPromptBlocks(),
     model,
     maxTokens: 2048,
@@ -156,22 +131,10 @@ async function run(input: Parameters<typeof runRequestMatcher>[0]): Promise<Matc
     executeTool: async (name, toolInput) => {
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
-      if (name === SEARCH_TOOL) {
-        const query = String(toolInput.query ?? "").trim();
-        if (!query) return JSON.stringify({ error: `${SEARCH_TOOL} requires a query` });
-        const hits = await searchCandidates(query, input.exclude);
-        for (const h of hits) shown.add(`${h.kind}:${h.id}`);
-        return JSON.stringify({ query, count: hits.length, candidates: hits });
-      }
-      if (name === GET_TOOL) {
-        const kind = toolInput.kind === "mandate" ? "mandate" : "account";
-        const id = String(toolInput.id ?? "").trim();
-        const filer = kind === "account" ? input.exclude.accountId : input.exclude.mandateId;
-        const found = id && id !== filer ? await getCandidate(kind, id, input.request.id).catch(() => null) : null;
-        if (!found) return JSON.stringify({ error: `No ${kind} ${id} that a request can be matched with.` });
-        shown.add(`${kind}:${found.id}`);
-        return JSON.stringify(found);
-      }
+      const candidate = await candidateTools.execute(name, toolInput);
+      if (candidate !== null) return candidate;
+      const sql = await executeSqlTool(name, toolInput);
+      if (sql !== null) return sql;
       if (name === SUBMIT_TOOL) {
         const problem = defect(toolInput);
         if (problem) {
@@ -211,7 +174,7 @@ export function matchesDefect(
     if ((m.kind === "account" && m.id === exclude.accountId) || (m.kind === "mandate" && m.id === exclude.mandateId)) {
       return `match ${i + 1} names whoever filed the request`;
     }
-    if (!shown.has(key)) return `match ${i + 1}: ${m.kind} ${m.id} was not returned by a tool in this run`;
+    if (!shown.has(key)) return `match ${i + 1}: ${m.kind} ${m.id} was not shown by the task, search_candidates or get_candidate in this run; read it with get_candidate first`;
     if (!m.reason) return `match ${i + 1} gives no reason`;
     if (m.reason.length > MATCH_REASON_MAX_CHARS) {
       return `match ${i + 1}'s reason is ${m.reason.length} characters; at most ${MATCH_REASON_MAX_CHARS}`;

@@ -574,25 +574,47 @@ to ask; for a mandate, the work its mission would pay for). An account
 writes its own (`PUT /users/me/capability-note`), an organization's admins
 write its (`PUT /organizations/:id/capability-note`), and a mandate's funder
 writes the mandate's (`PUT /grants/:id/capability-note`). The note is shown
-on the account's or mandate's public page, at most 2,000 characters, and
-embedded for retrieval (`contributors.capability_note`,
-`grants.capability_note`).
+on the account's or mandate's public page, at most 2,000 characters
+(`contributors.capability_note`, `grants.capability_note`).
+
+Every account and mandate a request may be matched with is searched by
+meaning, whether or not it wrote a note. Each carries one vector
+(`capability_note_embedding`) of everything the search reads of it: a
+mandate's title, objective and note; an account's note and the text of the
+nodes of its ten most recent accepted contributions, at labels every member
+reads, since the vector is searched by readers at every label. What changes
+that text clears the vector: writing a note, a trigger when a mandate's terms
+change, and one when a contribution of the account's is accepted
+(migration 0241). The backfill (`src/workers/candidate-embedding-backfill.ts`)
+gives one to every row that lacks it, `sweeps.candidate_embedding_backfill_per_tick`
+every five minutes; until then a candidate is found by the whole query as a
+phrase in its note or a mandate's terms. `search_candidates` and
+`get_candidate` (`src/llm/tools/candidate-tools.ts`) are offered to every
+agent that has the report tools, all but the Solver, whose tools are its
+instruments. `query_sql` reads `accounts` (the people and organizations a
+request may be matched with, with their notes) and each mandate's
+`capability_note`.
 
 When a request is filed in a run that has a budget, the **request matcher**
 (`src/llm/agents/request-matcher.ts`, its prompt in
 `src/llm/prompts/request-matcher.ts`) reads it, on the Matcher's model and
 with the constitution. It is shown the accounts with accepted contributions
 to the nodes the request bears on and the mandates scoped to them, searches
-the capability notes by meaning and mandates' terms by keyword
-(`search_candidates`), reads candidates (`get_candidate`), and names, with
+(`search_candidates`), reads candidates (`get_candidate`) and the SQL views
+(`query_sql`), and names, with
 `submit_matches`, those it judges well placed to supply what would satisfy
 the request, each with a reason of at most 400 characters. Retrieval finds
 candidates and never decides (§VII.4). Whoever filed the request is never
-offered or named, nor a suspended or guest account, nor a mandate that has
-ended. What it names is written on the request (`requests.matches`,
+named (`submit_matches` refuses it), nor a suspended or guest account, nor a
+mandate that has ended. What it names is written on the request (`requests.matches`,
 `matched_at`, `matched_run_id`), so the matches keep the request's label,
 and each request's read carries `matches` with names: null until a matching
-run has read it, empty when it named no one.
+run has read it, empty when it named no one. A mandate named finds the
+request in its inbox (`raiseMatchedRequest`,
+`src/services/maintenance-funding.ts`), with the matcher's reason, beside the
+General mandate's item for the same ledger row; its program officers decide
+under its operating policy whether its money pays for the work. Being named
+obliges it to nothing.
 
 The filing run pays (`src/services/request-matching-service.ts`,
 `matchWithinRun`): the matcher's budget is `budgets.cap_request_matching_owls`

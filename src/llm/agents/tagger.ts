@@ -23,6 +23,7 @@ import { toolUseLoop } from "../client.js";
 import { loadConfig } from "../../config.js";
 import { withAgent } from "../usage-context.js";
 import { createReportTools } from "../tools/report-tools.js";
+import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { turnBudgetLine } from "../prompts/turn-budget.js";
 import {
@@ -136,6 +137,7 @@ async function tagClaimImpl(input: TagClaimInput): Promise<TaggingDecision> {
     input_schema: SUBMIT_SCHEMA as Tool["input_schema"],
   };
   const reportTools = createReportTools({ model });
+  const candidateTools = createCandidateTools();
   // A connection's reading tools only where an administrator ticked the
   // Tagger on it: a new connection is not offered to this role, which runs
   // often enough that every run would carry the tool definitions
@@ -187,7 +189,7 @@ async function tagClaimImpl(input: TagClaimInput): Promise<TaggingDecision> {
           }) + `\n\n${turnBudgetLine(TAGGER_MAX_TURNS)}`,
       },
     ],
-    tools: [searchTool, submitTool, ...reportTools.definitions, ...connectionTools.definitions],
+    tools: [searchTool, submitTool, ...reportTools.definitions, ...candidateTools.definitions, ...connectionTools.definitions],
     // One string, as the tagger's own short prompt is, unless a connection
     // adds its block.
     system: connectionTools.note ? withConnectionsBlock([getTaggerSystemPrompt()], connectionTools) : getTaggerSystemPrompt(),
@@ -198,6 +200,8 @@ async function tagClaimImpl(input: TagClaimInput): Promise<TaggingDecision> {
     executeTool: async (name, toolInput) => {
       const report = await reportTools.execute(name, toolInput);
       if (report !== null) return report;
+      const candidate = await candidateTools.execute(name, toolInput);
+      if (candidate !== null) return candidate;
       const connection = await connectionTools.execute(name, toolInput);
       if (connection !== null) return connection;
       if (name === TAGGER_SUBMIT_TOOL_NAME) {

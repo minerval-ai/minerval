@@ -1,7 +1,9 @@
 ---
 security: false
 settings:
-  added: []
+  added:
+    - key: sweeps.candidate_embedding_backfill_per_tick
+      note: "Accounts and mandates given the vector search_candidates reads, in one pass every five minutes (CANDIDATE_EMBEDDING_BACKFILL_PER_TICK). Starts at 20; 0 switches the pass off. Read when the API starts."
   retired: []
   defaults_changed:
     - key: models.lookout
@@ -28,6 +30,8 @@ operator_steps: []
 **Existing lookouts are given starting budgets from their posters' money.** Their posters chose them and paid for their runs one at a time, so on the executor's first ticks after the upgrade each existing lookout that was running is given a budget of about two weeks of runs at its heartbeat at the run's cap (one run a day for a lookout with no heartbeat; at the default 1-owl cap, 14 owls for a daily lookout, 56 for one every 6 hours), moved from its node's fund (each share keeping its funder) or from its mandate's escrow within the mandate's pace, and capped by what that has room for. A lookout that cannot be given enough for one run is paused; one its poster had paused is given nothing. Every poster gets one note in its inbox (the node's for a Steward, the mandate's for its officers and Grantmaker) listing what was done for each of its lookouts, how long the budget lasts at its cadence, and that `update_lookout` raises, lowers or refunds it (`budget_owls`) or retires the lookout. A lookout paused for want of a budget shows as paused on the mandate's page and in `GET /claims/:id/lookouts` (`paused_for_fund`). Nothing to do on the machine. [docs/allocation.md](../docs/allocation.md), "Lookouts posted before budgets".
 
 **The General mandate's seeded lookouts are given 14 owls each.** A General mandate stood up from now on gives each of its two lookouts about two weeks of daily runs at the 1-owl cap (both within its first day's pace of 30); this pays for their runs as well as what they commission. An existing General mandate's lookouts are given their starting budgets like any other lookout's, above; the platform's seed run with `--replace-policy` sets 14 owls on them, as it writes the rest of the seeded policy.
+
+**Every account and mandate can be found by meaning, and a matched mandate hears of it.** `search_candidates` and `get_candidate`, which only the request matcher had, are offered to every agent but the Solver. Every account and mandate is searched by meaning, not only those that wrote a capability note: a mandate by its title, objective and note, an account by its note and the nodes of its recent accepted contributions at labels every member reads. A backfill gives each its vector after the upgrade, 20 every five minutes unless `sweeps.candidate_embedding_backfill_per_tick` says otherwise; a mandate's vector is renewed when its terms change, an account's when a contribution of its is accepted. `query_sql` reads a new `accounts` view (persons and organizations, with their capability notes) and each mandate's `capability_note`. A mandate the request matcher names now finds the request in its inbox, with the matcher's reason, where its program officers decide under its policy whether to pay for the work. Migration 0241 adds the triggers that renew the vectors and the views. Nothing to do on the machine.
 
 **`REVIEW_PASS_FLOOR_OWLS` also sets the least a lookout's budget must hold for a run,** when that is less than a run's cap; at the defaults (1 owl each) a lookout runs when its budget holds 1 owl.
 Nothing yet.
