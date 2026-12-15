@@ -32,7 +32,7 @@
  * when they release more (#1334, "Storage on the public graph").
  */
 import { rawQuery } from "../db/client.js";
-import { shapeOfPublishedPage } from "../published-page/shape.js";
+import { shapeOfPublishedPage, type PublishedPageShape } from "../published-page/shape.js";
 import { HOSTING_WORDS, currentPackage, type Hosting, type PublishedPagePackage } from "../published-page/verify.js";
 import { getClaimCards, type ClaimCard } from "./claim-card-service.js";
 import { recordsOf } from "./published-page-service.js";
@@ -126,6 +126,19 @@ function comparedOf(here: string, card: ClaimCard | undefined, kind: string | nu
 
 /** Every node of an account's layer, newest first. */
 async function layerOf(accountId: string): Promise<LayerNode[]> {
+  return (await layerIndex(accountId)).nodes;
+}
+
+interface LayerIndex {
+  nodes: LayerNode[];
+  /** The shape of the page each node shows, by its key. */
+  shapes: Map<string, PublishedPageShape | null>;
+  /** The key of the node a publisher's ref names within a record, where a page of it is published. */
+  refKey: (record: string, ref: string) => string | undefined;
+}
+
+/** Every node of an account's layer, newest first, with the pages they show and how refs resolve. */
+async function layerIndex(accountId: string): Promise<LayerIndex> {
   const rows = await latestPackages(accountId);
   const records = await recordsOf(accountId);
   const recordOf = (keyId: string) => records.get(keyId) ?? keyId;
@@ -151,8 +164,10 @@ async function layerOf(accountId: string): Promise<LayerNode[]> {
     for (const [id, card] of await getClaimCards(publicIds.slice(i, i + 100))) cards.set(id, card);
   }
   const out: LayerNode[] = [];
+  const shapes = new Map<string, PublishedPageShape | null>();
   for (const [key, { row, pkg, record }] of byKey) {
     const shape = shapeOfPublishedPage(pkg);
+    shapes.set(key, shape);
     const subclaims: string[] = [];
     let unpublished = 0;
     for (const s of shape?.subclaims ?? []) {
@@ -188,7 +203,8 @@ async function layerOf(accountId: string): Promise<LayerNode[]> {
       received_at: row.received_at.toISOString(),
     });
   }
-  return out.sort((a, b) => (a.received_at < b.received_at ? 1 : a.received_at > b.received_at ? -1 : a.key < b.key ? -1 : 1));
+  out.sort((a, b) => (a.received_at < b.received_at ? 1 : a.received_at > b.received_at ? -1 : a.key < b.key ? -1 : 1));
+  return { nodes: out, shapes, refKey: (record, ref) => byRef.get(`${record}\u0000${ref}`) };
 }
 
 interface PublisherFacts {
@@ -406,4 +422,274 @@ export async function listLayerNodes(
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const offset = Math.max(opts.offset ?? 0, 0);
   return { nodes: picked.slice(offset, offset + limit), total: picked.length };
+}
+
+/** A node's direct subclaims on this graph, each once, in the order they were added. */
+async function publicChildren(parentIds: string[]): Promise<Map<string, Array<{ id: string; relation: string }>>> {
+  const out = new Map<string, Array<{ id: string; relation: string }>>();
+  if (parentIds.length === 0) return out;
+  const rows = await rawQuery<{ parent_id: string; id: string; relation: string }>(
+    `SELECT parent_id, id, relation FROM (
+       SELECT DISTINCT ON (cr.parent_claim_id, cr.child_claim_id) cr.parent_claim_id AS parent_id, cr.child_claim_id AS id,
+              cr.relation_type AS relation, cr.created_at, cr.id AS edge_id
+         FROM claim_relationships cr JOIN claims c ON c.id = cr.child_claim_id
+        WHERE cr.parent_claim_id = ANY($1::uuid[]) AND c.state = 'active'
+        ORDER BY cr.parent_claim_id, cr.child_claim_id, cr.created_at, cr.id) e
+      ORDER BY created_at, edge_id`,
+    [parentIds]
+  );
+  for (const r of rows) out.set(r.parent_id, [...(out.get(r.parent_id) ?? []), { id: r.id, relation: r.relation }]);
+  return out;
+}
+
+/** One subclaim of a public node, read at a publisher's layer. */
+export interface LayerSubclaim {
+  /** The node on this graph, where it holds it. */
+  node_id: string | null;
+  /** The node's key in the layer, where the layer holds it. */
+  key: string | null;
+  /** The publisher's ref, for a node of its graph this graph does not hold. */
+  ref: string | null;
+  wording: string | null;
+  /** How it bears: the public graph's edge where it has one, else as the publisher's page releases it. */
+  relation: string | null;
+  /** Why it bears, as the publisher's page of the parent releases it. */
+  reasoning: string | null;
+  /** Under the node on the public graph. */
+  on_public_decomposition: boolean;
+  /** Under the node on the publisher's page of it. Null where that page does not release its subclaims whole. */
+  on_layer_page: boolean | null;
+  /**
+   * Whose judgment the row reads: the layer's where it judges the subclaim
+   * (or holds it with no page published), else the public graph's.
+   */
+  read_at: "layer" | "public_graph";
+  /** That judgment in a word: a status, a standing, "estimate", "held", or "not assessed". */
+  judgment: string;
+  /** The public graph's judgment in a word, for comparison. */
+  on_public: string;
+  compared: Compared | null;
+  /** The publisher's page of the subclaim, where one is published. */
+  published_page_id: string | null;
+}
+
+/** How a public node's subclaims stand at a layer: what it adds, and what of the public graph's its page leaves out. */
+interface Composed {
+  subclaims: LayerSubclaim[];
+  /** Subclaim parts of the layer's page that are held: what they cite is not shown. */
+  held_subclaims: number;
+  /** Public subclaims the layer's page does not release as subclaims. Null where its page does not release its subclaims whole. */
+  leaves_out: number | null;
+}
+
+/**
+ * A public node's subclaims read at a layer: the public graph's, each with
+ * the layer's judgment of it where the layer judges it, and those the
+ * layer's page of the node releases that the public graph does not hold
+ * under it.
+ */
+function compose(
+  index: LayerIndex,
+  nodeId: string,
+  children: Array<{ id: string; relation: string }>,
+  cards: Map<string, ClaimCard>
+): Composed {
+  const byNodeId = new Map(index.nodes.filter((n) => n.node_id).map((n) => [n.node_id!, n]));
+  const byKey = new Map(index.nodes.map((n) => [n.key, n]));
+  const own = byNodeId.get(nodeId);
+  const shape = own ? index.shapes.get(own.key) ?? null : null;
+  const parts = shape?.subclaims ?? [];
+  const held = parts.filter((s) => s.held).length;
+  // The page releases its subclaims whole when it has some, holds none, and took none out.
+  const whole = parts.length > 0 && held === 0 && !(shape?.removals?.subclaim ?? 0);
+  const row = (n: LayerNode | undefined, nodeIdOf: string | null): Pick<LayerSubclaim, "read_at" | "judgment" | "on_public" | "compared" | "published_page_id" | "key"> => {
+    const card = nodeIdOf ? cards.get(nodeIdOf) : undefined;
+    const onPublic = publicWord(card);
+    return n
+      ? { key: n.key, read_at: "layer", judgment: n.here, on_public: onPublic, compared: n.compared, published_page_id: n.published_page_id }
+      : { key: null, read_at: "public_graph", judgment: onPublic, on_public: onPublic, compared: null, published_page_id: null };
+  };
+  const out: LayerSubclaim[] = [];
+  const seen = new Map<string, LayerSubclaim>();
+  for (const c of children) {
+    const sub: LayerSubclaim = {
+      node_id: c.id,
+      ref: null,
+      wording: cards.get(c.id)?.text ?? null,
+      relation: c.relation,
+      reasoning: null,
+      on_public_decomposition: true,
+      on_layer_page: whole ? false : null,
+      ...row(byNodeId.get(c.id), c.id),
+    };
+    out.push(sub);
+    seen.set(c.id, sub);
+  }
+  for (const s of parts) {
+    if (s.held) continue;
+    // A ref resolves to the node its own page names, the public node where one was admitted since.
+    const resolved = s.node_id ? byNodeId.get(s.node_id) : s.ref && own ? byKey.get(index.refKey(own.record, s.ref) ?? "") : undefined;
+    const publicId = s.node_id ?? resolved?.node_id ?? null;
+    const had = publicId ? seen.get(publicId) : undefined;
+    if (had) {
+      had.on_layer_page = true;
+      had.reasoning = s.reasoning;
+      continue;
+    }
+    const sub: LayerSubclaim = {
+      node_id: publicId,
+      ref: s.ref,
+      wording: (publicId ? cards.get(publicId)?.text : null) ?? resolved?.wording ?? s.wording ?? null,
+      relation: s.relation,
+      reasoning: s.reasoning,
+      on_public_decomposition: false,
+      on_layer_page: true,
+      ...(resolved || !publicId
+        ? resolved
+          ? row(resolved, publicId)
+          : // A node of the publisher's graph whose page is not published here.
+            { key: null, read_at: "layer" as const, judgment: "held", on_public: "not on the public graph", compared: "not_on_the_public_graph" as const, published_page_id: null }
+        : row(undefined, publicId)),
+    };
+    out.push(sub);
+    if (publicId) seen.set(publicId, sub);
+  }
+  return {
+    subclaims: out,
+    held_subclaims: held,
+    leaves_out: whole ? out.filter((s) => s.on_public_decomposition && s.on_layer_page === false).length : null,
+  };
+}
+
+async function cardsOf(ids: string[]): Promise<Map<string, ClaimCard>> {
+  const cards = new Map<string, ClaimCard>();
+  const unique = [...new Set(ids)];
+  for (let i = 0; i < unique.length; i += 100) {
+    for (const [id, card] of await getClaimCards(unique.slice(i, i + 100))) cards.set(id, card);
+  }
+  return cards;
+}
+
+/**
+ * A node of this graph read at a publisher's layer: the layer's judgment of
+ * it, where the layer judges it, and its subclaims composed at the layer
+ * (compose). Null where the account has published nothing or this graph
+ * does not hold the node.
+ */
+export async function readNodeAtLayer(accountId: string, nodeId: string): Promise<Record<string, unknown> | null> {
+  const index = await layerIndex(accountId);
+  if (index.nodes.length === 0) return null;
+  const [exists] = await rawQuery<{ id: string }>(`SELECT id FROM claims WHERE id = $1 AND state = 'active'`, [nodeId]);
+  if (!exists) return null;
+  const children = (await publicChildren([nodeId])).get(nodeId) ?? [];
+  const own = index.nodes.find((n) => n.node_id === nodeId) ?? null;
+  const shape = own ? index.shapes.get(own.key) ?? null : null;
+  const cards = await cardsOf([
+    ...children.map((c) => c.id),
+    ...(shape?.subclaims ?? []).map((s) => s.node_id).filter((id): id is string => !!id),
+    ...index.nodes.map((n) => n.node_id).filter((id): id is string => !!id),
+  ]);
+  const composed = compose(index, nodeId, children, cards);
+  const publisher = (await publishersOf([accountId])).get(accountId) ?? null;
+  return {
+    account_id: accountId,
+    node_id: nodeId,
+    publisher: publisher ? { account_id: publisher.account_id, name: publisher.name } : null,
+    node: own,
+    subclaims: composed.subclaims,
+    counts: {
+      subclaims: composed.subclaims.length,
+      on_public_decomposition: composed.subclaims.filter((s) => s.on_public_decomposition).length,
+      added: composed.subclaims.filter((s) => !s.on_public_decomposition).length,
+      read_at_layer: composed.subclaims.filter((s) => s.read_at === "layer").length,
+      held_subclaims: composed.held_subclaims,
+    },
+    leaves_out: composed.leaves_out,
+  };
+}
+
+function firstText(blocks: Array<{ text?: string; held?: unknown }> | undefined): { text: string | null; held: boolean } {
+  const b = blocks?.[0];
+  if (!b) return { text: null, held: false };
+  return b.held ? { text: null, held: true } : { text: b.text ?? null, held: false };
+}
+
+/**
+ * Where a publisher's layer differs from the public graph: the nodes both
+ * judge with different judgments, side by side, and the public nodes it
+ * judges whose subclaims on its page are not the public graph's. Null for
+ * an account that has published nothing.
+ */
+export async function readLayerDifferences(accountId: string): Promise<Record<string, unknown> | null> {
+  const index = await layerIndex(accountId);
+  if (index.nodes.length === 0) return null;
+  const publisher = (await publishersOf([accountId])).get(accountId) ?? null;
+  const onPublic = index.nodes.filter((n) => n.node_id !== null);
+  const children = await publicChildren(onPublic.map((n) => n.node_id!));
+  const cards = await cardsOf([
+    ...onPublic.map((n) => n.node_id!),
+    ...[...children.values()].flat().map((c) => c.id),
+    ...[...index.shapes.values()].flatMap((s) => (s?.subclaims ?? []).map((x) => x.node_id)).filter((id): id is string => !!id),
+  ]);
+  const differs = onPublic.filter((n) => n.compared === "differs");
+  const summaries = new Map(
+    (
+      await rawQuery<{ claim_id: string; summary: string | null; assessed_at: Date }>(
+        `SELECT claim_id, summary, assessed_at FROM assessments_in_force WHERE claim_id = ANY($1::uuid[])`,
+        [differs.map((n) => n.node_id!)]
+      )
+    ).map((r) => [r.claim_id, r])
+  );
+  const structure: Array<Record<string, unknown>> = [];
+  for (const n of onPublic) {
+    const shape = index.shapes.get(n.key);
+    if (!shape || shape.subclaims.length === 0) continue;
+    const c = compose(index, n.node_id!, children.get(n.node_id!) ?? [], cards);
+    const added = c.subclaims.filter((s) => !s.on_public_decomposition);
+    if (added.length === 0 && !c.leaves_out) continue;
+    structure.push({
+      node_id: n.node_id,
+      wording: n.wording,
+      published_page_id: n.published_page_id,
+      here: n.here,
+      on_public: n.on_public,
+      adds: added.length,
+      adds_unpublished: added.filter((s) => s.judgment === "held" && !s.published_page_id).length,
+      leaves_out: c.leaves_out,
+    });
+  }
+  return {
+    account_id: accountId,
+    publisher: publisher ? { account_id: publisher.account_id, name: publisher.name } : null,
+    counts: {
+      judged_on_both: onPublic.filter((n) => n.compared === "agrees" || n.compared === "differs").length,
+      differs: differs.length,
+      agrees: onPublic.filter((n) => n.compared === "agrees").length,
+    },
+    differs: differs.map((n) => {
+      const shape = index.shapes.get(n.key);
+      const pub = summaries.get(n.node_id!);
+      const summary = firstText(shape?.summary);
+      return {
+        node_id: n.node_id,
+        wording: n.wording,
+        published_page_id: n.published_page_id,
+        here: {
+          judgment: n.here,
+          verdict: n.verdict,
+          summary: summary.text,
+          summary_held: summary.held,
+          assessed: shape?.version_of ?? null,
+          held_parts: shape?.held_parts ?? 0,
+        },
+        public: {
+          judgment: n.on_public,
+          confidence: n.public?.confidence ?? null,
+          summary: pub?.summary ?? null,
+          assessed_at: pub?.assessed_at ? pub.assessed_at.toISOString() : null,
+        },
+      };
+    }),
+    structure,
+  };
 }

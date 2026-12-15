@@ -3,10 +3,10 @@ import {
   apiConfigured, fetchArgumentPage, fetchAttempt, fetchClaimCard, fetchClaimDetail, fetchClaimEvents, fetchClaimTree,
   fetchFeatures, fetchList, fetchOpenPrizes, fetchRequest, fetchRequestsPage, fetchSearch, fetchSourcePage,
   fetchTag, fetchTags, fetchPublishedPage, fetchPublishedPages, fetchPublishedIndex,
-  fetchPublishedLayers, fetchPublishedLayer, fetchPublishedLayerNodes,
+  fetchPublishedLayers, fetchPublishedLayer, fetchPublishedLayerNodes, fetchNodeAtLayer, fetchLayerDifferences,
 } from "./api";
 import type { PublishedPageSummary, PublishedPageView } from "./published";
-import type { LayerNode, PublishedLayer, PublishedLayerSummary } from "./published-layers";
+import type { LayerDifferences, LayerNode, NodeAtLayer, PublishedLayer, PublishedLayerSummary } from "./published-layers";
 import { claimWithoutOffFeatures, listWithoutOffFeatures } from "./features";
 import { membersOnly } from "./members";
 import { accountApiConfigured, fetchRequestsPageAs } from "./account-api";
@@ -445,6 +445,24 @@ export async function loadPublishedLayer(accountId: string): Promise<PublishedLa
   if (!apiConfigured()) return null;
   try {
     return await fetchPublishedLayer(accountId);
+  } catch {
+    return null;
+  }
+}
+
+export async function loadNodeAtLayer(accountId: string, nodeId: string): Promise<NodeAtLayer | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchNodeAtLayer(accountId, nodeId);
+  } catch {
+    return null;
+  }
+}
+
+export async function loadLayerDifferences(accountId: string): Promise<LayerDifferences | null> {
+  if (!apiConfigured()) return null;
+  try {
+    return await fetchLayerDifferences(accountId);
   } catch {
     return null;
   }

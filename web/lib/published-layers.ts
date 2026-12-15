@@ -75,6 +75,59 @@ export interface PublishedLayer {
   }>;
 }
 
+/** One subclaim of a public node, read at a publisher's layer. */
+export interface LayerSubclaim {
+  node_id: string | null;
+  key: string | null;
+  ref: string | null;
+  wording: string | null;
+  relation: string | null;
+  reasoning: string | null;
+  on_public_decomposition: boolean;
+  on_layer_page: boolean | null;
+  /** Whose judgment the row reads. */
+  read_at: "layer" | "public_graph";
+  judgment: string;
+  on_public: string;
+  compared: Compared | null;
+  published_page_id: string | null;
+}
+
+/** A node of the public graph read at a publisher's layer. */
+export interface NodeAtLayer {
+  account_id: string;
+  node_id: string;
+  publisher: { account_id: string; name: string } | null;
+  node: LayerNode | null;
+  subclaims: LayerSubclaim[];
+  counts: { subclaims: number; on_public_decomposition: number; added: number; read_at_layer: number; held_subclaims: number };
+  leaves_out: number | null;
+}
+
+/** Where a publisher's layer differs from the public graph. */
+export interface LayerDifferences {
+  account_id: string;
+  publisher: { account_id: string; name: string } | null;
+  counts: { judged_on_both: number; differs: number; agrees: number };
+  differs: Array<{
+    node_id: string;
+    wording: string | null;
+    published_page_id: string;
+    here: { judgment: string; verdict: Record<string, unknown> | null; summary: string | null; summary_held: boolean; assessed: string | null; held_parts: number };
+    public: { judgment: string; confidence: number | null; summary: string | null; assessed_at: string | null };
+  }>;
+  structure: Array<{
+    node_id: string;
+    wording: string | null;
+    published_page_id: string;
+    here: string;
+    on_public: string;
+    adds: number;
+    adds_unpublished: number;
+    leaves_out: number | null;
+  }>;
+}
+
 /** The order judgments are listed in, in the layer's table: statuses, then standings, then the rest. */
 const ORDER: string[] = [...STATUS_ORDER, ...Object.keys(QUESTION_STANDING), "estimate", "held", "not assessed", "not on the public graph"];
 export function judgmentOrder(a: string, b: string): number {
