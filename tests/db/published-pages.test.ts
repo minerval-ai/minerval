@@ -626,6 +626,51 @@ describe("a mirrored node's page, shown outside and standing", () => {
     expect(JSON.stringify([index.json, layer.json, nodes.json]).includes(SECRET)).toBe(false);
   });
 
+  it("reads a public node's subclaims at the layer, and says where the layer differs from the public graph", async () => {
+    // A subclaim the public graph holds under the node, which the publisher's page does not release.
+    const r = await publicClaim("r", "The plant's output was audited", 312);
+    await pubRows(
+      `INSERT INTO claim_relationships (parent_claim_id, child_claim_id, relation_type, confidence, reasoning) VALUES ($1, $2, 'requires', 1, 'It rests on the audit.')`,
+      [id.p, r]
+    );
+    const at = await pubApi("GET", `/published-layers/${id.orgAccount}/nodes/${id.p}`, undefined, null);
+    expect(at.status, JSON.stringify(at.json)).toBe(200);
+    expect(at.json.node).toMatchObject({ node_id: id.p, here: "supported" });
+    const subs = at.json.subclaims as any[];
+    // The public graph's subclaim, read on the public graph, and not on the publisher's page.
+    expect(subs.find((s) => s.node_id === r)).toMatchObject({ on_public_decomposition: true, on_layer_page: false, read_at: "public_graph", judgment: "inconclusive", relation: "requires" });
+    // The page's subclaim the public graph holds, but not under this node: added at the layer, with how the page says it bears.
+    expect(subs.find((s) => s.node_id === id.q)).toMatchObject({ on_public_decomposition: false, on_layer_page: true, read_at: "public_graph", judgment: "inconclusive" });
+    // The node held only in the deployment: a node of the layer whose page is not published, in the words the page released.
+    expect(subs.find((s) => s.node_id === null)).toMatchObject({
+      on_public_decomposition: false,
+      read_at: "layer",
+      judgment: "held",
+      published_page_id: null,
+      wording: `${PRIVATE_CHILD_TEXT} (${tag})`,
+    });
+    expect(subs.find((s) => s.node_id === null).ref).toMatch(/^[0-9a-f]{64}$/);
+    expect(at.json.counts).toMatchObject({ subclaims: 3, on_public_decomposition: 1, added: 2, read_at_layer: 1, held_subclaims: 0 });
+    expect(at.json.leaves_out).toBe(1);
+    expect((await pubApi("GET", `/published-layers/${id.orgAccount}/nodes/${randomUUID()}`, undefined, null)).status).toBe(404);
+
+    const differs = await pubApi("GET", `/published-layers/${id.orgAccount}/differences`, undefined, null);
+    expect(differs.status).toBe(200);
+    expect(differs.json.counts).toEqual({ judged_on_both: 1, differs: 1, agrees: 0 });
+    expect(differs.json.differs).toHaveLength(1);
+    expect(differs.json.differs[0]).toMatchObject({
+      node_id: id.p,
+      published_page_id: publishedPageId,
+      here: { judgment: "supported" },
+      public: { judgment: "inconclusive", summary: "Public evidence leaves it open." },
+    });
+    expect(differs.json.structure).toEqual([
+      expect.objectContaining({ node_id: id.p, adds: 2, adds_unpublished: 1, leaves_out: 1 }),
+    ]);
+    expect((await pubApi("GET", `/published-layers/${randomUUID()}/differences`, undefined, null)).status).toBe(404);
+    expect(JSON.stringify([at.json, differs.json]).includes(SECRET)).toBe(false);
+  });
+
   it("fails the check on each tampering, and the public graph keeps none of them", async () => {
     const resign = async (pkg: PublishedPagePackage, pem = publishKey.privateKeyPem, publicKey = publishKey.publicKey): Promise<PublishedPagePackage> => {
       const body = { ...pkg, publisher: { key_id: keyIdOf(publicKey), public_key: publicKey } };

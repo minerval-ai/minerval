@@ -17,7 +17,7 @@ export async function approveConsentAction(formData: FormData): Promise<void> {
   let redirectTo: string;
   try {
     const actingFor = String(formData.get("acting_for") ?? "").trim() || undefined;
-    // The label the client's tokens work at, on a members-only deployment
+    // The label the client's tokens are made at, on a members-only deployment
     // that holds more than one (the page asks only there).
     const label = String(formData.get("label") ?? "").trim() || undefined;
     redirectTo = await approveOAuthRequest(session.externalId, requestId, { actingFor, label });

@@ -167,6 +167,11 @@ export default async function PublishedLayerPage({ params }: { params: Promise<{
 
       <h2>Here and on the public graph</h2>
       <Table layer={layer} />
+      <p className="layer-links" style={{ margin: "-.8rem 0 1.5rem" }}>
+        <Link href={`/published/graph/${accountId}/differs`}>
+          Where it differs{layer.counts.differs > 0 ? ` · ${layer.counts.differs}` : ""} →
+        </Link>
+      </p>
 
       <h2>Releases</h2>
       <ul style={{ fontFamily: "var(--sans)", fontSize: ".86rem", paddingLeft: "1.1rem", margin: "0 0 1.5rem" }}>

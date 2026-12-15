@@ -397,8 +397,7 @@ a deployment has one label, `public`, nothing below is asked and nothing
 changes. Where it has more, every request that writes is given its label
 in one of two ways (`src/server/request-labels.ts` has the rule for each
 route, with the reason, and a test fails for a writing route that has
-none). No agent chooses a label, and a label that is missing is never read
-as `public`. Nothing is filed at `public` or `published` by a person or an
+none). A label that is missing is never read as `public`. Nothing is filed at `public` or `published` by a person or an
 agent: the first holds the public graph's own material and the second what
 the gate to outside let through. A request that names either is refused
 (`LABEL_NOT_FILED_AT`) with the labels it may name, and a request about a
@@ -459,43 +458,56 @@ runs, it reads what its label and the person's clearance both read. A
 request about a node at `members` does not read the person's private labels
 while it writes rows there.
 
-**API keys and access tokens** work the other way round, because an agent
-holds them. A key works at one label, named by the person when they mint it
-(`POST /api-keys` takes `label`, required where there is more than one),
-and never changed. An access token works at the label the person named when
-they approved the client on the consent page
-(`POST /oauth/requests/:request_id/approve` takes `label`), through every
-refresh. Every request made with one:
+**API keys and access tokens** act for their person, as the person does
+when signed in, within the label they were made at. A key is made at one
+label, named by the person when they mint it (`POST /api-keys` takes
+`label`, required where there is more than one), and never changed. An
+access token is made at the label the person named when they approved the
+client on the consent page (`POST /oauth/requests/:request_id/approve`
+takes `label`), through every refresh. Every request made with one:
 
 - reads what that label reads, within what the person may read, and not
   the rest of the person's clearance;
-- files what it starts new at that label, with no parameter. The MCP tools
-  have no `label` input, and a REST request that names another label is
-  refused (`400 LABEL_FIXED`);
-- changes an existing row only where the row carries that same label. A
-  row it can read at another label is refused with `409 LABEL_MISMATCH`
-  and the reason;
-- may start work on a node its label reads, at its own label: an order,
-  funding or a decomposition made with a key at `internal` on a `public`
-  node is an internal assessment of that node, written at `internal` and
-  nowhere else. It names no label, and what it starts is never at the
-  node's label unless that is its own.
+- acts on a row that already exists at the row's own label, as a signed-in
+  request does: a message sent with a key made at `sensitive` into a
+  granting conversation at `members` is filed at `members`, where the
+  conversation is. A row the label does not read is not found;
+- may name a `label` for something new, or for work on a node at a label
+  that reads the node's, among the labels it reads (the MCP tools that
+  start something take the same optional `label`). Named, it is checked as
+  a signed-in person's is (`LABEL_NOT_READABLE`, `LABEL_DOES_NOT_READ`,
+  `LABEL_NOT_FILED_AT`). Left out, the request works at the label the key
+  or token was made at, which has the fewest readers of those it reads, so
+  leaving it out never files anything where more people can read it: an
+  order made with a key at `internal` on a `public` node is an internal
+  assessment of it, written at `internal`.
 
-So an agent holding a key cannot choose where something is filed, and
-cannot read at one label and write into a row at another, whatever text
-it has read. The Assistant in one conversation is held the same way, to the
-conversation's label. Within a turn it reads with the clearance its user held
+A key or a token is its person's agent: what it files, at a label it may
+name, is the person's act, as it would be from the site. How far it reaches
+is set when it is made. A person who wants an agent kept to one label's
+material makes its key or token at that label.
+
+The Assistant in one conversation is the deployment's own agent and is held
+to the conversation's label. Every request it makes reads what that label
+reads, within what its user may read, files what it starts new there with no
+parameter, changes an existing row only where the row carries that same
+label (another is refused with `409 LABEL_MISMATCH` and the reason), and
+starts work on a node only at that label. So the Assistant cannot choose where
+something is filed, and cannot read at one label and write into a row at
+another, whatever text it has read. Within a turn it reads with the clearance its user held
 when the turn began: the user's standing is resolved once for the turn
 (`openAccountTools` in `src/llm/tools/assistant-tools.ts`), so a grant
 removed while a turn is running takes effect from the user's next message
 and not inside the turn. A turn ends with its reply or when the user stops
-it (`POST /assistant/conversations/:id/stop`). A key minted with no label named
-works at `members`: it reads and writes what every member reads, and its holder
-mints a new key to work at another label (`GET /api-keys` shows each key's
-label and says this). A key or a token whose label the person may no longer
-read is refused (`403 CREDENTIAL_LABEL_NOT_READABLE`). The MCP endpoint
-itself takes a key or a token: a signed-in session has no label of its own
-and is refused there.
+it (`POST /assistant/conversations/:id/stop`).
+
+A key minted with no label named is made at `members`: it reads what every
+member reads and files there, and its holder mints a new key to reach
+another label (`GET /api-keys` shows each key's label and says this). A key
+or a token whose label the person may no longer read is refused
+(`403 CREDENTIAL_LABEL_NOT_READABLE`). The MCP endpoint itself takes a key
+or a token: a signed-in session has no label of its own and is refused
+there.
 
 The operator key names no person and carries no clearance. The routes it
 guards work at the deployment's base label, `members`.

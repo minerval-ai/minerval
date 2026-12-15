@@ -47,6 +47,8 @@ import { flatStoryLine } from "@/lib/provenance-layout";
 import { ReleasedIntro, ReceivedRecord } from "./claim/InsideVersions";
 import { importanceInEffect } from "@/lib/layers";
 import type { ValueByLabel } from "@/lib/types";
+import type { NodeAtLayer } from "@/lib/published-layers";
+import { LayerDecomposition, hasLayerDecomposition } from "./published/LayerDecomposition";
 
 function fmtDate(iso: string) {
   const d = new Date(iso);
@@ -56,7 +58,7 @@ function fmtDate(iso: string) {
 }
 
 export function ClaimView({
-  detail, fixture = false, features = ALL_FEATURES_ON, publishedPages = [], published = null, judgedAbove = false, versionsAbove,
+  detail, fixture = false, features = ALL_FEATURES_ON, publishedPages = [], published = null, judgedAbove = false, versionsAbove, atLayer = null,
 }: {
   /**
    * Only inside a private deployment, for a reader who holds two labels
@@ -79,6 +81,11 @@ export function ClaimView({
    * node (ordering, contributing, citing) stays on the first tab.
    */
   published?: PublishedPageView | null;
+  /**
+   * On the public graph, read at a publisher's layer (?at=): the node's
+   * subclaims composed there, drawn in place of the decomposition.
+   */
+  atLayer?: NodeAtLayer | null;
 }) {
   const { claim, tree, instances, trajectory, record } = detail;
   // Views stated to the graph directly (§II.7) have a section of their own, so
@@ -467,7 +474,21 @@ export function ClaimView({
       {/* A safety case's structure stands where a claim's decomposition would;
           the decomposition is kept only where the page records one as well. */}
       {published?.page && <PublishedCaseStructure view={published} />}
-      {published?.page && !(hasCaseStructure(published) && published.page.arguments.length === 0 && published.page.subclaims.length === 0) && (
+      {/* Read at a publisher's layer, the subclaims are composed there (LayerDecomposition), and the page's own
+          arguments stand under them as written. */}
+      {published && hasLayerDecomposition(atLayer) && (
+        <section>
+          <h2>Decomposition</h2>
+          <LayerDecomposition at={atLayer} />
+        </section>
+      )}
+      {published?.page && hasLayerDecomposition(atLayer) && published.page.arguments.length > 0 && (
+        <section>
+          <h2>Arguments</h2>
+          <PublishedDecomposition view={published} withoutSubclaims />
+        </section>
+      )}
+      {published?.page && !hasLayerDecomposition(atLayer) && !(hasCaseStructure(published) && published.page.arguments.length === 0 && published.page.subclaims.length === 0) && (
         <section>
           <h2>Decomposition</h2>
           <p style={{ color: "var(--muted)", fontFamily: "var(--sans)", fontSize: ".8rem", marginTop: "-.3rem" }}>
@@ -492,9 +513,13 @@ export function ClaimView({
       {/* decomposition. With no subclaims the left rail says why and offers
           the funding (DecompositionState); the section is here only for a
           tree, or for retired arguments a claim with none left still keeps. */}
-      {!published && (hasTree || retiredArguments.length > 0) && <section>
+      {!published && (hasTree || retiredArguments.length > 0 || hasLayerDecomposition(atLayer)) && <section>
         <h2>Decomposition</h2>
-        {hasTree && <DecompositionTree tree={tree!} argumentChecks={argumentChecks} nodeLabel={nodeLabel} />}
+        {hasLayerDecomposition(atLayer) ? (
+          <LayerDecomposition at={atLayer} />
+        ) : (
+          hasTree && <DecompositionTree tree={tree!} argumentChecks={argumentChecks} nodeLabel={nodeLabel} />
+        )}
         {/* Arguments no longer on the claim (#541): retiring keeps an
             argument's name, page and record (§III.2), so they are listed here,
             folded away, each linking to its page with the reason. */}

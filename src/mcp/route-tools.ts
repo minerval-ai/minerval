@@ -39,6 +39,9 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { RequestAuth } from "../server/plugins/auth.js";
 import { routeKey, type CatalogRoute } from "../server/plugins/route-catalog.js";
 import { dispatchToRoute } from "./dispatch.js";
+import { REQUEST_LABELS, takesChosenLabel } from "../server/request-labels.js";
+import { LABEL_FIELD, WORK_LABEL_FIELD } from "../server/plugins/request-label.js";
+import { membersOnly as deploymentIsMembersOnly } from "../permissions.js";
 import {
   bindsInBothModes,
   holdsPermission,
@@ -523,9 +526,9 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /labels/mine": {
     name: "get_my_labels",
     note:
-      "Free. works_at is the one label this connection works at where the deployment holds " +
-      "material at more than one: everything you add is filed there, and you act only on what " +
-      "carries it.",
+      "Free. Where the deployment holds material at more than one label: labels are the ones this " +
+      "connection may name in a tool's `label`, with who reads each, and works_at is the label it was " +
+      "made at, where what it starts is filed when it names none.",
   },
 
   // ---- the gate: members-only deployments only (docs/the-gate.md) ----
@@ -610,6 +613,11 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     note: "Free. A layer's judgments are its publisher's, never this graph's: report them as the publisher's, beside this graph's own.",
   },
   "GET /published-layers/:account_id/nodes": { name: "list_published_layer_nodes" },
+  "GET /published-layers/:account_id/nodes/:node_id": {
+    name: "get_node_at_published_layer",
+    note: "Free. What it reads at the layer is the publisher's, never this graph's: say whose each judgment is.",
+  },
+  "GET /published-layers/:account_id/differences": { name: "get_published_layer_differences" },
   // A mandate another graph published here, which a request can be addressed to (published-mandate-service.ts).
   "POST /published-mandates": {
     name: "submit_published_mandate",
@@ -1183,6 +1191,23 @@ interface RouteInput {
 }
 
 const inputCache = new WeakMap<CatalogRoute, RouteInput>();
+const labelledInputCache = new WeakMap<CatalogRoute, RouteInput>();
+
+/**
+ * The `label` input a route's tool takes in a members-only deployment, or
+ * null. The catalog recorded each route before plugins/request-label.ts
+ * added the field to its body schema, so the tool is given it here: on a
+ * route that starts something new, and on one that starts work on a node
+ * at a label that reads the node's. A tool that acts on something already
+ * there takes no label: what it writes carries that thing's.
+ */
+export function labelInputFor(route: CatalogRoute): typeof LABEL_FIELD | typeof WORK_LABEL_FIELD | null {
+  if (!deploymentIsMembersOnly()) return null;
+  const rule = REQUEST_LABELS[routeKey(route.method, route.url)];
+  if (takesChosenLabel(rule)) return LABEL_FIELD;
+  if (rule?.rule === "from" && rule.orReader) return WORK_LABEL_FIELD;
+  return null;
+}
 
 /** The path params a route URL names: `:claim_id` in `/claims/:claim_id/x`. */
 export function urlParams(url: string): string[] {
@@ -1194,8 +1219,9 @@ export function urlParams(url: string): string[] {
  * properties merged, with each name remembered by where it goes back. The
  * three never share a name on an exposed route (the parity test checks).
  */
-export function routeInput(route: CatalogRoute): RouteInput {
-  const cached = inputCache.get(route);
+export function routeInput(route: CatalogRoute, label: typeof LABEL_FIELD | typeof WORK_LABEL_FIELD | null = null): RouteInput {
+  const cache = label ? labelledInputCache : inputCache;
+  const cached = cache.get(route);
   if (cached) return cached;
 
   const part = (s: unknown) => (s ?? {}) as JsonSchemaObject;
@@ -1212,7 +1238,10 @@ export function routeInput(route: CatalogRoute): RouteInput {
     if (!(name in params.properties!)) params.properties![name] = { type: "string" };
   }
   const query = part(route.schema?.querystring);
-  const body = route.schema?.body ? part(route.schema.body) : null;
+  const declaredBody = route.schema?.body ? part(route.schema.body) : null;
+  const body: JsonSchemaObject | null = label
+    ? { ...(declaredBody ?? { type: "object" }), properties: { ...(declaredBody?.properties ?? {}), label } }
+    : declaredBody;
 
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
@@ -1245,7 +1274,7 @@ export function routeInput(route: CatalogRoute): RouteInput {
     query: Object.keys(query.properties ?? {}),
     body: body ? Object.keys(body.properties ?? {}) : null,
   };
-  inputCache.set(route, input);
+  cache.set(route, input);
   return input;
 }
 
@@ -1428,7 +1457,7 @@ export function registerRouteTools(
     if (!tool) continue;
     if (missingPermission(route, auth)) continue;
     if (organizationRefusal(auth, { routeKey: key, name: tool.name })) continue;
-    const input = routeInput(route);
+    const input = routeInput(route, labelInputFor(route));
 
     server.registerTool(
       tool.name,

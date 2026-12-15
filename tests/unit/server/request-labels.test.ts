@@ -143,7 +143,7 @@ describe("every route that writes has a rule for its label", () => {
     expect(withLabel.sort()).toEqual(expected);
   });
 
-  it("offers no MCP tool a label to choose", async () => {
+  it("offers a label to the MCP tools that start something, and to no tool that acts on what is there", async () => {
     const { buildMcpServer } = await import("../../../src/mcp/server.js");
     const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
     const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
@@ -166,7 +166,7 @@ describe("every route that writes has a rule for its label", () => {
         groups: [],
         emailDomain: null,
       },
-      fixedLabel: { label: "internal", of: "API key" },
+      credentialLabel: { label: "internal", of: "API key" },
     };
     const server = buildMcpServer({ auth, requestId: "r", app });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -178,7 +178,17 @@ describe("every route that writes has a rule for its label", () => {
     const offering = tools
       .filter((t) => "label" in ((t.inputSchema as { properties?: object }).properties ?? {}))
       .map((t) => t.name);
-    expect(offering).toEqual([]);
+    // Every route whose label the person names, or may name for work on a
+    // node, and that is a tool; and none whose label comes from the row.
+    const { ROUTE_TOOLS } = await import("../../../src/mcp/route-tools.js");
+    const expected = Object.entries(REQUEST_LABELS)
+      .filter(([, rule]) => takesChosenLabel(rule) || (rule.rule === "from" && rule.orReader))
+      .map(([key]) => ROUTE_TOOLS[key]?.name)
+      .filter((name): name is string => name !== undefined && tools.some((t) => t.name === name));
+    expect(offering.sort()).toEqual(expected.sort());
+    expect(offering).toContain("start_grant_conversation");
+    expect(offering).toContain("order_assessment");
+    expect(offering).not.toContain("send_grant_message");
     await client.close();
   });
 });
@@ -223,7 +233,12 @@ describe("choosing a label", () => {
     method: "api_key",
     isService: false,
     isSession: false,
-    fixedLabel: { label: "internal", of: "API key" },
+    credentialLabel: { label: "internal", of: "API key" },
+  };
+  const assistant: RequestAuth = {
+    ...session,
+    isSession: false,
+    fixedLabel: { label: "internal", of: "Assistant conversation" },
   };
 
   it("asks nothing where the deployment has one label", () => {
@@ -250,10 +265,18 @@ describe("choosing a label", () => {
     expect(chooseLabel(publicOnly, undefined, true)).toMatchObject({ refusal: { code: "LABEL_REQUIRED", labels: ["public"] } });
   });
 
-  it("takes a credential's label from the credential, and refuses a request that names another", () => {
+  it("lets a key name any label it reads, and takes the label it was made at when it names none", () => {
     expect(chooseLabel(key, undefined, true)).toEqual({ label: "internal" });
+    expect(chooseLabel(key, "", true)).toEqual({ label: "internal" });
     expect(chooseLabel(key, "internal", true)).toEqual({ label: "internal" });
-    expect(chooseLabel(key, "public", true)).toMatchObject({ refusal: { status: 400, code: "LABEL_FIXED", label: "internal" } });
+    expect(chooseLabel(key, "public", true)).toEqual({ label: "public" });
+    expect(chooseLabel(key, "restricted", true)).toMatchObject({ refusal: { status: 403, code: "LABEL_NOT_READABLE" } });
+  });
+
+  it("holds the Assistant to its conversation's label, and refuses a request that names another", () => {
+    expect(chooseLabel(assistant, undefined, true)).toEqual({ label: "internal" });
+    expect(chooseLabel(assistant, "internal", true)).toEqual({ label: "internal" });
+    expect(chooseLabel(assistant, "public", true)).toMatchObject({ refusal: { status: 400, code: "LABEL_FIXED", label: "internal" } });
   });
 
   it("says each refusal in plain words", () => {
@@ -262,17 +285,18 @@ describe("choosing a label", () => {
         'which label it is for. Send "label" with one of: "internal", "public". There is no default, so that nothing is ' +
         "filed as public by omission. GET /labels/mine says who reads each label."
     );
-    expect(LABEL_MESSAGES.fixed({ label: "internal", of: "access token" }, "public")).toBe(
-      'This access token works at the label "internal", fixed when it was made, and the request named "public". It ' +
+    expect(LABEL_MESSAGES.fixed({ label: "internal", of: "Assistant conversation" }, "public")).toBe(
+      'This conversation works at the label "internal", fixed when it was started, and the request named "public". It ' +
         'does not choose a label for each request. Leave "label" out.'
     );
-    expect(LABEL_MESSAGES.mismatch({ label: "internal", of: "API key" }, "node", "public")).toBe(
-      'This API key works at the label "internal", and the node this request is about is labeled "public". It can read ' +
+    expect(LABEL_MESSAGES.mismatch({ label: "internal", of: "Assistant conversation" }, "node", "public")).toBe(
+      'This conversation works at the label "internal", and the node this request is about is labeled "public". It can read ' +
         "that node, and it acts only on what carries its own label, so that nothing read at one label is written where " +
-        'another label\'s readers see it. Use a credential made for "public".'
+        "another label's readers see it. Your user can do this themselves from the node's page, or in a conversation " +
+        'started at "public".'
     );
-    expect(LABEL_MESSAGES.credentialNotReadable({ label: "internal", of: "Assistant conversation" })).toBe(
-      'This conversation works at the label "internal", which this account may no longer read, so it is refused. A run ' +
+    expect(LABEL_MESSAGES.credentialNotReadable({ label: "internal", of: "access token" })).toBe(
+      'This access token was made at the label "internal", which this account may no longer read, so it is refused. A run ' +
         "or a credential never reads more than the person it acts for."
     );
   });
