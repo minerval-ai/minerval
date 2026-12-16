@@ -2,19 +2,21 @@
  * The files a commissioned coding session handed back, read one at a time
  * (docs/eval-sessions.md, "Reading its branch"; docs/experiment-sessions.md).
  *
- * An eval session's changes are a branch of the deployment's private
- * repository (EVAL_SESSION_REPO), which nobody without the deployment's
- * GitHub credential can open; an experiment session's workspace is a
- * gzipped tarball on its row. Both often hold what a reader of the report
- * needs (the committed plan, raw records, analysis scripts), so both are
- * served here the same way: a directory lists its entries, a file comes
- * back as text in windows, as a source's text does.
+ * An eval session's changes are a branch of EVAL_SESSION_REPO, and an
+ * experiment session's workspace is a branch of EXPERIMENT_SESSION_REPO;
+ * either may be private, so nobody without the deployment's GitHub
+ * credential could open them. (An experiment session from before branches
+ * kept its workspace as a gzipped tarball on its row, read here the same
+ * way.) Both often hold what a reader of the report needs (the committed
+ * plan, raw records, analysis scripts), so both are served here alike: a
+ * directory lists its entries, a file comes back as text in windows, as a
+ * source's text does.
  *
  * Who may read is who may read the session: its row is read at the
  * caller's label, and a session the caller's label does not read is not
- * found. An eval session's branch is read at the commit the worker pushed
- * (head_sha), through the deployment's GitHub credential; nothing else of
- * the repository is served, and nothing is written.
+ * found. A branch is read at the commit the worker pushed (head_sha),
+ * through the deployment's GitHub credential; nothing else of the
+ * repository is served, and nothing is written.
  */
 import { gunzipSync } from "node:zlib";
 import { loadConfig } from "../config.js";
@@ -72,33 +74,32 @@ function textOrBinary(
 }
 
 // ---------------------------------------------------------------------------
-// An eval session's branch
+// A session's branch
 // ---------------------------------------------------------------------------
 
-type GithubAsk = (path: string, accept: string) => Promise<Response>;
+/** Ask GitHub's API about a repository: `path` follows /repos/<repo>/. */
+export type GithubAsk = (repo: string, path: string, accept: string) => Promise<Response>;
 
-const githubAsk: GithubAsk = async (path, accept) => {
+const githubAsk: GithubAsk = async (repo, path, accept) => {
   const config = loadConfig();
   const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
-  return fetch(`${config.githubApiBaseUrl.replace(/\/$/, "")}/repos/${config.evalSessionRepo}/${path}`, {
+  return fetch(`${config.githubApiBaseUrl.replace(/\/$/, "")}/repos/${repo}/${path}`, {
     headers: { accept, ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
   });
 };
 
-async function evalBranchFiles(
-  id: string,
+/** A path of a branch at its pushed head, in `repo` (the setting that names it, for the message when it names none). */
+async function branchFiles(
+  session: { branch: string; head_sha: string },
+  repoSetting: { repo: string; env: string },
   path: string,
   offset: number | undefined,
   maxChars: number | undefined,
-  ask: GithubAsk
+  githubAsk: GithubAsk
 ): Promise<SessionFilesResult> {
-  const session = await getEvalSession(id);
-  if (!session) throw new SessionFilesError(`No eval session ${id} is read at this label.`);
-  if (!session.head_sha || !session.branch) {
-    throw new SessionFilesError(`Eval session ${id} pushed no branch, so it has no files to read.`);
-  }
-  const repo = loadConfig().evalSessionRepo;
-  if (!repo) throw new SessionFilesError("This deployment names no repository for eval sessions (EVAL_SESSION_REPO).", 409);
+  const repo = repoSetting.repo.trim();
+  if (!repo) throw new SessionFilesError(`This deployment names no repository for these sessions (${repoSetting.env}).`, 409);
+  const ask = (p: string, accept: string) => githubAsk(repo, p, accept);
   const where = `${session.branch} at ${session.head_sha.slice(0, 12)}`;
   const ref = `ref=${encodeURIComponent(session.head_sha)}`;
   const encoded = path.split("/").map(encodeURIComponent).join("/");
@@ -135,18 +136,47 @@ async function evalBranchFiles(
   return textOrBinary(bytes, path, where, offset, maxChars);
 }
 
+async function evalBranchFiles(
+  id: string,
+  path: string,
+  offset: number | undefined,
+  maxChars: number | undefined,
+  ask: GithubAsk
+): Promise<SessionFilesResult> {
+  const session = await getEvalSession(id);
+  if (!session) throw new SessionFilesError(`No eval session ${id} is read at this label.`);
+  if (!session.head_sha || !session.branch) {
+    throw new SessionFilesError(`Eval session ${id} pushed no branch, so it has no files to read.`);
+  }
+  const { branch, head_sha } = session;
+  return branchFiles({ branch, head_sha }, { repo: loadConfig().evalSessionRepo, env: "EVAL_SESSION_REPO" }, path, offset, maxChars, ask);
+}
+
 // ---------------------------------------------------------------------------
-// An experiment session's workspace
+// An experiment session's workspace: its branch, or, for a session from
+// before branches, the tarball kept on its row
 // ---------------------------------------------------------------------------
 
 async function experimentWorkspaceFiles(
   id: string,
   path: string,
   offset: number | undefined,
-  maxChars: number | undefined
+  maxChars: number | undefined,
+  ask: GithubAsk
 ): Promise<SessionFilesResult> {
   const session = await getExperimentSession(id);
   if (!session) throw new SessionFilesError(`No experiment session ${id} is read at this label.`);
+  if (session.branch && session.head_sha) {
+    const { branch, head_sha } = session;
+    return branchFiles(
+      { branch, head_sha },
+      { repo: loadConfig().experimentSessionRepo, env: "EXPERIMENT_SESSION_REPO" },
+      path,
+      offset,
+      maxChars,
+      ask
+    );
+  }
   const archive = await getExperimentArchive(id, "workspace");
   if (!archive) throw new SessionFilesError(`Experiment session ${id} handed back no workspace.`);
   const where = `experiment session ${id}'s workspace`;
@@ -180,7 +210,7 @@ export async function readSessionFiles(
   const path = normalizeSessionPath(input.path);
   return input.kind === "eval"
     ? evalBranchFiles(input.id, path, input.offset, input.maxChars, ask)
-    : experimentWorkspaceFiles(input.id, path, input.offset, input.maxChars);
+    : experimentWorkspaceFiles(input.id, path, input.offset, input.maxChars, ask);
 }
 
 /** The query a session-files route takes, as a JSON schema. */
@@ -192,3 +222,23 @@ export const SESSION_FILES_QUERY = {
     max_chars: { type: "integer", minimum: 1, description: "For a file: at most this many characters (12000 by default, 20000 at most)." },
   },
 } as const;
+
+/**
+ * An experiment session's workspace whole, as a gzipped tarball: its branch
+ * at the pushed head, from GitHub through the deployment's credential, or
+ * the tarball kept on the row of a session from before branches. Null when
+ * there is neither.
+ */
+export async function experimentWorkspaceTarball(
+  session: { id: string; branch: string | null; head_sha: string | null },
+  ask: GithubAsk = githubAsk
+): Promise<Buffer | null> {
+  if (session.branch && session.head_sha) {
+    const repo = loadConfig().experimentSessionRepo.trim();
+    if (!repo) throw new SessionFilesError("This deployment names no repository for these sessions (EXPERIMENT_SESSION_REPO).", 409);
+    const res = await ask(repo, `tarball/${encodeURIComponent(session.head_sha)}`, "application/vnd.github+json");
+    if (!res.ok) throw new SessionFilesError(`GitHub answered ${res.status} for ${session.branch}.`, 502);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  return getExperimentArchive(session.id, "workspace");
+}

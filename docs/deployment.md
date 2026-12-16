@@ -451,11 +451,12 @@ Eval sessions: Claude Code sessions, commissioned like research, that design and
 
 #### `[experiment_sessions]`
 
-Experiment sessions: Claude Code sessions, commissioned like research, that design and run experiments on models (Inspect and the like), pre-registered before any model under test is called ([experiment-sessions.md](experiment-sessions.md)). The worker that runs them is `npm run worker:experiment`. They share the container harness with eval sessions and nothing else: no repository, no copy of Minerval.
+Experiment sessions: Claude Code sessions, commissioned like research, that design and run experiments on models (Inspect and the like), pre-registered before any model under test is called ([experiment-sessions.md](experiment-sessions.md)). The worker that runs them is `npm run worker:experiment`. They share the container harness with eval sessions; they start from no repository and no copy of Minerval, and push what they made to a repository of their own.
 
 | Name | What it sets | Environment variable |
 |---|---|---|
 | `enabled` | Whether the worker launches sessions. `false`, the starting value. | `EXPERIMENT_SESSIONS_ENABLED` |
+| `repo` | The repository a session's history is pushed to as its branch, `experiment/<id>`, as `owner/name`. Private unless anyone reads the deployment and sessions work at an open label. None by default, and sessions cannot be switched on until one is named. | `EXPERIMENT_SESSION_REPO` |
 | `model` | The Claude model a session runs on unless its commission names another. The models it experiments on are any the deployment's providers serve. | `EXPERIMENT_SESSION_MODEL` |
 | `launcher` | `"docker"`, the starting value, or `"ecs"`, as for eval sessions. | `EXPERIMENT_SESSION_LAUNCHER` |
 | `image` | The session image, built from `experiment-session/`. | `EXPERIMENT_SESSION_IMAGE` |

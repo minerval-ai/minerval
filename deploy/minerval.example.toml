@@ -332,6 +332,7 @@ cap_text_assessment_owls = 10
 # test is called. A worker of their own: npm run worker:experiment.
 # [experiment_sessions]
 # enabled = false
+# repo = "your-org/minerval-experiments"
 # model = "claude-opus-5-5"
 # launcher = "docker"
 # image = "minerval-experiment-session:latest"
