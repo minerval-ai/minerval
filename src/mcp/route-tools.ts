@@ -363,6 +363,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /eval-sessions": { name: "list_eval_sessions" },
   "GET /eval-sessions/:id": { name: "get_eval_session" },
   "GET /eval-sessions/:id/report": { name: "get_eval_session_report" },
+  "GET /eval-sessions/:id/files": { name: "read_eval_session_files" },
   "POST /eval-sessions/:id/cancel": { name: "cancel_eval_session" },
 
   // ---- experiment sessions (docs/experiment-sessions.md) ----
@@ -377,6 +378,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /experiment-sessions": { name: "list_experiment_sessions" },
   "GET /experiment-sessions/:id": { name: "get_experiment_session" },
   "GET /experiment-sessions/:id/report": { name: "get_experiment_session_report" },
+  "GET /experiment-sessions/:id/files": { name: "read_experiment_session_files" },
   "POST /experiment-sessions/:id/cancel": { name: "cancel_experiment_session" },
 
   // ---- sources ----
@@ -393,7 +395,8 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     note: "Titles, addresses and where each stands, never a document's text: get_source_document reads that.",
   },
   "GET /sources/:source_id": { name: "get_source" },
-  "GET /sources/:source_id/context": { name: "get_source_context" },
+  "GET /sources/:source_id/context": { name: "get_source_usage" },
+  "GET /sources/:source_id/nodes": { name: "get_source_nodes" },
   "GET /sources/:source_id/examinations": { name: "get_source_examinations" },
   "GET /sources/:source_id/document": { name: "get_source_document" },
   "GET /jobs/:job_id": { name: "get_job" },
@@ -943,7 +946,7 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "GET /experiment-sessions/:id/transcript":
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_experiment_session and get_experiment_session_report carry what an agent needs.",
   "GET /experiment-sessions/:id/workspace":
-    "A gzipped tarball of the session's code, logs and data, for a person or a replication to download and unpack; get_experiment_session_report carries what an agent needs to read.",
+    "A gzipped tarball of the session's code, logs and data, for a person or a replication to download and unpack; read_experiment_session_files reads it a file at a time.",
   "POST /outside/mandates": OUTWARD_WORDS,
   "POST /outside/mandates/conversations/:conversation_id/messages": OUTWARD_WORDS,
   "POST /outside/assistant/conversations": OUTWARD_ASSISTANT,

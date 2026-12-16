@@ -181,7 +181,7 @@ that document for its own sake. Your subject is the document, not any
 claim that rests on it: what it says and in whose voice, whether its
 methods and evidence carry its conclusions, where a passage read alone
 would mislead about the whole, and how others have copied it and drawn on
-it (get_source_context shows its lineage, and get_source_examinations what
+it (get_source_usage shows its lineage, and get_source_examinations what
 earlier examinations of it covered and found). What the review is worth
 is what a later reader of the document, whatever brings them to it, learns
 from what you record on its page.

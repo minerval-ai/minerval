@@ -204,6 +204,7 @@ describe("runCorrespondent", () => {
         // commission's description sends it here before it sets a budget.
         "cost_sheet",
         "feed_items",
+        "read_session_files",
         "get_research_run",
         "search_candidates",
         "get_candidate",

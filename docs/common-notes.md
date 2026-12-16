@@ -81,12 +81,16 @@ run:
   read with `notewriter_api_me` each run), its notes held for the manager,
   how many are posted and their votes, posted notes that are stale, and
   notes recently held back with the manager's reason;
-- three tools (`src/llm/tools/common-notes-tools.ts`):
-  - `common_notes_passages`: the passages the graph recorded in the posts
-    the feed brought in, each with the graph's judgment of its node, the
-    node's page;
+- the posts Common Notes listed in the last three days, each with whether
+  the graph has read it (its source id, how many nodes it recorded and how
+  many are judged) and the notes already proposed on it;
+- two tools (`src/llm/tools/common-notes-tools.ts`):
   - `propose_common_note`: proposes a note, which is held;
   - `list_my_common_notes`: its notes and what became of them.
+
+It reads a post with `read_page`, and what the graph holds from it with
+`get_source_nodes` (`src/llm/tools/source-read-tools.ts`), which every
+agent has.
 
 Its feed updates, plan and workspace work as for any correspondent.
 

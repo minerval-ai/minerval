@@ -9,6 +9,7 @@
  * against the run's budget (#299). Acts through tools -- no structured
  * return value.
  */
+import { getSourceReadToolDefinitions } from "../tools/source-read-tools.js";
 import { nodeAssessed, reviewBeforeFirstAssessment, unreviewedInstancesNote } from "../../services/instance-review-service.js";
 import { PublicGraphNodeError, publicGraphJudges } from "../../services/mirrored-node-service.js";
 import { toolUseLoop } from "../client.js";
@@ -63,6 +64,7 @@ import { executeLookoutTool, getLookoutToolDefinitions, nodeLookoutNote } from "
 import { executeNodeFundTool, getNodeFundToolDefinition, nodeFundNote } from "../tools/node-fund-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { executePolicyReadTool, getPolicyReadToolDefinition } from "../tools/policy-read-tool.js";
 import { executeLeaveStandingTool, getLeaveStandingToolDefinition, LEAVE_STANDING_TOOL_NAME } from "../tools/leave-standing-tool.js";
 import { oneLabelOnly } from "../../services/judgment-version-service.js";
@@ -965,7 +967,7 @@ async function runClaimStewardImpl(input: {
     ...getLookoutToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     // Where a page may be shown below its label, the policy it would be
     // shown under (label-note.ts). Not on the public graph.
     ...(oneLabelOnly() ? [] : [getPolicyReadToolDefinition()]),
@@ -1003,6 +1005,8 @@ async function runClaimStewardImpl(input: {
     // node (§II.6), a rival to link laterally.
     getNodeProposalToolDefinition(),
     ...getRequestToolDefinitions(kindRole),
+    // What the graph holds from a document, and how the document is used.
+    ...getSourceReadToolDefinitions(),
     getMatcherToolDefinition(),
     ...elicitTools,
     ...pangramTools.definitions,
@@ -1300,6 +1304,8 @@ ${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${unreviewedNot
     if (lookoutOutput !== null) return lookoutOutput;
     const feedItems = await executeFeedItemsTool(name, toolInput);
     if (feedItems !== null) return feedItems;
+    const sessionFiles = await executeSessionFilesTool(name, toolInput);
+    if (sessionFiles !== null) return sessionFiles;
     const sqlOutput = await executeSqlTool(name, toolInput);
     if (sqlOutput !== null) return sqlOutput;
     const policyOutput = await executePolicyReadTool(name, toolInput);

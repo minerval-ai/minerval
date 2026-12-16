@@ -375,7 +375,7 @@ support matters:
 - A document the support rests on has a page of its own.
   `get_source_examinations` gives what examinations of it covered and
   found, passage by passage, including reviews of the whole document for
-  its own sake; `get_source_context` shows how it has been copied and drawn
+  its own sake; `get_source_usage` shows how it has been copied and drawn
   on, and where those uses depart from what it says. A finding is the
   examination's statement about the document, not a verdict on it or on
   the claim: report it as such, with what was not examined.

@@ -62,10 +62,12 @@ officers commission one from the mandate's money in the same way.
 `GET /experiment-sessions/:id` shows one (status, spend, pre-registrations,
 the models it called, report), `GET /experiment-sessions/:id/report` is the
 report as text with its pre-registrations, `GET /experiment-sessions/:id/workspace`
-downloads its workspace, `GET /experiment-sessions/:id/transcript` downloads
-its transcript, and `POST /experiment-sessions/:id/cancel` stops it. The
-workspace and the transcript are files for a person to download, so they
-are not MCP tools.
+downloads its workspace, `GET /experiment-sessions/:id/files` reads it a
+file at a time, `GET /experiment-sessions/:id/transcript` downloads its
+transcript, and `POST /experiment-sessions/:id/cancel` stops it. The
+workspace tarball and the transcript are files for a person to download, so
+they are not MCP tools; reading the workspace's files is
+(`read_experiment_session_files`).
 
 ## How a session runs
 
@@ -167,12 +169,13 @@ names them.
   that ended without one is asked once to give it.
 - **The files the findings rest on**, read by the runner from the
   workspace when the session ends, under the limits an eval session's are
-  read under ([eval-sessions.md](eval-sessions.md), "What comes back"). The
-  workspace is for a person to download and no agent of the graph reads it,
-  so these are filed with the report for the Stewards who weigh it.
+  read under ([eval-sessions.md](eval-sessions.md), "What comes back"). They are
+  filed with the report, so the evidence is in the source a Steward weighs.
 - **The workspace**: `/work/experiment` with its git history, Inspect's
   logs and the session's data, as a gzipped tarball, caches and virtual
-  environments left out.
+  environments left out. `GET /experiment-sessions/:id/files?path=` (MCP
+  `read_experiment_session_files`; the agents' `read_session_files`) reads
+  it a file at a time: a directory's entries, or a file's text in windows.
 - **The transcript**: the session's Claude Code JSONL files, gzipped.
 
 When the report bears on claims, it is filed as a source on each, at

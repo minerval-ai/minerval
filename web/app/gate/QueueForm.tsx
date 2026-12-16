@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import type { FormState } from "@/components/admin/ActionForm";
 import { Icon } from "@/components/work/icons";
+import { useCountsAfter } from "@/components/work/counts-changed";
 
 // The form for the item chosen at a gate: the parts are whatever the page
 // puts inside it, each with a tick box, and the bar at its foot consents,
@@ -31,6 +32,7 @@ export function QueueForm({
   children: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  useCountsAfter(state);
   // Said here, before anything is sent: a form that has been sent comes back
   // with its ticks cleared, and a person who forgot the reason should not
   // have to tick everything again.

@@ -47,10 +47,9 @@ describe("kind tool definitions", () => {
     expect(getRequestToolDefinitions("curator").map((t) => t.name)).toContain("set_request_targets");
   });
 
-  it("let every agent that files a request read a document's context, and list documents for the Curator alone (#865)", () => {
+  it("let every agent that files a request ask for a document's review, and list documents for the Curator alone (#865)", () => {
     for (const role of ["claim_steward", "question_steward", "curator", "researcher"] as const) {
       const names = getRequestToolDefinitions(role).map((t) => t.name);
-      expect(names).toContain("get_source_context");
       expect(names.includes("list_documents_for_review")).toBe(role === "curator");
       const file = getRequestToolDefinitions(role).find((t) => t.name === "file_request")!;
       expect(Object.keys((file.input_schema as { properties: object }).properties)).toContain("source_ids");

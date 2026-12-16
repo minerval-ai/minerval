@@ -14,6 +14,8 @@
  *     pre-registrations: the address it is filed at as a source.
  *   GET  /experiment-sessions/:id/workspace  the session's workspace (its
  *     code, Inspect's logs, its data) as a gzipped tarball.
+ *   GET  /experiment-sessions/:id/files  one path of that workspace: a
+ *     directory's entries, or a file's text in windows.
  *   GET  /experiment-sessions/:id/transcript  the session's transcript
  *     (gzipped JSONL), for whoever commissioned it or funds the mandate
  *     that did.
@@ -25,6 +27,7 @@
  * working, is its commissioner's, as an eval session's is.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { readSessionFiles, SessionFilesError, SESSION_FILES_QUERY } from "../services/session-files.js";
 import { presentsCredentials } from "../server/plugins/auth.js";
 import { optionalAuthHook } from "../server/optional-auth.js";
 import { requirePermission } from "../server/require-permission.js";
@@ -171,6 +174,31 @@ export async function experimentSessionsRoutes(app: FastifyInstance): Promise<vo
         .type("application/gzip")
         .header("content-disposition", `attachment; filename="experiment-session-${session.id}.tar.gz"`)
         .send(archive);
+    },
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { path?: string; offset?: number; max_chars?: number } }>("/experiment-sessions/:id/files", {
+    schema: {
+      tags: ["experiment-sessions"],
+      summary:
+        "One path of an experiment session's workspace as it handed it back: a directory's entries, or a file's text in windows",
+      params: idParams,
+      querystring: SESSION_FILES_QUERY,
+    },
+    preHandler: [optionalAuth],
+    handler: async (request, reply) => {
+      try {
+        return await readSessionFiles({
+          kind: "experiment",
+          id: request.params.id,
+          path: request.query.path,
+          offset: request.query.offset,
+          maxChars: request.query.max_chars,
+        });
+      } catch (err) {
+        if (err instanceof SessionFilesError) return reply.code(err.status).send({ error: err.message });
+        throw err;
+      }
     },
   });
 
