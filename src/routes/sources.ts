@@ -14,6 +14,12 @@ import { getSourceFacts } from "../services/source-facts-service.js";
 import { getSourceDocument } from "../services/source-segment-service.js";
 import { listExaminations } from "../services/examination-service.js";
 import { getSourceContext } from "../services/source-context-service.js";
+import {
+  DEFAULT_SOURCE_NODES_PAGE,
+  MAX_SOURCE_NODES_PAGE,
+  SOURCE_NODES_DESCRIPTION,
+  getSourceNodes,
+} from "../services/source-nodes-service.js";
 import { requireAnyPermission, requirePermission } from "../server/require-permission.js";
 import { standingOf } from "../permissions.js";
 import { SOURCE_LIST_MAX_LIMIT, SOURCE_LIST_STATUSES, listSources } from "../services/source-list-service.js";
@@ -149,6 +155,44 @@ export async function sourceRoutes(app: FastifyInstance): Promise<void> {
       return reply.send(context);
     },
   });
+
+  // GET /sources/:source_id/nodes — what the graph holds from the document
+  // (services/source-nodes-service.ts): the nodes it states, with the
+  // passages recorded from it and each node's judgment, and the nodes it is
+  // drawn on for. The agents read the same as get_source_nodes.
+  app.get<{ Params: { source_id: string }; Querystring: { limit?: number; offset?: number } }>(
+    "/:source_id/nodes",
+    {
+      schema: {
+        tags: ["sources"],
+        summary: "What the graph holds from a source: the nodes it states, with passages and judgments",
+        description: SOURCE_NODES_DESCRIPTION,
+        params: {
+          type: "object",
+          properties: { source_id: { type: "string", format: "uuid" } },
+        },
+        querystring: {
+          type: "object",
+          properties: {
+            limit: { type: "integer", minimum: 1, maximum: MAX_SOURCE_NODES_PAGE, default: DEFAULT_SOURCE_NODES_PAGE },
+            offset: { type: "integer", minimum: 0, default: 0 },
+          },
+        },
+      },
+      handler: async (request, reply) => {
+        const nodes = await getSourceNodes(request.params.source_id, {
+          limit: request.query.limit,
+          offset: request.query.offset,
+        });
+        if (!nodes) {
+          return reply.code(404).send({
+            error: { code: "NOT_FOUND", message: "Source not found", request_id: request.id },
+          });
+        }
+        return reply.send(nodes);
+      },
+    }
+  );
 
   // GET /sources/:source_id/examinations — the in-depth checks of a
   // document (#507): each with its brief and who commissioned it (while

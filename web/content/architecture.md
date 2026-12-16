@@ -1764,7 +1764,7 @@ count limits them. A PDF is shown as a document on Claude models only, and
 EPS figures cannot be shown at all. The Claim Steward has the same two
 tools. Every tier also has the graph's read tools
 (`search_claims`, `get_claim`, `get_decomposition`, `get_dependents`,
-`get_argument`, `get_source`, `get_source_examinations`, `get_source_context`, and on a request or scoping run
+`get_argument`, `get_source_nodes`, `get_source_usage`, `get_source`, `get_source_examinations`, and on a request or scoping run
 `get_request` and `list_requests`, without who funded the work), the issue
 tools every agent carries (`raise_issue` and its companions), the
 Elicit search tools and the Pangram tools (`pangram_check_ai`,
@@ -1833,7 +1833,7 @@ own sake is a request that bears on that document and on no node
 one, the Curator keeps it, and a mandate funds it or not like any request.
 Nothing files or buys one automatically, and there is no candidacy
 threshold: whether a document deserves a review is the filer's judgment,
-made from what `get_source_context` records about it (lineage, prominence,
+made from what `get_source_usage` records about it (lineage, prominence,
 the reviews it has had and the requests on it), and the Curator can read
 the documents the graph rests on, sorted by whichever figure it chooses,
 with `list_documents_for_review`. The full work on such a request opens a

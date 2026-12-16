@@ -103,7 +103,7 @@ saves a wasted conversation.
   a review of that document for its own sake: what it says, whether its
   methods carry its conclusions, how others have drawn on it, recorded on
   its page. Nothing buys one automatically; whether a document is worth
-  one is your user's judgment and the mandate's, and `get_source_context`
+  one is your user's judgment and the mandate's, and `get_source_usage`
   shows what the graph records about it.
 - Formalizing a mathematical claim and funding proof attempts on it.
 - Checking a region's coherence: Consistency Checker sweeps of a topic

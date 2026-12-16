@@ -10,9 +10,9 @@
  *   add_subquestion, add_answer, remove_answer, set_answer_relation,
  *   update_question_assessment, record_question_instance.
  * - Request tools, for Stewards and the Curator: file_request,
- *   list_requests, revise_request, close_request, and get_source_context,
- *   for judging whether a document deserves a review of its own (#865); the
- *   Curator also has set_request_targets and list_documents_for_review.
+ *   list_requests, revise_request, close_request; the Curator also has
+ *   set_request_targets and list_documents_for_review. The reads of one
+ *   document (get_source_nodes, get_source_usage) are source-read-tools.ts's.
  * - change_node_kind, for the Curator.
  *
  * The services (quantity-service, question-service, request-service,
@@ -23,7 +23,6 @@
 import type { MatchOutcome } from "../../services/request-matching-service.js";
 import { CUT_RULE } from "../../services/quote-elision.js";
 import { recordedQuoteProblem } from "../../services/source-map-service.js";
-import { oneSourceForAddressSql } from "../../services/layer-service.js";
 import { refusalForCaller } from "../../db/clearance.js";
 import { mirroredNode, mirroredRefusalForAgent, mirroredRowMessage } from "../../services/mirrored-node-service.js";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -67,9 +66,9 @@ import {
 } from "../../services/request-service.js";
 import { requestToActOn } from "../../services/request-adoption-service.js";
 import { changeNodeKind } from "../../services/reconciliation-service.js";
+import { executeSourceReadTool } from "./source-read-tools.js";
 import {
   DOCUMENT_REVIEW_ORDERS,
-  getSourceContext,
   listDocumentsForReview,
   type DocumentReviewOrder,
 } from "../../services/source-context-service.js";
@@ -533,8 +532,8 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
         "does not hold yet (bears_on_text). A request that bears on one document and on no node " +
         "asks for a review of that document for its own sake: whoever takes it up reads it " +
         "whole and records what it examined and found on the document's page, for every later " +
-        "reader. Whether a document deserves that is your judgment (get_source_context shows " +
-        "what the graph records about it); say in why what about the document makes it worth " +
+        "reader. Whether a document deserves that is your judgment (get_source_usage shows " +
+        "how it is used across the graph, get_source_nodes what the graph holds from it); say in why what about the document makes it worth " +
         "the cost. Look at the open requests first (list_requests, by claim_id or source_id) " +
         "and join one that asks for the same thing. " +
         "budget_usd: what doing it should cost, if you can say (the costing skill says how to " +
@@ -581,7 +580,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
           source_ids: {
             type: "array",
             items: { type: "string" },
-            description: "Sources the graph holds, by id (from a provenance map, an instance, or get_source_context).",
+            description: "Sources the graph holds, by id (from a provenance map, an instance, or get_source_nodes).",
           },
           source_urls: { type: "array", items: { type: "string" } },
           bears_on_text: { type: "string" },
@@ -658,26 +657,6 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
         required: ["request_id", "state", "note"],
       },
     },
-    {
-      name: "get_source_context",
-      description:
-        "What the graph records about one document across all its uses: lineage (the documents " +
-        "it draws on and that draw on it, by relation and fidelity, and where a use departs from " +
-        "what it says), prominence (republished copies; the claims whose map it is in and where " +
-        "it stands in them; what the Stewards found reading it), reviews (reviews of it for its " +
-        "own sake, with the request each was asked in and how much of it each covered, " +
-        "examinations commissioned for a claim, and the requests bearing on it), and a dated " +
-        "history. The figures are inputs to judgment, not a score: read them when deciding " +
-        "whether a document deserves a review of its own, and before asking for one. By " +
-        "source_id, or url for a document the graph may hold.",
-      input_schema: {
-        type: "object" as const,
-        properties: {
-          source_id: { type: "string" },
-          url: { type: "string" },
-        },
-      },
-    },
   ];
   if (role === "curator") {
     tools.push({
@@ -691,7 +670,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
         "sort by (drawn_on, divergent_uses, copies, claims, readings); each is a different reason " +
         "a document may matter, and none decides it. unreviewed: true leaves out documents " +
         "already reviewed. This lists; it files nothing. Read a document's context " +
-        "(get_source_context) before asking for its review with file_request.",
+        "(get_source_usage) before asking for its review with file_request.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -991,6 +970,10 @@ export async function executeKindTool(
   input: Record<string, unknown>,
   ctx: KindToolContext
 ): Promise<string | null> {
+  // The reads of one document travel with the kind tools to the Stewards
+  // and the Curator, and with the graph reads to every other agent.
+  const sourceRead = await executeSourceReadTool(name, input);
+  if (sourceRead !== null) return sourceRead;
   if (!KIND_TOOL_NAMES.has(name)) return null;
   try {
     // A Steward writes only to its own node (Part VII; #757). Other roles
@@ -1338,7 +1321,7 @@ async function executeKindToolImpl(
       for (const id of ids(input.source_ids)) {
         if (!UUID_RE.test(id)) return refuse(`source_id "${id}" is not a source id.`);
         const [known] = await rawQuery<{ id: string }>(`SELECT id FROM sources WHERE id = $1`, [id]);
-        if (!known) return refuse(`No source ${id} exists. Take source ids from a provenance map or get_source_context.`);
+        if (!known) return refuse(`No source ${id} exists. Take source ids from a provenance map, an instance or get_source_nodes.`);
         sourceIds.push(id);
       }
       for (const url of ids(input.source_urls)) {
@@ -1425,29 +1408,6 @@ async function executeKindToolImpl(
           // never whether it was paid for (the public page discloses that).
           work: r.work.map(({ funded_by: _funded, ...w }) => w),
         })),
-      });
-    }
-
-    case "get_source_context": {
-      let sourceId = str(input.source_id);
-      if (!sourceId && str(input.url)) {
-        const [row] = await rawQuery<{ id: string }>(
-          `SELECT id FROM sources WHERE url = $1${oneSourceForAddressSql() || " ORDER BY retrieved_at LIMIT 1"}`,
-          [str(input.url)]
-        );
-        if (!row) return refuse(`The graph holds no source at ${str(input.url)}.`);
-        sourceId = row.id;
-      }
-      if (!UUID_RE.test(sourceId)) return refuse("Name the document: source_id, or url.");
-      const context = await getSourceContext(sourceId);
-      if (!context) return refuse(`No source ${sourceId} exists.`);
-      const HISTORY = 30;
-      return JSON.stringify({
-        success: true,
-        source_id: sourceId,
-        ...context,
-        history: context.history.slice(0, HISTORY),
-        ...(context.history.length > HISTORY ? { history_total: context.history.length } : {}),
       });
     }
 

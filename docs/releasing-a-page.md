@@ -568,7 +568,8 @@ The first two are designed in #1326, the third in #1325.
   and date of a hold already placed, and the lists of hold and end reasons
   are served with `list_releases` and `get_gate_queue`.
 - A node at the destination label for a page whose node the destination
-  cannot read.
+  cannot read. A page still arrives only as a source; the node itself goes
+  down as a selection ([the-gate.md](the-gate.md), "A selection").
 - Additions a deployment makes to a role's prompt. The record names none
   because none can be made yet. A deployment shapes what the Redactor does
   through the boundary's policy instead, its categories and its guidelines

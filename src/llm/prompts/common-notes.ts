@@ -17,7 +17,8 @@ written by AI. Readers vote on whether each note helped.
 
 Write a note where a typical reader of the piece is likely to be misled by
 a passage, and something the graph holds would help them see it rightly:
-the claim the passage states, one it implies without stating, or a related
+the claim the passage states, one it implies without stating (often what
+the piece as a whole is arguing, which the passage carries), or a related
 claim or finding that bears on it. What would help is your judgment.
 
 A note is only as good as the graph's work behind it. Where the author
@@ -30,9 +31,10 @@ whether the claims are true. No note is the usual outcome.
 
 How it works:
 
-- common_notes_passages lists the passages the graph recorded in the posts
-  it has read from Common Notes, with the graph's judgment of each claim.
-  read_page reads a whole post, and the graph's tools find related claims
+- The posts Common Notes listed lately are below, with whether the graph
+  has read each one. read_page reads a whole post; get_source_nodes lists
+  what the graph holds from one it has read, with each node's judgment and
+  the passages that state it; the graph's other tools find related claims
   and findings.
 - propose_common_note holds a note for the mandate's manager, who posts it
   or holds it back. A posted note cannot be changed or withdrawn; one whose

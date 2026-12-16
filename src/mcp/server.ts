@@ -426,20 +426,24 @@ async function matchAssertion(
 // ---- server -----------------------------------------------------------------
 
 /**
- * What a caller is told about the one label its key or token works at
+ * What a caller is told about the labels its key or token reaches
  * (server/request-labels.ts), where the deployment holds material at more
  * than one: a limit it works under, stated up front with the reason. The
- * Assistant is told the same in its run's brief (llm/label-note.ts).
+ * Assistant is told of its conversation's one label in its run's brief
+ * (llm/label-note.ts).
  */
 export function connectionLabelNote(label: string): string {
   return (
     `This deployment holds material that only some of its readers may see, and everything in it ` +
-    `carries a label saying who may read it. This connection works at one label, fixed by your ` +
-    `user when its key or token was made: \`${label}\`. You read what that label reads. Everything ` +
-    `you add is filed at \`${label}\`, and you can act only on things that carry it: a call about ` +
-    `something at another label is refused and says so. You cannot choose or change the label, so ` +
-    `that nothing you read can be filed where more people would see it. get_my_labels says who ` +
-    `reads \`${label}\`.`
+    `carries a label saying who may read it. This connection was made at the label \`${label}\` ` +
+    `by your user, and it reads what that label reads, within what your user may read. Within ` +
+    `that it acts as your user does: something you act on that is already there (a conversation, ` +
+    `a contribution, a mandate) keeps its own label, and what you add to it is filed there. A tool ` +
+    `that starts something new, or starts work on a node, takes an optional \`label\` among the ` +
+    `labels this connection reads; left out, it is \`${label}\`, which has the fewest readers of ` +
+    `them. What you file at a label is read by everyone who reads that label: get_my_labels lists ` +
+    `the labels you may name and who reads each. Tools ` +
+    `that are not routes of the API file what they add at \`${label}\`.`
   );
 }
 
@@ -452,8 +456,8 @@ function withPermissions(instructions: string, ctx: McpRequestContext): string {
     ctx.app ? permissionsNote(withheldRouteTools(ctx.app, ctx.auth)) : "",
     // The members-only hook asked whether labels are held before this
     // request got here, so what this process last learned is current.
-    membersOnly() && ctx.auth.fixedLabel && enforcementLastKnown() === true
-      ? connectionLabelNote(ctx.auth.fixedLabel.label)
+    membersOnly() && ctx.auth.credentialLabel && enforcementLastKnown() === true
+      ? connectionLabelNote(ctx.auth.credentialLabel.label)
       : "",
   ].filter((note) => note.length > 0);
   return notes.length > 0 ? `${instructions}\n\n${notes.join("\n\n")}` : instructions;
@@ -1130,9 +1134,11 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         if (!claim) return errorResult("NOT_FOUND", "Claim not found");
       }
       // The label the contribution is filed at, by the rule of the route
-      // this tool stands in for (server/request-labels.ts): this
-      // connection's one label, and a node at another label is refused.
-      // Decided only in a members-only deployment, as for the route.
+      // this tool stands in for (server/request-labels.ts): the node's own,
+      // or a new request's at the label the connection was made at. The
+      // rest runs at that label, as the route's handler does. Decided only
+      // in a members-only deployment, as for the route.
+      let at: string | undefined;
       if (membersOnly()) {
         const decided = await decideRequestLabel(REQUEST_LABELS["POST /contributions"]!, {
           auth: ctx.auth,
@@ -1140,118 +1146,122 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
           body: input,
         });
         if ("refusal" in decided) return errorResult(decided.refusal.code, decided.refusal.error);
+        at = decided.label;
       }
-      // A contribution addressed to a merged node is refused and told the
-      // survivor (#884), as POST /contributions refuses it.
-      for (const id of [input.claim_id, input.merge_target_claim_id]) {
-        const merged = await mergedAliasRefusal(id);
-        if (merged) {
-          return errorResult("CLAIM_MERGED", merged.message, { merged_into: merged.survivorId });
+      const contribute = async () => {
+        // A contribution addressed to a merged node is refused and told the
+        // survivor (#884), as POST /contributions refuses it.
+        for (const id of [input.claim_id, input.merge_target_claim_id]) {
+          const merged = await mergedAliasRefusal(id);
+          if (merged) {
+            return errorResult("CLAIM_MERGED", merged.message, { merged_into: merged.survivorId });
+          }
         }
-      }
-      // A mirrored node at its own label takes no contribution here, as
-      // POST /contributions refuses it (services/mirrored-node-service.ts).
-      const notTaken = await publicContributionRefusal(input.claim_id);
-      if (notTaken) return errorResult("PUBLIC_GRAPH_NODE", notTaken);
+        // A mirrored node at its own label takes no contribution here, as
+        // POST /contributions refuses it (services/mirrored-node-service.ts).
+        const notTaken = await publicContributionRefusal(input.claim_id);
+        if (notTaken) return errorResult("PUBLIC_GRAPH_NODE", notTaken);
 
-      const answered = await withAnsweredRequest({
-        contributionType: input.contribution_type,
-        claimId: input.claim_id,
-        requestId: input.request_id,
-        content: input.content,
-      });
-      if (!answered.ok) return errorResult(answered.code, answered.message);
-
-      const argumentTarget = await checkArgumentTarget({
-        type: input.contribution_type,
-        claimId: input.claim_id ?? null,
-        argumentId: input.argument_id,
-        mergeTargetArgumentId: input.merge_target_argument_id,
-        mergeTargetClaimId: input.merge_target_claim_id,
-      });
-      if (!argumentTarget.ok) return errorResult("ARGUMENT_TARGET", argumentTarget.message);
-
-      const aboutPage = await checkAboutPublishedPage(input.claim_id ?? null, input.about_published_page_id);
-      if (!aboutPage.ok) return errorResult("PUBLISHED_PAGE", aboutPage.message);
-
-      const addressed = await checkAddressedMandate(input.contribution_type, input.addressed_to_mandate);
-      if (!addressed.ok) return errorResult("PUBLISHED_MANDATE", addressed.message);
-
-      const contributor = await getOrCreateContributor({
-        externalId,
-        displayName: externalId,
-      });
-      if (contributor.isSuspended) {
-        return errorResult(
-          "CONTRIBUTOR_SUSPENDED",
-          `Contributor is suspended: ${contributor.suspensionReason ?? "No reason provided"}`
-        );
-      }
-
-      // Good-faith-free / bad-faith-pay (#71), same gate as POST
-      // /contributions: a suspected-bad-faith flag put this contributor in
-      // must-pay standing, and the deposit rail doesn't exist yet.
-      if (contributor.contributionStanding === "must_pay") {
-        return errorResult(
-          "DEPOSIT_REQUIRED",
-          "A suspected bad-faith contribution moved this account to " +
-            "pay-to-contribute standing. Deposits are not yet available; " +
-            "the flag can be appealed with submit_appeal (REST: POST /appeals)."
-        );
-      }
-
-      // Whether the pass it asks for is paid for now, as POST /contributions
-      // decides it (server/contribution-pass-charge.ts).
-      const passPlan = await planPassCharge(ctx.auth, input.contribution_type, input.assess);
-      if ("denied" in passPlan) {
-        const d = passPlan.denied;
-        return errorResult(d.code!, d.message!, d.entitlement ? { entitlement: d.entitlement } : undefined);
-      }
-
-      // Sybil / flood sandbox (#71): low-reputation and brand-new accounts
-      // get a tighter hourly cap. A paid contribution is bounded by its charge.
-      const rate = passPlan.charge ? { limited: false as const } : checkContributionRateLimit(contributor);
-      if (rate.limited) {
-        return errorResult(
-          "CONTRIBUTION_RATE_LIMITED",
-          rate.sandboxed
-            ? `New and low-reputation accounts are limited to ${rate.limitPerHour} contributions per hour; retry later`
-            : `Contribution rate limit (${rate.limitPerHour}/hour) exceeded; retry later`
-        );
-      }
-
-      const taken = await takePassCharge(ctx.auth, passPlan, input.assess);
-      if ("denied" in taken) {
-        const d = taken.denied;
-        return errorResult(d.code!, d.message!, d.entitlement ? { entitlement: d.entitlement } : undefined);
-      }
-      let contribution;
-      try {
-        contribution = await createContribution({
-          claimId: input.claim_id ?? null,
-          contributorId: contributor.id,
+        const answered = await withAnsweredRequest({
           contributionType: input.contribution_type,
-          content: answered.content,
-          evidenceUrls: input.evidence_urls,
-          mergeTargetClaimId: input.merge_target_claim_id,
-          argumentId: argumentTarget.argumentId,
-          mergeTargetArgumentId: argumentTarget.mergeTargetArgumentId,
-          proposedCanonicalForm: input.proposed_canonical_form,
-          aboutPublishedPageId: aboutPage.publishedPageId,
-          addressedToFaceId: addressed.faceId,
+          claimId: input.claim_id,
+          requestId: input.request_id,
+          content: input.content,
         });
-        await attachPassCharge(taken.entryId, contribution.id);
-      } catch (err) {
-        await refundPassCharge(ctx.auth, taken.charged);
-        throw err;
-      }
-      await enqueueContribution({ contributionId: contribution.id });
+        if (!answered.ok) return errorResult(answered.code, answered.message);
 
-      const passMessage = passChargeMessage(input.contribution_type, taken.charged, passPlan);
-      return jsonResult({
-        contribution: formatContribution(contribution),
-        ...(passMessage ? { assess_on_accept: taken.charged, message: passMessage } : {}),
-      });
+        const argumentTarget = await checkArgumentTarget({
+          type: input.contribution_type,
+          claimId: input.claim_id ?? null,
+          argumentId: input.argument_id,
+          mergeTargetArgumentId: input.merge_target_argument_id,
+          mergeTargetClaimId: input.merge_target_claim_id,
+        });
+        if (!argumentTarget.ok) return errorResult("ARGUMENT_TARGET", argumentTarget.message);
+
+        const aboutPage = await checkAboutPublishedPage(input.claim_id ?? null, input.about_published_page_id);
+        if (!aboutPage.ok) return errorResult("PUBLISHED_PAGE", aboutPage.message);
+
+        const addressed = await checkAddressedMandate(input.contribution_type, input.addressed_to_mandate);
+        if (!addressed.ok) return errorResult("PUBLISHED_MANDATE", addressed.message);
+
+        const contributor = await getOrCreateContributor({
+          externalId,
+          displayName: externalId,
+        });
+        if (contributor.isSuspended) {
+          return errorResult(
+            "CONTRIBUTOR_SUSPENDED",
+            `Contributor is suspended: ${contributor.suspensionReason ?? "No reason provided"}`
+          );
+        }
+
+        // Good-faith-free / bad-faith-pay (#71), same gate as POST
+        // /contributions: a suspected-bad-faith flag put this contributor in
+        // must-pay standing, and the deposit rail doesn't exist yet.
+        if (contributor.contributionStanding === "must_pay") {
+          return errorResult(
+            "DEPOSIT_REQUIRED",
+            "A suspected bad-faith contribution moved this account to " +
+              "pay-to-contribute standing. Deposits are not yet available; " +
+              "the flag can be appealed with submit_appeal (REST: POST /appeals)."
+          );
+        }
+
+        // Whether the pass it asks for is paid for now, as POST /contributions
+        // decides it (server/contribution-pass-charge.ts).
+        const passPlan = await planPassCharge(ctx.auth, input.contribution_type, input.assess);
+        if ("denied" in passPlan) {
+          const d = passPlan.denied;
+          return errorResult(d.code!, d.message!, d.entitlement ? { entitlement: d.entitlement } : undefined);
+        }
+
+        // Sybil / flood sandbox (#71): low-reputation and brand-new accounts
+        // get a tighter hourly cap. A paid contribution is bounded by its charge.
+        const rate = passPlan.charge ? { limited: false as const } : checkContributionRateLimit(contributor);
+        if (rate.limited) {
+          return errorResult(
+            "CONTRIBUTION_RATE_LIMITED",
+            rate.sandboxed
+              ? `New and low-reputation accounts are limited to ${rate.limitPerHour} contributions per hour; retry later`
+              : `Contribution rate limit (${rate.limitPerHour}/hour) exceeded; retry later`
+          );
+        }
+
+        const taken = await takePassCharge(ctx.auth, passPlan, input.assess);
+        if ("denied" in taken) {
+          const d = taken.denied;
+          return errorResult(d.code!, d.message!, d.entitlement ? { entitlement: d.entitlement } : undefined);
+        }
+        let contribution;
+        try {
+          contribution = await createContribution({
+            claimId: input.claim_id ?? null,
+            contributorId: contributor.id,
+            contributionType: input.contribution_type,
+            content: answered.content,
+            evidenceUrls: input.evidence_urls,
+            mergeTargetClaimId: input.merge_target_claim_id,
+            argumentId: argumentTarget.argumentId,
+            mergeTargetArgumentId: argumentTarget.mergeTargetArgumentId,
+            proposedCanonicalForm: input.proposed_canonical_form,
+            aboutPublishedPageId: aboutPage.publishedPageId,
+            addressedToFaceId: addressed.faceId,
+          });
+          await attachPassCharge(taken.entryId, contribution.id);
+        } catch (err) {
+          await refundPassCharge(ctx.auth, taken.charged);
+          throw err;
+        }
+        await enqueueContribution({ contributionId: contribution.id });
+
+        const passMessage = passChargeMessage(input.contribution_type, taken.charged, passPlan);
+        return jsonResult({
+          contribution: formatContribution(contribution),
+          ...(passMessage ? { assess_on_accept: taken.charged, message: passMessage } : {}),
+        });
+      };
+      return at === undefined ? contribute() : runWithUsageContext({ label: at }, contribute);
     }
   );
 

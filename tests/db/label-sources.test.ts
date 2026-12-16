@@ -121,6 +121,7 @@ import {
   executeWriteMap,
 } from "../../src/llm/tools/provenance-tools.js";
 import { createResearcherReadTools } from "../../src/llm/tools/researcher-read-tools.js";
+import { executeSourceReadTool } from "../../src/llm/tools/source-read-tools.js";
 import { executeStewardTool } from "../../src/llm/tools/steward-tools.js";
 import { materializePlanItems, recordGrantSource } from "../../src/services/action-service.js";
 import { resetAllocationPolicyCache } from "../../src/services/allocation-policy-service.js";
@@ -1163,7 +1164,8 @@ describe("what a reader is shown", () => {
       ["examination_outline", () => executeExaminationOutline({}, { role: "researcher", examinationId: ids.examination }), ids.source],
       ["get_source", () => researcherTools.execute("get_source", { source_id: ids.source }), ids.eventNote],
       ["get_source_examinations", () => researcherTools.execute("get_source_examinations", { source_id: ids.source }), ids.finding],
-      ["get_source_context", () => researcherTools.execute("get_source_context", { source_id: ids.source }), ids.source],
+      ["get_source_usage", () => executeSourceReadTool("get_source_usage", { source_id: ids.source }), ids.source],
+      ["get_source_nodes", () => executeSourceReadTool("get_source_nodes", { source_id: ids.source }), ids.source],
       ["get_claim_instances", () => executeGovernanceTool("get_claim_instances", { claim_id: ids.claim }), ids.instance],
       // With every section asked for: the provenance section is the one that reads these tables.
       ["get_claim", () => executeGraphReadTool("get_claim", { claim_id: ids.claim, include: [...CLAIM_VIEW_INCLUDES] }), ids.source],

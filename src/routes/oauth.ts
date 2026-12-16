@@ -482,7 +482,7 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
         required: ["request_id"],
         properties: { request_id: { type: "string", format: "uuid" } },
       },
-      // The label the issued tokens will work at. Only a members-only
+      // The label the issued tokens are made at. Only a members-only
       // deployment has the field: the public graph has one label.
       // On the public graph the body is optional: `acting_for`, read below,
       // names an organization for the client to act as. An approval with no
@@ -492,9 +492,9 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
     preHandler: [app.authenticate, app.requireSession, app.requireUser],
     handler: async (request, reply) => {
       const { request_id } = request.params as { request_id: string };
-      // The person approving says which label the client's tokens work at,
-      // among the labels they may read: the client is an agent, and an agent
-      // holding a token never chooses one (server/request-labels.ts).
+      // The person approving says which label the client's tokens are made
+      // at, among the labels they may read: how far the client reaches
+      // (server/request-labels.ts).
       let workLabel: string | undefined;
       if (membersOnly()) {
         const named = (request.body as { label?: unknown } | null | undefined)?.label;

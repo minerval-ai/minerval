@@ -1699,8 +1699,15 @@
     {
       "idx": 242,
       "version": "7",
-      "when": 1797371492814,
-      "tag": "0242_experiment_session_branch",
+      "when": 1797346475877,
+      "tag": "0242_gate_selections",
+      "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "7",
+      "when": 1797441783137,
+      "tag": "0243_experiment_session_branch",
       "breakpoints": true
     }
   ]

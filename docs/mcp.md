@@ -88,10 +88,11 @@ also says that the Connections page is the other direction, Minerval's
 agents reaching the organization's systems.
 
 Where a members-only deployment holds material at more than one label, the
-consent page asks which label the connector works at, among those the person
-approving may work at, with nothing chosen for them. The connector's tokens
-are held to that label, reads included, as an API key's are, and it cannot
-change it. Where the deployment holds one label, nothing is asked.
+consent page asks which label the connector is made at, among those the
+person approving may work at, with nothing chosen for them. The connector
+reads what that label reads, as an API key does, and acts for the person
+within it (below, "The label a connection works at"). Where the deployment
+holds one label, nothing is asked.
 
 ### Connecting from Claude Code
 
@@ -116,15 +117,25 @@ See [plugin/README.md](../plugin/README.md) for auth and usage.
 ### The label a connection works at
 
 In a members-only deployment that holds material at more than one label
-([accounts.md](accounts.md), "The label a request works at"), a key or a
-token works at one label, which the person chose when they minted the key
-or approved the client. The server's instructions say which, and
-`get_my_labels` says who reads it. Every call reads what that label reads
-and files what it adds there. No tool takes a label: a tool that starts
-something new files it at the connection's label, and a tool that acts on
-an existing thing is refused, with the reason, when that thing carries
-another label. The endpoint is not for a signed-in session, which has no
-label of its own.
+([accounts.md](accounts.md), "API keys and access tokens"), a key or a
+token is made at one label, which the person chose when they minted the key
+or approved the client. It reads what that label reads, within what the
+person may read, and within that it acts as the person does. The server's
+instructions say which label, and `get_my_labels` lists the labels the
+connection may name and who reads each.
+
+- A tool that acts on something already there (`send_grant_message`,
+  `submit_contribution`, `fund_mandate`, ...) takes no label: what it adds
+  carries that thing's label.
+- A tool that starts something new (`propose_claim`, `submit_source`,
+  `start_grant_conversation`, ...), or starts work on a node
+  (`order_assessment`, `fund_node`, ...), takes an optional `label` among
+  the labels the connection reads. Left out, it is the label the
+  connection was made at.
+- A tool that is not a route of the API files what it adds at the label
+  the connection was made at.
+
+The endpoint is not for a signed-in session, which has no label of its own.
 
 ## Metering
 
@@ -611,7 +622,10 @@ read of a claim, use a card.
   party, who added it and where it stands: waiting for review, not
   admitted, queued, being read, extracted, failed, or recorded by an agent
   with no submission; in a members-only deployment, for holders of direct
-  or of administer), `get_source`, `get_source_context`,
+  or of administer), `get_source`, `get_source_nodes` (what the graph
+  holds from a document: the nodes it states, with their judgments and
+  passages, and the nodes drawn from it), `get_source_usage` (how the
+  document has been used: lineage, prominence, reviews, history),
   `get_source_examinations`, `get_source_document`, `get_job`.
 - **Contributions:** `list_contributions`, `submit_appeal`, `get_appeal`,
   `list_contributors`, `get_contributor`.

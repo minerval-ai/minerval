@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
+import { useCountsAfter } from "../work/counts-changed";
 
 // A form on an administration page: its fields are whatever the page puts
 // inside it, and its action is a server action that answers with what went
@@ -32,6 +33,7 @@ export function ActionForm({
   danger?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  useCountsAfter(state);
   return (
     <form action={formAction} className={inline ? "admin-form admin-form-inline" : "admin-form"}>
       {children}

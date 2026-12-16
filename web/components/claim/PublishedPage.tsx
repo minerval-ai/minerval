@@ -332,10 +332,10 @@ function CitedOwn({ nodeRef, view }: { nodeRef: string; view: PublishedPageView 
   );
 }
 
-export function PublishedDecomposition({ view }: { view: PublishedPageView }) {
+export function PublishedDecomposition({ view, withoutSubclaims = false }: { view: PublishedPageView; withoutSubclaims?: boolean }) {
   const shape = view.page!;
   const categories = Object.keys(shape.removals);
-  if (shape.arguments.length === 0 && shape.subclaims.length === 0) {
+  if (shape.arguments.length === 0 && (withoutSubclaims || shape.subclaims.length === 0)) {
     return <p style={{ color: "var(--muted)", fontStyle: "italic" }}>This page records no arguments or subclaims of its own.</p>;
   }
   return (
@@ -371,7 +371,7 @@ export function PublishedDecomposition({ view }: { view: PublishedPageView }) {
           </div>
         ),
       )}
-      {shape.subclaims.length > 0 && (
+      {!withoutSubclaims && shape.subclaims.length > 0 && (
         <section className="argblock">
           <div className="arghead basis-head">
             <span className="argname">Subclaims</span>

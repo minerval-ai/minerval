@@ -1,9 +1,11 @@
 /**
  * The tools and the briefing section of a Correspondent whose outlet is
- * Common Notes (docs/common-notes.md): it reads the passages the graph
- * recorded in Common Notes posts, proposes notes, and reads what
- * became of its notes. Proposing holds a note for the mandate's manager;
- * nothing here reaches Common Notes.
+ * Common Notes (docs/common-notes.md): the briefing lists the posts Common
+ * Notes listed lately and where its notes stand; the tools propose a note and
+ * read what became of its notes. Reading a post and what the graph holds from
+ * it is done with the reads every agent has (read_page, get_source_nodes).
+ * Proposing holds a note for the mandate's manager; nothing here reaches
+ * Common Notes.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { COMMON_NOTES_OUTLET_PROMPT } from "../prompts/common-notes.js";
@@ -11,18 +13,22 @@ import {
   COMMON_NOTES_LIMITS,
   commonNotesStanding,
   listCommonNotes,
-  passagesOnPosts,
   proposeCommonNote,
+  recentPosts,
   staleness,
   type CommonNoteRow,
   type NoteJudgment,
-  type PostPassage,
+  type RecentPost,
 } from "../../services/common-notes-service.js";
 import type { NoteSource } from "../../services/common-notes-client.js";
 
 type Tool = Anthropic.Tool;
 
-export const COMMON_NOTES_TOOL_NAMES = ["common_notes_passages", "propose_common_note", "list_my_common_notes"] as const;
+export const COMMON_NOTES_TOOL_NAMES = ["propose_common_note", "list_my_common_notes"] as const;
+
+/** How far back the briefing lists posts, and how many at most. */
+const POSTS_DAYS = 3;
+const POSTS_SHOWN = 50;
 
 /** Held, posted and stale notes listed in the briefing; list_my_common_notes reads the rest. */
 const NOTES_SHOWN = 20;
@@ -50,61 +56,16 @@ function noteOut(n: CommonNoteRow, now: NoteJudgment | null | undefined) {
   };
 }
 
-/**
- * The passages grouped under their post, each with only what choosing a note
- * needs: the post once, then per passage its words, stance, claim and the
- * graph's judgment. The claim's page is minerval.ai/claims/<claim_id>.
- */
-export function groupByPost(rows: PostPassage[]) {
-  const posts = new Map<string, { post_id: string; url: string; title: string | null; passages: unknown[] }>();
-  for (const r of rows) {
-    let p = posts.get(r.post_id);
-    if (!p) {
-      p = { post_id: r.post_id, url: r.post_url, title: r.post_title, passages: [] };
-      posts.set(r.post_id, p);
-    }
-    p.passages.push({
-      instance_id: r.instance_id,
-      passage: r.verbatim,
-      stance: r.stance,
-      claim_id: r.claim_id,
-      claim: r.claim_text,
-      status: r.judgment.status,
-      ...(r.judgment.credence !== null ? { credence: r.judgment.credence } : {}),
-      ...(r.judgment.estimate ? { estimate: r.judgment.estimate } : {}),
-      ...(r.proposed ? { proposed: r.proposed } : {}),
-    });
-  }
-  return [...posts.values()];
-}
-
 export function createCommonNotesTools(opts: { correspondentId: string }) {
   const definitions: Tool[] = [
-    {
-      name: "common_notes_passages",
-      description:
-        "The passages the graph recorded in posts it read from Common Notes, grouped by post: for each passage, its " +
-        "words as recorded, its stance toward a claim or quantity (affirms, denies, states...), the claim, the " +
-        "graph's judgment (status, credence or estimate), and any note already proposed on it. The claim's page is " +
-        "https://minerval.ai/claims/<claim_id>. `days` (default 3) is how far back posts were first listed; " +
-        "`post_id` narrows to one post; `limit` caps the passages returned.",
-      input_schema: {
-        type: "object",
-        properties: {
-          days: { type: "number" },
-          post_id: { type: "string", description: "A Common Notes post id." },
-          limit: { type: "number", description: "At most this many passages; all by default." },
-        },
-      },
-    },
     {
       name: "propose_common_note",
       description:
         "Propose a note beside a passage of a Common Notes post the graph has read. It is held for the mandate's " +
-        "manager, who posts it to Common Notes or holds it back; nothing is posted until then. Give the passage's " +
-        "`instance_id` where the note answers a passage common_notes_passages lists; otherwise `post_id` and the " +
-        "`claim_id` of the node the note cites, which may be one the passage implies or bears on. With an " +
-        "`instance_id`, `claim_id` may name a different node. " +
+        "manager, who posts it to Common Notes or holds it back; nothing is posted until then. Give `post_id` " +
+        "and the `claim_id` of the node the note cites, which may be one the passage states, one it implies " +
+        "without stating, or one that bears on it; or the `instance_id` of a passage get_source_nodes lists, " +
+        "with `claim_id` where the note cites a different node. " +
         `\`passage\` is the exact text of the post the note sits beside, at least ${COMMON_NOTES_LIMITS.passageMinChars} ` +
         "characters. `note` is what readers see (at most " +
         `${COMMON_NOTES_LIMITS.noteMaxChars} characters). The node's page is added as the first source; \`sources\` adds up to ` +
@@ -147,14 +108,6 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
   ];
 
   async function execute(name: string, input: Record<string, unknown>): Promise<string | null> {
-    if (name === "common_notes_passages") {
-      const rows = await passagesOnPosts({
-        days: input.days === undefined ? undefined : Number(input.days),
-        postId: typeof input.post_id === "string" ? input.post_id : undefined,
-        limit: input.limit === undefined ? undefined : Number(input.limit),
-      });
-      return JSON.stringify({ posts: groupByPost(rows) });
-    }
     if (name === "propose_common_note") {
       const sources = Array.isArray(input.sources) ? (input.sources as NoteSource[]) : [];
       const res = await proposeCommonNote({
@@ -186,8 +139,9 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
    * where Common Notes' limits stand and what became of its notes.
    */
   async function briefing(): Promise<string> {
-    const [me, held, posted, declined] = await Promise.all([
+    const [me, posts, held, posted, declined] = await Promise.all([
       commonNotesStanding(),
+      recentPosts({ days: POSTS_DAYS, limit: POSTS_SHOWN }),
       listCommonNotes({ correspondentId: opts.correspondentId, status: "held", limit: NOTES_SHOWN }),
       listCommonNotes({ correspondentId: opts.correspondentId, status: "posted", limit: 200 }),
       listCommonNotes({ correspondentId: opts.correspondentId, status: "declined", limit: 5 }),
@@ -203,6 +157,7 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
     const line = (n: CommonNoteRow) => `- ${n.id} on ${n.post_url}: "${n.passage.slice(0, 120)}"`;
     return (
       `${COMMON_NOTES_OUTLET_PROMPT}\n\n` +
+      postsSection(posts) +
       `#### Where your Common Notes notes stand\n\n` +
       limits +
       `- Held for the manager: ${held.length === 0 ? "none" : `${held.length}\n${held.map(line).join("\n")}`}\n` +
@@ -230,4 +185,19 @@ export function createCommonNotesTools(opts: { correspondentId: string }) {
   }
 
   return { definitions, execute, briefing };
+}
+
+/** The posts Common Notes listed lately, newest first, and how much the graph holds from each. */
+function postsSection(posts: RecentPost[]): string {
+  const line = (p: RecentPost) =>
+    `- ${p.title ?? "(untitled)"}: ${p.url} (post_id ${p.post_id}, listed ${p.first_seen_at.slice(0, 10)}); ` +
+    (p.source_id
+      ? `read in as source ${p.source_id}, ${p.nodes} node${p.nodes === 1 ? "" : "s"} recorded, ${p.judged} judged`
+      : "not read into the graph") +
+    (p.notes > 0 ? `; ${p.notes} note${p.notes === 1 ? "" : "s"} proposed` : "");
+  return (
+    `#### Posts Common Notes listed in the last ${POSTS_DAYS} days\n\n` +
+    (posts.length === 0 ? "None.\n" : posts.map(line).join("\n") + "\n") +
+    `\n`
+  );
 }
