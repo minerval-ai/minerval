@@ -31,8 +31,9 @@ import styles from "@/components/whole-graph/whole-graph.module.css";
 // label's readers read, its own nodes drawn as squares and the nodes below
 // that it judges ringed, the rest in grey.
 //
-// A search (?q=, or any of the list's filters) lights what it found on the
-// map and lists it below, best match first; on a phone, the list alone. A
+// A search (?q=, or any of the list's filters) shows what it found as a list
+// in the map's place, one line a node, best match first; ?view=map shows it
+// ringed on the map instead (not on a phone, which has no map). A
 // topic with a filter (?tag=…&assessed=all) is a search narrowed to that
 // topic; a topic alone is its own view. On the public graph, ?at=<account id>
 // reads a publisher's layer instead (docs/published-pages.md).
@@ -42,8 +43,16 @@ export const dynamic = "force-dynamic";
 type Search = Promise<{
   tag?: string; limit?: string; focus?: string; at?: string;
   q?: string; assessed?: string; imp?: string; prizes?: string; type?: string; kind?: string; label?: string;
-  compared?: string; here?: string; on_public?: string; offset?: string;
+  compared?: string; here?: string; on_public?: string; offset?: string; view?: string;
 }>;
+
+/** This page's address with `view` set, or taken off; every other parameter kept. */
+function withView(sp: Awaited<Search>, view: "map" | null): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && k !== "view") p.set(k, v);
+  if (view) p.set("view", view);
+  return `/graph?${p.toString()}`;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NODE_KINDS: readonly NodeKind[] = ["claim", "question", "quantity", "artifact"];
@@ -140,8 +149,10 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
     standing.state === "signed_in" ? await fetchMyLabels(standing.externalId).catch(() => null) : null;
   const labelChoices = myLabels?.must_choose ? myLabels.labels.map((l) => l.name) : [];
 
+  // A search's list takes the map's place, and reads no map.
+  const onMap = !search || sp.view === "map";
   const [{ layout, edges, tags, failed }, found, tagInfo] = await Promise.all([
-    loadWholeGraph(at),
+    onMap ? loadWholeGraph(at) : Promise.resolve({ layout: null, edges: null, tags: null, failed: false }),
     search
       ? loadClaims(search.q, {
           assessed: search.assessed,
@@ -178,8 +189,14 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
         suggest={!membersOnly()}
         {...(results ? { resultCount: results.length } : {})}
       />
-      {labels.length > 1 && <ReadingAt labels={labels} at={layout?.at ?? null} colours={colours} />}
-      {layout ? (
+      {search && results && results.length > 0 && (
+        <nav className={styles.viewSwitch} aria-label="Show the search as">
+          {onMap ? <Link href={withView(sp, null)}>List</Link> : <strong aria-current="page">List</strong>}
+          {onMap ? <strong aria-current="page">On the map</strong> : <Link href={withView(sp, "map")}>On the map</Link>}
+        </nav>
+      )}
+      {onMap && labels.length > 1 && <ReadingAt labels={labels} at={layout?.at ?? null} colours={colours} />}
+      {onMap && (layout ? (
         <WholeGraph
           layout={layout}
           edges={edges}
@@ -199,9 +216,9 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
             "This preview is not connected to the live graph, so there is no map to show."
           )}
         </p>
-      )}
-      <div className="col-wide" style={{ marginTop: "1.6rem" }}>
-        {search && results && (
+      ))}
+      <div className="col-wide" style={{ marginTop: search && !onMap ? "0.4rem" : "1.6rem" }}>
+        {search && results && !onMap && (
           <>
             {tagInfo?.description && (
               <p style={{ marginBottom: "1.2rem", fontFamily: "var(--sans)", fontSize: ".86rem", color: "var(--muted)", maxWidth: "40rem" }}>
@@ -220,23 +237,18 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
                 {search.tag && !tagInfo
                   ? "There is no topic by that name."
                   : search.q
-                    ? "Nothing matches that search. If it is a real claim the graph should hold, propose it below."
-                    : "Nothing matches these filters. Try widening the importance band, the assessment filter, the kind or the label."}
+                    ? "Nothing matches that search."
+                    : "Nothing matches these filters."}
               </p>
             ) : (
-              <ClaimResults
-                claims={results}
-                showLabels={labelChoices.length > 0 && !search.label}
-                {...(search.tag ? { tagSlug: search.tag } : {})}
-                prizesOn={prizesOn}
-              />
+              <ClaimResults claims={results} showLabels={labelChoices.length > 0 && !search.label} prizesOn={prizesOn} />
             )}
           </>
         )}
         {/* the "I know something the graph is missing" entry (#174); it carries
             the search whether or not anything matched: results near the query
             but not it are the usual reason to propose. */}
-        <ProposeClaim {...(search?.q ? { searchQuery: search.q } : {})} labels={myLabels} />
+        {!(search && onMap) && <ProposeClaim {...(search?.q ? { searchQuery: search.q } : {})} labels={myLabels} />}
       </div>
     </div>
   );

@@ -70,13 +70,15 @@ with a link that opens the filters; once there is one, the filters are shown:
   each shown with a × that removes it. A topic with no search and no filter is
   the topic's own view (above); with one, it narrows the search.
 
-What a search finds is lit on the map and ringed, and the rest is greyed; the
-map opens fitted to its five best matches, and ⤢ fits the whole map again.
-Below the map the found nodes are listed as cards, best match first, each with
-its verdict, kind or claim type, prize and topics; pointing at a topic on the
-map lights that topic instead while the pointer stays. On a phone the search
-is its list alone. Under the list, or under the map where nothing is
-searched, a reader may propose a node, with the search's words filled in.
+A search replaces the map with its list: one line per node, best match first,
+with its verdict, the text cut to the line (the whole of it on pointing), and
+its kind where it is not a claim, its label, prize and importance. "On the map"
+(`?view=map`) shows the map instead, with what the search finds lit and ringed
+and the rest greyed; the map opens fitted to its five best matches, and ⤢ fits
+the whole map again. "List" goes back. A search in list view does not load the
+map. On a phone the search is its list alone. Under the list, or under the map
+where nothing is searched, a reader may propose a node, with the search's words
+filled in.
 
 `/claims`, the list this page replaced, redirects here with its query: a
 claim keeps its own page at `/claims/:id`.

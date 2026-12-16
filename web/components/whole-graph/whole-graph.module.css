@@ -17,10 +17,16 @@
   border: none;
 }
 
-/* A search's map is shorter, so its list below is in reach. */
-.searching {
-  height: 62vh;
-  min-height: 26rem;
+/* List or map, for a search (app/graph/page.tsx). */
+.viewSwitch {
+  display: flex;
+  gap: 1rem;
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  margin: 0.2rem 0 0.9rem;
+}
+.viewSwitch strong {
+  font-weight: 600;
 }
 
 .rail {
@@ -270,6 +276,10 @@
   }
   /* Set into another page, a phone gets no map (the page links to /graph). */
   .embed {
+    display: none;
+  }
+  /* A phone has no map, so a search is its list alone. */
+  .viewSwitch {
     display: none;
   }
   /* A search on a phone is its list alone. */
