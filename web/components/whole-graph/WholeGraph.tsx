@@ -782,37 +782,20 @@ export function WholeGraph({
             <TagPanel tag={panelTag} tags={tags} bySlug={bySlug} at={at} tagHref={tagHref} />
           ) : found ? (
             <>
-              <h2>The search</h2>
+              <h2>{found.length.toLocaleString()} found</h2>
+              {foundSet!.size < found.length && (
+                <p className={styles.panelFacts}>
+                  {foundSet!.size === 0 ? "None" : foundSet!.size.toLocaleString()} on the map
+                </p>
+              )}
               <p className={styles.panelFacts}>
-                {foundSet!.size === 0
-                  ? found.length === 0
-                    ? "Nothing was found."
-                    : "None of what was found is on the map yet."
-                  : `${foundSet!.size.toLocaleString()} of the ${found.length.toLocaleString()} found ${
-                      foundSet!.size === 1 ? "is" : "are"
-                    } lit on the map; the rest of the graph is greyed.`}{" "}
-                The list is below the map, best match first.
-              </p>
-              <p className={styles.panelFacts}>
-                Point at a topic to see it here; <button type="button" className="linklike" onClick={() => fit(true)}>show the whole map</button>.
+                <button type="button" className="linklike" onClick={() => fit(true)}>Show the whole map</button>
               </p>
             </>
           ) : (
             <>
               <h2>{at ? `The graph at ${at}` : "The whole graph"}</h2>
-              <p className={styles.panelFacts}>
-                Each dot is a node, placed by what it says: nodes about the same thing sit together. Its colour is
-                its status, its size the importance its Steward set. Point at a topic to see it here; open it to see
-                its nodes and how they are joined.
-              </p>
-              {at && (
-                <p className={styles.panelFacts}>
-                  Read at {at}: what its readers read, and nothing of a label it does not read. Its own nodes are
-                  squares; a node below that {at} also judges is ringed, in the verdict beneath where the two differ.
-                  The rest is grey.
-                </p>
-              )}
-              <p className={styles.panelFacts}>The largest topics:</p>
+              <p className={styles.panelFacts}>Largest topics</p>
               <ul className={styles.panelList}>
                 {allTags.slice(0, 8).map((t) => (
                   <li key={t.slug}>

@@ -160,16 +160,7 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
   const results = found?.results ?? null;
   return (
     <div className={styles.bleed}>
-      <PageHead
-        title="The graph"
-        lede={
-          <>
-            Every node on one map, placed by what it says, and named by its topics. Search it by meaning, and what
-            is found is lit on the map and listed below it. Open a topic to see its nodes and how they are joined;
-            a node opens its own map.
-          </>
-        }
-      />
+      <PageHead title="The graph" />
       <ClaimsControls
         path="/graph"
         at={at}
