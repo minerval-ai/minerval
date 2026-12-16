@@ -1,6 +1,6 @@
 import { cache } from "react";
 import {
-  apiConfigured, fetchArgumentPage, fetchAttempt, fetchClaimCard, fetchClaimDetail, fetchClaimEvents, fetchClaimTree,
+  apiConfigured, fetchArgumentPage, fetchAttempt, fetchClaimCard, fetchClaimDetail, fetchClaimEvents,
   fetchFeatures, fetchList, fetchOpenPrizes, fetchRequest, fetchRequestsPage, fetchSearch, fetchSourcePage,
   fetchTag, fetchTags, fetchPublishedPage, fetchPublishedPages, fetchPublishedIndex,
   fetchPublishedLayers, fetchPublishedLayer, fetchPublishedLayerNodes, fetchNodeAtLayer, fetchLayerDifferences,
@@ -21,9 +21,6 @@ import type {
   ArgumentPage, AttemptSummary, ClaimDetail, ClaimEventsPage, ClaimFilters, PrizeListItem, PrizeMandateNumbers,
   RequestFacets, RequestItem, ResolvedFrom, SearchResultItem, SourcePage, TagSummary,
 } from "./types";
-import {
-  TERRITORIES, computeListingStats, computeTerritoryStats, type Territory,
-} from "./territories";
 import {
   EMPTY_FRONT, FLAGSHIP_POOL, FRONT_TOPICS, chooseFlagship, hasVerdict, type DeploymentFront,
 } from "./deployment-front";
@@ -223,39 +220,6 @@ export async function loadClaimEvents(
   }
 }
 
-// The curated territories for the pre-search /claims overview (#206), each with
-// counts and a verdict mix derived from its anchor's subtree — or, for a
-// listing-backed territory, from the list endpoint filtered by claim type.
-// Anchors are fetched in parallel; a failed anchor degrades to a stats-less
-// card (name + question + core claim + map link) rather than dropping the
-// territory or failing the page. Offline (no API) the whole set degrades to
-// curated config.
-// The curated territories are public Minerval's (lib/territories.ts): their
-// anchors are nodes of the public graph. A members-only deployment has none
-// of them, whether or not it is connected to the public graph, so it has no
-// territories and reads none (#1092 did the same for the home page).
-export async function loadTerritories(): Promise<Territory[]> {
-  if (membersOnly()) return [];
-  if (!apiConfigured()) {
-    return TERRITORIES.map((t) => ({ ...t, stats: null }));
-  }
-  return Promise.all(
-    TERRITORIES.map(async (t) => {
-      try {
-        if (t.listing) {
-          const items = await fetchList(200, { assessed: "all", claimType: t.listing.claimType });
-          return { ...t, stats: computeListingStats(items) };
-        }
-        const detail = await fetchClaimTree(t.anchorId);
-        return { ...t, stats: computeTerritoryStats(detail) };
-      } catch (err) {
-        console.error(`[minerval] territory "${t.key}" fetch failed:`, err);
-        return { ...t, stats: null };
-      }
-    }),
-  );
-}
-
 export async function loadClaims(
   query?: string,
   filters?: ClaimFilters,
@@ -287,8 +251,7 @@ export async function loadClaims(
 }
 
 // Open bounties, largest first (docs/mathematics.md §8.3), with the prize
-// numbers of the mandates that post them (§8.1): the /prizes page and the
-// strip under the territories. Live, an API without the route yields an
+// numbers of the mandates that post them (§8.1): the /prizes page. Live, an API without the route yields an
 // empty strip; offline, the sample theorem's bounty and its mandate.
 export async function loadOpenPrizes(
   limit = 50,
@@ -319,8 +282,7 @@ export async function loadAttempt(
 
 // --- topic tags (#272) -------------------------------------------------------
 
-// The vocabulary, most-used first: the /tags page and the topics strip on
-// the /claims overview. Offline there is no vocabulary to show; live, a
+// The vocabulary, most-used first: the /tags page. Offline there is no vocabulary to show; live, a
 // failure degrades to an empty strip rather than a failed page.
 export async function loadTags(
   limit = 100,
@@ -334,7 +296,7 @@ export async function loadTags(
   }
 }
 
-// One tag for the active-filter lever on /claims?tag=…; null when unknown
+// One tag for the topic lever on a search of the graph (/graph?q=…&tag=…); null when unknown
 // (the lever then shows the slug as typed).
 export async function loadTag(slug: string): Promise<TagSummary | null> {
   if (!apiConfigured()) return null;

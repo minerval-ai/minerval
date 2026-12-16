@@ -101,7 +101,7 @@ export default async function Home() {
         <p className={styles.coverage}>
           The Assistant reads the graph for you, says where it holds nothing yet, and can
           propose, contribute and commission work with your account. Or{" "}
-          <Link href="/claims">search the claims</Link> yourself.
+          <Link href="/graph">search the graph</Link> yourself.
         </p>
       </div>
       )}
@@ -209,14 +209,14 @@ function DeploymentHero({ front }: { front: DeploymentFront }) {
         <p className={styles.coverage}>
           Nothing you can read here has a topic yet. This deployment&rsquo;s graph grows from the
           sources its members add and the mandates they fund: start from{" "}
-          <Link href="/mandates">the mandates</Link> or <Link href="/claims">propose a claim</Link>,
+          <Link href="/mandates">the mandates</Link> or <Link href="/graph#propose">propose a claim</Link>,
           and see <Link href="/docs/running-a-private-graph">running a private graph</Link>.
         </p>
       )}
       <p className={styles.coverage}>
         The Assistant reads this deployment&rsquo;s graph for you, says where it holds nothing yet,
         and can propose, contribute and commission work with your account. Or{" "}
-        <Link href="/claims">search the claims</Link> yourself.
+        <Link href="/graph">search the graph</Link> yourself.
       </p>
     </div>
   );

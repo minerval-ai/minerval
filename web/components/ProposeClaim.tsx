@@ -146,7 +146,7 @@ export function ProposeClaim({
   // Signing in comes back to the form with the text still in it.
   const callback =
     typeof window === "undefined"
-      ? "/claims"
+      ? "/graph"
       : `${window.location.pathname}?propose=${encodeURIComponent(initialText)}`;
 
   return (

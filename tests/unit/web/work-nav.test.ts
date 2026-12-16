@@ -45,7 +45,7 @@ describe("the members' work pages", () => {
     // Every member has the inbox, the graph, the mirror of the public graph, and who holds what with the log of every administrative act.
     expect(names({ permissions: ["read"], clearance: ["public"] })).toEqual([
       "-: Inbox",
-      "Graph: Ask, Claims, Mandates, Findings, Requests, Docs",
+      "Graph: Ask, Graph, Mandates, Findings, Requests, Docs",
       "Public graph: Mirror",
       "Admin: People, Activity log",
     ]);
@@ -54,7 +54,7 @@ describe("the members' work pages", () => {
     // Someone who consents for a party reviews, and follows the public graph, since an agent's report goes out through the gate.
     expect(names({ permissions: ["consent"], clearance: ["public"] })).toEqual([
       "-: Inbox, Review",
-      "Graph: Ask, Claims, Mandates, Findings, Requests, Docs",
+      "Graph: Ask, Graph, Mandates, Findings, Requests, Docs",
       "Sharing: Releases, Boundaries",
       "Public graph: Overview, Mirror, Requests, Replies, Outbox",
       "Admin: People, Activity log",

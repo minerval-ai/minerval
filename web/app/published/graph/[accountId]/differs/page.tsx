@@ -51,7 +51,7 @@ export default async function LayerDiffersPage({ params }: { params: Promise<{ a
         {d.counts.judged_on_both === 0
           ? `No node the public graph has assessed is judged in ${name}’s published graph.`
           : `${d.counts.differs} of the ${plural(d.counts.judged_on_both, "node", "nodes")} both have judged.`}{" "}
-        {d.counts.differs > 0 && <Link href={claimsAt(accountId, { compared: "differs" })}>In Claims →</Link>}
+        {d.counts.differs > 0 && <Link href={claimsAt(accountId, { compared: "differs" })}>As a list →</Link>}
       </p>
 
       {d.differs.map((n) => (

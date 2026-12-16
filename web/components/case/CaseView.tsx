@@ -721,7 +721,7 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
   return (
     <article className="col">
       <PageHead
-        back={{ href: "/claims", label: "claims" }}
+        back={{ href: "/graph", label: "the graph" }}
         kicker="Safety case"
         tags={
           <>

@@ -9,6 +9,11 @@
   height: calc(100vh - 11rem);
   min-height: 34rem;
 }
+/* A search's map is shorter, so its list below is in reach. */
+.searching {
+  height: 62vh;
+  min-height: 26rem;
+}
 
 .rail {
   border-right: 1px solid var(--rule);
@@ -253,6 +258,10 @@
   }
   .stage,
   .panel {
+    display: none;
+  }
+  /* A search on a phone is its list alone. */
+  .searching {
     display: none;
   }
 }

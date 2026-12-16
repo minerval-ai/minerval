@@ -28,7 +28,7 @@ export default async function ArgumentPage({ params }: { params: Promise<{ id: s
   if (!page) {
     return (
       <div className="col">
-        <PageHead back={{ href: "/claims", label: "claims" }} title="Argument not found." />
+        <PageHead back={{ href: "/graph", label: "the graph" }} title="Argument not found." />
         {source === "fixture" ? (
           <>
             <p style={{ color: "var(--muted)" }}>
@@ -45,7 +45,7 @@ export default async function ArgumentPage({ params }: { params: Promise<{ id: s
             <p style={{ color: "var(--muted)" }}>
               There is no argument at this address. The link may be mistyped or out of date.
             </p>
-            <p><Link href="/claims">→ browse and search all claims</Link></p>
+            <p><Link href="/graph">→ search the graph</Link></p>
           </>
         )}
       </div>
