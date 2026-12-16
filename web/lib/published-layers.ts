@@ -141,9 +141,9 @@ export const COMPARED_FILTERS: Array<{ key: Compared | "any"; label: string }> =
   { key: "not_on_the_public_graph", label: "Not on the public graph" },
 ];
 
-/** A layer's address in Claims. */
+/** A layer's nodes, listed on the graph page read at it. */
 export function claimsAt(accountId: string, extra: Record<string, string> = {}): string {
-  return `/claims?${new URLSearchParams({ at: accountId, ...extra }).toString()}`;
+  return `/graph?${new URLSearchParams({ at: accountId, ...extra }).toString()}`;
 }
 
 /** The provenance line beside a publisher's judgment: what a reader must not miss. */

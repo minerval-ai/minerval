@@ -4,6 +4,7 @@
 placed so that nodes close in meaning sit close together, with the tags as the
 places a reader opens. A tag opens to a view of its own nodes, laid out by how
 they are joined. A node opens to the map it already has (`/claims/:id/map`).
+The page is also where the graph is searched (below, "Searching the graph").
 
 This page describes what is built. The design is in issue #1354, which also
 holds what is not built yet (see the end of this page).
@@ -26,8 +27,9 @@ holds what is not built yet (see the end of this page).
   rest. Between tags, a bundle shows how many edges join them.
 
 The list beside the map gives each tag's count of nodes, how many of its edges
-stay inside it and how many leave, and the work under way. On a phone only the
-list is shown, and a tag opens to a list of its nodes.
+stay inside it and how many leave, and the work under way. On a phone the
+search box and the list are shown, without the map, and a tag opens to a list
+of its nodes.
 
 The map is drawn on a canvas, with zoom and pan. From the keyboard, the arrows
 move along edges (or to the nearest node in that direction), Enter opens a node
@@ -44,7 +46,38 @@ each with its own biggest tag. Up to 150 nodes are drawn by importance, and
 "Show more" doubles that. A tag of a dozen nodes or fewer is drawn as cards.
 
 `?focus=<id>` rings one node: the claim map's toolbar links to each of the
-node's tags this way, and the Claims page links a tag's list to its view.
+node's tags this way. "As a list" lists the tag's nodes as a search narrowed
+to it (`?tag=slug&assessed=all`).
+
+## Searching the graph
+
+Above the map is a search box. A search (`?q=`) finds nodes by meaning, by
+the same read as `search_claims`; with no words but a filter, it lists the
+newest nodes that pass the filter. Before a search only the box is shown,
+with a link that opens the filters; once there is one, the filters are shown:
+
+- **Kind**: claims, questions, quantities, or lists and cases (`kind`).
+- **Showing**: assessed, unassessed, or all (`assessed`; assessed when not
+  given, since the unassessed are mostly nodes waiting their first pass).
+- **Importance**: a floor (`imp`).
+- **Prizes**: only nodes with a live prize (`prizes=1`), where prizes are on.
+- **Label**: only what is filed at one label (`label`), in a deployment
+  whose reader reads more than one. This is not `?at=`: `at` says how the
+  map is read, `label` narrows the list.
+- **Type** and **topic** (`type`, `tag`), set by a link rather than a control,
+  each shown with a × that removes it. A topic with no search and no filter is
+  the topic's own view (above); with one, it narrows the search.
+
+What a search finds is lit on the map and ringed, and the rest is greyed; the
+map opens fitted to its five best matches, and ⤢ fits the whole map again.
+Below the map the found nodes are listed as cards, best match first, each with
+its verdict, kind or claim type, prize and topics; pointing at a topic on the
+map lights that topic instead while the pointer stays. On a phone the search
+is its list alone. Under the list, or under the map where nothing is
+searched, a reader may propose a node, with the search's words filled in.
+
+`/claims`, the list this page replaced, redirects here with its query: a
+claim keeps its own page at `/claims/:id`.
 
 ## Reading at a label
 
@@ -75,10 +108,13 @@ own, and greys a tag with none. A tag's view (`/graph?tag=slug&at=label`)
 draws the same marks, and its panel says how many of the nodes shown are the
 label's own and how many below it also judges. Pointing at a node puts the
 two judgments side by side: "at members: … · beneath: …". Links on the page
-keep `?at=`, and "In Claims" opens Claims at the same label (`?label=`).
+keep `?at=`, and "As a list" lists the topic's nodes filed at the same label
+(`?label=`).
 
 Nothing here writes: a judgment below is shown beside the label's, never
-replaced (§VIII.4). On the public graph there is one label, and no bar.
+replaced (§VIII.4). On the public graph there is one label, and no bar; there
+`?at=<account id>` reads a publisher's layer instead
+([published-pages.md](published-pages.md), "A publisher's layer").
 
 `at` must name a label holding nodes the reader reads. Any other name gets
 404, whether the label does not exist or the reader reads nothing at it, the

@@ -1920,16 +1920,13 @@ machine-checked," join the legend. `bedrockOf` (`layout.ts:27-39`) gains a
 `theorem` kind for a `mathematical` leaf with `checked = "proof"`. The
 `MapCard` sketch on the claim page rings prized subclaim dots.
 
-**Claims list and search.** `SearchResultItem` gains `prize_micro_usd` and
-`checked`; the `/claims` card (`web/app/claims/page.tsx:127-145`) shows a
-small amount chip after the type tag and the small machine-checked badge,
+**Search.** `SearchResultItem` gains `prize_micro_usd` and `checked`; a
+result's card on the graph's search (`web/components/ClaimResults.tsx`) shows
+a small amount chip after the type tag and the small machine-checked badge,
 with the importance figure unchanged at the far right. A `with_prizes` filter
 and a `/prizes` page (open bounties, largest first, from `GET /prizes`)
-serve browse; an "Open prizes" strip of up to eight claims sits under the
-territories on the `/claims` overview. A listing-backed Mathematics
-territory (`claim_type = mathematical`) joins `web/lib/territories.ts`. The
-mandate's `scope_query` never becomes this filter: scope is the Grantmaker's
-judgment.
+serve browse. The mandate's `scope_query` never becomes this filter: scope is
+the Grantmaker's judgment.
 
 **Mandate page.** A "Prizes" section after "Assessments this mandate funded"
 (`web/app/mandates/[id]/page.tsx`), on a page that also renders the

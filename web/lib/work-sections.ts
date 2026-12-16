@@ -62,7 +62,7 @@ export const WORK_SECTIONS: WorkSection[] = [
     name: "Graph",
     pages: [
       { href: "/ask", name: "Ask", icon: "ask" },
-      { href: "/claims", name: "Claims", icon: "claims", also: ["/arguments", "/contributions"] },
+      { href: "/graph", name: "Graph", icon: "claims", also: ["/claims", "/arguments", "/contributions"] },
       { href: "/mandates", name: "Mandates", icon: "mandates" },
       { href: "/findings", name: "Findings", icon: "findings", also: ["/tags"] },
       { href: "/requests", name: "Requests", icon: "requests" },

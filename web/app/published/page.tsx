@@ -88,7 +88,7 @@ function LayerCard({ layer }: { layer: PublishedLayerSummary }) {
       )}
       <div className="layer-links">
         <Link href={`/published/graph/${layer.account_id}`}>Open →</Link>
-        <Link href={claimsAt(layer.account_id)}>In Claims →</Link>
+        <Link href={claimsAt(layer.account_id)}>As a list →</Link>
       </div>
     </li>
   );

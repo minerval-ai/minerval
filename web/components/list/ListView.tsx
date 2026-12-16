@@ -295,7 +295,7 @@ export function ListView({ detail, fixture = false }: { detail: ClaimDetail; fix
   return (
     <article className="col">
       <PageHead
-        back={{ href: "/claims", label: "claims" }}
+        back={{ href: "/graph", label: "the graph" }}
         kicker="List"
         tags={
           <>

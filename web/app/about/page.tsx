@@ -130,7 +130,7 @@ export default function About() {
           graph&rsquo;s administration into supporting their position, then keep
           adjusting until relentless frontier agents robustly fail at red-teaming.
         </Annot>
-        ). Our <Link href="/claims">current mapped subdomains</Link> were built for the
+        ). Our <Link href="/graph">current mapped subdomains</Link> were built for the
         Future of Life Foundation&rsquo;s{" "}
         <a href="https://flf.org/epistack-competition/">Epistack competition</a>, where
         Minerval was{" "}

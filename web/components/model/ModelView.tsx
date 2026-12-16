@@ -216,7 +216,7 @@ export function ModelView({ detail, fixture = false }: { detail: ClaimDetail; fi
   return (
     <article className="col">
       <PageHead
-        back={{ href: "/claims", label: "claims" }}
+        back={{ href: "/graph", label: "the graph" }}
         kicker="Model"
         tags={
           <>

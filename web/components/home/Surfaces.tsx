@@ -140,7 +140,7 @@ export function Surfaces({
           ) : (
             <p style={{ padding: "2rem", color: "var(--muted)", fontFamily: "var(--sans)", fontSize: ".85rem" }}>
               {emptyMapNote ?? "The map opens once a claim is available."}{" "}
-              <Link href="/claims">Browse the claims →</Link>
+              <Link href="/graph">See the whole graph →</Link>
             </p>
           )}
         </div>
@@ -152,7 +152,7 @@ export function Surfaces({
               <span style={{ color: "var(--faint)" }}> · </span>
             </>
           )}
-          <Link className={styles.cta} href="/claims">Browse all claims</Link>
+          <Link className={styles.cta} href="/graph">The whole graph</Link>
         </p>
       </div>
 

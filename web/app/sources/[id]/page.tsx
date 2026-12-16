@@ -28,7 +28,7 @@ export default async function SourcePage({ params }: { params: Promise<{ id: str
     // preview names its sample sources instead.
     return (
       <div className="col">
-        <PageHead back={{ href: "/claims", label: "claims" }} title="Source not found." />
+        <PageHead back={{ href: "/graph", label: "the graph" }} title="Source not found." />
         {source === "fixture" ? (
           <>
             <p style={{ color: "var(--muted)" }}>
@@ -45,7 +45,7 @@ export default async function SourcePage({ params }: { params: Promise<{ id: str
             <p style={{ color: "var(--muted)" }}>
               There is no source at this address. The link may be mistyped or out of date.
             </p>
-            <p><Link href="/claims">→ browse and search all claims</Link></p>
+            <p><Link href="/graph">→ search the graph</Link></p>
           </>
         )}
       </div>

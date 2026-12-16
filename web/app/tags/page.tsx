@@ -37,7 +37,7 @@ export default async function TagsPage() {
           {source === "fixture"
             ? "This preview is not connected to the live graph, so there are no topics to show."
             : "No topics yet: the tagger has not run over the graph. Claims are still searchable by meaning."}{" "}
-          <Link href="/claims">→ browse and search all claims</Link>
+          <Link href="/graph">→ search the graph</Link>
         </p>
       ) : (
         <>

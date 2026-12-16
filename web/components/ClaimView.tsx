@@ -166,7 +166,7 @@ export function ClaimView({
   return (
     <article className="col">
       <PageHead
-        back={{ href: "/claims", label: "claims" }}
+        back={{ href: "/graph", label: "the graph" }}
         // kicker: type + state
         kicker={claim.kind === "quantity" ? "Quantity" : "Claim"}
         tags={

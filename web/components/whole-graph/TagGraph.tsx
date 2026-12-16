@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { GraphTagNode, GraphTagView } from "@/lib/graph";
 import { graphTagHref, statusToken } from "@/lib/graph";
-import { topicHref } from "@/components/Topics";
 import { Legend } from "./WholeGraph";
 import styles from "./tag-graph.module.css";
 
@@ -351,7 +350,7 @@ export function TagGraph({
           </>
         )}
         <p>
-          <Link href={`${topicHref(view.tag.slug)}${atLabel ? `&label=${encodeURIComponent(atLabel)}` : ""}`}>In Claims →</Link>
+          <Link href={graphTagHref(view.tag.slug, { assessed: "all", at: atLabel, label: atLabel })}>As a list →</Link>
         </p>
       </aside>
 

@@ -46,7 +46,7 @@ export default async function ClaimHistoryPage({
   if (!detail) {
     return (
       <div className="col">
-        <PageHead back={{ href: "/claims", label: "claims" }} title="Claim not in the local fixture set." />
+        <PageHead back={{ href: "/graph", label: "the graph" }} title="Claim not in the local fixture set." />
         <p style={{ color: "var(--muted)" }}>
           The history opens on any claim once the API is connected.
         </p>

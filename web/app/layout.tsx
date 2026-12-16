@@ -50,9 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 the phone row is one line, and it stays one line. */}
             <nav>
               <Link href="/ask">ask</Link>
-              <Link href="/claims">claims</Link>
-              {/* the whole graph on one map (docs/graph-view.md); a phone gets no map, so it is wide-only */}
-              <Link className="wide-only" href="/graph">graph</Link>
+              {/* the whole graph on one map, and its search (docs/graph-view.md); on a phone, search and topics */}
+              <Link href="/graph">graph</Link>
               <Link href="/mandates">mandates</Link>
               <Link href="/docs">docs</Link>
               <Link className="wide-only" href="/findings">findings</Link>
@@ -74,8 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </p>
             <nav style={{ display: "flex", gap: "1.1rem", flexWrap: "wrap" }}>
               <Link href="/ask">ask</Link>
-              <Link href="/claims">claims</Link>
-              {/* the whole graph, by topic; on a phone, browsing by topic */}
+              {/* the whole graph, by topic and searched; on a phone, search and topics */}
               <Link href="/graph">graph</Link>
               <Link href="/mandates">mandates</Link>
               <Link href="/docs">docs</Link>

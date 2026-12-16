@@ -72,11 +72,11 @@ export function Sidebar({
         onSubmit={(e) => {
           e.preventDefault();
           const q = new FormData(e.currentTarget).get("q");
-          if (typeof q === "string" && q.trim()) router.push(`/claims?q=${encodeURIComponent(q.trim())}`);
+          if (typeof q === "string" && q.trim()) router.push(`/graph?q=${encodeURIComponent(q.trim())}`);
         }}
       >
         <Icon name="search" size={14} />
-        <input name="q" type="search" placeholder="Search claims" aria-label="Search claims" />
+        <input name="q" type="search" placeholder="Search the graph" aria-label="Search the graph" />
       </form>
       {sections.map((s) => (
         <div key={s.name ?? "first"} style={{ display: "contents" }}>
