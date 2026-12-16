@@ -40,6 +40,8 @@ Not claims (§II.1):
     of civilization."
 - **Stipulative definitions**, a gloss on what the author means by a term.
   A proposition about how a term should be defined is a claim.
+- **Joined claims.** A sentence that joins claims that could each be true
+  or false without the other is proposed as each claim (§II.1).
 - **Source attributions.** "Smith asserts X": the claim is X. Propose the
   attribution itself only when what was said, or who said it, is itself
   disputed or consulted.

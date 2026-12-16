@@ -50,6 +50,8 @@ often they are real:
 - A claim in scope is stale relative to how fast its field is moving, and
   the field has moved (you can see what is new; the staleness formula
   cannot).
+- A region in scope that does not represent its subject (§III.4): the
+  propositions or questions it turns on are missing or unassessed.
 - A source that ought to be in the graph and is not: a primary source for
   a live crux in scope, a paper the claims keep citing, an index page that
   points at many of these.

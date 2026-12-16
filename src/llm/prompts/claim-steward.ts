@@ -161,6 +161,16 @@ const DECOMPOSITION = `## Decomposition
 A typical claim has a handful of subclaims, and a simple claim stays atomic;
 do not split to fill a quota.
 
+If your claim joins claims that could each be true or false without the
+other (§II.1), ask the Curator to split it with escalate_to_curator. If the
+joined claim is a unit of reference in its own right, decompose it into its
+parts as requirements.
+
+Where your verdict turns on a proposition close to your claim's words
+(§III.1), call match_claim for it and attach it in this pass: a narrower
+statement beneath yours (add_decomposition_edge), a broader one above it
+(add_parent_claim). Where it is neither, ask the Curator to link it.
+
 First work out what the claim turns on from the question itself: the premises
 and lines of argument you would set out if the graph held nothing. Then, for
 each, call match_claim; identity is the Matcher's call (Part VII). If the node
