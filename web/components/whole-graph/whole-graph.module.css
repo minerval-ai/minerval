@@ -9,10 +9,24 @@
   height: calc(100vh - 11rem);
   min-height: 34rem;
 }
-/* A search's map is shorter, so its list below is in reach. */
-.searching {
-  height: 62vh;
-  min-height: 26rem;
+/* The map alone, set into the home page. */
+.embed {
+  grid-template-columns: minmax(0, 1fr);
+  height: 34rem;
+  min-height: 0;
+  border: none;
+}
+
+/* List or map, for a search (app/graph/page.tsx). */
+.viewSwitch {
+  display: flex;
+  gap: 1rem;
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  margin: 0.2rem 0 0.9rem;
+}
+.viewSwitch strong {
+  font-weight: 600;
 }
 
 .rail {
@@ -258,6 +272,14 @@
   }
   .stage,
   .panel {
+    display: none;
+  }
+  /* Set into another page, a phone gets no map (the page links to /graph). */
+  .embed {
+    display: none;
+  }
+  /* A phone has no map, so a search is its list alone. */
+  .viewSwitch {
     display: none;
   }
   /* A search on a phone is its list alone. */

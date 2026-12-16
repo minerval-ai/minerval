@@ -348,23 +348,6 @@ export async function fetchClaimEvents(id: string): Promise<ClaimEventsPage> {
   return apiGet<ClaimEventsPage>(`/claims/${pathSegment(id)}/events?limit=200`);
 }
 
-// The claim plus its decomposition tree, without the deep payload (arguments,
-// instances, dependents). Used by the /claims territory overview (#206), which
-// only needs the subtree to derive counts and the verdict mix. `standard`
-// carries the tree.
-//
-// This one DOES send an explicit depth. The API's default dropped to 3 to stop
-// agent readers paying for tree they didn't ask for, but the territory counts
-// are computed over the subtree, so they would silently shallow out on the
-// server default. Stating the depth here keeps a rendering surface's needs
-// independent of agent-context tuning. 8 is inside both the new cap and the
-// old one, so it is safe whichever of Vercel and the API deploys first.
-export async function fetchClaimTree(id: string): Promise<ClaimDetail> {
-  return withMathDefaults(
-    await apiGet<RawDetail>(`/claims/${pathSegment(id)}?information_depth=standard&depth=8`),
-  );
-}
-
 // Serialize the active filters into API query params. Defaults (all / 0) are
 // omitted so the URL stays clean and matches the API's own defaults.
 function filterParams(filters?: ClaimFilters): URLSearchParams {
