@@ -6,6 +6,7 @@
  * and suggesting cross-claim edges to the owning Stewards. Agentic tool-use loop;
  * acts through tools, no structured return value.
  */
+import { getSourceReadToolDefinitions } from "../tools/source-read-tools.js";
 import { getSpendToolDefinitions, executeSpendTool } from "../tools/spend-tools.js";
 import { executeSessionTool, getSessionToolDefinitions, openSession, type AgentSession, type SessionResume } from "../tools/session-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
@@ -144,6 +145,8 @@ async function runCuratorImpl(input: {
     // keeping the requests that bear on several nodes or on none.
     getChangeKindToolDefinition(),
     ...getRequestToolDefinitions("curator"),
+    // What the graph holds from a document, and how the document is used.
+    ...getSourceReadToolDefinitions(),
     ...skillLoader.definitions,
     // The tools the skills declare for this role (a price list, say), in
     // the toolset whether or not the run loads the skill.

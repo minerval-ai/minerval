@@ -12,9 +12,9 @@
  *   has to be copied from. Video is left out: its text is a transcript, and
  *   a note on it needs times this does not record.
  *
- *   Proposing. A Correspondent whose outlet is 'common_notes' reads the
- *   instances the graph recorded on those posts with the graph's judgment
- *   of each (passagesOnPosts), and proposes a note beside a passage
+ *   Proposing. A Correspondent whose outlet is 'common_notes' is shown the
+ *   posts listed lately (recentPosts), reads them and what the graph holds
+ *   from each (read_page, get_source_nodes), and proposes a note beside a passage
  *   (proposeCommonNote), citing the node the passage states or one it
  *   implies or bears on. Which passages call for a note is the
  *   correspondent's judgment under its prompt (prompts/common-notes.ts),
@@ -186,90 +186,72 @@ export interface NoteJudgment {
   assessed_at: string | null;
 }
 
-export interface PostPassage {
+/** A post Common Notes listed, as the Correspondent's briefing shows it. */
+export interface RecentPost {
   post_id: string;
-  post_url: string;
-  post_title: string | null;
-  instance_id: string;
-  /** The passage as the graph recorded it. */
-  verbatim: string;
-  stance: string;
-  claim_id: string;
-  claim_text: string;
-  page_url: string;
-  judgment: NoteJudgment;
-  /** A note already proposed for this instance, and what became of it. */
-  proposed: { id: string; status: string } | null;
+  url: string;
+  title: string | null;
+  first_seen_at: string;
+  /** The source the graph read it into; null while it has not been read in. */
+  source_id: string | null;
+  /** Nodes the graph recorded the post as stating. */
+  nodes: number;
+  /** Of those, the ones with a judgment in force. */
+  judged: number;
+  /** Notes proposed on the post, whatever became of them. */
+  notes: number;
 }
 
 /**
- * The instances the graph recorded on Common Notes posts first listed in
- * the last `days` days, with the graph's judgment of each node. Optionally
- * for one post.
+ * The posts Common Notes listed in the last `days` days, newest first, with
+ * whether the graph has read each in and how much it holds from it. What the
+ * graph holds is read with get_source_nodes; the post itself with read_page.
  */
-export async function passagesOnPosts(opts: { days?: number; postId?: string; limit?: number } = {}): Promise<PostPassage[]> {
+export async function recentPosts(opts: { days?: number; limit?: number } = {}): Promise<RecentPost[]> {
   const days = opts.days !== undefined && opts.days > 0 ? opts.days : 3;
-  const limit = opts.limit !== undefined && opts.limit > 0 ? Math.floor(opts.limit) : null;
+  const limit = Math.min(200, Math.max(1, Math.floor(opts.limit ?? 50)));
   const rows = await rawQuery<{
     post_id: string;
-    post_url: string;
-    post_title: string | null;
-    instance_id: string;
-    verbatim: string | null;
-    stance: string;
-    claim_id: string;
+    url: string;
+    title: string | null;
+    first_seen_at: Date;
+    source_id: string | null;
+    nodes: string;
+    judged: string;
+    notes: string;
   }>(
-    `SELECT DISTINCT ON (ci.id)
-            i.item_key AS post_id, i.url AS post_url, i.title AS post_title,
-            ci.id AS instance_id, ci.verbatim_text AS verbatim, ci.stance, ci.claim_id
+    `SELECT DISTINCT ON (i.item_key)
+            i.item_key AS post_id, i.url, i.title, i.first_seen_at, s.id AS source_id,
+            (SELECT COUNT(DISTINCT ci.claim_id) FROM claim_instances ci
+               JOIN claims c ON c.id = ci.claim_id AND c.state = 'active'
+              WHERE ci.source_id = s.id AND ci.detached_at IS NULL) AS nodes,
+            (SELECT COUNT(DISTINCT ci.claim_id) FROM claim_instances ci
+               JOIN claims c ON c.id = ci.claim_id AND c.state = 'active'
+              WHERE ci.source_id = s.id AND ci.detached_at IS NULL
+                AND (EXISTS (SELECT 1 FROM assessments_in_force a WHERE a.claim_id = c.id)
+                  OR EXISTS (SELECT 1 FROM quantity_estimates_in_force q WHERE q.claim_id = c.id)
+                  OR EXISTS (SELECT 1 FROM question_assessments_in_force qa WHERE qa.claim_id = c.id))) AS judged,
+            (SELECT COUNT(*) FROM common_notes n WHERE n.post_id = i.item_key) AS notes
        FROM lookout_feed_items i
        JOIN lookout_feeds f ON f.id = i.feed_id AND f.kind = 'common_notes'
-       JOIN sources s ON s.url = i.url
-       JOIN claim_instances ci ON ci.source_id = s.id AND ci.detached_at IS NULL
+       LEFT JOIN sources s ON s.url = i.url
       WHERE i.first_seen_at > now() - $1::float8 * interval '1 day'
-        AND ($2::text IS NULL OR i.item_key = $2)
-      ORDER BY ci.id, i.first_seen_at DESC
-      LIMIT $3::int`,
-    [days, opts.postId ?? null, limit]
+      ORDER BY i.item_key, s.id IS NULL, i.first_seen_at DESC`,
+    [days]
   );
-  if (rows.length === 0) return [];
-  const claimIds = [...new Set(rows.map((r) => r.claim_id))];
-  const [cards, credences, proposed] = await Promise.all([
-    getClaimCards(claimIds),
-    credencesOf(claimIds),
-    rawQuery<{ instance_id: string; id: string; status: string }>(
-      `SELECT DISTINCT ON (instance_id) instance_id, id, status FROM common_notes
-        WHERE instance_id = ANY($1::uuid[]) ORDER BY instance_id, created_at DESC`,
-      [rows.map((r) => r.instance_id)]
-    ),
-  ]);
-  const proposedBy = new Map(proposed.map((p) => [p.instance_id, { id: p.id, status: p.status }]));
-  const out: PostPassage[] = [];
-  for (const r of rows) {
-    const card = cards.get(r.claim_id);
-    if (!card || !r.verbatim) continue;
-    const judgment: NoteJudgment = {
-      kind: card.kind,
-      status: card.assessment_status,
-      credence: credences.get(r.claim_id) ?? null,
-      estimate: card.estimate,
-      assessed_at: card.assessed_at,
-    };
-    out.push({
+  return rows
+    .map((r) => ({
       post_id: r.post_id,
-      post_url: r.post_url,
-      post_title: r.post_title,
-      instance_id: r.instance_id,
-      verbatim: r.verbatim,
-      stance: r.stance,
-      claim_id: r.claim_id,
-      claim_text: card.text,
-      page_url: card.page_url,
-      judgment,
-      proposed: proposedBy.get(r.instance_id) ?? null,
-    });
-  }
-  return out;
+      url: r.url,
+      title: r.title,
+      first_seen_at: new Date(r.first_seen_at).toISOString(),
+      source_id: r.source_id,
+      nodes: Number(r.nodes),
+      judged: Number(r.judged),
+      notes: Number(r.notes),
+    }))
+    .sort((a, b) => b.first_seen_at.localeCompare(a.first_seen_at))
+    .slice(0, limit);
 }
 
 /** The credence in force for each claim that states one. */

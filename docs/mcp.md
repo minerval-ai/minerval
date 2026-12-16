@@ -622,7 +622,10 @@ read of a claim, use a card.
   party, who added it and where it stands: waiting for review, not
   admitted, queued, being read, extracted, failed, or recorded by an agent
   with no submission; in a members-only deployment, for holders of direct
-  or of administer), `get_source`, `get_source_context`,
+  or of administer), `get_source`, `get_source_nodes` (what the graph
+  holds from a document: the nodes it states, with their judgments and
+  passages, and the nodes drawn from it), `get_source_usage` (how the
+  document has been used: lineage, prominence, reviews, history),
   `get_source_examinations`, `get_source_document`, `get_job`.
 - **Contributions:** `list_contributions`, `submit_appeal`, `get_appeal`,
   `list_contributors`, `get_contributor`.
