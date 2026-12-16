@@ -208,6 +208,7 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   extend_plan: { reads: "public", why: "confirms the run's own write; the output carries nothing beyond the run's input" },
   feed_inbox: { reads: "public", why: "public web pages, search hits, feeds and registries" },
   feed_items: { reads: "public", why: "public web pages, search hits, feeds and registries" },
+  read_session_files: { reads: "public", why: "a session's branch or workspace, served on its routes to whoever reads the session's label, as its report is" },
   feed_report: { reads: "public", why: "per-feed counts and fetch errors for a lookout's public feeds" },
   file_request: { reads: "public", why: "confirms the run's own write to public graph records" },
   final_tool_nudge: { reads: "public", why: "fixed harness text" },

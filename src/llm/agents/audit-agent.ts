@@ -33,6 +33,7 @@ import { createConnectionTools, withConnectionsBlock } from "../tools/connection
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
@@ -107,7 +108,7 @@ async function runAuditImpl(input: {
     ...getSpendToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     getNodeProposalToolDefinition(),
     // The instance tools: a source this run reads that states a node is
     // recorded on that node, and its Steward curates the set (instance-tools.ts).
@@ -170,6 +171,8 @@ ${turnBudgetLine(AUDIT_MAX_TURNS, { canSpend: true })}`;
       if (sql !== null) return sql;
       const feedItems = await executeFeedItemsTool(name, toolInput);
       if (feedItems !== null) return feedItems;
+      const sessionFiles = await executeSessionFilesTool(name, toolInput);
+      if (sessionFiles !== null) return sessionFiles;
       const node = await executeNodeProposalTool(name, toolInput, { role: "audit" });
       if (node !== null) return node;
       const instance = await executeInstanceTool(name, toolInput, { role: "audit", model, trigger: "audit" });

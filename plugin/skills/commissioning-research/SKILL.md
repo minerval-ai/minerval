@@ -372,7 +372,7 @@ about. The budget pays its
 model calls and its container's hours, and leaves your user's balance at
 once; what the session does not spend comes back. It runs for hours: follow
 it with `get_eval_session`, read the report with `get_eval_session_report`,
-and stop it with `cancel_eval_session`. Write the brief as what to measure
+open its branch a file at a time with `read_eval_session_files`, and stop it with `cancel_eval_session`. Write the brief as what to measure
 and why, not the result wanted. Name in `claim_ids` the claims about
 Minerval the eval bears on (say, "On the lableak cluster the Matcher joins
 paraphrases to their existing claim at least 90% of the time"): the report
@@ -396,7 +396,8 @@ start from) and its transcript. The budget pays its own calls, the
 experiment's calls to the models under test and its container's hours, and
 leaves your user's balance at once; what it does not spend comes back.
 Follow it with `get_experiment_session`, read the report with
-`get_experiment_session_report`, and stop it with
+`get_experiment_session_report`, open its workspace a file at a time with
+`read_experiment_session_files`, and stop it with
 `cancel_experiment_session`. Write the brief as the question, not the
 result wanted.
 

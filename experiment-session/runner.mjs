@@ -270,9 +270,9 @@ function briefPrompt(session) {
     `experiment calls came before it, and the report says which results it could have been shaped by.\n\n` +
     `What you hand back:\n` +
     `1. A report, through the report tool (mcp__experiment__report), outcome first, a null as plainly as any ` +
-    `other result. Call it once, when you are done or near the end of your budget. Your workspace is for people ` +
-    `to download and the graph's agents do not read it; the files you name in the report's evidence_files are ` +
-    `filed with it, where the Stewards who weigh it can read them.\n` +
+    `other result. Call it once, when you are done or near the end of your budget. The graph's agents can open ` +
+    `your workspace a file at a time (read_session_files), and the files you name in the report's evidence_files ` +
+    `are filed with it, whole.\n` +
     `2. Your workspace: its code, Inspect's logs and your data, as a tarball of ${WORK} with its git history ` +
     `(caches and virtual environments left out). It must fit in ${Math.round(WORKSPACE_MAX_BYTES / 1024 / 1024)} MB ` +
     `compressed, because the gateway holds what you hand back in memory: name where a large dataset came from ` +
