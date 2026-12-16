@@ -4,7 +4,9 @@
 placed so that nodes close in meaning sit close together, with the tags as the
 places a reader opens. A tag opens to a view of its own nodes, laid out by how
 they are joined. A node opens to the map it already has (`/claims/:id/map`).
-The page is also where the graph is searched (below, "Searching the graph").
+The page is also where the graph is searched (below, "Searching the graph"). The home page's first tab sets the same map into
+the page, without the topic list or panel; it fetches its data once the page
+is up (`/api/graph/whole`), and on a phone links to `/graph` instead.
 
 This page describes what is built. The design is in issue #1354, which also
 holds what is not built yet (see the end of this page).

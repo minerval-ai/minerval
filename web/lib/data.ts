@@ -22,7 +22,7 @@ import type {
   RequestFacets, RequestItem, ResolvedFrom, SearchResultItem, SourcePage, TagSummary,
 } from "./types";
 import {
-  EMPTY_FRONT, FLAGSHIP_POOL, FRONT_TOPICS, chooseFlagship, hasVerdict, type DeploymentFront,
+  EMPTY_FRONT, FRONT_TOPICS, hasVerdict, type DeploymentFront,
 } from "./deployment-front";
 import {
   REQUESTS_PER_PAGE, fundingWords, isLive, requestsApiQuery, requestsOrderInForce, type RequestsView,
@@ -309,23 +309,17 @@ export async function loadTag(slug: string): Promise<TagSummary | null> {
 }
 
 // The front of a members-only deployment's home page (#1092,
-// lib/deployment-front.ts): its most-used topics and the node its map opens
-// on, both read from this deployment's graph as the reader. A failed read
+// lib/deployment-front.ts): its most-used topics, read from this
+// deployment's graph as the reader. A failed read
 // shows nothing rather than anything of public Minerval's: there are no
 // fixtures in a private deployment.
 export async function loadDeploymentFront(): Promise<DeploymentFront> {
   if (!apiConfigured()) return EMPTY_FRONT;
-  const [topics, pool] = await Promise.all([
-    fetchTags(FRONT_TOPICS).catch((err) => {
-      console.error("[minerval] deployment topics fetch failed:", err);
-      return [] as TagSummary[];
-    }),
-    fetchList(FLAGSHIP_POOL, { assessed: "assessed" }).catch((err) => {
-      console.error("[minerval] deployment flagship fetch failed:", err);
-      return [] as SearchResultItem[];
-    }),
-  ]);
-  return { topics, flagship: chooseFlagship(pool) };
+  const topics = await fetchTags(FRONT_TOPICS).catch((err) => {
+    console.error("[minerval] deployment topics fetch failed:", err);
+    return [] as TagSummary[];
+  });
+  return { topics };
 }
 
 // --- source pages (#507) -----------------------------------------------------

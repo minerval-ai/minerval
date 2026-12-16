@@ -9,6 +9,14 @@
   height: calc(100vh - 11rem);
   min-height: 34rem;
 }
+/* The map alone, set into the home page. */
+.embed {
+  grid-template-columns: minmax(0, 1fr);
+  height: 34rem;
+  min-height: 0;
+  border: none;
+}
+
 /* A search's map is shorter, so its list below is in reach. */
 .searching {
   height: 62vh;
@@ -258,6 +266,10 @@
   }
   .stage,
   .panel {
+    display: none;
+  }
+  /* Set into another page, a phone gets no map (the page links to /graph). */
+  .embed {
     display: none;
   }
   /* A search on a phone is its list alone. */

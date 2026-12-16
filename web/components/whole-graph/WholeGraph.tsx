@@ -108,6 +108,7 @@ export function WholeGraph({
   tags,
   atColour,
   found,
+  embed = false,
 }: {
   layout: GraphLayout;
   edges: GraphEdges | null;
@@ -116,6 +117,8 @@ export function WholeGraph({
   atColour?: string;
   /** The nodes a search found, in its order; absent where nothing was searched. */
   found?: string[];
+  /** The map alone, set into another page (the home page): no topic list, panel or summary. */
+  embed?: boolean;
 }) {
   const router = useRouter();
   const n = layout.nodes.id.length;
@@ -675,7 +678,7 @@ export function WholeGraph({
 
   return (
     <>
-      <p className={styles.summary}>
+      {!embed && <p className={styles.summary}>
         {summary.nodes.toLocaleString()} nodes · {summary.edges.toLocaleString()} edges ·{" "}
         {summary.assessed.toLocaleString()} assessed · {summary.alone.toLocaleString()} joined to nothing
         {layout.unplaced > 0 && <> · {layout.unplaced.toLocaleString()} not on the map yet</>}
@@ -686,9 +689,9 @@ export function WholeGraph({
             also judges, {summary.differs.toLocaleString()} of them differently
           </>
         )}
-      </p>
-      <div className={`${styles.shell}${found ? ` ${styles.searching}` : ""}`}>
-        <aside className={styles.rail} aria-label="Topics">
+      </p>}
+      <div className={`${styles.shell}${found ? ` ${styles.searching}` : ""}${embed ? ` ${styles.embed}` : ""}`}>
+        {!embed && <aside className={styles.rail} aria-label="Topics">
           <div className={styles.railHead}>
             <input
               className={styles.search}
@@ -733,7 +736,7 @@ export function WholeGraph({
               </li>
             )}
           </ul>
-        </aside>
+        </aside>}
 
         <div className={styles.stage} ref={stageRef}>
           <canvas
@@ -777,7 +780,7 @@ export function WholeGraph({
           <Legend at={at} atColour={atColour} />
         </div>
 
-        <aside className={styles.panel} aria-label="Topic">
+        {!embed && <aside className={styles.panel} aria-label="Topic">
           {panelTag ? (
             <TagPanel tag={panelTag} tags={tags} bySlug={bySlug} at={at} tagHref={tagHref} />
           ) : found ? (
@@ -806,7 +809,7 @@ export function WholeGraph({
               </ul>
             </>
           )}
-        </aside>
+        </aside>}
       </div>
     </>
   );
