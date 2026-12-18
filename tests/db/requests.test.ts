@@ -60,6 +60,43 @@ async function seedSource(): Promise<string> {
   return row!.id;
 }
 
+describe("a request's title", () => {
+  const filer = { kind: "admin", agent: "curator" } as const;
+
+  it("is kept as filed and served with the request, and is null where none was given", async () => {
+    const titled = await fileRequest({ ...BASE, title: "  Recover regional 1918\n mortality estimates ", bearsOnText: "The 1918 pandemic.", filer });
+    expect((await getRequest(titled.id))!.title).toBe("Recover regional 1918 mortality estimates");
+    const untitled = await fileRequest({ ...BASE, bearsOnText: "The 1918 pandemic.", filer });
+    expect((await getRequest(untitled.id))!.title).toBeNull();
+  });
+
+  it("is refused over its limit, on filing and on revision, with the limit stated", async () => {
+    const long = "Recover ".repeat(20);
+    await expect(fileRequest({ ...BASE, title: long, bearsOnText: "The 1918 pandemic.", filer })).rejects.toThrow(/at most 120 characters/);
+    const r = await fileRequest({ ...BASE, title: "Recover regional mortality estimates", bearsOnText: "The 1918 pandemic.", filer });
+    await expect(reviseRequest({ requestId: r.id, title: long })).rejects.toThrow(/at most 120 characters/);
+    await expect(reviseRequest({ requestId: r.id, title: " " })).rejects.toThrow(RequestError);
+    await reviseRequest({ requestId: r.id, title: "Recover mortality estimates for unregistered regions" });
+    expect((await getRequest(r.id))!.title).toBe("Recover mortality estimates for unregistered regions");
+  });
+
+  it("is served by GET /requests/:id", async () => {
+    const r = await fileRequest({ ...BASE, title: "Recover regional mortality estimates", bearsOnText: "The 1918 pandemic.", filer });
+    const app = Fastify();
+    app.decorate("authenticate", async () => {});
+    app.decorate("requireUser", async () => {});
+    await app.register(requestRoutes, { prefix: "/requests" });
+    await app.ready();
+    try {
+      const res = await app.inject({ method: "GET", url: `/requests/${r.id}` });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().title).toBe("Recover regional mortality estimates");
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe("filing", () => {
   it("gives a request on one node to that node's Steward, any other to the Curator", async () => {
     const q = await seedClaim("quantity");

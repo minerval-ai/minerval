@@ -2132,7 +2132,11 @@ than one label, a pass is also given the messages sent at the labels its
 own label reads, each marked with the label it was said at, and what it
 does with them is recorded at its own label
 ([architecture.md](architecture.md), "Word from the layer below"). The claim page lists the
-messages waiting on a node (`waiting_messages`).
+messages waiting on a node (`waiting_messages`): each under the head of its
+text (`summary`), with the message whole (`body`) behind "Read in full"
+where the head was cut. A Steward's message links the node it came from. A
+contribution's handoff is named by its kind and links the contribution; its
+body is not served.
 
 A message costs its sender nothing and waits for the node's next pass: a
 **note**. A sender who judges that the node should be looked at now pays

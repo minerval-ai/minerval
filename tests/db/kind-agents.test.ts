@@ -276,7 +276,7 @@ describe("the kinds' tools", () => {
     expect(await one(`SELECT kind FROM claims WHERE id = $1`, [added.answer_id])).toEqual({ kind: "quantity" });
 
     const filed = JSON.parse(
-      (await executeKindTool("file_request", { ask: "a", why: "w", satisfied_by: "s", claim_ids: [question] }, qctx))!
+      (await executeKindTool("file_request", { title: "t", ask: "a", why: "w", satisfied_by: "s", claim_ids: [question] }, qctx))!
     );
     expect(filed.success).toBe(true);
     expect((await getRequest(filed.request_id))!.filed_by).toEqual({ kind: "admin", label: "Question Steward" });
