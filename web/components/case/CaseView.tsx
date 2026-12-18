@@ -513,9 +513,10 @@ function Diagram({
             );
           })}
           {[...at.values()].map(({ x, y, e }) => (
-            <a key={e.id} href={`#${anchorOf(e.id)}`} className={e.type === "step" ? styles.stepTone : toneOf(e)}>
+            <a key={e.id} href={`#${anchorOf(e.id)}`}>
               <title>{`${numbers.get(e.id)}. ${e.type === "step" && e.block ? `${BLOCK[e.block] ?? words(e.block)}: ` : `${KIND[e.type] ?? words(e.type)}: `}${labelOf(e)}`}</title>
-              <g transform={`translate(${x},${y})`} stroke="currentColor" fill="currentColor" fillOpacity={e.type === "step" ? 0 : 0.16} strokeWidth={e.type === "defeater" && e.standing !== "answered" ? 1.8 : 1.1}>
+              {/* The colour is set on the mark and not on its link, where the site's colour for a visited link would replace it. */}
+              <g className={e.type === "step" ? styles.stepTone : toneOf(e)} transform={`translate(${x},${y})`} stroke="currentColor" fill="currentColor" fillOpacity={e.type === "step" ? 0 : 0.16} strokeWidth={e.type === "defeater" && e.standing !== "answered" ? 1.8 : 1.1}>
                 <Shape type={e.type} a={A} b={B} />
               </g>
               <text x={x} y={y + 2.8} className={styles.diagramNum}>{numbers.get(e.id)}</text>
