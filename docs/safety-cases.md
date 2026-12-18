@@ -172,8 +172,8 @@ the Steward.
 
 Where the developer has published its own case or a system card, it comes
 in as a source like any other. Each element records whether that document
-raises it (`raised_in_published`), and the page lists what the structure
-adds that the published document never raised.
+raises it (`raised_in_published`), and the page marks each element the
+published document never raised as added.
 
 ### Labels
 
@@ -185,6 +185,25 @@ reader sees the elements their label reads.
 `case_elements` is mirrored with the specification
 (`src/services/mirror-manifest.ts`), so a private deployment reads a public
 case whole.
+
+## The page
+
+A case's page (`web/components/case/CaseView.tsx`) leads with the argument
+structure, twice. First as a diagram: a tree of numbered marks in the shapes
+a Claims, Arguments, Evidence diagram uses (a claim an ellipse, a step a
+rounded box, evidence a rectangle, a defeater a diamond), each coloured by
+the graph's assessment of the claim it presents. Then as a list, a row to an
+element under the same number: its part in the case, the graph's judgment of
+its node, a defeater's standing, and the start of its wording. A row opens
+for what the case needs of the node, the reasons for a standing and any
+departure. A step stands directly under the claim it argues for, with its
+premises one level in.
+
+Below the structure come the two judgments, the basis of the verdict and
+what would change it, the assessment, the unresolved issues (what counts
+against the case, below), residual doubts and accepted assumptions, and the
+form check. Issues and failures of form that say the same thing are stated
+once, with the elements they are about listed under them.
 
 ## Form is checked; content is judged
 
