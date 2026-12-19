@@ -133,7 +133,7 @@ afterAll(async () => {
     await rawQuery(`DELETE FROM administrative_events`);
     await rawQuery(`DELETE FROM permission_grants`);
     await rawQuery(`DELETE FROM provider_clearances WHERE label = ANY($1::text[])`, [labels]);
-    await rawQuery(`DELETE FROM label_reads`);
+    await rawQuery(`DELETE FROM label_reads WHERE label = ANY($1::text[]) OR reads = ANY($1::text[])`, [labels]);
     await rawQuery(`UPDATE private_graphs SET base_label = NULL`);
     await rawQuery(`DELETE FROM labels WHERE graph_id IS NOT NULL`);
     await rawQuery(`DELETE FROM private_graphs`);
