@@ -605,6 +605,7 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
     ],
   ],
   "scripts/enforcement-plans.ts": [["Measuring plans reads the seeded rows as the owner.", "Nothing: it explains statements."]],
+  "scripts/bench-label-reads.ts": [["The benchmark seeds nodes and labels.", "Nothing to a person: it prints timings of reads in a scratch database it seeded, and refuses a database that already defines a label besides public."]],
   "scripts/published-page.ts": [
     [
       "An operator exports the packages of pages shown outside, which are at `public`.",

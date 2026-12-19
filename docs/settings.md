@@ -37,8 +37,8 @@ Two settings are the machine's only some of the time:
   choose on the labels page ([architecture.md](architecture.md), "Providers
   cleared by label"). That choice has its own table and its own page, and
   is where this design started.
-- **`run_log.mode`** is the administrators' until a label besides `public`
-  is defined, which for a members-only deployment is its first start: its
+- **`run_log.mode`** is the administrators' until a label of the
+  deployment's own besides `public` is defined, which for a members-only deployment is its first start: its
   own material is at `members` and `published` from then on
   ([architecture.md](architecture.md)). From then on it is the machine's: a deployment that holds
   private material keeps its whole log ([run-log.md](run-log.md), "Record
@@ -131,7 +131,7 @@ the checks that used to say what was wrong after the fact say it before.
 - Switching a feature off in `features.off` is refused while it holds work
   that would be stranded: a proof attempt that is running, for mathematics;
   an open prize claim, for prizes or mathematics.
-- `run_log.mode` is refused once a label besides `public` is defined, as
+- `run_log.mode` is refused once a label of the deployment's own besides `public` is defined, as
   above.
 
 **Logged.** Each change writes an entry to the administrators' log
@@ -460,7 +460,7 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `fetches.allowlist` | `FETCH_ALLOWLIST` | administrators | live | `auto` | Whether an agent's fetches are held to the list of hosts. `auto`: On where the deployment holds material at a label other than public; off on the public graph. `on`: Fetches go only to the hosts on the list. `off`: Fetches may go to any host. |
+| `fetches.allowlist` | `FETCH_ALLOWLIST` | administrators | live | `auto` | Whether an agent's fetches are held to the list of hosts. `auto`: On where the deployment defines a label of its own besides public. Where it defines none, on for a run at a private graph's label and off for every other run. `on`: Fetches go only to the hosts on the list. `off`: Fetches may go to any host. |
 | `fetches.allowed_hosts` | `FETCH_ALLOWED_HOSTS` | administrators | live | `doi.org,crossref.org,openalex.org,semanticscholar.org,ope...` | The hosts an agent's fetches may go to, each with every host under it, where the list is in force. |
 | `fetches.web_tools_off_for` | `WEB_TOOLS_OFF_FOR` | administrators | live | empty | Agent roles whose runs are offered no web search and no tool that reads the open web, by agent key (redactor, steward, audit, ...). Empty, every role has them. |
 | `fetches.proxy_checks_addresses` | `FETCH_PROXY_CHECKS_ADDRESSES` | the machine | restart | `false` | Whether the proxy in HTTPS_PROXY and HTTP_PROXY resolves each host itself and refuses a non-public address, so a fetch through it leaves the name to the proxy. |
@@ -539,6 +539,7 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `accounts.reads` | `READS` | the machine | restart | `open` | Who may read the graph. `open`: Anyone may read the graph, signed in or not. `members`: Only signed-in members may read. |
+| `accounts.private_graphs` | `PRIVATE_GRAPHS` | administrators | live | `auto` | Whether an account may make a private graph: labels of its own in this database, read by the people it belongs to. `auto`: On in a members-only deployment; off on an open graph. `on`: A signed-in account may make its graph, and an organization's admin the organization's. `off`: No graph is made. Graphs that exist stay as they are. |
 | `accounts.first_administrator` | `FIRST_ADMINISTRATOR` | the machine | restart | empty | The sign-in identity made the first administrator, for an install that is scripted. |
 | `accounts.members_label` | `MEMBERS_LABEL` | the machine | restart | empty | The name of the label for the organization's own material that every member reads. Left empty, it is members. |
 | `accounts.published_label` | `PUBLISHED_LABEL` | the machine | restart | empty | The name of the label for what the organization released outside. Left empty, it is published. |

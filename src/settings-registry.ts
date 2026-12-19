@@ -353,7 +353,7 @@ export const SETTINGS: readonly Setting[] = [
   // Where an agent's fetches may go (docs/egress.md).
   live("fetches.allowlist", "FETCH_ALLOWLIST", "text", "fetchAllowlist",
     "Whether an agent's fetches are held to the list of hosts.", { choices: {
-      auto: "On where the deployment holds material at a label other than public; off on the public graph.",
+      auto: "On where the deployment defines a label of its own besides public. Where it defines none, on for a run at a private graph's label and off for every other run.",
       on: "Fetches go only to the hosts on the list.",
       off: "Fetches may go to any host.",
     } }),
@@ -428,6 +428,13 @@ export const SETTINGS: readonly Setting[] = [
   machine("accounts.reads", "READS", "text", "reads", "Who may read the graph.", { ...T, choices: {
       open: "Anyone may read the graph, signed in or not.",
       members: "Only signed-in members may read.",
+    } }),
+  // Whether accounts make private graphs here (docs/private-graphs.md).
+  live("accounts.private_graphs", "PRIVATE_GRAPHS", "text", "privateGraphs",
+    "Whether an account may make a private graph: labels of its own in this database, read by the people it belongs to.", { ...T, choices: {
+      auto: "On in a members-only deployment; off on an open graph.",
+      on: "A signed-in account may make its graph, and an organization's admin the organization's.",
+      off: "No graph is made. Graphs that exist stay as they are.",
     } }),
   machine("accounts.first_administrator", "FIRST_ADMINISTRATOR", "text", "firstAdministrator",
     "The sign-in identity made the first administrator, for an install that is scripted.", T),

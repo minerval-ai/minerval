@@ -364,7 +364,7 @@ Where an agent's fetches may go ([egress.md](egress.md)).
 
 | Name | What it sets | Environment variable |
 |---|---|---|
-| `allowlist` | Whether every page, document, feed or file an agent's run fetches, each redirect included, must be from a host on `allowed_hosts`. `"auto"`, the starting value: where the deployment holds material at a label other than `public`, and not on the public graph. `"on"` and `"off"` say so whatever it holds. Independent of `private_runs.fetches`, which says which addresses a run may use. | `FETCH_ALLOWLIST` |
+| `allowlist` | Whether every page, document, feed or file an agent's run fetches, each redirect included, must be from a host on `allowed_hosts`. `"auto"`, the starting value: where the deployment defines a label of its own besides `public`; on an open graph, only for a run at an account's private graph's label ([private-graphs.md](private-graphs.md)). `"on"` and `"off"` say so whatever it holds. Independent of `private_runs.fetches`, which says which addresses a run may use. | `FETCH_ALLOWLIST` |
 | `allowed_hosts` | The hosts, each with every host under it. Left out, a starter list of scholarly, reference and official hosts (`src/egress-lists.ts`); an empty list allows none. | `FETCH_ALLOWED_HOSTS` |
 | `web_tools_off_for` | The agent roles, by their key (`redactor`, `steward`, `audit`, ...), whose runs are offered no web search and no tool that reads the open web ([egress.md](egress.md), "Roles kept off the open web"). Empty, the starting value: every role has them. | `WEB_TOOLS_OFF_FOR` |
 
@@ -556,8 +556,9 @@ ways:
 
 Some checks only matter, and some only block, when a deployment holds
 private material. For now that has one definition: **the deployment has
-defined a label other than `public`** (a row in the `labels` table;
-`src/labels.ts`). A members-only deployment always has: when it first starts
+defined a label of its own other than `public`** (a row in the `labels`
+table that is not an account's private graph's; `src/labels.ts`,
+[private-graphs.md](private-graphs.md)). A members-only deployment always has: when it first starts
 it is given `members`, for the organization's own material that every member
 reads, and `published`, for what it released outside, beside `public`, which
 there holds only the public graph's own material

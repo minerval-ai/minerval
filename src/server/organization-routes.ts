@@ -184,6 +184,9 @@ const HELP =
 const PRIZES =
   "The prize rules name natural persons (docs/prizes.md, \"What a winner must do\"). An organization files under claim_prizes once a version of the rules allows it.";
 
+const GRAPH_ADMINISTRATOR =
+  "A private graph is made, and its labels and who reads them are changed, by a person signed in as themselves: for an organization's graph, one of its admins (docs/private-graphs.md).";
+
 /**
  * Routes that write and that nobody calls as an organization, with the reason.
  * The header that says someone is acting as one is refused on them, so a page
@@ -191,6 +194,12 @@ const PRIZES =
  */
 export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "POST /api-keys": PERSONAL,
+  "POST /private-graphs": GRAPH_ADMINISTRATOR,
+  "POST /private-graphs/:graph_id/labels": GRAPH_ADMINISTRATOR,
+  "POST /private-graphs/:graph_id/labels/:label/reads": GRAPH_ADMINISTRATOR,
+  "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": GRAPH_ADMINISTRATOR,
+  "POST /private-graphs/:graph_id/grants": GRAPH_ADMINISTRATOR,
+  "DELETE /private-graphs/:graph_id/grants/:grant_id": GRAPH_ADMINISTRATOR,
   "DELETE /api-keys/:key_id": PERSONAL,
   "POST /oauth/register": PERSONAL,
   "POST /oauth/token": PERSONAL,

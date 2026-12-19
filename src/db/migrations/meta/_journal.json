@@ -1716,6 +1716,13 @@
       "when": 1797697557738,
       "tag": "0244_private_graphs",
       "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1797699825692,
+      "tag": "0245_claims_label_index",
+      "breakpoints": true
     }
   ]
 }

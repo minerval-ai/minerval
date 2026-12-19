@@ -2,6 +2,8 @@
 security: false
 settings:
   added:
+    - key: accounts.private_graphs
+      note: "Whether an account may make a private graph (PRIVATE_GRAPHS; docs/private-graphs.md): auto, on or off. Left at auto, graphs are made in a members-only deployment and not on an open graph, so nothing changes for an open graph until whoever runs it sets on."
     - key: sweeps.candidate_embedding_backfill_per_tick
       note: "Accounts and mandates given the vector search_candidates reads, in one pass every five minutes (CANDIDATE_EMBEDDING_BACKFILL_PER_TICK). Starts at 20; 0 switches the pass off. Read when the API starts."
     - key: pricing.cap_text_assessment_owls
@@ -38,7 +40,7 @@ operator_steps: []
 
 ## What is new
 
-**Private graphs, in a members-only deployment.** A person can make a private graph of their own, and an admin of an organization can make the organization's: a set of labels inside the deployment that its own administrators define, pair and grant reading at (docs/private-graphs.md). The deployment's administrators are shown nothing of a private graph and can grant nothing in it; their label, grant, log and checklist pages list the deployment's own labels, as before. Nothing is released from a private graph's label yet. Migration 0244 adds one table and three nullable columns, and replaces the enforcement step with one that names the new table.
+**Private graphs.** A person can make a private graph of their own, and an admin of an organization can make the organization's: a set of labels inside the deployment that its own administrators define, pair and grant reading at (docs/private-graphs.md). The deployment's administrators are shown nothing of a private graph and can grant nothing in it; their label, grant, log and checklist pages list the deployment's own labels, as before. Nothing is released from a private graph's label yet. Migration 0244 adds one table and three nullable columns, and replaces the enforcement step with one that names the new table. On an open graph nothing changes until whoever runs it sets `PRIVATE_GRAPHS=on`: from the first graph made there the database holds every read to a clearance, a signed-in person reads their own graph, and everyone else, every run at `public`, the mirror feed, the fetch list and the preflight are as they were (docs/private-graphs.md, "On an open graph"). Migration 0245 adds a small partial index on `claims`.
 
 **The home page shows the whole graph.** Its first tab, which opened on one hand-picked claim's map, now shows the map of the whole graph the reader may read, as `/graph` draws it; a topic or a node opens its own view, and on a phone it links to `/graph`. The "Mapped so far" line that named the curated investigations is gone, and so are the investigations themselves. `FLAGSHIP_CLAIM_ID` no longer moves the home page's map; it still names the claim the documentation's live example card shows. A private deployment's home page no longer picks a node to open its map on.
 

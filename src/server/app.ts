@@ -17,6 +17,7 @@ import { registerPartialResponse } from "./plugins/partial-response.js";
 import { registerPublicRead } from "./plugins/public-read.js";
 import { registerClaimAliasResolution } from "./plugins/claim-alias.js";
 import { registerAnonymousRateLimit } from "./plugins/anonymous-rate-limit.js";
+import { registerGraphReach } from "./plugins/graph-reach.js";
 import { registerMembersOnly } from "./plugins/members-only.js";
 import { registerRequestLabel } from "./plugins/request-label.js";
 import { registerOrganizationSpending } from "./plugins/organization-spending.js";
@@ -123,6 +124,10 @@ export async function buildApp() {
   // After the rate limit, so a made-up key is counted before it costs a
   // lookup. On the public graph this registers nothing.
   await registerMembersOnly(app);
+  // On an open graph, a signed-in person's request reads their own private
+  // graph (docs/private-graphs.md). In a members-only deployment, and until
+  // a graph exists, this registers or does nothing.
+  await registerGraphReach(app);
   // `fields=` on GET routes. Before the catalog, so the catalog (and the MCP
   // tools built from it) records each GET route with `fields` in its schema.
   await registerPartialResponse(app);
@@ -221,14 +226,14 @@ export async function buildApp() {
   await app.register(supportRoutes);
   await app.register(operationsRoutes);
   await app.register(mcpRoutes, { prefix: "/mcp" });
+  // A private graph is labels of an account's own inside this database
+  // (docs/private-graphs.md), on an open graph and in a members-only one.
+  await app.register(privateGraphRoutes);
   // Permissions, parties and labels exist only where a deployment is
   // members-only (src/permissions.ts). The public graph mounts none of
   // these routes, so it has none of their tools either.
   if (membersOnly(config)) {
     await app.register(permissionRoutes);
-    // A private graph is labels of its own inside this database
-    // (docs/private-graphs.md), so it is mounted where labels are.
-    await app.register(privateGraphRoutes);
     // Releasing a page below its label needs a second label and the
     // permissions that say who may ask and who may release.
     await app.register(releaseRoutes);
