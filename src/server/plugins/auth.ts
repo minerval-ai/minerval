@@ -42,6 +42,7 @@
  * returns. The dev bypass does not exist there: nothing is served to a
  * request that presents no credential, whatever the environment.
  */
+import { isOpenLabel } from "../../labels.js";
 import { noteWebVersion } from "../../version.js";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { timingSafeEqual } from "node:crypto";
@@ -167,7 +168,9 @@ export interface RequestAuth {
   fixedLabel?: FixedLabel;
   /**
    * Set when the request came with an API key or an access token in a
-   * members-only deployment: the label it was made at. The request reads
+   * members-only deployment, or on an open graph with one made at a label
+   * of a private graph (there the whole request works at it:
+   * plugins/graph-reach.ts): the label it was made at. The request reads
    * what that label reads, within what the person may read
    * (plugins/members-only.ts narrows its clearance to that), and within it
    * acts as its person does when signed in, except that where a request may
@@ -556,7 +559,9 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
           contributorExternalId: resolved.user.externalId,
           isService: false,
           isSession: false,
-          ...(membersOnly(config)
+          // On an open graph only a token made at a private graph's label
+          // carries one (docs/private-graphs.md, "A key or a token at a label").
+          ...(membersOnly(config) || !isOpenLabel(resolved.token.workLabel)
             ? { credentialLabel: { label: resolved.token.workLabel, of: "access token" as const } }
             : {}),
         };
@@ -600,7 +605,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
             contributorExternalId: resolved.user.externalId,
             isService: resolved.key.scope === "service",
             isSession: false,
-            ...(membersOnly(config)
+            ...(membersOnly(config) || !isOpenLabel(resolved.key.workLabel)
               ? { credentialLabel: { label: resolved.key.workLabel, of: "API key" as const } }
               : {}),
           };

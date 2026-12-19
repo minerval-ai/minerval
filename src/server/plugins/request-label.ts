@@ -132,6 +132,14 @@ export const LABEL_MESSAGES = {
       ? `It holds the public graph's own material, which the mirror brings in. `
       : `It holds what this organization released outside, which gets there through the gate to outside. `) +
     (choices.length > 0 ? `Name one of: ${choices.map((c) => `"${c}"`).join(", ")}.` : `This account reads no label it can file at.`),
+  madeAt: (made: CredentialLabel, asked: string) =>
+    `This ${made.of} was made at the label "${made.label}" of a private graph, and everything it does is done there. ` +
+    `The request named "${asked}". Leave "label" out.`,
+  madeAtAnother: (made: CredentialLabel, noun: string, rowLabel: string) =>
+    `This ${made.of} was made at the label "${made.label}" of a private graph, and the ${noun} this request is about ` +
+    `is labeled "${rowLabel}". It can read that ${noun}, and it adds only to what carries its own label, so that ` +
+    `nothing read in the private graph is written where "${rowLabel}" is read. Your user can do this themselves ` +
+    `on the site, or with a key or a connection made at "${rowLabel}".`,
   notYours: (named: string, choices: readonly string[]) =>
     `The request named the label "${named}". Here a request files at "${PUBLIC_LABEL}", or, from a session ` +
     `signed in on the site, at a label of a private graph the person belongs to` +
@@ -372,6 +380,8 @@ export async function decideOpenLabel(
   const notYours = (): Decision => ({
     refusal: { status: 403, code: "LABEL_NOT_READABLE", error: LABEL_MESSAGES.notYours(named ?? "", mine), labels: [PUBLIC_LABEL, ...mine] },
   });
+  const made = request.auth?.credentialLabel;
+  if (made && standing) return decideAtCredentialLabel(rule, request, made, standing.clearance);
   if (!standing || mine.length === 0 || rule.rule === "credential") return named ? notYours() : {};
   const chosen = (): Decision => (named === null ? {} : mine.includes(named) ? { label: named } : notYours());
   if (rule.rule === "chosen") return chosen();
@@ -385,6 +395,79 @@ export async function decideOpenLabel(
     const decision = await decideRequestLabel(rule, request);
     return "refusal" in decision && decision.refusal.code === "NOT_FOUND" ? {} : decision;
   });
+}
+
+/** The `label` field where a key or an MCP connection is made, on an open graph. */
+export const OPEN_CREDENTIAL_LABEL_FIELD = {
+  type: "string",
+  description:
+    "Optional. Left out, the key or connection works on the public graph, as every one does by default. " +
+    "Naming a label of a private graph you belong to (GET /private-graphs lists them) makes it at that label: " +
+    "everything done with it is done there. It reads what that label reads, the public graph included, what it " +
+    "files is read only by those who read the label, and it writes nothing to the public graph.",
+} as const;
+
+/**
+ * The label a key or an MCP connection is made at on an open graph: none
+ * (`public`) unless the person, in a signed-in session, names a label of a
+ * private graph they read.
+ */
+export function chooseOpenCredentialLabel(auth: RequestAuth | null | undefined, named: unknown): Decision {
+  if (named === undefined || named === null || named === "" || named === PUBLIC_LABEL) return {};
+  const mine = (auth?.standing?.clearance ?? []).filter((l) => l !== PUBLIC_LABEL);
+  if (typeof named === "string" && mine.includes(named)) return { label: named };
+  return {
+    refusal: {
+      status: 403,
+      code: "LABEL_NOT_READABLE",
+      error: LABEL_MESSAGES.notYours(String(named), mine),
+      labels: [PUBLIC_LABEL, ...mine],
+    },
+  };
+}
+
+/**
+ * The label for a request made with a key or an access token that was made
+ * at a label of a private graph, on an open graph. Its whole request already
+ * runs at that label (plugins/graph-reach.ts), so what it starts is there.
+ * It may read a row at a label its own reads (`public`, say) and start work
+ * on it at its own label where the route allows that; anything else about
+ * such a row would be written at the row's label, where more people read,
+ * and is refused.
+ */
+async function decideAtCredentialLabel(
+  rule: RequestLabelRule,
+  request: Pick<FastifyRequest, "params" | "body">,
+  made: CredentialLabel,
+  clearance: readonly string[]
+): Promise<Decision> {
+  const body = (request.body ?? {}) as Record<string, unknown>;
+  const named = body.label;
+  if (named !== undefined && named !== null && named !== "" && named !== made.label) {
+    return { refusal: { status: 400, code: "LABEL_FIXED", error: LABEL_MESSAGES.madeAt(made, String(named)), label: made.label } };
+  }
+  if (rule.rule !== "from") return { label: made.label };
+  const container = (rule.in === "params" ? request.params : request.body) as Record<string, unknown> | undefined;
+  const id = container?.[rule.field];
+  if (id === undefined || id === null || id === "" || rule.orReader) return { label: made.label };
+  const carrier = CARRIERS[rule.carrier];
+  const rows =
+    typeof id === "string" && UUID_RE.test(id)
+      ? await runWithUsageContext({ clearance: [...clearance], label: made.label }, () =>
+          rawQuery<{ sensitivity_label: string }>(`SELECT sensitivity_label FROM ${carrier.table} WHERE id = $1`, [id])
+        )
+      : [];
+  const rowLabel = rows[0]?.sensitivity_label;
+  // A row it does not read is left to the route, which answers that in its own words.
+  if (rowLabel === undefined || rowLabel === made.label) return { label: made.label };
+  return {
+    refusal: {
+      status: 409,
+      code: "LABEL_MISMATCH",
+      error: LABEL_MESSAGES.madeAtAnother(made, carrier.noun, rowLabel),
+      label: made.label,
+    },
+  };
 }
 
 type Handler = (this: FastifyInstance, request: FastifyRequest, reply: FastifyReply) => unknown;

@@ -102,7 +102,7 @@ import { deploymentNote, skillTextHere } from "../llm/deployment-note.js";
 import { membersOnly } from "../permissions.js";
 import { enforcementLastKnown } from "../db/clearance.js";
 import { REQUEST_LABELS } from "../server/request-labels.js";
-import { decideRequestLabel } from "../server/plugins/request-label.js";
+import { decideOpenLabel, decideRequestLabel } from "../server/plugins/request-label.js";
 import { normalizePageUrl, pageUrlHash } from "../services/page-url.js";
 import { getRecordedPage } from "../services/recorded-page-service.js";
 import { getSharedAnalysis } from "../services/shared-analysis-service.js";
@@ -447,6 +447,25 @@ export function connectionLabelNote(label: string): string {
   );
 }
 
+/**
+ * What a caller is told where its key or connection was made at a label of
+ * a private graph on an open graph (docs/private-graphs.md, "A key or a
+ * connection at a label"): the limit it works under, with the reason.
+ */
+export function graphConnectionNote(label: string): string {
+  return (
+    `This connection was made by your user at a label of a private graph kept for them here: \`${label}\` ` +
+    `(labels: the constitution, §VIII.3). Everything you do through it is done at that label. You read what ` +
+    `the label reads, which includes the public graph. What you file or start (a proposed node, a source, a ` +
+    `contribution, an order) is filed at the label and read only by those who read it, and the work on it is ` +
+    `done there. You can start work on a public node at this label; what that work writes is read at this ` +
+    `label only. A tool that would add to something public, such as a contribution to a public node, is ` +
+    `refused, so that nothing read in the private graph is written where everyone reads it; your user does ` +
+    `that on the site or with a connection made for the public graph. list_private_graphs says whose graph ` +
+    `this is, who reads each of its labels, and which model providers may be sent text at each.`
+  );
+}
+
 function withPermissions(instructions: string, ctx: McpRequestContext): string {
   const notes = [
     // On a private deployment, that it is one: its own addresses, who reads
@@ -459,6 +478,8 @@ function withPermissions(instructions: string, ctx: McpRequestContext): string {
     membersOnly() && ctx.auth.credentialLabel && enforcementLastKnown() === true
       ? connectionLabelNote(ctx.auth.credentialLabel.label)
       : "",
+    // On an open graph only a key or a connection made at a private graph's label carries one.
+    !membersOnly() && ctx.auth.credentialLabel ? graphConnectionNote(ctx.auth.credentialLabel.label) : "",
   ].filter((note) => note.length > 0);
   return notes.length > 0 ? `${instructions}\n\n${notes.join("\n\n")}` : instructions;
 }
@@ -1136,11 +1157,12 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
       // The label the contribution is filed at, by the rule of the route
       // this tool stands in for (server/request-labels.ts): the node's own,
       // or a new request's at the label the connection was made at. The
-      // rest runs at that label, as the route's handler does. Decided only
-      // in a members-only deployment, as for the route.
+      // rest runs at that label, as the route's handler does. Decided in a
+      // members-only deployment, and on an open graph for a connection made
+      // at a private graph's label, as for the route.
       let at: string | undefined;
-      if (membersOnly()) {
-        const decided = await decideRequestLabel(REQUEST_LABELS["POST /contributions"]!, {
+      if (membersOnly() || ctx.auth.credentialLabel) {
+        const decided = await (membersOnly() ? decideRequestLabel : decideOpenLabel)(REQUEST_LABELS["POST /contributions"]!, {
           auth: ctx.auth,
           params: {},
           body: input,
