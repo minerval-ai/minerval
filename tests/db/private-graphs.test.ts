@@ -369,6 +369,12 @@ describe("an organization's graph", () => {
     const seen = (await as(member, { url: `/private-graphs/${graph.id}` })).json().graph as Graph;
     expect(seen.labels.map((l) => l.local_name)).toEqual(["base"]);
 
+    // The organization's own account reads none of it and administers nothing: a request made as the
+    // organization carries that account's id, and reads what the person making it reads.
+    const { graphsOf, labelsReadWithoutAGrant } = await import("../../src/services/private-graph-service.js");
+    expect(await labelsReadWithoutAGrant(org!.id)).toEqual([]);
+    expect(await graphsOf(org!.id)).toEqual([]);
+
     await rawQuery(`UPDATE organization_members SET removed_at = now() WHERE organization_id = $1 AND account_id = $2`, [org!.id, member.id]);
     expect((await as(member, { url: `/claims/${claim}` })).statusCode).toBe(404);
     expect((await as(member, { url: `/private-graphs/${graph.id}` })).statusCode).toBe(404);

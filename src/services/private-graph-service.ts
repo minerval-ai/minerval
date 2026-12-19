@@ -81,12 +81,12 @@ export async function graphsOf(accountId: string): Promise<GraphStanding[]> {
   if (!UUID_RE.test(accountId)) return [];
   return rawQuery<GraphStanding>(
     `SELECT g.id, g.key, g.owner_id, c.kind AS owner_kind, g.base_label,
-            (g.owner_id = $1 OR m.role = 'admin') AS administers
+            ((g.owner_id = $1 AND c.kind = 'person') OR m.role = 'admin') AS administers
        FROM private_graphs g
        JOIN contributors c ON c.id = g.owner_id
        LEFT JOIN organization_members m
               ON m.organization_id = g.owner_id AND m.account_id = $1 AND m.removed_at IS NULL
-      WHERE g.base_label IS NOT NULL AND (g.owner_id = $1 OR m.id IS NOT NULL)
+      WHERE g.base_label IS NOT NULL AND ((g.owner_id = $1 AND c.kind = 'person') OR m.id IS NOT NULL)
       ORDER BY (g.owner_id = $1) DESC, g.created_at, g.id`,
     [accountId]
   );
@@ -96,6 +96,11 @@ export async function graphsOf(accountId: string): Promise<GraphStanding[]> {
  * The labels an account reads in private graphs with no grant: every label
  * of its own graph, and the base label of each organization's graph it is a
  * member of. Its sources are opened raw at the same labels.
+ *
+ * An organization's own account reads nothing by this rule and administers
+ * nothing: a request made as an organization carries the organization's id
+ * (server/plugins/auth.ts, "acting as an organization"), and a member acting
+ * for it reads no more of its graph than they read as themselves.
  */
 export async function labelsReadWithoutAGrant(accountId: string): Promise<string[]> {
   if (!UUID_RE.test(accountId)) return [];
@@ -103,6 +108,7 @@ export async function labelsReadWithoutAGrant(accountId: string): Promise<string
     `SELECT l.name
        FROM private_graphs g
        JOIN labels l ON l.graph_id = g.id
+       JOIN contributors c ON c.id = g.owner_id AND c.kind = 'person'
       WHERE g.owner_id = $1
      UNION
      SELECT g.base_label
