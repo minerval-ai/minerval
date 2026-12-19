@@ -146,6 +146,20 @@ export async function accountFetch<T>(
   return (await res.json()) as T;
 }
 
+// A response passed on as the API sends it, for a file too large to hold:
+// the body is not read here. The caller checks `ok`.
+export async function accountFetchRaw(path: string, actingUser: string): Promise<Response> {
+  if (!BASE) throw new Error("MINERVAL_API_URL is not set");
+  return fetch(`${BASE}${path}`, {
+    headers: {
+      ...(KEY ? { "x-api-key": KEY } : {}),
+      [WEB_VERSION_HEADER]: WEB_VERSION,
+      "x-acting-user": actingUser,
+    },
+    cache: "no-store",
+  });
+}
+
 // The multipart sibling of accountFetch (docs/mathematics.md §8.4): a
 // FormData body is forwarded as received, files included, with the same
 // service key and acting-user header. No content-type is set by hand; fetch

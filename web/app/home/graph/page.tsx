@@ -191,6 +191,7 @@ export default async function PrivateGraphPage() {
           {g.you_administer && <Readers graph={g} grants={grants[i]!} members={members[i] ?? null} />}
           {upkeeps[i] && <Kept graph={g} upkeep={upkeeps[i]!} />}
           {gates[i] && <Leaves graph={g} gate={gates[i]!} />}
+          {g.you_administer && <Elsewhere graph={g} />}
           {logs[i]!.length > 0 && (
             <section className={styles.section}>
               <div className={styles.sectionHead}>
@@ -216,6 +217,31 @@ export default async function PrivateGraphPage() {
       ))}
       {toMake}
     </div>
+  );
+}
+
+// The graph as a file (the API's GET /private-graphs/:graph_id/export),
+// for its administrators: to keep, or to load into a deployment.
+function Elsewhere({ graph }: { graph: PrivateGraph }) {
+  const narrower = graph.labels.some((l) => !l.is_base);
+  return (
+    <section className={styles.section} id="export">
+      <div className={styles.sectionHead}>
+        <h2>Taking it elsewhere</h2>
+      </div>
+      <p className={styles.note}>
+        A file of what is filed here: its nodes, what joins them, the arguments, the documents with their text, the
+        passages read from them and every judgment. Nodes of the public graph are not in it: the file refers to them, and
+        a deployment that follows the public graph already holds them. {narrower ? "It holds the labels of this graph that you read. " : ""}
+        The operator of a private deployment of Minerval that follows the public graph can load it there, and the
+        graph is then that deployment&rsquo;s own. Exporting changes nothing here.
+      </p>
+      <p className={styles.note}>
+        <a href={`/home/graph/export?graph=${graph.id}`} download>
+          Download {whose(graph).replace(/^Your/, "your")}
+        </a>
+      </p>
+    </section>
   );
 }
 

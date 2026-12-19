@@ -29,6 +29,8 @@
  *   POST   /private-graphs/:graph_id/upkeep/fund: put owls from the owner's
  *     balance into it, making it the first time.
  *   PUT    /private-graphs/:graph_id/upkeep/pace: owls it may commit a day.
+ *   GET    /private-graphs/:graph_id/export: the graph's own rows as a file,
+ *     for its administrators to keep or to load into a deployment.
  *
  * Who may call what. A graph is found only by an account that belongs to
  * it: the person whose graph it is, or a live member of the organization.
@@ -41,7 +43,10 @@
  * that fund and pace a graph's upkeep change nobody's reading: they move the
  * owner's own owls, as funding any mandate does, and are tools.
  */
+import { PassThrough } from "node:stream";
+import { once } from "node:events";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { prepareGraphExport, writeGraphExport } from "../services/graph-export-service.js";
 import { standingOf } from "../permissions.js";
 import { getGrant, grantPermission, listLiveGrants, removeGrant } from "../services/permission-service.js";
 import {
@@ -583,6 +588,55 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       } catch (err) {
         return refused(reply, err);
       }
+    },
+  });
+
+  app.get<{ Params: { graph_id: string } }>("/private-graphs/:graph_id/export", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "A private graph's own rows as a file (its administrators)",
+      description:
+        "The graph's nodes, edges, arguments, sources with their text, passages and judgments, at the labels of it you read, as lines of " +
+        "JSON (docs/private-graphs.md, \"Taking a graph elsewhere\"). The first line is a header: the graph, its labels by the names its " +
+        "people use (`labels`), any label of it you do not read and whose rows are therefore not in the file (`labels_not_included`), and " +
+        "the table shape and embedding model the rows were written in. Each line after it is `{ table, rows }`, in the mirror feed's row " +
+        "format (docs/mirror.md), with each row's `sensitivity_label` holding its label's local name. The last line is `{ end, rows, hash, " +
+        "signature }`: how many rows of each table, the sha256 of every line before it, and a signature under the mirror feed's key where " +
+        "this deployment signs one. Rows of the public graph are not in the file: the graph's rows point to them by id. Run transcripts, " +
+        "the upkeep mandate and its owls, grants, connections and the gate's record are not in it either.",
+      params: GRAPH_PARAMS,
+    },
+    preHandler: signedIn,
+    handler: async (request, reply) => {
+      let prepared;
+      try {
+        prepared = await prepareGraphExport({
+          graphId: request.params.graph_id,
+          accountId: request.auth!.userId!,
+          clearance: standingOf(request.auth).clearance,
+        });
+      } catch (err) {
+        return refused(reply, err);
+      }
+      const out = new PassThrough();
+      // The snapshot is read as the download takes it: a write waits while
+      // the reader is behind, and a reader that goes away ends the read.
+      void writeGraphExport(prepared, async (line) => {
+        if (out.destroyed) throw new Error("The download was closed before the export finished.");
+        if (!out.write(line)) await Promise.race([once(out, "drain"), once(out, "close")]);
+      }).then(
+        () => out.end(),
+        (err: unknown) => {
+          if (!out.destroyed) {
+            request.log.error({ err, graph_id: request.params.graph_id }, "graph export failed part-way");
+            out.destroy(err instanceof Error ? err : new Error(String(err)));
+          }
+        }
+      );
+      return reply
+        .header("content-type", "application/x-ndjson; charset=utf-8")
+        .header("content-disposition", `attachment; filename="${prepared.fileName}"`)
+        .send(out);
     },
   });
 }
