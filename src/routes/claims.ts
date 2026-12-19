@@ -849,6 +849,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     sent_at: { type: "string" },
                     paid: { type: "boolean" },
                     summary: { type: "string" },
+                    // The message whole, where summary is the head of a longer one.
+                    body: { type: ["string", "null"] },
                   },
                 },
               },

@@ -8940,6 +8940,10 @@ export const requests = pgTable(
   "requests",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // What it asks for in a line, as lists show it (request-service.ts,
+    // REQUEST_TITLE_MAX). NULL on a request filed before titles, and on one
+    // taken up from the mirror, where a title does not travel yet.
+    title: text("title"),
     ask: text("ask").notNull(),
     // What the judgments it bears on would become under its outcomes.
     why: text("why").notNull(),

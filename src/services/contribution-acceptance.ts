@@ -16,7 +16,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { rawQuery } from "../db/client.js";
-import { fileRequest, getRequest, notifyRequestKeeper, recordWork } from "./request-service.js";
+import { fileRequest, getRequest, notifyRequestKeeper, recordWork, RequestError, requestTitle, REQUEST_TITLE_MAX } from "./request-service.js";
 import {
   isIntakeContributionType,
   materializeAcceptedIntake,
@@ -38,7 +38,8 @@ export function acceptanceSchemaProperties(): NonNullable<SchemaProperty> {
       type: "object",
       description:
         "Required to accept a propose_request: the request as it will be filed, in your " +
-        "words from the contributor's (Part VII). ask, why (what the judgments it bears " +
+        `words from the contributor's (Part VII). title (what it asks for in a line, at most ${REQUEST_TITLE_MAX} ` +
+        "characters, shown in lists in place of the ask), ask, why (what the judgments it bears " +
         "on would become under its outcomes), satisfied_by; who_could and addressed_to " +
         "where known. A request that asks for a particular result is restated to ask for " +
         "what would decide the matter either way. bears_on: the nodes and sources it bears " +
@@ -94,11 +95,17 @@ export async function checkAcceptanceInput(
   if (!c) return `Contribution ${contributionId} not found.`;
   if (c.contributionType === "propose_request") {
     const r = (input.request ?? null) as Record<string, unknown> | null;
-    if (!r || !text(r.ask) || !text(r.why) || !text(r.satisfied_by)) {
+    if (!r || !text(r.title) || !text(r.ask) || !text(r.why) || !text(r.satisfied_by)) {
       return (
-        "Accepting a propose_request needs request: {ask, why, satisfied_by}, the request as " +
+        "Accepting a propose_request needs request: {title, ask, why, satisfied_by}, the request as " +
         "it will be filed. Nothing was recorded."
       );
+    }
+    try {
+      requestTitle(text(r.title));
+    } catch (err) {
+      if (err instanceof RequestError) return `${err.message} Nothing was recorded.`;
+      throw err;
     }
   }
   if (c.contributionType === "answer_request") {
@@ -146,6 +153,7 @@ export async function applyAcceptanceEffects(
     const toMandate = await addressedMandate(c.addressedToFaceId);
     try {
       const filed = await fileRequest({
+        title: text(r.title),
         ask: text(r.ask),
         why: text(r.why),
         satisfiedBy: text(r.satisfied_by),

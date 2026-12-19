@@ -106,6 +106,27 @@ export function addressedParty(raw: string | null | undefined): string | null {
   return NAMES_NO_PARTY.test(words) ? null : v;
 }
 
+/**
+ * The most characters a request's title holds. A title is what a list shows
+ * in place of the ask (a node's margin, the index, a browser tab), so it has
+ * to be read at a glance; the ask beside it has no limit. Stated on every
+ * tool that takes a title, and in the refusal.
+ */
+export const REQUEST_TITLE_MAX = 120;
+
+/** A title as it is stored: one line, trimmed; null where none was given. Refuses one over REQUEST_TITLE_MAX. */
+export function requestTitle(raw: string | null | undefined): string | null {
+  const title = raw?.replace(/\s+/g, " ").trim();
+  if (!title) return null;
+  if (title.length > REQUEST_TITLE_MAX) {
+    throw new RequestError(
+      `A request's title is at most ${REQUEST_TITLE_MAX} characters, and this one is ${title.length}. ` +
+        `The title says what is asked for in a line; the ask states it in full.`
+    );
+  }
+  return title;
+}
+
 export type RequestFiler =
   | { kind: "admin"; agent: string; runId?: string | null }
   | { kind: "contributor"; contributorId: string }
@@ -114,6 +135,8 @@ export type RequestFiler =
   | { kind: "mandate"; grantId: string; runId?: string | null };
 
 export async function fileRequest(input: {
+  /** What it asks for in a line, at most REQUEST_TITLE_MAX characters. */
+  title?: string | null;
   ask: string;
   why: string;
   satisfiedBy: string;
@@ -142,6 +165,7 @@ export async function fileRequest(input: {
   for (const [field, v] of [["ask", input.ask], ["why", input.why], ["satisfied_by", input.satisfiedBy]] as const) {
     if (!v.trim()) throw new RequestError(`A request states its ${field}`);
   }
+  const title = requestTitle(input.title);
   const claimIds = [...new Set(input.claimIds ?? [])];
   const sourceIds = [...new Set(input.sourceIds ?? [])];
   if (claimIds.length === 0 && sourceIds.length === 0 && !input.bearsOnText?.trim()) {
@@ -187,8 +211,8 @@ export async function fileRequest(input: {
           filer_kind, filer_agent, filer_contributor_id, filer_grant_id, filer_run_id,
           keeper_kind, keeper_claim_id, state, embedding, budget_micro_usd, sensitivity_label,
           asked_of_face_id, asked_as, asked_budget_micro_usd,
-          addressee_account_id, addressee_party_id, addressee_identifier)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::vector, $16, $17, $18, $19, $20, $21, $22, $23) RETURNING id`,
+          addressee_account_id, addressee_party_id, addressee_identifier, title)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::vector, $16, $17, $18, $19, $20, $21, $22, $23, $24) RETURNING id`,
       [
         input.ask.trim(),
         input.why.trim(),
@@ -214,6 +238,7 @@ export async function fileRequest(input: {
         to.accountId,
         to.partyId,
         to.identifier,
+        title,
       ]
     );
     const id = row!.id;
@@ -235,7 +260,7 @@ export async function fileRequest(input: {
     sourceId: sourceIds[0] ?? null,
     refs: { request: filed.id, nodes: claimIds, sources: sourceIds },
     summary:
-      `Request filed: ${input.ask.trim().slice(0, 300)}` + (addressedTo ? ` (asked of ${addressedTo})` : "") + price,
+      `Request filed: ${title ?? input.ask.trim().slice(0, 300)}` + (addressedTo ? ` (asked of ${addressedTo})` : "") + price,
     payload: {
       who_could: input.whoCould?.trim() || null,
       addressed_to: addressedTo,
@@ -416,6 +441,8 @@ export async function setRequestState(input: {
 /** Sharpen a request's wording: what it asks, why, what would satisfy it, who could do it, whom it is put to. */
 export async function reviseRequest(input: {
   requestId: string;
+  /** At most REQUEST_TITLE_MAX characters. */
+  title?: string | null;
   ask?: string | null;
   why?: string | null;
   satisfiedBy?: string | null;
@@ -432,6 +459,7 @@ export async function reviseRequest(input: {
 }): Promise<void> {
   const text = (v: string | null | undefined) => (v === undefined ? undefined : v?.trim() || null);
   const fields: [string, string | null | undefined][] = [
+    ["title", input.title === undefined ? undefined : requestTitle(input.title)],
     ["ask", text(input.ask)],
     ["why", text(input.why)],
     ["satisfied_by", text(input.satisfiedBy)],
@@ -440,7 +468,7 @@ export async function reviseRequest(input: {
   ];
   const readdressing = input.addressedTo !== undefined || (input.addressee != null && Object.values(input.addressee).some((v) => v != null));
   for (const [col, v] of fields) {
-    if (["ask", "why", "satisfied_by"].includes(col) && v === null) {
+    if (["title", "ask", "why", "satisfied_by"].includes(col) && v === null) {
       throw new RequestError(`A request keeps its ${col}`);
     }
   }
@@ -613,6 +641,8 @@ export async function notifyRequestKeeper(
 
 export interface RequestView {
   id: string;
+  /** What it asks for in a line; null on a request filed without one. */
+  title: string | null;
   ask: string;
   why: string;
   satisfied_by: string;
@@ -738,6 +768,7 @@ export interface RequestView {
 
 interface RequestRowJoined extends AddresseeRow {
   id: string;
+  title: string | null;
   ask: string;
   why: string;
   satisfied_by: string;
@@ -791,7 +822,7 @@ function keeperLabel(r: RequestRowJoined): string {
 }
 
 const REQUEST_SELECT = `
-  SELECT r.id, r.ask, r.why, r.satisfied_by, r.who_could, r.addressed_to, r.bears_on_text,
+  SELECT r.id, r.title, r.ask, r.why, r.satisfied_by, r.who_could, r.addressed_to, r.bears_on_text,
          r.filer_kind, r.filer_agent, fc.display_name AS contributor_name,
          r.keeper_kind, kc.kind AS keeper_node_kind, r.state, r.state_note, r.created_at,
          r.budget_micro_usd, r.matches, r.asked_of_face_id, r.asked_as, r.asked_budget_micro_usd, lf.name AS asked_face_name,
@@ -926,6 +957,7 @@ async function assemble(rows: RequestRowJoined[]): Promise<RequestView[]> {
   const usd = (micro: string | number) => Math.round(Number(micro) / 10_000) / 100;
   return rows.map((r) => ({
     id: r.id,
+    title: r.title,
     ask: r.ask,
     why: r.why,
     satisfied_by: r.satisfied_by,

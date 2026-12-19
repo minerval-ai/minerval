@@ -5,7 +5,7 @@ import { Term } from "@/components/Term";
 import { PageHead } from "@/components/PageHead";
 import { ImportanceTicks, Standing } from "@/components/findings/FindingParts";
 import {
-  askHeadline,
+  askSaysMore,
   askTitle,
   fundingWords,
   hasRequestFilters,
@@ -14,6 +14,7 @@ import {
   isLive,
   requestsHref,
   requestsOrderInForce,
+  requestTitle,
   splitAsk,
   REQUESTS_PER_PAGE,
   type RequestsOrder,
@@ -64,6 +65,42 @@ export function RequestState({
   );
 }
 
+/** An ask set out as it reads: its opening, the parts it lists, and what is said of them all. */
+function AskText({ ask }: { ask: string }) {
+  const p = splitAsk(ask);
+  return (
+    <>
+      <p>{p.headline}</p>
+      {p.rest && <p>{p.rest}</p>}
+      {p.parts.length > 0 && (
+        <ol type={p.marker === "a" ? "a" : "1"} className={styles.parts}>
+          {p.parts.map((part, i) => (
+            <li key={i}>{part}</li>
+          ))}
+        </ol>
+      )}
+      {p.tail && <p>{p.tail}</p>}
+    </>
+  );
+}
+
+/**
+ * The ask behind a listed request's title, opened in place. A list shows a
+ * request under its title alone; nothing is drawn where the ask says no
+ * more than that.
+ */
+function FullAsk({ r }: { r: Pick<RequestItem, "title" | "ask"> }) {
+  if (!askSaysMore(r)) return null;
+  return (
+    <details className={styles.fullAsk}>
+      <summary>Read in full</summary>
+      <div className={styles.fullAskBody}>
+        <AskText ask={r.ask} />
+      </div>
+    </details>
+  );
+}
+
 /** The right-margin list on a claim, quantity or question page. */
 export function RequestsRail({ requests }: { requests: RequestItem[] }) {
   const live = requests.filter(isLive);
@@ -89,7 +126,8 @@ export function RequestsRail({ requests }: { requests: RequestItem[] }) {
       <ul className={styles.railList}>
         {live.map((r) => (
           <li key={r.id}>
-            <Link href={`/requests/${r.id}`} className={styles.railAsk}>{askHeadline(r.ask)}</Link>
+            <Link href={`/requests/${r.id}`} className={styles.railAsk}>{requestTitle(r)}</Link>
+            <FullAsk r={r} />
             <span className={styles.railMeta}>
               <RequestState r={r} />
               {r.addressed_to && <> · to {r.addressed_to}</>}
@@ -631,24 +669,16 @@ function ForAgents({ lines }: { lines: Array<[string, React.ReactNode]> }) {
   );
 }
 
-// The index's headline for one request, with the parts beneath it when its
-// list finishes the sentence ("... show about:" and then (a), (b)).
+// The index's headline for one request: its title, with the ask behind it.
 function IndexHeadline({ r }: { r: RequestItem }) {
-  const t = askTitle(r.ask);
   return (
     <>
       <h2 className="fnd-headline">
         <Link href={`/requests/${r.id}`} className="plain">
-          {t.headline}
+          {requestTitle(r)}
         </Link>
       </h2>
-      {t.parts.length > 0 && (
-        <ol type={t.marker === "a" ? "a" : "1"} className={styles.headlineParts}>
-          {t.parts.map((part, i) => (
-            <li key={i}>{part}</li>
-          ))}
-        </ol>
-      )}
+      <FullAsk r={r} />
     </>
   );
 }
@@ -658,8 +688,20 @@ function IndexHeadline({ r }: { r: RequestItem }) {
 // One request
 // ---------------------------------------------------------------------------
 
-/** The ask past its headline: the rest of its opening, its parts as a list, and what is said of them all. */
-function AskBody({ ask, follows }: { ask: string; follows: boolean }) {
+/**
+ * The ask under the page's title. Under a title the request was filed with,
+ * the ask whole. Under a title taken from the ask's opening, what follows
+ * that opening: the rest of it, its parts as a list, and what is said of
+ * them all.
+ */
+function AskBody({ ask, titled, follows }: { ask: string; titled: boolean; follows: boolean }) {
+  if (titled) {
+    return (
+      <div className={styles.askBody}>
+        <AskText ask={ask} />
+      </div>
+    );
+  }
   const p = splitAsk(ask);
   // Where the title shortened the first sentence, the sentence is given whole here.
   const whole = headlineShortened(ask);
@@ -686,9 +728,10 @@ export function RequestView({ r, cards }: { r: RequestItem; cards: Map<string, C
   const n = importanceOutOfTen(r.importance);
   const takenUp = (r.taken_up ?? []).filter((t) => t.account_id !== r.addressed_to_mandate?.publisher.account_id);
   const firstNode = r.bears_on[0];
-  const title = askTitle(r.ask);
-  // When the ask's list finishes the title's sentence, the list follows the
-  // title at once and who filed it comes after.
+  const titled = Boolean(r.title?.trim());
+  const title = titled ? { headline: requestTitle(r), parts: [] } : askTitle(r.ask);
+  // When the title is the ask's opening and its list finishes the sentence,
+  // the list follows the title at once and who filed it comes after.
   const follows = title.parts.length > 0;
   const meta = (
     <>
@@ -720,7 +763,7 @@ export function RequestView({ r, cards }: { r: RequestItem; cards: Map<string, C
 
       <div className={styles.cols}>
         <div className={styles.main}>
-          <AskBody ask={r.ask} follows={follows} />
+          {(!titled || askSaysMore(r)) && <AskBody ask={r.ask} titled={titled} follows={follows} />}
           {follows && <p className={styles.metaAfter}>{meta}</p>}
 
           <section>
