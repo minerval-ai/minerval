@@ -16,6 +16,14 @@
  *   POST   /private-graphs/:graph_id/grants: grant reading at one label.
  *   DELETE /private-graphs/:graph_id/grants/:grant_id
  *   GET    /private-graphs/:graph_id/log: the graph's own log.
+ *   GET    /private-graphs/:graph_id/gate: its gate to the graph everyone
+ *     here reads: how it is set, its policy, where each proposal stands.
+ *   PUT    /private-graphs/:graph_id/gate: what flows to it, and whether
+ *     the Redactor decides or a person decides as well.
+ *   PUT    /private-graphs/:graph_id/gate/policy: a new version of the
+ *     policy at the boundary from one of its labels.
+ *   POST   /private-graphs/:graph_id/gate/decisions: propose or keep one
+ *     proposal that is waiting at the gate.
  *
  * Who may call what. A graph is found only by an account that belongs to
  * it: the person whose graph it is, or a live member of the organization.
@@ -44,12 +52,22 @@ import {
   setGraphLabelProviders,
 } from "../services/private-graph-service.js";
 
+import {
+  GRAPH_GATE_MODES,
+  GraphGateError,
+  decideGraphProposal,
+  graphGate,
+  saveGraphGatePolicy,
+  setGraphGate,
+} from "../services/graph-gate-service.js";
+import { HOLD_REASONS } from "../services/gate-kinds.js";
+
 const UUID = { type: "string", format: "uuid" } as const;
 const GRAPH_PARAMS = { type: "object", required: ["graph_id"], properties: { graph_id: UUID } } as const;
 const LABEL_NAME = { type: "string", minLength: 1, maxLength: 63 } as const;
 
 function refused(reply: FastifyReply, err: unknown): FastifyReply {
-  if (err instanceof PrivateGraphError) return reply.code(err.status).send({ error: err.message, code: err.code });
+  if (err instanceof PrivateGraphError || err instanceof GraphGateError) return reply.code(err.status).send({ error: err.message, code: err.code });
   throw err;
 }
 
@@ -70,7 +88,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       reply.send({ graphs: await listGraphs(request.auth!.userId!, standingOf(request.auth).clearance) }),
   });
 
-  app.post<{ Body: { owner_id?: string } }>("/private-graphs", {
+  app.post<{ Body: { owner_id?: string; propose_new_nodes?: boolean; gate_mode?: string } }>("/private-graphs", {
     schema: {
       tags: ["private graphs"],
       summary: "Make your private graph, or that of an organization you are an admin of (from a signed-in session)",
@@ -81,7 +99,16 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       body: {
         type: "object",
         additionalProperties: false,
-        properties: { owner_id: { ...UUID, description: "An organization you are an admin of. Omit for your own account." } },
+        properties: {
+          owner_id: { ...UUID, description: "An organization you are an admin of. Omit for your own account." },
+          propose_new_nodes: {
+            type: "boolean",
+            description:
+              "Set the graph's gate as it is made (PUT /private-graphs/:graph_id/gate): true offers the wording of each node made in the graph " +
+              "to the graph everyone here reads, as a proposal. Left out, nothing is offered until an administrator of the graph turns it on.",
+          },
+          gate_mode: { type: "string", enum: [...GRAPH_GATE_MODES], description: "With propose_new_nodes: how the gate treats a wording. Left out: a person decides as well." },
+        },
       },
     },
     preHandler: session,
@@ -89,6 +116,9 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       const actorId = request.auth!.userId!;
       try {
         const made = await createGraph({ ownerId: request.body?.owner_id ?? actorId, actorId });
+        if (request.body?.propose_new_nodes !== undefined || request.body?.gate_mode !== undefined) {
+          await setGraphGate({ graphId: made.id, actorId, proposesNewNodes: request.body.propose_new_nodes, mode: request.body.gate_mode });
+        }
         return reply.code(201).send({ graph: await getGraph(made.id, actorId, [made.base_label]) });
       } catch (err) {
         return refused(reply, err);
@@ -331,6 +361,144 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     handler: async (request, reply) => {
       try {
         return reply.send({ entries: await graphLog(request.params.graph_id, request.auth!.userId!, request.query.limit) });
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.get<{ Params: { graph_id: string } }>("/private-graphs/:graph_id/gate", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "A private graph's gate to the graph everyone here reads: how it is set, its policy, and where each proposal stands",
+      description:
+        "What leaves a private graph passes its gate (docs/private-graphs.md, \"What leaves a graph\"). One thing flows to it, where an " +
+        "administrator of the graph has turned that on (`proposes_new_nodes`): the wording of each node made in the graph from " +
+        "`proposes_since` on, and nothing else of the node. The Redactor works on it under the policy of the boundary (`boundaries`, one for " +
+        "each label of the graph), and `mode` says whether what the Redactor lets through goes, or waits for an administrator as well. A " +
+        "wording that comes through as written is filed as a proposed node, a contribution reviewed like any other, by the contributor " +
+        "`acts_as` names and not in the owner's name. Each of `proposals` gives the wording, the node it is of, where it stands " +
+        "(`standing`, `in_words`), the Redactor's note where it held or referred it, and, once admitted, the node it became " +
+        "(`became_node_id`), which the graph's node is from then on. `redactor_run_estimate_owls` is what one Redactor's run is estimated " +
+        "to cost, paid from the owner's balance. A member of an organization's graph is shown the proposals at the labels they read.",
+      params: GRAPH_PARAMS,
+    },
+    preHandler: signedIn,
+    handler: async (request, reply) => {
+      try {
+        return reply.send({ gate: await graphGate(request.params.graph_id, request.auth!.userId!) });
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.put<{ Params: { graph_id: string }; Body: { propose_new_nodes?: boolean; mode?: string } }>("/private-graphs/:graph_id/gate", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Set what flows to a private graph's gate and how the gate treats it (its administrators, from a signed-in session)",
+      description:
+        "`propose_new_nodes` true offers the wording of each node made in the graph from now on; what the graph already holds is not " +
+        "offered. False offers nothing more, and what is at the gate or through it stays where it is. `mode` is `redactor` (what the " +
+        "Redactor lets through goes) or `person` (it waits for an administrator of the graph as well), and applies to what has not gone through.",
+      params: GRAPH_PARAMS,
+      body: {
+        type: "object",
+        additionalProperties: false,
+        properties: { propose_new_nodes: { type: "boolean" }, mode: { type: "string", enum: [...GRAPH_GATE_MODES] } },
+      },
+    },
+    preHandler: session,
+    handler: async (request, reply) => {
+      const actorId = request.auth!.userId!;
+      try {
+        const set = await setGraphGate({ graphId: request.params.graph_id, actorId, proposesNewNodes: request.body.propose_new_nodes, mode: request.body.mode });
+        return reply.send({ changed: set.changed, gate: await graphGate(request.params.graph_id, actorId) });
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.put<{
+    Params: { graph_id: string };
+    Body: { label: string; categories: Array<{ name: string; covers: string; examples?: string }>; refer_when?: string[] };
+  }>("/private-graphs/:graph_id/gate/policy", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Save a new version of the policy at a private graph's gate (its administrators, from a signed-in session)",
+      description:
+        "The policy says what the Redactor removes from what leaves one label of the graph (`categories`) and when it asks an administrator " +
+        "of the graph to decide (`refer_when`). A version is saved whole and applies to what has not been redacted yet.",
+      params: GRAPH_PARAMS,
+      body: {
+        type: "object",
+        required: ["label", "categories"],
+        additionalProperties: false,
+        properties: {
+          label: { ...LABEL_NAME, description: "The label of the graph whose boundary it is, by its name or by what the graph's people call it." },
+          categories: {
+            type: "array",
+            maxItems: 40,
+            items: {
+              type: "object",
+              required: ["name", "covers"],
+              additionalProperties: false,
+              properties: { name: { type: "string" }, covers: { type: "string" }, examples: { type: "string" } },
+            },
+          },
+          refer_when: { type: "array", maxItems: 40, items: { type: "string" } },
+        },
+      },
+    },
+    preHandler: session,
+    handler: async (request, reply) => {
+      try {
+        const policy = await saveGraphGatePolicy({
+          graphId: request.params.graph_id,
+          actorId: request.auth!.userId!,
+          label: request.body.label,
+          categories: request.body.categories.map((c) => ({ name: c.name, covers: c.covers, examples: c.examples ?? "" })),
+          referWhen: request.body.refer_when,
+        });
+        return reply.send({ policy });
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.post<{ Params: { graph_id: string }; Body: { proposal_id: string; decision: string; reason?: string } }>("/private-graphs/:graph_id/gate/decisions", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Decide one proposal waiting at a private graph's gate (its administrators, from a signed-in session)",
+      description:
+        "`propose` lets the wording go as the Redactor left it, lifting the Redactor's hold where there is one. `keep` holds it at the " +
+        "gate, with a `reason` from the gate's list. Either is an act at the gate, on its record. What has been proposed is not taken back.",
+      params: GRAPH_PARAMS,
+      body: {
+        type: "object",
+        required: ["proposal_id", "decision"],
+        additionalProperties: false,
+        properties: {
+          proposal_id: UUID,
+          decision: { type: "string", enum: ["propose", "keep"] },
+          reason: { type: "string", enum: Object.keys(HOLD_REASONS) },
+        },
+      },
+    },
+    preHandler: session,
+    handler: async (request, reply) => {
+      try {
+        return reply.send(
+          await decideGraphProposal({
+            graphId: request.params.graph_id,
+            actorId: request.auth!.userId!,
+            proposalId: request.body.proposal_id,
+            decision: request.body.decision,
+            reason: request.body.reason,
+          })
+        );
       } catch (err) {
         return refused(reply, err);
       }

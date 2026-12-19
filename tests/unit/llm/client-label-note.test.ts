@@ -55,6 +55,12 @@ vi.mock("../../../src/llm/uncleared-services-note.js", () => ({
   withoutUnclearedTools: <T>(tools: T) => tools,
 }));
 
+// How a private graph's gate is set is read from the database
+// (tests/db/private-graphs-gate.test.ts). Here no label is a graph's.
+vi.mock("../../../src/services/graph-gate-service.js", () => ({
+  graphGateNote: async () => "",
+}));
+
 vi.mock("../../../src/db/client.js", () => ({
   currentReadClearance: mocks.reads,
 }));

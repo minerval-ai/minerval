@@ -401,6 +401,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "The route has checked that the person is an authority of the gate and reads the label its pages are written at. It reads the boundary's newest policy version, whose text everyone on both sides reads, to try it or a draft of the next.",
     ],
   ],
+  "src/services/graph-gate-service.ts": [
+    [
+      "A private graph's gate keeps rows on both sides of its boundary, the graph's label and the label everyone here reads, and the two share no reader but the graph's own. The caller has checked that the actor administers the graph, or is the scheduler's look at every graph's gate.",
+      "At the graph's label: how its gate is set, the wordings it offered and where each stands. At the label everyone reads: the boundary's policy, the fixed record of an item at the gate, and a proposal carrying a wording only once the Redactor, or the Redactor and the graph's administrators, let it through as written (the gate's own settle writes the text; this file files it as a contribution by the graph's contributor, whose name gives a handle and nothing of the graph). A node is joined to the node its proposal became inside runAtLabel at the graph's label. What a run is told of the setting is fixed words and the mode.",
+    ],
+  ],
   "src/services/private-graph-service.ts": [
     [
       "A private graph's labels and what they read are the wall itself, so they are written on the owner's connection. The caller has checked that the actor administers the graph.",
@@ -411,6 +417,10 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
     [
       "A boundary's policy is kept as one row on each side of the boundary, and the two sides may share no label.",
       "refusePrivateGraphBoundary: whether either label of a boundary belongs to a private graph, read from the labels table to refuse the boundary. Nothing is returned but the refusal.",
+    ],
+    [
+      "A boundary's policy is kept as one row on each side of the boundary, and the two sides may share no label.",
+      "isGraphGate: whether a boundary runs from a private graph's label, read from the labels table to choose the starting policy. Nothing is written.",
     ],
     [
       "A boundary's policy is kept as one row on each side of the boundary, and the two sides may share no label.",

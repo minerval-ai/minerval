@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
 import { AccountApiError } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
-import { listMyGraphs, makeMyGraph, setGraphLabelProviders } from "../../lib/your-graph";
+import { decideGraphProposal, listMyGraphs, makeMyGraph, setGraphGate, setGraphLabelProviders } from "../../lib/your-graph";
 
 // What the signed-in home does for the person in the server's own session.
 // The API decides what they may do and holds any charge.
@@ -42,7 +42,10 @@ export async function addMaterialAction(_previous: AddMaterialState, form: FormD
       const graphs = await listMyGraphs(session.externalId);
       let own = graphs.find((g) => g.owner.kind === "person" && g.you_administer);
       if (!own) {
-        own = await makeMyGraph(session.externalId);
+        // The one choice made with the graph: whether what its material says is
+        // offered to the public graph. The Redactor decides each wording under
+        // the graph's policy and asks the person where the policy says to.
+        own = await makeMyGraph(session.externalId, { proposeNewNodes: form.get("propose") === "on", mode: "redactor" });
         madeGraph = true;
       }
       label = own.base_label;
@@ -89,5 +92,42 @@ export async function setProvidersAction(_previous: ProvidersState, form: FormDa
     if (err instanceof AccountApiError) return { error: err.message };
     console.error("[home] setting a label's providers failed:", err);
     return { error: "That did not work, and nothing was changed. Try again in a moment." };
+  }
+}
+
+export interface GateState {
+  error?: string;
+  saved?: true;
+}
+
+/** Set whether a graph offers the wording of its new nodes at its gate, and who decides there. */
+export async function setGateAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "You are not signed in." };
+  const mode = form.get("mode") === "redactor" ? "redactor" : "person";
+  try {
+    await setGraphGate(session.externalId, String(form.get("graph_id") ?? ""), { proposeNewNodes: form.get("propose") === "on", mode });
+    revalidatePath("/home/graph");
+    return { saved: true };
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error("[home] setting a graph's gate failed:", err);
+    return { error: "That did not work, and nothing was changed. Try again in a moment." };
+  }
+}
+
+/** Decide one wording waiting at a graph's gate: propose it, or keep it in the graph. */
+export async function decideProposalAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "You are not signed in." };
+  const decision = form.get("decision") === "propose" ? "propose" : "keep";
+  try {
+    await decideGraphProposal(session.externalId, String(form.get("graph_id") ?? ""), String(form.get("proposal_id") ?? ""), decision);
+    revalidatePath("/home/graph");
+    return { saved: true };
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error("[home] deciding a proposal at a graph's gate failed:", err);
+    return { error: "That did not work, and nothing was decided. Try again in a moment." };
   }
 }

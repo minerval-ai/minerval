@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { auth } from "../../../auth";
 import { accountApiConfigured } from "../../../lib/account-api";
 import { fmtDateLong } from "../../../lib/format";
-import { fetchGraphLog, listMyGraphs, type GraphLogEntry, type PrivateGraph } from "../../../lib/your-graph";
+import { fetchGraphGate, fetchGraphLog, listMyGraphs, type GraphGate, type GraphLogEntry, type PrivateGraph } from "../../../lib/your-graph";
 import { PageHead } from "@/components/PageHead";
+import { DecideProposal, GateSetting } from "./Gate";
 import { Providers } from "./Providers";
 import styles from "../home.module.css";
 
@@ -14,9 +15,10 @@ export const dynamic = "force-dynamic";
 
 // The settings of the private graphs a person belongs to on the public site
 // (docs/private-graphs.md): each label with who reads it and which model
-// providers and outside services are sent its text, and the graph's own log.
-// Labels, pairs and grants are made through the API for now; this page shows
-// them and changes the providers.
+// providers and outside services are sent its text, what leaves the graph
+// through its gate, and the graph's own log. Labels, pairs, grants and the
+// gate's policy are made through the API for now; this page shows them and
+// changes the providers and the gate's setting.
 
 const EVENT_WORDS: Record<string, string> = {
   graph_made: "Graph made",
@@ -26,7 +28,12 @@ const EVENT_WORDS: Record<string, string> = {
   provider_clearance_set: "Providers changed",
   granted: "Reading granted",
   removed: "Reading taken back",
+  graph_gate_set: "Gate set",
+  graph_gate_policy_saved: "Gate policy saved",
 };
+
+/** The standings at which a wording waits on a person. */
+const WAITS_ON_A_PERSON = new Set(["waiting_on_you", "referred_to_you", "held"]);
 
 function logLine(e: GraphLogEntry): string {
   const d = e.detail ?? {};
@@ -38,6 +45,14 @@ function logLine(e: GraphLogEntry): string {
       .join("; ");
   }
   if (e.event === "granted" || e.event === "removed") return d.account ?? "";
+  if (e.event === "graph_gate_set") {
+    return [
+      d.proposes_new_nodes === "true" ? "new nodes' wording is offered" : d.proposes_new_nodes === "false" ? "nothing is offered" : null,
+      d.mode === "redactor" ? "the Redactor decides" : d.mode === "person" ? "a person decides as well" : null,
+    ]
+      .filter(Boolean)
+      .join("; ");
+  }
   return "";
 }
 
@@ -53,6 +68,8 @@ export default async function PrivateGraphPage() {
   const logs = await Promise.all(
     graphs.map((g) => (g.you_administer ? fetchGraphLog(externalId, g.id).catch(() => [] as GraphLogEntry[]) : Promise.resolve([] as GraphLogEntry[])))
   );
+
+  const gates = await Promise.all(graphs.map((g) => fetchGraphGate(externalId, g.id).catch(() => null as GraphGate | null)));
 
   if (graphs.length === 0) {
     return (
@@ -74,7 +91,7 @@ export default async function PrivateGraphPage() {
       <PageHead
         back={{ href: "/home", label: "Your graph" }}
         title={graphs.length === 1 ? whose(graphs[0]!) : "Your private graphs"}
-        lede="Who reads what is filed here, and which model providers and outside services are sent its text when the graph's agents work on it."
+        lede="Who reads what is filed here, which model providers and outside services are sent its text when the graph's agents work on it, and what leaves it."
       />
       {graphs.map((g, i) => (
         <div key={g.id}>
@@ -130,6 +147,7 @@ export default async function PrivateGraphPage() {
               />
             </section>
           ))}
+          {gates[i] && <Leaves graph={g} gate={gates[i]!} />}
           {logs[i]!.length > 0 && (
             <section className={styles.section}>
               <div className={styles.sectionHead}>
@@ -154,5 +172,117 @@ export default async function PrivateGraphPage() {
         </div>
       ))}
     </div>
+  );
+}
+
+// What leaves the graph. One thing can: the wording of a node made in it,
+// offered through the graph's gate as a proposal. The section says so
+// whether or not the flow is on, since "nothing" is the answer a person
+// who keeps private material here most needs to be able to read.
+function Leaves({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
+  const there = gate.destination.in_words;
+  const policy = gate.boundaries[0]?.policy;
+  const waiting = gate.proposals.filter((p) => WAITS_ON_A_PERSON.has(p.standing));
+  const rest = gate.proposals.filter((p) => !WAITS_ON_A_PERSON.has(p.standing));
+  return (
+    <section className={styles.section} id="gate">
+      <div className={styles.sectionHead}>
+        <h2>What leaves this graph</h2>
+        <span className={styles.aside}>{gate.proposes_new_nodes ? `since ${fmtDateLong(gate.proposes_since ?? "")}` : "nothing"}</span>
+      </div>
+      <p className={styles.note}>
+        {gate.proposes_new_nodes
+          ? `The wording of each node made here is offered to ${there} as a proposal, and nothing else leaves: not a document, a passage, a judgment made here, or who added what. A proposal that review there admits becomes a node everyone reads, and the node here becomes that node; it is not taken back afterwards.`
+          : `Nothing. The graph can offer the wording of each node made here to ${there} as a proposal, so that it is assessed for everyone and what is kept here rests on the node everyone reads. Only the wording would go.`}
+      </p>
+      <GateSetting graphId={graph.id} proposes={gate.proposes_new_nodes} mode={gate.mode} there={there} mayChange={gate.you_administer} />
+      <dl className={styles.facts}>
+        {gate.acts_as && (
+          <>
+            <dt>Proposes as</dt>
+            <dd>
+              <Link href={`/contributors/${gate.acts_as.contributor_id}`}>{gate.acts_as.name}</Link>, a name that says nothing of whose graph it is
+            </dd>
+          </>
+        )}
+        {gate.proposes_new_nodes && (
+          <>
+            <dt>The Redactor&rsquo;s run</dt>
+            <dd>
+              About {gate.redactor_run_estimate_owls} owls for the wordings of one look, paid from{" "}
+              {graph.owner.kind === "organization" ? `${graph.owner.display_name}’s` : "your"} balance. With too little there, they wait.
+            </dd>
+          </>
+        )}
+      </dl>
+      {policy && (
+        <details className={styles.policy}>
+          <summary>
+            The policy the Redactor works under{policy.starting_text ? " (the one a graph starts with)" : `, version ${policy.version}`}
+          </summary>
+          <dl>
+            {policy.categories.map((c) => (
+              <div key={c.name}>
+                <dt>{c.name}</dt>
+                <dd>
+                  {c.covers}
+                  {c.examples ? ` ${c.examples}` : ""}
+                </dd>
+              </div>
+            ))}
+            {policy.refer_when.length > 0 && (
+              <div>
+                <dt>It asks {gate.you_administer ? "you" : "the graph’s administrators"} when</dt>
+                <dd>
+                  <ul>
+                    {policy.refer_when.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+          </dl>
+        </details>
+      )}
+      {waiting.length > 0 && (
+        <>
+          <p className={styles.note}>Waiting on {gate.you_administer ? "you" : "the graph’s administrators"}. What is proposed cannot be taken back.</p>
+          <ul className={styles.rows}>
+            {waiting.map((p) => (
+              <li key={p.id}>
+                <div className={styles.rowMeta}>
+                  <span className={styles.move}>{p.in_words}</span>
+                  <span>{p.node_kind}</span>
+                </div>
+                <Link className={styles.rowText} href={`/claims/${p.node_id}`}>
+                  {p.text}
+                </Link>
+                {p.reads_at_gate && <span className={styles.asLeft}>As the Redactor left it: {p.reads_at_gate}</span>}
+                {p.note && <span className={styles.proposalNote}>{p.note}</span>}
+                {gate.you_administer && <DecideProposal graphId={graph.id} proposalId={p.id} there={there} held={p.standing === "held"} />}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {rest.length > 0 && (
+        <ul className={styles.rows}>
+          {rest.slice(0, 40).map((p) => (
+            <li key={p.id}>
+              <div className={styles.rowMeta}>
+                <span className={styles.move}>{p.in_words}</span>
+                <span>{p.node_kind}</span>
+                <span>offered {fmtDateLong(p.offered_at)}</span>
+                {p.contribution_id && <Link href={`/contributions/${p.contribution_id}`}>the proposal and its review</Link>}
+              </div>
+              <Link className={styles.rowText} href={`/claims/${p.became_node_id ?? p.node_id}`}>
+                {p.text}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
