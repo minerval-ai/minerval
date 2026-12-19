@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
 import { AccountApiError, proposeArtifact } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
-import { decideGraphProposal, fundGraphUpkeep, listMyGraphs, makeMyGraph, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
+import { decideGraphProposal, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
 
 // What the signed-in home does for the person in the server's own session.
 // The API decides what they may do and holds any charge.
@@ -100,7 +100,8 @@ export async function askForArtifactAction(_previous: AskForArtifactState, form:
       specification,
       ...(material && (kind === "model" || kind === "other") ? { material } : {}),
       ...(label ? { label } : {}),
-    });
+      // The home page is the person's own: what is filed from it is filed as them, as a source is.
+    }, "self");
     revalidatePath("/home");
     return { asked: { contributionId: contribution.id, where: label ? "private" : "public", madeGraph } };
   } catch (err) {
@@ -212,4 +213,56 @@ export async function paceUpkeepAction(_previous: GateState, form: FormData): Pr
     console.error("[home] setting a graph's upkeep pace failed:", err);
     return { error: "That did not work, and nothing was changed. Try again in a moment." };
   }
+}
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** Run one act of a graph's administrator from a form, with the API's own words where it refuses. */
+async function graphAct(act: (externalId: string) => Promise<void>, what: string): Promise<GateState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "You are not signed in." };
+  try {
+    await act(session.externalId);
+    revalidatePath("/home/graph");
+    revalidatePath("/home");
+    return { saved: true };
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error(`[home] ${what} failed:`, err);
+    return { error: "That did not work, and nothing was changed. Try again in a moment." };
+  }
+}
+
+/** Make the private graph of an organization the person is an admin of. */
+export async function makeOrganizationGraphAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const organizationId = String(form.get("organization_id") ?? "");
+  return graphAct(async (me) => void (await makeOrganizationGraph(me, organizationId)), "making an organization's graph");
+}
+
+/** Define a label in a graph: a narrower set of readers inside it. */
+export async function defineLabelAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const graphId = String(form.get("graph_id") ?? "");
+  const name = String(form.get("name") ?? "").trim().toLowerCase();
+  const description = String(form.get("description") ?? "").trim();
+  if (!/^[a-z][a-z0-9_-]{0,40}$/.test(name)) return { error: "Name it in lower-case letters, digits, hyphens or underscores, starting with a letter." };
+  if (!description) return { error: "Say what is filed there, for the people who will choose it." };
+  const reads = form.get("reads_base") === "on" ? [String(form.get("base_label") ?? "")].filter(Boolean) : [];
+  return graphAct((me) => defineGraphLabel(me, graphId, { name, description, ...(reads.length ? { reads } : {}) }), "defining a label");
+}
+
+/** Grant one account reading at a label of a graph. The account is named by its id or its profile's address. */
+export async function grantReadingAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const graphId = String(form.get("graph_id") ?? "");
+  const label = String(form.get("label") ?? "");
+  const accountId = String(form.get("account") ?? "").match(UUID)?.[0];
+  if (!accountId) return { error: "Name the account by the address of its profile page, or choose a member." };
+  const permission = form.get("permission") === "read_sources" ? "read_sources" : "read";
+  return graphAct((me) => grantInGraph(me, graphId, { permission, accountId, label }), "granting reading");
+}
+
+/** Remove a grant a graph's administrators made. */
+export async function removeGrantAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const graphId = String(form.get("graph_id") ?? "");
+  const grantId = String(form.get("grant_id") ?? "");
+  return graphAct((me) => removeGraphGrant(me, graphId, grantId), "removing a grant");
 }

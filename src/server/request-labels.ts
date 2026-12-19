@@ -159,7 +159,7 @@ const PRIVATE_GRAPH =
 const GRAPH_GATE =
   "Sets a private graph's gate, saves its policy, or decides a proposal at it. The gate keeps rows on both sides of its boundary, written on the owner's connection for an administrator of the graph, each at the label of its side (services/graph-gate-service.ts).";
 const GRAPH_UPKEEP =
-  "Funds or paces the mandate at a private graph's own label. The request names the graph, not a row; the service checks that the caller is the graph's owner and writes the mandate, its job and its lookout at the graph's label (services/graph-upkeep-service.ts).";
+  "Funds or paces the mandate at a private graph's own label. The request names the graph, not a row; the service checks that the caller is the graph's owner, or an admin of the organization that is, and writes the mandate, its job and its lookout at the graph's label (services/graph-upkeep-service.ts).";
 const ADMINISTRATION =
   "Changes who may read or do what. The route checks the administrator and the change is written on the database owner's connection, to tables that carry no label.";
 const SETTINGS =

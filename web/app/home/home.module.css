@@ -105,3 +105,8 @@ fieldset.where label.nested { margin: 0.2rem 0 0.2rem 1.4rem; padding: 0.5rem 0.
 .asLeft { display: block; margin-top: 0.25rem; font-size: 0.92rem; color: var(--ink-soft); }
 .decide { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
 .decide button { font-size: 0.76rem; }
+
+.inline { display: inline-flex; gap: 0.5rem; align-items: baseline; }
+.more { margin-top: 0.8rem; font-family: var(--sans); font-size: 0.84rem; }
+.more > summary { cursor: pointer; color: var(--ink-soft); }
+.form label.tick { display: flex; gap: 0.5rem; align-items: baseline; }

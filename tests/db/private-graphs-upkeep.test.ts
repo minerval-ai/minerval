@@ -178,3 +178,45 @@ describe("a private graph's upkeep mandate", () => {
     if (mine.statusCode === 200) expect(mine.body).not.toContain('"shown_as":"Minerval"');
   });
 });
+
+describe("an organization's graph", () => {
+  it("is funded by one of its admins from the organization's balance, and by no other member", async () => {
+    const admin = await signIn("upkeep-org-admin");
+    const member = await signIn("upkeep-org-member");
+    const [org] = await system(() =>
+      rawQuery<{ id: string }>(`INSERT INTO contributors (display_name, kind) VALUES ($1, 'organization') RETURNING id`, [`Upkeep Org ${randomUUID()}`])
+    );
+    await system(() =>
+      rawQuery(`INSERT INTO organization_members (organization_id, account_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'member')`, [org!.id, admin.id, member.id])
+    );
+    const made = await as(admin, { method: "POST", url: "/private-graphs", payload: { owner_id: org!.id } });
+    expect(made.statusCode, made.body).toBe(201);
+    const orgGraph = made.json().graph.id as string;
+    const orgBase = made.json().graph.labels[0].name as string;
+
+    // The admin is shown the organization's balance and may put it in; a member is shown the mandate and no balance.
+    await creditOwls(org!.id, 40 * OWL);
+    await creditOwls(admin.id, 3 * OWL);
+    expect(await upkeepOf(admin, orgGraph)).toMatchObject({ you_pay: true, paid_by: { kind: "organization" }, your_balance_owls: 40, mandate: null, not_offered: null });
+    expect(await upkeepOf(member, orgGraph)).toMatchObject({ you_pay: false, your_balance_owls: null, mandate: null });
+
+    const refused = await as(member, { method: "POST", url: `/private-graphs/${orgGraph}/upkeep/fund`, payload: { owls: 5 } });
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(await mandatesAt(orgBase)).toHaveLength(0);
+
+    const funded = await as(admin, { method: "POST", url: `/private-graphs/${orgGraph}/upkeep/fund`, payload: { owls: 15, owls_per_day: 6 } });
+    expect(funded.statusCode, funded.body).toBe(200);
+    expect(funded.json().upkeep).toMatchObject({ your_balance_owls: 25, mandate: { state: "running", put_in_owls: 15, owls_per_day: 6 } });
+    // The organization paid; the admin's own balance is untouched.
+    expect(await getOwlBalanceMicroUsd(org!.id)).toBe(25 * OWL);
+    expect(await getOwlBalanceMicroUsd(admin.id)).toBe(3 * OWL);
+    const rows = await mandatesAt(orgBase);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ is_platform: true, policy: "general", funder_user_id: org!.id, seed_key: "graph-upkeep" });
+
+    const paced = await as(member, { method: "PUT", url: `/private-graphs/${orgGraph}/upkeep/pace`, payload: { owls_per_day: 1 } });
+    expect(paced.statusCode, paced.body).toBe(403);
+    expect((await as(admin, { method: "PUT", url: `/private-graphs/${orgGraph}/upkeep/pace`, payload: { owls_per_day: 2 } })).statusCode).toBe(200);
+    expect((await upkeepOf(member, orgGraph)).mandate).toMatchObject({ owls_per_day: 2, put_in_owls: 15 });
+  });
+});
