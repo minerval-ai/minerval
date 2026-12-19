@@ -68,7 +68,7 @@ export default function Page() {
         <div className="dc-cap">
           <div className="dc-cap-head"><Link href="/docs/fact-checking">Check text</Link><span className="dc-pill dc-charged">metered, at most 0.1 owl</span></div>
           <p>Match one assertion to the claim it states, or check a whole passage against the graph.</p>
-          <span className="dc-cap-tools">match_claim · assess_text · get_page_analysis</span>
+          <span className="dc-cap-tools">match_claim · extract_claims · get_page_analysis</span>
         </div>
         <div className="dc-cap">
           <div className="dc-cap-head"><Link href="/docs/following">Follow what changes</Link><span className="dc-pill dc-read">free</span></div>

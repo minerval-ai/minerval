@@ -60,7 +60,7 @@ const MAY_CONSTRUCT_A_PROVIDER_CLIENT: Record<string, string> = {
 /** Files that call untraced(): work the best-effort log leaves out on purpose. */
 const MAY_CALL_UNTRACED: Record<string, string> = {
   "src/mcp/server.ts":
-    "match_claim, extract_claims and assess_text analyze a passage the caller hands over, which the public terms say is never stored. Logged in record mode.",
+    "match_claim and extract_claims analyze a passage the caller hands over, which the public terms say is never stored. Logged in record mode.",
   "src/services/extension-service.ts":
     "Page analysis and the page chat read whatever page the reader has open, which the public terms say is never stored. Logged in record mode.",
   "src/services/assistant-service.ts":

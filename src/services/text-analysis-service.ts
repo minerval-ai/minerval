@@ -1,11 +1,10 @@
 /**
- * Text analyses run in the background: the MCP tools extract_claims and
- * assess_text run an Extractor pass and, for assess_text, a Matcher loop per
- * claim, which together take minutes, longer than an MCP tool call should
- * be held open. The tool starts the analysis and returns a job id at once;
+ * Text analyses run in the background: the MCP tool extract_claims runs an
+ * Extractor pass, which can take minutes, longer than an MCP tool call
+ * should be held open. The tool starts the analysis and returns a job id at once;
  * get_text_analysis reads it until it is complete.
  *
- * An analysis is a row in `jobs` (type extract_claims | assess_text),
+ * An analysis is a row in `jobs` (type extract_claims),
  * attributed to the account that asked. Its result is that account's alone:
  * the text was theirs, so these jobs are readable only through
  * getTextAnalysis, never through the public GET /jobs/:id. The text itself
@@ -16,7 +15,7 @@
  * The terms promise that text handed over for analysis is not kept.
  *
  * A running analysis refreshes a heartbeat in its result, and saves its
- * progress as it goes (assess_text, one judgment at a time), so a caller
+ * progress as it goes (each claim as it is recorded), so a caller
  * reading it sees the work arrive. One whose heartbeat has gone stale lost
  * its process (a deploy, a crash) and reads as failed.
  */
@@ -26,6 +25,9 @@ import { jobs, type Job } from "../db/schema.js";
 import { currentLabel } from "../llm/usage-context.js";
 import { PLATFORM_FAULT_LABELS, deploymentFaultOf } from "./deployment-fault.js";
 
+// "assess_text" was a text analysis before it became a mandate
+// (text-mandate-service.ts); its rows stay listed so any left are private
+// and expire like the others.
 export const TEXT_ANALYSIS_TYPES = ["extract_claims", "assess_text"] as const;
 export type TextAnalysisType = (typeof TEXT_ANALYSIS_TYPES)[number];
 

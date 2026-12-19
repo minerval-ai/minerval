@@ -144,7 +144,7 @@ Tool calls follow the same free-vs-metered split as the REST API (#70):
 | Tier | Tools | Cost |
 |------|-------|------|
 | Free reads | `search_claims`, `list_tags`, `get_claim`, `get_argument`, `get_decomposition`, `get_dependents`, `list_graph_changes`, `get_contribution_status`, `get_bounty_terms`, `get_page_analysis`, `get_page_claims`, `get_text_analysis` | never metered |
-| Agentic | `match_claim`, `extract_claims`, `assess_text` | charged in owls, settled to metered cost: `match_claim` and `extract_claims` as `text_analysis` (cap `CAP_TEXT_ANALYSIS_OWLS`), `assess_text` as `text_assessment` (cap `CAP_TEXT_ASSESSMENT_OWLS`, which is also the call's budget: the Extractor and every claim's Matcher spend from it); rate-limited; `INSUFFICIENT_OWLS` when the balance doesn't cover the cap; `PLATFORM_FAULT` when a deployment fault kept the work from running (the platform's account with a model provider out of credits, or its key rejected: not the caller's balance, and nothing is charged). `extract_claims` and `assess_text` run in the background (read them with the free `get_text_analysis`); the quota is checked before they start, and the charge is taken when the work starts |
+| Agentic | `match_claim`, `extract_claims` | charged in owls, settled to metered cost, as `text_analysis` (cap `CAP_TEXT_ANALYSIS_OWLS`); rate-limited; `INSUFFICIENT_OWLS` when the balance doesn't cover the cap; `PLATFORM_FAULT` when a deployment fault kept the work from running (the platform's account with a model provider out of credits, or its key rejected: not the caller's balance, and nothing is charged). `extract_claims` runs in the background (read it with the free `get_text_analysis`); the quota is checked before they start, and the charge is taken when the work starts |
 | Writes | `submit_contribution` | free for good-faith contributors unless they pay for the pass it asks for (`assess`, [accounts.md](accounts.md), "Contributing to a node"); goes through the contribution review pipeline and reputation rules (#71) — a free one is capped at 10 an hour, 3 for new/low-reputation accounts (`CONTRIBUTION_RATE_LIMITED`), stated in the tool description; paid contributions and priced proposals (`propose_claim`, `submit_source`) are bounded by the caller's balance instead and don't count, and an account flagged for suspected bad faith is blocked with `DEPOSIT_REQUIRED` until the flag is appealed |
 | Feedback | `raise_issue` | free; attributed and rate-limited (`REPORT_RATE_LIMITED`). Reports about the server or its tools land in the same `agent_reports` table as the internal agents' own reports (#366) and are triaged separately as external testimony; in production each is also filed as a GitHub issue labelled `origin/external` |
 | Route tools | everything listed under [Route tools](#route-tools) | exactly what the REST route charges, because the route runs: reads are free, `propose_claim` / `submit_source` / `order_assessment` charge their caps, funding tools escrow owls ([accounts.md](accounts.md)) |
@@ -231,7 +231,7 @@ else the route sent (an entitlement, owl packs, a cap).
 - it is protocol plumbing (OAuth, discovery, Stripe's webhook, health) or a
   rendering of something MCP already has (the Atom feed), or another
   client's own protocol (the browser extension's page analysis and chat,
-  whose MCP equivalents are `assess_text` and `extract_claims`, and its
+  whose MCP equivalents are `extract_claims` and `match_claim`, and its
   private prefix lookup; the shared analysis itself, and what the graph
   recorded from a page it read as a source, are `get_page_analysis`, which
   takes the URL and hashes it on the server).
@@ -410,30 +410,25 @@ read is free, an agent which signals allocation turns on.
 - **`extract_claims`** `{text, source_type?, max_claims?}` — run text through
   the Extractor agent → discrete checkable claims with proposed canonical
   forms, each with its `kind`.
-- **`assess_text`** `{text, max_claims?}` — the judgment surface: extract the
-  passage's claims, match each into the graph, and return per-claim verdicts
-  (`verified`, `supported`, `inconclusive`, `doubtful`, `contradicted`, or
-  `unknown` from the graph's assessments, `unknown` being an assessed
-  finding of insufficient evidence; `unassessed` if matched but not yet
-  assessed; `not_in_graph` if the graph has no such claim, a value of its
-  own since #752; `undecided` if the Matcher reached no verdict for that
-  claim; its `reasoning` says when the call's budget, not the claim, ran
-  out). At most 50,000 characters and 20 judged claims a call. The call's
-  cap, `text_assessment`, is its budget: it is set for a Matcher run on each
-  of 20 claims, and settles to what the work cost.
-  A figure's verdict is `estimated` when its quantity has an estimate
-  (beside it as `estimate`); a question's verdict is its standing
-  (`answered`, `leaning`, `open`, `ill_posed`, `unknown`).
-  Verdicts come from pre-computed assessments, not model recollection. When
-  `stance` is `"denies"`, the passage asserts the claim's negation, so the
-  assessment applies inverted; `"poses"` means it asks the question and
-  asserts neither side.
-- **`get_text_analysis`** `{job_id}` — `extract_claims` and `assess_text` run
-  in the background, because an extraction plus a Matcher loop per claim
-  takes minutes, longer than an MCP tool call should be held open. Each
-  returns a `job_id` at once; this reads it: `processing` (with the result
-  so far, for `assess_text` the judgments made so far), `complete` with the
-  full result (`{claims}` / `{claims_extracted, judgments}`), or `failed`
+- **`assess_text`** `{text, budget_owls?}` — the route tool for
+  `POST /mandates/text`: fund and start a public mandate on a passage (at
+  most 50,000 characters), with a budget of 10 owls unless one is given
+  (no floor; the 10,000-owl guard of every funding call). The budget
+  escrows at once. The mandate's Grantmaker reads the passage, which is
+  held in the mandate's notes, searches the graph for its claims, proposes
+  those the graph does not hold through the Contribution Reviewer, and
+  funds assessments; its own passes share a fifth of the budget. The plan
+  runs as drafted, with no approval step, and unspent budget refunds when
+  the mandate completes. Returns `mandate_id`, `budget_owls` and
+  `grantmaker_share_owls`; `get_mandate`, `get_mandate_work` and
+  `list_mandate_updates` read its progress. The mandate and the passage are
+  public, the funder shown as "a reader" ([allocation.md](allocation.md),
+  "Assessing a passage: a mandate on one text").
+- **`get_text_analysis`** `{job_id}` — `extract_claims` runs in the
+  background, because an extraction takes minutes, longer than an MCP tool
+  call should be held open. It returns a `job_id` at once; this reads it:
+  `processing` (with the claims recorded so far), `complete` with the full
+  result (`{claims}`), or `failed`
   with an `error`. Only the account that started an analysis can read it,
   and only for a day after it finishes: the text itself is not stored, and
   the result, which quotes it, is then deleted (a deployment that keeps its run log
@@ -837,8 +832,10 @@ mention it and update them in the same pull request.
 
 ## Prompts
 
-- `fact_check_document(document)` — drive `assess_text` over a document and
-  produce a grounded, cited report.
+- `fact_check_document(document)` — drive `extract_claims` and `match_claim`
+  over a document and produce a grounded, cited report; where claims that
+  matter are missing or unassessed, it names `assess_text`, to be called
+  only with the user's agreement.
 - `check_assertion(assertion)` — check one assertion via `match_claim` and
   explain its standing.
 
