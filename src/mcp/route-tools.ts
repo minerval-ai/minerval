@@ -524,6 +524,15 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
       "Which model providers and outside services each label may be sent text at, with what each is " +
       "sent. Changing it is a person's act on the labels page, from a signed-in session.",
   },
+  "GET /private-graphs": {
+    name: "list_private_graphs",
+    note:
+      "Free. Each label's `name` is what a tool's `label` takes. Making a graph, defining its labels and " +
+      "granting reading in it are a person's acts, from a signed-in session.",
+  },
+  "GET /private-graphs/:graph_id": { name: "get_private_graph" },
+  "GET /private-graphs/:graph_id/grants": { name: "list_private_graph_grants" },
+  "GET /private-graphs/:graph_id/log": { name: "get_private_graph_log" },
   "GET /asks/askable": { name: "list_askable" },
   "GET /labels/mine": {
     name: "get_my_labels",
@@ -871,6 +880,12 @@ const ADMINISTRATION_SESSION =
   "access token, or an agent following text it read can then never widen anyone's access. " +
   "The matching reads (list_permission_grants, list_parties, list_labels) are tools.";
 
+const PRIVATE_GRAPH_SESSION =
+  "Changes who may read a private graph, so it takes a signed-in session of one of the graph's " +
+  "administrators: a leaked key, an access token, or an agent following text it read can then never " +
+  "widen anyone's access. The matching reads (list_private_graphs, get_private_graph, " +
+  "list_private_graph_grants, get_private_graph_log) are tools.";
+
 const PROVIDER_CLEARANCE_SESSION =
   "Clears a model provider or an outside service to be sent the text of work at a label, or takes that " +
   "back: who outside the deployment may read its private material. It takes a signed-in dashboard " +
@@ -980,6 +995,12 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "POST /setup/first-administrator":
     "Makes the first administrator of a deployment that has none, from the code its API printed: a person's act in " +
     "their signed-in session, once, before there is anyone to hold a tool.",
+  "POST /private-graphs": PRIVATE_GRAPH_SESSION,
+  "POST /private-graphs/:graph_id/labels": PRIVATE_GRAPH_SESSION,
+  "POST /private-graphs/:graph_id/labels/:label/reads": PRIVATE_GRAPH_SESSION,
+  "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": PRIVATE_GRAPH_SESSION,
+  "POST /private-graphs/:graph_id/grants": PRIVATE_GRAPH_SESSION,
+  "DELETE /private-graphs/:graph_id/grants/:grant_id": PRIVATE_GRAPH_SESSION,
   "POST /labels": ADMINISTRATION_SESSION,
   "POST /labels/:label/reads": ADMINISTRATION_SESSION,
   "PUT /labels/:label/face": ADMINISTRATION_SESSION,

@@ -209,6 +209,7 @@ export const COPIED: readonly string[] = [
   "permission_grants",
   "petitions",
   "platform_flags",
+  "private_graphs",
   "prize_claims",
   "product_release_entries",
   "proof_attempts",

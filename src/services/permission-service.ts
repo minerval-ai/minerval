@@ -99,7 +99,7 @@ export async function resolveStanding(accountId: string): Promise<Standing> {
       ORDER BY granted_at, id`,
     [accountId, groups, emailDomain]
   );
-  const grants: HeldGrant[] = rows
+  const held: HeldGrant[] = rows
     .filter((r) => isPermissionName(r.permission))
     .map((r) => ({
       permission: r.permission as PermissionName,
@@ -108,6 +108,26 @@ export async function resolveStanding(accountId: string): Promise<Standing> {
       group: r.group_name,
       emailDomain: r.email_domain,
     }));
+  // What the account reads in private graphs with no grant: its own graph,
+  // and the base label of each organization's graph it is a member of
+  // (private-graph-service.ts). Held as grants at those labels, so every
+  // check of a reading permission at a label answers for them as well.
+  const { graphsOf, graphsOfLabels, labelsReadWithoutAGrant } = await import("./private-graph-service.js");
+  const ownGraphLabels = await labelsReadWithoutAGrant(accountId);
+  const inGraph = await graphsOfLabels(held.filter((g) => g.label).map((g) => g.label!));
+  // A member of the deployment is someone its administrators granted
+  // something: a grant at a private graph's label is its administrator's,
+  // and makes nobody a member of the deployment.
+  const member = held.some((g) => !g.label || !inGraph.has(g.label));
+  const grants: HeldGrant[] = [
+    ...held,
+    ...ownGraphLabels.flatMap((label) =>
+      (["read", "read_sources"] as const)
+        .filter((permission) => !held.some((g) => g.permission === permission && g.label === label))
+        .map((permission) => ({ permission, label, partyId: null, group: null, emailDomain: null }))
+    ),
+  ];
+  const graphs = (await graphsOf(accountId)).map((g) => ({ id: g.id, administers: g.administers }));
   if (grants.length === 0) return { ...PUBLIC_STANDING, groups, emailDomain };
 
   const readAt = grants.filter((g) => g.permission === "read" && g.label).map((g) => g.label!);
@@ -115,10 +135,12 @@ export async function resolveStanding(accountId: string): Promise<Standing> {
     .filter((g) => g.permission === "read_sources" && g.label)
     .map((g) => g.label!);
   return {
-    member: true,
+    member,
     grants,
-    // Every member reads the base label and opens its sources with no grant.
-    clearance: await labelsReadableFrom([baseLabel(), ...readAt]),
+    graphs,
+    // Every member reads the base label and opens its sources with no
+    // grant; an account that is not one reads what any account here does.
+    clearance: await labelsReadableFrom([...(member ? [baseLabel()] : memberLabels()), ...readAt]),
     rawSourceLabels: [...new Set([...memberLabels(), ...rawAt])].sort(),
     groups,
     emailDomain,
@@ -287,7 +309,7 @@ export async function establishAsFirstAdministrator(
       if (PERMISSION_DEFINITIONS[permission].scope === "none") await insert(permission, null, null);
     }
     const labels = await tx.query<{ name: string }>(
-      `SELECT name FROM labels WHERE name <> $1 ORDER BY name`,
+      `SELECT name FROM labels WHERE name <> $1 AND graph_id IS NULL ORDER BY name`,
       [PUBLIC_LABEL]
     );
     for (const { name } of labels) {
@@ -330,7 +352,14 @@ export interface GrantInput {
   partyId?: string | null;
   /** The administrator granting; null when the operator key grants. */
   grantedBy: string | null;
-  via: "administrator" | "operator";
+  via: "administrator" | "operator" | "graph_administrator";
+  /**
+   * The private graph the grant is made in, by one of its administrators
+   * (via "graph_administrator"); absent for a grant in the deployment
+   * itself. A graph's administrator grants reading at the graph's labels,
+   * to an account; a deployment's administrator grants at the deployment's.
+   */
+  graphId?: string | null;
 }
 
 export interface GrantRow {
@@ -394,15 +423,36 @@ export async function grantPermission(input: GrantInput): Promise<Result<GrantRo
     }
   }
 
+  const graphId = input.graphId ?? null;
+  if ((graphId !== null) !== (input.via === "graph_administrator")) {
+    return fail("INVALID_SCOPE", "A grant in a private graph is made by one of its administrators, and no other grant is.");
+  }
   const scope = PERMISSION_DEFINITIONS[permission].scope;
-  const label = input.label?.trim() || null;
+  if (graphId !== null && (scope !== "label" || accountId === null)) {
+    return fail(
+      "INVALID_SCOPE",
+      "In a private graph the permissions granted are to read a label (read) and to open its sources (read_sources), and each is granted to one account."
+    );
+  }
+  let label = input.label?.trim() || null;
   const partyId = input.partyId?.trim() || null;
   if (scope === "label") {
     if (!label || partyId) {
       return fail("INVALID_SCOPE", `The permission to ${PERMISSION_DEFINITIONS[permission].phrase} is granted at one label (label), and for no party.`);
     }
-    const found = await rawQuery(`SELECT 1 FROM labels WHERE name = $1`, [label]);
-    if (found.length === 0) return fail("UNKNOWN_LABEL", `This deployment defines no label named "${label}".`);
+    // A label of another graph is no label here: a deployment's
+    // administrator is told the same of a private graph's label as of a
+    // name nobody defined.
+    const found = await rawQuery<{ name: string }>(
+      graphId === null
+        ? `SELECT name FROM labels WHERE name = $1 AND graph_id IS NULL`
+        : `SELECT name FROM labels WHERE graph_id = $2 AND (name = $1 OR local_name = $1)`,
+      graphId === null ? [label] : [label, graphId]
+    );
+    if (found.length === 0) {
+      return fail("UNKNOWN_LABEL", `${graphId === null ? "This deployment defines" : "This graph has"} no label named "${label}".`);
+    }
+    label = found[0]!.name;
   } else if (scope === "party") {
     if (!partyId || label) {
       return fail("INVALID_SCOPE", `The permission to ${PERMISSION_DEFINITIONS[permission].phrase} is granted for one party (party_id), and at no label.`);
@@ -446,6 +496,8 @@ export type RemoveFailure = "NOT_FOUND" | "ALREADY_REMOVED" | "LAST_ADMINISTRATO
 export async function removeGrant(input: {
   grantId: string;
   removedBy: string;
+  /** The private graph whose administrator removes it; absent for the deployment's own grants. */
+  graphId?: string | null;
 }): Promise<Result<GrantRow, RemoveFailure>> {
   if (!UUID_RE.test(input.grantId)) return fail("NOT_FOUND", "No grant has that id.");
   return withSystemClearance(
@@ -454,7 +506,7 @@ export async function removeGrant(input: {
   );
 }
 
-function remove(input: { grantId: string; removedBy: string }): Promise<Result<GrantRow, RemoveFailure>> {
+function remove(input: { grantId: string; removedBy: string; graphId?: string | null }): Promise<Result<GrantRow, RemoveFailure>> {
   return withTransaction(async (tx): Promise<Result<GrantRow, RemoveFailure>> => {
     await tx.query(ADMINISTRATOR_LOCK);
     const [grant] = await tx.query<GrantRow>(
@@ -462,6 +514,11 @@ function remove(input: { grantId: string; removedBy: string }): Promise<Result<G
       [input.grantId]
     );
     if (!grant) return fail("NOT_FOUND", "No grant has that id.");
+    // A grant is removed by the administrators of what it was made in.
+    const [scope] = grant.label
+      ? await tx.query<{ graph_id: string | null }>(`SELECT graph_id FROM labels WHERE name = $1`, [grant.label])
+      : [];
+    if ((scope?.graph_id ?? null) !== (input.graphId ?? null)) return fail("NOT_FOUND", "No grant has that id.");
     if (grant.removed_at) return fail("ALREADY_REMOVED", "That grant was already removed.");
     if (grant.permission === "administer") {
       const [{ live } = { live: 0 }] = await tx.query<{ live: number }>(
@@ -548,7 +605,8 @@ const GRANT_JOIN = `
     LEFT JOIN contributors a ON a.id = g.account_id
     LEFT JOIN parties p ON p.id = g.party_id
     LEFT JOIN contributors gb ON gb.id = g.granted_by
-    LEFT JOIN contributors rb ON rb.id = g.removed_by`;
+    LEFT JOIN contributors rb ON rb.id = g.removed_by
+    LEFT JOIN labels gl ON gl.name = g.label`;
 
 function grantView(r: GrantJoinRow): GrantView {
   return {
@@ -574,16 +632,24 @@ function grantView(r: GrantJoinRow): GrantView {
   };
 }
 
-/** One grant in full, for the answer to a grant or a removal. */
-export async function getGrant(id: string): Promise<GrantView | null> {
-  const [row] = await rawQuery<GrantJoinRow>(`${GRANT_JOIN} WHERE g.id = $1`, [id]);
+/**
+ * One grant in full, for the answer to a grant or a removal: one of the
+ * deployment's own, or with `graphId` one made in that private graph.
+ */
+export async function getGrant(id: string, graphId: string | null = null): Promise<GrantView | null> {
+  const [row] = await rawQuery<GrantJoinRow>(`${GRANT_JOIN} WHERE g.id = $1 AND gl.graph_id IS NOT DISTINCT FROM $2::uuid`, [id, graphId]);
   return row ? grantView(row) : null;
 }
 
-/** Every live grant, oldest first: who holds what now. */
-export async function listLiveGrants(): Promise<GrantView[]> {
+/**
+ * Every live grant, oldest first: who holds what now. The deployment's own,
+ * or with `graphId` those made in that private graph, which are its
+ * administrators' to read and no one else's.
+ */
+export async function listLiveGrants(graphId: string | null = null): Promise<GrantView[]> {
   const rows = await rawQuery<GrantJoinRow>(
-    `${GRANT_JOIN} WHERE g.removed_at IS NULL ORDER BY g.granted_at, g.id`
+    `${GRANT_JOIN} WHERE g.removed_at IS NULL AND gl.graph_id IS NOT DISTINCT FROM $1::uuid ORDER BY g.granted_at, g.id`,
+    [graphId]
   );
   return rows.map(grantView);
 }
@@ -633,7 +699,8 @@ export async function listAccounts(input: { q?: string; limit?: number } = {}): 
                       'label', g.label, 'party_id', g.party_id)
                     ORDER BY g.granted_at, g.id)
                FROM permission_grants g
-              WHERE g.account_id = c.id AND g.removed_at IS NULL) AS grants
+               LEFT JOIN labels gl ON gl.name = g.label
+              WHERE g.account_id = c.id AND g.removed_at IS NULL AND gl.graph_id IS NULL) AS grants
        FROM contributors c
       WHERE $1 = ''
          OR c.display_name ILIKE '%' || $1 || '%'
@@ -1017,6 +1084,8 @@ export async function permissionLog(
            FROM permission_grants g
            LEFT JOIN contributors a ON a.id = g.account_id
            LEFT JOIN contributors gb ON gb.id = g.granted_by
+           LEFT JOIN labels gl ON gl.name = g.label
+          WHERE gl.graph_id IS NULL
          UNION ALL
          SELECT 'removed', g.removed_at, rb.display_name, g.removed_by, NULL,
                 g.permission, a.display_name, g.group_name, g.email_domain, g.label, g.party_id,
@@ -1024,13 +1093,15 @@ export async function permissionLog(
            FROM permission_grants g
            LEFT JOIN contributors a ON a.id = g.account_id
            LEFT JOIN contributors rb ON rb.id = g.removed_by
-          WHERE g.removed_at IS NOT NULL
+           LEFT JOIN labels gl ON gl.name = g.label
+          WHERE g.removed_at IS NOT NULL AND gl.graph_id IS NULL
          UNION ALL
          SELECT e.action, e.created_at, actor.display_name, e.actor_id, NULL,
                 NULL, NULL, NULL, NULL, NULL, NULL,
                 e.detail, e.id::text
            FROM administrative_events e
            LEFT JOIN contributors actor ON actor.id = e.actor_id
+          WHERE e.graph_id IS NULL
        ) log
        WHERE ($2::timestamptz IS NULL OR log.at < $2::timestamptz)
          AND ($3::text[] IS NULL OR log.event = ANY($3::text[]) OR ($4 AND NOT (log.event = ANY($5::text[]))))

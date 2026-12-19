@@ -67,6 +67,7 @@ import {
   policyById,
   type Boundary,
   type PolicyView,
+  refusePrivateGraphBoundary,
 } from "./redaction-policy.js";
 
 const REASON_BOTH_SIDES =
@@ -206,6 +207,7 @@ export async function askRelease(input: {
     );
   }
   const { pageLabel, toLabel } = input;
+  await refusePrivateGraphBoundary({ from: pageLabel, to: toLabel });
   return bothSides(async () => {
     const labels = new Set((await rawQuery<{ name: string }>(`SELECT name FROM labels`)).map((r) => r.name));
     if (!labels.has(pageLabel)) throw new ReleaseError("UNKNOWN_LABEL", `This deployment defines no label "${pageLabel}".`);

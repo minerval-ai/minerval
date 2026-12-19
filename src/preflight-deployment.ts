@@ -723,7 +723,9 @@ async function readDeploymentTables(config: Config): Promise<DeploymentTables> {
             EXISTS (SELECT 1 FROM grants g
                      WHERE g.is_platform AND g.status = 'active' AND g.mandate->>'seed_key' = $1
                        AND g.sensitivity_label = l.name) AS general
-       FROM labels l`,
+       FROM labels l
+      -- The deployment's own labels: a private graph's are its administrators' to set up.
+      WHERE l.graph_id IS NULL`,
     [GENERAL_SEED_KEY, baseLabel()]
   );
   // Only the labels work is filed at. Once the bottom layers are split, the

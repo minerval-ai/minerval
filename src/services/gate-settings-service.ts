@@ -441,7 +441,11 @@ export async function ensureEveryBoundary(): Promise<void> {
   const { everyLabel } = await import("./label-service.js");
   const { ensureBoundaryPolicy } = await import("./redaction-policy.js");
   await asOwner(async () => {
-    const labels = (await everyLabel()).filter(isWorkableLabel);
+    // The deployment's own labels: no boundary is made with a private graph's (redaction-policy.ts, BoundaryRefused).
+    const { graphsOfLabels } = await import("./private-graph-service.js");
+    const every = await everyLabel();
+    const inGraph = await graphsOfLabels(every);
+    const labels = every.filter((l) => isWorkableLabel(l) && !inGraph.has(l));
     const have = new Set(
       (await rawQuery<{ from_label: string; to_label: string | null }>(`SELECT DISTINCT from_label, to_label FROM redaction_policies WHERE side = 'page'`)).map(
         (r) => `${r.from_label}\u0000${r.to_label ?? ""}`
