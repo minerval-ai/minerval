@@ -24,6 +24,11 @@
  *     policy at the boundary from one of its labels.
  *   POST   /private-graphs/:graph_id/gate/decisions: propose or keep one
  *     proposal that is waiting at the gate.
+ *   GET    /private-graphs/:graph_id/upkeep: the mandate that keeps the
+ *     graph assessed: what is in it, its pace, its lookouts.
+ *   POST   /private-graphs/:graph_id/upkeep/fund: put owls from the owner's
+ *     balance into it, making it the first time.
+ *   PUT    /private-graphs/:graph_id/upkeep/pace: owls it may commit a day.
  *
  * Who may call what. A graph is found only by an account that belongs to
  * it: the person whose graph it is, or a live member of the organization.
@@ -32,7 +37,9 @@
  * gives none of this, and these routes never ask for it. Every write takes
  * a signed-in session, as the deployment's own do (routes/permissions.ts):
  * a key that leaked, or an agent following text it read, must not be able
- * to change who reads a graph. So the writes are not MCP tools.
+ * to change who reads a graph. So those writes are not MCP tools. The two
+ * that fund and pace a graph's upkeep change nobody's reading: they move the
+ * owner's own owls, as funding any mandate does, and are tools.
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { standingOf } from "../permissions.js";
@@ -61,6 +68,7 @@ import {
   setGraphGate,
 } from "../services/graph-gate-service.js";
 import { HOLD_REASONS } from "../services/gate-kinds.js";
+import { GraphUpkeepError, fundGraphUpkeep, graphUpkeep, setGraphUpkeepPace } from "../services/graph-upkeep-service.js";
 
 const UUID = { type: "string", format: "uuid" } as const;
 const GRAPH_PARAMS = { type: "object", required: ["graph_id"], properties: { graph_id: UUID } } as const;
@@ -68,6 +76,7 @@ const LABEL_NAME = { type: "string", minLength: 1, maxLength: 63 } as const;
 
 function refused(reply: FastifyReply, err: unknown): FastifyReply {
   if (err instanceof PrivateGraphError || err instanceof GraphGateError) return reply.code(err.status).send({ error: err.message, code: err.code });
+  if (err instanceof GraphUpkeepError) return reply.code(err.statusCode).send({ error: err.message, code: err.code });
   throw err;
 }
 
@@ -499,6 +508,77 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
             reason: request.body.reason,
           })
         );
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.get<{ Params: { graph_id: string } }>("/private-graphs/:graph_id/upkeep", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "The mandate that keeps a private graph assessed: what is in it, its pace and its lookouts",
+      description:
+        "A private graph's upkeep is paid by a mandate at the graph's own label, funded from its owner's balance " +
+        "(docs/private-graphs.md, \"Keeping a graph assessed\"). `mandate` is null until the owner first puts owls in; until then " +
+        "the graph's upkeep waits. Once made it gives the mandate's terms, `put_in_owls` and `left_owls`, the pace " +
+        "(`owls_per_day`: the most it may commit in a rolling day), `state` (`paused_budget` where the money has run out) and its " +
+        "lookouts, each with the budget in its charge. `you_pay` says whether the reader is the person whose balance pays, and " +
+        "`your_balance_owls` is given to that person alone. `not_offered` says why, for a graph that can have no such mandate here.",
+      params: GRAPH_PARAMS,
+    },
+    preHandler: signedIn,
+    handler: async (request, reply) => {
+      try {
+        return reply.send({ upkeep: await graphUpkeep(request.params.graph_id, request.auth!.userId!) });
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.post<{ Params: { graph_id: string }; Body: { owls: number; owls_per_day?: number } }>("/private-graphs/:graph_id/upkeep/fund", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Put owls from your balance into your private graph's upkeep mandate (the person whose graph it is)",
+      description:
+        "Escrows `owls` from the caller's balance into the mandate at the graph's label, making the mandate the first time, and " +
+        "resumes one that had run out. `owls_per_day` sets its pace, the most it may commit in a rolling day; left out, a new mandate " +
+        "starts at the `starting_owls_per_day` the read gives and one that exists keeps its pace. The first funding also stands up the " +
+        "mandate's lookout on the graph everyone here reads, with a budget in its charge out of the mandate's. Nothing is drawn from " +
+        "the balance again until the owner funds again. Refused for an organization's graph, and for anyone but the graph's owner.",
+      params: GRAPH_PARAMS,
+      body: {
+        type: "object",
+        required: ["owls"],
+        additionalProperties: false,
+        properties: { owls: { type: "number", exclusiveMinimum: 0 }, owls_per_day: { type: "number", exclusiveMinimum: 0 } },
+      },
+    },
+    preHandler: signedIn,
+    handler: async (request, reply) => {
+      try {
+        const upkeep = await fundGraphUpkeep({ graphId: request.params.graph_id, actorId: request.auth!.userId!, owls: request.body.owls, owlsPerDay: request.body.owls_per_day });
+        return reply.send({ upkeep });
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.put<{ Params: { graph_id: string }; Body: { owls_per_day: number } }>("/private-graphs/:graph_id/upkeep/pace", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Set the pace of your private graph's upkeep mandate (the person whose graph it is)",
+      description: "`owls_per_day` is the most the mandate may commit in a rolling day. It moves no owls. Refused until the mandate has been funded once.",
+      params: GRAPH_PARAMS,
+      body: { type: "object", required: ["owls_per_day"], additionalProperties: false, properties: { owls_per_day: { type: "number", exclusiveMinimum: 0 } } },
+    },
+    preHandler: signedIn,
+    handler: async (request, reply) => {
+      try {
+        const upkeep = await setGraphUpkeepPace({ graphId: request.params.graph_id, actorId: request.auth!.userId!, owlsPerDay: request.body.owls_per_day });
+        return reply.send({ upkeep });
       } catch (err) {
         return refused(reply, err);
       }

@@ -227,6 +227,14 @@ export default async function YourGraphPage() {
               </span>
             )}
           </div>
+          {view.graphs.some((g) => g.kept === "not_started" || g.kept === "out_of_money") && (
+            <p className={styles.note}>
+              {view.graphs.some((g) => g.kept === "out_of_money")
+                ? "Its upkeep has run out of money, so nothing is keeping it assessed. "
+                : "Nothing is keeping it assessed yet: its upkeep waits until the graph has a mandate of its own. "}
+              <Link href="/home/graph#upkeep">Keeping it assessed</Link>
+            </p>
+          )}
           {view.graphs.length > 0 ? (
             <dl className={styles.facts}>
               {view.graphs.flatMap((g) =>

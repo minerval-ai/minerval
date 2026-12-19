@@ -45,6 +45,7 @@ export interface YourGraphView {
     id: string;
     owner: { id: string; display_name: string; kind: "person" | "organization" };
     you_administer: boolean;
+    kept?: "running" | "out_of_money" | "not_started" | null;
     labels: YourGraphLabel[];
   }>;
   added: { nodes: number; sources: number; contributions: number; pending: number };

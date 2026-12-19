@@ -188,6 +188,9 @@ const PRIZES =
 const GRAPH_ADMINISTRATOR =
   "A private graph is made, and its labels, who reads them and its gate are changed, by a person signed in as themselves: for an organization's graph, one of its admins (docs/private-graphs.md).";
 
+const GRAPH_UPKEEP =
+  "A private graph's upkeep is funded and paced by the person whose graph it is, from their own balance. An organization's graph has no upkeep mandate on this path yet (docs/private-graphs.md, \"Keeping a graph assessed\").";
+
 /**
  * Routes that write and that nobody calls as an organization, with the reason.
  * The header that says someone is acting as one is refused on them, so a page
@@ -205,6 +208,8 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "PUT /private-graphs/:graph_id/gate": GRAPH_ADMINISTRATOR,
   "PUT /private-graphs/:graph_id/gate/policy": GRAPH_ADMINISTRATOR,
   "POST /private-graphs/:graph_id/gate/decisions": GRAPH_ADMINISTRATOR,
+  "POST /private-graphs/:graph_id/upkeep/fund": GRAPH_UPKEEP,
+  "PUT /private-graphs/:graph_id/upkeep/pace": GRAPH_UPKEEP,
   "DELETE /api-keys/:key_id": PERSONAL,
   "POST /oauth/register": PERSONAL,
   "POST /oauth/token": PERSONAL,

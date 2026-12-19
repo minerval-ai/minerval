@@ -1,12 +1,14 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "../../../auth";
 import { accountApiConfigured } from "../../../lib/account-api";
 import { fmtDateLong } from "../../../lib/format";
-import { fetchGraphGate, fetchGraphLog, listMyGraphs, type GraphGate, type GraphLogEntry, type PrivateGraph } from "../../../lib/your-graph";
+import { fetchGraphGate, fetchGraphLog, fetchGraphUpkeep, listMyGraphs, type GraphGate, type GraphLogEntry, type GraphUpkeep, type PrivateGraph } from "../../../lib/your-graph";
 import { PageHead } from "@/components/PageHead";
 import { DecideProposal, GateSetting } from "./Gate";
+import { FundUpkeep, PaceUpkeep } from "./Upkeep";
 import { Providers } from "./Providers";
 import styles from "../home.module.css";
 
@@ -30,6 +32,9 @@ const EVENT_WORDS: Record<string, string> = {
   removed: "Reading taken back",
   graph_gate_set: "Gate set",
   graph_gate_policy_saved: "Gate policy saved",
+  graph_upkeep_started: "Upkeep started",
+  graph_upkeep_funded: "Owls put into upkeep",
+  graph_upkeep_pace_set: "Upkeep pace set",
 };
 
 /** The standings at which a wording waits on a person. */
@@ -70,6 +75,7 @@ export default async function PrivateGraphPage() {
   );
 
   const gates = await Promise.all(graphs.map((g) => fetchGraphGate(externalId, g.id).catch(() => null as GraphGate | null)));
+  const upkeeps = await Promise.all(graphs.map((g) => fetchGraphUpkeep(externalId, g.id).catch(() => null as GraphUpkeep | null)));
 
   if (graphs.length === 0) {
     return (
@@ -147,6 +153,7 @@ export default async function PrivateGraphPage() {
               />
             </section>
           ))}
+          {upkeeps[i] && <Kept graph={g} upkeep={upkeeps[i]!} />}
           {gates[i] && <Leaves graph={g} gate={gates[i]!} />}
           {logs[i]!.length > 0 && (
             <section className={styles.section}>
@@ -282,6 +289,66 @@ function Leaves({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+// The mandate that keeps the graph assessed. It is shown before it exists,
+// because "nothing here is being assessed" is what a person who has just
+// added their first source most needs to be told, with the one act that
+// changes it.
+function Kept({ graph, upkeep }: { graph: PrivateGraph; upkeep: GraphUpkeep }) {
+  const m = upkeep.mandate;
+  return (
+    <section className={styles.section} id="upkeep">
+      <div className={styles.sectionHead}>
+        <h2>Keeping it assessed</h2>
+        <span className={styles.aside}>{m ? (m.state === "running" && m.left_owls > 0 ? `${m.left_owls} owls left` : "out of money") : "not started"}</span>
+      </div>
+      {!m && (
+        <p className={styles.note}>
+          {upkeep.not_offered ??
+            "Nothing yet. A source you add is read out of the owls its submission holds. What keeps the nodes it yields assessed after that is upkeep: reassessment when something under a node changes, curation, the consistency sweeps, and a watch on the public graph for changes that bear on what is here. A mandate of the graph's own pays for it, from owls you put in, spent no faster than the pace you set. Its Grantmaker decides what each owl goes on, and every decision is on the mandate's page."}
+        </p>
+      )}
+      {m && (
+        <>
+          <p className={styles.note}>{m.in_words}</p>
+          <dl className={styles.facts}>
+            <>
+              <dt>Put in</dt>
+              <dd>
+                {m.put_in_owls} owls since {fmtDateLong(m.started_at)}, {m.left_owls} left
+              </dd>
+            </>
+            <>
+              <dt>Pace</dt>
+              <dd>{m.owls_per_day !== null ? `at most ${m.owls_per_day} owls a day` : m.pace_in_words}</dd>
+            </>
+            <>
+              <dt>Terms</dt>
+              <dd>
+                {m.objective} <Link href={`/mandates/${m.id}`}>The mandate and what it has paid for</Link>
+              </dd>
+            </>
+            {m.lookouts.map((l) => (
+              <Fragment key={l.id}>
+                <dt>Lookout</dt>
+                <dd>
+                  {l.title}
+                  {l.budget_owls > 0 ? `, with ${l.budget_owls} owls in its charge` : ", with no budget yet: it is given one the next time owls are put in"}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+        </>
+      )}
+      {upkeep.you_pay && !upkeep.not_offered && (
+        <>
+          <FundUpkeep graphId={graph.id} started={Boolean(m)} balance={upkeep.your_balance_owls} startingPerDay={upkeep.starting_owls_per_day} />
+          {m && <PaceUpkeep graphId={graph.id} perDay={m.owls_per_day} />}
+        </>
       )}
     </section>
   );
