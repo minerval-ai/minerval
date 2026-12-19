@@ -573,11 +573,8 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `allocation.est_steward_run_cost_owls` | `EST_STEWARD_RUN_COST_OWLS` | administrators | live | `1.4` | What a Steward pass is expected to cost, until recent runs say. |
-| `allocation.est_steward_run_cost_strong_owls` | `EST_STEWARD_RUN_COST_STRONG_OWLS` | administrators | live | `3.3` | What a strong Steward pass is expected to cost, until recent runs say. |
-| `allocation.cost_estimate_window_days` | `COST_ESTIMATE_WINDOW_DAYS` | administrators | live | `14` | How many days of runs a cost estimate is taken from. |
-| `allocation.cost_estimate_min_runs` | `COST_ESTIMATE_MIN_RUNS` | administrators | live | `5` | How many recent runs an estimate needs before it replaces the prior. |
-| `allocation.cost_estimate_percentile` | `COST_ESTIMATE_PERCENTILE` | administrators | live | `0.8` | Which point of recent runs' costs the estimate takes, from 0 to 1. |
+| `allocation.est_steward_run_cost_owls` | `EST_STEWARD_RUN_COST_OWLS` | administrators | live | `3` | What a Steward pass is funded at when its commissioner names no budget, in owls. |
+| `allocation.est_steward_run_cost_strong_owls` | `EST_STEWARD_RUN_COST_STRONG_OWLS` | administrators | live | `8` | What a strong Steward pass is funded at when its commissioner names no budget, in owls. |
 | `allocation.background_fallback_lane` | `BACKGROUND_FALLBACK_LANE_ENABLED` | administrators | live | `false` | Whether Steward runs go ahead with no General mandate behind them. |
 | `allocation.mandate_review` | `MANDATE_REVIEW_ENABLED` | administrators | live | `true` | Whether mandates' own review passes are funded. |
 | `allocation.mandate_review_move_fraction_per_pass` | `MANDATE_REVIEW_MOVE_FRACTION_PER_PASS` | administrators | live | `0.25` | The share of a mandate's escrow one review pass may move. |

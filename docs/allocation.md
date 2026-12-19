@@ -49,14 +49,20 @@ page.
 
 Budgets are set at what the work needs to be done properly (the costing
 skill), because a run that has what it needs finishes the work and gives
-back the rest. cost_sheet's figures are what past runs spent while held to
-their budgets, so they are read as a floor: a run told its budget is "the
-high end of what work like this usually costs, so most runs finish well
-inside it" economized, and the next estimate was built from those
-economized runs, so budgets ratcheted down (a standard Steward pass was
-priced at $0.85 in Nov 2026, with a median spend of $0.34 and the passes on
-a breaking story stopping short; see the FAA ground-stop mandate). A run is
-now told its budget is for doing the work properly and to use what the
+back the rest. No budget is taken from what past runs spent. A run stops
+inside its budget, so the spend of runs funded at an estimate cannot
+exceed it, and an estimate read back from that spend (the 80th percentile
+of recent runs, until Dec 2026) only fell: a standard Steward pass was
+priced at $0.85 in Nov 2026, with a median spend of $0.34 and the passes
+on a breaking story stopping short (see the FAA ground-stop mandate).
+What a run of each kind is funded at when its commissioner names no
+figure is stated in the allocation policy (the `est_*` keys, whose
+Steward defaults are the settings `allocation.est_steward_run_cost_owls`
+and `allocation.est_steward_run_cost_strong_owls`). cost_sheet keeps
+three things apart: prices (each model's rates per million tokens and
+the size of each agent's opening call), these stated budgets, and spend
+as history, with how many of a kind's runs ended at their budget. A run
+is told its budget is for doing the work properly and to use what the
 work needs. When the work turns out to need more, its agent
 **petitions** the mandate paying for the run, as soon as it sees that, and
 gets the answer in its session, carrying on meanwhile. The spend line after
@@ -1186,16 +1192,12 @@ at least 20, with the variant's cap as a ceiling only:
 `min(cap, per-node cost × max(20, assessed nodes))`. The per-node cost
 (`estimateConsistencyNodeCostMicroUsd`) is, in order:
 
-1. **observed**: once `COST_ESTIMATE_MIN_RUNS` sweeps of that variant have
-   run in the window, the live p80 (as every ledger action's estimate) of
-   what each was metered at per node, from `consistency_sweeps.variant`
-   and `cost_micro_usd`, which a funded sweep records;
-2. **model price**: the variant's model's list rates (llm/pricing.ts) times
+1. **model price**: the variant's model's list rates (llm/pricing.ts) times
    the tokens a node is expected to take (`CONSISTENCY_SWEEP_TOKENS_PER_NODE`:
    12,000 input, counted uncached though much of it is the re-read history
    a cache bills at a tenth, and 1,500 output). For the strong reader
    (Sonnet 5.5, $2/$10 a million tokens) that is about 0.039 owl a node;
-3. **policy prior**: a reader the rate table cannot price, as an
+2. **policy prior**: a reader the rate table cannot price, as an
    OpenRouter model whose provider reports each call's cost cannot be, takes
    the policy's `est_consistency_node_cost_owls`, 0.005 owl by default:
    a little above what its same-family direct listing (gpt-5.6-luna,
@@ -1273,9 +1275,7 @@ therefore the one that usually does.
 
 **Two action kinds.** `curate` (`curate:<claim_id>`) reconciles the graph
 around one anchor claim; `audit` (`audit:<audit_runs.id>`) is one Audit
-Agent run. Both carry one variant, both cost the live p80 of their kind's
-metered runs on the ledger (`actions.metered_cost_micro_usd`) once
-`COST_ESTIMATE_MIN_RUNS` exist, else the governing policy's prior
+Agent run. Both carry one variant, both cost the governing policy's figure
 (`est_curate_cost_owls`, `est_audit_cost_owls`), and both run through the
 engine executor under their largest funder, metered and settled like any
 other action. The action row is the queue, so neither is lost to a
@@ -1439,8 +1439,8 @@ files it, checked by the Reviewer when a contributor proposes it, and
 revisable by its keeper. Its `full` row costs that budget, and the
 Researcher run that takes it up works under the row's funding as its
 ceiling, delegating within it to paid tools as it needs. A request filed
-without a budget opens a `scope` row instead: a cheap pass (priced at the
-ledger's own p80 of scoping passes, or `est_request_scope_cost_owls`)
+without a budget opens a `scope` row instead: a cheap pass (priced at
+the policy's `est_request_scope_cost_owls`)
 that finds out what the work would involve and returns a quote. The quote
 becomes the budget and opens the full work; a scoping pass that answers
 the request, or finds it cannot or should not be met, records that
@@ -1922,8 +1922,7 @@ src/services/allocation-service.ts; `commissioned_by` `mandate`, with the
 reason on its record): deliberating about the work competes with the
 work. Only the Grantmaker's own passes may draw on its reserve, and only
 they start short (above); other upkeep waits for room. The estimates are
-live p80s of metered runs once enough exist (cost-estimate-service.ts),
-else policy priors.
+the policy's stated figures (cost-estimate-service.ts).
 
 Before #991 the same pass placed this money with no commissioner, and a
 row needed only to be covered to run. Migration 0143 records those
@@ -2430,10 +2429,10 @@ Design principles, in force in the implementation:
   a proposal that has not been filed; one that has is a contribution on
   the public record like any other, and the node it became is the
   graph's.
-- **An ingest costs what ingests cost.** An ingest row is priced at the
-  live p80 of finished ingests' metered cost (an extraction and the
-  Matcher runs it makes), else the governing policy's prior,
-  `est_ingest_cost_owls` (1 owl), as curation and audit rows are. It is
+- **An ingest has its own figure.** An ingest row (an extraction and the
+  Matcher runs it makes) is priced at the governing policy's
+  `est_ingest_cost_owls` (2 owls), as curation and audit rows are at
+  theirs. It is
   not priced at `CAP_SOURCE_INGEST_OWLS`, which is the most a person
   submitting a source is charged: a mandate holding that ceiling on every
   ingest could fund few of them, and the old cap (0.1 owl) was a tenth of
@@ -2847,8 +2846,7 @@ Lean compute included, lands on `llm_usage` under the funding job like any
 other spend. Cost priors are
 policy keys on the mandate (`est_formalize_cost_owls`,
 `est_attempt_standard_cost_owls`, `est_attempt_max_cost_owls`,
-`est_prize_review_cost_owls`) that yield to the live p80 once five runs
-exist. Because a commission larger than a steady pace's whole window is
+`est_prize_review_cost_owls`). Because a commission larger than a steady pace's whole window is
 refused outright, a mandate on a steady pace must allow at least one
 attempt's estimate per window or attempts never run.
 

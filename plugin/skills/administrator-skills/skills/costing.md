@@ -7,7 +7,7 @@ description: >-
   worth doing is a separate judgment.
 metadata:
   minerval:
-    version: 12
+    version: 13
     since_epoch: 2026-09-domain-skills
     changelog:
       3: Consistency sweeps are on cost_sheet and fundable as plan items (#831), so the Grantmaker prices one by its partition's size.
@@ -21,6 +21,7 @@ metadata:
       11: "An eval session (commission kind eval_session, where a deployment runs them) is priced by its model calls and its container's hours together; there is no cost_sheet series for it yet."
       12: "An experiment session (commission kind experiment_session, where a deployment runs them) is priced like an eval session: its own calls, the experiment's calls to the models under test and its container's hours; there is no cost_sheet series for it yet."
       10: "Budgets are set at what the work needs, with cost_sheet's figures read as a floor (they are what past runs spent under their budgets); a first pass on a node with no sources, or on a live story, usually needs $3 to $5; petition as soon as a run sees it needs more."
+      13: "cost_sheet keeps prices (model_prices, opening_calls), stated budgets (budget_usd, steward_pass_budget) and spend history apart, with how many runs ended at their budget. No budget is taken from past spend."
     kind: method
 ---
 
@@ -40,14 +41,34 @@ whoever pays sets the run's budget and pays it in full, the run starts at
 once, and what it does not spend comes back. So when you commission a run
 (a Steward pass with `commission`, a request with fund_request, anything an
 officer decides to pay for), set the budget at what doing the work
-properly needs. cost_sheet's figures are what past runs spent while held
-to their budgets, so they trail what the work needs: read them as a floor,
-never a target. A run that has what it needs finishes the work, and the
+properly needs. cost_sheet gives you three kinds of figure, and they are
+not interchangeable. Its prices (model_prices, opening_calls, paid_tools)
+are facts: what a token and a call cost. Its budgets (budget_usd,
+steward_pass_budget) are stated figures: what a run is funded at when
+whoever commissions it names none. Its spend fields are history: what
+finished runs were metered at. A run stops inside its budget, so spend
+shows what runs were allowed; where most of a kind's runs ended at their
+budget (runs_ended_at_budget), it says nothing about what the work takes,
+and only the runs that ended with room to spare do. Never set a budget
+from spend alone. A run that has what it needs finishes the work, and the
 rest returns. A first pass on a node the graph holds no sources for, or on
 a story still unfolding, usually needs $3 to $5 at the standard tier, since
 its Steward has to search and read before it can judge; a fresh look at a
-settled node can stay near the price list. Go higher when you expect this
-run to be larger than most, and say why in the brief. A budget is
+settled node needs less. Go higher when you expect this run to be larger
+than most, and say why in the brief.
+
+**What a budget buys, in tokens.** A run pays for its opening call before
+it does anything: opening_calls gives its size, charged at the model's
+cache_write rate, or at the cache_read rate when the same prompt was sent
+within the last few minutes. Each source it reads is charged once at the
+cache_write rate and again, at the cache_read rate, on every later call,
+since a call sends everything the run has read so far. What it writes is
+charged at the output rate. Work these out for the tier you are paying
+for before you name a figure: a budget near the opening call's cost buys
+a run that can read almost nothing, and on a dearer model the same money
+buys less reading. Where the money will not cover the reading the work
+needs on one tier, a cheaper tier that can read everything is the better
+purchase, and so is not commissioning the work. A budget is
 held against its payer's pace while the run is working, so a padded one
 can delay other work a little where the pace is steady; a short one stops
 work half done.
@@ -75,9 +96,9 @@ size of the request.
    computed, checked, and written up, in order.
 2. For each step, name what does it: a research run on which model tier, a
    Steward pass, an ingestion of a source, a call to a paid tool.
-3. Price each with cost_sheet, which lists what each of these has cost
-   when it was last metered. Use the higher figure it gives (the 80th
-   percentile), not the typical one: a budget is a ceiling.
+3. Price each with cost_sheet: from its model's prices and the tokens
+   the step reads and writes, checked against the stated budget for its
+   kind and against what runs that ended with room to spare spent.
 4. Paid tools are priced per call or per word, on top of the model's cost.
    Count the calls the work would make.
 5. Add room for what you could not foresee, more the less you know about
@@ -100,15 +121,16 @@ whoever funds it, against the cost you state.
 
 ## For the Grantmaker
 
-A mandate's budget is the sum of the work it buys, priced from cost_sheet
-at the ceiling figures, plus your own passes. You work out the sum; quote
+A mandate's budget is the sum of the work it buys, each piece priced as
+above, plus your own passes. You work out the sum; quote
 it as an estimate, and say what it buys. What to count for each kind of
 work:
 
 - **assess and reassess**: one Steward pass each, on the standard or the
   strong tier. A plan item is a standing order for that pass: your mandate
-  commissions it at the item's budget_owls, or at the pass's estimate when
-  the item names none, on the tier the item's variant names. Name it: an
+  commissions it at the item's budget_owls, or at the stated budget for
+  its tier (cost_sheet's steward_pass_budget) when the item names none, on
+  the tier the item's variant names. Name it: an
   item that names none is stored and commissioned as standard, and the
   strong tier costs several times as much, so price it in only where you
   ask for it. Price the item at that budget; what the pass does not spend
@@ -258,8 +280,9 @@ needed is priced like any other: from its steps, or left for scoping.
   left is not evidence of what the work costs.
 - **Forgetting the paid tools.** A run that calls a paid service many
   times can cost more in tool charges than in model calls.
-- **Quoting the typical run.** Half of all runs cost more than the typical
-  one; a ceiling at the median stops half the work short.
+- **Reading spend as need.** What runs spent under their budgets shows
+  what they were allowed. A budget copied from it funds the next run at
+  less than the last, and the one after at less again.
 - **Guessing instead of scoping.** A number with no steps behind it reads
   as an estimate and misleads funders. Leave it out and let scoping price
   it.

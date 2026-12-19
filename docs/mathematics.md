@@ -1356,11 +1356,9 @@ attempt at effort `max` that runs to a 150-owl ceiling spends those 150
 owls at most; with history caching in place that buys roughly two to three
 million output tokens of thinking, tool calls, and text at $50 per million,
 with the input side at cache-read rates; without caching the same money
-buys a quarter of that. The live
-p80 replaces the priors after five runs, keyed on `agent = 'math_solver'`
-and grouped by `run_id` rather than `claim_id` (several attempts may share a
-claim), a small change to `recentRunCostEstimateMicroUsd`
-(`cost-estimate-service.ts:61-89`).
+buys a quarter of that. An attempt is funded at the policy's figure for
+its variant; what past attempts spent does not move it
+(`estimateSolverAttemptCostMicroUsd`, `cost-estimate-service.ts`).
 
 ### 7.3 Budgets and kill switches
 
@@ -2800,7 +2798,7 @@ than written as literals (`MATH_MANDATE_ESCROW_OWLS`,
 what makes the program robust to far more money: move caps as fractions of
 escrow (`src/config.ts`), bounty bounds as fractions of the posting
 mandate's escrow, the pace as the funder's choice (the platform's, for these mandates), cost
-estimates as p80 of live runs, and only safety ceilings as absolute
+estimates as figures the mandate's policy states, and only safety ceilings as absolute
 numbers an operator raises by configuration. The prizes mandate's pace is
 as needed (escrow-bounded; a seeded figure of 0): its spend is
 prizes, which are paced by the per-pass and per-day fractions, and its own

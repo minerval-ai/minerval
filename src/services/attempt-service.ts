@@ -278,7 +278,7 @@ export type OpenAttemptResult =
  * Open the attempt row for a claimed `attempt_proof` action: the model from
  * SOLVER_MODEL, the variant from the action, the effort from the variant,
  * the ceiling from the cost estimate (the action's, which is what the
- * ledger covered, else the live p80 or the policy prior), after the
+ * ledger covered, else the policy's figure for the variant), after the
  * lifetime-cap check and the one-running-attempt-per-statement check.
  */
 export async function openAttempt(input: {
@@ -341,7 +341,6 @@ export async function openAttempt(input: {
     Number(input.action.cost_est_micro_usd) > 0
       ? Number(input.action.cost_est_micro_usd)
       : await estimateSolverAttemptCostMicroUsd({
-          model,
           variant,
           grantId: input.grantId ?? null,
         });

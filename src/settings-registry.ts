@@ -472,11 +472,8 @@ export const SETTINGS: readonly Setting[] = [
   live("budgets.contribution_award_owl_per_point", "CONTRIBUTION_AWARD_OWL_PER_POINT", "number", "contributionAwardOwlPerPoint", "Owls an accepted contribution earns per point. 0 awards none.", T),
 
   // ---- Allocation: what the ledger prices and paces with ----
-  live("allocation.est_steward_run_cost_owls", "EST_STEWARD_RUN_COST_OWLS", "number", "estStewardRunCostOwls", "What a Steward pass is expected to cost, until recent runs say.", T),
-  live("allocation.est_steward_run_cost_strong_owls", "EST_STEWARD_RUN_COST_STRONG_OWLS", "number", "estStewardRunCostStrongOwls", "What a strong Steward pass is expected to cost, until recent runs say.", T),
-  live("allocation.cost_estimate_window_days", "COST_ESTIMATE_WINDOW_DAYS", "number", "costEstimateWindowDays", "How many days of runs a cost estimate is taken from.", T),
-  live("allocation.cost_estimate_min_runs", "COST_ESTIMATE_MIN_RUNS", "number", "costEstimateMinRuns", "How many recent runs an estimate needs before it replaces the prior.", T),
-  live("allocation.cost_estimate_percentile", "COST_ESTIMATE_PERCENTILE", "number", "costEstimatePercentile", "Which point of recent runs' costs the estimate takes, from 0 to 1.", T),
+  live("allocation.est_steward_run_cost_owls", "EST_STEWARD_RUN_COST_OWLS", "number", "estStewardRunCostOwls", "What a Steward pass is funded at when its commissioner names no budget, in owls.", T),
+  live("allocation.est_steward_run_cost_strong_owls", "EST_STEWARD_RUN_COST_STRONG_OWLS", "number", "estStewardRunCostStrongOwls", "What a strong Steward pass is funded at when its commissioner names no budget, in owls.", T),
   live("allocation.background_fallback_lane", "BACKGROUND_FALLBACK_LANE_ENABLED", "boolean", "backgroundFallbackLaneEnabled", "Whether Steward runs go ahead with no General mandate behind them.", T),
   live("allocation.mandate_review", "MANDATE_REVIEW_ENABLED", "boolean", "mandateReviewEnabled", "Whether mandates' own review passes are funded.", T),
   live("allocation.mandate_review_move_fraction_per_pass", "MANDATE_REVIEW_MOVE_FRACTION_PER_PASS", "number", "mandateReviewMoveFractionPerPass", "The share of a mandate's escrow one review pass may move.", T),
