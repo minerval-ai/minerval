@@ -10,6 +10,8 @@
  *   POST   /private-graphs/:graph_id/labels: define a label in it.
  *   POST   /private-graphs/:graph_id/labels/:label/reads
  *   DELETE /private-graphs/:graph_id/labels/:label/reads/:reads
+ *   PUT    /private-graphs/:graph_id/labels/:label/providers: which model
+ *     providers and outside services may be sent text at the label.
  *   GET    /private-graphs/:graph_id/grants: who was granted reading in it.
  *   POST   /private-graphs/:graph_id/grants: grant reading at one label.
  *   DELETE /private-graphs/:graph_id/grants/:grant_id
@@ -39,6 +41,7 @@ import {
   listGraphs,
   removeGraphLabelRead,
   requireGraph,
+  setGraphLabelProviders,
 } from "../services/private-graph-service.js";
 
 const UUID = { type: "string", format: "uuid" } as const;
@@ -189,6 +192,42 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
             actorId: request.auth!.userId!,
           });
           return reply.code(204).send();
+        } catch (err) {
+          return refused(reply, err);
+        }
+      },
+    }
+  );
+
+  app.put<{ Params: { graph_id: string; label: string }; Body: { providers: string[] } }>(
+    "/private-graphs/:graph_id/labels/:label/providers",
+    {
+      schema: {
+        tags: ["private graphs"],
+        summary: "Set which providers may be sent text at a label of the graph (its administrators, from a signed-in session)",
+        description:
+          "Makes the model providers and outside services cleared for the label exactly those given. A run at the label is " +
+          "served only by one cleared for it, so an empty list stops work there. GET /private-graphs/:graph_id shows each " +
+          "label's list as in force.",
+        params: { type: "object", required: ["graph_id", "label"], properties: { graph_id: UUID, label: LABEL_NAME } },
+        body: {
+          type: "object",
+          required: ["providers"],
+          additionalProperties: false,
+          properties: { providers: { type: "array", maxItems: 50, items: { type: "string", minLength: 1, maxLength: 100 } } },
+        },
+      },
+      preHandler: session,
+      handler: async (request, reply) => {
+        try {
+          return reply.send(
+            await setGraphLabelProviders({
+              graphId: request.params.graph_id,
+              label: request.params.label,
+              providers: request.body.providers,
+              actorId: request.auth!.userId!,
+            })
+          );
         } catch (err) {
           return refused(reply, err);
         }
