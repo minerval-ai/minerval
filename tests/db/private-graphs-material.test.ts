@@ -358,3 +358,56 @@ describe("the providers a graph's label is cleared for", () => {
     expect(log.json().entries[0]).toMatchObject({ event: "provider_clearance_set" });
   });
 });
+
+describe("your graph", () => {
+  it("gathers what a person added, what their graph's labels hold and what changed, and shows nobody another's", async () => {
+    // A contribution of Alice's on her own node, and a judgment of it since.
+    await system(async () => {
+      await rawQuery(
+        `INSERT INTO contributions (claim_id, contributor_id, contribution_type, content, sensitivity_label)
+         VALUES ($1, $2, 'evidence', 'What the memo says.', $3)`,
+        [aliceClaim, alice.id, base]
+      );
+      await rawQuery(
+        `INSERT INTO assessments (claim_id, status, confidence, reasoning_trace, is_current, assessed_at, sensitivity_label)
+         VALUES ($1, 'supported', 0.7, 'r', true, now() - interval '1 minute', $2)`,
+        [aliceClaim, base]
+      );
+    });
+
+    const hers = await as(alice, { url: "/users/me/graph" });
+    expect(hers.statusCode, hers.body).toBe(200);
+    const mine = hers.json();
+    expect(mine.graphs).toHaveLength(1);
+    expect(mine.may_make_graph).toBe(false);
+    const label = mine.graphs[0].labels[0];
+    expect(label).toMatchObject({ name: base, is_base: true });
+    expect(label.nodes).toBeGreaterThanOrEqual(1);
+    expect(label.sources).toBeGreaterThanOrEqual(1);
+    expect(mine.added.nodes).toBeGreaterThanOrEqual(3);
+    expect(mine.added.sources).toBe(1);
+    expect(mine.added.contributions).toBeGreaterThanOrEqual(1);
+    expect(mine.material).toHaveLength(1);
+    expect(mine.material[0]).toMatchObject({ kind: "propose_source", label: base, source_title: "A memo" });
+    expect(mine.recent[0]).toMatchObject({ kind: "evidence", claim_id: aliceClaim, label: base });
+    expect(mine.changes.following).toBeGreaterThanOrEqual(1);
+    expect(mine.changes.changes.map((c: { claim_id: string }) => c.claim_id)).toContain(aliceClaim);
+    expect(mine.connections.api_keys.map((k: { label: string }) => k.label)).toContain(base);
+
+    // Bob has added nothing and belongs to no graph: the same read, empty.
+    const his = (await as(bob, { url: "/users/me/graph" })).json();
+    expect(his.graphs).toEqual([]);
+    expect(his.may_make_graph).toBe(true);
+    expect(his.added).toEqual({ nodes: 0, sources: 0, contributions: 0, pending: 0 });
+    expect(his.changes.changes).toEqual([]);
+    expect(JSON.stringify(his)).not.toContain(aliceClaim);
+
+    // A key of Alice's made at `public` reads what she added, less the rows at her graph's label.
+    const open = await createApiKey({ userId: alice.id, name: "dbtest alice's public key" });
+    const keyed = (await app.inject({ url: "/users/me/graph", headers: { "x-api-key": open.plaintext } })).json();
+    expect(keyed.material).toEqual([]);
+    expect(JSON.stringify(keyed)).not.toContain(aliceClaim);
+
+    expect((await app.inject({ url: "/users/me/graph" })).statusCode).toBe(401);
+  });
+});

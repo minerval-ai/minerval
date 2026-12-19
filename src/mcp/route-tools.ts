@@ -457,6 +457,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
 
   // ---- your account ----
   "GET /users/me": { name: "get_account" },
+  "GET /users/me/graph": { name: "get_my_graph" },
   "GET /usage": { name: "get_usage" },
   "GET /billing/packs": { name: "list_owl_packs" },
   "GET /billing/ledger": { name: "get_owl_ledger" },

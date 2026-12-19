@@ -184,6 +184,14 @@ export interface GraphView {
   created_at: string;
   /** The labels of the graph the reader may read; all of them for an administrator. */
   labels: GraphLabelView[];
+  /**
+   * The model providers and outside services set up where this graph is
+   * hosted: the ones a label of it can be cleared for, each with what it is
+   * sent text for.
+   */
+  providers_here: Array<{ name: string; kind: "model_provider" | "outside_service"; description: string }>;
+  /** Whether the host's settings fix which providers each label is cleared for, so the graph cannot change it. */
+  providers_fixed: boolean;
 }
 
 async function viewOf(graph: GraphStanding, clearance: readonly string[]): Promise<GraphView> {
@@ -213,6 +221,10 @@ async function viewOf(graph: GraphStanding, clearance: readonly string[]): Promi
       base_label: graph.base_label,
       you_administer: graph.administers,
       created_at: (head?.created_at ?? new Date()).toISOString(),
+      providers_here: describeProviders(config)
+        .filter((p) => p.configured)
+        .map((p) => ({ name: p.name, kind: p.kind, description: p.description })),
+      providers_fixed: clearanceFixedBySettings(config),
       labels: rows
         .filter((r) => graph.administers || may.has(r.name))
         .map((r) => ({

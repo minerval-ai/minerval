@@ -162,6 +162,7 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "POST /deployments/me/retire": { deployment: "self" },
   "POST /deployments/me/key": { deployment: "self" },
   "GET /users/me": { member: "member", deployment: "any" },
+  "GET /users/me/graph": { member: "member", deployment: "any" },
   "GET /grants": { member: "member", deployment: "any" },
   "GET /reports/mine/:id": { member: "member", deployment: "any" },
   "GET /contributions/:id": { member: "member", deployment: "any" },
