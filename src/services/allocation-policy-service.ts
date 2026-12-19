@@ -8,10 +8,9 @@
  * who work under it (operating-policy-service.ts; docs/allocation.md, "The
  * standard"). What is kept here is what code still needs a figure for:
  *
- *   - cost priors (the est_* keys): what a run of each kind is expected to
- *     cost until the ledger holds enough metered runs for a live estimate
- *     (cost-estimate-service.ts), and what the cost sheet shows agents
- *     (llm/tools/costing-tools.ts);
+ *   - the est_* keys: what a run of each kind is funded at when nobody
+ *     names its budget (cost-estimate-service.ts), which the cost sheet
+ *     shows agents (llm/tools/costing-tools.ts);
  *   - the re-check cadence (staleness_base_days), which makes candidates
  *     and spends nothing (workers/allocation-scheduler.ts);
  *   - the attempt cooldown and per-claim attempt cap on mathematical claims
@@ -236,11 +235,11 @@ function defaultsFromConfig(): AllocationPolicy {
     est_prize_review_cost_owls: 12,
     attempt_cooldown_days: 30,
     attempt_claim_lifetime_cap_owls: 500,
-    // Maintenance and audit (#363). The design's priors. The first live
-    // epoch's unconditional sweeps cost about 0.11 owl each and wrote
-    // nothing; a run with a real concern does more, so the curate prior
-    // sits about twice that.
-    est_curate_cost_owls: 0.25,
+    // Maintenance and audit (#363). A Curator run with a real concern
+    // reads the structure around a node and acts on it: runs funded at
+    // 0.25 spent a median of 0.46 (Dec 2026), so the figure sits at about
+    // twice that.
+    est_curate_cost_owls: 1,
     est_audit_cost_owls: 0.5,
     // Until both variants have enough sweeps for the evidence (#756). At
     // the default price-based estimates a strong sweep costs about 8 times
@@ -259,9 +258,9 @@ function defaultsFromConfig(): AllocationPolicy {
     reconcile_candidate_min_similarity: 0.92,
     // Requests (Part VII). The design's prior for a scoping pass.
     est_request_scope_cost_owls: 2,
-    // Ingests: what one extraction and its Matcher runs have cost (about
-    // half an owl to a few owls for a news article or paper, in Nov 2026).
-    est_ingest_cost_owls: 1,
+    // Ingests: one extraction and its Matcher runs have cost about half an
+    // owl to a few owls for a news article or paper (Nov 2026).
+    est_ingest_cost_owls: 2,
   };
 }
 

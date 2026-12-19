@@ -6,8 +6,25 @@ settings:
       note: "Accounts and mandates given the vector search_candidates reads, in one pass every five minutes (CANDIDATE_EMBEDDING_BACKFILL_PER_TICK). Starts at 20; 0 switches the pass off. Read when the API starts."
     - key: pricing.cap_text_assessment_owls
       note: "The most a call to assess_text costs, and that call's budget (CAP_TEXT_ASSESSMENT_OWLS). Starts at 10. assess_text used to share text_analysis's 0.1-owl cap with match_claim and extract_claims; CAP_TEXT_ANALYSIS_OWLS now covers only those two."
-  retired: []
+  retired:
+    - key: allocation.cost_estimate_window_days
+      replaced_by: "nothing: work with no named budget is funded at the allocation policy's stated figure (the est_* keys), not at a percentile of past spend"
+      note: "No budget is taken from what past runs spent, so there is no window of runs to read (COST_ESTIMATE_WINDOW_DAYS). A stored value is ignored."
+    - key: allocation.cost_estimate_min_runs
+      replaced_by: "nothing: work with no named budget is funded at the allocation policy's stated figure (the est_* keys), not at a percentile of past spend"
+      note: "As above (COST_ESTIMATE_MIN_RUNS)."
+    - key: allocation.cost_estimate_percentile
+      replaced_by: "nothing: work with no named budget is funded at the allocation policy's stated figure (the est_* keys), not at a percentile of past spend"
+      note: "As above (COST_ESTIMATE_PERCENTILE)."
   defaults_changed:
+    - key: allocation.est_steward_run_cost_owls
+      from: "1.4"
+      to: "3"
+      why: "This is now what a standard Steward pass is funded at whenever its commissioner names no budget; it used to stand only until five runs had been metered. 3 owls is the low end of what a first pass that has to search and read needs. A deployment that set EST_STEWARD_RUN_COST_OWLS itself, or whose General mandate's allocation policy stores est_steward_run_cost_owls, keeps its own value."
+    - key: allocation.est_steward_run_cost_strong_owls
+      from: "3.3"
+      to: "8"
+      why: "As above, for the strong tier, kept near the ratio of the two tiers' list prices. A deployment that set EST_STEWARD_RUN_COST_STRONG_OWLS, or whose General mandate's policy stores est_steward_run_cost_strong_owls, keeps its own value."
     - key: models.lookout
       from: "claude-sonnet-5-5"
       to: "claude-opus-5-5"
@@ -49,6 +66,10 @@ operator_steps: []
 **Settings that take one of a few words are chosen from a list.** On the Settings page, a setting such as `fetches.allowlist` (`auto`, `on` or `off`) is now a list to choose from, each word with its meaning, where it was a box to type in. Where the value leaves the answer to the deployment, the page says what is in force here and why: `auto` for the fetch list says whether it is on, and `run_log.level` says it is full while `run_log.mode` is `record`, whatever it is set to.
 
 ## What an upgrade asks
+
+**No budget is taken from what past runs spent.** A plan item, a ledger row or a sweep whose commissioner named no budget was funded at the 80th percentile of what recent runs of its kind were metered at. A run stops inside its budget, so that figure could only fall: each round of runs was funded at a point inside the last round's budgets (a standard Steward pass was down to about 1.6 owls, and a consistency sweep to under a thousandth of an owl a node). Such work is now funded at a stated figure, the allocation policy's `est_*` keys, whatever runs have spent: 3 owls for a standard Steward pass and 8 for a strong one (the settings above), 1 for a Curator run (was 0.25), 2 for an ingest (was 1), and for a consistency sweep its model's list price for the tokens a node takes, or the policy's `est_consistency_node_cost_owls`. A General mandate whose stored allocation policy names any of these keys keeps its own figure, and so does a budget an operating policy or a plan item names: a deployment whose policies name figures that came from past spend should look at them again. Unspent budget comes back as before, but more is held against a steady pace while runs work, so a mandate on a steady pace places fewer runs at once. The General mandate's seeded operating policy (new deployments, or the seed run with `--replace-policy`) now names 3 owls for a standard pass, 8 for a strong one and 1 for a Curator run.
+
+**`cost_sheet` keeps prices, stated budgets and spend apart.** It now returns `model_prices` (each model's list rates per million tokens: input, output, cache read, cache write) and `opening_calls` (the prompt tokens each agent's first call carried, by agent and model). `steward_pass` is renamed `steward_pass_budget`. A `ledger_work` line carries `budget_usd` (the stated figure, null where none is stated) in place of `ceiling_usd`, and its history as `median_spend_usd` and `p80_spend_usd` in place of `typical_usd`, with `runs_ended_at_budget`, the runs that spent nine tenths or more of their budget; `research_runs` lines carry the same spend fields and `largest_spend_usd`. A caller that read the old field names reads the new ones. The costing skill (version 13), the `commission` tool and the program officer's prompt no longer tell an agent to budget from the high end of past spend.
 
 **A member's own agent acts as the member does.** In a private deployment with more than one label, an API key or an MCP connection was held to the one label it was made at: it could not add a message to a conversation at a label it read, nor start anything below its own label, though its person could from the site. It now reads what that label reads, as before, and within that acts as its person does: what it adds to something already there carries that thing's label, and the tools that start something (`propose_claim`, `submit_source`, `start_grant_conversation`, `order_assessment` and the rest) take an optional `label` among the labels it reads, which left out is the label it was made at. Existing keys and connections gain this without being made again, and read nothing they did not read before; a person who wants an agent kept to one label's material makes its key or connection at that label. The Assistant is still held to its conversation's label. Nothing to do on the machine. [docs/accounts.md](../docs/accounts.md), "API keys and access tokens".
 

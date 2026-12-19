@@ -34,10 +34,7 @@ import {
   type FormalizationRow,
 } from "../../src/services/attempt-service.js";
 import { loadAttemptExtras } from "../../src/services/attempt-extras.js";
-import {
-  estimateSolverAttemptCostMicroUsd,
-  resetCostEstimateCache,
-} from "../../src/services/cost-estimate-service.js";
+import { estimateSolverAttemptCostMicroUsd } from "../../src/services/cost-estimate-service.js";
 import {
   checkSolverBudget,
   solverDailyCapMicroUsd,
@@ -456,12 +453,11 @@ describe("the transcript and the cost series", () => {
     expect(publicView.transcript!.length).toBe(5);
   });
 
-  it("estimates the solver's cost from runs keyed by run_id, per variant, once five exist", async () => {
-    resetCostEstimateCache();
+  it("funds an attempt at the policy's figure for its variant, whatever past attempts spent", async () => {
     const model = `claude-opus-5-5-dbtest-${randomUUID().slice(0, 8)}`;
     const claimId = await seedClaim("estimate");
     const formalization = await seedFormalization(claimId);
-    // Six max attempts on ONE claim at 10, 20, ..., 60 owls, each its own run.
+    // Six max attempts at 10, 20, ..., 60 owls, each its own run.
     for (let i = 1; i <= 6; i++) {
       const [run] = await rawQuery<{ id: string }>(
         `INSERT INTO agent_runs (agent, claim_id) VALUES ('math_solver', $1) RETURNING id`,
@@ -473,19 +469,13 @@ describe("the transcript and the cost series", () => {
          VALUES ($1, $2, $3, $4, 'max', 'max', 'completed', 1)`,
         [claimId, formalization.id, run!.id, model]
       );
-      // Two rows per run: an LLM turn and a Lean check, summed per run.
       await rawQuery(
-        `INSERT INTO llm_usage (model, agent, cost_micro_usd, claim_id, run_id)
-         VALUES ($1, 'math_solver', $2, $3, $4), ('lean-checker/pin', 'math_solver', $5, $3, $4)`,
-        [model, i * 10 * OWL - OWL, claimId, run!.id, OWL]
+        `INSERT INTO llm_usage (model, agent, cost_micro_usd, claim_id, run_id) VALUES ($1, 'math_solver', $2, $3, $4)`,
+        [model, i * 10 * OWL, claimId, run!.id]
       );
     }
-    const max = await estimateSolverAttemptCostMicroUsd({ model, variant: "max" });
-    // p80 of 10..60 owls = 50 owls; a per-claim grouping would have seen one 210-owl run.
-    expect(max).toBe(50 * OWL);
-    // No standard runs yet: the prior.
-    const standard = await estimateSolverAttemptCostMicroUsd({ model, variant: "standard" });
-    expect(standard).toBe(60 * OWL);
+    expect(await estimateSolverAttemptCostMicroUsd({ variant: "max" })).toBe(150 * OWL);
+    expect(await estimateSolverAttemptCostMicroUsd({ variant: "standard" })).toBe(60 * OWL);
   });
 
   it("the daily breaker sums today's math_solver rows and raises the budget error at the cap", async () => {

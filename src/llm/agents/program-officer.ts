@@ -143,7 +143,7 @@ export function commissionForMandate(): Tool {
     "or any open row on the ledger by its " +
     `action_id (an ingest, a curation, an audit${researcher ? ", work on a request" : ""}; an inbox ` +
     "item names its row), with a budget from the operating policy and the " +
-    "costing skill (the high end, unless the operating policy says otherwise), " +
+    "costing skill, " +
     "a tier, a brief for the Steward, and your reason for the public record. " +
     "The brief reaches the node's Steward as a message; it may not name the " +
     "mandate or describe its mission. Runs count against the mandate's pace as they " +
