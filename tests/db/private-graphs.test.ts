@@ -104,10 +104,13 @@ let zebra: string;
 let zebraClaim: string;
 const made: { graphs: string[]; organizations: string[] } = { graphs: [], organizations: [] };
 
+/** The parties there before this file ran: signing the first administrator in makes the organization's own, which is removed with the rest. */
+let partiesBefore: string[] = [];
+
 beforeAll(async () => {
   await rawQuery(`DELETE FROM administrative_events`);
   await rawQuery(`DELETE FROM permission_grants`);
-  await rawQuery(`DELETE FROM parties`);
+  partiesBefore = (await rawQuery<{ id: string }>(`SELECT id FROM parties`)).map((p) => p.id);
   await rawQuery(`INSERT INTO labels (name, description) VALUES ('internal', 'dbtest') ON CONFLICT DO NOTHING`);
   const { buildApp } = await import("../../src/server/app.js");
   app = await buildApp();
@@ -131,6 +134,9 @@ afterAll(async () => {
     const labels = (await rawQuery<{ name: string }>(`SELECT name FROM labels WHERE graph_id IS NOT NULL`)).map((l) => l.name);
     await rawQuery(`DELETE FROM claims WHERE sensitivity_label = ANY($1::text[])`, [labels]);
     await rawQuery(`DELETE FROM administrative_events`);
+    // The policies this deployment's boundaries start with are written when a
+    // release is first asked for; a later file in this database counts its own.
+    await rawQuery(`DELETE FROM redaction_policies`);
     await rawQuery(`DELETE FROM permission_grants`);
     await rawQuery(`DELETE FROM provider_clearances WHERE label = ANY($1::text[])`, [labels]);
     await rawQuery(`DELETE FROM label_reads WHERE label = ANY($1::text[]) OR reads = ANY($1::text[])`, [labels]);
@@ -138,7 +144,7 @@ afterAll(async () => {
     await rawQuery(`DELETE FROM labels WHERE graph_id IS NOT NULL`);
     await rawQuery(`DELETE FROM private_graphs`);
     await rawQuery(`DELETE FROM organization_members WHERE organization_id = ANY($1::uuid[])`, [made.organizations]);
-    await rawQuery(`DELETE FROM parties`);
+    await rawQuery(`DELETE FROM parties WHERE NOT (id = ANY($1::uuid[]))`, [partiesBefore]);
   });
 });
 
