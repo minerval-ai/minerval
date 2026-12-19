@@ -284,6 +284,8 @@ can still be worth mapping.
     rewording would make neutral (§II.6, §V.4). Imperfect but fixable criteria
     are acceptable; the Steward restates them and judges the artifact
     ill_specified where they stay unworkable.
+  - Which artifacts the public graph admits is §II.6's to say, and which
+    a private graph admits §VIII.2's.
   - Whether the graph already holds the artifact is the Matcher's call, as
     for any node: acceptance lands a duplicate on the existing artifact.
 - **propose_source** (the stored document appears as proposed_source):

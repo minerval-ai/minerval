@@ -23,6 +23,7 @@ import {
 import { PageHead } from "@/components/PageHead";
 import { graphLabelOptions } from "@/components/account/GraphLabelChoice";
 import { AddMaterial } from "./AddMaterial";
+import { AskForArtifact } from "./AskForArtifact";
 import styles from "./home.module.css";
 
 export const metadata: Metadata = { title: "Your graph · Minerval" };
@@ -99,6 +100,10 @@ export default async function YourGraphPage() {
     `Reading a source is paid work: ${typeof cap === "number" ? `up to ${owls(cap)} ${cap === 1 ? "owl is" : "owls are"}` : "a ceiling of owls is"} held when you submit` +
     `${typeof balance === "number" ? ` (you have ${owls(balance)})` : ""}, the unused part returns, and all of it returns if the source is not admitted.`;
 
+  const proposalCap = account?.entitlement.caps_owls?.claim_proposal;
+  const artifactCost =
+    `Writing an artifact is paid work: ${typeof proposalCap === "number" ? `up to ${owls(proposalCap)} ${proposalCap === 1 ? "owl is" : "owls are"}` : "a ceiling of owls is"} held when you ask` +
+    `${typeof balance === "number" ? ` (you have ${owls(balance)})` : ""}, the unused part returns, and all of it returns if the proposal is not admitted.`;
   const options = graphLabelOptions(view.graphs);
   const { changes } = view;
   const keys = view.connections.api_keys.reduce((n, k) => n + k.keys, 0);
@@ -186,6 +191,17 @@ export default async function YourGraphPage() {
             </ul>
           )}
           <AddMaterial options={options} mayMakeGraph={view.may_make_graph} cost={cost} />
+        </section>
+
+        <section className={styles.section} id="artifacts">
+          <div className={styles.sectionHead}>
+            <h2>Artifacts</h2>
+          </div>
+          <p className={styles.note}>
+            An artifact is a document, a model, a list or a timeline that a Steward writes from the graph and keeps
+            current as the graph changes. Name one, and send what you have for its Steward to read.
+          </p>
+          <AskForArtifact options={options} mayMakeGraph={view.may_make_graph} cost={artifactCost} />
         </section>
       </div>
 

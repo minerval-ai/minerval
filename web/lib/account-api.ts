@@ -885,6 +885,30 @@ export async function proposeArtifactIntake(
   return r.contribution;
 }
 
+/**
+ * Propose an artifact (constitution §II.6) of any kind by its specification
+ * or title, optionally with the proposer's own material for its Steward, on
+ * the public graph or at a label the person reads. Reviewed before anything
+ * is minted, like any proposal.
+ */
+export async function proposeArtifact(
+  externalId: string,
+  input: { subtype: "list" | "timeline" | "model" | "other"; specification: string; material?: string; label?: string },
+  as: ActAs = "switch"
+): Promise<{ id: string; review_status: string }> {
+  const r = await accountFetch<{ contribution: { id: string; review_status: string } }>("/claims/propose-artifact", {
+    method: "POST",
+    actingUser: externalId, ...(await actingAs(as)),
+    body: {
+      subtype: input.subtype,
+      specification: input.specification,
+      ...(input.material ? { material: input.material } : {}),
+      ...(input.label ? { label: input.label } : {}),
+    },
+  });
+  return r.contribution;
+}
+
 // --- OAuth consent (remote MCP connectors) -----------------------------------
 
 export interface OAuthRequestView {

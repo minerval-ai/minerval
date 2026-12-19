@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
-import { AccountApiError } from "../../lib/account-api";
+import { AccountApiError, proposeArtifact } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
 import { decideGraphProposal, fundGraphUpkeep, listMyGraphs, makeMyGraph, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
 
@@ -28,7 +28,6 @@ export async function addMaterialAction(_previous: AddMaterialState, form: FormD
   const url = String(form.get("url") ?? "").trim();
   const title = String(form.get("title") ?? "").trim();
   const content = String(form.get("content") ?? "");
-  const where = String(form.get("label") ?? "").trim();
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("not a web address");
@@ -36,20 +35,7 @@ export async function addMaterialAction(_previous: AddMaterialState, form: FormD
     return { error: "Give the source's address in full, starting http:// or https://." };
   }
   try {
-    let label: string | undefined = where || undefined;
-    let madeGraph = false;
-    if (where === ONLY_YOU) {
-      const graphs = await listMyGraphs(session.externalId);
-      let own = graphs.find((g) => g.owner.kind === "person" && g.you_administer);
-      if (!own) {
-        // The one choice made with the graph: whether what its material says is
-        // offered to the public graph. The Redactor decides each wording under
-        // the graph's policy and asks the person where the policy says to.
-        own = await makeMyGraph(session.externalId, { proposeNewNodes: form.get("propose") === "on", mode: "redactor" });
-        madeGraph = true;
-      }
-      label = own.base_label;
-    }
+    const { label, madeGraph } = await labelChosen(session.externalId, form);
     const result = await submitSource(session.externalId, {
       url,
       ...(title ? { title } : {}),
@@ -69,6 +55,58 @@ export async function addMaterialAction(_previous: AddMaterialState, form: FormD
     if (err instanceof AccountApiError) return { error: err.message };
     console.error("[home] adding material failed:", err);
     return { error: "That did not work, and nothing was added. Try again in a moment." };
+  }
+}
+
+/** The label a form's choice names, making the person's own graph where "only you" is chosen and they have none. */
+async function labelChosen(externalId: string, form: FormData): Promise<{ label: string | undefined; madeGraph: boolean }> {
+  const where = String(form.get("label") ?? "").trim();
+  if (where !== ONLY_YOU) return { label: where || undefined, madeGraph: false };
+  const graphs = await listMyGraphs(externalId);
+  let own = graphs.find((g) => g.owner.kind === "person" && g.you_administer);
+  let madeGraph = false;
+  if (!own) {
+    own = await makeMyGraph(externalId, { proposeNewNodes: form.get("propose") === "on", mode: "redactor" });
+    madeGraph = true;
+  }
+  return { label: own.base_label, madeGraph };
+}
+
+const ARTIFACT_KINDS = ["other", "model", "list", "timeline"] as const;
+
+export interface AskForArtifactState {
+  error?: string;
+  asked?: { contributionId: string; where: "public" | "private"; madeGraph: boolean };
+}
+
+/**
+ * Ask for an artifact from the home page: on the public graph, or in a
+ * private graph of the person's. Nothing is made here: the proposal is
+ * reviewed, and an artifact admitted is written by its Steward.
+ */
+export async function askForArtifactAction(_previous: AskForArtifactState, form: FormData): Promise<AskForArtifactState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "You are not signed in." };
+  const kind = ARTIFACT_KINDS.find((k) => k === form.get("kind"));
+  const specification = String(form.get("specification") ?? "").trim();
+  const material = String(form.get("material") ?? "").trim();
+  if (!kind) return { error: "Choose what kind of artifact it is." };
+  if (!specification) return { error: "Say what the artifact is." };
+  if (specification.length > 2000) return { error: "Say what the artifact is in up to 2,000 characters." };
+  try {
+    const { label, madeGraph } = await labelChosen(session.externalId, form);
+    const contribution = await proposeArtifact(session.externalId, {
+      subtype: kind,
+      specification,
+      ...(material && (kind === "model" || kind === "other") ? { material } : {}),
+      ...(label ? { label } : {}),
+    });
+    revalidatePath("/home");
+    return { asked: { contributionId: contribution.id, where: label ? "private" : "public", madeGraph } };
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error("[home] asking for an artifact failed:", err);
+    return { error: "That did not work, and nothing was proposed. Try again in a moment." };
   }
 }
 

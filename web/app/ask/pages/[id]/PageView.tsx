@@ -7,6 +7,7 @@ import { StandingBadge, StatusBadge } from "../../../../components/Assessment";
 import { STATUS_ORDER, normalizeStatus, statusMeta } from "../../../../lib/ontology";
 import { describeEstimate } from "../../../../lib/quantity";
 import { fmtDate } from "../../../../lib/format";
+import type { GraphLabelOption } from "@/components/account/GraphLabelChoice";
 import type { QuantityEstimate, QuantityUnit } from "../../../../lib/types";
 import type {
   AssistantCitationView,
@@ -99,7 +100,17 @@ function Missing({ id }: { id: string }) {
  * Steward reads as a source. Everything the artifact says is the Steward's.
  * Reviewed like any proposal before anything is made.
  */
-function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () => void }) {
+function ProposeAsArtifact({
+  pageId,
+  labels,
+  onClose,
+}: {
+  pageId: string;
+  /** The labels of the private graphs the person reads, where the artifact may be kept instead of the public graph. */
+  labels: GraphLabelOption[];
+  onClose: () => void;
+}) {
+  const [label, setLabel] = useState("");
   const [subtype, setSubtype] = useState<"model" | "other">("other");
   const [specification, setSpecification] = useState("");
   const [busy, setBusy] = useState(false);
@@ -113,7 +124,7 @@ function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () =>
       const res = await fetch(`/api/assistant/pages/${pageId}/propose-artifact`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ subtype, specification }),
+        body: JSON.stringify({ subtype, specification, ...(label ? { label } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) setError(data.error ?? "The proposal was not sent.");
@@ -174,6 +185,19 @@ function ProposeAsArtifact({ pageId, onClose }: { pageId: string; onClose: () =>
           }
         />
       </label>
+      {labels.length > 0 && (
+        <label className="kept-propose-spec">
+          <span>Who reads the artifact</span>
+          <select value={label} onChange={(e) => setLabel(e.target.value)}>
+            <option value="">Anyone: it is proposed to the public graph</option>
+            {labels.map((o) => (
+              <option key={o.name} value={o.name}>
+                {o.word}: it is kept in the private graph
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <p className="ask-manage">
         <button className="order-button" onClick={() => void send()} disabled={busy || !specification.trim()}>
           {busy ? "sending…" : "Propose"}
@@ -353,8 +377,11 @@ export function PageView({
   page,
   embedded = false,
   mode = "owner",
+  labels,
 }: {
   page: Page;
+  /** The labels of the private graphs the owner reads, offered where the page is proposed as an artifact. */
+  labels?: GraphLabelOption[];
   /** Shown in the chat's side panel: read and export here, edit on its own page. */
   embedded?: boolean;
   /** "shared": read by its link, by someone who cannot change it. */
@@ -536,7 +563,7 @@ export function PageView({
           </button>
         )}
       </p>
-      {owner && proposing && !embedded && <ProposeAsArtifact pageId={page.id} onClose={() => setProposing(false)} />}
+      {owner && proposing && !embedded && <ProposeAsArtifact pageId={page.id} labels={labels ?? []} onClose={() => setProposing(false)} />}
       {owner && sharedUrl && !embedded && (
         <div className="kept-share">
           <p>
