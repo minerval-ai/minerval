@@ -133,11 +133,9 @@ function usd(micro: number): string {
  */
 export function consistencySweepBudgetBasis(price: ConsistencySweepPrice, assessedNodes: number): string {
   const source =
-    price.basis === "observed"
-      ? "what this reader's recent sweeps actually cost per node (the 80th percentile)"
-      : price.basis === "model_price"
-        ? "this reader's model price for the tokens a node is expected to take, generously counted"
-        : "the expected cost a node takes on this reader, set generously until its sweeps have run";
+    price.basis === "model_price"
+      ? "this reader's model price for the tokens a node is expected to take, generously counted"
+      : "the cost the allocation policy states for a node on this reader";
   const head =
     `How this budget was set: by the partition's size, at ${usd(price.perNodeMicroUsd)} per ` +
     `assessed node, which is ${source}, counting at least ${CONSISTENCY_SWEEP_MIN_NODES} nodes ` +

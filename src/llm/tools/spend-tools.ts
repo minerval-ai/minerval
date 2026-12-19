@@ -50,9 +50,8 @@ export function getSpendToolDefinitions(): Tool[] {
         evalSessionSentence() +
         experimentSessionSentence() +
         ledgerKindsSentence() +
-        "You set the run's budget: read the costing skill's cost_sheet for " +
-        "what such runs cost and use the high end of the range, not the middle, since what the run " +
-        "doesn't spend comes back. The budget leaves yours at once. The run's agent is told its " +
+        "You set the run's budget; the costing skill's cost_sheet gives the prices to work one " +
+        "out from. What the run doesn't spend comes back. The budget leaves yours at once. The run's agent is told its " +
         "budget and your brief, and that a run paid for it, never which mandate; it may petition " +
         "the mandate paying for it if it needs more. A commission buys attention, never a " +
         "conclusion: write the brief as the question you want looked at, not the answer you want.\n\n" +
@@ -80,9 +79,7 @@ export function getSpendToolDefinitions(): Tool[] {
           budget_owls: {
             type: "number",
             description:
-              "The run's budget in owls. The costing skill's high-end figure for " +
-              "this kind is the usual choice; go higher when you expect this run " +
-              "to be larger than most, and say why in the brief.",
+              "The run's budget in owls: the ceiling it works under. What it does not spend comes back.",
           },
           brief: {
             type: "string",

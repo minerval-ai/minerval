@@ -140,7 +140,7 @@ export function TimelineView({ detail, fixture = false }: { detail: ClaimDetail;
   return (
     <article className="col">
       <PageHead
-        back={{ href: "/claims", label: "claims" }}
+        back={{ href: "/graph", label: "the graph" }}
         kicker="Timeline"
         tags={
           <>

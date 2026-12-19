@@ -4,6 +4,7 @@ import { fetchConnections, fetchParties, fetchSetupChecklist, type SetupChecklis
 import { attentionItems } from "./health";
 import { fetchGateQueue, fetchGates, fetchOutbound, fetchReleases, type QueueItem } from "./inside-api";
 import { fetchPublicRequests, fetchSaidBack } from "./outside-api";
+import { requestTitle } from "./requests";
 import type { WorkCounts } from "./work-counts";
 
 // What waits on a member of a private deployment, from every part of it: the
@@ -180,7 +181,7 @@ export async function loadInbox(who: string, mine: MyPermissions): Promise<Inbox
 
   if (askedOfMe && askedOfMe.total > 0) {
     const first = askedOfMe.requests[0]!;
-    const ask = first.ask.length > 140 ? `${first.ask.slice(0, 137).trimEnd()}…` : first.ask;
+    const ask = requestTitle(first).replace(/:$/, "");
     items.push({
       key: "requests-asked-of-me",
       group: "decisions",

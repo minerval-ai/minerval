@@ -56,7 +56,7 @@ export function getNotifyStewardToolDefinition(
     description:
       "Optional: pay for each receiving node's pass from your budget, at this " +
       "budget in owls, so it runs now. Leave it out to send a note. cost_sheet " +
-      "gives what a pass on such a node costs; use the high end.",
+      "gives the prices a pass's budget is worked out from.",
   };
   if (role === "lookout") {
     return {

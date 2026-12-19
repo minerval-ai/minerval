@@ -84,7 +84,7 @@ export default async function PublishedLayerPage({ params }: { params: Promise<{
       />
       {p?.declared_interest && <p style={{ margin: "0 0 1rem", fontStyle: "italic", color: "var(--ink-soft)" }}>{storedWords(p.declared_interest)}</p>}
 
-      <form action="/claims" method="get" style={{ margin: "0 0 1.4rem" }}>
+      <form action="/graph" method="get" style={{ margin: "0 0 1.4rem" }}>
         <input type="hidden" name="at" value={accountId} />
         <input type="search" name="q" aria-label={`Search ${name}’s published graph`} placeholder={`Search ${name}’s published graph`} className="claims-search" />
       </form>
@@ -114,7 +114,7 @@ export default async function PublishedLayerPage({ params }: { params: Promise<{
         )}
         <dt>Nodes</dt>
         <dd>
-          <Link href={claimsAt(accountId)}>All {layer.counts.nodes} in Claims →</Link>
+          <Link href={claimsAt(accountId)}>All {layer.counts.nodes} listed →</Link>
         </dd>
         {(layer.records ?? []).length > 1 && (
           <>
@@ -161,7 +161,7 @@ export default async function PublishedLayerPage({ params }: { params: Promise<{
       </ul>
       {layer.roots_total > layer.roots.length && (
         <p style={{ fontFamily: "var(--sans)", fontSize: ".84rem" }}>
-          <Link href={claimsAt(accountId)}>All {layer.counts.nodes} nodes in Claims →</Link>
+          <Link href={claimsAt(accountId)}>All {layer.counts.nodes} nodes listed →</Link>
         </p>
       )}
 

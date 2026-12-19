@@ -62,4 +62,13 @@ describe("Curator research", () => {
     expect(names).not.toContain("fund_request");
     expect(opts.system.join("\n")).toContain("commission (kind research) puts the question");
   });
+
+  it("names no tool twice, and carries the reads of a source", async () => {
+    // The provider refuses a request whose tools repeat a name, and the run fails before its first turn.
+    await withPassBudget({ microUsd: 2_000_000, source: "the allocations funding this curation" }, curate);
+    const names = (mocks.loopOptions.at(-1) as unknown as Opts).tools.map((t) => t.name);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+    expect(names).toContain("get_source_nodes");
+    expect(names).toContain("get_source_usage");
+  });
 });

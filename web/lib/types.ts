@@ -783,6 +783,8 @@ export interface WaitingMessage {
   sent_at: string;
   paid: boolean;
   summary: string;
+  /** The message whole, where summary is the head of a longer one; absent from an older API. */
+  body?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1364,6 +1366,11 @@ export interface RequestMatch {
 
 export interface RequestItem {
   id: string;
+  // What it asks for in a line, written by whoever filed it. Null on a
+  // request filed without one, absent from an older API: lists then show
+  // the opening of the ask (lib/requests.ts, requestTitle).
+  title?: string | null;
+  // What it asks for, in full.
   ask: string;
   // Who the request matcher judged well placed to supply it; null until a
   // matching run has read it, absent from an older API.

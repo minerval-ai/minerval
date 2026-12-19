@@ -1372,7 +1372,7 @@ describe("asking an organization's graph from the public graph", () => {
       body: JSON.stringify({
         agent: "curator",
         tool: "file_request",
-        input: { ask: `${ask} (${tag})`, why: "The public assessment turns on it.", satisfied_by: "An assessment by a graph that reads the evidence.", claim_ids: [node], addressed_to: face.id },
+        input: { title: "A fresh assessment by a graph that reads the evidence", ask: `${ask} (${tag})`, why: "The public assessment turns on it.", satisfied_by: "An assessment by a graph that reads the evidence.", claim_ids: [node], addressed_to: face.id },
       }),
     }).then((r) => r.json() as Promise<Record<string, any>>);
     expect(filed.success, JSON.stringify(filed)).toBe(true);
@@ -1466,7 +1466,7 @@ describe("asking an organization's graph from the public graph", () => {
     expect(record.addressed_to_mandate).toMatchObject({ face_id: face.id, stands: "not_taken_up_yet" });
     expect(record.addressed_to_mandate.in_words).toContain(`has not said whether it takes this request up, the same day.`);
     // An address that is no published mandate is refused, so a request cannot claim one.
-    const wrong = await fetch(agents, { method: "POST", body: JSON.stringify({ agent: "curator", tool: "file_request", input: { ask: "x", why: "y", satisfied_by: "z", claim_ids: [id.s], addressed_to: randomUUID() } }) }).then((r) => r.json() as Promise<Record<string, any>>);
+    const wrong = await fetch(agents, { method: "POST", body: JSON.stringify({ agent: "curator", tool: "file_request", input: { title: "t", ask: "x", why: "y", satisfied_by: "z", claim_ids: [id.s], addressed_to: randomUUID() } }) }).then((r) => r.json() as Promise<Record<string, any>>);
     expect(JSON.stringify(wrong)).toContain("No mandate published on this graph");
   });
 
@@ -1625,7 +1625,7 @@ describe("asking an organization's graph from the public graph", () => {
       contribution_id: id.askedThroughButton,
       decision: "accept",
       reasoning: "It says what it asks, why, and what would satisfy it.",
-      request: { ask: asked, why: "The public assessment turns on it.", satisfied_by: "An assessment by a graph that reads the evidence.", bears_on: { claim_ids: [id.s] }, addressed_to: "whoever holds the plant's records" },
+      request: { title: "A fresh assessment by a graph that reads the evidence", ask: asked, why: "The public assessment turns on it.", satisfied_by: "An assessment by a graph that reads the evidence.", bears_on: { claim_ids: [id.s] }, addressed_to: "whoever holds the plant's records" },
     });
     expect(accepted.success, JSON.stringify(accepted)).toBe(true);
     const [row] = await pubRows<{ asked_of_face_id: string; addressed_to: string; filer_kind: string }>(
@@ -1649,7 +1649,7 @@ describe("asking an organization's graph from the public graph", () => {
       contribution_id: id.askedBeforeWithdrawal,
       decision: "accept",
       reasoning: "It says what it asks, why, and what would satisfy it.",
-      request: { ask: asked, why: "The public assessment turns on it.", satisfied_by: "An assessment by a graph that reads the evidence.", bears_on: { claim_ids: [id.s] } },
+      request: { title: "A fresh assessment by a graph that reads the evidence", ask: asked, why: "The public assessment turns on it.", satisfied_by: "An assessment by a graph that reads the evidence.", bears_on: { claim_ids: [id.s] } },
     });
     expect(accepted.success, JSON.stringify(accepted)).toBe(true);
     expect(JSON.stringify(accepted)).toContain("has been withdrawn since, so it is filed open to anyone");

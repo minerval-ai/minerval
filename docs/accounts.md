@@ -1156,8 +1156,7 @@ extraction and its Matcher runs actually cost (about half an owl to a few
 owls for an article or a paper), up to the cap. It is held from the balance
 when the source is submitted, so submitting one needs a balance of the cap.
 A mandate's ingest rows are not priced at the cap: they carry the ledger's
-own figure for an ingest (the p80 of recent ones, else
-`est_ingest_cost_owls`).
+own figure for an ingest (the policy's `est_ingest_cost_owls`).
 
 A page analysis's cap is above its average run on purpose: it is also the
 run's budget, which the Extractor is told and which pays for matching every

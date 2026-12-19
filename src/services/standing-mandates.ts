@@ -150,7 +150,7 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
         "reassess where something changed under a verdict, and assess the " +
         "unassessed premises of published verdicts. Leave new coverage to " +
         "the mandates whose scope it is. Commission each piece of work " +
-        "whole, at the high end of what the costing skill says it costs, " +
+        "whole, at what the costing skill shows it needs to be done properly, " +
         "and let the agents doing it petition when it needs more.",
       operatingPolicy: {
         mission:
@@ -196,13 +196,13 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
           "decide: the mandate funds the due ones itself from the day, as it " +
           "funds its own review passes.",
         budgets:
-          "Set each budget at the high end of the costing skill's range; what " +
-          "a run does not spend comes back.\n" +
-          "- Curate: 0.5 owls. Audit: 0.75. A request: its quote, or the " +
+          "Set each budget at what the work needs to be done properly, worked " +
+          "out as the costing skill says; what a run does not spend comes back.\n" +
+          "- Curate: 1 owl. Audit: 0.75. A request: its quote, or the " +
           "scoping pass's price where it has none.\n" +
-          "- Assess or reassess, standard: 1.0. Strong: 4.0, only where a " +
+          "- Assess or reassess, standard: 3.0. Strong: 8.0, only where a " +
           "consistency flag or a failed standard pass says the standard tier " +
-          "will not settle it. A strong pass funded below 4.0 cannot read its " +
+          "will not settle it. A pass funded at much less cannot read its " +
           "sources whole.\n" +
           "- Upkeep (priorities 1 to 4) has first claim on the day's rate. " +
           "Passes under priorities 5 and 6 together take at most half of it, " +

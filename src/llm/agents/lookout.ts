@@ -473,7 +473,7 @@ async function runLookoutImpl(input: {
           rationale: { type: "string" },
           budget_owls: {
             type: "number",
-            description: "Optional: the budget you suggest for the pass, from cost_sheet's high end for a pass on such a node.",
+            description: "Optional: the budget you suggest for the pass, in owls.",
           },
         },
         required: ["claim_id", "rationale"],

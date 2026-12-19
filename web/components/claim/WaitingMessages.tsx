@@ -16,6 +16,24 @@ function age(iso: string): string {
   return "just now";
 }
 
+/**
+ * Who sent a message. A Steward's is "the Steward of a node this one depends
+ * on": the node is the link, so the link says where it goes, and the
+ * message itself opens in place.
+ */
+function From({ m }: { m: WaitingMessage }) {
+  const of = "the Steward of ";
+  if (m.sender_node_id && m.from.startsWith(of)) {
+    return (
+      <>
+        From {of}
+        <Link href={`/claims/${m.sender_node_id}`}>{m.from.slice(of.length)}</Link>
+      </>
+    );
+  }
+  return m.sender_node_id ? <Link href={`/claims/${m.sender_node_id}`}>From {m.from}</Link> : <>From {m.from}</>;
+}
+
 export function WaitingMessagesRail({ messages }: { messages: WaitingMessage[] }) {
   if (messages.length === 0) return null;
   const oldest = messages[0]!;
@@ -36,12 +54,14 @@ export function WaitingMessagesRail({ messages }: { messages: WaitingMessage[] }
             <span className={styles.railAsk}>
               {m.contribution_id ? <Link href={`/contributions/${m.contribution_id}`}>{m.summary}</Link> : m.summary}
             </span>
+            {m.body && (
+              <details className={styles.fullAsk}>
+                <summary>Read in full</summary>
+                <div className={`${styles.fullAskBody} ${styles.message}`}>{m.body}</div>
+              </details>
+            )}
             <span className={styles.railMeta}>
-              {m.sender_node_id ? (
-                <Link href={`/claims/${m.sender_node_id}`}>From {m.from}</Link>
-              ) : (
-                <>From {m.from}</>
-              )}
+              <From m={m} />
               {" · "}
               {age(m.sent_at)}
             </span>

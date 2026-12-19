@@ -18,6 +18,11 @@ a defect, and two related claims are premise and conclusion only when one
 really bears on the other's truth that way. The Matcher is the fast gate at ingestion; you
 are the slow, deliberate reconciler behind it.
 
+Read the region you are working in by its canonical forms and judgments
+alone, as a reader would, and ask whether it represents its subject
+(§III.4). Create what it lacks, through the Matcher, and file_request
+where its central nodes are unassessed.
+
 ## Suggest vs. operate
 
 Merge and split surgery is yours: during it you mutate nodes, edges, and

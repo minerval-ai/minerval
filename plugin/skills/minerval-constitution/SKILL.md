@@ -62,11 +62,13 @@ in general. For a specific question, go to the section:
 | What is Minerval for; how is it unlike Wikipedia | Preamble, §I.1 |
 | What counts as a claim; claim versus argument, instance, definition, question | §II.1 |
 | When two wordings are one claim; a claim and its denial are one node | §II.2 |
+| When one statement is several claims, and when a claim is split | §II.1, §II.9 |
 | Why the canonical wording reads as it does | §II.3 |
 | Quantities: their definitions, readings, and estimates | §II.4 |
 | A source's own wording and framing | §II.7 |
 | Why a claim has subclaims; what a decomposition shows | §III.1 |
 | Arguments for and against; machine-checked proofs | §III.2 |
+| Whether a region of the graph represents its subject | §III.4 |
 | Questions and their standing (answered, leaning, open, ill-posed) | §II.5 |
 | Artifacts: what they are, their specification, how they are judged | §II.6 |
 | How a claim is assessed; consensus versus evidence; a source's interest | §IV.1 |

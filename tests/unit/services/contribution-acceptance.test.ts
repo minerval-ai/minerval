@@ -29,6 +29,12 @@ vi.mock("../../../src/services/request-service.js", () => ({
   getRequest: mocks.getRequest,
   recordWork: mocks.recordWork,
   notifyRequestKeeper: mocks.notifyRequestKeeper,
+  RequestError: class RequestError extends Error {},
+  REQUEST_TITLE_MAX: 120,
+  requestTitle: (t: string) => {
+    if (t.length > 120) throw new Error("too long");
+    return t;
+  },
 }));
 vi.mock("../../../src/services/intake-service.js", () => ({
   isIntakeContributionType: (t: string) =>
@@ -42,7 +48,7 @@ vi.mock("../../../src/services/contribution-service.js", () => ({
 
 import { applyAcceptanceEffects } from "../../../src/services/contribution-acceptance.js";
 
-const REQUEST = { ask: "Find the trial's registration.", why: "It decides whether the outcome was switched.", satisfied_by: "The registry entry." };
+const REQUEST = { title: "Find the trial's registration", ask: "Find the trial's registration.", why: "It decides whether the outcome was switched.", satisfied_by: "The registry entry." };
 
 function contribution(overrides: Record<string, unknown> = {}) {
   return {
@@ -71,6 +77,7 @@ describe("a proposed request", () => {
     expect(mocks.fileRequest.mock.calls[0]![0]).toMatchObject({
       claimIds: [CLAIM_ID],
       sourceIds: [],
+      title: "Find the trial's registration",
       bearsOnText: null,
       filer: { kind: "contributor", contributorId: "u-1" },
     });
@@ -95,6 +102,13 @@ describe("a proposed request", () => {
       bearsOnText: expect.stringContaining("registration of the trial"),
       filer: { kind: "mandate", grantId: "g-1" },
     });
+  });
+
+  it("refuses a request without a title, before filing anything", async () => {
+    const { title: _title, ...untitled } = REQUEST;
+    const out = await applyAcceptanceEffects(CONTRIBUTION_ID, { request: untitled });
+    expect(out).toMatchObject({ ok: false, error: expect.stringContaining("title") });
+    expect(mocks.fileRequest).not.toHaveBeenCalled();
   });
 
   it("refuses without the request's form, before filing anything", async () => {

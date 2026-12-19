@@ -1,7 +1,8 @@
 /**
- * cost_sheet (skills/costing): the ledger section prices every kind of work
- * a mandate can fund from the metered cost of its finished rows, and a kind
- * with too few runs falls back to its prior and says so.
+ * cost_sheet (skills/costing): prices, stated budgets and spend are three
+ * things. A ledger line's budget_usd is the stated figure for its kind,
+ * however many runs finished and whatever they spent; the spend fields are
+ * history, with how many runs ended at their budget.
  */
 import { describe, it, expect, vi } from "vitest";
 
@@ -9,18 +10,25 @@ const mocks = vi.hoisted(() => ({
   rawQuery: vi.fn(async (sql: string): Promise<unknown[]> => {
     if (sql.includes("FROM actions")) {
       return [
-        // Enough runs: the live percentiles stand.
-        { kind: "assess", variant: "strong", runs: 12, p50: "1500000", p80: "2500000" },
-        // Too few: the ceiling is the prior.
-        { kind: "ingest", variant: "standard", runs: 2, p50: "300000", p80: "400000" },
+        { kind: "assess", variant: "strong", runs: 12, at_budget: 9, p50: "1500000", p80: "1900000" },
+        { kind: "ingest", variant: "standard", runs: 2, at_budget: 0, p50: "300000", p80: "400000" },
       ];
+    }
+    if (sql.includes("FROM llm_usage")) {
+      return [{ agent: "steward", model: "claude-opus-5-5", runs: 40, tokens: "71000" }];
     }
     return [];
   }),
 }));
 
 vi.mock("../../../../src/db/client.js", () => ({ rawQuery: mocks.rawQuery }));
-vi.mock("../../../../src/config.js", () => ({ loadConfig: () => ({ owlCostMicroUsd: 1_000_000 }) }));
+vi.mock("../../../../src/config.js", () => ({
+  loadConfig: () => ({ owlCostMicroUsd: 1_000_000, stewardModel: "claude-opus-5-5", stewardStrongModel: "" }),
+}));
+vi.mock("../../../../src/llm/pricing.js", () => ({
+  hasExplicitRates: (m: string) => m === "claude-opus-5-5",
+  ratesForModel: () => ({ inputPerMtok: 4, outputPerMtok: 20, cacheReadMultiplier: 0.05, cacheWriteMultiplier: 1.25 }),
+}));
 vi.mock("../../../../src/services/cost-estimate-service.js", () => ({
   stewardTierCostEstimates: async () => ({ standardMicroUsd: 500_000, strongMicroUsd: 2_000_000 }),
   estimateLedgerKindCostMicroUsd: async (kind: string) => (kind === "request_scope" ? 600_000 : 250_000),
@@ -52,27 +60,48 @@ async function costSheet(): Promise<Record<string, any>> {
   return JSON.parse(await exec!({}, { role: "grantmaker" }));
 }
 
-describe("cost_sheet ledger_work", () => {
-  it("prices each kind of mandate work from its metered rows, or its prior when the rows are thin", async () => {
+describe("cost_sheet", () => {
+  it("gives each kind of mandate work its stated budget, and what its runs spent as history", async () => {
     const sheet = await costSheet();
     const line = (kind: string, variant: string) =>
       sheet.ledger_work.find((l: any) => l.kind === kind && l.variant === variant);
 
-    expect(line("assess", "strong")).toMatchObject({ runs_last_30_days: 12, typical_usd: 1.5, ceiling_usd: 2.5 });
-    expect(line("assess", "strong").note).toBeUndefined();
+    // Twelve runs that mostly ended at their budget do not move the budget.
+    expect(line("assess", "strong")).toMatchObject({
+      budget_usd: 2,
+      runs_last_30_days: 12,
+      runs_ended_at_budget: 9,
+      median_spend_usd: 1.5,
+      p80_spend_usd: 1.9,
+    });
+    expect(line("ingest", "standard")).toMatchObject({ budget_usd: 0.25, runs_last_30_days: 2, median_spend_usd: 0.3 });
 
-    // Two runs is too few: the ceiling is the ingest prior (the ledger's own
-    // figure, not the submitter's cap), and the line says so.
-    expect(line("ingest", "standard")).toMatchObject({ runs_last_30_days: 2, ceiling_usd: 0.25 });
-    expect(line("ingest", "standard").note).toMatch(/prior/);
-
-    // A kind with no runs yet still appears, priced from its prior.
-    expect(line("attempt_proof", "max")).toMatchObject({ runs_last_30_days: 0, ceiling_usd: 150 });
-    expect(line("formalize", "standard")).toMatchObject({ ceiling_usd: 8 });
-    expect(line("request", "scope")).toMatchObject({ ceiling_usd: 0.6 });
-    // No prior exists for a review pass; the line says to price it from the steps.
+    // A kind with no runs yet still appears, at its stated budget.
+    expect(line("attempt_proof", "max")).toMatchObject({ runs_last_30_days: 0, budget_usd: 150 });
+    expect(line("formalize", "standard")).toMatchObject({ budget_usd: 8 });
+    expect(line("request", "scope")).toMatchObject({ budget_usd: 0.6 });
+    // No budget is stated for a review pass; the line says to price it from the steps.
+    expect(line("mandate_review", "standard")).toMatchObject({ budget_usd: null });
     expect(line("mandate_review", "standard").note).toMatch(/from the steps/);
 
+    expect(sheet.steward_pass_budget).toEqual({ standard_usd: 0.5, strong_usd: 2 });
     expect(sheet.contribution_review_usd).toBe(0.3);
+  });
+
+  it("gives the models' list rates per million tokens and the size of each agent's opening call", async () => {
+    const sheet = await costSheet();
+    expect(sheet.model_prices).toContainEqual({
+      use: "Steward pass, standard",
+      model: "claude-opus-5-5",
+      input_usd_per_mtok: 4,
+      output_usd_per_mtok: 20,
+      cache_read_usd_per_mtok: 0.2,
+      cache_write_usd_per_mtok: 5,
+    });
+    // A model the rate table does not hold says so, with no made-up rate.
+    expect(sheet.model_prices.find((m: any) => m.model === "m")).not.toHaveProperty("input_usd_per_mtok");
+    expect(sheet.opening_calls).toEqual([
+      { agent: "steward", model: "claude-opus-5-5", runs_last_30_days: 40, opening_prompt_tokens: 71000 },
+    ]);
   });
 });

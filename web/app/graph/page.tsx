@@ -1,10 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHead } from "@/components/PageHead";
+import { ClaimResults } from "@/components/ClaimResults";
+import { ClaimsControls } from "@/components/ClaimsControls";
+import { ProposeClaim } from "@/components/ProposeClaim";
+import { LayerClaims } from "@/components/published/LayerClaims";
 import { WholeGraph } from "@/components/whole-graph/WholeGraph";
 import { TagGraph } from "@/components/whole-graph/TagGraph";
 import { ReadingAt } from "@/components/whole-graph/ReadingAt";
 import { labelColour } from "@/components/work/ui";
+import { loadClaims, loadFeatures, loadTag } from "@/lib/data";
+import { featureOn } from "@/lib/features";
+import { claimTypeMeta, IMPORTANCE_FLOORS, importanceFloorMin, type ImportanceFloor } from "@/lib/ontology";
+import type { AssessedFilter, ClaimType, NodeKind } from "@/lib/types";
+import { fetchMyLabels, type MyLabels } from "@/lib/admin-api";
+import { membersOnly } from "@/lib/members";
 import { loadGraphTag, loadWholeGraph } from "@/lib/graph-data";
 import { TAG_LIMIT, graphHref, type GraphLabel } from "@/lib/graph";
 import { layersOf } from "@/lib/label-layers";
@@ -20,10 +30,49 @@ import styles from "@/components/whole-graph/whole-graph.module.css";
 // Inside a deployment the map may be read at one label (?at=): what that
 // label's readers read, its own nodes drawn as squares and the nodes below
 // that it judges ringed, the rest in grey.
+//
+// A search (?q=, or any of the list's filters) shows what it found as a list
+// in the map's place, one line a node, best match first; ?view=map shows it
+// ringed on the map instead (not on a phone, which has no map). A
+// topic with a filter (?tag=…&assessed=all) is a search narrowed to that
+// topic; a topic alone is its own view. On the public graph, ?at=<account id>
+// reads a publisher's layer instead (docs/published-pages.md).
 
 export const dynamic = "force-dynamic";
 
-type Search = Promise<{ tag?: string; limit?: string; focus?: string; at?: string }>;
+type Search = Promise<{
+  tag?: string; limit?: string; focus?: string; at?: string;
+  q?: string; assessed?: string; imp?: string; prizes?: string; type?: string; kind?: string; label?: string;
+  compared?: string; here?: string; on_public?: string; offset?: string; view?: string;
+}>;
+
+/** This page's address with `view` set, or taken off; every other parameter kept. */
+function withView(sp: Awaited<Search>, view: "map" | null): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && k !== "view") p.set(k, v);
+  if (view) p.set("view", view);
+  return `/graph?${p.toString()}`;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NODE_KINDS: readonly NodeKind[] = ["claim", "question", "quantity", "artifact"];
+
+/** The search the link asks for, or null where it asks for none. */
+function searchOf(sp: Awaited<Search>, prizesOn: boolean) {
+  const q = sp.q?.trim() || undefined;
+  // The list defaults to assessed nodes (the unassessed long tail is mostly
+  // queued stubs); "all" and "unassessed" are asked for.
+  const assessed: AssessedFilter = sp.assessed === "all" || sp.assessed === "unassessed" ? sp.assessed : "assessed";
+  const imp: ImportanceFloor = IMPORTANCE_FLOORS.find((f) => f.value === sp.imp)?.value ?? "any";
+  // Where prizes are off a link that still carries the filter is read as if it did not.
+  const withPrizes = prizesOn && (sp.prizes === "1" || sp.prizes === "true");
+  const type: ClaimType | undefined = sp.type && claimTypeMeta(sp.type) ? (sp.type as ClaimType) : undefined;
+  const kind = NODE_KINDS.find((k) => k === sp.kind);
+  const label = sp.label?.trim() || undefined;
+  const filtered = assessed !== "assessed" || imp !== "any" || withPrizes || !!type || !!kind || !!label;
+  if (!q && !filtered) return null;
+  return { q, assessed, imp, withPrizes, type, kind, label, tag: sp.tag?.trim() || undefined };
+}
 
 /** Each label's colour, as every page of the deployment draws it. */
 async function coloursOf(labels: GraphLabel[]): Promise<Record<string, string>> {
@@ -36,17 +85,31 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
   const { tag } = await searchParams;
   return {
     title: tag ? `${tag.replace(/-/g, " ")} · the graph · Minerval` : "The graph · Minerval",
-    description: "The whole claim graph on one map, by topic.",
+    description: "The whole claim graph on one map, by topic, and searched by meaning.",
   };
 }
 
 export default async function GraphPage({ searchParams }: { searchParams: Search }) {
-  const { tag, limit: limitRaw, focus, at: atRaw } = await searchParams;
+  const sp = await searchParams;
+  const { tag, limit: limitRaw, focus, at: atRaw } = sp;
   const slug = tag?.trim();
   const at = atRaw?.trim() || null;
   const back = { href: graphHref(at), label: at ? `the whole graph at ${at}` : "the whole graph" };
 
-  if (slug) {
+  // Read at a publisher's layer (docs/published-pages.md, "A publisher's layer"): on the public graph only,
+  // where `at` names a publisher's account. Inside a deployment the graph is read at a label instead.
+  if (at && UUID.test(at) && !membersOnly()) {
+    const q = sp.q?.trim() || undefined;
+    return (
+      <LayerClaims accountId={at} q={q} compared={sp.compared} here={sp.here} onPublic={sp.on_public} offset={Math.max(Number(sp.offset) || 0, 0)} />
+    );
+  }
+
+  const features = await loadFeatures();
+  const prizesOn = featureOn(features, "prizes");
+  const search = searchOf(sp, prizesOn);
+
+  if (slug && !search) {
     const limit = Math.min(1000, Math.max(1, Number(limitRaw) || TAG_LIMIT));
     const { view, failed } = await loadGraphTag(slug, limit, at);
     if (!view) {
@@ -79,24 +142,68 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
     );
   }
 
-  const { layout, edges, tags, failed } = await loadWholeGraph(at);
+  // A members-only deployment with more than one label asks which one a proposed
+  // node is filed at, and offers the list narrowed to one (null on the public graph).
+  const standing = await loadStanding();
+  const myLabels: MyLabels | null =
+    standing.state === "signed_in" ? await fetchMyLabels(standing.externalId).catch(() => null) : null;
+  const labelChoices = myLabels?.must_choose ? myLabels.labels.map((l) => l.name) : [];
+
+  // A search's list takes the map's place, and reads no map.
+  const onMap = !search || sp.view === "map";
+  const [{ layout, edges, tags, failed }, found, tagInfo] = await Promise.all([
+    onMap ? loadWholeGraph(at) : Promise.resolve({ layout: null, edges: null, tags: null, failed: false }),
+    search
+      ? loadClaims(search.q, {
+          assessed: search.assessed,
+          minImportance: importanceFloorMin(search.imp),
+          withPrizes: search.withPrizes,
+          claimType: search.type,
+          tag: search.tag,
+          kind: search.kind,
+          atLabel: search.label,
+        })
+      : null,
+    search?.tag ? loadTag(search.tag) : null,
+  ]);
   const labels = layout?.labels ?? [];
   const colours = labels.length > 1 ? await coloursOf(labels) : {};
+  const results = found?.results ?? null;
   return (
     <div className={styles.bleed}>
-      <PageHead
-        title="The graph"
-        lede={
-          <>
-            Every node on one map, placed by what it says, and named by its topics. Open a topic to see its
-            nodes and how they are joined; a node opens its own map. <Link href="/claims">Search the claims</Link>{" "}
-            to find one by what it says.
-          </>
-        }
+      <PageHead title="The graph" />
+      <ClaimsControls
+        path="/graph"
+        at={at}
+        filters={!!search}
+        q={search?.q ?? ""}
+        assessed={search?.assessed ?? "assessed"}
+        imp={search?.imp ?? "any"}
+        prizes={search?.withPrizes ?? false}
+        prizeFilter={prizesOn}
+        type={search?.type}
+        tag={search?.tag ? { slug: search.tag, name: tagInfo?.name ?? search.tag.replace(/-/g, " ") } : undefined}
+        kind={search?.kind}
+        labels={labelChoices}
+        label={search?.label}
+        suggest={!membersOnly()}
+        {...(results ? { resultCount: results.length } : {})}
       />
-      {labels.length > 1 && <ReadingAt labels={labels} at={layout?.at ?? null} colours={colours} />}
-      {layout ? (
-        <WholeGraph layout={layout} edges={edges} tags={tags} atColour={layout.at ? colours[layout.at] : undefined} />
+      {search && results && results.length > 0 && (
+        <nav className={styles.viewSwitch} aria-label="Show the search as">
+          {onMap ? <Link href={withView(sp, null)}>List</Link> : <strong aria-current="page">List</strong>}
+          {onMap ? <strong aria-current="page">On the map</strong> : <Link href={withView(sp, "map")}>On the map</Link>}
+        </nav>
+      )}
+      {onMap && labels.length > 1 && <ReadingAt labels={labels} at={layout?.at ?? null} colours={colours} />}
+      {onMap && (layout ? (
+        <WholeGraph
+          layout={layout}
+          edges={edges}
+          tags={tags}
+          atColour={layout.at ? colours[layout.at] : undefined}
+          {...(results ? { found: results.map((c) => c.id) } : {})}
+        />
       ) : (
         <p style={{ color: "var(--muted)", fontFamily: "var(--sans)" }}>
           {failed ? (
@@ -109,7 +216,40 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
             "This preview is not connected to the live graph, so there is no map to show."
           )}
         </p>
-      )}
+      ))}
+      <div className="col-wide" style={{ marginTop: search && !onMap ? "0.4rem" : "1.6rem" }}>
+        {search && results && !onMap && (
+          <>
+            {tagInfo?.description && (
+              <p style={{ marginBottom: "1.2rem", fontFamily: "var(--sans)", fontSize: ".86rem", color: "var(--muted)", maxWidth: "40rem" }}>
+                {tagInfo.description}
+              </p>
+            )}
+            {found?.source === "fixture" && (
+              <p style={{ marginBottom: "1.4rem" }}>
+                <span className="tag" title="The API is not connected; showing design fixtures.">
+                  fixture data
+                </span>
+              </p>
+            )}
+            {results.length === 0 ? (
+              <p style={{ color: "var(--muted)", fontFamily: "var(--sans)" }}>
+                {search.tag && !tagInfo
+                  ? "There is no topic by that name."
+                  : search.q
+                    ? "Nothing matches that search."
+                    : "Nothing matches these filters."}
+              </p>
+            ) : (
+              <ClaimResults claims={results} showLabels={labelChoices.length > 0 && !search.label} prizesOn={prizesOn} />
+            )}
+          </>
+        )}
+        {/* the "I know something the graph is missing" entry (#174); it carries
+            the search whether or not anything matched: results near the query
+            but not it are the usual reason to propose. */}
+        {!(search && onMap) && <ProposeClaim {...(search?.q ? { searchQuery: search.q } : {})} labels={myLabels} />}
+      </div>
     </div>
   );
 }

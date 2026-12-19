@@ -102,11 +102,6 @@ const FETCHERS: Array<{
     paths: (s) => [`/claims/${s}/events?limit=200`],
   },
   {
-    name: "fetchClaimTree",
-    call: (a, id) => a.fetchClaimTree(id),
-    paths: (s) => [`/claims/${s}?information_depth=standard&depth=8`],
-  },
-  {
     name: "fetchSourcePage",
     call: (a, id) => a.fetchSourcePage(id),
     paths: (s) => [

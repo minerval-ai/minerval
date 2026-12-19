@@ -478,21 +478,21 @@ correction.
 On the site:
 
 - **`/published`** lists published graphs, one card per publisher: its
-  counts, each linking into Claims at it, its newest nodes, and links to its
-  page and to Claims at it. "Recent pages" (`?view=recent`) is every
+  counts, each linking to the list of those nodes at it, its newest nodes,
+  and links to its page and to the list of its nodes. "Recent pages" (`?view=recent`) is every
   published page, newest first, whoever published it.
 - **`/published/graph/:accountId`** is one published graph: its statement
   of interest, a search of it, who writes and reads it and where it runs,
   "Released" (its roots, each with its judgment, the public graph's where
   they differ, and how many nodes sit under it), the table of its judgments
-  against the public graph's, each cell opening those nodes in Claims, a
+  against the public graph's, each cell opening the list of those nodes, a
   link to where it differs, its releases, and a link to its record.
 - **`/published/graph/:accountId/differs`** sets each node it judges
   differently from the public graph beside the public graph's judgment, the
   publisher's on the left in its purple, the public graph's on the right,
   each with its summary and a link to its page; then the public nodes under
   which its pages add subclaims or leave some out.
-- **Claims at a layer.** On the public graph, `/claims?at=<account id>`
+- **The graph at a layer.** On the public graph, `/graph?at=<account id>`
   lists the layer's nodes, each badge marked with the layer's purple square,
   with the public graph's judgment beside it where they differ, and filters
   for nodes judged differently and nodes the public graph does not hold.

@@ -56,7 +56,7 @@ properties which, if robustly satisfied at the graph level by the multi-agent
 system that administers the graph, would ensure that it can scale efficiently
 without losing coherence or accuracy (stability, path independence,
 consistency, and adversarial robustness).[^adversarial] Our
-[current mapped subdomains](https://minerval.ai/claims) were built for the
+[current mapped subdomains](https://minerval.ai/graph) were built for the
 Future of Life Foundation's
 [Epistack competition](https://flf.org/epistack-competition/), where Minerval
 was [selected as a winner](https://www.lesswrong.com/posts/mxzvL3hYFCcutQqcR/flf-s-epistemic-case-study-competition-results).
