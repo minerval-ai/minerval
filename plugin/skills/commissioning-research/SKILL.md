@@ -396,8 +396,8 @@ claims it bears on, and its report is filed as a source on each. It must
 pre-register its plan before the deployment relays any call to a model
 under test, and each later change of plan is recorded with its reason, so
 the report shows what was decided before the data and what after. It hands
-back a report, its workspace (code, logs and data, for a replication to
-start from) and its transcript. The budget pays its own calls, the
+back a report, its workspace (code, logs and data, pushed as a git branch
+for a replication to start from) and its transcript. The budget pays its own calls, the
 experiment's calls to the models under test and its container's hours, and
 leaves your user's balance at once; what it does not spend comes back.
 Follow it with `get_experiment_session`, read the report with

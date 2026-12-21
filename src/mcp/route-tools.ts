@@ -978,7 +978,7 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "GET /private-graphs/:graph_id/export":
     "A file of every row of a private graph, megabytes long, for its administrator to download and keep or load into a deployment; get_private_graph and the graph's reads carry what an agent needs.",
   "GET /experiment-sessions/:id/workspace":
-    "A gzipped tarball of the session's code, logs and data, for a person or a replication to download and unpack; read_experiment_session_files reads it a file at a time.",
+    "A gzipped tarball of the session's branch (code, logs and data), for a person or a replication to download and unpack; read_experiment_session_files reads it a file at a time.",
   "POST /outside/mandates": OUTWARD_WORDS,
   "POST /outside/mandates/conversations/:conversation_id/messages": OUTWARD_WORDS,
   "POST /outside/assistant/conversations": OUTWARD_ASSISTANT,
