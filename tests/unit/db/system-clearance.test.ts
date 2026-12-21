@@ -407,6 +407,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "At the graph's label: how its gate is set, the wordings it offered and where each stands. At the label everyone reads: the boundary's policy, the fixed record of an item at the gate, and a proposal carrying a wording only once the Redactor, or the Redactor and the graph's administrators, let it through as written (the gate's own settle writes the text; this file files it as a contribution by the graph's contributor, whose name gives a handle and nothing of the graph). A node is joined to the node its proposal became inside runAtLabel at the graph's label. What a run is told of the setting is fixed words and the mode.",
     ],
   ],
+  "src/services/graph-upkeep-service.ts": [
+    [
+      "A private graph's upkeep mandate is at the graph's label and is paid from its owner's balance. The caller has checked that the actor is the graph's owner, or belongs to the graph for a read.",
+      "The mandate, its job and its lookout are rows at the graph's label, read and written for a request that arrives at the label everyone reads. A read is given only to an account that belongs to the graph (requireGraph); the writes only to the person whose graph it is, and the owls are that person's own. The mandate is made inside runAtLabel at the graph's label.",
+    ],
+  ],
   "src/services/private-graph-service.ts": [
     [
       "A private graph's labels and what they read are the wall itself, so they are written on the owner's connection. The caller has checked that the actor administers the graph.",

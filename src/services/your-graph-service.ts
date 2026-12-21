@@ -43,6 +43,11 @@ export interface YourGraphGraph {
   id: string;
   owner: GraphView["owner"];
   you_administer: boolean;
+  /**
+   * Whether the graph's own mandate is keeping it assessed (graph-upkeep-service.ts): `not_started` until its owner
+   * first funds it, `out_of_money` where it has run out, and null for a graph that has no such mandate here.
+   */
+  kept: "running" | "out_of_money" | "not_started" | null;
   labels: YourGraphLabel[];
 }
 
@@ -209,12 +214,20 @@ export async function yourGraph(input: {
       ? { changes: [] as GraphChange[], has_more: false }
       : await newestChanges(under, since);
 
+  const { graphUpkeep } = await import("./graph-upkeep-service.js");
+  const kept = new Map<string, YourGraphGraph["kept"]>();
+  for (const g of views) {
+    const u = await graphUpkeep(g.id, accountId).catch(() => null);
+    kept.set(g.id, !u || u.not_offered ? null : !u.mandate ? "not_started" : u.mandate.state === "running" && u.mandate.left_owls > 0 ? "running" : "out_of_money");
+  }
+
   return {
     may_make_graph: graphsMayBeMade() && !views.some((g) => g.owner.id === accountId),
     graphs: views.map((g) => ({
       id: g.id,
       owner: g.owner,
       you_administer: g.you_administer,
+      kept: kept.get(g.id) ?? null,
       labels: g.labels.map((l) => ({
         name: l.name,
         local_name: l.local_name,

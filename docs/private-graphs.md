@@ -53,7 +53,7 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 | The preflight and the gate on agents' work (docs/deployment.md) | Not a private deployment: the gate is open and the checks are information | |
 | The sweeps that work label by label (`everyLabel`) | | A graph's label is swept once it holds a node |
 
-**What is not built yet.** The money that keeps a graph's nodes assessed, artifacts at a graph's label, an organization's graph on the site, and moving a graph elsewhere are the later steps of #1535. The Assistant on the site works on the public graph only.
+**What is not built yet.** Artifacts at a graph's label, an organization's graph on the site (and its upkeep), and moving a graph elsewhere are the later steps of #1535. The Assistant on the site works on the public graph only.
 
 **What it costs.** The database client keeps one pool of connections for each distinct clearance (`src/db/client.ts`): at most eight pools and twenty connections in use for a process, a pool closed once it has been quiet for ten seconds. That was sized for a deployment with a handful of labels and readers. On an open graph every reader with no graph shares one pool, and each person who reads a graph is a clearance of their own. What was measured is in the pull request that added this section.
 
@@ -133,6 +133,20 @@ What is proposed is not taken back: a consent is not withdrawn (constitution §V
 
 **Who is shown what.** `GET /private-graphs/:graph_id/gate` (`get_private_graph_gate`) gives a member of the graph the setting, the policy, the contributor the graph acts as, the estimate of a Redactor's run, and each wording offered at the labels they read with where it stands. Each setting and each policy version is in the graph's log. On the destination's side the gate keeps what it keeps for any boundary: the policy, and for each item its kind, how many parts, and the acts on it. On an open graph those rows are not served by a route or a view.
 
+## Keeping a graph assessed
+
+A label's upkeep is paid by the General mandate at that label and no other (docs/allocation.md; `getGeneralMandate`): reassessment when something under a node changes, curation, the consistency sweeps, the passes contributions wait on, and the Redactor's run at a gate. A deployment's label gets one from its administrators, out of owls the deployment creates. A private graph's base label gets one from its owner, out of their balance (`src/services/graph-upkeep-service.ts`).
+
+**Until it is funded.** A graph has no mandate. A source its owner files is read out of the owls its submission holds, and the upkeep that follows waits. `/home` and `/home/graph` say so, with the form that starts it.
+
+**Funding it.** `POST /private-graphs/:graph_id/upkeep/fund` (`fund_private_graph_upkeep`) escrows owls from the owner's balance. The first time, it makes the mandate at the graph's base label: `is_platform` and `policy = 'general'`, which is what makes it the label's General mandate, with `mandate.seed_key = 'graph-upkeep'`, the owner as funder, and terms written for a graph (`graphUpkeepMandate`). Its Grantmaker writes its operating policy from those terms at its first sitting, as any standing mandate's does. Funding again adds to the same mandate and resumes one that had run out. Nothing is drawn from the balance on a schedule: the owner funds again when they choose to.
+
+**Its pace.** The mandate commits at most so many owls in a rolling day (`grants.pace`, docs/allocation.md), `owls_per_day` when it is funded or `PUT /private-graphs/:graph_id/upkeep/pace` (`set_private_graph_upkeep_pace`) afterwards; a new mandate starts at 5 where none is given.
+
+**Its lookout.** The first funding stands up one lookout of the mandate's, at the graph's label, woken by changes to the graph (docs/lookouts.md): it watches the graph everyone reads where this graph's nodes rest on it or sit beside it, and has reassessed here what a change there bears on. Two owls of the mandate's budget are put in its charge. Where the mandate had too little room for that, it is given its budget the next time owls are put in.
+
+**Who is shown and who may.** `GET /private-graphs/:graph_id/upkeep` (`get_private_graph_upkeep`) gives an account that belongs to the graph the mandate's terms, what was put in and what is left, the pace and the lookouts; the owner is also given their balance. The mandate is a mandate like any other at the graph's label, so those who read the label open it at `/mandates/:id` with its conversations, allocation and work, and its funder is shown as the graph's owner. Only the person whose graph it is funds or paces it. An organization's graph has none yet: a budget is funded from a person's balance, and an organization has none on this path. Each act is in the graph's log.
+
 ## What the database holds to
 
 Migration `0244_private_graphs.sql`. Three triggers hold, for the owner's connection as for every other:
@@ -149,7 +163,7 @@ Migration `0245_claims_label_index.sql` adds a partial index on the label of nod
 
 ## Routes
 
-Every write takes a signed-in session of one of the graph's administrators, as the deployment's own label and grant writes do (docs/accounts.md), so none is an MCP tool. The reads are tools.
+Every write takes a signed-in session of one of the graph's administrators, as the deployment's own label and grant writes do (docs/accounts.md), so none of those is an MCP tool. The two that fund and pace a graph's upkeep change nobody's reading and move only the caller's own owls, so they are tools, as funding any mandate is. The reads are tools.
 
 | Route | Tool | Who |
 |---|---|---|
@@ -166,6 +180,9 @@ Every write takes a signed-in session of one of the graph's administrators, as t
 | `DELETE /private-graphs/:graph_id/grants/:grant_id` | | its administrators, from a session |
 | `GET /private-graphs/:graph_id/log` | `get_private_graph_log` | its administrators |
 | `GET /private-graphs/:graph_id/gate` | `get_private_graph_gate` | an account that belongs to the graph |
+| `GET /private-graphs/:graph_id/upkeep` | `get_private_graph_upkeep` | an account that belongs to the graph |
+| `POST /private-graphs/:graph_id/upkeep/fund` | `fund_private_graph_upkeep` | the person whose graph it is |
+| `PUT /private-graphs/:graph_id/upkeep/pace` | `set_private_graph_upkeep_pace` | the person whose graph it is |
 | `PUT /private-graphs/:graph_id/gate` | | its administrators, from a session |
 | `PUT /private-graphs/:graph_id/gate/policy` | | its administrators, from a session |
 | `POST /private-graphs/:graph_id/gate/decisions` | | its administrators, from a session |

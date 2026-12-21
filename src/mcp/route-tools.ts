@@ -540,6 +540,9 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /private-graphs/:graph_id/grants": { name: "list_private_graph_grants" },
   "GET /private-graphs/:graph_id/log": { name: "get_private_graph_log" },
   "GET /private-graphs/:graph_id/gate": { name: "get_private_graph_gate" },
+  "GET /private-graphs/:graph_id/upkeep": { name: "get_private_graph_upkeep" },
+  "POST /private-graphs/:graph_id/upkeep/fund": { name: "fund_private_graph_upkeep", note: ESCROWS_OWLS },
+  "PUT /private-graphs/:graph_id/upkeep/pace": { name: "set_private_graph_upkeep_pace" },
   "GET /asks/askable": { name: "list_askable" },
   "GET /labels/mine": {
     name: "get_my_labels",

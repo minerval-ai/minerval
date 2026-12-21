@@ -108,6 +108,44 @@ export async function decideGraphProposal(externalId: string, graphId: string, p
   });
 }
 
+/** The mandate that keeps a private graph assessed (docs/private-graphs.md, "Keeping a graph assessed"). */
+export interface GraphUpkeep {
+  graph_id: string;
+  you_pay: boolean;
+  not_offered: string | null;
+  your_balance_owls: number | null;
+  starting_owls_per_day: number;
+  mandate: {
+    id: string;
+    title: string | null;
+    objective: string | null;
+    state: string;
+    in_words: string;
+    put_in_owls: number;
+    left_owls: number;
+    owls_per_day: number | null;
+    pace_in_words: string;
+    started_at: string;
+    lookouts: Array<{ id: string; title: string; status: string; budget_owls: number }>;
+  } | null;
+}
+
+export async function fetchGraphUpkeep(externalId: string, graphId: string): Promise<GraphUpkeep> {
+  return (await accountFetch<{ upkeep: GraphUpkeep }>(`/private-graphs/${pathSegment(graphId)}/upkeep`, { actingUser: externalId })).upkeep;
+}
+
+export async function fundGraphUpkeep(externalId: string, graphId: string, owls: number, owlsPerDay?: number): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/upkeep/fund`, {
+    method: "POST",
+    actingUser: externalId,
+    body: { owls, ...(owlsPerDay !== undefined ? { owls_per_day: owlsPerDay } : {}) },
+  });
+}
+
+export async function setGraphUpkeepPace(externalId: string, graphId: string, owlsPerDay: number): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/upkeep/pace`, { method: "PUT", actingUser: externalId, body: { owls_per_day: owlsPerDay } });
+}
+
 export async function setGraphLabelProviders(
   externalId: string,
   graphId: string,

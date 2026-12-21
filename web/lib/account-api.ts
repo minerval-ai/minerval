@@ -1088,6 +1088,8 @@ export interface MandateSummaryView {
   title: string;
   objective: string | null;
   is_platform: boolean;
+  /** A private graph's own mandate, funded by the graph's owner. */
+  owners_own?: true;
   status: string;
   manager: string;
   // The funder's disclosure: shown as, named or not, and the stake they

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
 import { AccountApiError } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
-import { decideGraphProposal, listMyGraphs, makeMyGraph, setGraphGate, setGraphLabelProviders } from "../../lib/your-graph";
+import { decideGraphProposal, fundGraphUpkeep, listMyGraphs, makeMyGraph, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
 
 // What the signed-in home does for the person in the server's own session.
 // The API decides what they may do and holds any charge.
@@ -129,5 +129,49 @@ export async function decideProposalAction(_previous: GateState, form: FormData)
     if (err instanceof AccountApiError) return { error: err.message };
     console.error("[home] deciding a proposal at a graph's gate failed:", err);
     return { error: "That did not work, and nothing was decided. Try again in a moment." };
+  }
+}
+
+const owlsIn = (form: FormData, name: string): number | null => {
+  const raw = String(form.get(name) ?? "").trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : NaN;
+};
+
+/** Put owls from the person's balance into their graph's upkeep mandate, and set its pace where one is given. */
+export async function fundUpkeepAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "You are not signed in." };
+  const owls = owlsIn(form, "owls");
+  const perDay = owlsIn(form, "owls_per_day");
+  if (owls === null || Number.isNaN(owls)) return { error: "Give the amount in owls, above zero." };
+  if (Number.isNaN(perDay)) return { error: "Give the pace as owls a day, above zero." };
+  try {
+    await fundGraphUpkeep(session.externalId, String(form.get("graph_id") ?? ""), owls, perDay ?? undefined);
+    revalidatePath("/home/graph");
+    revalidatePath("/home");
+    return { saved: true };
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error("[home] funding a graph's upkeep failed:", err);
+    return { error: "That did not work, and no owls were moved. Try again in a moment." };
+  }
+}
+
+/** Set how many owls a graph's upkeep mandate may commit in a day. */
+export async function paceUpkeepAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "You are not signed in." };
+  const perDay = owlsIn(form, "owls_per_day");
+  if (perDay === null || Number.isNaN(perDay)) return { error: "Give the pace as owls a day, above zero." };
+  try {
+    await setGraphUpkeepPace(session.externalId, String(form.get("graph_id") ?? ""), perDay);
+    revalidatePath("/home/graph");
+    return { saved: true };
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error("[home] setting a graph's upkeep pace failed:", err);
+    return { error: "That did not work, and nothing was changed. Try again in a moment." };
   }
 }
