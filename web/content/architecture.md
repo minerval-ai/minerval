@@ -2831,7 +2831,13 @@ is of the status, or of a question's standing; not the probability that the
 claim is true, and not shown to readers), `assessment_alternative_status`
 (the other reading: the status the evidence could also be read as, where the
 Steward named one; also not shown to readers), `standing` (a question's), `estimate` and `unit` (a
-quantity's), `contestation`, `assessed_at`, `updated_at` and `page_url`.
+quantity's), `contestation`, `assessed_at`, `updated_at` and `page_url`,
+with `assessment_credence` (the probability the claim is true, where its
+assessment states one) and `assessment_work` (how much work the pass that
+wrote the assessment in force was, counted by its run: `spent_owls` of
+`budget_owls`, `spent_all`, `documents_opened`, `searches`, `petitions`;
+docs/run-log.md, "The work a run counts"; null where the run kept no count).
+`GET /claims` and a search carry the same two fields on each row.
 Every key is always present. An unassessed node is not an error: its
 judgment fields are null. The card leaves out the reasoning, arguments,
 sources and tree, which `GET /claims/:claim_id` serves; it does not leave

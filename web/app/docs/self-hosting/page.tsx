@@ -28,6 +28,7 @@ export default function Page() {
       lede={<>Run a private Minerval on one machine of your own: the same code and the same agents as the public graph, behind your own sign-in, working on your own material. This page covers what you need, how to start it, and what to decide first.</>}
       toc={toc}
     >
+      <p>You do not need a deployment of your own just to check your own text against the public graph. <code>match_claim</code> and <code>extract_claims</code> publish nothing and do not store the text you send (<Link href="/docs/fact-checking#kept">what is kept</Link>). <code>assess_text</code> is different: it funds a public mandate, and the passage is public with it. Run a private graph when you need judgments of material the public must not see.</p>
       <p>The package in <a href="https://github.com/minerval-ai/minerval/tree/main/deploy"><code>deploy/</code></a> is one Docker Compose file that runs four containers. It stands up a <Link href="/docs/members-only">members-only deployment</Link>: every page and every API route needs a signed-in person or a key, and what a person may do follows from the permissions your administrators grant. Nothing is shaped for a kind of organisation. A deployment starts from the public graph's own settings and you change the ones you need.</p>
       <div className="dc-tablewrap">
         <table>

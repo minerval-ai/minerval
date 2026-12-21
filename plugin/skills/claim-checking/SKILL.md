@@ -57,6 +57,9 @@ skill bundles it in full, and the section numbers below point into it.
   else: the claim's text, kind and state, its status with its verdict
   confidence and its other reading (`assessment_alternative_status`) (a
   question's `standing`, a quantity's `estimate` and `unit`), its
+  credence where one is stated (`assessment_credence`), how much work the
+  assessment in force was as its run counted it (`assessment_work`: owls
+  spent of its budget, documents opened, searches), its
   `contestation`, when it was last assessed and last changed, and its
   `page_url`. Prefer it to `get_claim` when you will report or cite the
   verdict and do not need the reasoning, and for a list of claims you

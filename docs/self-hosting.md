@@ -4,6 +4,12 @@ This page is for whoever installs it. It says what the package in `deploy/`
 stands up, the steps in order, and what the package does not do yet. It
 says only what works today.
 
+You do not need this just to check your own text against the public graph:
+`match_claim` and `extract_claims` publish nothing and do not store the text
+sent to them. `assess_text` funds a public mandate, and its passage is public
+with it. Run a private graph for judgments of material the public must not
+see.
+
 ## What you get
 
 One Docker Compose file, `deploy/compose.yml`, that runs four containers on

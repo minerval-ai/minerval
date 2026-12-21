@@ -802,6 +802,8 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
 /** Routes a hand-written tool in server.ts already covers. */
 export const NATIVE_TOOL_ROUTES: Record<string, string[]> = {
   "GET /claims/search/:query": ["search_claims"],
+  // Only says the query goes in the path; search_claims is the search.
+  "GET /claims/search": ["search_claims"],
   "GET /claims/:claim_id": ["get_claim", "get_decomposition"],
   "GET /claims/:claim_id/dependents": ["get_dependents"],
   "GET /claims/:claim_id/formalization": ["get_claim"],

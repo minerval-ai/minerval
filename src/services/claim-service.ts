@@ -1,3 +1,4 @@
+import { attachAssessmentWork } from "./assessment-work-service.js";
 import { markSeveralInForce } from "./judgment-version-service.js";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "../db/client.js";
@@ -213,6 +214,8 @@ export async function listClaims(opts: {
 
   // Where more than one judgment of a node is in force for the reader, the row says how many.
   await markSeveralInForce(results, (r) => r.id);
+  // A claim's credence, and how much work its assessment in force was.
+  await attachAssessmentWork(results, (r) => r.id);
   return { results, next_cursor };
 }
 

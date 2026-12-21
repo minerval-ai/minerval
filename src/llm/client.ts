@@ -45,6 +45,7 @@ import { DEFAULT_MODEL, modelSupportsLongRun } from "./models.js";
 import { currentLabel, getUsageContext, runBudget } from "./usage-context.js";
 import { spendLine } from "./budget-line.js";
 import { markRunPrivate, recordAgentStep, type AgentTrace } from "../services/trace-service.js";
+import { tallyRunWork } from "../services/run-work.js";
 import { toolPrivateReason } from "./run-visibility.js";
 import { getAdapter } from "./providers/index.js";
 import { malformedToolArguments } from "./providers/openai-dialect.js";
@@ -321,6 +322,14 @@ export async function complete(options: {
  * A run that executes a tool whose output can carry private data, or a tool
  * nobody has classified, keeps its transcript private (run-visibility.ts).
  */
+/** The web searches the provider ran inside a turn: server tool uses, which no tool of ours executes. */
+function serverSearchesIn(content: unknown): number {
+  if (!Array.isArray(content)) return 0;
+  return content.filter(
+    (b) => (b as { type?: string; name?: string } | null)?.type === "server_tool_use" && (b as { name?: string }).name === "web_search"
+  ).length;
+}
+
 function markPrivateTools(trace: AgentTrace, executed: ReadonlyArray<{ name: string }>): void {
   for (const t of executed) {
     const reason = toolPrivateReason(t.name);
@@ -999,6 +1008,7 @@ export async function toolUseLoop(options: {
     if (trace && executedTools.length > 0) {
       recordAgentStep(trace, "tool_results", executedTools);
       markPrivateTools(trace, executedTools);
+      tallyRunWork(trace, executedTools, getUsageContext().passBudget, serverSearchesIn(result.rawContent));
     }
 
     // Tell the agent where it stands after every turn (#474), and, once the
@@ -1313,6 +1323,7 @@ export async function longRunToolLoop(options: {
     if (trace && executedTools.length > 0) {
       recordAgentStep(trace, "tool_results", executedTools);
       markPrivateTools(trace, executedTools);
+      tallyRunWork(trace, executedTools, getUsageContext().passBudget, serverSearchesIn(result.rawContent));
     }
 
     const userContent: Array<ToolResultBlockParam | { type: "text"; text: string }> = [

@@ -34,6 +34,29 @@ still chain from it, so the gap shows instead of being closed over. So:
 The code is in `src/services/run-log.ts` (the arithmetic, no database) and
 `src/services/trace-service.ts` (the writer).
 
+## The work a run counts
+
+A run keeps a small count of its own work on its row (`agent_runs.work`),
+written when it closes: `budget_micro_usd` and `spent_micro_usd` (the pass's
+budget as it stood at the end, after any petition granted or commission
+paid, and what the run's meter had billed; both null for a run no lane gave
+a budget), `documents_opened` (distinct documents a reading tool returned
+text of: `read_page`, `read_arxiv_source`, `get_source_document`; a
+document read in several windows or twice is one, and a read that failed is
+none), `searches` (web searches, the provider's own included) and
+`petitions` (requests for more budget, granted or not).
+
+The counts are taken from the tool calls as the loop executes them
+(`tallyRunWork` in `src/services/run-work.ts`, called from
+`src/llm/client.ts`), for every agent alike. No agent writes them, and they
+are not under the hash chain: the steps are, and the counts can be taken
+again from the steps (`scripts/backfill-run-work.ts` does that for runs from
+before the column). They are counts and hold no content, so they are read
+where a judgment is shown in a line: a claim's card and a line of a search
+give the work of the run that wrote the assessment in force
+(`src/services/assessment-work-service.ts`). A run that was not traced
+(`TRACE_LEVEL=off`) has no row and so no count.
+
 ## What the first step says about the run
 
 A run's first step is a prompt step (a run that starts more than one tool

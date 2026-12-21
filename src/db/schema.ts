@@ -3877,6 +3877,14 @@ export const agentRuns = pgTable(
     // steps were chained. A sealed run's log can be checked against log_hash.
     logHash: text("log_hash"),
     sealedAt: timestamp("sealed_at", { withTimezone: true }),
+    // How much work the run was, counted from its own tool calls as they
+    // ran and written when it closed (services/run-work.ts):
+    // the budget it was given and what it had spent of it, the documents it
+    // opened, its web searches and its petitions for more. Counts, not
+    // content, so a judgment can say how much stands behind it without a
+    // reader opening the steps. NULL on a run from before the column and on
+    // one still open.
+    work: jsonb("work"),
     // The label the run wrote at (src/labels.ts): every labelled row it
     // wrote carries the same one, and so does its prompt step's setup.
     sensitivityLabel: sensitivityLabelColumn(),

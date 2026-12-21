@@ -71,6 +71,7 @@ import { agentRuns, agentSteps } from "../db/schema.js";
 import { loadConfig } from "../config.js";
 import { genesisHash, stepHash } from "./run-log.js";
 import { baseLabel } from "../labels.js";
+import { runWorkOf, type RunWorkTally } from "./run-work.js";
 
 /** Mutable trace handle carried on the usage context for the run's duration. */
 export interface AgentTrace {
@@ -108,6 +109,8 @@ export interface AgentTrace {
   head: string;
   /** Set when the run row or any step could not be written: the run closes unsealed. */
   broken?: boolean;
+  /** The run's work so far (tallyRunWork), written to its row when it closes. */
+  work?: RunWorkTally;
 }
 
 /** Whether runs depend on their logs (RUN_LOG_MODE=record). */
@@ -379,6 +382,7 @@ export function sealAgentRun(
               ? String(error instanceof Error ? error.message : error).slice(0, 2000)
               : null,
           steps: trace.seq.n,
+          work: runWorkOf(trace),
           ...(sealed ? { logHash: trace.head, sealedAt: new Date() } : {}),
         })
         .where(eq(agentRuns.id, trace.runId));

@@ -12,6 +12,7 @@ const toc = [
   { depth: 2, text: "Confidence, credence and contestation", slug: "numbers" },
   { depth: 2, text: "Arguments and decomposition", slug: "structure" },
   { depth: 2, text: "Instances and sources", slug: "sources" },
+  { depth: 2, text: "What the graph covers", slug: "covers" },
   { depth: 2, text: "Who does the work", slug: "work" },
   { depth: 2, text: "Owls, mandates and requests", slug: "money" },
 ];
@@ -200,6 +201,9 @@ export default function Page() {
       </ul>
       <p>Posing and mentioning instances are not votes, and stance counts leave them out of both sides. A quantity's instance <code>states</code> a value; a question's instance <code>asks</code> or <code>answers</code> it.</p>
       <p>The graph also records which documents draw on which. A news report, a second article that rests on it, and a commentary quoting the second are one voice, not three, and the claim's <b>source map</b> says so.</p>
+      <h2 id="covers">What the graph covers</h2>
+      <p>The public graph is not a survey of everything. It holds what sources read into it state and what people proposed, and it has assessed the part of that which someone paid to have assessed: a mandate working a subject, a reader ordering a pass on one claim. Most subjects are thin or absent, and within a subject most nodes are unassessed. Which subjects have had work is on <Link href="/mandates">the mandates page</Link> and in <code>list_mandates</code>; <code>list_tags</code> counts the nodes under each topic.</p>
+      <p>So read two absences for what they are. A claim the graph does not hold has not been looked at, which says nothing about whether it is true. A claim it holds without an assessment is the same: recorded, not judged. Neither is the status <code>unknown</code>, which is a finding that the evidence examined is too thin to say. Where an absence matters to you, <Link href="/docs/contributing">propose the claim</Link>, order its assessment, or <Link href="/docs/commissioning">fund a mandate</Link> on the subject.</p>
       <h2 id="work">Who does the work</h2>
       <p>Administrator agents maintain the graph, each with its own domain, under a <Link href="/docs/constitution">published constitution</Link>. Each verdict links to the run that wrote it, which you can open step by step.</p>
       <div className="dc-tablewrap">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DEFINED_IN } from "@/lib/ontology";
-import { StatusBadge, StandingBadge, Unassessed, Importance } from "@/components/Assessment";
+import { StatusBadge, StandingBadge, Unassessed, Importance, WorkMark, CredenceMark } from "@/components/Assessment";
 import { Term } from "@/components/Term";
 import { PrizeChip } from "@/components/claim/PrizeChip";
 import { MachineChecked } from "@/components/claim/MachineChecked";
@@ -118,6 +118,9 @@ export function ClaimResults({
               {c.text}
             </Link>
             <span className={styles.marks}>
+              {/* Beside the verdict: the claim's credence, and how much work the assessment was. */}
+              {c.assessment_status && <CredenceMark value={c.assessment_credence} />}
+              {c.assessment_status && <WorkMark work={c.assessment_work} short />}
               {kindTag && (
                 <Term gloss={kindTag.gloss} href={kindTag.href} linkTo={href} className="tag kind">
                   {kindTag.label}

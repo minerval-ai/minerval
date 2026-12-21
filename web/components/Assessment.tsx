@@ -1,4 +1,4 @@
-import type { AssessmentStatus, QuestionStanding } from "@/lib/types";
+import type { AssessmentStatus, AssessmentWork, QuestionStanding } from "@/lib/types";
 import {
   statusMeta, importanceLevel, IMPORTANCE, UNASSESSED_META, DEFINED_IN,
   CREDENCE_GLOSS, disputeMeta, QUESTION_STANDING, isStanding,
@@ -104,5 +104,51 @@ export function Credence({ value }: { value: number | null | undefined }) {
       </span>
       <span className="conf-num">{value.toFixed(2)}</span>
     </Term>
+  );
+}
+
+const owls = (n: number) => `${n >= 10 ? Math.round(n) : Math.round(n * 10) / 10} ${n === 1 ? "owl" : "owls"}`;
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// How much work stands behind a verdict, in a few words beside it: what the
+// pass spent and how many documents it opened, counted from its run and not
+// written by the Steward. Two assessments with one status can differ by a
+// factor of twenty here, and a reader should see that before opening either.
+// Renders nothing where the run kept no count.
+export function WorkMark({ work, short }: { work: AssessmentWork | null | undefined; short?: boolean }) {
+  if (!work) return null;
+  const spent = work.spent_owls;
+  const parts = [
+    spent != null ? owls(spent) : null,
+    count(work.documents_opened, short ? "doc" : "document", short ? "docs" : "documents"),
+  ].filter(Boolean);
+  const full = [
+    spent != null
+      ? work.budget_owls != null
+        ? `The assessment in force spent ${owls(spent)} of a budget of ${owls(work.budget_owls)}`
+        : `The assessment in force spent ${owls(spent)}`
+      : "The assessment in force",
+    `opened ${count(work.documents_opened, "document", "documents")} and made ${count(work.searches, "web search", "web searches")}`,
+  ].join(spent != null ? ", " : " ");
+  const title =
+    `${full}.` +
+    (work.petitions > 0 ? ` It asked for more budget ${work.petitions === 1 ? "once" : `${work.petitions} times`}.` : "") +
+    (work.spent_all ? " It spent its whole budget." : "") +
+    " Counted from the run's own record.";
+  return (
+    <span className={`work-mark${work.spent_all ? " spent-all" : ""}`} title={title}>
+      {parts.join(" · ")}
+      {work.spent_all && !short ? " · budget spent" : ""}
+    </span>
+  );
+}
+
+// A claim's credence in a line of claims: the number alone, glossed.
+export function CredenceMark({ value }: { value: number | null | undefined }) {
+  if (typeof value !== "number") return null;
+  return (
+    <span className="credence-mark" title={`Credence ${value.toFixed(2)}: ${CREDENCE_GLOSS}`}>
+      <span className="sc">cr.</span> {value.toFixed(2)}
+    </span>
   );
 }
