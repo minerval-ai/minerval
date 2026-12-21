@@ -1,5 +1,5 @@
 {
-  "id": "e3d082f4-bdc3-4dc4-9dd1-504a20f615a2",
+  "id": "ef6dce64-c2b1-47e0-9027-cdaa5aed292f",
   "prevId": "25f3fbf3-a230-41a3-9480-c775b346ef14",
   "version": "7",
   "dialect": "postgresql",
@@ -10073,6 +10073,22 @@
         }
       },
       "indexes": {
+        "idx_claims_label_not_public": {
+          "name": "idx_claims_label_not_public",
+          "columns": [
+            {
+              "expression": "sensitivity_label",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"claims\".\"sensitivity_label\" <> 'public'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "idx_claims_state": {
           "name": "idx_claims_state",
           "columns": [
@@ -16645,18 +16661,6 @@
         "report": {
           "name": "report",
           "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "branch": {
-          "name": "branch",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "head_sha": {
-          "name": "head_sha",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

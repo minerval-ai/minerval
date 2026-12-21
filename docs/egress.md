@@ -38,7 +38,7 @@ names the host and says what the run can do instead.
 
 | Setting | | Environment variable |
 |---|---|---|
-| `fetches.allowlist` | `"auto"`, the starting value: in force where the deployment holds material at a label other than `public` (where reads are held to labels), and off on the public graph, where research reads the whole web and has nothing private to send. `"on"` and `"off"` say so whatever the deployment holds. | `FETCH_ALLOWLIST` |
+| `fetches.allowlist` | `"auto"`, the starting value: in force where the deployment defines a label of its own besides `public`; where it defines none, in force for a run at an account's private graph's label ([private-graphs.md](private-graphs.md)) and for no other run, and off on the public graph, where research reads the whole web and has nothing private to send. `"on"` and `"off"` say so whatever the deployment holds. | `FETCH_ALLOWLIST` |
 | `fetches.allowed_hosts` | The list. Left unset, the starter list: scholarly resolvers and indexes, preprint servers, the large publishers (a DOI redirects to its publisher), reference works, the Internet Archive, and official statistics and publications. Set to nothing, no host. | `FETCH_ALLOWED_HOSTS` |
 
 Both are the administrators' to change on the Settings page, and both

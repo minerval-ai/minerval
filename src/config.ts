@@ -1835,6 +1835,9 @@ const configSchema = z.object({
   // whatever the deployment holds. Independent of PRIVATE_RUN_FETCHES: that
   // rule says which addresses a run may use, this one where they may lead.
   fetchAllowlist: z.enum(["auto", "on", "off"]).default("auto"),
+  // Whether an account may make a private graph here (docs/private-graphs.md).
+  // "auto" is on in a members-only deployment and off on an open graph.
+  privateGraphs: z.enum(["auto", "on", "off"]).default("auto"),
   // Where every fetch goes through a proxy that resolves the host itself
   // and refuses a non-public address (an eval session's gateway, which is
   // the container's only way out and whose network resolves no outside
@@ -2425,6 +2428,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     publicActsBy: env.PUBLIC_ACTS_BY || undefined,
     privateRunFetches: env.PRIVATE_RUN_FETCHES || undefined,
     fetchAllowlist: env.FETCH_ALLOWLIST || undefined,
+    privateGraphs: env.PRIVATE_GRAPHS || undefined,
     fetchProxyChecksAddresses: env.FETCH_PROXY_CHECKS_ADDRESSES,
     fetchAllowedHosts: env.FETCH_ALLOWED_HOSTS,
     webToolsOffFor: env.WEB_TOOLS_OFF_FOR,

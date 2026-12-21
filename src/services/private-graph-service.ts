@@ -22,10 +22,11 @@
 import { randomBytes } from "node:crypto";
 import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { withSystemClearance } from "../db/clearance.js";
-import { armEnforcement } from "../db/enforcement.js";
+import { armEnforcement, enforcementFacts, enforcementProblems } from "../db/enforcement.js";
 import { baseLabel, isOpenLabel } from "../labels.js";
 import { clearanceFixedBySettings } from "../provider-labels.js";
 import { loadConfig } from "../config.js";
+import { membersOnly } from "../permissions.js";
 
 const WALL_REASON =
   "A private graph's labels and what they read are the wall itself, so they are written on the owner's connection. The caller has checked that the actor administers the graph.";
@@ -45,6 +46,7 @@ export class PrivateGraphError extends Error {
     public code:
       | "NOT_FOUND"
       | "NOT_YOURS"
+      | "PRIVATE_GRAPHS_OFF"
       | "GRAPH_EXISTS"
       | "NOT_AN_ACCOUNT"
       | "INVALID_NAME"
@@ -54,6 +56,7 @@ export class PrivateGraphError extends Error {
       | "BASE_READS_NOTHING"
       | "READS_ITSELF"
       | "ALREADY_READS"
+      | "DATABASE_NOT_READY"
       | "NOT_READ",
     message: string,
     public status: number = 422
@@ -292,6 +295,17 @@ async function insertLabel(
 }
 
 /**
+ * Whether a graph may be made here now (PRIVATE_GRAPHS). Left unset, they
+ * are made in a members-only deployment and not on an open graph. Graphs
+ * that exist are read and administered either way.
+ */
+export function graphsMayBeMade(): boolean {
+  const config = loadConfig();
+  const setting = config.privateGraphs ?? "auto";
+  return setting === "on" || (setting === "auto" && membersOnly(config));
+}
+
+/**
  * Make the private graph of an account: the actor's own, or that of an
  * organization the actor is an admin of. An account has one. The graph is
  * made with its base label.
@@ -317,9 +331,32 @@ export async function createGraph(input: { ownerId: string; actorId: string }): 
   } else if (owner.kind !== "person") {
     throw new PrivateGraphError("NOT_YOURS", "An organization's graph is made by one of its admins, signed in as themselves.", 403);
   }
+  if (!graphsMayBeMade()) {
+    throw new PrivateGraphError(
+      "PRIVATE_GRAPHS_OFF",
+      "Private graphs are not made here yet. Whoever runs this graph turns them on (PRIVATE_GRAPHS).",
+      403
+    );
+  }
   // Reads are held to a clearance from the moment a second label exists
   // (label-admin-service.ts, defineLabel); a graph's first label may be it.
   await armEnforcement();
+  // A graph is not made in a database that is not holding reads as it
+  // should (a table without its policy, a view that reads as the owner, a
+  // cleared role nothing binds): its first row would be private in name
+  // only, and the API would refuse to start again once the label existed
+  // (db/prepare-database.ts). The problems are for whoever runs the
+  // database, and are listed in the API's log.
+  const problems = enforcementProblems(await enforcementFacts());
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(`[labels] ${problem}`);
+    throw new PrivateGraphError(
+      "DATABASE_NOT_READY",
+      "No private graph was made: this graph's database is not yet holding reads to a clearance as it must. " +
+        "Whoever runs it has the reasons in the API's log.",
+      503
+    );
+  }
   const key = `g${randomBytes(5).toString("hex")}`;
   const made = await asOwner(() =>
     withTransaction(async (tx) => {

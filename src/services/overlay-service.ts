@@ -33,7 +33,7 @@
  * it was.
  */
 import { rawQuery } from "../db/client.js";
-import { ClearanceError, enforcementLastKnown } from "../db/clearance.js";
+import { ClearanceError, labelsBearOnThisWork } from "../db/clearance.js";
 import { currentLabel } from "../llm/usage-context.js";
 
 export type OverlayKind = "importance" | "contestation" | "set_aside";
@@ -43,7 +43,7 @@ type Query = <R>(text: string, params?: unknown[]) => Promise<R[]>;
 
 /** Whether a label here can hold an overlay at all: the deployment has more than one label. */
 export function overlaid(): boolean {
-  return enforcementLastKnown() === true;
+  return labelsBearOnThisWork();
 }
 
 const NAME_RE = /^[a-z_][a-z0-9_.]*$/;

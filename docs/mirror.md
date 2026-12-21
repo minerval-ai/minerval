@@ -65,7 +65,7 @@ Compared with triggers that record each write:
 
 A row is published when it is at the `public` label, wherever its table carries one, and every replicated row it points to is published. So nothing reaches a batch by hanging off a public row.
 
-A deployment that defines any label besides `public` does not publish at all. What leaves a private graph leaves through redaction and release, not through this feed.
+A deployment that defines any label of its own besides `public` does not publish at all. What leaves a private deployment leaves through redaction and release, not through this feed. An account's private graph on an open graph ([private-graphs.md](private-graphs.md)) is not a label of the deployment's: the feed is published, and a graph's rows are in no cut.
 
 ### A batch
 

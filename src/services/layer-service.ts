@@ -44,13 +44,13 @@
  * Nothing here is asked on a graph with one label and no mirror (layered):
  * no query is made and every statement is what it was.
  */
-import { ClearanceError, enforcementLastKnown } from "../db/clearance.js";
+import { ClearanceError, labelsBearOnThisWork } from "../db/clearance.js";
 import { currentLabel } from "../llm/usage-context.js";
 import { holdsMirror, mirroredRowMessage } from "./mirrored-node-service.js";
 
 /** Whether this deployment has more than one layer: a mirror under its own rows, or more than one label. */
 export function layered(): boolean {
-  return holdsMirror() || enforcementLastKnown() === true;
+  return holdsMirror() || labelsBearOnThisWork();
 }
 
 /** The replicated tables among those asked about here: their rows carry `origin`, and the mirror is a layer of theirs. */
@@ -260,7 +260,7 @@ export async function sourceHeldAtALabelBelow(
   query: Query,
   sourceId: string
 ): Promise<{ same_address_source_id: string } | null> {
-  if (enforcementLastKnown() !== true) return null;
+  if (!labelsBearOnThisWork()) return null;
   const [row] = await query<{ id: string }>(
     `SELECT lower_layer.id
        FROM sources s

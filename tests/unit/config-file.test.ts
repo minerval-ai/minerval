@@ -244,6 +244,7 @@ const SAMPLES: Record<string, { file: ConfigFileValue; loads?: unknown }> = {
   "experiment_sessions.egress": { file: "open" },
   "experiment_sessions.allowed_hosts": { file: ["huggingface.co"], loads: ["huggingface.co"] },
   "fetches.allowlist": { file: "on" },
+  "accounts.private_graphs": { file: "on" },
   "fetches.allowed_hosts": { file: ["arxiv.org", "doi.org"], loads: ["arxiv.org", "doi.org"] },
   "fetches.web_tools_off_for": { file: ["redactor", "steward"], loads: ["redactor", "steward"] },
 };
