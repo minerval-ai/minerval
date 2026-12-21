@@ -401,7 +401,17 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "The route has checked that the person is an authority of the gate and reads the label its pages are written at. It reads the boundary's newest policy version, whose text everyone on both sides reads, to try it or a draft of the next.",
     ],
   ],
+  "src/services/private-graph-service.ts": [
+    [
+      "A private graph's labels and what they read are the wall itself, so they are written on the owner's connection. The caller has checked that the actor administers the graph.",
+      "A private graph, its labels, the pairs between them and its own log: written for an actor the service has checked administers the graph, and read back for an account it has checked belongs to it, filtered to the labels that account reads.",
+    ],
+  ],
   "src/services/redaction-policy.ts": [
+    [
+      "A boundary's policy is kept as one row on each side of the boundary, and the two sides may share no label.",
+      "refusePrivateGraphBoundary: whether either label of a boundary belongs to a private graph, read from the labels table to refuse the boundary. Nothing is returned but the refusal.",
+    ],
     [
       "A boundary's policy is kept as one row on each side of the boundary, and the two sides may share no label.",
       "One version of a boundary's policy, as two rows with the same text: one at the label pages are written at and one at the label they are shown to. The text is categories an administrator saved, or the starting text in the repository, and the destination's row names no label of origin.",

@@ -1,0 +1,55 @@
+/* A search's results, one line a node (components/ClaimResults.tsx). */
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+.row {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.55rem 0.2rem;
+  border-bottom: 1px solid var(--rule-soft, var(--rule));
+}
+.row:hover {
+  background: var(--paper-card);
+}
+.verdict {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  text-decoration: none;
+}
+.text:hover {
+  text-decoration: underline;
+}
+.marks {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+/* On a phone the line is too narrow for all three: the verdict and the marks
+   share a line, and the words take the one under them. */
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: auto 1fr;
+    gap: 0.3rem 0.6rem;
+  }
+  .text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .marks {
+    justify-self: end;
+  }
+}

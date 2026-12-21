@@ -5,7 +5,7 @@ import { COMPARED_FILTERS, whose } from "@/lib/published-layers";
 import { JudgmentWord, LayerSquare } from "./LayerBits";
 import { ReadingBar } from "./ReadingBar";
 
-// Claims read at a publisher's layer (docs/published-pages.md, "A
+// The graph read at a publisher's layer (docs/published-pages.md, "A
 // publisher's layer"): the nodes its pages judge, each with its judgment,
 // marked as its publisher's, and the public graph's where they differ.
 
@@ -49,15 +49,15 @@ export async function LayerClaims({
   const href = (over: Record<string, string | null>) => {
     const p = new URLSearchParams({ at: accountId, ...keep });
     for (const [k, v] of Object.entries(over)) (v === null ? p.delete(k) : p.set(k, v));
-    return `/claims?${p.toString()}`;
+    return `/graph?${p.toString()}`;
   };
 
   return (
     <div className="col-wide">
-      <PageHead title="Claims" />
-      <ReadingBar current={{ account_id: accountId, name }} layers={choices} path="/claims" params={keep} />
+      <PageHead title="The graph" />
+      <ReadingBar current={{ account_id: accountId, name }} layers={choices} path="/graph" params={keep} />
 
-      <form action="/claims" method="get" style={{ margin: "0 0 .8rem" }}>
+      <form action="/graph" method="get" style={{ margin: "0 0 .8rem" }}>
         <input type="hidden" name="at" value={accountId} />
         {comparedKey !== "any" && <input type="hidden" name="compared" value={comparedKey} />}
         <input type="search" name="q" defaultValue={q ?? ""} aria-label={`Search ${name}’s published graph`} placeholder={`Search ${name}’s published graph`} className="claims-search" />

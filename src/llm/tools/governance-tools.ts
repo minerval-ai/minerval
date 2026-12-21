@@ -251,14 +251,12 @@ export async function executeGovernanceTool(
   input: Record<string, unknown>
 ): Promise<string> {
   try {
+    // The shared graph reads, the reads of a source among them
+    // (graph-read-tools.ts): whatever that list holds is answered there, so
+    // a read added to it is one every role here can call.
+    const read = await executeGraphReadTool(toolName, input);
+    if (read !== null) return read;
     switch (toolName) {
-      case "search_claims":
-      case "get_claim":
-      case "get_decomposition":
-      case "get_dependents":
-      case "get_argument":
-        return (await executeGraphReadTool(toolName, input))!;
-
       case "get_claim_instances":
         return JSON.stringify(
           await getClaimInstancePage(input.claim_id as string, {

@@ -479,6 +479,21 @@ revise); a negative result or a refusal is a complete outcome. The keeper
 decides when the request is met, and a closed request (met, declined,
 withdrawn, moot) stays closed.
 
+A request also carries a **title** (`requests.title`): what it asks for in
+a line of at most 120 characters (`REQUEST_TITLE_MAX`,
+`src/services/request-service.ts`), written by whoever files it.
+`file_request` and the `request` a Reviewer or Arbitrator writes to accept a
+`propose_request` require one and refuse a longer one; a keeper rewords it
+with `revise_request`; a request taken up from a label below keeps the one
+it had. Every read of a request serves `title` beside `ask`. The site lists
+a request under its title, in a node's margin, in the index and at the head
+of its page, with the ask behind "Read in full", opened in place
+(`web/components/request/Requests.tsx`, `FullAsk`). The title is null on a
+request filed before titles, on one a person asked of a label above without
+one, and on one taken up from the mirror, since `feed_requests` does not
+carry it; such a request is listed under the opening of its ask
+(`web/lib/requests.ts`, `requestTitle`).
+
 The work on a request is a row on the action ledger (kind `request`, group
 `request:<id>`; docs/allocation.md, "Requests on the ledger"). A request
 filed with a budget opens its `full` row at that price; one filed without
@@ -2925,7 +2940,8 @@ A remote MCP server, speaking streamable HTTP at `POST /mcp` on the API host,
 exposes the graph to agentic clients under the same accounts and quotas: tools
 for searching and reading claims (`search_claims`, `get_claim`,
 `get_decomposition`), for the pipeline's judgments (`match_claim`,
-`extract_claims`, `assess_text`), and for contributing
+`extract_claims`), for funding the assessment of a passage (`assess_text`),
+and for contributing
 (`submit_contribution`, `get_contribution_status`), for the machine-readable
 terms of a prize (`get_bounty_terms`), for read-only SQL over the public
 views (`query_sql`), plus claim resources and fact-checking prompts. Every

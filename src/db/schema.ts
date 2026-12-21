@@ -113,8 +113,21 @@ export const labels = pgTable(
     // setting because the database's own functions read it
     // (minerval_base_label, minerval_published_label).
     layer: text("layer"),
+    // The private graph the label belongs to (private_graphs below), or
+    // null for a label of the deployment itself, which `public` and the
+    // three layers always are. A graph's label is named `<key>-<hex>`: the
+    // graph's key and a number. `local_name` is what the graph's people
+    // call it, so two graphs may each have a label called `board`, and
+    // rows carry a name that says nothing to anyone shown it.
+    graphId: uuid("graph_id").references((): AnyPgColumn => privateGraphs.id),
+    localName: text("local_name"),
   },
   (table) => [
+    check("ck_labels_graph_local_name", sql`(${table.graphId} IS NULL) = (${table.localName} IS NULL)`),
+    // The layers are the deployment's own.
+    check("ck_labels_graph_no_layer", sql`${table.graphId} IS NULL OR ${table.layer} IS NULL`),
+    uniqueIndex("uq_labels_graph_local_name").on(table.graphId, table.localName).where(sql`${table.graphId} IS NOT NULL`),
+    index("idx_labels_graph").on(table.graphId),
     check("ck_labels_layer", sql`${table.layer} IN ('public_graph', 'published', 'base')`),
     // One label for each layer.
     uniqueIndex("uq_labels_layer").on(table.layer).where(sql`${table.layer} IS NOT NULL`),
@@ -128,6 +141,47 @@ export const labels = pgTable(
     // And not the word null, which in the array a connection's clearance
     // is written as is no label at all.
     check("labels_name_plain", sql`${table.name} ~ '^[a-z][a-z0-9_-]{0,62}$' AND ${table.name} <> 'null'`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
+// Private graphs (docs/private-graphs.md)
+//
+// A private graph belongs to one account: a person, or an organization
+// (a `contributors` row of kind 'organization'). It is a set of labels of
+// its own inside this database. Its administrators are the person, or the
+// organization's admins (organization_members); they define its labels, say
+// which reads which, and grant reading at them. The deployment's
+// administrators do none of that and are shown none of it.
+//
+// A label of a graph reads labels of the same graph, and what every account
+// here reads with no grant; a boundary runs between two labels of one graph
+// or from a graph's label to the deployment's base label, and nowhere else.
+// Triggers hold both (migration 0244).
+// ---------------------------------------------------------------------------
+export const privateGraphs = pgTable(
+  "private_graphs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references((): AnyPgColumn => contributors.id),
+    // What its labels' names begin with: `g` and ten hex digits.
+    key: text("key").notNull(),
+    // The label its work is done at when none is named, and the one every
+    // member of an organization's graph reads. Set in the transaction that
+    // makes the graph.
+    baseLabel: text("base_label").references((): AnyPgColumn => labels.name),
+    createdBy: uuid("created_by").references((): AnyPgColumn => contributors.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    // One graph for an account.
+    uniqueIndex("uq_private_graphs_owner").on(table.ownerId),
+    uniqueIndex("uq_private_graphs_key").on(table.key),
+    check("ck_private_graphs_key", sql`${table.key} ~ '^g[0-9a-f]{10}$'`),
   ]
 );
 
@@ -354,11 +408,11 @@ export const permissionGrants = pgTable(
     ),
     check(
       "ck_permission_grants_granted_via",
-      sql`${table.grantedVia} IN ('administrator', 'first_administrator', 'operator')`
+      sql`${table.grantedVia} IN ('administrator', 'first_administrator', 'operator', 'graph_administrator')`
     ),
     check(
       "ck_permission_grants_granted_by",
-      sql`(${table.grantedBy} IS NOT NULL) = (${table.grantedVia} = 'administrator')`
+      sql`(${table.grantedBy} IS NOT NULL) = (${table.grantedVia} IN ('administrator', 'graph_administrator'))`
     ),
     check(
       "ck_permission_grants_removal",
@@ -502,11 +556,14 @@ export const administrativeEvents = pgTable(
     action: text("action").notNull(),
     actorId: uuid("actor_id").references((): AnyPgColumn => contributors.id),
     detail: jsonb("detail").notNull(),
+    // The private graph the event is in, or null for the deployment's own
+    // log. A graph's events are its administrators' to read.
+    graphId: uuid("graph_id").references((): AnyPgColumn => privateGraphs.id),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("idx_administrative_events_time").on(table.createdAt)]
+  (table) => [index("idx_administrative_events_time").on(table.createdAt), index("idx_administrative_events_graph").on(table.graphId)]
 );
 
 // ---------------------------------------------------------------------------
@@ -8944,6 +9001,10 @@ export const requests = pgTable(
   "requests",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // What it asks for in a line, as lists show it (request-service.ts,
+    // REQUEST_TITLE_MAX). NULL on a request filed before titles, and on one
+    // taken up from the mirror, where a title does not travel yet.
+    title: text("title"),
     ask: text("ask").notNull(),
     // What the judgments it bears on would become under its outcomes.
     why: text("why").notNull(),

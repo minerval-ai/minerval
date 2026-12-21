@@ -431,12 +431,6 @@ const configSchema = z.object({
   // run, which settles back well under it.
   capExtensionAnalysisOwls: z.coerce.number().default(1),
   capTextAnalysisOwls: z.coerce.number().default(0.1),
-  // An assess_text call's cap is also its run budget: the Extractor and a
-  // Matcher for each judged claim (up to 20, each with up to
-  // matcherBudgetUsd) spend from it, and a Matcher gets no more than the run
-  // has left. Set for the most claims a call may judge, not the average
-  // call, which settles back well under it.
-  capTextAssessmentOwls: z.coerce.number().default(10),
   // One lookout run (kind 'lookout_run'): an agent reading its brief, its
   // inbox, the graph and the open web, and raising candidates. The run is
   // shown this as its budget and works to it, so it is set for a run that
@@ -852,34 +846,19 @@ const configSchema = z.object({
   // variant is a different model from the standard pass (Opus 5.5) and the
   // upgrade the allocators price is a real one.
   stewardStrongModel: z.string().default(""),
-  // Expected-cost priors for one Steward pass, in owls, by tier — the EC
-  // denominators of the allocators' value/cost ordering, used until enough
-  // recent runs exist for the live figure (cost-estimate-service.ts).
+  // What one Steward pass is funded at, in owls, by tier: the budget a
+  // pass gets when whoever commissions it names none, and the cost in the
+  // allocators' value/cost ordering (cost-estimate-service.ts). A stated
+  // figure, never read back from what runs spent: a run stops inside its
+  // budget, so a figure taken from spend can only fall.
   //
-  // Re-based on the first live epoch, where 0.15/0.9 turned out to be an order
-  // of magnitude low: 58 metered Fable 5 steward runs came in at p50 2.10 owls
-  // and p80 3.30. A prior that low is not a harmless guess — it under-funds
-  // every action until the live series exists, and the shortfall is spent off
-  // the escrow without passing through an allocation, so it escapes the
-  // mandate's pace entirely. These now sit near the p80 of a real run at
-  // each tier, which is what the live estimate converges to.
-  estStewardRunCostOwls: z.coerce.number().default(1.4),
-  estStewardRunCostStrongOwls: z.coerce.number().default(3.3),
-  costEstimateWindowDays: z.coerce.number().default(14),
-  costEstimateMinRuns: z.coerce.number().default(5),
-  // Which point of the recent-run cost distribution the estimate takes.
-  //
-  // The estimate is a CAP: the allocator covers an action for it, the run costs
-  // what it costs, and the excess is drawn off the escrow outside any
-  // allocation — unpaced by the pace. Run cost is right-skewed (mean 2.31
-  // owls against a p90 of 4.36 and a max of 7.01 in the first epoch), so the
-  // mean under-funds about half of all runs and always in the expensive
-  // direction. p80 funds the large majority outright.
-  //
-  // Higher is tighter but slower: a bigger per-action estimate means fewer
-  // actions clear the same pace. 0.5 reproduces the old median-ish
-  // behaviour if throughput ever matters more than pacing accuracy.
-  costEstimatePercentile: z.coerce.number().min(0).max(1).default(0.8),
+  // 3 at the standard tier is the low end of what a first pass that has to
+  // read its sources needs (skills/costing, "For every administrator"). 8
+  // at the strong tier keeps the two tiers' ratio near their models' list
+  // prices; the first live epoch's uncapped runs on a frontier model ran to
+  // 7.01 owls (p80 3.30, p90 4.36).
+  estStewardRunCostOwls: z.coerce.number().default(3),
+  estStewardRunCostStrongOwls: z.coerce.number().default(8),
   // The background lane's total metered spend per UTC day, in owls
   // (0 = uncapped). This replaces "drain the queue": the highest value/cost
   // actions run until the day's budget is gone, and the rest wait.
@@ -2151,7 +2130,6 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     capSourceIngestOwls: env.CAP_SOURCE_INGEST_OWLS,
     capExtensionAnalysisOwls: env.CAP_EXTENSION_ANALYSIS_OWLS,
     capTextAnalysisOwls: env.CAP_TEXT_ANALYSIS_OWLS,
-    capTextAssessmentOwls: env.CAP_TEXT_ASSESSMENT_OWLS,
     capLookoutRunOwls: env.CAP_LOOKOUT_RUN_OWLS,
     capCorrespondentRunOwls: env.CAP_CORRESPONDENT_RUN_OWLS,
     capRequestMatchingOwls: env.CAP_REQUEST_MATCHING_OWLS,
@@ -2210,9 +2188,6 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     stewardStrongModel: env.STEWARD_STRONG_MODEL,
     estStewardRunCostOwls: env.EST_STEWARD_RUN_COST_OWLS,
     estStewardRunCostStrongOwls: env.EST_STEWARD_RUN_COST_STRONG_OWLS,
-    costEstimateWindowDays: env.COST_ESTIMATE_WINDOW_DAYS,
-    costEstimateMinRuns: env.COST_ESTIMATE_MIN_RUNS,
-    costEstimatePercentile: env.COST_ESTIMATE_PERCENTILE,
     backgroundDailyBudgetOwls: env.BACKGROUND_DAILY_BUDGET_OWLS,
     backgroundFallbackLaneEnabled: env.BACKGROUND_FALLBACK_LANE_ENABLED,
     mandateReviewEnabled: env.MANDATE_REVIEW_ENABLED,

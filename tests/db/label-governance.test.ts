@@ -660,6 +660,8 @@ describe("the columns", () => {
       "permission_grants",
       // Switches and marks the platform keeps for itself.
       "platform_flags",
+      // A private graph: who owns it and which label is its base (docs/private-graphs.md). Part of the wall, as labels is.
+      "private_graphs",
       "prize_payouts",
       // The signed list of Minerval's own releases, as this deployment holds it (docs/releases.md): public facts about the software.
       "product_release_entries",

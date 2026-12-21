@@ -36,24 +36,41 @@ export const MIN_DECOMPOSITION_OWLS = 5;
 export const GRANTMAKER_SHARE = 0.1;
 
 /**
- * What a decomposition's Grantmaker pass is told about its share, so the
- * limit it works under is stated to it with the reason (CLAUDE.md, the
- * constraints on agents).
+ * What the Grantmaker pass of a mandate with a share of its own is told
+ * about that share, so the limit it works under is stated to it with the
+ * reason (CLAUDE.md, the constraints on agents). A decomposition and a
+ * passage submitted with assess_text (text-mandate-service.ts) have one.
  */
-export function grantmakerShareNote(shareOwls: number, leftOwls: number, pass: "planning" | "review"): string {
+export function grantmakerShareNote(
+  shareOwls: number,
+  leftOwls: number,
+  pass: "planning" | "review",
+  origin?: string | null
+): string {
   const left = Math.max(0, Math.round(leftOwls * 1000) / 1000);
+  const text = origin === "assess_text";
   return (
     `\n\n## Your share of this budget\n\n` +
-    `This mandate is a decomposition a reader bought on one claim. Your own passes ` +
+    (text
+      ? `This mandate is a reader's request to assess the claims of one passage, given in its notes. `
+      : `This mandate is a decomposition a reader bought on one claim. `) +
+    `Your own passes ` +
     `(this planning, and the reviews that pick up what each pass finds) share ` +
-    `${shareOwls} owls, a tenth of its budget, so that the rest goes to the work itself. ` +
+    `${shareOwls} owls, ${text ? "a fifth" : "a tenth"} of its budget, so that the rest goes to the work itself. ` +
     `${left} owls of that share are left` +
     (pass === "planning" ? `; this planning pass may use up to half of the share. ` : `. `) +
     `No review runs once the share is spent, and when its plan's work is done the ` +
     `mandate completes and refunds the rest. Plan so the work you put in now carries ` +
-    `the mandate; the plan always opens with a fresh pass on the claim, added on the standard tier ` +
-    `if you leave it out. Put it first yourself, with the variant and budget you choose, if the ` +
-    `claim warrants the strong model and the escrow can hold that budget.`
+    `the mandate` +
+    (text
+      ? `.` +
+        (pass === "planning"
+          ? ` This planning pass contributes nothing to the graph; your first review pass opens as soon as ` +
+            `the plan runs, and it can propose the claims the graph does not hold with submit_contribution.`
+          : ``)
+      : `; the plan always opens with a fresh pass on the claim, added on the standard tier ` +
+        `if you leave it out. Put it first yourself, with the variant and budget you choose, if the ` +
+        `claim warrants the strong model and the escrow can hold that budget.`)
   );
 }
 

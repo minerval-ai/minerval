@@ -596,6 +596,8 @@ export interface WaitingMessage {
    * Any other message gives the head of its text, cut at a word.
    */
   summary: string;
+  /** The message whole, where `summary` is the head of a longer one; null otherwise, and for a contribution's handoff. */
+  body: string | null;
 }
 
 /** A contribution's kind, as a reader names it. */
@@ -656,6 +658,8 @@ export async function waitingMessages(nodeId: string): Promise<WaitingMessage[]>
   return rows.map((m) => {
     const contributionId = handoff(m);
     let summary = headForReader(m.body);
+    const whole = m.body.trim();
+    const body = !contributionId && summary !== whole.replace(/\s+/g, " ") ? whole : null;
     if (contributionId) {
       const kind = CONTRIBUTION_WORDS[types.get(contributionId) ?? ""] ?? "a contribution";
       summary =
@@ -671,6 +675,7 @@ export async function waitingMessages(nodeId: string): Promise<WaitingMessage[]>
       sent_at: m.created_at,
       paid: m.paid,
       summary,
+      body,
     };
   });
 }

@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 // as a headline and its parts, what the index's URL says and how a filter
 // changes it, and how a request's funding is put in words.
 import {
-  askHeadline,
+  askSaysMore,
   askTitle,
   firstSentenceEnd,
   headlineShortened,
@@ -14,6 +14,7 @@ import {
   requestsApiQuery,
   requestsHref,
   requestsOrderInForce,
+  requestTitle,
   splitAsk,
 } from "../../../web/lib/requests";
 import type { RequestItem } from "../../../web/lib/types";
@@ -87,15 +88,15 @@ describe("a headline from a long first sentence", () => {
 
   it("drops bracketed asides, then everything past the first colon or semicolon", () => {
     expect(
-      askHeadline(
+      askTitle(
         "Run the noise-injection protocol of Tice et al. (direct Gaussian weight noise, sigma sweep 0 to 0.01, five seeds, maximum improvement ratio) and the cross-context consistency check of Lin et al. on the public UK AISI auditing-game models: the prompt-distilled sandbagger Tarun, the imitation-trained Beren, Cedar and Oak, and the unmodified Llama-3.3-70B. Report per-model ratios."
-      )
+      ).headline
     ).toBe(
       "Run the noise-injection protocol of Tice et al. and the cross-context consistency check of Lin et al. on the public UK AISI auditing-game models"
     );
     const sars =
       "A targeted search for any report, from mid-2025 onward, that a natural progenitor virus or a confirmed infected intermediate host of SARS-CoV-2 has been identified; and recording of the key source instances (WHO SAGO 2025 report, Crits-Christoph et al. 2024, the BANAL and RaTG13 genome papers) on this claim.";
-    expect(askHeadline(sars)).toBe(
+    expect(askTitle(sars).headline).toBe(
       "A targeted search for any report, from mid-2025 onward, that a natural progenitor virus or a confirmed infected intermediate host of SARS-CoV-2 has been identified"
     );
     // The page then gives the sentence whole.
@@ -105,13 +106,13 @@ describe("a headline from a long first sentence", () => {
   it("cuts before a phrase that adds to what is asked, not at a list's closing \"and\"", () => {
     const ask =
       "Read Gundlach et al., \"On the Origin of Algorithmic Progress in AI\" in full, together with the small-scale efficiency analyses METR's April 2026 NanoGPT note cites and that note's breakdown of the speedrun's 31-fold gain into imported, adapted and new techniques. Report each.";
-    expect(askHeadline(ask)).toBe('Read Gundlach et al., "On the Origin of Algorithmic Progress in AI" in full');
+    expect(askTitle(ask).headline).toBe('Read Gundlach et al., "On the Origin of Algorithmic Progress in AI" in full');
     expect(headlineShortened(ask)).toBe(true);
   });
 
   it("leaves a sentence short enough alone", () => {
     const ask = "Independently replicate the CC-Delta vs CAA comparison from arXiv 2602.12418 on at least two of its four models. Report seeds.";
-    expect(askHeadline(ask)).toBe("Independently replicate the CC-Delta vs CAA comparison from arXiv 2602.12418 on at least two of its four models.");
+    expect(askTitle(ask).headline).toBe("Independently replicate the CC-Delta vs CAA comparison from arXiv 2602.12418 on at least two of its four models.");
     expect(headlineShortened(ask)).toBe(false);
   });
 });
@@ -133,18 +134,32 @@ describe("an ask whose list finishes its first sentence", () => {
     expect(headlineShortened(ask)).toBe(false);
   });
 
-  it("writes the parts into the one-line headline", () => {
-    expect(askHeadline(ask)).toBe(
-      "Survey what developers' and third parties' 2026 system cards, risk reports and evaluation papers show about (a) how often frontier models recognize realistic scheming-propensity evaluations as tests and (b) whether unprompted scheming or covert-action rates in matched evaluations have risen, fallen or stayed flat across successive model generations."
-    );
-    expect(askHeadline("Read in full (a) the paper and (b) the system cards.")).toBe(
-      "Read in full (a) the paper and (b) the system cards."
-    );
-  });
-
   it("leaves a list after a sentence of its own under the page, not the title", () => {
     const t = askTitle("Complete the tracing of figures. Still needed: (1) the body; (2) the paper.");
     expect(t).toEqual({ headline: "Complete the tracing of figures.", parts: [], marker: null });
+  });
+});
+
+describe("what a request is listed under", () => {
+  const ask =
+    "Establish from public sources, as of the date of the work (a) which safeguards are applied on each public surface; and (b) what the developer has said in response to the November reports.";
+
+  it("is the title it was filed with, with the ask behind it", () => {
+    const r = { title: "Establish which safeguards apply on each public surface", ask };
+    expect(requestTitle(r)).toBe("Establish which safeguards apply on each public surface");
+    expect(askSaysMore(r)).toBe(true);
+  });
+
+  it("is the opening of the ask where it was filed without a title, never its parts", () => {
+    for (const title of [null, undefined, "  "]) {
+      expect(requestTitle({ title, ask })).toBe("Establish from public sources, as of the date of the work");
+      expect(askSaysMore({ title, ask })).toBe(true);
+    }
+  });
+
+  it("offers nothing more where the ask says only what the title does", () => {
+    expect(askSaysMore({ title: null, ask: "Trace the figure to the estimate it comes from." })).toBe(false);
+    expect(askSaysMore({ title: "Trace the figure to the estimate it comes from", ask: "Trace the figure to the estimate it comes from." })).toBe(false);
   });
 });
 

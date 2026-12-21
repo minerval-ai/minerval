@@ -71,6 +71,7 @@ import { tagRoutes } from "../routes/tags.js";
 import { graphRoutes } from "../routes/graph.js";
 import { requestRoutes } from "../routes/requests.js";
 import { permissionRoutes } from "../routes/permissions.js";
+import { privateGraphRoutes } from "../routes/private-graphs.js";
 import { releaseRoutes } from "../routes/releases.js";
 import { outboundRoutes } from "../routes/outbound.js";
 import { outwardRoutes } from "../routes/outward.js";
@@ -225,6 +226,9 @@ export async function buildApp() {
   // these routes, so it has none of their tools either.
   if (membersOnly(config)) {
     await app.register(permissionRoutes);
+    // A private graph is labels of its own inside this database
+    // (docs/private-graphs.md), so it is mounted where labels are.
+    await app.register(privateGraphRoutes);
     // Releasing a page below its label needs a second label and the
     // permissions that say who may ask and who may release.
     await app.register(releaseRoutes);

@@ -1124,8 +1124,8 @@ export interface ConsistencySweepPrice {
 
 /**
  * What one sweep of a partition costs (#756): the variant's expected cost
- * per assessed node (observed once its sweeps have run, else its model's
- * price times the expected tokens a node takes; cost-estimate-service
+ * per assessed node (its model's price times the expected tokens a node
+ * takes; cost-estimate-service
  * estimateConsistencyNodeCostMicroUsd) times the partition's assessed
  * nodes (at least CONSISTENCY_SWEEP_MIN_NODES), with the variant's cap as
  * the ceiling only. The price follows the work, so a big tag or the
@@ -1162,7 +1162,7 @@ export async function priceConsistencySweep(
   return consistencySweepPrice(
     variant,
     assessedNodes,
-    await estimateConsistencyNodeCostMicroUsd(variant, CONSISTENCY_SWEEP_MIN_NODES)
+    await estimateConsistencyNodeCostMicroUsd(variant)
   );
 }
 
@@ -1222,8 +1222,8 @@ async function openDueConsistencySweeps(minTagClaims: number): Promise<void> {
     "the partition is no longer due a sweep"
   );
   const perNode = {
-    standard: await estimateConsistencyNodeCostMicroUsd("standard", CONSISTENCY_SWEEP_MIN_NODES),
-    strong: await estimateConsistencyNodeCostMicroUsd("strong", CONSISTENCY_SWEEP_MIN_NODES),
+    standard: await estimateConsistencyNodeCostMicroUsd("standard"),
+    strong: await estimateConsistencyNodeCostMicroUsd("strong"),
   };
   for (const p of due) {
     const ref = partitionRef(p);
@@ -2518,8 +2518,8 @@ export async function openSweepRows(partition: PartitionStatus): Promise<string>
   const ref = partition.partition === "tag" ? partition.tag_id! : "residual";
   const group = CONSISTENCY_GROUP(ref);
   const perNode = {
-    standard: await estimateConsistencyNodeCostMicroUsd("standard", CONSISTENCY_SWEEP_MIN_NODES),
-    strong: await estimateConsistencyNodeCostMicroUsd("strong", CONSISTENCY_SWEEP_MIN_NODES),
+    standard: await estimateConsistencyNodeCostMicroUsd("standard"),
+    strong: await estimateConsistencyNodeCostMicroUsd("strong"),
   };
   for (const variant of ["standard", "strong"] as const) {
     // A row already running keeps its price; any other is (re)opened at

@@ -60,7 +60,7 @@ import { GATE_ACTS, GATE_KINDS, GATE_MODES, GATE_SCOPES } from "../services/gate
 import { fundBelow, offerToGate } from "../services/gate-service.js";
 import { makeSelection } from "../services/gate-selection.js";
 import { FLOW_WORDS, GateError, endGateSetting, gatesFor, keepCurrentWords, setGate, setGateMode } from "../services/gate-settings-service.js";
-import { destinationProblem, keptReferWhen, policyVersionRecord, readablePolicies, savePolicyVersion } from "../services/redaction-policy.js";
+import { BoundaryRefused, destinationProblem, keptReferWhen, policyVersionRecord, readablePolicies, savePolicyVersion } from "../services/redaction-policy.js";
 import {
   HOLD_REASONS,
   askedReleases,
@@ -167,6 +167,7 @@ async function offerSelection(request: FastifyRequest<{ Body: OfferBody }>, repl
     }
     return reply.code(201).send({ ...offered, selection_id: selectionId });
   } catch (err) {
+    if (err instanceof BoundaryRefused) return reply.code(422).send({ error: err.message, code: err.code });
     if (err instanceof ReleaseError || err instanceof GateError) return reply.code(STATUS[err.code] ?? 400).send({ error: err.message, code: err.code });
     throw err;
   }
@@ -212,6 +213,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
   ];
 
   const refuse = (reply: { code: (n: number) => { send: (b: unknown) => unknown } }, err: unknown) => {
+    if (err instanceof BoundaryRefused) return reply.code(422).send({ error: err.message, code: err.code });
     if (err instanceof ReleaseError || err instanceof GateError) {
       return reply.code(STATUS[err.code] ?? 400).send({ error: err.message, code: err.code });
     }

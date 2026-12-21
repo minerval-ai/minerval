@@ -57,6 +57,7 @@ import {
 } from "../../services/question-service.js";
 import {
   RequestError,
+  REQUEST_TITLE_MAX,
   fileRequest,
   listRequests,
   reviseRequest,
@@ -524,8 +525,8 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
       name: "file_request",
       description:
         "File a request (Part VII): something that would improve what the graph knows and that " +
-        "you are not doing in this run, beside your work, not in place of it. ask: what is " +
-        "asked for. why: what your judgment would become under its possible outcomes. " +
+        "you are not doing in this run, beside your work, not in place of it. title: what is " +
+        "asked for, in a line. ask: what is asked for, in full. why: what your judgment would become under its possible outcomes. " +
         "satisfied_by: what would satisfy it. A request asks for what would decide the matter " +
         "either way, never a particular result. It bears on nodes (claim_ids), sources " +
         "(source_ids, or source_urls for one the graph may not hold), or something the graph " +
@@ -546,12 +547,18 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
       input_schema: {
         type: "object" as const,
         properties: {
+          title: {
+            type: "string",
+            description:
+              `What is asked for, in a line of at most ${REQUEST_TITLE_MAX} characters; a longer one is refused. It is what ` +
+              "a list shows in place of the ask (beside the node, in the index, in a browser tab), with the ask " +
+              "one step behind it, so it is read without the ask.",
+          },
           ask: {
             type: "string",
             description:
-              "What is asked for. Its first sentence is the request's title wherever it is listed, beside the node " +
-              "and in the index, so it says the thing asked for on its own. Like why and satisfied_by, it is read by " +
-              "the people who could take the request up, in the voice of the graph (§IV.5).",
+              "What is asked for, in full. Like title, why and satisfied_by, it is read by the people who could take " +
+              "the request up, in the voice of the graph (§IV.5).",
           },
           why: { type: "string" },
           satisfied_by: { type: "string" },
@@ -586,7 +593,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
           bears_on_text: { type: "string" },
           budget_usd: { type: "number", description: "What doing it should cost, in USD; omit to have it scoped first." },
         },
-        required: ["ask", "why", "satisfied_by"],
+        required: ["title", "ask", "why", "satisfied_by"],
       },
     },
     {
@@ -616,7 +623,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
     {
       name: "revise_request",
       description:
-        "Sharpen a request you keep: reword what it asks, why, or what would satisfy it, or put " +
+        "Sharpen a request you keep: reword its title, what it asks, why, or what would satisfy it, or put " +
         "it to a party. Keep its sense; a different ask is a different request. budget_usd sets " +
         "what doing it should cost: the full work is priced at it and opens for funding again, " +
         "so when work came back short, set it to what the rest would take.",
@@ -624,6 +631,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
         type: "object" as const,
         properties: {
           request_id: { type: "string" },
+          title: { type: "string", description: `At most ${REQUEST_TITLE_MAX} characters; a longer one is refused.` },
           ask: { type: "string" },
           why: { type: "string" },
           satisfied_by: { type: "string" },
@@ -1330,12 +1338,16 @@ async function executeKindToolImpl(
         if (!sourceIds.includes(source.id)) sourceIds.push(source.id);
       }
       const claimIds = ids(input.claim_ids);
+      if (!optStr(input.title)) {
+        return refuse(`A request needs a title: what it asks for, in a line of at most ${REQUEST_TITLE_MAX} characters.`);
+      }
       // Asked first, so a duplicate is visible before it is filed.
       const open = [
         ...(await Promise.all(claimIds.map((c) => listRequests({ claimId: c, live: true, limit: 20 })))).flatMap((r) => r.items),
         ...(await Promise.all(sourceIds.map((sid) => listRequests({ sourceId: sid, live: true, limit: 20 })))).flatMap((r) => r.items),
       ];
       const { id, matching } = await fileRequest({
+        title: str(input.title),
         ask: str(input.ask),
         why: str(input.why),
         satisfiedBy: str(input.satisfied_by),
@@ -1366,7 +1378,7 @@ async function executeKindToolImpl(
         `Request ${id} filed.` + review + (others.length ? duplicateNote : "") + matchingNote(matching),
         {
           request_id: id,
-          ...(others.length ? { open_requests: others.map((r) => ({ id: r.id, ask: r.ask })) } : {}),
+          ...(others.length ? { open_requests: others.map((r) => ({ id: r.id, title: r.title, ask: r.ask })) } : {}),
           ...(matching?.ran ? { matched_with: matching.matches.map((m) => ({ kind: m.kind, id: m.id, name: m.name })) } : {}),
         }
       );
@@ -1395,6 +1407,7 @@ async function executeKindToolImpl(
         ...(offset + items.length < total ? { next_offset: offset + items.length } : {}),
         requests: items.map((r) => ({
           id: r.id,
+          title: r.title,
           ask: r.ask,
           why: r.why,
           satisfied_by: r.satisfied_by,
@@ -1433,7 +1446,7 @@ async function executeKindToolImpl(
       // here keeps this label's take-up of it (request-adoption-service.ts).
       const denied = await mayKeep(str(input.request_id), ctx);
       if (denied) return refuse(denied);
-      const rewords = ["ask", "why", "satisfied_by", "who_could", "addressed_to", "addressee_account_id", "addressee_identifier"].some(
+      const rewords = ["title", "ask", "why", "satisfied_by", "who_could", "addressed_to", "addressee_account_id", "addressee_identifier"].some(
         (k) => input[k] !== undefined
       );
       if (!rewords && input.budget_usd === undefined) return refuse("Nothing to revise.");
@@ -1445,6 +1458,7 @@ async function executeKindToolImpl(
       if (rewords) {
         await reviseRequest({
           requestId,
+          title: input.title === undefined ? undefined : str(input.title),
           ask: input.ask === undefined ? undefined : str(input.ask),
           why: input.why === undefined ? undefined : str(input.why),
           satisfiedBy: input.satisfied_by === undefined ? undefined : str(input.satisfied_by),

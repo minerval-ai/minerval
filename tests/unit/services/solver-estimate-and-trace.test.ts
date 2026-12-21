@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * Two small changes the solver needs (docs/mathematics.md §7.2, §7.4): the
- * cost estimator groups the solver's series by run_id rather than
- * claim_id, per variant, falling back to the mandate's priors; and
+ * Two things the solver needs (docs/mathematics.md §7.2, §7.4): an attempt
+ * is funded at its mandate's stated figure for the variant; and
  * TRACE_ALWAYS_AGENTS forces tracing on for the listed agents even where
  * TRACE_LEVEL would turn it off.
  */
@@ -16,9 +15,6 @@ const state = vi.hoisted(() => ({
     traceLevel: "off" as "off" | "full" | undefined,
     traceAlwaysAgents: ["math_solver"],
     owlCostMicroUsd: 1_000_000,
-    costEstimateWindowDays: 14,
-    costEstimateMinRuns: 5,
-    costEstimatePercentile: 0.8,
     stewardModel: "claude-sonnet-5-5",
     stewardStrongModel: "claude-opus-5-5",
   },
@@ -50,10 +46,7 @@ vi.mock("../../../src/services/allocation-policy-service.js", () => ({
   })),
 }));
 
-import {
-  estimateSolverAttemptCostMicroUsd,
-  resetCostEstimateCache,
-} from "../../../src/services/cost-estimate-service.js";
+import { estimateSolverAttemptCostMicroUsd } from "../../../src/services/cost-estimate-service.js";
 import { startAgentRun, traceLevel } from "../../../src/services/trace-service.js";
 
 beforeEach(() => {
@@ -62,37 +55,15 @@ beforeEach(() => {
   state.inserts = [];
   state.config.traceLevel = "off";
   state.config.env = "production";
-  resetCostEstimateCache();
 });
 
 describe("estimateSolverAttemptCostMicroUsd", () => {
-  it("groups the solver's live series by run_id and filters by variant", async () => {
+  it("is the funding mandate's stated figure for the variant, whatever past attempts spent", async () => {
     state.row = { runs: 7, est_cost: 91_000_000 };
-    const est = await estimateSolverAttemptCostMicroUsd({ model: "claude-opus-5-5", variant: "max" });
-    expect(est).toBe(91_000_000);
-    const { q, params } = state.queries[0]!;
-    const s = q.replace(/\s+/g, " ");
-    expect(s).toMatch(/GROUP BY u.run_id/);
-    expect(s).toMatch(/FROM proof_attempts p WHERE p.run_id = u.run_id/);
-    expect(s).not.toMatch(/GROUP BY claim_id/);
-    expect(params).toEqual(["math_solver", "claude-opus-5-5", 14, 0.8, "max"]);
-  });
-
-  it("falls back to the funding mandate's prior until five runs exist", async () => {
-    state.row = { runs: 3, est_cost: 91_000_000 };
-    expect(await estimateSolverAttemptCostMicroUsd({ model: "claude-opus-5-5", variant: "max" })).toBe(150_000_000);
-    expect(await estimateSolverAttemptCostMicroUsd({ model: "claude-opus-5-5", variant: "standard" })).toBe(60_000_000);
-    expect(
-      await estimateSolverAttemptCostMicroUsd({ model: "claude-opus-5-5", variant: "standard", grantId: "g1" })
-    ).toBe(70_000_000);
-  });
-
-  it("keeps the two variants as two series in the cache", async () => {
-    state.row = { runs: 9, est_cost: 40_000_000 };
-    expect(await estimateSolverAttemptCostMicroUsd({ model: "claude-opus-5-5", variant: "standard" })).toBe(40_000_000);
-    state.row = { runs: 9, est_cost: 120_000_000 };
-    expect(await estimateSolverAttemptCostMicroUsd({ model: "claude-opus-5-5", variant: "max" })).toBe(120_000_000);
-    expect(await estimateSolverAttemptCostMicroUsd({ model: "claude-opus-5-5", variant: "standard" })).toBe(40_000_000);
+    expect(await estimateSolverAttemptCostMicroUsd({ variant: "max" })).toBe(150_000_000);
+    expect(await estimateSolverAttemptCostMicroUsd({ variant: "standard" })).toBe(60_000_000);
+    expect(await estimateSolverAttemptCostMicroUsd({ variant: "standard", grantId: "g1" })).toBe(70_000_000);
+    expect(state.queries).toHaveLength(0);
   });
 });
 

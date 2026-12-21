@@ -1,7 +1,7 @@
 /**
  * What one allocation counts against its mandate's day (SQL fragment): its
  * whole amount while its run may still spend it, and what was actually spent
- * once it has settled. Budgets are set at the high end of what work costs and
+ * once it has settled. Budgets are set at what the work needs and
  * the unspent part returns at settlement, so counting amounts placed would
  * hold a mandate to a fraction of its rate; counting spend alone would let it
  * promise more than the day allows while runs are in flight.

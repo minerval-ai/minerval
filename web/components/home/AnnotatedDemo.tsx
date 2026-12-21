@@ -171,7 +171,7 @@ export function AnnotatedDemo() {
                 )}
                 <Link
                   className={styles.mOpen}
-                  href={c.id === "c-high" ? "/claims/inflation-2022" : "/claims"}
+                  href={c.id === "c-high" ? "/claims/inflation-2022" : "/graph"}
                 >
                   Open in graph →
                 </Link>

@@ -299,7 +299,7 @@ export const NOT_MIRRORED: Record<string, string> = {
   "claim_provenance_edges, claim_provenance_roots, claim_source_maps, claim_instance_readings, claim_instance_reading_log, source_relationships, examinations, examination_*, reading_citations, audit_notes":
     "The provenance story and examinations of sources: left for a later feed version.",
   "requests, request_targets, request_work":
-    "The public graph's own working state. A request's words, where it stands and the nodes it bears on travel in feed_requests and feed_request_targets. The work done on a request, and a request's bearing on a source, do not travel yet.",
+    "The public graph's own working state. A request's words, where it stands and the nodes it bears on travel in feed_requests and feed_request_targets. A request's title, the work done on it, and its bearing on a source do not travel yet.",
   "claim_formalizations, lean_checks, proof_attempts, attachments":
     "The mathematics feature's tables.",
   "agent_findings, agent_reports, audit_*, consistency_*, curation_requests, reconciliation_events":

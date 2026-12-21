@@ -40,6 +40,7 @@ const { state } = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../src/services/request-service.js", () => ({
+  REQUEST_TITLE_MAX: 120,
   getRequest: vi.fn(async () => state.request),
   notifyRequestKeeper: vi.fn(async () => true),
   recordWork: vi.fn(async () => ({ id: "w" })),

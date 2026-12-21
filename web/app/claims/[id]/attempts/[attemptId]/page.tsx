@@ -46,7 +46,7 @@ export default async function AttemptPage({
     return (
       <div className="col">
         <PageHead
-          back={detail ? { href: `/claims/${id}`, label: "claim page" } : { href: "/claims", label: "claims" }}
+          back={detail ? { href: `/claims/${id}`, label: "claim page" } : { href: "/graph", label: "the graph" }}
           title="Attempt not found."
         />
         <p style={{ color: "var(--muted)" }}>

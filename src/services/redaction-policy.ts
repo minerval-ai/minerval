@@ -374,6 +374,27 @@ export async function policyById(id: string): Promise<PolicyView | null> {
  * boundary is used. The caller has checked who is asking; this writes as
  * the tables' owner, since the two sides may share no label.
  */
+/**
+ * A boundary that cannot be: one side is a private graph's label
+ * (services/private-graph-service.ts). Nothing is released from or to a
+ * private graph's label, so no boundary is made with one. Answered as a
+ * refusal (422) wherever it reaches a route.
+ */
+export class BoundaryRefused extends Error {
+  statusCode = 422;
+  code = "PRIVATE_GRAPH_LABEL";
+  constructor() {
+    super("Nothing is released from or to a private graph's label: what is written there is read by the people its administrators granted, and by no one else.");
+  }
+}
+
+/** Refuse a boundary one of whose sides is a private graph's label. */
+export async function refusePrivateGraphBoundary(boundary: Boundary): Promise<void> {
+  const { graphsOfLabels } = await import("./private-graph-service.js");
+  const inGraph = await withSystemClearance(REASON_POLICY, () => graphsOfLabels([boundary.from, ...(boundary.to === null ? [] : [boundary.to])]));
+  if (inGraph.size > 0) throw new BoundaryRefused();
+}
+
 export async function savePolicyVersion(input: {
   boundary: Boundary;
   categories: readonly PolicyCategory[];
@@ -399,6 +420,7 @@ export async function savePolicyVersion(input: {
       problems,
     };
   }
+  await refusePrivateGraphBoundary(input.boundary);
   const { from, to } = input.boundary;
   const row = await withSystemClearance(REASON_POLICY, () =>
     withTransaction(async (tx) => {

@@ -110,6 +110,8 @@ describe("node inbox", () => {
     expect(await unread(node)).toBe(1);
     const waiting = await waitingMessages(node);
     expect(waiting.map((w) => w.summary)).toEqual(["arrived during the pass"]);
+    // Nothing was cut, so there is nothing more to open.
+    expect(waiting[0]!.body).toBeNull();
   });
 
   it("names a contribution's handoff by its kind for readers, not by the Steward's brief", async () => {
@@ -133,5 +135,8 @@ describe("node inbox", () => {
     expect(note!.contribution_id).toBeNull();
     expect(note!.summary).toMatch(/word…$/);
     expect(note!.summary.length).toBeLessThanOrEqual(201);
+    // A cut message is served whole beside its head; a handoff's brief never is.
+    expect(note!.body).toBe(`${"word ".repeat(60)}end`);
+    expect(handoff!.body).toBeNull();
   });
 });

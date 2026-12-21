@@ -445,7 +445,6 @@ still fix it. A machine setting always applies at a restart.
 | `pricing.cap_source_ingest_owls` | `CAP_SOURCE_INGEST_OWLS` | administrators | live | `10` | The most reading a submitted source costs. |
 | `pricing.cap_extension_analysis_owls` | `CAP_EXTENSION_ANALYSIS_OWLS` | administrators | live | `1` | The most the analysis of one page costs, and that run's budget. |
 | `pricing.cap_text_analysis_owls` | `CAP_TEXT_ANALYSIS_OWLS` | administrators | live | `0.1` | The most a call to match_claim or extract_claims costs. |
-| `pricing.cap_text_assessment_owls` | `CAP_TEXT_ASSESSMENT_OWLS` | administrators | live | `10` | The most a call to assess_text costs, and that run's budget. |
 | `pricing.owls` | `OWLS` | administrators | restart | `sold` | Whether owls are sold, or created by this deployment's administrators. `sold`: Owls are bought, through Stripe where it is set up. `created`: The administrators create owls; nothing is sold. Needs accounts.reads at members. |
 | `pricing.model_price_refresh_hours` | `MODEL_PRICE_REFRESH_HOURS` | administrators | restart | `6` | How many hours apart the public lists of model prices are read. 0 never reads them. |
 | `pricing.model_prices` | `MODEL_PRICES` | administrators | live | empty | Prices this deployment states for models, for one the catalog does not price or in place of the catalog's. |
@@ -573,11 +572,8 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `allocation.est_steward_run_cost_owls` | `EST_STEWARD_RUN_COST_OWLS` | administrators | live | `1.4` | What a Steward pass is expected to cost, until recent runs say. |
-| `allocation.est_steward_run_cost_strong_owls` | `EST_STEWARD_RUN_COST_STRONG_OWLS` | administrators | live | `3.3` | What a strong Steward pass is expected to cost, until recent runs say. |
-| `allocation.cost_estimate_window_days` | `COST_ESTIMATE_WINDOW_DAYS` | administrators | live | `14` | How many days of runs a cost estimate is taken from. |
-| `allocation.cost_estimate_min_runs` | `COST_ESTIMATE_MIN_RUNS` | administrators | live | `5` | How many recent runs an estimate needs before it replaces the prior. |
-| `allocation.cost_estimate_percentile` | `COST_ESTIMATE_PERCENTILE` | administrators | live | `0.8` | Which point of recent runs' costs the estimate takes, from 0 to 1. |
+| `allocation.est_steward_run_cost_owls` | `EST_STEWARD_RUN_COST_OWLS` | administrators | live | `3` | What a Steward pass is funded at when its commissioner names no budget, in owls. |
+| `allocation.est_steward_run_cost_strong_owls` | `EST_STEWARD_RUN_COST_STRONG_OWLS` | administrators | live | `8` | What a strong Steward pass is funded at when its commissioner names no budget, in owls. |
 | `allocation.background_fallback_lane` | `BACKGROUND_FALLBACK_LANE_ENABLED` | administrators | live | `false` | Whether Steward runs go ahead with no General mandate behind them. |
 | `allocation.mandate_review` | `MANDATE_REVIEW_ENABLED` | administrators | live | `true` | Whether mandates' own review passes are funded. |
 | `allocation.mandate_review_move_fraction_per_pass` | `MANDATE_REVIEW_MOVE_FRACTION_PER_PASS` | administrators | live | `0.25` | The share of a mandate's escrow one review pass may move. |

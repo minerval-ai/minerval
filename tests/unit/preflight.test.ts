@@ -858,15 +858,15 @@ describe("features and work the run log leaves out", () => {
     expect(check("work_outside_the_run_log")).toMatchObject({
       status: "not_applicable",
       message:
-        "This deployment holds only public material, where the MCP tools match_claim, extract_claims and " +
-        "assess_text, and the naming of an Assistant conversation run without a log on purpose: " +
+        "This deployment holds only public material, where the MCP tools match_claim and " +
+        "extract_claims, and the naming of an Assistant conversation run without a log on purpose: " +
         "what they are given is a reader's own text.",
     });
     expect(check("work_outside_the_run_log", { holdsPrivate: true })).toMatchObject({
       status: "fail",
       blocking: false,
       message:
-        "The MCP tools match_claim, extract_claims and assess_text, and the naming of an Assistant conversation " +
+        "The MCP tools match_claim and extract_claims, and the naming of an Assistant conversation " +
         "are not written to a best-effort run log and have no switch, so on this deployment they handle private " +
         'material unlogged; put the log in record mode (run_log.mode = "record").',
     });
@@ -879,7 +879,7 @@ describe("features and work the run log leaves out", () => {
       ).toMatchObject({
         status: "pass",
         message:
-          "The run log is in record mode, where the MCP tools match_claim, extract_claims and assess_text, " +
+          "The run log is in record mode, where the MCP tools match_claim and extract_claims, " +
           "and the naming of an Assistant conversation are logged runs like any other.",
       });
     }

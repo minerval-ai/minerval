@@ -36,7 +36,7 @@ export function OtherArtifactView({ detail, fixture = false }: { detail: ClaimDe
   return (
     <article className="col">
       <PageHead
-        back={{ href: "/claims", label: "claims" }}
+        back={{ href: "/graph", label: "the graph" }}
         kicker="Artifact"
         tags={
           <>
