@@ -157,6 +157,8 @@ operator_steps:
 
 **Opus 5.6 and Sonnet 5.6.** Every role that ran on Opus 5.5 or on Fable 5.2 now defaults to Opus 5.6, and every role that ran on Sonnet 5.5 to Sonnet 5.6. The Assistant's two models are then one, so a conversation offers no choice of model unless `ASSISTANT_STANDARD_MODEL` names another; a conversation begun on a model no longer offered goes on with Opus 5.6. The Steward's strong pass is the standard pass's model at high effort with a larger budget; arbitration, the Grantmaker and an account holder's Assistant run at high effort too. A deployment's config file or environment that names a model keeps it: one copied from `deploy/minerval.example.toml` names the old ones until it is edited.
 
+**A role kept off the open web fetches nothing.** `fetches.web_tools_off_for` took the open-web tools out of a named role's toolset, but a tool that fetches as part of its work could still reach the web: an eval session found Stewards kept off the web reading pages through `provenance_read_source`, which fetches a source the graph holds no text for, or any URL it is given. Now every fetch in such a run is refused, whichever tool asks, and the run is told so; it still reads the sources whose text the graph holds. [docs/egress.md](../docs/egress.md), "Roles kept off the open web".
+
 ## What an upgrade asks
 
 **Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.

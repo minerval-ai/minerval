@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { sourceContentHash } from "../../../src/services/source-content.js";
+import { loadConfig } from "../../../src/config.js";
+import { runWithUsageContext } from "../../../src/llm/usage-context.js";
+import { WebFetchOffError } from "../../../src/llm/web-tools-off.js";
 
 // The source map service (#286) over a mocked DB: the mechanical quote
 // check and the text reduction it runs on, the validation every write
@@ -506,6 +509,25 @@ describe("readSourceContent", () => {
     expect(rest.truncated).toBe(false);
     expect(first.content + rest.content).toBe("word ".repeat(30).trim());
     expect(mocks.fetchPublicUrl).not.toHaveBeenCalled();
+  });
+
+  it("in a run kept off the open web, reads stored text but records no new source to fetch", async () => {
+    const config = loadConfig() as { webToolsOffFor: string[] };
+    const before = config.webToolsOffFor;
+    config.webToolsOffFor = ["steward"];
+    try {
+      routeQueries([
+        [/FROM sources WHERE id = \$1/, () => [stored]],
+        [/FROM sources WHERE url = \$1/, () => []],
+      ]);
+      await runWithUsageContext({ agent: "steward" }, async () => {
+        expect((await readSourceContent({ sourceId: SOURCE_A })).origin).toBe("stored");
+        await expect(readSourceContent({ url: "https://x.example/new" })).rejects.toBeInstanceOf(WebFetchOffError);
+      });
+      expect(mocks.getOrCreateSource).not.toHaveBeenCalled();
+    } finally {
+      config.webToolsOffFor = before;
+    }
   });
 
   it("fetches and stores a copy when the graph holds none, and creates a source for a new URL", async () => {
