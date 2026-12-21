@@ -12,7 +12,6 @@ import {
   Tip,
   WorkHead,
   WorkPage,
-  owls,
   plural,
   shortDay,
 } from "@/components/work/ui";
@@ -69,6 +68,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
     .join(" · ");
 
   const cap = account?.entitlement.caps_owls?.source_ingest;
+  const assessmentCap = account?.entitlement.caps_owls?.assessment;
   const balance = account?.entitlement.owl_balance;
   const createdHere = account?.entitlement.owls_created_here === true;
 
@@ -211,18 +211,16 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
           <AddSourceForm
             close={close}
             labels={labels}
+            price={{
+              reading: typeof cap === "number" ? cap : null,
+              assessment: typeof assessmentCap === "number" ? assessmentCap : null,
+              balance: typeof balance === "number" ? balance : null,
+            }}
             cost={
               <span>
-                Holds up to <b style={{ fontWeight: 600 }}>{typeof cap === "number" ? `${owls(cap)} ${cap === 1 ? "owl" : "owls"}` : "a ceiling of owls"}</b>
-                {typeof balance === "number" && (
-                  <>
-                    {" "}
-                    <span className="w-faint">·</span> you have {owls(balance)}
-                  </>
-                )}{" "}
-                <span className="w-faint">·</span> unused owls return{" "}
+                How the owls are held{" "}
                 <Tip>
-                  {`Reading a source is paid work: the ceiling is held from your balance when you submit, the cost is metered as the work runs and the unused part returns. If the source is not admitted, what was held is returned in full.${createdHere && typeof balance === "number" && typeof cap === "number" && balance < cap ? " Owls here are created by this deployment's administrators: ask one to add to your balance." : ""}`}
+                  {`Reading a source is paid work: the ceiling is held from your balance when you submit, the cost is metered as the work runs and the unused part returns. If the source is not admitted, what was held is returned in full. Each assessment is held the same way when it starts, not before.${createdHere && typeof balance === "number" && typeof cap === "number" && balance < cap ? " Owls here are created by this deployment's administrators: ask one to add to your balance." : ""}`}
                 </Tip>
               </span>
             }

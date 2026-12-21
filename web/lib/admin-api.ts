@@ -872,7 +872,7 @@ export interface SubmittedSource {
 
 export function submitSource(
   externalId: string,
-  body: { url: string; title?: string; content?: string; label?: string }
+  body: { url: string; title?: string; content?: string; label?: string; assess_claims?: number }
 ): Promise<SubmittedSource> {
   return accountFetch("/sources", { method: "POST", actingUser: externalId, body });
 }
