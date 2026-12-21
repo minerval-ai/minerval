@@ -729,6 +729,9 @@ async function runTurn(
             : []),
         ],
         model,
+        // The deployment's main choice for an account holder; a guest, and a
+        // person who picked the cheaper model, are on the standard tier.
+        frontier: !isGuestExternalId(user.externalId) && model === loadConfig().assistantModel,
         account: account!,
         conversationMicroUsd: convo.spentMicroUsd,
         charge,

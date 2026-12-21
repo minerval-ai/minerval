@@ -52,7 +52,7 @@ import {
   getGrantmakerSystemPromptBlocks,
 } from "../prompts/grantmaker.js";
 import { listSkills } from "../prompts/skills.js";
-import { modelSupportsLongRun } from "../models.js";
+import { frontierEffort, modelSupportsLongRun } from "../models.js";
 import { skillsForGrant } from "./skill-selection.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import {
@@ -826,6 +826,7 @@ async function runGrantmakerTurnImpl(input: {
     tools: [webSearch.tool, ...tools, ...skillLoader.definitions, ...getActiveSkillToolDefinitions(listSkills(), "grantmaker")],
     system,
     model,
+    ...frontierEffort(model),
     // A drafted mandate is one propose_mandate call carrying the whole plan,
     // and thinking draws on the same allowance. Streamed, a turn takes the
     // model's full output: nothing here is a spending limit (conversation

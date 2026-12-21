@@ -58,7 +58,8 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // production without it (docs/mathematics.md §6.4). Setting it also
   // turns on model tiering: every assess/reassess group carries a
   // 'strong' variant the allocators buy by marginal return. Opus 5.6,
-  // the standard pass's model: the variant is a larger budget on it.
+  // the standard pass's model: the variant is high effort and a larger
+  // budget on it.
   STEWARD_STRONG_MODEL: "claude-opus-5-6",
   // The researcher (#298): the instrument a Steward or a Grantmaker
   // launches for one bounded investigation, and the runner of document

@@ -2041,9 +2041,9 @@ one lookout whose brief warrants it. The load-bearing epistemic work
 judgments that are final or bought deliberately (arbitration, the Steward's
 strong pass, the Grantmaker) and the long runs whose budget already bounds
 them (the solver, the researcher's strong tier) are a tier of their own in
-`src/llm/models.ts` (`MODELS.frontier`), which runs Opus 5.6 as well: the
-Steward's strong pass differs from its standard one in the budget it is
-given.
+`src/llm/models.ts` (`MODELS.frontier`), which runs Opus 5.6 as well, at
+`high` effort or above: the Steward's strong pass differs from its standard
+one in its effort and in the budget it is given.
 
 **Refusals are shown as refusals.** A model's safety classifiers can decline
 a request (Opus 5.6, Sonnet 5.6, Fable and Haiku 5.5 all have them). No

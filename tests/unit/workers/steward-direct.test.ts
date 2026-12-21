@@ -76,7 +76,7 @@ describe("invokeStewardDirect", () => {
     });
     const out = await invokeStewardDirect({ trigger: "prize_claim", claimId: "c1", context: "prize claim pc1", jobId: "job1" });
     expect(out.model).toBe("strong-model");
-    expect(mocks.runClaimSteward).toHaveBeenCalledWith({ trigger: "prize_claim", claimId: "c1", context: "prize claim pc1", model: "strong-model" });
+    expect(mocks.runClaimSteward).toHaveBeenCalledWith({ trigger: "prize_claim", claimId: "c1", context: "prize claim pc1", model: "strong-model", tier: "strong" });
     expect(seen).toMatchObject({ jobId: "job1", claimId: "c1" });
     // The pass spends from what the funding job has left, and is shown where that comes from.
     expect(seen!.passBudget).toMatchObject({ microUsd: 4_000_000, source: expect.stringContaining("job funding this run") });

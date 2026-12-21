@@ -27,7 +27,8 @@ export const MODELS = {
    * (STEWARD_STRONG_MODEL), the Dispute Arbitrator, the Grantmaker, the
    * Assistant, the solver, and the researcher's strong tier. It runs the
    * strong tier's model, and is a key of its own so the two can be set apart
-   * by a one-line change here.
+   * by a one-line change here. Its judgments run at `high` effort
+   * (frontierEffort, below), where the strong tier's run at the default.
    */
   frontier: "claude-opus-5-6",
   /**
@@ -186,6 +187,21 @@ export function modelAcceptsTemperature(id: string): boolean {
  */
 export function modelSupportsLongRun(id: string): boolean {
   return /^claude-(fable|mythos|opus-5)/.test(claudeModelName(id) ?? "");
+}
+
+/**
+ * The effort the frontier tier's judgments run at: the Steward's strong
+ * pass, the Dispute Arbitrator, the Grantmaker and the Assistant. Spread
+ * into a call's options. Stated, because the tier's model defaults to
+ * `medium`, and because the strong tier runs the same model: it is what sets
+ * a strong pass apart beside its budget. Empty for a Claude model that takes
+ * no `effort` (Haiku 4.5, Sonnet 4.5 and earlier reject it with a 400); the
+ * other providers' adapters do not send one.
+ */
+export function frontierEffort(model: string): { effort?: "high" } {
+  const claude = claudeModelName(model);
+  if (claude && !/^claude-(fable|mythos|opus-5|opus-4-[5-9]|sonnet-5|sonnet-4-6|haiku-5)/.test(claude)) return {};
+  return { effort: "high" };
 }
 
 /**

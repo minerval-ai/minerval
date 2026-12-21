@@ -844,7 +844,7 @@ const configSchema = z.object({
   // real thing.
   // Production sets it to the frontier tier (Opus 5.6), the model the
   // standard pass runs on too: there the strong variant is the same model
-  // with a larger budget.
+  // at high effort, with a larger budget.
   stewardStrongModel: z.string().default(""),
   // What one Steward pass is funded at, in owls, by tier: the budget a
   // pass gets when whoever commissions it names none, and the cost in the
