@@ -519,6 +519,10 @@ that when a thing was made is not told by when it arrived. The delay is an
 act of the gate's setting on the item, shown like any delay, and a person
 at the gate may lift it.
 
+## A private graph's gate
+
+A private graph (docs/private-graphs.md, "What leaves a graph") has this gate at the boundary from each of its labels to the label every account reads. The differences are few. The party at the gate is the graph, and the people who consent for it are the graph's administrators, not the deployment's. One kind flows, a `proposal` whose parts are the wordings of new nodes. The boundary starts from a policy written for a graph. Where no mandate pays, the Redactor's run is paid from the owner's balance. It is set and read through the graph's own routes, so it works on an open graph, where the routes in this document are not mounted.
+
 ## What is not built
 
 - **A trial takes pasted text only.** Trying the Redactor again on an item

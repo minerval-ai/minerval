@@ -83,7 +83,7 @@ in general. For a specific question, go to the section:
 | Who does what: Steward, Matcher, Curator, Reviewer, Arbitrator, Redactor, Audit | Part VII |
 | Requests: work that would improve what the graph knows | §VII.3 |
 | Normative claims, and choices the argument leaves open | §I.3 |
-| What a private graph is, and what its admins owe the organization that runs it | §VIII.1 |
+| What a private graph is, and what its admins owe its owner | §VIII.1 |
 | What a private graph holds, and what belongs in one | §VIII.2 |
 | Labels: who may read what, and which outside services a run's text reaches | §VIII.3 |
 | Why a node can carry more than one judgment, one at each label | §VIII.4 |

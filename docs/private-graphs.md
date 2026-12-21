@@ -53,7 +53,7 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 | The preflight and the gate on agents' work (docs/deployment.md) | Not a private deployment: the gate is open and the checks are information | |
 | The sweeps that work label by label (`everyLabel`) | | A graph's label is swept once it holds a node |
 
-**What is not built yet.** What leaves a graph for the public graph (the gate), the money that keeps a graph's nodes assessed, artifacts at a graph's label, an organization's graph on the site, and moving a graph elsewhere are the later steps of #1535. The Assistant on the site works on the public graph only.
+**What is not built yet.** The money that keeps a graph's nodes assessed, artifacts at a graph's label, an organization's graph on the site, and moving a graph elsewhere are the later steps of #1535. The Assistant on the site works on the public graph only.
 
 **What it costs.** The database client keeps one pool of connections for each distinct clearance (`src/db/client.ts`): at most eight pools and twenty connections in use for a process, a pool closed once it has been quiet for ten seconds. That was sized for a deployment with a handful of labels and readers. On an open graph every reader with no graph shares one pool, and each person who reads a graph is a clearance of their own. What was measured is in the pull request that added this section.
 
@@ -116,9 +116,22 @@ Nothing of a private graph. To every route they work through, a graph's label is
 
 The people who run the deployment's database and its machines can read every row in it, a private graph's included. A support agent (docs/support.md) is shown an account's orders, jobs and mandates with their ids, labels and budgets, at any label, and not the text they are about. Row-level security keeps one account's requests from reading another's graph; it does not keep the operator out.
 
-## Releasing
+## What leaves a graph
 
-Nothing is released from or to a private graph's label. `POST /releases` and `PUT /redaction-policies` refuse one with `PRIVATE_GRAPH_LABEL`, and the gates page makes no boundary with one.
+One thing leaves a private graph: the wording of a node made in it, offered as a proposal to the label every account reads (`public` on an open graph). It passes the graph's gate, which is the gate docs/the-gate.md describes, at the boundary from each label of the graph to that label. Nothing else of the node is offered: not the document it was drawn from, the passage, a judgment made in the graph, or who added it. A page is not released from a graph's label, and the deployment's own routes make no boundary with one: `POST /releases` and `PUT /redaction-policies` refuse it with `PRIVATE_GRAPH_LABEL`.
+
+**The setting.** Nothing flows until an administrator of the graph turns it on (`PUT /private-graphs/:graph_id/gate`, or `propose_new_nodes` when the graph is made), and then only nodes made from then on are offered. The gate is set to `redactor` (what the Redactor lets through goes) or `person` (an administrator of the graph decides each wording as well); where none is set, a person decides. On the site, "Only you" makes a person's graph with the flow on and the gate set to `redactor` unless they untick it, and `/home/graph` changes both. A run at a label of the graph is told how the gate is set (`graphGateNote`, in the label note).
+
+**The flow** (`src/services/graph-gate-service.ts`, followed by the allocation scheduler):
+
+1. The wordings of the nodes found at one label on one look are one item at the gate, each wording a part, at most `WORDINGS_IN_ONE_ITEM` to an item so that one run reads them together. Claims, quantities and questions are offered; an artifact, a node that arrived through a gate, and one merged or retracted are not.
+2. The Redactor works on the item under the boundary's policy. A graph's boundary starts from a policy of its own (`GRAPH_GATE_CATEGORIES`, `GRAPH_GATE_REFER_WHEN` in `src/services/redaction-policy.ts`): the owner's own affairs, what only the graph's material shows, private persons, and when to ask the owner. The graph's administrators save a new version with `PUT /private-graphs/:graph_id/gate/policy`. The run is paid from the owner's balance; with too little there the item waits for funds.
+3. A wording that comes through as written is filed at the destination as a proposed node, by a contributor made for the graph whose name gives a handle and nothing of the graph (`A private graph (1a2b3c4d)`). A proposal is free and its review is paid as any free proposal's is, under the same hourly count on free contributions; one kept back by the count is filed on a later look. A wording a passage was removed from is not proposed, since a proposal with a gap is not the node. One the Redactor holds or refers waits for an administrator of the graph, who proposes it or keeps it (`POST /private-graphs/:graph_id/gate/decisions`).
+4. When review admits a proposal as a node in the same words and of the same kind, the graph's node is merged into it at the graph's label: the public node is the node from then on, and what the graph recorded on its own stays at its label. Admitted as a node worded otherwise, the two stay two and the graph is shown which node it became. One not admitted stays in the graph.
+
+What is proposed is not taken back: a consent is not withdrawn (constitution §VIII.6), and a node the public graph admitted is the public graph's.
+
+**Who is shown what.** `GET /private-graphs/:graph_id/gate` (`get_private_graph_gate`) gives a member of the graph the setting, the policy, the contributor the graph acts as, the estimate of a Redactor's run, and each wording offered at the labels they read with where it stands. Each setting and each policy version is in the graph's log. On the destination's side the gate keeps what it keeps for any boundary: the policy, and for each item its kind, how many parts, and the acts on it. On an open graph those rows are not served by a route or a view.
 
 ## What the database holds to
 
@@ -129,6 +142,8 @@ Migration `0244_private_graphs.sql`. Three triggers hold, for the owner's connec
 - `redaction_policies_graph_guard`: a boundary runs between two labels of one graph, or from a graph's label to the deployment's base label, and never from a graph's label to outside (`MVL22`).
 
 `private_graphs` is a wall table, as `labels` is: a connection held to a clearance reads it and does not write it.
+
+Migration `0248_graph_gate.sql` adds `graph_proposals` (one row for each wording a graph offered, at the graph's label), the graph's setting and contributor on `private_graphs`, and the graph a party stands for on `parties`.
 
 Migration `0245_claims_label_index.sql` adds a partial index on the label of nodes that are not at `public`, for the sweeps that ask whether a label holds any node.
 
@@ -150,5 +165,9 @@ Every write takes a signed-in session of one of the graph's administrators, as t
 | `POST /private-graphs/:graph_id/grants` | | its administrators, from a session |
 | `DELETE /private-graphs/:graph_id/grants/:grant_id` | | its administrators, from a session |
 | `GET /private-graphs/:graph_id/log` | `get_private_graph_log` | its administrators |
+| `GET /private-graphs/:graph_id/gate` | `get_private_graph_gate` | an account that belongs to the graph |
+| `PUT /private-graphs/:graph_id/gate` | | its administrators, from a session |
+| `PUT /private-graphs/:graph_id/gate/policy` | | its administrators, from a session |
+| `POST /private-graphs/:graph_id/gate/decisions` | | its administrators, from a session |
 
 A label is named in these routes by either of its names. A graph an account does not belong to answers 404, whoever asks.

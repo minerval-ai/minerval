@@ -32,6 +32,7 @@ import {
   ReleaseError,
   bothSides,
   ownOrganizationParty,
+  ownPartyAt,
   recordVersion,
   type RecordedVersion,
   type ReleaseRow,
@@ -53,6 +54,8 @@ export interface GateOffer {
     | { petitionId: string }
     | { reportId: string }
     | { proposalId: string }
+    /** The wordings a private graph offered on one look (graph-gate-service.ts). */
+    | { graphBatchId: string }
     /** A selection of nodes (gate-selection.ts), to arrive as themselves. */
     | { selectionId: string }
     /** `versionAt`: the version at `fromLabel` whose change is the reason for asking, where there is one. */
@@ -78,6 +81,8 @@ const subjectRefOf = (s: GateOffer["subject"]): string =>
             ? s.reportId
             : "proposalId" in s
               ? s.proposalId
+              : "graphBatchId" in s
+                ? s.graphBatchId
               : "selectionId" in s
                 ? s.selectionId
                 : s.nodeId;
@@ -98,7 +103,7 @@ interface Composed {
    * `needs`: the parties besides the organization itself whose material the part rests on, where that is known.
    * `descriptor`: the part's kind as the record names it, where it says more than `kind` (an argument's stance).
    */
-  parts: Array<{ kind: string; text: string; needs?: string[]; descriptor?: string }>;
+  parts: Array<{ kind: string; text: string; needs?: string[]; descriptor?: string; refId?: string }>;
 }
 
 /** What an account says when it will not do work a request asks for: the public graph's fixed list (request-take-up-service.ts). */
@@ -333,6 +338,23 @@ async function compose(offer: GateOffer): Promise<Composed | null> {
       parts: composed.parts.map((p) => ({ kind: p.kind, descriptor: p.descriptor, text: p.text, needs: p.needs })),
     };
   }
+  if (offer.kind === "proposal" && "graphBatchId" in offer.subject) {
+    // The wordings of the nodes a private graph made since its last look, each a part of one item. Nothing else of
+    // a node is in it: not the document it was drawn from, the passage, or any note made when it was created.
+    const rows = await rawQuery<{ id: string; node_kind: string; text: string; offered_at: Date }>(
+      `SELECT id, node_kind, text, offered_at FROM graph_proposals WHERE batch_id = $1 ORDER BY offered_at, id`,
+      [offer.subject.graphBatchId]
+    );
+    if (rows.length === 0) return null;
+    return {
+      at: rows[0]!.offered_at,
+      header: header({
+        arrives: GRAPH_PROPOSAL_ARRIVES,
+        parts: rows.map((r, i) => ({ part: i + 1, node_kind: r.node_kind })),
+      }),
+      parts: rows.map((r) => ({ kind: "proposed", text: r.text, refId: r.id })),
+    };
+  }
   if (offer.kind === "proposal") {
     const id = (offer.subject as { proposalId: string }).proposalId;
     const [proposal] = await rawQuery<{ text: string; node_kind: string; needs: string[]; written_at: Date; state: string }>(
@@ -374,6 +396,15 @@ async function compose(offer: GateOffer): Promise<Composed | null> {
 }
 
 /**
+ * What becomes of a private graph's proposals once they are through its
+ * gate, in the item's header where the Redactor and both sides read it.
+ */
+export const GRAPH_PROPOSAL_ARRIVES =
+  "Each part is the wording of one node, and nothing else of the node is here. A part that goes through as written is " +
+  "proposed on the other side as a new node, in those words, as a contribution reviewed like any other, by the " +
+  "contributor this graph acts as there. A part a passage was removed from is not proposed.";
+
+/**
  * What goes to outside the deployment, and how each leaves once the gate
  * has let it through (gate-outside.ts). The gate is the same; the public
  * graph is another deployment, so arrival there is a signed package or a
@@ -402,7 +433,7 @@ export async function offerToGate(offer: GateOffer): Promise<{ item_id: string; 
     const destination = offer.toLabel ?? publishedLabel();
     const [reach] = await rawQuery<{ reads: string[] }>(`SELECT minerval_labels_readable_from(ARRAY[$1::text]) AS reads`, [destination]);
     if (offer.toLabel === offer.fromLabel || reach!.reads.includes(offer.fromLabel)) return null;
-    const own = await ownOrganizationParty();
+    const own = await ownPartyAt(offer.fromLabel);
     if (!own) return null;
     const composed = await runAtLabel(offer.fromLabel, `composing ${GATE_KINDS[offer.kind]} for the gate`, () => compose(offer));
     if (!composed) return null;
@@ -451,7 +482,7 @@ export async function offerToGate(offer: GateOffer): Promise<{ item_id: string; 
       // wording), so that party's own setting of the gate applies to it.
       needs: [own.id],
       sourceIds: [],
-      parts: composed.parts.map((p) => ({ kind: p.kind, descriptor: p.descriptor ?? p.kind, refId: null, original: p.text, needs: [...new Set([own.id, ...(p.needs ?? [])])] })),
+      parts: composed.parts.map((p) => ({ kind: p.kind, descriptor: p.descriptor ?? p.kind, refId: p.refId ?? null, original: p.text, needs: [...new Set([own.id, ...(p.needs ?? [])])] })),
     };
     const itemId = existing?.id ?? (await recordVersion(release!, destination, version));
     return { item_id: itemId, state: await stateOf(itemId) };

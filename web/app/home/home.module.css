@@ -79,3 +79,25 @@ fieldset.where b, .providers b { font-weight: 600; color: var(--ink); margin-rig
 }
 .providers small { color: var(--muted); }
 .saved { font-family: var(--sans); font-size: 0.78rem; color: var(--st-verified); margin: 0; }
+
+/* A choice that belongs to the one above it. */
+fieldset.where label.nested { margin: 0.2rem 0 0.2rem 1.4rem; padding: 0.5rem 0.7rem; border-left: 2px solid var(--rule); background: var(--paper-sunk); }
+
+/* What leaves a graph: the gate's setting and the wordings at it. */
+.gate { display: grid; gap: 0.7rem; max-width: 40rem; margin-top: 0.9rem; font-family: var(--sans); font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft); }
+.gate fieldset { border: 1px solid var(--rule); border-radius: 3px; padding: 0.6rem 0.8rem; margin: 0; background: none; }
+.gate fieldset:disabled { opacity: 0.55; }
+.gate legend { padding: 0 0.3rem; color: var(--muted); font-size: 0.72rem; }
+.gate label { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.25rem 0; }
+.gate b { font-weight: 600; color: var(--ink); margin-right: 0.3rem; }
+.gate button { justify-self: start; }
+.policy { max-width: 40rem; margin-top: 0.9rem; font-family: var(--sans); font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft); }
+.policy summary { cursor: pointer; color: var(--link); }
+.policy dl { margin: 0.6rem 0 0; }
+.policy dt { font-weight: 600; color: var(--ink); margin-top: 0.5rem; }
+.policy dd { margin: 0; }
+.policy ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.proposalNote { display: block; margin-top: 0.25rem; font-family: var(--sans); font-size: 0.78rem; color: var(--muted); }
+.asLeft { display: block; margin-top: 0.25rem; font-size: 0.92rem; color: var(--ink-soft); }
+.decide { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+.decide button { font-size: 0.76rem; }
