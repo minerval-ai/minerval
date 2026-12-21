@@ -19,6 +19,18 @@ export function membersOnly(): boolean {
   return process.env.READS === "members";
 }
 
+// Whether private graphs are made on this public site (the API's
+// PRIVATE_GRAPHS=on on an open graph; docs/private-graphs.md, "On an open
+// graph"). There a signed-in person may hold rows only they read, so the
+// reads the web app makes for them name them (lib/viewer.ts) and are kept
+// for no one else. The web app is started with the same variable as the
+// API, and built with it, for the reason READS is: a page prerendered
+// without it is served without asking who reads. Unset, or any other
+// value, every read on the public site is for anybody, as it always was.
+export function privateGraphsOffered(): boolean {
+  return !membersOnly() && process.env.PRIVATE_GRAPHS === "on";
+}
+
 // How long a sign-in lasts in a members-only deployment, in seconds. The
 // API counts a person's groups for the same length of time after a sign-in
 // (SIGN_IN_VALID_HOURS there, the same variable), because a sign-in is the

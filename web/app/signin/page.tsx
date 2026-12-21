@@ -4,6 +4,7 @@ import { auth, oidcName } from "../../auth";
 import { signInRefusal } from "../../lib/sign-in";
 import { signInOptions } from "../../components/sign-in-options";
 import { isSafeRelativePath } from "../../lib/safe-redirect";
+import { membersOnly } from "../../lib/members";
 import { PageHead } from "../../components/PageHead";
 import { loadFeatures } from "../../lib/data";
 import { featureOn } from "../../lib/features";
@@ -21,7 +22,10 @@ export default async function SignInPage({
   // Why the last sign-in was turned back, when it was (auth.ts, signIn).
   const refusal = signInRefusal(error, withProviders, oidcName());
   // Same-site relative paths only — never an open redirect.
-  const redirectTo = isSafeRelativePath(callbackUrl) ? callbackUrl : "/account";
+  // With nowhere named, a person lands on their own home on the public site
+  // (app/home), and on their account in a members-only deployment, whose
+  // front page is the deployment's.
+  const redirectTo = isSafeRelativePath(callbackUrl) ? callbackUrl : membersOnly() ? "/account" : "/home";
 
   const session = await auth();
   if (session?.externalId) redirect(redirectTo);

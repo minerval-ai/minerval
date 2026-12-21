@@ -60,7 +60,7 @@ const GROUPS: { key: string; title: string; test: RegExp }[] = [
   { key: "fund", title: "Commissioning work", test: /^(order_assessment|fund_claim_assessment|fund_deep_decomposition|assess_text|fund_node|get_node_fund|withdraw_from_node_fund|cost_sheet)$|_orders?$|budget_job|eval_session|experiment_session/ },
   { key: "federation", title: "Published pages and mandates", test: /publish/ },
   { key: "grants", title: "Grants and mandates", test: /grant|mandate/ },
-  { key: "account", title: "Your account", test: /^(get_account|get_usage|list_owl_packs|get_owl_ledger|list_api_keys)$/ },
+  { key: "account", title: "Your account", test: /^(get_account|get_my_graph|get_usage|list_owl_packs|get_owl_ledger|list_api_keys)$/ },
   { key: "assistant", title: "The Assistant and pages", test: /assistant|^(save_page|list_pages|get_page|get_shared_page)$/ },
   { key: "sql", title: "SQL", test: /^query_sql$/ },
   { key: "transparency", title: "Runs, setups and health", test: /run|setup|prompt_set|features|queue|monitor|consistency|^get_version$|product_release/ },

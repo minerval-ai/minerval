@@ -37,6 +37,8 @@ import { loadFeatures } from "../../lib/data";
 import { featureOn } from "../../lib/features";
 import type { ContributorProfile, OpenPrizeClaim } from "../../lib/types";
 import { MastheadHeight } from "@/components/MastheadHeight";
+import { graphLabelOptions } from "@/components/account/GraphLabelChoice";
+import { listMyGraphs } from "../../lib/your-graph";
 import { PageHead } from "@/components/PageHead";
 import { grantText, listed } from "../../lib/admin-words";
 import { loadStanding } from "../../lib/standing";
@@ -143,6 +145,11 @@ export default async function AccountPage({
     myLabels:
       standing.state === "signed_in" ? await fetchMyLabels(externalId).catch(() => null) : null,
   }));
+  // The labels of the private graphs the person belongs to on the public
+  // site, which a new key may be made at (docs/private-graphs.md).
+  const graphLabelsRead = membersOnly()
+    ? Promise.resolve([])
+    : listMyGraphs(externalId).then(graphLabelOptions).catch(() => []);
   // Requests for help, what support has done to the account, and whether the
   // person supports accounts themselves (docs/support.md). None is needed for
   // the rest of the page, so a failure leaves the section empty.
@@ -201,6 +208,7 @@ export default async function AccountPage({
   // anyone can see; absence (no contributions yet) just hides the table.
   const [profile, [ledger, orders, jobs, grants], features, { standing, myLabels }, { orgs, acting }, [helpRequests, supportActs, supporter, operating]] =
     await Promise.all([profileRead, listsRead, featuresRead, standingRead, organizationsRead, supportRead]);
+  const graphLabels = await graphLabelsRead;
   const openHelp = helpRequests.filter((r) => r.status === "open");
 
   // Purchases are possible only when the API deployment has Stripe on; the
@@ -656,17 +664,18 @@ export default async function AccountPage({
         </div>
         {/* The prose sits level with the name and button, unless a label is
             asked for first: then the form is tall and they start together. */}
-        <div className={myLabels?.must_choose ? "acct-cols" : "acct-cols acct-cols-end"}>
+        <div className={myLabels?.must_choose || graphLabels.length > 0 ? "acct-cols" : "acct-cols acct-cols-end"}>
           <p className="acct-prose acct-main acct-measure">
             Keys authenticate requests to the Minerval API as you (header <code>x-api-key</code>).
             Create one for each surface
             {extensionOn && <>, a CLI or the browser extension,</>} so that each can be revoked on
             its own.
           </p>
-          <div className={myLabels?.must_choose ? "acct-side acct-side-wide" : "acct-side"}>
+          <div className={myLabels?.must_choose || graphLabels.length > 0 ? "acct-side acct-side-wide" : "acct-side"}>
             <KeyCreator
               extension={extensionOn}
               labels={myLabels}
+              graphLabels={graphLabels}
               organizations={orgs
                 .filter((o) => o.role === "admin" || (o.permissions ?? []).length > 0)
                 .map((o) => ({ id: o.id, name: o.name }))}

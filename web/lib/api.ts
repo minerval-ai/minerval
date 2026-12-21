@@ -86,14 +86,20 @@ async function errorCode(res: Response): Promise<string | undefined> {
 // answer shared between readers for a short window, because the graph
 // changes as claims are reassessed.
 //
+// Where private graphs are made on the public site, a signed-in reader is
+// named and their answer kept for no one, since it may hold rows only they
+// read; everyone else is served as above.
+//
 // In a members-only deployment (lib/members.ts) the API answers by who is
 // reading, so the read names the signed-in reader and its answer is kept
 // for no one. A visitor who is not signed in is named as nobody, and the
 // API refuses the read.
 async function readOptions(): Promise<RequestInit & { next?: { revalidate: number } }> {
   const key: Record<string, string> = KEY ? { "x-api-key": KEY } : {};
-  if (!membersOnly()) return { headers: key, next: { revalidate: 30 } };
   const viewer = await viewerExternalId();
+  // The public graph, read by nobody in particular. viewerExternalId names
+  // someone there only where private graphs are made and they are signed in.
+  if (!membersOnly() && !viewer) return { headers: key, next: { revalidate: 30 } };
   return {
     headers: { ...key, ...(viewer ? { "x-acting-user": viewer } : {}) },
     cache: "no-store",

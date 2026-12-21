@@ -60,16 +60,19 @@ describe("a build for the public graph", () => {
   it("does not see files named for a members-only build", async () => {
     for (const reads of [undefined, "open", "anything-else"]) {
       const config = await configUnder(reads);
-      expect(config.pageExtensions, String(reads)).toEqual(["tsx", "ts", "jsx", "js"]);
+      expect(config.pageExtensions, String(reads)).toEqual(["open.ts", "tsx", "ts", "jsx", "js"]);
       expect(config.env.MINERVAL_BUILT_READS).toBe("open");
     }
   });
 
-  it("has no proxy: the only proxy file is the members-only one", () => {
+  it("runs one proxy, on the front page alone: a signed-in visitor is sent to their own home", () => {
     for (const name of ["proxy.ts", "proxy.js", "middleware.ts", "middleware.js"]) {
       expect(existsSync(join(WEB, name)), name).toBe(false);
     }
     expect(existsSync(join(WEB, "proxy.members.ts"))).toBe(true);
+    const open = readFileSync(join(WEB, "proxy.open.ts"), "utf8");
+    expect(open).toContain('export const config = { matcher: ["/"] };');
+    expect(open).toContain('to.pathname = "/home"');
   });
 
   it("has none of a private deployment's pages: each is a .members.tsx file", () => {

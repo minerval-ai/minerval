@@ -760,8 +760,11 @@ a members-only build has either:
 with `READS=members`. A file named `page.members.tsx` is then a page, and
 `proxy.members.ts` the proxy; in any other build Next does not see them. So
 the public site has none of a private deployment's pages, compiles none of
-their code, and runs no proxy in front of its requests
-(`tests/unit/web/members-gate.test.ts`). What a private deployment adds to
+their code, and does not run the gate
+(`tests/unit/web/members-gate.test.ts`). The reverse holds for a file named
+`*.open.ts`: there is one, `proxy.open.ts`, the public build's proxy, which
+matches the front page alone and sends a signed-in visitor to their home
+(docs/private-graphs.md, "Your graph"). What a private deployment adds to
 the site is named this way.
 
 **The pages a members-only build adds.** A sidebar on every page lists

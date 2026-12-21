@@ -53,7 +53,7 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 | The preflight and the gate on agents' work (docs/deployment.md) | Not a private deployment: the gate is open and the checks are information | |
 | The sweeps that work label by label (`everyLabel`) | | A graph's label is swept once it holds a node |
 
-**What is not built yet.** Nothing puts material into a graph on an open graph through a route: sources, proposals and agents' work at a graph's label are the next step of #1535. Until then a graph there is its labels, its grants and its log.
+**What is not built yet.** What leaves a graph for the public graph (the gate), the money that keeps a graph's nodes assessed, artifacts at a graph's label, an organization's graph on the site, and moving a graph elsewhere are the later steps of #1535. The Assistant on the site works on the public graph only.
 
 **What it costs.** The database client keeps one pool of connections for each distinct clearance (`src/db/client.ts`): at most eight pools and twenty connections in use for a process, a pool closed once it has been quiet for ten seconds. That was sized for a deployment with a handful of labels and readers. On an open graph every reader with no graph shares one pool, and each person who reads a graph is a clearance of their own. What was measured is in the pull request that added this section.
 
@@ -80,6 +80,27 @@ A run at a label is served only by a model provider or outside service cleared f
 ### Duplicates across a graph and the public graph
 
 The reconcile scan (`scanReconcileCandidates`, `src/services/curation-service.ts`) looks up each recent node's nearest neighbour. Where labels are held it also looks up the nearest among the nodes the anchor's own label reads, so a node of somebody's graph that sits closest to a public node does not stand in for the public node's nearest public neighbour. A pair across a graph and `public` is put to the Curator at the graph's label, on the graph's node, and nothing is written at `public`.
+
+### Your graph
+
+A signed-in person's home on the public site is `/home`, "Your graph" (`web/app/home`). A signed-in visitor to `/` is sent there (`web/proxy.open.ts`, the public build's only proxy, which matches the front page alone); `/?front=1` is the public front page for someone signed in, and signing in with nowhere named lands on `/home`. The page asks for no private material: a person who has only used the public graph sees the same page with no graph on it.
+
+It is drawn from one read, `GET /users/me/graph` (`src/services/your-graph-service.ts`, the tool `get_my_graph`):
+
+- `added` counts the nodes the account proposed, the sources it filed and its other contributions, and how many await review; `recent` and `material` are the newest of each, every row with its label.
+- `changes` is the change stream (`listGraphChanges`, docs/mcp.md) asked about the nodes the account's additions touch: the node a contribution is on or became, and the nodes read out of a source it filed. It follows the hundred most recently touched, which is the stream's own cap on `under`, and returns the newest thirty changes since `since` (thirty days back when absent).
+- `graphs` is the private graphs the account belongs to, each label with how many nodes and sources it holds; `may_make_graph` says whether the account could make its own now.
+- `connections` counts the account's API keys and connected applications by the label each was made at.
+
+Every query runs as the request does, so a row at a graph's label is counted or returned only to a caller who reads it: a key made for the public graph gets the same read without the graph's rows.
+
+**Filing from the page.** The page's form files a source (`POST /sources`) on the public graph or at a label of a graph the person reads. "Only you" is offered to a person with no graph where graphs may be made, and makes their graph (`POST /private-graphs`) before filing at its base label, so nobody sets a graph up before keeping something private.
+
+**Who is sent a graph's text.** `/home/graph` lists each label of the person's graphs with who reads it and the model providers and outside services set up where the graph is hosted (`providers_here` on `GET /private-graphs/:graph_id`, each with what it is sent text for), ticked where the label is cleared. An administrator of the graph changes the ticks there; `providers_fixed` says the host's settings fix them. The graph's log is below.
+
+**Keys and connections.** `/account` (API keys) and the consent page a connecting application opens (`/oauth/consent`) ask a person who belongs to a graph where the key or the application works: the public graph, which is what is chosen when nothing is, or a label of a graph.
+
+**Reading private rows on the site.** The public site's pages read the graph for anybody and share the answer for thirty seconds. Where private graphs are made (the web app started and built with `PRIVATE_GRAPHS=on`, as the API is), a signed-in person's reads name them and are kept for no one (`web/lib/viewer.ts`, `web/lib/api.ts`), so a node, source or contribution only they read opens on its usual page. A visitor who is not signed in is served as before.
 
 ## What the deployment's administrators are shown and may do
 
@@ -117,6 +138,7 @@ Every write takes a signed-in session of one of the graph's administrators, as t
 
 | Route | Tool | Who |
 |---|---|---|
+| `GET /users/me/graph` | `get_my_graph` | signed in: what the account added, its graphs, what changed under its nodes, and what it connected ("Your graph") |
 | `GET /private-graphs` | `list_private_graphs` | signed in: the graphs you belong to, with the labels of each you read |
 | `POST /private-graphs` | | signed in, from a session: your own graph, or with `owner_id` an organization's you are an admin of |
 | `GET /private-graphs/:graph_id` | `get_private_graph` | an account that belongs to the graph |
