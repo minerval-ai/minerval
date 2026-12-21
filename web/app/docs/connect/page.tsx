@@ -99,7 +99,7 @@ Auth       OAuth 2.1, discovered from the 401 challenge
         </li>
         <li>
           <strong>Know what costs owls</strong>
-          <p>Reading the graph is free. Tools that run a model on your text, such as <code>match_claim</code> and <code>assess_text</code>, hold a capped charge from your balance when they start and return what the metered cost did not use. Work you commission is escrowed, and what it does not spend comes back. On the public graph, new accounts start with 11 owls (10 for signing up and 1 for the month), and another lands in each later month the account is used. <Link href="/docs/owls">Owls and pricing →</Link></p>
+          <p>Reading the graph is free. Tools that run a model on your text, such as <code>match_claim</code> and <code>extract_claims</code>, hold a capped charge from your balance when they start and return what the metered cost did not use. Work you commission, <code>assess_text</code> included, is escrowed, and what it does not spend comes back. On the public graph, new accounts start with 11 owls (10 for signing up and 1 for the month), and another lands in each later month the account is used. <Link href="/docs/owls">Owls and pricing →</Link></p>
         </li>
       </ol>
       {members && (
