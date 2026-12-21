@@ -1070,7 +1070,7 @@ function checkReportsStayInside({ config, holdsPrivate }: PreflightFacts): Outco
  */
 export const UNLOGGED_WORK: ReadonlyArray<{ file: string; what: string; feature: FeatureName | null }> = [
   { file: "services/extension-service.ts", what: "its page analysis and chat", feature: "extension" },
-  { file: "mcp/server.ts", what: "the MCP tools match_claim, extract_claims and assess_text", feature: null },
+  { file: "mcp/server.ts", what: "the MCP tools match_claim and extract_claims", feature: null },
   { file: "services/assistant-service.ts", what: "the naming of an Assistant conversation", feature: null },
 ];
 
