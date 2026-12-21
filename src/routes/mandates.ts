@@ -14,6 +14,8 @@
  *     first.
  *   GET  /mandates/:id/lookouts/:lookoutId — one standing watch's record:
  *     its brief, its workspace, its flags and what became of each.
+ *   POST /mandates/text           — assess a passage: fund and start a
+ *     mandate whose Grantmaker reads it (text-mandate-service.ts).
  *   POST /mandates/:id/contribute — put your owls behind someone's mandate.
  *
  * Reads are public like claim reads: no credentials required. When
@@ -57,6 +59,7 @@ import { getLookout, listLookoutFlags, lookoutPrecision } from "../services/look
 import { presentsCredentials } from "../server/plugins/auth.js";
 import { optionalAuthHook } from "../server/optional-auth.js";
 import { requirePermission } from "../server/require-permission.js";
+import { createTextMandate } from "../services/text-mandate-service.js";
 
 export async function mandateRoutes(app: FastifyInstance): Promise<void> {
   // Authenticate only when the caller presented credentials; anonymous
@@ -354,6 +357,65 @@ export async function mandateRoutes(app: FastifyInstance): Promise<void> {
       return reply.send({ allocation: view });
     },
   });
+
+  // POST /mandates/text — assess a passage: a mandate on it, funded and
+  // started in one call (text-mandate-service.ts). The owls escrow now; its
+  // Grantmaker reads the passage, proposes what the graph does not hold and
+  // funds passes on what it does. Its own passes share a fifth of the
+  // budget; unspent budget refunds when it completes.
+  app.post<{ Body: { text: string; budget_owls?: number } }>(
+    "/text",
+    {
+      schema: {
+        tags: ["mandates"],
+        summary:
+          "Assess the claims of a passage: fund and start a public mandate whose Grantmaker reads the passage, " +
+          "proposes the claims it finds that the graph does not hold and funds assessments of them, within an owl budget",
+        description:
+          "The budget (10 owls unless given) escrows from your balance now. The mandate's Grantmaker reads the passage " +
+          "whole and decides which of its claims warrant work: it searches the graph for each, proposes those the graph " +
+          "does not hold through the Contribution Reviewer, and funds assessment passes, most consequential first. Its " +
+          "own passes share a fifth of the budget; the rest pays for the work it funds. The plan runs when drafted, with " +
+          "no approval step. The mandate is public, and the passage with it, held in its notes; its funder is shown as " +
+          "\"a reader\". Unspent budget refunds when the mandate completes. get_mandate reads it; get_mandate_work lists " +
+          "the assessments it paid for and the proposals it made; list_mandate_updates gives its Grantmaker's updates.",
+        body: {
+          type: "object",
+          required: ["text"],
+          properties: {
+            text: { type: "string", minLength: 1, maxLength: 50_000, description: "The passage, at most 50,000 characters" },
+            // One call's ceiling against a mistyped amount; see owl.ts (#729).
+            budget_owls: {
+              type: "number",
+              exclusiveMinimum: 0,
+              maximum: FUNDING_CALL_MAX_OWLS,
+              default: 10,
+              description: `The mandate's budget in owls, 10 unless given. ${FUNDING_CALL_MAX_NOTE}`,
+            },
+          },
+        },
+      },
+      preHandler: [app.authenticate, app.requireUser, requirePermission("fund")],
+      handler: async (request, reply) => {
+        const budgetOwls = request.body.budget_owls ?? 10;
+        const result = await createTextMandate({
+          userId: request.auth!.userId!,
+          text: request.body.text,
+          budgetOwls,
+        });
+        if (!result.ok) {
+          return reply
+            .code(result.code === "INSUFFICIENT_OWLS" ? 402 : 400)
+            .send({ error: result.message, code: result.code });
+        }
+        return reply.code(201).send({
+          mandate_id: result.grantId,
+          budget_owls: budgetOwls,
+          grantmaker_share_owls: result.grantmakerShareOwls,
+        });
+      },
+    }
+  );
 
   app.post<{ Params: { id: string }; Body: { owls: number } }>(
     "/:id/contribute",
