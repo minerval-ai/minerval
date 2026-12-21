@@ -200,7 +200,7 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
           "out as the costing skill says; what a run does not spend comes back.\n" +
           "- Curate: 4 owls. Audit: 0.75. A request: its quote, or the " +
           "scoping pass's price where it has none.\n" +
-          "- Assess or reassess, standard: 3.0. Strong: 8.0, only where a " +
+          "- Assess or reassess, standard: 5.0. Strong: 8.0, only where a " +
           "consistency flag or a failed standard pass says the standard tier " +
           "will not settle it. A pass funded at much less cannot read its " +
           "sources whole.\n" +
@@ -250,7 +250,7 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
           // lookouts' budgets together fit within one day of the pace below.
           budgetOwls: 14,
           budgetGuidance:
-            "Pay for one item at a time, up to about 3 owls each; raise anything larger, or any call you are unsure of, " +
+            "Pay for one item at a time, up to about 5 owls each; raise anything larger, or any call you are unsure of, " +
             "to the officers with a suggested budget and why.",
         },
         {
@@ -271,7 +271,7 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
           // lookouts' budgets together fit within one day of the pace below.
           budgetOwls: 14,
           budgetGuidance:
-            "Pay for one item at a time, up to about 3 owls each; raise anything larger, or any call you are unsure of, " +
+            "Pay for one item at a time, up to about 5 owls each; raise anything larger, or any call you are unsure of, " +
             "to the officers with a suggested budget and why.",
         },
       ],
