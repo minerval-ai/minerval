@@ -690,6 +690,11 @@ footer.site .inner { max-width: var(--frame); margin: 0 auto; padding: 1.6rem; }
    permanently empty (#160). */
 .conf-fill { display: block; height: 100%; background: currentColor; }
 .conf-num { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+/* Beside a verdict in a line or a card: the claim's credence, and how much
+   work its assessment was (components/Assessment.tsx, WorkMark). The amber
+   says the pass spent its whole budget, and nothing else. */
+.credence-mark, .work-mark { font-family: var(--sans); font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+.work-mark.spent-all { color: var(--st-inconclusive); }
 
 /* verdict confidence — meta (how sure the Steward is of the status), so it is
    rendered as a quiet labelled figure, never a meter (#160). */

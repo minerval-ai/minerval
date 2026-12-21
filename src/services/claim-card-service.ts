@@ -17,6 +17,8 @@
  * many claims makes one request (GET /claims/cards).
  */
 import { oneDefinitionForQuantitySql } from "./layer-service.js";
+import { toAssessmentWork, type AssessmentWork } from "./assessment-work-service.js";
+import type { RunWork } from "./run-work.js";
 import { markSeveralInForce } from "./judgment-version-service.js";
 import { loadConfig } from "../config.js";
 import { rawQuery } from "../db/client.js";
@@ -52,6 +54,18 @@ export interface ClaimCard {
    * Steward stated none, and for a quantity.
    */
   assessment_confidence: number | null;
+  /**
+   * The probability the claim is true, as the assessment in force states
+   * it (§IV.2), 0..1. Null when unassessed, when none was stated, and for a
+   * quantity or a question.
+   */
+  assessment_credence: number | null;
+  /**
+   * How much work the pass that wrote the assessment in force was, counted
+   * from its run (assessment-work-service.ts). Null when unassessed, for a
+   * quantity or a question, and where the run kept no count.
+   */
+  assessment_work: AssessmentWork | null;
   /**
    * The other reading (§IV.2): the status the evidence could otherwise be read
    * as, where the Steward named one. Null when none was named, when
@@ -95,6 +109,9 @@ interface CardRow {
   assessment_status: string | null;
   assessment_confidence: number | null;
   assessment_alternative_status: string | null;
+  assessment_credence?: number | null;
+  /** The count the assessment's run kept of its own work (agent_runs.work). */
+  assessment_work?: RunWork | null;
   standing: string | null;
   estimate: Record<string, unknown> | null;
   unit: Record<string, unknown> | null;
@@ -118,6 +135,8 @@ function toCard(row: CardRow): ClaimCard {
     assessment_status: row.assessment_status ?? null,
     assessment_confidence: row.assessment_confidence ?? null,
     assessment_alternative_status: row.assessment_alternative_status ?? null,
+    assessment_credence: row.assessment_credence ?? null,
+    assessment_work: toAssessmentWork(row.assessment_work),
     standing: row.standing ?? null,
     estimate: row.estimate ?? null,
     unit: row.unit ?? null,
@@ -157,7 +176,9 @@ export async function getClaimCards(ids: string[]): Promise<Map<string, ClaimCar
  *
  * Each kind's judgment is read from the table that kind keeps (`assessments`
  * holds verdicts on propositions only), at most one current row each by
- * partial unique index, so the joins never multiply a node.
+ * partial unique index, so the joins never multiply a node. The run that
+ * wrote a claim's assessment is one row by its id, and gives the count of
+ * its own work.
  */
 async function readCards(ids: string[]): Promise<Map<string, ClaimCard>> {
   if (ids.length === 0) return new Map();
@@ -167,6 +188,8 @@ async function readCards(ids: string[]): Promise<Map<string, ClaimCard>> {
             CASE c.kind WHEN 'claim' THEN a.confidence
                         WHEN 'question' THEN qa.confidence END AS assessment_confidence,
             CASE WHEN c.kind = 'claim' THEN a.alternative_status END AS assessment_alternative_status,
+            CASE WHEN c.kind = 'claim' THEN a.claim_credence END AS assessment_credence,
+            CASE WHEN c.kind = 'claim' THEN r.work END AS assessment_work,
             CASE WHEN c.kind = 'question' THEN qa.standing END AS standing,
             CASE WHEN c.kind = 'quantity' THEN qe.estimate END AS estimate,
             CASE WHEN c.kind = 'quantity' THEN qd.unit END AS unit,
@@ -175,6 +198,7 @@ async function readCards(ids: string[]): Promise<Map<string, ClaimCard>> {
                         WHEN 'quantity' THEN qe.assessed_at END AS assessed_at
        FROM claims c
        LEFT JOIN assessments_in_force a ON a.claim_id = c.id
+       LEFT JOIN agent_runs r ON r.id = a.run_id
        LEFT JOIN question_assessments_in_force qa ON qa.claim_id = c.id
        LEFT JOIN quantity_estimates_in_force qe ON qe.claim_id = c.id
        LEFT JOIN quantity_definitions qd ON qd.claim_id = c.id${oneDefinitionForQuantitySql("qd")}

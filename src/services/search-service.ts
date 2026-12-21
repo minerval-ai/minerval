@@ -1,5 +1,6 @@
 import { rawQuery, searchableClaims } from "../db/client.js";
 import { oneDefinitionForQuantitySql, oneForKeySql, taggedWithSql } from "./layer-service.js";
+import { attachAssessmentWork } from "./assessment-work-service.js";
 import { markSeveralInForce } from "./judgment-version-service.js";
 
 /** Rows of a search, each saying how many judgments of its node are in force for the reader where that is more than one. */
@@ -277,6 +278,7 @@ async function hybridSearchWithEmbedding(
   }));
 
   await markSeveralInForce(results, (r) => r.id);
+  await attachAssessmentWork(results, (r) => r.id);
   return { results, total: results.length };
 }
 
@@ -324,6 +326,7 @@ async function keywordSearch(
   }));
 
   await markSeveralInForce(results, (r) => r.id);
+  await attachAssessmentWork(results, (r) => r.id);
   return { results, total: results.length };
 }
 

@@ -604,6 +604,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "Nothing. It prints a layout version and two counts.",
     ],
   ],
+  "scripts/backfill-run-work.ts": [
+    [
+      "Filling in runs' work counts reads and writes runs at every label; it shows nothing to anyone.",
+      "Nothing but counts: it prints how many runs' work it counted and how many kept no steps. What it writes to a run's row is five numbers taken from that run's own steps and usage.",
+    ],
+  ],
   "scripts/enforcement-plans.ts": [["Measuring plans reads the seeded rows as the owner.", "Nothing: it explains statements."]],
   "scripts/bench-label-reads.ts": [["The benchmark seeds nodes and labels.", "Nothing to a person: it prints timings of reads in a scratch database it seeded, and refuses a database that already defines a label besides public."]],
   "scripts/published-page.ts": [

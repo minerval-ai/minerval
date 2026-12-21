@@ -1443,8 +1443,27 @@ export interface RequestItem {
   };
 }
 
+/**
+ * How much work the pass that wrote a claim's assessment in force was,
+ * counted from its run's own tool calls (the API's `assessment_work`).
+ */
+export interface AssessmentWork {
+  /** Null where the run had no budget set. */
+  spent_owls: number | null;
+  budget_owls: number | null;
+  /** The pass spent its whole budget. */
+  spent_all: boolean;
+  documents_opened: number;
+  searches: number;
+  petitions: number;
+}
+
 export interface SearchResultItem {
   id: string;
+  // A claim's credence and the work behind its assessment in force; absent
+  // from an API older than the fields, null where there is none to give.
+  assessment_credence?: number | null;
+  assessment_work?: AssessmentWork | null;
   // Only where more than one judgment of the node is in force for the reader: how many.
   judgments_in_force?: number;
   // A claim, a quantity or a question (constitution §II.1, §II.5); absent from an
@@ -2512,6 +2531,10 @@ export interface ClaimCard {
   assessment_status: string | null;
   /** How sure the Steward is of the status (or a question's standing), 0..1. Not shown to readers. */
   assessment_confidence: number | null;
+  /** The probability the claim is true, as its assessment states it; null where none was stated. Optional while API deploys race the frontend. */
+  assessment_credence?: number | null;
+  /** The work behind the assessment in force; null where its run kept no count. */
+  assessment_work?: AssessmentWork | null;
   /** The other reading (§IV.2): the status the evidence could otherwise be read as; null where none was named. Optional while API deploys race the frontend. */
   assessment_alternative_status?: string | null;
   /** A question's standing; null for the other kinds and until judged. */

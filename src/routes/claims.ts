@@ -1,3 +1,7 @@
+import {
+  ASSESSMENT_CREDENCE_DESCRIPTION,
+  ASSESSMENT_WORK_JSON_SCHEMA,
+} from "../services/assessment-work-service.js";
 import { attachArgumentEvidence, sendArgumentEvidenceBacklog } from "../services/argument-evidence-service.js";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
@@ -340,6 +344,8 @@ export const claimCardSchema = {
       description:
         "How sure the Steward is of the status (for a question, of the standing), 0..1. Not the probability that the claim is true.",
     },
+    assessment_credence: { type: "number", nullable: true, description: ASSESSMENT_CREDENCE_DESCRIPTION },
+    assessment_work: ASSESSMENT_WORK_JSON_SCHEMA,
     assessment_alternative_status: {
       type: "string",
       nullable: true,
@@ -384,6 +390,8 @@ export const claimCardSchema = {
     "state",
     "assessment_status",
     "assessment_confidence",
+    "assessment_credence",
+    "assessment_work",
     "assessment_alternative_status",
     "standing",
     "estimate",
@@ -476,6 +484,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     importance: { type: "number", nullable: true },
                     assessment_status: { type: "string", nullable: true },
                     assessment_confidence: { type: "number", nullable: true },
+                    assessment_credence: { type: "number", nullable: true, description: ASSESSMENT_CREDENCE_DESCRIPTION },
+                    assessment_work: ASSESSMENT_WORK_JSON_SCHEMA,
                     ...prizeItemProperties,
                     ...tagItemProperties,
                     ...kindItemProperties,
@@ -568,6 +578,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     importance: { type: "number", nullable: true },
                     assessment_status: { type: "string", nullable: true },
                     assessment_confidence: { type: "number", nullable: true },
+                    assessment_credence: { type: "number", nullable: true, description: ASSESSMENT_CREDENCE_DESCRIPTION },
+                    assessment_work: ASSESSMENT_WORK_JSON_SCHEMA,
                     ...prizeItemProperties,
                     ...tagItemProperties,
                     ...kindItemProperties,
