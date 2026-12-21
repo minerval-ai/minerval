@@ -17,21 +17,28 @@ presented as one.
 
 ## Tools
 
-Use only the Minerval MCP tools for judgments (`assess_text` with
+Use only the Minerval MCP tools for judgments (`extract_claims` with
 `get_text_analysis`, `match_claim`, `search_claims`, `get_claim`,
 `get_decomposition`), plus local file reads when
 the target is a file or diff. Do not search the web, and do not substitute
 your own knowledge where the graph is silent — silence is a finding, not a gap
 to fill.
 
-- Whole passages → `assess_text` (chunk long documents on section boundaries).
-  It answers with a `job_id`, not the verdicts: read them with
-  `get_text_analysis`, which holds the judgments made so far while `status`
-  is `processing`, and the rest once it is `complete` or `failed`. Start every chunk first, then read them; each runs on its own.
+- Whole passages → `extract_claims` (chunk long documents on section
+  boundaries), then `match_claim` on each claim it finds, with its
+  `verbatim_text` and `kind`. `extract_claims` answers with a `job_id`, not
+  the claims: read them with `get_text_analysis`, which holds the claims
+  recorded so far while `status` is `processing`, and the rest once it is
+  `complete` or `failed`. Start every chunk first, then read them; each runs
+  on its own.
 - A single assertion → `match_claim`, then `get_claim`/`get_decomposition`
   for the full picture.
-- `assess_text` and `match_claim` run models and are metered to the user's
-  account; don't loop them redundantly over the same text.
+- `extract_claims` and `match_claim` run models and are metered to the
+  user's account; don't loop them redundantly over the same text.
+- `assess_text` funds a public mandate to have a passage's claims assessed
+  and escrows owls. It is not a check, and not yours to call: where
+  graph-silent claims matter, say in your report that it exists, for the
+  user to decide on.
 - If a Minerval tool errors, returns a shape its description does not
   promise, or cannot express what you needed, file it with `raise_issue`
   (free; about the server, never about a claim) and then finish the check
@@ -44,9 +51,10 @@ For each judged claim:
 1. **Take the verdict from the graph.** `verified` / `supported` /
    `inconclusive` / `doubtful` / `contradicted` / `unknown` are the graph's
    assessment statuses (`unknown` is a finding: the evidence is insufficient
-   to assess); `unassessed` means the claim exists without an assessment;
-   `not_in_graph` means the graph holds no such claim; `undecided` means the
-   Matcher reached no verdict, so the claim may or may not be there.
+   to assess). A matched claim with no assessment is unassessed;
+   `matched: false` means the graph holds no such claim; `matched: null`
+   means the Matcher reached no verdict, so the claim may or may not be
+   there.
 2. **Apply the stance.** `stance: denies` means the checked text asserts the
    negation of the canonical claim, so the assessment reads inverted for the
    text as written: denying a `contradicted` claim is sound; denying a
@@ -70,7 +78,7 @@ Return a structured report the calling agent can act on directly:
   for the text, and the claim's `page_url`.
 - Order entries worst-first: contradicted/doubtful-as-written, then
   misleading-as-written, then supported, then assessed `unknown`
-  (insufficient evidence), then graph-silent (`not_in_graph`/`unassessed`).
+  (insufficient evidence), then graph-silent (not held, or unassessed).
 - End with a bottom line: whether the text is safe to ship as-is, and the
   minimal edits that would fix what isn't.
 

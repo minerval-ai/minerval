@@ -89,7 +89,7 @@ export default function Page() {
           <tbody>
             <tr>
               <td><code>fact_check_document(document)</code></td>
-              <td>Run <code>assess_text</code> on the document and report the graph's verdict on each claim, cited by <code>page_url</code>. It tells the agent how to read <code>not_in_graph</code>, <code>unknown</code>, <code>undecided</code> and <code>unassessed</code>, to invert the assessment when the stance is <code>denies</code>, and to split a document longer than 50,000 characters.</td>
+              <td>Run <code>extract_claims</code> on the document and <code>match_claim</code> on each claim, and report the graph's verdict on each, cited by <code>page_url</code>. It tells the agent how to read a claim the graph lacks or has not assessed, <code>unknown</code> and <code>undecided</code>, to invert the assessment when the stance is <code>denies</code>, to split a document longer than 50,000 characters, and that <code>assess_text</code>, which escrows owls, is for the user to agree to.</td>
             </tr>
             <tr>
               <td><code>check_assertion(assertion)</code></td>
