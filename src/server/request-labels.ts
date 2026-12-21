@@ -154,6 +154,8 @@ const OPERATOR =
   "Guarded by the operator key, which names no person and carries no clearance: the request works at the deployment's base label " +
   "(`public`, or the members' own label where that is a label of its own), which the wrapper gives it once the key has been checked " +
   "(server/plugins/request-label.ts).";
+const PRIVATE_GRAPH =
+  "Makes a private graph, or changes its labels, what they read or who was granted reading in it. These rows carry no label: they are the wall itself, written on the owner's connection for an administrator of the graph (services/private-graph-service.ts).";
 const ADMINISTRATION =
   "Changes who may read or do what. The route checks the administrator and the change is written on the database owner's connection, to tables that carry no label.";
 const SETTINGS =
@@ -470,6 +472,12 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     rule: "none",
     why: "Says whose material a source is. It changes one column of a source that is already there and adds no row; the source keeps its label, and the change is made at that label (services/party-service.ts), since a row is changed only by work at its own.",
   },
+  "POST /private-graphs": { rule: "none", why: PRIVATE_GRAPH },
+  "POST /private-graphs/:graph_id/labels": { rule: "none", why: PRIVATE_GRAPH },
+  "POST /private-graphs/:graph_id/labels/:label/reads": { rule: "none", why: PRIVATE_GRAPH },
+  "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": { rule: "none", why: PRIVATE_GRAPH },
+  "POST /private-graphs/:graph_id/grants": { rule: "none", why: PRIVATE_GRAPH },
+  "DELETE /private-graphs/:graph_id/grants/:grant_id": { rule: "none", why: PRIVATE_GRAPH },
   "POST /labels": { rule: "none", why: ADMINISTRATION },
   "POST /labels/:label/reads": { rule: "none", why: ADMINISTRATION },
   "PUT /labels/:label/face": {

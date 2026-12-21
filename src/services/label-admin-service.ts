@@ -52,11 +52,17 @@ export interface LabelView {
   layer: LabelLayer | null;
 }
 
+/**
+ * The deployment's own labels. A private graph's labels are its
+ * administrators' to list (private-graph-service.ts), and every function
+ * here treats one as a label this deployment does not define.
+ */
 export async function listLabels(): Promise<LabelView[]> {
   const rows = await rawQuery<{ name: string; description: string; created_at: Date; reads: string[] | null }>(
     `SELECT l.name, l.description, l.created_at,
             (SELECT array_agg(lr.reads ORDER BY lr.reads) FROM label_reads lr WHERE lr.label = l.name) AS reads
        FROM labels l
+      WHERE l.graph_id IS NULL
       ORDER BY l.name`
   );
   return rows.sort((a, b) => byLayerThenName(a.name, b.name)).map((r) => ({
@@ -161,7 +167,7 @@ export async function defineLabel(input: {
     const existing = await tx.query(`SELECT 1 FROM labels WHERE name = $1`, [name]);
     if (existing.length > 0) return refuse("LABEL_EXISTS", `A label named "${name}" is already defined.`);
     for (const read of reads) {
-      const found = await tx.query(`SELECT 1 FROM labels WHERE name = $1`, [read]);
+      const found = await tx.query(`SELECT 1 FROM labels WHERE name = $1 AND graph_id IS NULL`, [read]);
       if (found.length === 0) return refuse("UNKNOWN_LABEL", `This deployment defines no label named "${read}".`);
     }
     await tx.query(`INSERT INTO labels (name, description) VALUES ($1, $2)`, [name, description]);
@@ -187,7 +193,7 @@ export async function addLabelRead(input: { label: string; reads: string; actorI
   if (problem) return problem;
   return asOwner(() => withTransaction(async (tx): Promise<Outcome> => {
     for (const name of [label, reads]) {
-      const found = await tx.query(`SELECT 1 FROM labels WHERE name = $1`, [name]);
+      const found = await tx.query(`SELECT 1 FROM labels WHERE name = $1 AND graph_id IS NULL`, [name]);
       if (found.length === 0) return refuse("UNKNOWN_LABEL", `This deployment defines no label named "${name}".`);
     }
     const inserted = await tx.query(
@@ -206,7 +212,8 @@ export async function removeLabelRead(input: { label: string; reads: string; act
   const reads = input.reads.trim();
   return asOwner(() => withTransaction(async (tx): Promise<Outcome> => {
     const deleted = await tx.query(
-      `DELETE FROM label_reads WHERE label = $1 AND reads = $2 RETURNING label`,
+      `DELETE FROM label_reads lr USING labels l
+        WHERE lr.label = $1 AND lr.reads = $2 AND l.name = lr.label AND l.graph_id IS NULL RETURNING lr.label`,
       [label, reads]
     );
     if (deleted.length === 0) return refuse("NOT_READ", `"${label}" does not read "${reads}".`);
@@ -235,7 +242,9 @@ export async function listLabelFaces(): Promise<LabelFaceView[]> {
   return asOwner(() =>
     rawQuery<LabelFaceView>(
       `SELECT id, for_label AS label, sensitivity_label AS shown_at, name, can_be_asked, (withdrawn_at IS NOT NULL) AS withdrawn
-         FROM label_faces ORDER BY for_label, sensitivity_label`
+         FROM label_faces
+        WHERE for_label IN (SELECT name FROM labels WHERE graph_id IS NULL)
+        ORDER BY for_label, sensitivity_label`
     )
   );
 }
@@ -268,7 +277,7 @@ export async function showLabelFace(input: {
   }
   return asOwner(() => withTransaction(async (tx): Promise<Outcome | { ok: true; id: string }> => {
     for (const l of [label, at]) {
-      const found = await tx.query(`SELECT 1 FROM labels WHERE name = $1`, [l]);
+      const found = await tx.query(`SELECT 1 FROM labels WHERE name = $1 AND graph_id IS NULL`, [l]);
       if (found.length === 0) return refuse("UNKNOWN_LABEL", `This deployment defines no label named "${l}".`);
     }
     // Shown below, never across or above: the label asked reads the label
@@ -304,7 +313,8 @@ export async function withdrawLabelFace(input: { label: string; at: string; acto
   return asOwner(() => withTransaction(async (tx): Promise<Outcome> => {
     const gone = await tx.query(
       `UPDATE label_faces SET withdrawn_at = now(), updated_at = now()
-        WHERE for_label = $1 AND sensitivity_label = $2 AND withdrawn_at IS NULL RETURNING id`,
+        WHERE for_label = $1 AND sensitivity_label = $2 AND withdrawn_at IS NULL
+          AND for_label IN (SELECT name FROM labels WHERE graph_id IS NULL) RETURNING id`,
       [input.label.trim(), input.at.trim()]
     );
     if (gone.length === 0) return refuse("NO_FACE", `"${input.label}" has no face shown at "${input.at}".`);

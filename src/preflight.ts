@@ -1311,12 +1311,15 @@ export async function gatherPreflightFacts(options: { callOut?: boolean } = {}):
   const config = loadConfig();
   const database = await readDatabaseFacts();
   let privateLabels: string[] | null = null;
+  let anyPrivateLabel = false;
   try {
-    privateLabels = await labelsBesidesPublic();
+    // The checks name the deployment's own labels; a private graph's are not named to whoever reads the report.
+    privateLabels = await labelsBesidesPublic({ deploymentsOwn: true });
+    anyPrivateLabel = (await labelsBesidesPublic()).length > 0;
   } catch {
     // Left null: the checks that turn on it say that it could not be read.
   }
-  const holdsPrivate = privateLabels === null ? null : privateLabels.length > 0;
+  const holdsPrivate = privateLabels === null ? null : anyPrivateLabel;
   // Read with the labels just now (db/clearance.ts reads the layers with its check on enforcement).
   const bottomLayers = layersAreSplit() ? { base: baseLabel(), published: publishedLabel() } : null;
   // The administrators' choice, where the settings do not fix the clearance.

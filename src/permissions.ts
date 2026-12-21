@@ -204,9 +204,17 @@ export interface HeldGrant {
 
 /** What a request may do and read, resolved once when it arrives. */
 export interface Standing {
-  /** Holds at least one live grant. */
+  /** Holds at least one live grant the deployment's administrators made. */
   member: boolean;
+  /**
+   * The live grants, and with them what the account reads in private
+   * graphs with no grant (services/private-graph-service.ts): its own
+   * graph's labels, and the base label of each organization's graph it is
+   * a member of.
+   */
   grants: readonly HeldGrant[];
+  /** The private graphs the account belongs to, and whether it administers each. */
+  graphs?: readonly { id: string; administers: boolean }[];
   /**
    * The labels the request may read: `public`, each label a `read` grant
    * names, and every label those read. Sorted.
