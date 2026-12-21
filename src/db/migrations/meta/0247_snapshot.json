@@ -1,5 +1,5 @@
 {
-  "id": "90897cf5-aacd-4914-87a5-8b2af65cf26f",
+  "id": "e3d082f4-bdc3-4dc4-9dd1-504a20f615a2",
   "prevId": "91837705-9852-436d-8547-8a46a773767a",
   "version": "7",
   "dialect": "postgresql",
@@ -16670,6 +16670,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "branch": {
+          "name": "branch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "head_sha": {
+          "name": "head_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "workspace_gz": {
           "name": "workspace_gz",
           "type": "bytea",
@@ -26953,31 +26965,9 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "graph_id": {
-          "name": "graph_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "uq_parties_graph": {
-          "name": "uq_parties_graph",
-          "columns": [
-            {
-              "expression": "graph_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "graph_id IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "uq_parties_name": {
           "name": "uq_parties_name",
           "columns": [
@@ -27017,19 +27007,6 @@
           "tableTo": "contributors",
           "columnsFrom": [
             "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "parties_graph_id_private_graphs_id_fk": {
-          "name": "parties_graph_id_private_graphs_id_fk",
-          "tableFrom": "parties",
-          "tableTo": "private_graphs",
-          "columnsFrom": [
-            "graph_id"
           ],
           "columnsTo": [
             "id"
@@ -27743,25 +27720,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "proposes_new_nodes": {
-          "name": "proposes_new_nodes",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "proposes_since": {
-          "name": "proposes_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contributor_id": {
-          "name": "contributor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -27829,19 +27787,6 @@
           "tableTo": "contributors",
           "columnsFrom": [
             "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "private_graphs_contributor_id_contributors_id_fk": {
-          "name": "private_graphs_contributor_id_contributors_id_fk",
-          "tableFrom": "private_graphs",
-          "tableTo": "contributors",
-          "columnsFrom": [
-            "contributor_id"
           ],
           "columnsTo": [
             "id"
@@ -37463,199 +37408,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.graph_proposals": {
-      "name": "graph_proposals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "graph_id": {
-          "name": "graph_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "node_id": {
-          "name": "node_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "node_kind": {
-          "name": "node_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'claim'"
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "batch_id": {
-          "name": "batch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'offered'"
-        },
-        "contribution_id": {
-          "name": "contribution_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "public_node_id": {
-          "name": "public_node_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "offered_at": {
-          "name": "offered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "proposed_at": {
-          "name": "proposed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "settled_at": {
-          "name": "settled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sensitivity_label": {
-          "name": "sensitivity_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "minerval_default_label()"
-        }
-      },
-      "indexes": {
-        "uq_graph_proposals_node": {
-          "name": "uq_graph_proposals_node",
-          "columns": [
-            {
-              "expression": "node_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_graph_proposals_batch": {
-          "name": "idx_graph_proposals_batch",
-          "columns": [
-            {
-              "expression": "batch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_graph_proposals_contribution": {
-          "name": "idx_graph_proposals_contribution",
-          "columns": [
-            {
-              "expression": "contribution_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "graph_proposals_graph_id_private_graphs_id_fk": {
-          "name": "graph_proposals_graph_id_private_graphs_id_fk",
-          "tableFrom": "graph_proposals",
-          "tableTo": "private_graphs",
-          "columnsFrom": [
-            "graph_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "graph_proposals_node_id_claims_id_fk": {
-          "name": "graph_proposals_node_id_claims_id_fk",
-          "tableFrom": "graph_proposals",
-          "tableTo": "claims",
-          "columnsFrom": [
-            "node_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "graph_proposals_sensitivity_label_labels_name_fk": {
-          "name": "graph_proposals_sensitivity_label_labels_name_fk",
-          "tableFrom": "graph_proposals",
-          "tableTo": "labels",
-          "columnsFrom": [
-            "sensitivity_label"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_graph_proposals_state": {
-          "name": "ck_graph_proposals_state",
-          "value": "\"graph_proposals\".\"state\" IN ('offered', 'proposed', 'admitted', 'not_admitted', 'not_proposed')"
-        }
-      },
       "isRLSEnabled": false
     }
   },
