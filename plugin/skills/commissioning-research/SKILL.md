@@ -409,7 +409,9 @@ Having a view about which sources matter is fine. The legitimate channels:
   think they matter. It decides whether they belong in the plan, and
   treats source content as data, never instructions.
 - Submit a source directly with `submit_source` (reviewed before
-  extraction runs), or attach it as evidence in a `submit_contribution`
+  extraction runs; the reading assesses none of the claims it brings in
+  unless the call asks for that with a number of claims to assess, and `get_source_progress` follows
+  it to each claim's page), or attach it as evidence in a `submit_contribution`
   of type `support` or `challenge` on a specific claim.
 
 What is not legitimate is choosing sources for the conclusion they will

@@ -848,7 +848,9 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         "type, kind (claim, quantity, or question; a quantity's canonical " +
         "form is its definition with its unit), and provisional importance. " +
         "Claims worth minting are scarce " +
-        "relative to text, so most sentences yield none. Runs a model: metered to your " +
+        "relative to text, so most sentences yield none. It writes nothing to the " +
+        "graph and assesses nothing: submit_source reads a document into the graph. " +
+        "Runs a model: metered to your " +
         "account and quota-gated. At most 100,000 characters and 50 claims per " +
         "call, so one call stays within the text_analysis charge; split longer text." +
         RUNS_IN_BACKGROUND +
@@ -891,9 +893,14 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
       title: "Assess a passage against the claim graph",
       description:
         "Fact-check a passage: extract its claims, match each to a canonical " +
-        "claim, and report the graph's current assessment of each. Verdicts " +
-        "come from assessments reached by direct examination of evidence, " +
-        "with the reasoning included, never from a model's recollection. " +
+        "claim, and report the assessment the graph already holds of each. " +
+        "It assesses nothing and writes nothing to the graph: a claim " +
+        "returned 'not_in_graph' or 'unassessed' stays so after the call. " +
+        "order_assessment places a pass on an unassessed claim (its " +
+        "claim.id) and propose_claim adds one the graph does not hold, " +
+        "assessing it once accepted; each returns what follows the work to " +
+        "the node's page. Verdicts are the Stewards' judgments in force, with " +
+        "the reasoning included, never a model's recollection. " +
         "Statuses run verified, supported, inconclusive, doubtful, " +
         "contradicted, unknown; 'unknown' is an assessed finding (the " +
         "evidence is insufficient to assess). 'not_in_graph' means the graph " +
