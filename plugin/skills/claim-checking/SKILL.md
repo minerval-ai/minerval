@@ -420,7 +420,9 @@ support matters:
     reviewed and matched like any proposal, spends owls the same way, and
     lands on the artifact the graph already holds where there is one.
   - **Missing evidence or a source the graph hasn't read**:
-    `submit_source`, or `submit_contribution` with `support` or
+    `submit_source` (a reading only, unless the call also names how many
+    of the claims it brings in to assess; `get_source_progress` follows
+    both), or `submit_contribution` with `support` or
     `challenge` and the evidence URLs.
   - **A document that deserves a reading of its own**: a request bearing
     on that document alone (`submit_contribution` proposing a request
