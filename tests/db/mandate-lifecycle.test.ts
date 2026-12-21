@@ -123,7 +123,7 @@ describe("mandates no agent ends (the direct steward lane's other work)", () => 
     );
     // A rate with room for one pass at a time.
     const price = await estimate(root);
-    expect(price).toBeLessThan(5 * OWL);
+    expect(price).toBeLessThanOrEqual(5 * OWL);
     await rawQuery(`UPDATE grants SET scope_claim_id = $2, pace = (CASE WHEN $3::bigint > 0 THEN jsonb_build_object('kind','steady','owls',$3::bigint / 1000000.0,'period_hours',24) ELSE '{"kind":"as_needed"}'::jsonb END) WHERE id = $1`, [
       m.grantId,
       root,

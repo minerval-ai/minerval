@@ -573,7 +573,7 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `allocation.est_steward_run_cost_owls` | `EST_STEWARD_RUN_COST_OWLS` | administrators | live | `3` | What a Steward pass is funded at when its commissioner names no budget, in owls. |
+| `allocation.est_steward_run_cost_owls` | `EST_STEWARD_RUN_COST_OWLS` | administrators | live | `5` | What a Steward pass is funded at when its commissioner names no budget, in owls. |
 | `allocation.est_steward_run_cost_strong_owls` | `EST_STEWARD_RUN_COST_STRONG_OWLS` | administrators | live | `8` | What a strong Steward pass is funded at when its commissioner names no budget, in owls. |
 | `allocation.background_fallback_lane` | `BACKGROUND_FALLBACK_LANE_ENABLED` | administrators | live | `false` | Whether Steward runs go ahead with no General mandate behind them. |
 | `allocation.mandate_review` | `MANDATE_REVIEW_ENABLED` | administrators | live | `true` | Whether mandates' own review passes are funded. |

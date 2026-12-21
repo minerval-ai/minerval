@@ -6,6 +6,9 @@ import type { FastifyInstance } from "fastify";
 import { sourceSubmitBody } from "../schemas/source.js";
 import { submitSource } from "../services/source-service.js";
 import { createSourceProposal } from "../services/intake-service.js";
+import { getSourceProgress, MAX_ASSESS_CLAIMS, SOURCE_PROGRESS_DESCRIPTION } from "../services/source-follow-service.js";
+import { capMicroUsd } from "../services/owl.js";
+import { loadConfig } from "../config.js";
 import { gateContributor } from "../server/contributor-gate.js";
 import { isDirectService } from "../server/plugins/auth.js";
 import { chargeAgenticOp, refundAgenticOp } from "../server/plugins/quota.js";
@@ -194,6 +197,30 @@ export async function sourceRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
+  // GET /sources/:source_id/progress — where the source stands, from its
+  // submission to the assessment of the nodes it brought in
+  // (services/source-follow-service.ts). The source page polls it.
+  app.get<{ Params: { source_id: string } }>("/:source_id/progress", {
+    schema: {
+      tags: ["sources"],
+      summary: "Where a source stands: its reading, and the assessment of each node it states",
+      description: SOURCE_PROGRESS_DESCRIPTION,
+      params: {
+        type: "object",
+        properties: { source_id: { type: "string", format: "uuid" } },
+      },
+    },
+    handler: async (request, reply) => {
+      const progress = await getSourceProgress(request.params.source_id);
+      if (!progress) {
+        return reply.code(404).send({
+          error: { code: "NOT_FOUND", message: "Source not found", request_id: request.id },
+        });
+      }
+      return reply.send(progress);
+    },
+  });
+
   // GET /sources/:source_id/examinations — the in-depth checks of a
   // document (#507): each with its brief and who commissioned it (while
   // assessing a claim, or as a review of the document), the facets it
@@ -313,6 +340,16 @@ export async function sourceRoutes(app: FastifyInstance): Promise<void> {
       tags: ["sources"],
       summary:
         "Submit a source URL for claim extraction (user submissions enter the review queue)",
+      description:
+        "Reading a source extracts the claims it states and matches each to the graph; it assesses none of " +
+        "them. The nodes it brings in stay unassessed until a pass is ordered on each (POST " +
+        "/claims/:claim_id/order) or a mandate funds one. `assess_claims` asks for both in one submission: " +
+        "once the document is read, an assessment order is placed in your name on each node it states that " +
+        `has no judgment, the most important first, up to the number given (at most ${MAX_ASSESS_CLAIMS}). ` +
+        "Each order is charged as its pass starts, at most the assessment cap, and is yours to cancel free " +
+        "while it is pending (GET /orders, DELETE /orders/:id). The reply's `price` states both ceilings. " +
+        "GET /sources/:source_id/progress follows the source from review through reading to each node's " +
+        "assessment.",
       body: {
         type: "object",
         required: ["url"],
@@ -320,6 +357,14 @@ export async function sourceRoutes(app: FastifyInstance): Promise<void> {
           url: { type: "string", format: "uri" },
           title: { type: "string" },
           content: { type: "string" },
+          assess_claims: {
+            type: "integer",
+            minimum: 0,
+            maximum: MAX_ASSESS_CLAIMS,
+            description:
+              "The most of the nodes the reading brings in to assess, on your orders, once the document is " +
+              "read. 0 or absent: the source is read and nothing is assessed.",
+          },
         },
       },
       response: {
@@ -327,6 +372,17 @@ export async function sourceRoutes(app: FastifyInstance): Promise<void> {
           type: "object",
           properties: {
             source_id: { type: "string", format: "uuid" },
+            source_page_url: { type: "string" },
+            assess_claims: { type: "integer" },
+            price: {
+              type: "object",
+              properties: {
+                reading_ceiling_owls: { type: "number" },
+                assessment_ceiling_owls_each: { type: "number" },
+                assessments_asked: { type: "integer" },
+                total_ceiling_owls: { type: "number" },
+              },
+            },
             job_id: { type: "string", format: "uuid" },
             contribution_id: { type: "string", format: "uuid" },
             status: { type: "string", enum: ["queued", "pending_review"] },
@@ -381,6 +437,7 @@ export async function sourceRoutes(app: FastifyInstance): Promise<void> {
           title: body.title,
           content: body.content,
           contributorId: contributor.id,
+          assessClaims: body.assess_claims,
         }));
         if (charge.entryId) {
           await attachChargeContribution(charge.entryId, contribution.id);
@@ -391,10 +448,23 @@ export async function sourceRoutes(app: FastifyInstance): Promise<void> {
         throw err;
       }
 
+      const asked = body.assess_claims ?? 0;
+      const readingCeiling = capMicroUsd("source_ingest") / 1_000_000;
+      const each = capMicroUsd("assessment") / 1_000_000;
       return reply.code(202).send({
         source_id: sourceId,
+        source_page_url: `${loadConfig().publicWebBaseUrl.replace(/\/$/, "")}/sources/${sourceId}`,
         contribution_id: contribution.id,
         status: "pending_review" as const,
+        assess_claims: asked,
+        // What this submission can come to cost: the reading's hold, taken
+        // now, and each assessment's, taken as its pass starts.
+        price: {
+          reading_ceiling_owls: readingCeiling,
+          assessment_ceiling_owls_each: each,
+          assessments_asked: asked,
+          total_ceiling_owls: readingCeiling + asked * each,
+        },
       });
     },
   });
