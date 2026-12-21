@@ -65,3 +65,24 @@ describe("the members' work pages", () => {
     expect(admin).toContain("Admin: Health, People, Labels, Parties, Budget, Settings, Activity log");
   });
 });
+
+// The sidebar a signed-in person is shown on the public site where private
+// graphs are made (web/lib/graph-sections.ts).
+describe("the pages of a person's own graph on the public site", () => {
+  it("lists a graph's own pages only to someone who belongs to one, each page once", async () => {
+    const { graphSections } = await import("../../../web/lib/graph-sections");
+    const hrefs = (belongs: boolean) => graphSections({ belongsToAGraph: belongs }).flatMap((s) => s.pages.map((p) => p.href));
+    expect(hrefs(false)).toContain("/home");
+    expect(hrefs(false).some((h) => h.startsWith("/home/"))).toBe(false);
+    expect(hrefs(true)).toEqual(expect.arrayContaining(["/home/review", "/home/boundary", "/home/graph", "/home/upkeep", "/home/log"]));
+    expect(new Set(hrefs(true)).size).toBe(hrefs(true).length);
+  });
+
+  it("marks the page being read, a graph's page before the home it sits under", async () => {
+    const { graphSections } = await import("../../../web/lib/graph-sections");
+    const sections = graphSections({ belongsToAGraph: true });
+    expect(pageOf(sections, "/home")).toBe("/home");
+    expect(pageOf(sections, "/home/review")).toBe("/home/review");
+    expect(pageOf(sections, "/claims/abc")).toBe("/graph");
+  });
+});

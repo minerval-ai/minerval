@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { fmtDateTime } from "../../../lib/format";
 import type { GraphProposal } from "../../../lib/your-graph";
-import { decideProposalAction, setGateAction, type GateState } from "../actions";
+import { decideProposalAction, savePolicyAction, setGateAction, type GateState } from "../actions";
 import styles from "../home.module.css";
 
 // A private graph's gate to the graph it is kept beside
@@ -138,5 +138,70 @@ export function GoingOut({ graphId, going, there, mayKeep }: { graphId: string; 
         ))}
       </ul>
     </>
+  );
+}
+
+// The policy the Redactor works under at one label's boundary, to change:
+// what it protects, each with what it covers and examples, and when the
+// Redactor asks a person. Saving makes a new version, which applies to what
+// has not been redacted yet.
+export function PolicyEditor({
+  graphId,
+  label,
+  categories,
+  referWhen,
+}: {
+  graphId: string;
+  label: string;
+  categories: Array<{ name: string; covers: string; examples: string }>;
+  referWhen: string[];
+}) {
+  const [state, action, pending] = useActionState<GateState, FormData>(savePolicyAction, {});
+  const [rows, setRows] = useState(() => categories.map((c, i) => ({ ...c, key: i })));
+  const [next, setNext] = useState(categories.length);
+  return (
+    <form action={action} className={styles.policyForm}>
+      <input type="hidden" name="graph_id" value={graphId} />
+      <input type="hidden" name="label" value={label} />
+      {rows.map((c, i) => (
+        <fieldset key={c.key}>
+          <legend>Protected {i + 1}</legend>
+          <label>
+            <span>Name</span>
+            <input name="category_name" defaultValue={c.name} maxLength={120} />
+          </label>
+          <label>
+            <span>What it covers</span>
+            <textarea name="category_covers" defaultValue={c.covers} rows={2} />
+          </label>
+          <label>
+            <span>Examples</span>
+            <textarea name="category_examples" defaultValue={c.examples} rows={2} />
+          </label>
+          <button type="button" className={styles.quiet} onClick={() => setRows(rows.filter((r) => r.key !== c.key))}>
+            Remove
+          </button>
+        </fieldset>
+      ))}
+      <button
+        type="button"
+        className={styles.quiet}
+        onClick={() => {
+          setRows([...rows, { name: "", covers: "", examples: "", key: next }]);
+          setNext(next + 1);
+        }}
+      >
+        Add something to protect
+      </button>
+      <label>
+        <span>The Redactor asks you when (one to a line)</span>
+        <textarea name="refer_when" defaultValue={referWhen.join("\n")} rows={Math.max(3, referWhen.length + 1)} />
+      </label>
+      {state.error && <p className="form-error">{state.error}</p>}
+      {state.saved && <p className={styles.saved}>Saved as a new version.</p>}
+      <button type="submit" disabled={pending}>
+        {pending ? "saving…" : "Save the policy"}
+      </button>
+    </form>
   );
 }

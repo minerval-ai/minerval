@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
 import { AccountApiError, proposeArtifact } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
-import { decideGraphProposal, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, PERSONAL_GRAPH_WAIT_HOURS, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
+import { decideGraphProposal, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, PERSONAL_GRAPH_WAIT_HOURS, saveGraphGatePolicy, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
 
 // What the signed-in home does for the person in the server's own session.
 // The API decides what they may do and holds any charge.
@@ -125,7 +125,7 @@ export async function setProvidersAction(_previous: ProvidersState, form: FormDa
   const providers = form.getAll("provider").map(String);
   try {
     await setGraphLabelProviders(session.externalId, graphId, label, providers);
-    revalidatePath("/home/graph");
+    revalidatePath("/home", "layout");
     return { saved: true };
   } catch (err) {
     if (err instanceof AccountApiError) return { error: err.message };
@@ -152,8 +152,7 @@ export async function setGateAction(_previous: GateState, form: FormData): Promi
   }
   try {
     await setGraphGate(session.externalId, String(form.get("graph_id") ?? ""), { proposeNewNodes: form.get("propose") === "on", mode, waitHours });
-    revalidatePath("/home/graph");
-    revalidatePath("/home");
+    revalidatePath("/home", "layout");
     return { saved: true };
   } catch (err) {
     if (err instanceof AccountApiError) return { error: err.message };
@@ -169,8 +168,7 @@ export async function decideProposalAction(_previous: GateState, form: FormData)
   const decision = form.get("decision") === "propose" ? "propose" : "keep";
   try {
     await decideGraphProposal(session.externalId, String(form.get("graph_id") ?? ""), String(form.get("proposal_id") ?? ""), decision);
-    revalidatePath("/home/graph");
-    revalidatePath("/home");
+    revalidatePath("/home", "layout");
     return { saved: true };
   } catch (err) {
     if (err instanceof AccountApiError) return { error: err.message };
@@ -196,8 +194,7 @@ export async function fundUpkeepAction(_previous: GateState, form: FormData): Pr
   if (Number.isNaN(perDay)) return { error: "Give the pace as owls a day, above zero." };
   try {
     await fundGraphUpkeep(session.externalId, String(form.get("graph_id") ?? ""), owls, perDay ?? undefined);
-    revalidatePath("/home/graph");
-    revalidatePath("/home");
+    revalidatePath("/home", "layout");
     return { saved: true };
   } catch (err) {
     if (err instanceof AccountApiError) return { error: err.message };
@@ -214,7 +211,7 @@ export async function paceUpkeepAction(_previous: GateState, form: FormData): Pr
   if (perDay === null || Number.isNaN(perDay)) return { error: "Give the pace as owls a day, above zero." };
   try {
     await setGraphUpkeepPace(session.externalId, String(form.get("graph_id") ?? ""), perDay);
-    revalidatePath("/home/graph");
+    revalidatePath("/home", "layout");
     return { saved: true };
   } catch (err) {
     if (err instanceof AccountApiError) return { error: err.message };
@@ -231,8 +228,7 @@ async function graphAct(act: (externalId: string) => Promise<void>, what: string
   if (!session?.externalId) return { error: "You are not signed in." };
   try {
     await act(session.externalId);
-    revalidatePath("/home/graph");
-    revalidatePath("/home");
+    revalidatePath("/home", "layout");
     return { saved: true };
   } catch (err) {
     if (err instanceof AccountApiError) return { error: err.message };
@@ -273,4 +269,31 @@ export async function removeGrantAction(_previous: GateState, form: FormData): P
   const graphId = String(form.get("graph_id") ?? "");
   const grantId = String(form.get("grant_id") ?? "");
   return graphAct((me) => removeGraphGrant(me, graphId, grantId), "removing a grant");
+}
+
+/**
+ * Save a new version of the policy the Redactor works under at one label's
+ * boundary. A row left empty is left out; any other has a name and what it covers.
+ */
+export async function savePolicyAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "You are not signed in." };
+  const names = form.getAll("category_name").map((v) => String(v).trim());
+  const covers = form.getAll("category_covers").map((v) => String(v).trim());
+  const examples = form.getAll("category_examples").map((v) => String(v).trim());
+  const categories = names.map((name, i) => ({ name, covers: covers[i] ?? "", examples: examples[i] ?? "" })).filter((c) => c.name || c.covers);
+  if (categories.some((c) => !c.name || !c.covers)) return { error: "Give each thing the policy protects a name and what it covers, or remove it." };
+  const referWhen = String(form.get("refer_when") ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  try {
+    await saveGraphGatePolicy(session.externalId, String(form.get("graph_id") ?? ""), { label: String(form.get("label") ?? ""), categories, referWhen });
+    revalidatePath("/home", "layout");
+    return { saved: true };
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error("[home] saving a graph's gate policy failed:", err);
+    return { error: "That did not work, and the policy is as it was. Try again in a moment." };
+  }
 }

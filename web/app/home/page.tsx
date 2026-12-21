@@ -112,7 +112,7 @@ export default async function YourGraphPage() {
   const privately = [...view.connections.api_keys, ...view.connections.apps].some((c) => !readByAnyone(c.label));
   const mcp = `${PUBLIC_API_BASE}/mcp`;
   // What each graph the person administers is about to propose: the wordings in their waiting time, which they can
-  // still keep. A gate that cannot be read just now shows nothing here, and /home/graph says so.
+  // still keep. A gate that cannot be read just now shows nothing here, and /home/review says so.
   const externalId = session.externalId;
   const goingOut = (
     await Promise.all(
@@ -126,9 +126,83 @@ export default async function YourGraphPage() {
     )
   ).filter((g): g is NonNullable<typeof g> => g !== null && g.going.length > 0);
 
+  // Someone with nothing here yet (nothing proposed or filed, no graph, no agent connected) is shown the three ways
+  // to start and nothing else: the sections below would each be an empty list.
+  const agents = keys + apps;
+  if (view.recent.length === 0 && view.material.length === 0 && view.graphs.length === 0 && agents === 0) {
+    return (
+      <div className="col">
+        <PageHead
+          title="Your graph"
+          lede="This page follows what you add to the graph and what changes beneath it. Three ways to start; each stands on its own."
+        />
+        <ol className={styles.start}>
+          <li>
+            <h2>Add something you are working from</h2>
+            <p className={styles.note}>
+              A paper, a report, a memo, a page. Minerval&rsquo;s agents read it, find the claims it turns on, and check
+              them against the public graph.{" "}
+              {view.may_make_graph
+                ? "Filed for only you, it is kept in a private graph of your own, made now, and nobody else reads it."
+                : "It is filed on the public graph, where what it says is assessed for everyone."}
+            </p>
+            <AddMaterial options={options} mayMakeGraph={view.may_make_graph} cost={cost} startAt={view.may_make_graph ? "only-you" : ""} />
+          </li>
+          <li>
+            <h2>Give your own agent Minerval</h2>
+            <p className={styles.note}>
+              Claude, Claude Code, Cursor or any agent that speaks MCP connects to one address and works on the graph as
+              you: it checks a claim before it relies on it, cites the graph&rsquo;s judgment, and adds what it finds.
+              You approve it in the browser.
+            </p>
+            <code className={styles.code}>{`claude mcp add --transport http minerval ${mcp}`}</code>
+            <p className={styles.note}>
+              In Claude or another client, add a custom connector with the address <code>{mcp}</code>.{" "}
+              <Link href="/docs/connect">Connecting, step by step</Link>
+            </p>
+          </li>
+          <li>
+            <h2>What do you wish someone would look into and write up?</h2>
+            <p className={styles.note}>
+              A question, or a claim you keep meeting and cannot check. The graph&rsquo;s assistant says what the graph
+              already holds on it, and what it would take to have the rest assessed.
+            </p>
+            <form className={styles.ask} action="/ask" method="get">
+              <input name="q" placeholder="A question or a claim" aria-label="A question or a claim to look into" autoComplete="off" required />
+              <input type="hidden" name="send" value="1" />
+              <button type="submit">Ask</button>
+            </form>
+          </li>
+        </ol>
+        <p className={styles.foot}>
+          <Link href="/graph">Just browse the public graph</Link> · <Link href="/?front=1">The public front page</Link> ·{" "}
+          <Link href="/account">Your account</Link>
+        </p>
+      </div>
+    );
+  }
+  // What of the three ways to start is still untried, for someone who has begun.
+  const untried = [
+    view.graphs.length === 0 && view.may_make_graph ? <Link key="m" href="#material">add something for only you to read</Link> : null,
+    agents === 0 ? <Link key="a" href="#agent">connect your own agent</Link> : null,
+    view.recent.length === 0 ? <Link key="q" href="/ask">ask what you wish someone would look into</Link> : null,
+  ].filter(Boolean);
+
   return (
     <div className="col">
       <PageHead title="Your graph" lede={holdingLine(view)} />
+      {untried.length > 0 && (
+        <p className={styles.note}>
+          Not tried yet:{" "}
+          {untried.map((u, i) => (
+            <span key={i}>
+              {i > 0 ? ", " : ""}
+              {u}
+            </span>
+          ))}
+          .
+        </p>
+      )}
 
       <form className={styles.ask} action="/ask" method="get">
         <input name="q" placeholder="Ask a question of the graph" aria-label="Ask a question of the graph" autoComplete="off" />
@@ -141,7 +215,7 @@ export default async function YourGraphPage() {
           <div className={styles.sectionHead}>
             <h2>About to be proposed</h2>
             <span className={styles.aside}>
-              <Link href="/home/graph#gate">What leaves your graph, and the waiting time</Link>
+              <Link href="/home/review">Review</Link> · <Link href="/home/boundary">The boundary, and the waiting time</Link>
             </span>
           </div>
           {goingOut.map((g) => (
@@ -268,7 +342,7 @@ export default async function YourGraphPage() {
             <h2>{view.graphs.length > 1 ? "Your private graphs" : "Your private graph"}</h2>
             {view.graphs.length > 0 && (
               <span className={styles.aside}>
-                <Link href="/home/graph">Who reads it, and who is sent its text</Link>
+                <Link href="/home/graph">Who reads it, and who is sent its text</Link> · <Link href="/home/boundary">What leaves it</Link>
               </span>
             )}
           </div>
@@ -277,7 +351,7 @@ export default async function YourGraphPage() {
               {view.graphs.some((g) => g.kept === "out_of_money")
                 ? "Its upkeep has run out of money, so nothing is keeping it assessed. "
                 : "Nothing is keeping it assessed yet: its upkeep waits until the graph has a mandate of its own. "}
-              <Link href="/home/graph#upkeep">Keeping it assessed</Link>
+              <Link href="/home/upkeep">Keeping it assessed</Link>
             </p>
           )}
           {view.graphs.length > 0 ? (

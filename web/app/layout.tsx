@@ -6,7 +6,8 @@ import { THEME_SCRIPT } from "./theme";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ActingAsProvider, ActingChip } from "@/components/account/ActingAs";
 import { MembersGate } from "@/components/MembersGate";
-import { membersOnly } from "@/lib/members";
+import { membersOnly, privateGraphsOffered } from "@/lib/members";
+import { GraphShell } from "@/components/work/GraphShell";
 import "./globals.css";
 import "./workspace.css";
 
@@ -19,7 +20,19 @@ export const metadata: Metadata = {
     "A knowledge graph of claims, quantities, and questions, with transparent provenance, decomposition, and assessment.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+// Who is signed in, on a public site where private graphs are made: there a
+// read already names its reader (lib/viewer.ts), so asking here costs no page
+// its cache. Anywhere else the public site does not look at the session, and
+// a page that could be served from a cache still can be.
+async function signedInOnThePublicSite(): Promise<{ externalId: string; name: string | null } | null> {
+  if (membersOnly() || !privateGraphsOffered()) return null;
+  const { auth } = await import("../auth");
+  const session = await auth();
+  return session?.externalId ? { externalId: session.externalId, name: session.user?.name ?? null } : null;
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const reader = await signedInOnThePublicSite();
   return (
     // data-theme is set by THEME_SCRIPT before React hydrates
     <html lang="en" data-theme="light" suppressHydrationWarning>
@@ -32,6 +45,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       {membersOnly() ? (
         <body className="w-body">
           <MembersGate>{children}</MembersGate>
+        </body>
+      ) : reader ? (
+        // Signed in where private graphs are made: the workspace's frame, with the person's own graph in its sidebar.
+        <body className="w-body">
+          <GraphShell externalId={reader.externalId} name={reader.name}>
+            {children}
+          </GraphShell>
         </body>
       ) : (
       <body>
