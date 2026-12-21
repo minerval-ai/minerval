@@ -63,8 +63,8 @@ export function requestEmbeddingText(ask: string, why: string): string {
 /**
  * A request's embedding as a vector literal, or null when the embedder is
  * down. A failure is not the filer's problem: the request is recorded
- * without one, keyword search still finds it, and the backfill script
- * (scripts/backfill-request-embeddings.ts) embeds it later.
+ * without one, keyword search still finds it, and the embedding backfill
+ * (workers/node-embedding-backfill.ts) embeds it later.
  */
 async function embedRequest(ask: string, why: string): Promise<string | null> {
   try {

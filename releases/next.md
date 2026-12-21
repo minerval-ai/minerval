@@ -6,6 +6,8 @@ settings:
       note: "Whether an account may make a private graph (PRIVATE_GRAPHS; docs/private-graphs.md): auto, on or off. Left at auto, graphs are made in a members-only deployment and not on an open graph, so nothing changes for an open graph until whoever runs it sets on."
     - key: sweeps.candidate_embedding_backfill_per_tick
       note: "Accounts and mandates given the vector search_candidates reads, in one pass every five minutes (CANDIDATE_EMBEDDING_BACKFILL_PER_TICK). Starts at 20; 0 switches the pass off. Read when the API starts."
+    - key: sweeps.node_embedding_backfill_per_tick
+      note: "Claims, tags, findings and requests written without an embedding that are given one, in one pass a minute (NODE_EMBEDDING_BACKFILL_PER_TICK). Starts at 50; 0 switches the pass off. Read when the API starts."
     - key: experiment_sessions.repo
       note: "The repository an experiment session's history is pushed to as its branch, experiment/<id>, as owner/name (EXPERIMENT_SESSION_REPO). None by default, and experiment sessions cannot be switched on until one is named. It must be private unless anyone reads the deployment and its sessions work at an open label. Read when the worker starts."
   retired:
@@ -158,6 +160,8 @@ operator_steps:
 **Opus 5.6 and Sonnet 5.6.** Every role that ran on Opus 5.5 or on Fable 5.2 now defaults to Opus 5.6, and every role that ran on Sonnet 5.5 to Sonnet 5.6. The Assistant's two models are then one, so a conversation offers no choice of model unless `ASSISTANT_STANDARD_MODEL` names another; a conversation begun on a model no longer offered goes on with Opus 5.6. The Steward's strong pass is the standard pass's model at high effort with a larger budget; arbitration, the Grantmaker and an account holder's Assistant run at high effort too. A deployment's config file or environment that names a model keeps it: one copied from `deploy/minerval.example.toml` names the old ones until it is edited.
 
 **A role kept off the open web fetches nothing.** `fetches.web_tools_off_for` took the open-web tools out of a named role's toolset, but a tool that fetches as part of its work could still reach the web: an eval session found Stewards kept off the web reading pages through `provenance_read_source`, which fetches a source the graph holds no text for, or any URL it is given. Now every fetch in such a run is refused, whichever tool asks, and the run is told so; it still reads the sources whose text the graph holds. [docs/egress.md](../docs/egress.md), "Roles kept off the open web".
+
+**An embeddings outage stops matching, is reported once, and is repaired afterwards.** When the embeddings account ran out of credits, searches fell back to keywords without saying so, the Matcher went on answering that nodes were new, and each agent that noticed filed its own report. Now a refusal for credits or a rejected key is recorded as a deployment fault like a model provider's: one blocking report, shown on `/monitors` and in Grantmakers' briefings. While it lasts the Matcher gives no verdict, so `match_claim` answers `unavailable` and ingests wait and are retried. `search_claims` and `GET /claims/search/:query` carry a `note` when they ran on words alone, and then match any of the query's words. Rows written without a vector, those already in the graph included, are given one by a new pass.
 
 ## What an upgrade asks
 

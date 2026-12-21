@@ -380,7 +380,7 @@ async function materializeProposedClaim(contribution: {
   try {
     embedding = await generateEmbedding(canonicalText);
   } catch {
-    // Proceed without embedding; retried in pipeline
+    // Proceed without one; the embedding backfill makes it (workers/node-embedding-backfill.ts).
   }
 
   const { pipelineEpoch, proposedClaimImportancePrior } = loadConfig();
@@ -523,7 +523,7 @@ async function materializeProposedArtifact(contribution: {
   try {
     embedding = await generateEmbedding(artifactIdentityText(title, statement, parts));
   } catch {
-    // Proceed without an embedding, as a proposed claim does.
+    // Proceed without an embedding, as a proposed claim does; the backfill makes it.
   }
   const { pipelineEpoch, proposedClaimImportancePrior } = loadConfig();
   const { id } = await mintArtifact({

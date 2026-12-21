@@ -106,6 +106,21 @@ describe("search-service", () => {
       const result = await hybridSearch("test query");
       expect(result.results).toHaveLength(1);
       expect(result.results[0]!.similarity_score).toBeCloseTo(0.7, 2);
+      expect(result.note).toMatch(/Search by meaning did not run\. .*do not show that the graph lacks one/);
+    });
+
+    it("says why by class, never in the provider's words, and says nothing when the search ran whole", async () => {
+      mockGenerateEmbedding.mockRejectedValueOnce(
+        Object.assign(new Error("429 You have no credits remaining."), { status: 429 })
+      );
+      mockRawQuery.mockResolvedValueOnce([]);
+      const down = await hybridSearch("test query");
+      expect(down.note).toContain("out of credits");
+      expect(down.note).not.toContain("429");
+
+      mockGenerateEmbedding.mockResolvedValueOnce(new Array(1536).fill(0.1));
+      mockRawQuery.mockResolvedValueOnce([]);
+      expect(await hybridSearch("test query")).not.toHaveProperty("note");
     });
   });
 

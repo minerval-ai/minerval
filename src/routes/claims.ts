@@ -588,6 +588,10 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                 },
               },
               total: { type: "integer" },
+              note: {
+                type: "string",
+                description: "Present when search by meaning did not run and the results match on words alone: why, and what that leaves out.",
+              },
             },
           },
         },
@@ -597,7 +601,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         const params = claimSearchParams.parse(request.query);
         const raw = request.query as Record<string, unknown>;
 
-        const { results, total } = await hybridSearch(query, {
+        const { results, total, note } = await hybridSearch(query, {
           limit: params.limit,
           minSimilarity: params.min_similarity,
           assessed: params.assessed,
@@ -609,7 +613,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           atLabel: labelForFilter(raw.at_label),
         });
 
-        return reply.send({ results: await attachClaimTags(results), total });
+        return reply.send({ results: await attachClaimTags(results), total, ...(note ? { note } : {}) });
       },
     }
   );

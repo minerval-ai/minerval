@@ -28,6 +28,7 @@ import {
   type FindingMatch,
 } from "../../services/finding-service.js";
 import { getUsageContext } from "../usage-context.js";
+import { faultToolNote, platformFaultOf } from "../../services/deployment-fault.js";
 
 export const NOTE_FINDING_TOOL_NAME = "note_finding";
 export const SEARCH_FINDINGS_TOOL_NAME = "search_findings";
@@ -217,9 +218,12 @@ export function createFindingTools(
               : matches.map(describeMatch).join("\n"),
         });
       } catch (err) {
+        const fault = platformFaultOf(err);
         return JSON.stringify({
           findings: [],
-          message: `The search failed (${err instanceof Error ? err.message : String(err)}).`,
+          message: fault
+            ? `${faultToolNote(fault, "The findings search")} Nothing was searched: this does not say that no finding matches.`
+            : `The search failed (${err instanceof Error ? err.message : String(err)}).`,
         });
       }
     }

@@ -2284,18 +2284,21 @@ export async function executeStewardTool(
         const db = getDb();
 
         // Update claim text and regenerate embedding
-        let embedding: number[] | undefined;
+        // Without a new vector the node has none until the embedding backfill
+        // makes it one: the old one is the old wording's, and would have the
+        // node found by what it no longer says.
+        let embedding: number[] | null = null;
         try {
           embedding = await generateEmbedding(newText);
         } catch {
-          // Continue without embedding update
+          // workers/node-embedding-backfill.ts
         }
 
         await db
           .update(claims)
           .set({
             text: newText,
-            ...(embedding ? { embedding } : {}),
+            embedding,
             ...(claimType !== undefined ? { claimType } : {}),
             // The wording changed, so the topic may have: return the claim
             // to the tagging queue (#272). Existing tags stand until the

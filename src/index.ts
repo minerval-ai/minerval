@@ -28,6 +28,7 @@ import { startGithubIssueSync } from "./workers/github-issue-sync.js";
 import { fillSourcePageHashes } from "./services/source-service.js";
 import { startReportEmbeddingBackfill } from "./workers/report-embedding-backfill.js";
 import { startCandidateEmbeddingBackfill } from "./workers/candidate-embedding-backfill.js";
+import { startNodeEmbeddingBackfill } from "./workers/node-embedding-backfill.js";
 import { startSourceBackfill } from "./workers/source-backfill.js";
 import { startMirrorPublisher } from "./workers/mirror-publisher.js";
 import { startMirrorApplier } from "./workers/mirror-applier.js";
@@ -176,6 +177,9 @@ function startWork(
   // is still null, so every task may run it.
   pollers.push(startReportEmbeddingBackfill({ logger }));
   pollers.push(startCandidateEmbeddingBackfill({ logger }));
+  // The same for what the graph itself holds: claims, tags, findings and
+  // requests written while the embedder was down.
+  pollers.push(startNodeEmbeddingBackfill({ logger }));
 
   // Sources from before sources.page_url_hash existed get their hash, so the
   // browser extension can find the pages the graph already read. Detached:

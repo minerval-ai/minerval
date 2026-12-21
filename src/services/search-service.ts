@@ -9,6 +9,7 @@ async function markedRows<T extends { id: string }>(rows: T[]): Promise<T[]> {
   return rows;
 }
 import { generateEmbedding } from "./embedding-service.js";
+import { PLATFORM_FAULT_LABELS, platformFaultOf } from "./deployment-fault.js";
 import type { NodeKind } from "../schemas/kinds.js";
 import {
   checkedKindSql,
@@ -183,12 +184,16 @@ function prizeFields(r: { prize_micro_usd?: unknown; checked?: unknown }): {
  * Hybrid search: keyword (tsvector) OR semantic (pgvector) matching for recall,
  * ranked by cosine similarity to the query embedding, keyword rank as tiebreak.
  * `similarity_score` is the cosine similarity (0 for claims with no embedding).
- * Falls back to keyword-only if no embedding is available.
+ *
+ * Where the query cannot be embedded it searches on words alone, and `note`
+ * says so and why. The reads pass the note on with the results: a Steward
+ * that read a fallback's empty list as the graph's silence would mint what
+ * the graph already holds (2026-12-21).
  */
 export async function hybridSearch(
   query: string,
   options: { limit?: number; minSimilarity?: number } & SearchFilters = {}
-): Promise<{ results: SearchResult[]; total: number }> {
+): Promise<{ results: SearchResult[]; total: number; note?: string }> {
   const {
     limit = 20,
     minSimilarity = 0.3,
@@ -203,9 +208,11 @@ export async function hybridSearch(
   const filters: SearchFilters = { assessed, minImportance, withPrizes, claimType, tagId, kind, atLabel };
 
   let embedding: number[] | null = null;
+  let note = "";
   try {
     embedding = await generateEmbedding(query);
   } catch (err) {
+    note = wordsOnlyNote(err);
     // Fall back to keyword-only search if embedding fails. Loudly: the
     // fallback has no proximity ordering, so a quiet failure here looks
     // like "search is broken" rather than "embeddings are down" (#43).
@@ -217,8 +224,35 @@ export async function hybridSearch(
   if (embedding) {
     return hybridSearchWithEmbedding(query, embedding, limit, minSimilarity, filters);
   }
-  return keywordSearch(query, limit, filters);
+  return { ...(await keywordSearch(query, limit, filters)), note };
 }
+
+/**
+ * What a reader is told of a search that ran on words alone. A platform
+ * fault is told by its class; the provider's own text stays in the logs.
+ */
+export function wordsOnlyNote(err: unknown): string {
+  const fault = platformFaultOf(err);
+  const name = err instanceof Error ? err.name : "";
+  const setUp = name === "EmbeddingsNotConfiguredError" || name === "ProviderNotClearedError";
+  return (
+    `Search by meaning did not run` +
+    (fault
+      ? ` because of ${PLATFORM_FAULT_LABELS[fault]}`
+      : setUp
+        ? `: this deployment is set up to make no embeddings for this work`
+        : ``) +
+    `. These are the nodes that share words with the query, those with every word first. A node worded ` +
+    `differently is not among them, so few results, or none, do not show that the graph lacks one.`
+  );
+}
+
+/**
+ * The words of parameter $1 as a query any one of them satisfies. The
+ * websearch syntax asks for every word, which suits a few chosen terms and
+ * finds nothing for a sentence.
+ */
+const ANY_WORD_SQL = `replace(plainto_tsquery('english', $1)::text, ' & ', ' | ')::tsquery`;
 
 async function hybridSearchWithEmbedding(
   query: string,
@@ -296,7 +330,7 @@ async function keywordSearch(
   const rows = await rawQuery<SearchResult & { text_rank: number }>(
     `
     SELECT c.id, c.text, c.claim_type, c.state, ${LABEL_SQL} AS label, ${importanceSql("c")} AS importance,
-      ts_rank(c.text_search, websearch_to_tsquery('english', $1)) AS text_rank,
+      ts_rank(c.text_search, ${ANY_WORD_SQL}) AS text_rank,
       a.status AS assessment_status, a.confidence AS assessment_confidence,
       ${PRIZE_SELECT_SQL}, ${KIND_SELECT_SQL}
     FROM ${claimsTable} c
@@ -304,8 +338,8 @@ async function keywordSearch(
     ${PRIZE_JOIN_SQL}
     ${kindJoinSql()}
     WHERE c.state = 'active' AND c.merged_into IS NULL
-      AND c.text_search @@ websearch_to_tsquery('english', $1)${filterSql}
-    ORDER BY text_rank DESC
+      AND (c.text_search @@ websearch_to_tsquery('english', $1) OR c.text_search @@ ${ANY_WORD_SQL})${filterSql}
+    ORDER BY (c.text_search @@ websearch_to_tsquery('english', $1)) DESC, text_rank DESC
     LIMIT $${limitIdx}
     `,
     params

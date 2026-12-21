@@ -258,7 +258,8 @@ read is free, an agent which signals allocation turns on.
 - **`search_claims`** `{query, limit?, kind?, at_label?, tag?, assessed?,
   min_importance?, claim_type?, with_prizes?}` — hybrid vector + keyword
   search over canonical claims, quantities and questions (all three live in
-  `claims`). Each result carries its `kind`, importance, `contestation`,
+  `claims`). Where search by meaning could not run, the results match on words
+  alone and `note` says so and why. Each result carries its `kind`, importance, `contestation`,
   current assessment status/confidence (a question's `standing`, a
   quantity's `estimate` and `unit`), `days_since_assessed`, `since_assessed`
   (what has changed under its judgment since it was written, read for every

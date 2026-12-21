@@ -26,6 +26,7 @@ import { createReportTools } from "../tools/report-tools.js";
 import { createCandidateTools } from "../tools/candidate-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
 import { turnBudgetLine } from "../prompts/turn-budget.js";
+import { faultToolNote, platformFaultOf } from "../../services/deployment-fault.js";
 import {
   getTaggerSystemPrompt,
   getTaggingPrompt,
@@ -232,6 +233,10 @@ async function tagClaimImpl(input: TagClaimInput): Promise<TaggingDecision> {
             })),
           });
         } catch (err) {
+          // A platform fault is told by its class, with whether the operator
+          // knows; the provider's own text stays in the logs (#967).
+          const fault = platformFaultOf(err);
+          if (fault) return JSON.stringify({ error: faultToolNote(fault, "The tag search") });
           return `Error searching tags: ${err instanceof Error ? err.message : String(err)}`;
         }
       }

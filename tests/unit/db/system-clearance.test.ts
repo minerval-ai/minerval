@@ -601,6 +601,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "The job's own status and error, and its ledger row's status. No row is added, and nothing moves between rows; the executor submits the source again at the row's label.",
     ],
   ],
+  "src/workers/node-embedding-backfill.ts": [
+    [
+      "The backfill finds nodes, tags, findings and requests at every label that lack a vector and embeds each at its own label.",
+      "Nothing at this clearance: it reads which labels have such rows, and each row is read, sent to the embedder and written inside runAtLabel at the row's own label, only where the embedder is cleared for it. What is written is a vector into the row's own column.",
+    ],
+  ],
   "src/workers/report-embedding-backfill.ts": [
     [
       "The backfill gives a vector to reports at every label that lack one. It writes into the report's own row.",
