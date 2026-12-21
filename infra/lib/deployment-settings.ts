@@ -24,6 +24,12 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // claimed, and the prize routes, tools and runner lanes are absent
   // (src/features.ts). Mathematics stays on.
   FEATURES_OFF: "prizes",
+  // Private graphs on the public graph (docs/private-graphs.md, "On an
+  // open graph"): a signed-in account may make its own graph, and an
+  // organization's admin the organization's. Read when the API starts,
+  // which wires the routes that take a private label. The web app on
+  // Vercel is built with PRIVATE_GRAPHS=on too, set in its project.
+  PRIVATE_GRAPHS: "on",
   // OAuth issuer identity for the remote MCP server: must match the
   // public host clients dial, since it's baked into the /.well-known
   // metadata and token endpoint URLs. An eval session's report is filed as
