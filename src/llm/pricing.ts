@@ -28,7 +28,7 @@
  * endpoints. Their regional endpoints, and a rate the deployment has
  * negotiated with its cloud, cost more or less; a deployment that pays one
  * states it in MODEL_PRICES against the id as it configures it
- * ("bedrock:us.anthropic.claude-opus-5-5"), which wins over the catalog.
+ * ("bedrock:us.anthropic.claude-opus-5-6"), which wins over the catalog.
  *
  * OpenRouter models are not (and need not be) in the catalog — hundreds of
  * third-party models with their own prices. That adapter reports the provider's
@@ -107,7 +107,7 @@ function catalogRates(price: ModelPrice): ModelRates {
 }
 
 // Conservative default for unknown models: price at the top (Fable) tier — the
-// most expensive Anthropic list price, above the strong tier's Opus 5.5 — so a
+// most expensive Anthropic list price, above the strong tier's Opus 5.6 — so a
 // new model ID never meters as free. Ops sees the unknown model in usage rows.
 const FALLBACK_RATES: ModelRates = { inputPerMtok: 10, outputPerMtok: 50 };
 

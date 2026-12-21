@@ -9,8 +9,8 @@
  *
  *  - OpenRouter's model list (openrouter.ai/api/v1/models). OpenRouter is a
  *    reseller, but for these models it lists the vendor's own rates. Its
- *    ids are "anthropic/claude-opus-5.5" and "openai/gpt-5.6-sol"; the
- *    vendor's are "claude-opus-5-5" and "gpt-5.6-sol".
+ *    ids are "anthropic/claude-opus-5.6" and "openai/gpt-5.6-sol"; the
+ *    vendor's are "claude-opus-5-6" and "gpt-5.6-sol".
  *  - LiteLLM's price file (model_prices_and_context_window.json in
  *    BerriAI/litellm), kept by that project's maintainers and keyed by the
  *    vendor's own ids.
@@ -99,7 +99,7 @@ export function pricedProviderOf(id: string): PricedProvider | null {
 /**
  * The vendor's id for an OpenRouter id, or null for one this deployment
  * does not call directly. Anthropic's ids spell a version with dashes
- * ("claude-opus-5-5") where OpenRouter uses a dot ("claude-opus-5.5");
+ * ("claude-opus-5-6") where OpenRouter uses a dot ("claude-opus-5.6");
  * OpenAI's keep the dot ("gpt-5.6-sol"). A variant OpenRouter sells on its
  * own terms (":batch", ":free") is not the vendor's model, and neither is
  * OpenAI's open-weight gpt-oss: other hosts serve it, at their prices, and

@@ -1641,8 +1641,9 @@ sign in, and the question is sent on their return. The conversation's
 address replaces `/ask?…`, so going back does not send it twice. Searching
 the claims stays one link away, under the box.
 
-**Model.** Claude Fable 5.2 by default (`ASSISTANT_MODEL`), with Claude
-Opus 5.5 as the cheaper choice per conversation (`ASSISTANT_STANDARD_MODEL`).
+**Model.** Claude Opus 5.6 (`ASSISTANT_MODEL`). A deployment that names a
+different model in `ASSISTANT_STANDARD_MODEL` offers it as a second choice
+per conversation; both default to Opus 5.6, so one model is offered.
 
 ## Guests
 

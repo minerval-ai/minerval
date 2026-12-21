@@ -1196,7 +1196,7 @@ at least 20, with the variant's cap as a ceiling only:
    the tokens a node is expected to take (`CONSISTENCY_SWEEP_TOKENS_PER_NODE`:
    12,000 input, counted uncached though much of it is the re-read history
    a cache bills at a tenth, and 1,500 output). For the strong reader
-   (Sonnet 5.5, $2/$10 a million tokens) that is about 0.039 owl a node;
+   (Sonnet 5.6, $2/$10 a million tokens) that is about 0.039 owl a node;
 2. **policy prior**: a reader the rate table cannot price, as an
    OpenRouter model whose provider reports each call's cost cannot be, takes
    the policy's `est_consistency_node_cost_owls`, 0.005 owl by default:

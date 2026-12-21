@@ -57,7 +57,7 @@ PostgreSQL with the `pgvector` extension as the single store, carrying vector
 search and full-text search alongside the relational data. Anthropic Claude
 models sit behind every agent by default; model ids are centralized in
 `src/llm/models.ts`, and in production the load-bearing agents run on Claude
-Opus 5.5, the highest-stakes few on Claude Fable 5.2. Any agent can be pointed at OpenAI or OpenRouter instead with a
+Opus 5.6. Any agent can be pointed at OpenAI or OpenRouter instead with a
 single env var — the Matcher runs on GPT-6 Luna this way — see
 [Providers](#providers).
 
@@ -2019,14 +2019,14 @@ Model choice follows the value of the judgment, not a single default:
 | Agent | Production model |
 |-------|------------------|
 | Tagger · Matcher | GPT-6 Luna (via OpenRouter) |
-| Lookout | Claude Opus 5.5 (`LOOKOUT_MODEL`, with a per-lookout override) |
-| Correspondent | Claude Opus 5.5 (`CORRESPONDENT_MODEL`, with a per-correspondent override) |
-| Extractor · Contribution Reviewer · the Assistant's page markup (`ASSISTANT_MARKUP_MODEL`) | Claude Sonnet 5.5 |
-| Claim Steward (standard pass) · Curator · Audit Agent | Claude Opus 5.5 |
-| Claim Steward (strong pass, money triggers) · Dispute Arbitrator · Grantmaker | Claude Fable 5.2 |
-| Assistant | Claude Fable 5.2 (`ASSISTANT_MODEL`); the user may pick Claude Opus 5.5 for a conversation (`ASSISTANT_STANDARD_MODEL`) |
-| Solver (`math_solver`) | Claude Fable 5.2 at effort `max` (`SOLVER_MODEL`) |
-| Researcher (`researcher`) | Chosen per launch by the administrator: Claude Fable 5.2 (`RESEARCHER_STRONG_MODEL`), Claude Opus 5.5 (`RESEARCHER_STANDARD_MODEL`, the tier a commission gets when it names none), or GPT-6 Luna (`RESEARCHER_CHEAP_MODEL`) |
+| Lookout | Claude Opus 5.6 (`LOOKOUT_MODEL`, with a per-lookout override) |
+| Correspondent | Claude Opus 5.6 (`CORRESPONDENT_MODEL`, with a per-correspondent override) |
+| Extractor · Contribution Reviewer · the Assistant's page markup (`ASSISTANT_MARKUP_MODEL`) | Claude Sonnet 5.6 |
+| Claim Steward (standard pass) · Curator · Audit Agent | Claude Opus 5.6 |
+| Claim Steward (strong pass, money triggers) · Dispute Arbitrator · Grantmaker | Claude Opus 5.6 |
+| Assistant | Claude Opus 5.6 (`ASSISTANT_MODEL`); where `ASSISTANT_STANDARD_MODEL` names another model, the user may pick it for a conversation |
+| Solver (`math_solver`) | Claude Opus 5.6 at effort `max` (`SOLVER_MODEL`) |
+| Researcher (`researcher`) | Chosen per launch by the administrator: Claude Opus 5.6 at effort `high` (`RESEARCHER_STRONG_MODEL`), Claude Opus 5.6 at its default effort (`RESEARCHER_STANDARD_MODEL`, the tier a commission gets when it names none), or GPT-6 Luna (`RESEARCHER_CHEAP_MODEL`) |
 
 The Matcher's judgment is narrow ("same proposition?") over candidates it
 retrieves itself, so a small model suffices; it is the first agent routed to a
@@ -2037,14 +2037,16 @@ production as in dev. The Lookout's question ("did something happen that
 warrants work in my scope?") raises candidates rather than verdicts, and it runs often,
 so it shares the tier too, and a Grantmaker can pin a stronger model on
 one lookout whose brief warrants it. The load-bearing epistemic work
-(stewardship, structural adjudication, audit) runs on Opus 5.5. The few
+(stewardship, structural adjudication, audit) runs on Opus 5.6. The few
 judgments that are final or bought deliberately (arbitration, the Steward's
 strong pass, the Grantmaker) and the long runs whose budget already bounds
-them (the solver, the researcher's strong tier) run on Fable 5.2, at twice
-the price per token.
+them (the solver, the researcher's strong tier) are a tier of their own in
+`src/llm/models.ts` (`MODELS.frontier`), which runs Opus 5.6 as well: the
+Steward's strong pass differs from its standard one in the budget it is
+given.
 
 **Refusals are shown as refusals.** A model's safety classifiers can decline
-a request (Opus 5.5, Sonnet 5.5, Fable and Haiku 5.5 all have them). No
+a request (Opus 5.6, Sonnet 5.6, Fable and Haiku 5.5 all have them). No
 request opts into a server-side fallback, and nothing retries a refused
 request on another model: what a frontier model declines to write is not
 something Minerval should publish from a model that was less careful about
@@ -2079,9 +2081,9 @@ Which backend serves a call is decided by the **shape of the model id**
 
 | ID shape | Provider | Example |
 |----------|----------|---------|
-| `bedrock:…` | Claude on Amazon Bedrock (`@anthropic-ai/bedrock-sdk`) | `bedrock:us.anthropic.claude-opus-5-5-v1:0` |
-| `vertex:…` | Claude on Google Vertex AI (`@anthropic-ai/vertex-sdk`) | `vertex:claude-opus-5-5`, `vertex:claude-sonnet-4-5@20250929` |
-| `claude-…` | Anthropic direct (`@anthropic-ai/sdk`) | `claude-opus-5-5` |
+| `bedrock:…` | Claude on Amazon Bedrock (`@anthropic-ai/bedrock-sdk`) | `bedrock:us.anthropic.claude-opus-5-6` |
+| `vertex:…` | Claude on Google Vertex AI (`@anthropic-ai/vertex-sdk`) | `vertex:claude-opus-5-6`, `vertex:claude-sonnet-4-5@20250929` |
+| `claude-…` | Anthropic direct (`@anthropic-ai/sdk`) | `claude-opus-5-6` |
 | `gpt-…` or `o<digit>` | OpenAI direct (Responses API) | `gpt-5.6-luna`, `gpt-5-nano` |
 | `endpoint:<name>/…` | an endpoint the deployment runs itself (below) | `endpoint:local/meta-llama/Llama-3.3-70B-Instruct` |
 | contains `/` | OpenRouter (`vendor/model`) | `qwen/qwen3-235b-a22b` |
