@@ -56,6 +56,7 @@ import { normalizeFocus, recordExtraction, type UndecidedProposal } from "../ser
 import { recordArgumentPassages } from "../services/argument-passage-service.js";
 import { noteInstanceRecorded } from "../services/instance-review-service.js";
 import { PLATFORM_FAULT_LABELS, deploymentFaultOf } from "../services/deployment-fault.js";
+import { orderAssessmentsForSource } from "../services/source-follow-service.js";
 
 /**
  * This run no longer holds its job: its poller gave up on it (no progress
@@ -798,6 +799,15 @@ async function processUrlExtraction(
         ...(focus ? { focus } : {}),
       },
     });
+    // Where the submission asked for what the reading brought in to be
+    // assessed, its orders are placed now (source-follow-service.ts). A
+    // failure leaves the nodes unassessed, as a reading alone does.
+    await orderAssessmentsForSource(message.sourceId).catch((err) =>
+      console.error(
+        "[url-extraction] placing the submission's assessment orders failed:",
+        err instanceof Error ? err.message : err
+      )
+    );
   } catch (err) {
     // A platform fault is recorded by handleUrlExtraction, by its public
     // class and with whether the platform retries the ingest. A run that

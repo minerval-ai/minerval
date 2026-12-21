@@ -852,12 +852,12 @@ const configSchema = z.object({
   // figure, never read back from what runs spent: a run stops inside its
   // budget, so a figure taken from spend can only fall.
   //
-  // 3 at the standard tier is the low end of what a first pass that has to
-  // read its sources needs (skills/costing, "For every administrator"). 8
-  // at the strong tier keeps the two tiers' ratio near their models' list
-  // prices; the first live epoch's uncapped runs on a frontier model ran to
-  // 7.01 owls (p80 3.30, p90 4.36).
-  estStewardRunCostOwls: z.coerce.number().default(3),
+  // 5 at the standard tier is the high end of what a first pass that has
+  // to read its sources needs (skills/costing, "For every administrator"):
+  // a budget the pass is expected to finish inside, at perhaps 2 spent,
+  // with the rest returned. 8 at the strong tier; the first live epoch's
+  // uncapped runs on a frontier model ran to 7.01 owls (p80 3.30, p90 4.36).
+  estStewardRunCostOwls: z.coerce.number().default(5),
   estStewardRunCostStrongOwls: z.coerce.number().default(8),
   // The background lane's total metered spend per UTC day, in owls
   // (0 = uncapped). This replaces "drain the queue": the highest value/cost
