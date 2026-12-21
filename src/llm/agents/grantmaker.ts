@@ -138,7 +138,11 @@ export interface GrantMandate {
    */
   funder_named?: boolean;
   funder_stake?: string | null;
-  /** "deep_decomposition" for a mandate bought on one claim (claim-mandate-service.ts). */
+  /**
+   * "deep_decomposition" for a mandate bought on one claim
+   * (claim-mandate-service.ts), "assess_text" for one bought on a passage
+   * (text-mandate-service.ts).
+   */
   origin?: string;
   /** The part of the budget its Grantmaker passes may spend, when it has one. */
   grantmaker_share_owls?: number;

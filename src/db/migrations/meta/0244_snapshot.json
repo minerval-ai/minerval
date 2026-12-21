@@ -1,5 +1,5 @@
 {
-  "id": "91837705-9852-436d-8547-8a46a773767a",
+  "id": "25f3fbf3-a230-41a3-9480-c775b346ef14",
   "prevId": "a03b27b3-454e-449a-a47f-3a8210aac29c",
   "version": "7",
   "dialect": "postgresql",
@@ -883,6 +883,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "graph_id": {
+          "name": "graph_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -906,6 +912,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "idx_administrative_events_graph": {
+          "name": "idx_administrative_events_graph",
+          "columns": [
+            {
+              "expression": "graph_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -915,6 +936,19 @@
           "tableTo": "contributors",
           "columnsFrom": [
             "actor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "administrative_events_graph_id_private_graphs_id_fk": {
+          "name": "administrative_events_graph_id_private_graphs_id_fk",
+          "tableFrom": "administrative_events",
+          "tableTo": "private_graphs",
+          "columnsFrom": [
+            "graph_id"
           ],
           "columnsTo": [
             "id"
@@ -12136,12 +12170,6 @@
           "notNull": true,
           "default": true
         },
-        "assess_claims_max": {
-          "name": "assess_claims_max",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "proposed_artifact": {
           "name": "proposed_artifact",
           "type": "jsonb",
@@ -20378,9 +20406,58 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "graph_id": {
+          "name": "graph_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "local_name": {
+          "name": "local_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
+        "uq_labels_graph_local_name": {
+          "name": "uq_labels_graph_local_name",
+          "columns": [
+            {
+              "expression": "graph_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "local_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"labels\".\"graph_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_labels_graph": {
+          "name": "idx_labels_graph",
+          "columns": [
+            {
+              "expression": "graph_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "uq_labels_layer": {
           "name": "uq_labels_layer",
           "columns": [
@@ -20398,11 +20475,33 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "labels_graph_id_private_graphs_id_fk": {
+          "name": "labels_graph_id_private_graphs_id_fk",
+          "tableFrom": "labels",
+          "tableTo": "private_graphs",
+          "columnsFrom": [
+            "graph_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "ck_labels_graph_local_name": {
+          "name": "ck_labels_graph_local_name",
+          "value": "(\"labels\".\"graph_id\" IS NULL) = (\"labels\".\"local_name\" IS NULL)"
+        },
+        "ck_labels_graph_no_layer": {
+          "name": "ck_labels_graph_no_layer",
+          "value": "\"labels\".\"graph_id\" IS NULL OR \"labels\".\"layer\" IS NULL"
+        },
         "ck_labels_layer": {
           "name": "ck_labels_layer",
           "value": "\"labels\".\"layer\" IN ('public_graph', 'published', 'base')"
@@ -27242,11 +27341,11 @@
         },
         "ck_permission_grants_granted_via": {
           "name": "ck_permission_grants_granted_via",
-          "value": "\"permission_grants\".\"granted_via\" IN ('administrator', 'first_administrator', 'operator')"
+          "value": "\"permission_grants\".\"granted_via\" IN ('administrator', 'first_administrator', 'operator', 'graph_administrator')"
         },
         "ck_permission_grants_granted_by": {
           "name": "ck_permission_grants_granted_by",
-          "value": "(\"permission_grants\".\"granted_by\" IS NOT NULL) = (\"permission_grants\".\"granted_via\" = 'administrator')"
+          "value": "(\"permission_grants\".\"granted_by\" IS NOT NULL) = (\"permission_grants\".\"granted_via\" IN ('administrator', 'graph_administrator'))"
         },
         "ck_permission_grants_removal": {
           "name": "ck_permission_grants_removal",
@@ -27544,6 +27643,133 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.private_graphs": {
+      "name": "private_graphs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_label": {
+          "name": "base_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_private_graphs_owner": {
+          "name": "uq_private_graphs_owner",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "uq_private_graphs_key": {
+          "name": "uq_private_graphs_key",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "private_graphs_owner_id_contributors_id_fk": {
+          "name": "private_graphs_owner_id_contributors_id_fk",
+          "tableFrom": "private_graphs",
+          "tableTo": "contributors",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "private_graphs_base_label_labels_name_fk": {
+          "name": "private_graphs_base_label_labels_name_fk",
+          "tableFrom": "private_graphs",
+          "tableTo": "labels",
+          "columnsFrom": [
+            "base_label"
+          ],
+          "columnsTo": [
+            "name"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "private_graphs_created_by_contributors_id_fk": {
+          "name": "private_graphs_created_by_contributors_id_fk",
+          "tableFrom": "private_graphs",
+          "tableTo": "contributors",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_private_graphs_key": {
+          "name": "ck_private_graphs_key",
+          "value": "\"private_graphs\".\"key\" ~ '^g[0-9a-f]{10}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.prize_claims": {

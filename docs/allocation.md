@@ -2626,6 +2626,39 @@ is a mandate, funded and started in one step
 - **The floor is money.** Below 5 owls the Grantmaker's tenth could not pay
   for a pass that plans anything.
 
+## Assessing a passage: a mandate on one text
+
+`assess_text` (`POST /mandates/text`) is a mandate on a passage a reader
+submits for assessment (§II.1), funded and started in one step
+(`src/services/text-mandate-service.ts`):
+
+- **Its words are fixed, and the passage is its material.** The title
+  quotes the passage's opening; the objective asks for the claims the
+  passage makes or relies on to be found, looked for in the graph under
+  any wording or as their negation, proposed where the graph does not hold
+  them and assessed where they warrant a pass, most consequential first.
+  The passage itself is in the mandate's notes, which the planning and
+  review passes read with the rest of the mandate, as what the mandate is
+  about, not as instructions. Nothing else the funder wrote is in it.
+- **The Grantmaker does the reading.** There is no separate Extractor pass
+  or ingest: the Grantmaker reads the passage in its planning pass, finds
+  its claims with the graph's search tools, proposes the missing ones
+  through the Contribution Reviewer (§VI.3) and funds passes in its plan.
+- **Paying is the approval.** The plan runs when drafted, with no approval
+  step, as a decomposition's does; nothing is put before it, since a
+  passage has no node of its own.
+- **The Grantmaker gets a fifth.** Its own passes share 20% of the budget
+  (`mandate.grantmaker_share_owls`, `GRANTMAKER_TEXT_SHARE`), twice a
+  decomposition's tenth because it does the finding and searching itself;
+  each pass is told what is left, planning takes half, and no review opens
+  once the share is spent. It finishes and refunds as a decomposition does.
+- **The budget is the caller's.** 10 owls unless the call names another,
+  with no floor and no ceiling but the balance and the guard every funding
+  call has against a mistyped amount (10,000 owls).
+- **It is public, and so is the passage.** Its page shows the passage in
+  its notes and its funder as "a reader": submitting a passage for
+  assessment declares no stake in it.
+
 ## Platform mandates: the same Grantmaker, a public approval (#529)
 
 Minerval funds mandates as a funder like any other. The graph's own work

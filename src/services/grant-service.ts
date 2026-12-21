@@ -1018,7 +1018,7 @@ export async function getFundingLabelForJob(
     `SELECT id, COALESCE(mandate->>'title', name) AS title,
             (directed_in_public
              OR status IN ('active', 'completed', 'cancelled')
-             OR mandate->>'origin' = 'deep_decomposition') AS public
+             OR mandate->>'origin' IN ('deep_decomposition', 'assess_text')) AS public
        FROM grants WHERE budget_job_id = $1`,
     [jobId]
   );

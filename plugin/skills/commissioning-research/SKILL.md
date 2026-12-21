@@ -186,7 +186,12 @@ own, and paying again buys nothing. The owls stay held for it meanwhile. `fund_d
 more) funds a mandate on the claim: a fresh pass on it first, then the
 claims that bear on it, most consequential first, with a tenth of the
 budget for the Grantmaker that plans the work and the rest refunded when
-it is done. Its page shows your user as "a reader". `fund_node` gives owls
+it is done. Its page shows your user as "a reader". `assess_text` funds
+a mandate on a passage rather than a claim (10 owls unless your user names
+another budget): its Grantmaker reads the passage, proposes the claims the
+graph does not hold and funds assessments, with a fifth of the budget for
+its own passes. The passage is public in the mandate's notes, and its page
+shows your user as "a reader". `fund_node` gives owls
 to the node's own fund, which stays with the node: its Steward decides what
 the money buys (passes on it and on what bears on it, research, ingests,
 work on requests, a formal statement and proof attempts, lookouts), what to
