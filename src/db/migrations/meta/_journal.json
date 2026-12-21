@@ -1720,8 +1720,15 @@
     {
       "idx": 245,
       "version": "7",
-      "when": 1797878830448,
-      "tag": "0245_source_assess_claims",
+      "when": 1797878057502,
+      "tag": "0245_claims_label_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1797879184967,
+      "tag": "0246_source_assess_claims",
       "breakpoints": true
     }
   ]

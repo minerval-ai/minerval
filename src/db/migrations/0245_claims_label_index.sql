@@ -1,0 +1,1 @@
+CREATE INDEX "idx_claims_label_not_public" ON "claims" USING btree ("sensitivity_label") WHERE "claims"."sensitivity_label" <> 'public';

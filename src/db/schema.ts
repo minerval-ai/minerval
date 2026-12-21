@@ -783,6 +783,10 @@ export const claims = pgTable(
     origin: originColumn(),
   },
   (table) => [
+    // The nodes at a label other than `public`, for what asks whether a
+    // label holds any (label-service.ts, everyLabel). Nearly empty where
+    // nearly everything is public.
+    index("idx_claims_label_not_public").on(table.sensitivityLabel).where(sql`${table.sensitivityLabel} <> 'public'`),
     originCheck("ck_claims_origin", table.origin),
     index("idx_claims_state").on(table.state),
     check("ck_claims_kind", sql`${table.kind} IN ('claim', 'quantity', 'question', 'artifact')`),

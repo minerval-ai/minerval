@@ -6,7 +6,7 @@ This page describes what is built. The design it is the first part of is #1535.
 
 ## What is built
 
-**Where.** In a members-only deployment (`READS=members`). The routes are mounted beside the deployment's own label routes and nowhere else, so the public graph has none of them yet.
+**Where.** In a members-only deployment (`READS=members`), and on an open graph once whoever runs it sets `PRIVATE_GRAPHS=on` ("On an open graph", below). The routes are mounted in both. `PRIVATE_GRAPHS` says whether a graph may be made: `auto`, its starting value, is on in a members-only deployment and off on an open graph. Graphs that exist are read and administered whatever it says.
 
 **The graph.** `private_graphs` holds one row for a graph: its owner (`contributors.id`, a person or an organization), a key, and its base label. An account has one graph. A person makes their own; an admin of an organization (`organization_members`, docs/organizations.md) makes the organization's.
 
@@ -31,6 +31,31 @@ A grant in a private graph makes nobody a member of the deployment.
 **What reads what.** A label of a graph may read other labels of the same graph. The base label reads none of them: whatever it read, everyone who reads the base label would read. Where the deployment's bottom layers are labels of their own (docs/accounts.md), a graph's label also reads the deployment's base label, so that work at it reads what every member reads.
 
 **Its log.** Making the graph, each label, each pair and each grant is logged, in `administrative_events` with the graph's id and in `permission_grants`. A graph's administrators read its log (`GET /private-graphs/:graph_id/log`). The deployment's log (`GET /permissions/log`) holds none of it.
+
+## On an open graph
+
+An open graph (`READS=open`: the public graph) has one label of its own, `public`, and serves anyone. An account's private graph there is the same thing as in a members-only deployment, and the rest of this section is what differs.
+
+**When the database starts holding reads.** The first graph made is the first label besides `public`, so making it turns on row-level security for the whole database (docs/architecture.md, "Labels"; `src/db/enforcement.ts`). `POST /private-graphs` waits about eleven seconds that one time, until every process has noticed. Before it makes the graph it checks that the database is holding reads as it should (every labelled table has its policy, no view reads as the owner, the cleared role logs in and is bound); where it is not, no graph is made, the answer is `DATABASE_NOT_READY`, and the reasons are in the API's log. From then on every query runs on a connection held to a clearance, and a request with nothing else to say reads `public` alone.
+
+**Who reads a graph.** A signed-in session: the web tier saying who is signed in. `src/server/plugins/graph-reach.ts` runs the route's authentication early for such a request, and where the person reads a private graph's label, enters their clearance for the rest of the request, as the members-only hook enters a member's. It does this for reads (GET and HEAD). A request that writes has no label to write at on an open graph, so it reads `public` alone and writes at `public`, as it always has. A person acting as an organization reads what they read as themselves.
+
+An API key or an access token reads `public` on an open graph, whoever it belongs to: neither is made at a label there.
+
+**What a graph does not change.** An open graph that holds accounts' private graphs is still an open graph. Each of these asks whether the deployment defines a label *of its own* besides `public`, or whether the work in progress is at a private graph's label, and not whether any label exists:
+
+| | Where no graph's label is involved | For work at a graph's label |
+| --- | --- | --- |
+| What a reader is served and a run is told and offered (`labelsBearOnThisWork`, `src/db/clearance.ts`) | As on a graph with one label: no label fields, no label note, the same tools and descriptions | As in a deployment with labels |
+| The fetch list under `FETCH_ALLOWLIST=auto` (docs/egress.md) | Off | On |
+| The mirror feed (docs/mirror.md) | Published. A cut carries rows at `public` whose every parent is published, so a graph's rows are in none | |
+| `RUN_LOG_MODE` (docs/run-log.md) | The administrators' to set, as on any open graph | The deployment's value; nothing more is kept for the graph |
+| The preflight and the gate on agents' work (docs/deployment.md) | Not a private deployment: the gate is open and the checks are information | |
+| The sweeps that work label by label (`everyLabel`) | | A graph's label is swept once it holds a node |
+
+**What is not built yet.** Nothing puts material into a graph on an open graph through a route: sources, proposals and agents' work at a graph's label are the next step of #1535. Until then a graph there is its labels, its grants and its log.
+
+**What it costs.** The database client keeps one pool of connections for each distinct clearance (`src/db/client.ts`): at most eight pools and twenty connections in use for a process, a pool closed once it has been quiet for ten seconds. That was sized for a deployment with a handful of labels and readers. On an open graph every reader with no graph shares one pool, and each person who reads a graph is a clearance of their own. What was measured is in the pull request that added this section.
 
 ## What the deployment's administrators are shown and may do
 
@@ -59,6 +84,8 @@ Migration `0244_private_graphs.sql`. Three triggers hold, for the owner's connec
 - `redaction_policies_graph_guard`: a boundary runs between two labels of one graph, or from a graph's label to the deployment's base label, and never from a graph's label to outside (`MVL22`).
 
 `private_graphs` is a wall table, as `labels` is: a connection held to a clearance reads it and does not write it.
+
+Migration `0245_claims_label_index.sql` adds a partial index on the label of nodes that are not at `public`, for the sweeps that ask whether a label holds any node.
 
 ## Routes
 

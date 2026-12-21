@@ -14,6 +14,7 @@ import {
   describeRefusal,
   enforcementKnownOff,
   enforcementOn,
+  labelsBearOnThisWork,
   normalizeClearance,
   noteStatement,
   resetClearanceState,
@@ -376,8 +377,10 @@ export async function queryAtPublicClearance<T>(text: string, params: unknown[] 
 }
 
 /**
- * The labels the work in progress may read, sorted, or null on a deployment
- * whose only label is `public`, where nothing is held. For what has to
+ * The labels the work in progress may read, sorted, or null where labels do
+ * not bear on it: on a deployment whose only label is `public`, where
+ * nothing is held, and for work that reads only what anyone may on a graph
+ * that defines no label of its own. For what has to
  * carry the clearance somewhere this client does not reach: read-only SQL
  * runs on its own login role (services/sql-service.ts), and a run is told
  * what it reads (llm/label-note.ts). System work, which is held to nothing
@@ -385,6 +388,11 @@ export async function queryAtPublicClearance<T>(text: string, params: unknown[] 
  */
 export async function currentReadClearance(): Promise<string[] | null> {
   if (!(await enforcementOn(ownerQuery))) return null;
+  // Nor is anything held that the work could meet where it reads only what
+  // anyone may, on a graph whose only other labels are accounts' private
+  // graphs (clearance.ts, labelsBearOnThisWork): it is answered as on a
+  // graph with one label.
+  if (!labelsBearOnThisWork()) return null;
   const session = await currentSession(ownerQuery);
   return session.role === "cleared" ? normalizeClearance(session.clearance) : openLabels();
 }

@@ -339,8 +339,12 @@ export async function cutBatches(options: CutOptions = {}): Promise<CutResult> {
     const [clock] = await tx.query<{ cut_at: string }>(
       `SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS cut_at`
     );
+    // A private deployment publishes no feed. An account's private graph on
+    // an open graph does not make it one: the feed carries rows at `public`
+    // whose every parent is published (buildPublishedSets), so a row at a
+    // graph's label, and anything that hangs off one, is never in a cut.
     const others = await tx.query<{ name: string }>(
-      `SELECT name FROM labels WHERE name <> $1 ORDER BY name LIMIT 3`,
+      `SELECT name FROM labels WHERE name <> $1 AND graph_id IS NULL ORDER BY name LIMIT 3`,
       [PUBLIC_LABEL]
     );
     if (others.length > 0) {

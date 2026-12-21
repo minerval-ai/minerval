@@ -396,15 +396,72 @@ async function readEnforcement(ownerQuery: OwnerQuery): Promise<boolean> {
   // owner's pool for a whole interval after the switch.
   const asked = Date.now();
   // The layers are asked in the same breath, so the check is no slower.
-  const [[row]] = await Promise.all([
+  const [[row], ownLabels] = await Promise.all([
     ownerQuery<{ on: boolean }>(
       `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polname = 'label_clearance') AS on`
     ),
+    readOwnLabels(ownerQuery),
     readLabelLayers(ownerQuery),
   ]);
   const on = row?.on === true;
   enforcement = { on, at: asked };
+  deploymentsOwnLabels = ownLabels;
   return on;
+}
+
+/**
+ * Whether the deployment defines a label of its own besides `public`: one
+ * that is not a private graph's (docs/private-graphs.md). Read with the
+ * check on enforcement and remembered as long. A database the migration
+ * has not reached has no graphs, and every label there is its own.
+ */
+async function readOwnLabels(ownerQuery: OwnerQuery): Promise<boolean> {
+  try {
+    const [row] = await ownerQuery<{ own: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM labels WHERE name <> '${PUBLIC_LABEL}' AND graph_id IS NULL) AS own`
+    );
+    return row?.own === true;
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code !== "42703" && code !== "42P01") throw err;
+    return true;
+  }
+}
+
+let deploymentsOwnLabels = true;
+
+/**
+ * Whether labels bear on the work in progress, asked of nothing.
+ *
+ * The database holds every connection to a clearance from the moment any
+ * label besides `public` exists. Much else follows from labels too: what a
+ * node's reader is shown about them, which tools a run is offered, what a
+ * sweep looks for label by label. All of that is for work that can meet a
+ * row at a label not everyone reads. On a graph whose own labels are open,
+ * an account's private graph changes none of it for anyone else: a reader
+ * with no clearance of their own, and a run at `public`, are returned
+ * `public` rows alone and are served, told and offered what they were
+ * before any graph existed.
+ *
+ * True where enforcement is on and any of these holds: the deployment
+ * defines a label of its own besides `public`; the work is system work,
+ * which sees every label; the work's label is not one anyone may read; the
+ * request's clearance reads such a label. False before this process has
+ * asked, as enforcementLastKnown is.
+ */
+export function labelsBearOnThisWork(): boolean {
+  if (enforcement?.on !== true) return false;
+  if (deploymentsOwnLabels) return true;
+  if (systemStore.getStore()) return true;
+  const { label, clearance } = contextReader();
+  const open = openLabels();
+  if (label !== undefined && !open.includes(label)) return true;
+  return clearance !== undefined && clearance.some((l) => !open.includes(l));
+}
+
+/** Whether the deployment defines a label of its own besides `public`, as this process last learned it. */
+export function deploymentDefinesLabels(): boolean {
+  return enforcement?.on === true && deploymentsOwnLabels;
 }
 
 /**
@@ -564,6 +621,7 @@ export function setNoContextSessionForTests(session: Session | null): void {
 /** Forget everything this module has learned (closeDb, and tests). */
 export function resetClearanceState(): void {
   enforcement = null;
+  deploymentsOwnLabels = true;
   enforcementCheck = null;
   unsettledUntil = 0;
   labelClearances.clear();
