@@ -7581,9 +7581,13 @@ export const experimentSessions = pgTable(
     // The models under test it called: { "<model>": { calls, served: [...] } },
     // the model it asked for and the models that answered.
     modelsUnderTest: jsonb("models_under_test").notNull().default(sql`'{}'::jsonb`),
-    // What came back: the report, the workspace as a gzipped tarball (its
-    // code, Inspect's logs, its data), and the transcript (gzip of JSONL).
+    // What came back: the report, the workspace's history pushed as a branch
+    // of EXPERIMENT_SESSION_REPO with its head (its code, Inspect's logs, its
+    // data), and the transcript (gzip of JSONL). A session from before
+    // branches kept its workspace here as a gzipped tarball instead.
     report: jsonb("report"),
+    branch: text("branch"),
+    headSha: text("head_sha"),
     workspaceGz: bytea("workspace_gz"),
     workspaceBytes: integer("workspace_bytes"),
     transcriptGz: bytea("transcript_gz"),

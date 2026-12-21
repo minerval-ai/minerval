@@ -62,8 +62,8 @@ officers commission one from the mandate's money in the same way.
 `GET /experiment-sessions/:id` shows one (status, spend, pre-registrations,
 the models it called, report), `GET /experiment-sessions/:id/report` is the
 report as text with its pre-registrations, `GET /experiment-sessions/:id/workspace`
-downloads its workspace, `GET /experiment-sessions/:id/files` reads it a
-file at a time, `GET /experiment-sessions/:id/transcript` downloads its
+downloads its workspace as a tarball (GitHub's, of its branch at its head),
+`GET /experiment-sessions/:id/files` reads it a file at a time, `GET /experiment-sessions/:id/transcript` downloads its
 transcript, and `POST /experiment-sessions/:id/cancel` stops it. The
 workspace tarball and the transcript are files for a person to download, so
 they are not MCP tools; reading the workspace's files is
@@ -171,11 +171,25 @@ names them.
   workspace when the session ends, under the limits an eval session's are
   read under ([eval-sessions.md](eval-sessions.md), "What comes back"). They are
   filed with the report, so the evidence is in the source a Steward weighs.
-- **The workspace**: `/work/experiment` with its git history, Inspect's
-  logs and the session's data, as a gzipped tarball, caches and virtual
-  environments left out. `GET /experiment-sessions/:id/files?path=` (MCP
+- **The workspace, as a branch**: `/work/experiment`, its code, Inspect's
+  logs and its data, committed as the session went (the runner commits
+  what is left at the end), is pushed to `experiment/<id>` in
+  `experiment_sessions.repo`, its commits as the session made them; the
+  row records the branch and its head (`branch`, `head_sha`). The runner
+  hands the history back as a git bundle
+  (`experiment-session/workspace-bundle.mjs`), after taking out of every
+  commit `.github/workflows` (GitHub refuses a push that changes workflows
+  without a permission the worker's credential does not have) and any file
+  of 95 MB or more (GitHub refuses those). A bundle over 150 MB, more than
+  the gateway holds, loses its files over 10 MB too, and if it is still
+  over, nothing comes back. What was taken out is named in the report
+  (`workspace_left_out`), and a commit it touched is rewritten, so its sha
+  differs from the session's. The session is told all this in its brief.
+  `GET /experiment-sessions/:id/files?path=` (MCP
   `read_experiment_session_files`; the agents' `read_session_files`) reads
-  it a file at a time: a directory's entries, or a file's text in windows.
+  the branch a file at a time at its head: a directory's entries, or a
+  file's text in windows. A session from before branches kept a gzipped
+  tarball on its row instead, which both routes still read.
 - **The transcript**: the session's Claude Code JSONL files, gzipped.
 
 When the report bears on claims, it is filed as a source on each, at
@@ -191,7 +205,14 @@ session decides nothing about the claim.
 
 A session, its report and its workspace are open to whoever may read its
 label, as a research run's report is: the workspace is what a replication
-starts from. The transcript is its commissioner's, and the mandate funder's
+starts from. Its branch is in a repository that GitHub's permissions guard,
+not the label, so the worker pushes a session's history only where its
+label allows: to a private repository, or to any when anyone reads the
+deployment and the session works at an open label. Otherwise, or when no
+repository is named, the session fails at its start, before anything is
+spent, saying so (`experimentRepoRefused` in
+`src/workers/experiment-session-executor.ts`). Members read the branch
+through the routes above, which read it with the worker's credential. The transcript is its commissioner's, and the mandate funder's
 where a mandate commissioned it, as an eval session's is. The session's run
 is public at `public` (`src/llm/run-visibility.ts`): its brief, its
 pre-registrations and its calls to the models under test are the record its
@@ -235,7 +256,13 @@ are called through their providers' APIs.
    `EXPERIMENT_GATEWAY_URL` and, for docker, an internal
    `EXPERIMENT_SESSION_DOCKER_NETWORK` the worker joins (docs/deployment.md,
    `[experiment_sessions]`).
-3. Turn `experiment_sessions.enabled` on in the app. The worker reads it as
+3. Name the repository a session's branch is pushed to,
+   `experiment_sessions.repo` (`EXPERIMENT_SESSION_REPO`), as `owner/name`,
+   and give the deployment a GitHub credential that can push to it and
+   read it (the GitHub App's, or `GITHUB_TOKEN`). It has no default, and
+   sessions cannot be turned on without it. An empty repository will do;
+   sessions add branches and nothing else.
+4. Turn `experiment_sessions.enabled` on in the app. The worker reads it as
    it starts, and exits when it is off.
 
 ## What is not built
