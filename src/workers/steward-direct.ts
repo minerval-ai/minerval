@@ -178,6 +178,7 @@ export async function invokeStewardDirect(input: DirectStewardInput): Promise<Di
               claimId: input.claimId,
               context: input.context,
               model,
+              tier: "strong",
             })
           )
       )

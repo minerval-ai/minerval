@@ -73,7 +73,7 @@ import { openAssistantStream, publishAssistantEvent } from "./assistant-stream.j
 import { getEntitlement, serializeEntitlement, serializeOwlPacks } from "./billing-service.js";
 import { getClaimCards } from "./claim-card-service.js";
 
-/** A model id as a person reads it: "claude-fable-5-2" is "Claude Fable 5.2". */
+/** A model id as a person reads it: "claude-opus-5-6" is "Claude Opus 5.6". */
 export function modelDisplayName(id: string): string {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(id);
   if (!m) return id;
@@ -729,6 +729,9 @@ async function runTurn(
             : []),
         ],
         model,
+        // The deployment's main choice for an account holder; a guest, and a
+        // person who picked the cheaper model, are on the standard tier.
+        frontier: !isGuestExternalId(user.externalId) && model === loadConfig().assistantModel,
         account: account!,
         conversationMicroUsd: convo.spentMicroUsd,
         charge,

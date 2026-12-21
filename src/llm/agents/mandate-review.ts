@@ -35,6 +35,7 @@ import { paceRoom } from "../../services/pace-service.js";
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { createWebSearch, WEB_SEARCH_TOOL_NAME } from "../tools/web-search-tool.js";
@@ -806,6 +807,7 @@ async function runMandateReviewImpl(input: {
     tools: [webSearch.tool, ...availableTools, ...getSubscriptionToolDefinitions(), ...getSessionToolDefinitions(), ...skillLoader.definitions, ...getActiveSkillToolDefinitions(listSkills(), "grantmaker")],
     system,
     model,
+    ...frontierEffort(model),
     // A turn may carry a whole-workspace rewrite or a long extend_plan:
     // 4096 cut both off (#690). 16384 is what the planning pass's and the
     // chat's non-streaming path allow, inside every supported model's output

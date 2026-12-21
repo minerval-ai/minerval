@@ -30,6 +30,7 @@ import { keepGrantmakingPromise } from "../private-grantmaking.js";
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { runBudget, withAgent, withSkills } from "../usage-context.js";
@@ -270,6 +271,7 @@ async function runGrantorImpl(input: {
       tools: [webSearch.tool, ...tools, ...skillLoader.definitions, ...getActiveSkillToolDefinitions(listSkills(), "grantmaker")],
       system,
       model,
+      ...frontierEffort(model),
       maxTokens: 8192,
       maxIterations: PLANNING_MAX_TURNS,
       executeTool: async (name, toolInput) => {

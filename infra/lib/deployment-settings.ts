@@ -41,45 +41,43 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // the registered namespace 302s to the claim page, and stays valid
   // across any future domain move.
   CITATION_URL_BASE: "https://w3id.org/minerval/claim",
-  // The Steward assesses/decomposes the main claims — use Opus 5.5 there
+  // The Steward assesses/decomposes the main claims — use Opus 5.6 there
   // (issue #77). The importance-priority drain means it only ever runs
   // on the top of the queue; the rest stay embedded stubs until budget
   // allows.
-  STEWARD_MODEL: "claude-opus-5-5",
-  // The solver runs on the frontier tier, Fable 5.2: a multi-hour
+  STEWARD_MODEL: "claude-opus-5-6",
+  // The solver runs on the frontier tier, Opus 5.6: a multi-hour
   // proof attempt is the long-horizon work that model is for, and the
   // attempt's ceiling bounds the spend. Config refuses production
   // without it (docs/mathematics.md §7.8).
-  SOLVER_MODEL: "claude-fable-5-2",
+  SOLVER_MODEL: "claude-opus-5-6",
   // The Steward's six money triggers (formalize, formalization_review,
   // prize_claim, prize_claim_voided, prize_window_closed,
   // attempt_completed) run on this tier from the workers that own
   // them, never on STEWARD_MODEL by way of the queue; config refuses
   // production without it (docs/mathematics.md §6.4). Setting it also
   // turns on model tiering: every assess/reassess group carries a
-  // 'strong' variant the allocators buy by marginal return. Fable 5.2
-  // ($8/$40 per MTok, twice Opus 5.5): the variant is bought only where
-  // a node is contested and important, and a money trigger is rare and
-  // final, so this is where the best model's judgment is worth its
-  // price. Unlike Opus 5.5, an omitted effort runs at `high`.
-  STEWARD_STRONG_MODEL: "claude-fable-5-2",
+  // 'strong' variant the allocators buy by marginal return. Opus 5.6,
+  // the standard pass's model: the variant is high effort and a larger
+  // budget on it.
+  STEWARD_STRONG_MODEL: "claude-opus-5-6",
   // The researcher (#298): the instrument a Steward or a Grantmaker
   // launches for one bounded investigation, and the runner of document
-  // examinations (#507). Its tiers ride the config defaults (Fable 5.2,
-  // Sonnet 5.5, GPT-6 Luna through OpenRouter); the daily cap, the
+  // examinations (#507). Its tiers ride the config defaults (Opus 5.6 for
+  // the strong and standard ones, GPT-6 Luna through OpenRouter); the daily cap, the
   // per-run ceiling, and the per-pass count are its backstops, and a
   // researcher_paused platform flag halts it without a deploy.
   RESEARCHER_ENABLED: "true",
   // The other load-bearing governance agents: the Curator adjudicates
   // merges/splits and the Audit Agent polices the governance system,
-  // both on Opus 5.5. The Dispute Arbitrator resolves escalations and
+  // both on Opus 5.6. The Dispute Arbitrator resolves escalations and
   // appeals, the last word on a dispute and a handful of runs, so it
-  // takes the frontier tier, Fable 5.2. The Contribution Reviewer stays
+  // takes the frontier tier, also Opus 5.6. The Contribution Reviewer stays
   // on the Sonnet default (governanceModel). A refusal on either tier is
   // shown as a refusal, not re-served on another model (#1044).
-  CURATOR_MODEL: "claude-opus-5-5",
-  AUDIT_MODEL: "claude-opus-5-5",
-  ARBITRATION_MODEL: "claude-fable-5-2",
+  CURATOR_MODEL: "claude-opus-5-6",
+  AUDIT_MODEL: "claude-opus-5-6",
+  ARBITRATION_MODEL: "claude-opus-5-6",
   // The Extractor authors the graph's canonical language from arbitrary,
   // wholly untrusted documents whose framing it must not adopt, and
   // everything downstream inherits its wording. It also runs once per
@@ -89,11 +87,11 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // on the Sonnet default through that whole epoch only because it had
   // no knob; config.ts now requires this env in production.
   //
-  // Bio-adjacent refusals are the known failure here (#78): Opus 5.5
+  // Bio-adjacent refusals are the known failure here (#78): Opus 5.6
   // carries a bio classifier. A refused document fails its ingest with
   // the refusal as its reason; it is not retried on a weaker model
   // (#1044).
-  EXTRACTOR_MODEL: "claude-opus-5-5",
+  EXTRACTOR_MODEL: "claude-opus-5-6",
   // The Matcher's judgment is narrow (same proposition?) over candidates
   // it retrieves itself, so it runs the cheap tier: off Haiku 4.5 on
   // quality and price (#257), now GPT-6 Luna (see OPENROUTER_MODELS
@@ -113,7 +111,7 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // judgments, so the model the other administrators run on, Opus.
   // Pinned to the config default so the model guard covers it; a
   // lookout can carry its own model, Fable included.
-  LOOKOUT_MODEL: "claude-opus-5-5",
+  LOOKOUT_MODEL: "claude-opus-5-6",
   // Program officers: a mandate's routine funding decisions under its
   // written operating policy, escalating what needs judgment to the
   // Grantmaker, so the cheap tier. Pinned to the config default so the
@@ -128,14 +126,14 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // writes updates and notes people read, so Opus. Pinned to the
   // config default so the model guard covers it; a correspondent can
   // carry its own model, Fable included.
-  CORRESPONDENT_MODEL: "claude-opus-5-5",
+  CORRESPONDENT_MODEL: "claude-opus-5-6",
   // The Consistency Checker (#330): reads a partition's assessments
   // against each other and raises flags the owning Steward decides.
   // A sweep is an exclusive set (#756): the standard variant on the
   // cheap tier, the strong one on the standard tier, each pinned to
   // its config default.
   CONSISTENCY_MODEL: "openai/gpt-6-luna",
-  CONSISTENCY_STRONG_MODEL: "claude-sonnet-5-5",
+  CONSISTENCY_STRONG_MODEL: "claude-sonnet-5-6",
   // Sweeps on: they are the General mandate's own upkeep, funded from
   // its escrow and day room like a review pass (docs/allocation.md,
   // "Consistency sweeps"). Off, the Consistency Checker never runs
@@ -152,10 +150,8 @@ export const DEPLOYMENT_SETTINGS: Readonly<Record<string, string>> = {
   // first-window values), to hold down spend on the load-bearing agents
   // (issue #77); the drain works the top of the importance queue each
   // window and pauses when spent. NOTE: these were sized when the strong
-  // tier was Fable 5.1 ($10/$50 per MTok); Opus 5.5 is $4/$20 (cache reads
-  // $0.20), so the same ceiling now caps well under half the spend on
-  // the Opus agents, and about four fifths of it on the Fable 5.2 ones
-  // ($8/$40).
+  // tier was Fable 5.1 ($10/$50 per MTok); Opus 5.6 is $4/$20 (cache reads
+  // $0.20), so the same ceiling now caps well under half the spend.
   LLM_HOURLY_CALL_LIMIT: "167",
   LLM_DAILY_CALL_LIMIT: "1667",
   LLM_HOURLY_TOKEN_LIMIT: "133333",

@@ -49,18 +49,16 @@ export async function estimateSolverAttemptCostMicroUsd(input: {
 }
 
 /**
- * What one Steward pass on the given model is funded at, in billed
- * micro-USD: the governing policy's `est_steward_run_cost_strong_owls` for
- * the strong model, `est_steward_run_cost_owls` for any other.
+ * What one Steward pass at the given tier is funded at, in billed
+ * micro-USD: the governing policy's `est_steward_run_cost_strong_owls` or
+ * `est_steward_run_cost_owls`. The tier is named, not read off the model:
+ * both tiers may run the same one.
  */
 export async function estimateStewardRunCostMicroUsd(
-  model: string
+  tier: "standard" | "strong"
 ): Promise<number> {
-  const config = loadConfig();
   const policy = await getEffectiveAllocationPolicy();
-  const strong =
-    !!config.stewardStrongModel && model === config.stewardStrongModel;
-  const owls = strong
+  const owls = tier === "strong"
     ? policy.est_steward_run_cost_strong_owls
     : policy.est_steward_run_cost_owls;
   return Math.round(owls * owlMicroUsd());
@@ -75,11 +73,9 @@ export async function stewardTierCostEstimates(): Promise<{
   strongMicroUsd: number;
 }> {
   const config = loadConfig();
-  const standardMicroUsd = await estimateStewardRunCostMicroUsd(
-    config.stewardModel
-  );
+  const standardMicroUsd = await estimateStewardRunCostMicroUsd("standard");
   const strongMicroUsd = config.stewardStrongModel
-    ? await estimateStewardRunCostMicroUsd(config.stewardStrongModel)
+    ? await estimateStewardRunCostMicroUsd("strong")
     : standardMicroUsd;
   return { standardMicroUsd, strongMicroUsd };
 }

@@ -212,6 +212,23 @@ describe("system blocks", () => {
   });
 });
 
+describe("a structured output that never matched its schema", () => {
+  it("is refused even where it parses", async () => {
+    mocks.create.mockResolvedValue(
+      response({ content: [{ type: "text", text: "{}" }], stop_reason: "schema_enforcement_failed" })
+    );
+    await expect(
+      anthropicAdapter.completeStructured({
+        messages,
+        schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+        schemaName: "Thing",
+        model: PLAIN,
+        maxTokens: 64,
+      })
+    ).rejects.toThrow(/did not match its schema/);
+  });
+});
+
 describe("effort", () => {
   it("lands in output_config on complete and completeWithTools", async () => {
     await anthropicAdapter.complete({ messages, model: PLAIN, maxTokens: 64, effort: "xhigh" });

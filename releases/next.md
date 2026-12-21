@@ -29,12 +29,80 @@ settings:
       why: "As above, for the strong tier, kept near the ratio of the two tiers' list prices. A deployment that set EST_STEWARD_RUN_COST_STRONG_OWLS, or whose General mandate's policy stores est_steward_run_cost_strong_owls, keeps its own value."
     - key: models.lookout
       from: "claude-sonnet-5-5"
-      to: "claude-opus-5-5"
+      to: "claude-opus-5-6"
       why: "A lookout chooses what is worth the graph's work and, from the budget it now holds, what to pay for: judgments, so it runs on the model the other administrators run on in production. A deployment without an Anthropic key sets LOOKOUT_MODEL to a model it can call. A lookout with its own model keeps it."
     - key: models.researcher_standard
       from: "claude-sonnet-5-5"
-      to: "claude-opus-5-5"
+      to: "claude-opus-5-6"
       why: "The standard tier is the one a commission for research gets when it names none, and it now runs on the model the other administrators run on in production. A deployment that set RESEARCHER_STANDARD_MODEL itself keeps its own value."
+    - key: models.steward
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set STEWARD_MODEL itself keeps its own value."
+    - key: models.curator
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set CURATOR_MODEL itself keeps its own value."
+    - key: models.extractor
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set EXTRACTOR_MODEL itself keeps its own value."
+    - key: models.contribution_reviewer
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set GOVERNANCE_MODEL itself keeps its own value."
+    - key: models.audit
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set AUDIT_MODEL itself keeps its own value."
+    - key: models.arbitration
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set ARBITRATION_MODEL itself keeps its own value."
+    - key: models.consistency_strong
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set CONSISTENCY_STRONG_MODEL itself keeps its own value."
+    - key: models.assistant_markup
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set ASSISTANT_MARKUP_MODEL itself keeps its own value."
+    - key: models.judge
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set JUDGE_MODEL itself keeps its own value."
+    - key: models.correspondent
+      from: "claude-opus-5-5"
+      to: "claude-opus-5-6"
+      why: "The current Opus, at the price of the one before it. It needs 30-day data retention; under zero data retention, set CORRESPONDENT_MODEL to claude-opus-5-5. A deployment that set it itself keeps its own value."
+    - key: models.assistant_standard
+      from: "claude-opus-5-5"
+      to: "claude-opus-5-6"
+      why: "The current Opus, at the price of the one before it. It needs 30-day data retention; under zero data retention, set ASSISTANT_STANDARD_MODEL to claude-opus-5-5. A deployment that set it itself keeps its own value."
+    - key: eval_sessions.model
+      from: "claude-opus-5-5"
+      to: "claude-opus-5-6"
+      why: "The current Opus, at the price of the one before it. It needs 30-day data retention; under zero data retention, set EVAL_SESSION_MODEL to claude-opus-5-5. A deployment that set it itself keeps its own value."
+    - key: experiment_sessions.model
+      from: "claude-opus-5-5"
+      to: "claude-opus-5-6"
+      why: "The current Opus, at the price of the one before it. It needs 30-day data retention; under zero data retention, set EXPERIMENT_SESSION_MODEL to claude-opus-5-5. A deployment that set it itself keeps its own value."
+    - key: models.grantmaker
+      from: "claude-fable-5-2"
+      to: "claude-opus-5-6"
+      why: "The tier above the other administrators' now runs on the same model, Opus 5.6, at half Fable 5.2's price a token. It needs 30-day data retention, as Fable 5.2 did. Set GRANTMAKER_MODEL to claude-fable-5-2 to keep it as it was."
+    - key: models.assistant
+      from: "claude-fable-5-2"
+      to: "claude-opus-5-6"
+      why: "The tier above the other administrators' now runs on the same model, Opus 5.6, at half Fable 5.2's price a token. It needs 30-day data retention, as Fable 5.2 did. Set ASSISTANT_MODEL to claude-fable-5-2 to keep it as it was."
+    - key: models.researcher_strong
+      from: "claude-fable-5-2"
+      to: "claude-opus-5-6"
+      why: "The tier above the other administrators' now runs on the same model, Opus 5.6, at half Fable 5.2's price a token. It needs 30-day data retention, as Fable 5.2 did. Set RESEARCHER_STRONG_MODEL to claude-fable-5-2 to keep it as it was."
+    - key: models.solver
+      from: "claude-fable-5-2"
+      to: "claude-opus-5-6"
+      why: "The tier above the other administrators' now runs on the same model, Opus 5.6, at half Fable 5.2's price a token. It needs 30-day data retention, as Fable 5.2 did. Set SOLVER_MODEL to claude-fable-5-2 to keep it as it was."
 operator_steps:
   - "Only where experiment sessions are switched on: create a repository for their branches (private unless anyone reads the deployment and its sessions work at an open label; an empty one will do), give the deployment's GitHub credential (the GitHub App's installation, or GITHUB_TOKEN) write access to it, and set experiment_sessions.repo to it as owner/name. Then rebuild the experiment session image (docker build -t minerval-experiment-session:latest experiment-session), which docker compose build does not, and restart the experiment worker. Until the repository is named, a session fails at its start, before anything is spent."
 ---
@@ -82,7 +150,11 @@ operator_steps:
 
 **Settings that take one of a few words are chosen from a list.** On the Settings page, a setting such as `fetches.allowlist` (`auto`, `on` or `off`) is now a list to choose from, each word with its meaning, where it was a box to type in. Where the value leaves the answer to the deployment, the page says what is in force here and why: `auto` for the fetch list says whether it is on, and `run_log.level` says it is full while `run_log.mode` is `record`, whatever it is set to.
 
+**Opus 5.6 and Sonnet 5.6.** Every role that ran on Opus 5.5 or on Fable 5.2 now defaults to Opus 5.6, and every role that ran on Sonnet 5.5 to Sonnet 5.6. The Assistant's two models are then one, so a conversation offers no choice of model unless `ASSISTANT_STANDARD_MODEL` names another; a conversation begun on a model no longer offered goes on with Opus 5.6. The Steward's strong pass is the standard pass's model at high effort with a larger budget; arbitration, the Grantmaker and an account holder's Assistant run at high effort too. A deployment's config file or environment that names a model keeps it: one copied from `deploy/minerval.example.toml` names the old ones until it is edited.
+
 ## What an upgrade asks
+
+**Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.
 
 **No budget is taken from what past runs spent.** A plan item, a ledger row or a sweep whose commissioner named no budget was funded at the 80th percentile of what recent runs of its kind were metered at. A run stops inside its budget, so that figure could only fall: each round of runs was funded at a point inside the last round's budgets (a standard Steward pass was down to about 1.6 owls, and a consistency sweep to under a thousandth of an owl a node). Such work is now funded at a stated figure, the allocation policy's `est_*` keys, whatever runs have spent: 5 owls for a standard Steward pass and 8 for a strong one (the settings above), 4 for a Curator run (was 0.25), 5 for an ingest (was 1), and for a consistency sweep its model's list price for the tokens a node takes, or the policy's `est_consistency_node_cost_owls`. A General mandate whose stored allocation policy names any of these keys keeps its own figure, and so does a budget an operating policy or a plan item names: a deployment whose policies name figures that came from past spend should look at them again. Unspent budget comes back as before, but more is held against a steady pace while runs work, so a mandate on a steady pace places fewer runs at once. The General mandate's seeded operating policy (new deployments, or the seed run with `--replace-policy`) now names 5 owls for a standard pass, 8 for a strong one and 4 for a Curator run.
 

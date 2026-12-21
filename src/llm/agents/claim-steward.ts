@@ -12,6 +12,7 @@
 import { nodeAssessed, reviewBeforeFirstAssessment, unreviewedInstancesNote } from "../../services/instance-review-service.js";
 import { PublicGraphNodeError, publicGraphJudges } from "../../services/mirrored-node-service.js";
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { getClaimStewardSystemPromptBlocks } from "../prompts/claim-steward.js";
 import { listSkills } from "../prompts/skills.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
@@ -862,6 +863,8 @@ async function runClaimStewardImpl(input: {
   claimId: string;
   context: string;
   model?: string;
+  /** The tier the pass was bought at; a strong pass runs at high effort. Both tiers may name one model. */
+  tier?: "standard" | "strong";
 }): Promise<PassOutcome> {
   const config = loadConfig();
   const model = input.model ?? config.stewardModel;
@@ -1197,6 +1200,7 @@ ${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${unreviewedNot
     tools,
     system,
     model,
+    ...(input.tier === "strong" ? frontierEffort(model) : {}),
     finalToolNudge: {
       max: 1,
       when: () => task.owed(done),
