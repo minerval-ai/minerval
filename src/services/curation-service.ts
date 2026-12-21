@@ -414,6 +414,22 @@ export async function scanReconcileCandidates(policy: {
          minerval_layer_below(c.sensitivity_label, c.origin, n.sensitivity_label, n.origin) AS anchor_below,
          n.origin = 'mirror' AS other_mirrored`
     : "";
+  // Where there is more than one label the nearest node of all may be one
+  // the anchor's label does not read: a node of somebody's private graph
+  // beside a public anchor. That pair is raised at the label that reads
+  // both (below), and it must not stand in for the anchor's nearest
+  // neighbour among the nodes its own label reads, which is the pair its
+  // own Curator can see. So that neighbour is looked up as well.
+  const withinReach = layered()
+    ? `
+         UNION
+         (SELECT o.id, o.sensitivity_label, o.origin, (1 - (o.embedding <=> c.embedding))::real AS similarity
+           FROM claims o
+          WHERE o.state = 'active' AND o.embedding IS NOT NULL AND o.id <> c.id
+            AND o.sensitivity_label = ANY (minerval_labels_readable_from(ARRAY[c.sensitivity_label]))
+          ORDER BY o.embedding <=> c.embedding
+          LIMIT 1)`
+    : "";
   const pairs = await rawQuery<{
     anchor: string;
     anchor_label: string;
@@ -432,11 +448,11 @@ export async function scanReconcileCandidates(policy: {
               ORDER BY created_at DESC
               LIMIT ${SCAN_OUTER_LIMIT}) c
        CROSS JOIN LATERAL (
-         SELECT o.id, o.sensitivity_label, o.origin, (1 - (o.embedding <=> c.embedding))::real AS similarity
+         (SELECT o.id, o.sensitivity_label, o.origin, (1 - (o.embedding <=> c.embedding))::real AS similarity
            FROM claims o
           WHERE o.state = 'active' AND o.embedding IS NOT NULL AND o.id <> c.id
           ORDER BY o.embedding <=> c.embedding
-          LIMIT 1
+          LIMIT 1)${withinReach}
        ) n
       WHERE n.similarity >= $1
         AND NOT EXISTS (SELECT 1 FROM claim_relationships r

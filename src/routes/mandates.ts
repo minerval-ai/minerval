@@ -22,6 +22,7 @@
  * credentials ARE presented (the web BFF acting for a session), they are
  * honoured so the payload can include manager-only fields.
  */
+import { loadConfig } from "../config.js";
 import { FUNDING_CALL_MAX_OWLS, FUNDING_CALL_MAX_NOTE } from "../services/owl.js";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import {
@@ -378,7 +379,8 @@ export async function mandateRoutes(app: FastifyInstance): Promise<void> {
           "own passes share a fifth of the budget; the rest pays for the work it funds. The plan runs when drafted, with " +
           "no approval step. The mandate is public, and the passage with it, held in its notes; its funder is shown as " +
           "\"a reader\". Unspent budget refunds when the mandate completes. get_mandate reads it; get_mandate_work lists " +
-          "the assessments it paid for and the proposals it made; list_mandate_updates gives its Grantmaker's updates.",
+          "the assessments it paid for and the proposals it made, each with its node; list_mandate_updates gives its " +
+          "Grantmaker's updates. The reply's page_url is the mandate's page, which shows the same as the work runs.",
         body: {
           type: "object",
           required: ["text"],
@@ -410,6 +412,9 @@ export async function mandateRoutes(app: FastifyInstance): Promise<void> {
         }
         return reply.code(201).send({
           mandate_id: result.grantId,
+          // The mandate's page: its plan, the work under way and each node it
+          // assessed or proposed, with a link to the node's page.
+          page_url: `${loadConfig().publicWebBaseUrl.replace(/\/$/, "")}/mandates/${result.grantId}`,
           budget_owls: budgetOwls,
           grantmaker_share_owls: result.grantmakerShareOwls,
         });

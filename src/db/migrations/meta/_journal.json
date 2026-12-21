@@ -1727,8 +1727,15 @@
     {
       "idx": 246,
       "version": "7",
-      "when": 1797879192834,
-      "tag": "0246_experiment_session_branch",
+      "when": 1797879184967,
+      "tag": "0246_source_assess_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1797879894968,
+      "tag": "0247_experiment_session_branch",
       "breakpoints": true
     }
   ]

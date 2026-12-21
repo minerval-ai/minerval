@@ -385,8 +385,11 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "POST /sources": {
     name: "submit_source",
     note:
-      "The submission is reviewed before any extraction runs; track it with " +
-      "get_contribution_status. " +
+      "The submission is reviewed before any extraction runs. The reading extracts the document's claims " +
+      "and matches them to the graph and assesses none of them: with assess_claims, an assessment order is " +
+      "placed on each unassessed node it states once it is read, each charged as its pass starts. " +
+      "get_source_progress follows it from review through reading to each node's assessment, with each " +
+      "node's page_url. " +
       SPENDS_OWLS +
       " There is no hourly cap: your balance is the bound.",
   },
@@ -397,6 +400,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /sources/:source_id": { name: "get_source" },
   "GET /sources/:source_id/context": { name: "get_source_usage" },
   "GET /sources/:source_id/nodes": { name: "get_source_nodes" },
+  "GET /sources/:source_id/progress": { name: "get_source_progress" },
   "GET /sources/:source_id/examinations": { name: "get_source_examinations" },
   "GET /sources/:source_id/document": { name: "get_source_document" },
   "GET /jobs/:job_id": { name: "get_job" },
@@ -1000,6 +1004,7 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "POST /private-graphs/:graph_id/labels": PRIVATE_GRAPH_SESSION,
   "POST /private-graphs/:graph_id/labels/:label/reads": PRIVATE_GRAPH_SESSION,
   "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": PRIVATE_GRAPH_SESSION,
+  "PUT /private-graphs/:graph_id/labels/:label/providers": PRIVATE_GRAPH_SESSION,
   "POST /private-graphs/:graph_id/grants": PRIVATE_GRAPH_SESSION,
   "DELETE /private-graphs/:graph_id/grants/:grant_id": PRIVATE_GRAPH_SESSION,
   "POST /labels": ADMINISTRATION_SESSION,

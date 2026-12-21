@@ -199,6 +199,7 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "POST /private-graphs/:graph_id/labels": GRAPH_ADMINISTRATOR,
   "POST /private-graphs/:graph_id/labels/:label/reads": GRAPH_ADMINISTRATOR,
   "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": GRAPH_ADMINISTRATOR,
+  "PUT /private-graphs/:graph_id/labels/:label/providers": GRAPH_ADMINISTRATOR,
   "POST /private-graphs/:graph_id/grants": GRAPH_ADMINISTRATOR,
   "DELETE /private-graphs/:graph_id/grants/:grant_id": GRAPH_ADMINISTRATOR,
   "DELETE /api-keys/:key_id": PERSONAL,

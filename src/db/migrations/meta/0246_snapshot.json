@@ -1,5 +1,5 @@
 {
-  "id": "e3d082f4-bdc3-4dc4-9dd1-504a20f615a2",
+  "id": "91837705-9852-436d-8547-8a46a773767a",
   "prevId": "ef6dce64-c2b1-47e0-9027-cdaa5aed292f",
   "version": "7",
   "dialect": "postgresql",
@@ -12186,6 +12186,12 @@
           "notNull": true,
           "default": true
         },
+        "assess_claims_max": {
+          "name": "assess_claims_max",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "proposed_artifact": {
           "name": "proposed_artifact",
           "type": "jsonb",
@@ -16661,18 +16667,6 @@
         "report": {
           "name": "report",
           "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "branch": {
-          "name": "branch",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "head_sha": {
-          "name": "head_sha",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

@@ -1,5 +1,6 @@
 "use client";
 
+import { SourceProgress } from "@/components/source/SourceProgress";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ClaimPreview } from "./prose";
@@ -24,7 +25,7 @@ import type {
 // through the web tier (services/work-progress.ts), again every few seconds
 // while something is under way, and stops once nothing more will change.
 
-export type WorkRef = { kind: "contribution"; id: string } | { kind: "order"; id: string };
+export type WorkRef = { kind: "contribution"; id: string } | { kind: "order"; id: string } | { kind: "source"; id: string };
 
 /** Which piece of work an action's result names, if it names one. */
 export function workOf(resultText: string | undefined | null): WorkRef | null {
@@ -33,7 +34,14 @@ export function workOf(resultText: string | undefined | null): WorkRef | null {
     const parsed = JSON.parse(resultText) as {
       contribution?: { id?: unknown; review_status?: unknown };
       order?: { id?: unknown; claim_id?: unknown };
+      source_id?: unknown;
+      contribution_id?: unknown;
     };
+    // A submitted source (submit_source): followed from review through
+    // reading to the assessment of its claims.
+    if (typeof parsed.source_id === "string" && typeof parsed.contribution_id === "string") {
+      return { kind: "source", id: parsed.source_id };
+    }
     if (typeof parsed.contribution?.id === "string" && typeof parsed.contribution.review_status === "string") {
       return { kind: "contribution", id: parsed.contribution.id };
     }
@@ -93,6 +101,11 @@ function nextRead(data: Data, acceptedAt: number | null): number | null {
 }
 
 export function WorkProgress({ work }: { work: WorkRef }) {
+  if (work.kind === "source") return <SourceProgress sourceId={work.id} always />;
+  return <NodeWorkProgress work={work} />;
+}
+
+function NodeWorkProgress({ work }: { work: Exclude<WorkRef, { kind: "source" }> }) {
   const [data, setData] = useState<Data | null>(null);
   const [lost, setLost] = useState(false);
   const acceptedAt = useRef<number | null>(null);
