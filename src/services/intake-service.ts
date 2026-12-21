@@ -195,6 +195,8 @@ export async function createSourceProposal(input: {
   title?: string;
   content?: string;
   contributorId: string;
+  /** The most of the nodes it brings in to assess once it is read; none where absent. */
+  assessClaims?: number;
 }) {
   const db = getDb();
   const source = await getOrCreateSource({
@@ -213,6 +215,7 @@ export async function createSourceProposal(input: {
       content: input.url,
       sourceId: source.id,
       evidenceUrls: [input.url],
+      assessClaimsMax: input.assessClaims && input.assessClaims > 0 ? input.assessClaims : null,
       sensitivityLabel: currentLabel(),
     })
     .returning();

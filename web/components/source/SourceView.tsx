@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { SourcePage } from "@/lib/types";
 import type { DataSource } from "@/lib/data";
 import { SourceHead } from "./SourceHead";
+import { SourceProgress } from "./SourceProgress";
 import { Examinations } from "./Examinations";
 import { AnnotatedText } from "./AnnotatedText";
 import { SourceRecord } from "./SourceRecord";
@@ -28,6 +30,7 @@ export function SourceView({ page, source }: { page: SourcePage; source: DataSou
   const shape = useMemo(() => sourceShape(page, groups, findingSegs), [page, groups, findingSegs]);
   const absent = absentLine(page, shape);
   const [shown, setShown] = useState<string | null>(null);
+  const router = useRouter();
   const toggle = (id: string) => setShown((cur) => (cur === id ? null : id));
 
   return (
@@ -36,6 +39,8 @@ export function SourceView({ page, source }: { page: SourcePage; source: DataSou
         {shape.busy && <OutlineRail groups={groups} exams={exams} findings={findingSegs} />}
         <div className={s.main}>
           <SourceHead page={page} groups={groups} exams={exams} busy={shape.busy} sample={source === "fixture"} />
+          {/* Where the reading and the assessment of its claims stand, while anything is moving. */}
+          {source === "live" && <SourceProgress sourceId={page.facts.source.id} onClaimsChanged={() => router.refresh()} />}
           {shape.examined > 0 && <Examinations
             exams={exams}
             groups={groups}

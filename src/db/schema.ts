@@ -6535,6 +6535,10 @@ export const contributions = pgTable(
     // proposer chose to propose without assessing: the node then waits for
     // the graph's own allocation like any other.
     assessOnAccept: boolean("assess_on_accept").notNull().default(true),
+    // For a propose_source: the most of the nodes its reading brings in
+    // that are assessed on the submitter's orders once the document is read
+    // (source-follow-service.ts). Null or 0: reading only.
+    assessClaimsMax: integer("assess_claims_max"),
     // 'propose_artifact' intake: which kind of artifact (its subtype) and
     // any parts of its suggested structure the proposer gave
     // (proposedArtifactSchema in src/schemas/kinds.ts). The specification's

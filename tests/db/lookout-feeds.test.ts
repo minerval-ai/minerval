@@ -61,7 +61,7 @@ function rss(site: string, items: Array<{ id: string; title?: string; content?: 
 
 async function seedLookout(): Promise<{ grantId: string; lookoutId: string; site: string }> {
   const funder = await seedUser("feeds");
-  const { grantId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 10_000_000 });
+  const { grantId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 20_000_000 });
   const [l] = await rawQuery<{ id: string }>(
     `INSERT INTO lookouts (grant_id, title, brief, heartbeat_hours, triggers)
      VALUES ($1, 'Feed watch', $2, 24, '["manual"]'::jsonb) RETURNING id`,

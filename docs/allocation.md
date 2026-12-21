@@ -465,7 +465,7 @@ agent's run works to one (constitution §VI.3; "Agents work to a budget
 they can see", above). `post_lookout` and `update_lookout` take
 `budget_owls`, the total the lookout should hold, and `budget_guidance`,
 the poster's words on spending it ("pay for one item at a time, up to
-about 3 owls; raise anything larger"). The money is placed as a holding
+about 5 owls; raise anything larger"). The money is placed as a holding
 (services/lookout-budget-service.ts): rows of `action_allocations` with no
 action, under the group `lookout-budget:<lookout id>`, as a node's fund is
 held. A mandate's lookout's budget is placed from the escrow, within the
@@ -534,7 +534,7 @@ move goes through the commission path, which keeps funders and the pace.
 
 The General mandate's two seeded lookouts are given 14 owls each when the
 mandate is stood up (about two weeks of daily runs at the 1-owl cap,
-together within its first day's pace of 30), with guidance of about 3 owls
+together within its first day's pace of 30), with guidance of about 5 owls
 an item (services/standing-mandates.ts); `--replace-policy` on the seed sets
 the same on existing ones, as it writes the rest of the seeded policy.
 
@@ -2435,7 +2435,7 @@ Design principles, in force in the implementation:
   graph's.
 - **An ingest has its own figure.** An ingest row (an extraction and the
   Matcher runs it makes) is priced at the governing policy's
-  `est_ingest_cost_owls` (2 owls), as curation and audit rows are at
+  `est_ingest_cost_owls` (5 owls), as curation and audit rows are at
   theirs. It is
   not priced at `CAP_SOURCE_INGEST_OWLS`, which is the most a person
   submitting a source is charged: a mandate holding that ceiling on every
