@@ -16,6 +16,9 @@
  *    decided it.
  *  - An admitted proposal's node is the graph's node from then on; one not
  *    admitted stays in the graph.
+ *  - With a waiting time set, what the Redactor lets through waits that
+ *    long, the owner can keep a wording until then, and the rest goes when
+ *    the time is over.
  *  - Nobody else is shown any of it, and the deployment's own release
  *    routes still make no boundary with a graph's label.
  */
@@ -277,11 +280,70 @@ describe("a private graph's gate to the public graph", () => {
     expect(log.json().entries.filter((e: any) => e.event === "graph_gate_set").length).toBeGreaterThanOrEqual(2);
   });
 
+  it("with a waiting time, what the Redactor lets through waits, the owner keeps one, and the rest goes when the time is over", async () => {
+    const carol = await signIn("gate-carol");
+    const made = await as(carol, { method: "POST", url: "/private-graphs", payload: { propose_new_nodes: true, gate_mode: "redactor", gate_wait_hours: 24 } });
+    expect(made.statusCode, made.body).toBe(201);
+    const graph = made.json().graph.id as string;
+    const label = made.json().graph.labels[0].name as string;
+    expect(await gateOf(carol, graph)).toMatchObject({ mode: "redactor", wait_hours: 24 });
+    await creditOwls(carol.id, 50 * OWL);
+
+    const goes = await nodeAt(label, `Snowpack in the basin was below average in 2021 ${tag}.`);
+    const kept = await nodeAt(label, `The basin's largest reservoir is named after my grandfather ${tag}.`);
+    await followGraphGates();
+    const item = (await itemOf(goes))!;
+    expect(await itemOf(kept)).toBe(item);
+    expect((await redactor(label, item, "finish_redaction", { least_sure: [] })).success).toBe(true);
+
+    // Let through, and waiting: each says when it goes, and nothing is at `public`.
+    let gate = await gateOf(carol, graph);
+    expect(proposalOf(gate, goes)).toMatchObject({ standing: "waiting_to_go" });
+    const goesAt = new Date(proposalOf(gate, goes)!.goes_at).getTime();
+    expect(goesAt - Date.now()).toBeGreaterThan(23 * 3_600_000);
+    expect(goesAt - Date.now()).toBeLessThanOrEqual(24 * 3_600_000);
+    expect(proposalOf(gate, kept)).toMatchObject({ standing: "waiting_to_go" });
+    await followGraphGates();
+    const filedOf = (text: string) => system(() => rawQuery(`SELECT 1 FROM contributions WHERE proposed_canonical_form LIKE $1`, [`${text}%${tag}%`]));
+    expect(await filedOf("Snowpack")).toHaveLength(0);
+
+    // It is not proposed sooner than its time, and the owner keeps one of the two.
+    const sooner = await as(carol, { method: "POST", url: `/private-graphs/${graph}/gate/decisions`, payload: { proposal_id: proposalOf(gate, goes)!.id, decision: "propose" } });
+    expect(sooner.statusCode).toBe(409);
+    const keep = await as(carol, { method: "POST", url: `/private-graphs/${graph}/gate/decisions`, payload: { proposal_id: proposalOf(gate, kept)!.id, decision: "keep", reason: "timing" } });
+    expect(keep.statusCode, keep.body).toBe(200);
+    expect(keep.json()).toMatchObject({ standing: "held" });
+
+    // The time comes: the one let through is proposed, and the one kept stays in the graph.
+    await system(() => rawQuery(`UPDATE release_acts SET until = now() - interval '1 minute' WHERE page_id = $1 AND act = 'delayed'`, [item]));
+    await followGraphGates();
+    gate = await gateOf(carol, graph);
+    expect(proposalOf(gate, goes)).toMatchObject({ standing: "proposed", goes_at: null });
+    expect(proposalOf(gate, kept)).toMatchObject({ standing: "held" });
+    expect(await filedOf("Snowpack")).toHaveLength(1);
+    expect(await filedOf("The basin's largest reservoir")).toHaveLength(0);
+
+    // The owner lets the kept one go after all; the waiting time has passed, so it is proposed.
+    const after = await as(carol, { method: "POST", url: `/private-graphs/${graph}/gate/decisions`, payload: { proposal_id: proposalOf(gate, kept)!.id, decision: "propose" } });
+    expect(after.json()).toMatchObject({ standing: "proposed" });
+
+    // The waiting time is changed without naming the mode, and the mode without naming the waiting time.
+    const none = await as(carol, { method: "PUT", url: `/private-graphs/${graph}/gate`, payload: { wait_hours: 0 } });
+    expect(none.json().gate).toMatchObject({ mode: "redactor", wait_hours: 0 });
+    const again = await as(carol, { method: "PUT", url: `/private-graphs/${graph}/gate`, payload: { wait_hours: 6 } });
+    expect(again.json().gate).toMatchObject({ mode: "redactor", wait_hours: 6 });
+    const { graphGateNote } = await import("../../src/services/graph-gate-service.js");
+    expect(await graphGateNote(label)).toMatch(/the Redactor decides whether the wording goes, what it lets through waits 6 hours first/);
+    const person = await as(carol, { method: "PUT", url: `/private-graphs/${graph}/gate`, payload: { mode: "person" } });
+    expect(person.json().gate).toMatchObject({ mode: "person", wait_hours: 6 });
+    expect((await as(carol, { method: "PUT", url: `/private-graphs/${graph}/gate`, payload: { wait_hours: 5000 } })).statusCode).toBe(400);
+  });
+
   it("a graph can be made with the flow on and the gate set, in one request", async () => {
     const made = await as(bob, { method: "POST", url: "/private-graphs", payload: { propose_new_nodes: true, gate_mode: "redactor" } });
     expect(made.statusCode, made.body).toBe(201);
     const gate = await gateOf(bob, made.json().graph.id);
-    expect(gate).toMatchObject({ proposes_new_nodes: true, mode: "redactor" });
+    expect(gate).toMatchObject({ proposes_new_nodes: true, mode: "redactor", wait_hours: 0 });
     expect(gate.proposes_since).toBeTruthy();
   });
 });

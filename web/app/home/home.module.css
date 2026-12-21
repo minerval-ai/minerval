@@ -91,6 +91,7 @@ fieldset.where label.nested { margin: 0.2rem 0 0.2rem 1.4rem; padding: 0.5rem 0.
 .gate label { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.25rem 0; }
 .gate b { font-weight: 600; color: var(--ink); margin-right: 0.3rem; }
 .gate button { justify-self: start; }
+.gate .hours { width: 4.5rem; margin: 0 0.35rem; font: inherit; }
 .upkeep { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: end; max-width: 40rem; margin-top: 0.9rem; font-family: var(--sans); font-size: 0.8rem; color: var(--ink-soft); }
 .upkeep label { display: grid; gap: 0.2rem; }
 .upkeep label span { font-size: 0.72rem; color: var(--muted); }

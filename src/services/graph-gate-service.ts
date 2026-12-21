@@ -28,6 +28,11 @@
  *    pair is put to the Curator there.
  *  - The Redactor's run is paid from the owner's balance where no mandate
  *    pays (release-service.ts, payForGateWork).
+ *  - Where the Redactor decides, its administrators may set a waiting time:
+ *    what the Redactor lets through waits that long before it is proposed,
+ *    and an administrator may keep a wording in the graph until then. It is
+ *    the standing delay of the gate's setting (docs/the-gate.md, "Delay and
+ *    batches").
  */
 import { randomUUID } from "node:crypto";
 import { currentReadClearance, rawQuery, withTransaction } from "../db/client.js";
@@ -71,6 +76,7 @@ export const PROPOSAL_STANDINGS = {
   waiting_on_you: "Waiting for you to decide.",
   referred_to_you: "The Redactor asks you to decide.",
   held: "Held at the gate. It stays in your graph.",
+  waiting_to_go: "Let through at the gate. It is proposed when its waiting time is over, unless you keep it in your graph.",
   through: "Through the gate, and about to be proposed.",
   proposed: "Proposed, and waiting for review.",
   admitted: "Admitted: your node is now this node.",
@@ -133,14 +139,17 @@ async function boundariesOf(graphId: string): Promise<Array<{ label: string; loc
   return out;
 }
 
-/** How the boundary is set for a wording: the setting its administrators made, or where a gate starts (a person decides as well). */
-async function modeOf(boundaryId: string): Promise<GraphGateMode> {
-  const [row] = await rawQuery<{ mode: string }>(
-    `SELECT mode FROM gate_settings WHERE boundary_id = $1 AND ended_at IS NULL AND kind = 'proposal' AND scope = 'boundary' AND party_id IS NULL
+/**
+ * How the boundary is set for a wording: the setting its administrators made, or where a gate starts (a person
+ * decides as well, with no waiting time).
+ */
+async function settingOf(boundaryId: string): Promise<{ mode: GraphGateMode; waitHours: number }> {
+  const [row] = await rawQuery<{ mode: string; delay_hours: number }>(
+    `SELECT mode, delay_hours FROM gate_settings WHERE boundary_id = $1 AND ended_at IS NULL AND kind = 'proposal' AND scope = 'boundary' AND party_id IS NULL
       ORDER BY set_at DESC LIMIT 1`,
     [boundaryId]
   );
-  return row?.mode === "redactor" ? "redactor" : "person";
+  return { mode: row?.mode === "redactor" ? "redactor" : "person", waitHours: row?.delay_hours ?? 0 };
 }
 
 async function actorOf(graph: GraphStanding, accountId: string) {
@@ -163,6 +172,8 @@ export interface GraphProposalView {
   note: string | null;
   /** The wording as it would go, where the Redactor removed a passage. */
   reads_at_gate: string | null;
+  /** When its waiting time is over, where it waits to go. */
+  goes_at: string | null;
   contribution_id: string | null;
   became_node_id: string | null;
   offered_at: string;
@@ -179,6 +190,8 @@ export interface GraphGateView {
   mode: GraphGateMode;
   mode_in_words: string;
   modes: Record<GraphGateMode, string>;
+  /** Where the Redactor decides: how many hours what it lets through waits before it is proposed. */
+  wait_hours: number;
   /** The contributor the graph's proposals are filed by, once the gate has been set. */
   acts_as: { contributor_id: string; name: string } | null;
   /** What the Redactor's run on one item is estimated to cost, in owls, paid from the owner's balance. */
@@ -206,7 +219,7 @@ interface ProposalRow {
 
 const PROPOSAL_COLUMNS = `id, graph_id, node_id, node_kind, text, batch_id, item_id, state, contribution_id, public_node_id, offered_at, settled_at, sensitivity_label AS label`;
 
-async function viewsOf(rows: readonly ProposalRow[]): Promise<GraphProposalView[]> {
+async function viewsOf(rows: readonly ProposalRow[], mode: GraphGateMode): Promise<GraphProposalView[]> {
   const { partStandings } = await import("./release-gate-service.js");
   const atGate = await partStandings(rows.filter((r) => r.state === "offered" && r.item_id).map((r) => r.item_id!));
   const byRef = new Map(atGate.filter((p) => p.ref_id).map((p) => [p.ref_id!, p]));
@@ -226,7 +239,8 @@ async function viewsOf(rows: readonly ProposalRow[]): Promise<GraphProposalView[
       const would = part.referred.would && part.referred.would in REFER_RECOMMENDATIONS ? REFER_RECOMMENDATIONS[part.referred.would as keyof typeof REFER_RECOMMENDATIONS] : null;
       // The record's own sentence says what the Redactor would do; the recommendation alone is said where it gave no more.
       note = part.referred.why || (would ? `The Redactor would ${would}.` : null);
-    } else standing = part.consented ? "through" : "waiting_on_you";
+    } else if (part.delayed_until && (part.consented || mode === "redactor")) standing = "waiting_to_go";
+    else standing = part.consented ? "through" : "waiting_on_you";
     return {
       id: r.id,
       node_id: r.node_id,
@@ -237,6 +251,7 @@ async function viewsOf(rows: readonly ProposalRow[]): Promise<GraphProposalView[
       in_words: PROPOSAL_STANDINGS[standing],
       note,
       reads_at_gate: part && part.removals > 0 ? part.reads : null,
+      goes_at: standing === "waiting_to_go" ? part!.delayed_until!.toISOString() : null,
       contribution_id: r.contribution_id,
       became_node_id: r.public_node_id,
       offered_at: r.offered_at.toISOString(),
@@ -251,7 +266,7 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
   return asOwner(async () => {
     const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [graphId]);
     const boundaries = await boundariesOf(graphId);
-    const mode = boundaries[0] ? await modeOf(boundaries[0].policy.boundary_id) : "person";
+    const { mode, waitHours } = boundaries[0] ? await settingOf(boundaries[0].policy.boundary_id) : { mode: "person" as GraphGateMode, waitHours: 0 };
     const [actsAs] = graph!.contributor_id
       ? await rawQuery<{ id: string; display_name: string }>(`SELECT id, display_name FROM contributors WHERE id = $1`, [graph!.contributor_id])
       : [];
@@ -262,7 +277,7 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
       `SELECT ${PROPOSAL_COLUMNS} FROM graph_proposals WHERE graph_id = $1 AND sensitivity_label = ANY($2::text[]) ORDER BY offered_at DESC, id LIMIT 200`,
       [graphId, reads]
     );
-    const proposals = await viewsOf(rows);
+    const proposals = await viewsOf(rows, mode);
     const counts: Partial<Record<ProposalStanding, number>> = {};
     for (const p of proposals) counts[p.standing] = (counts[p.standing] ?? 0) + 1;
     const { estimateLedgerKindCostMicroUsd } = await import("./cost-estimate-service.js");
@@ -276,6 +291,7 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
       mode,
       mode_in_words: GATE_MODES[mode as GateMode],
       modes: { redactor: GATE_MODES.redactor, person: GATE_MODES.person },
+      wait_hours: waitHours,
       acts_as: actsAs ? { contributor_id: actsAs.id, name: actsAs.display_name } : null,
       redactor_run_estimate_owls: Math.round(estimate / 10_000) / 100,
       boundaries: boundaries.map((b) => ({
@@ -300,13 +316,17 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
  * Set what flows to a graph's gate and how the gate treats it. Turning the
  * flow on offers the wording of each node made from now on; nothing the
  * graph already holds is offered. Turning it off offers nothing more, and
- * what is already at the gate or through it stays where it is.
+ * what is already at the gate or through it stays where it is. `waitHours`
+ * is how long what the Redactor lets through waits before it is proposed,
+ * counted from when the wording was offered; it applies to items that reach
+ * the gate from then on, and a mode or waiting time left out stays as it is.
  */
 export async function setGraphGate(input: {
   graphId: string;
   actorId: string;
   proposesNewNodes?: boolean;
   mode?: string;
+  waitHours?: number;
 }): Promise<{ changed: boolean }> {
   const standing = await requireGraph(input.graphId, input.actorId, "administer");
   if (input.mode !== undefined && !(GRAPH_GATE_MODES as readonly string[]).includes(input.mode)) {
@@ -318,10 +338,17 @@ export async function setGraphGate(input: {
     const actor = await actorOf(standing, input.actorId);
     await graphContributor(graph!);
     const boundaries = await boundariesOf(input.graphId);
-    if (input.mode !== undefined) {
+    if (input.mode !== undefined || input.waitHours !== undefined) {
       const { setGateMode } = await import("./gate-settings-service.js");
       for (const b of boundaries) {
-        const set = await setGateMode({ boundaryId: b.policy.boundary_id, kind: "proposal", mode: input.mode, actor });
+        const now = await settingOf(b.policy.boundary_id);
+        const set = await setGateMode({
+          boundaryId: b.policy.boundary_id,
+          kind: "proposal",
+          mode: input.mode ?? now.mode,
+          delayHours: input.waitHours ?? now.waitHours,
+          actor,
+        });
         changed ||= set.changed;
       }
     }
@@ -341,7 +368,7 @@ export async function setGraphGate(input: {
     } else if (changed) {
       await rawQuery(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_set', $1, $2::jsonb, $3)`, [
         input.actorId,
-        JSON.stringify({ mode: input.mode ?? null }),
+        JSON.stringify({ ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.waitHours !== undefined ? { wait_hours: String(input.waitHours) } : {}) }),
         input.graphId,
       ]);
     }
@@ -380,7 +407,9 @@ export async function saveGraphGatePolicy(input: {
  * An administrator of the graph decides one proposal at its gate: `propose`
  * lets the wording go as the Redactor left it, lifting the Redactor's hold
  * where there is one; `keep` holds it, with a reason from the gate's list.
- * Both are acts at the gate, on its record (release-gate-service.ts).
+ * Both are acts at the gate, on its record (release-gate-service.ts). A
+ * wording in its waiting time is kept the same way; one let go there goes
+ * when the time is over, with the rest of its item.
  */
 export async function decideGraphProposal(input: {
   graphId: string;
@@ -402,9 +431,14 @@ export async function decideGraphProposal(input: {
       ? await rawQuery<ProposalRow>(`SELECT ${PROPOSAL_COLUMNS} FROM graph_proposals WHERE id = $1 AND graph_id = $2`, [input.proposalId, input.graphId])
       : [];
     if (!row) throw new GraphGateError("NOT_AT_THE_GATE", "This graph has offered no proposal with that id.", 404);
-    const [before] = await viewsOf([row]);
+    const [boundary] = (await boundariesOf(input.graphId)).filter((b) => b.label === row.label);
+    const mode = boundary ? (await settingOf(boundary.policy.boundary_id)).mode : "person";
+    const [before] = await viewsOf([row], mode);
     if (row.state !== "offered" || !row.item_id || before!.standing === "with_the_redactor" || before!.standing === "waiting_for_funds" || before!.standing === "through") {
       throw new GraphGateError("NOT_AT_THE_GATE", `This proposal is not waiting at the gate. ${before!.in_words}`, 409);
+    }
+    if (before!.standing === "waiting_to_go" && input.decision === "propose") {
+      throw new GraphGateError("NOT_AT_THE_GATE", `This proposal is let through and goes when its waiting time is over, ${before!.goes_at}. Until then it can be kept.`, 409);
     }
     const [part] = await rawQuery<{ position: number }>(`SELECT position FROM release_parts WHERE page_id = $1 AND ref_id = $2`, [row.item_id, row.id]);
     const actor = await actorOf(standing, input.actorId);
@@ -419,7 +453,7 @@ export async function decideGraphProposal(input: {
       await decideAtGate({ actor, items: [{ ...item, decision: "hold", reason }] });
     }
     const [now] = await rawQuery<ProposalRow>(`SELECT ${PROPOSAL_COLUMNS} FROM graph_proposals WHERE id = $1`, [row.id]);
-    const [after] = await viewsOf([now!]);
+    const [after] = await viewsOf([now!], mode);
     return { standing: after!.standing, in_words: after!.in_words };
   });
 }
@@ -634,7 +668,7 @@ export async function graphGateNote(label: string): Promise<string> {
   if (label === baseLabel()) return "";
   const [row] = await asOwner(() =>
     rawQuery<{ mode: string | null }>(
-      `SELECT (SELECT s.mode
+      `SELECT (SELECT s.mode || ':' || s.delay_hours
                  FROM redaction_policies p
                  JOIN gate_settings s ON s.boundary_id = p.boundary_id
                 WHERE p.side = 'page' AND p.from_label = l.name AND p.to_label = $2
@@ -648,9 +682,12 @@ export async function graphGateNote(label: string): Promise<string> {
   );
   if (!row) return "";
   const there = destinationInWords();
+  const [mode, wait] = (row.mode ?? "").split(":");
+  const hours = Number(wait) || 0;
   const who =
-    row.mode === "redactor"
-      ? `the Redactor decides whether the wording goes`
+    mode === "redactor"
+      ? `the Redactor decides whether the wording goes` +
+        (hours > 0 ? `, what it lets through waits ${hours} ${hours === 1 ? "hour" : "hours"} first, and this graph's administrators may keep a wording here until then` : "")
       : `the Redactor proposes whether the wording goes and this graph's administrators decide`;
   return (
     `This graph's gate to ${there} is set so that the wording of each new node is offered there as a ` +

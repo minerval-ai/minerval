@@ -268,6 +268,8 @@ export interface PartStanding {
   referred: { would: string | null; why: string | null } | null;
   /** Every party it rests on has consented, or the gate's setting has for them. */
   consented: boolean;
+  /** The time a delay that stands on the part, or on its whole item, runs until. */
+  delayed_until: Date | null;
   stage: PageStage;
   waiting_for_funds: boolean;
 }
@@ -307,6 +309,7 @@ export async function partStandings(itemIds: readonly string[]): Promise<PartSta
         held: hold ? { by: hold.by, reason: hold.reason } : partyHold ? { by: partyHold.by, reason: partyHold.reason } : null,
         referred: ref && !answered ? { would: ref.reason, why: (page.least_sure ?? []).find((l) => l.referred && (l.part === part.position || l.part === undefined))?.why ?? null } : null,
         consented: part.rests_on.every((party) => standingOf(acts, part.id, party) === "consented"),
+        delayed_until: (delayOn(acts, part.id) ?? delayOn(acts, null))?.until ?? null,
         stage: page.stage,
         waiting_for_funds: page.funds_wanted_at !== null,
       });
@@ -376,8 +379,9 @@ async function settleLocked(pageId: string): Promise<{ released: boolean; newlyR
     }
     const through: Array<{ partId: string | null; party: string; setting: string | null }> = [];
     for (const item of [{ id: null as string | null, rests_on: page.rests_on }, ...parts]) {
-      // What the Redactor referred to a person waits for one, whatever the gate is set to.
-      if (gateHold(acts, item.id) || delayOn(acts, item.id) || referral(acts, item.id)) continue;
+      // What the Redactor referred to a person waits for one, whatever the gate is set to. A delay on the whole item
+      // keeps the setting from consenting to its parts as well, so that a person may still hold one until the time comes.
+      if (gateHold(acts, item.id) || delayOn(acts, item.id) || delayOn(acts, null) || referral(acts, item.id)) continue;
       for (const party of item.rests_on) {
         const mode = modes.get(party)!;
         if (mode.mode !== "person" && standingOf(acts, item.id, party) === "waiting") through.push({ partId: item.id, party, setting: mode.settingId });

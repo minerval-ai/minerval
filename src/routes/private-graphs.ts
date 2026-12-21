@@ -78,6 +78,8 @@ import { GraphUpkeepError, fundGraphUpkeep, graphUpkeep, setGraphUpkeepPace } fr
 const UUID = { type: "string", format: "uuid" } as const;
 const GRAPH_PARAMS = { type: "object", required: ["graph_id"], properties: { graph_id: UUID } } as const;
 const LABEL_NAME = { type: "string", minLength: 1, maxLength: 63 } as const;
+// The bounds of a gate setting's standing delay (gate-settings-service.ts, setGateMode): whole hours, at most ninety days.
+const WAIT_HOURS = { type: "integer", minimum: 0, maximum: 2160 } as const;
 
 function refused(reply: FastifyReply, err: unknown): FastifyReply {
   if (err instanceof PrivateGraphError || err instanceof GraphGateError) return reply.code(err.status).send({ error: err.message, code: err.code });
@@ -102,7 +104,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       reply.send({ graphs: await listGraphs(request.auth!.userId!, standingOf(request.auth).clearance) }),
   });
 
-  app.post<{ Body: { owner_id?: string; propose_new_nodes?: boolean; gate_mode?: string } }>("/private-graphs", {
+  app.post<{ Body: { owner_id?: string; propose_new_nodes?: boolean; gate_mode?: string; gate_wait_hours?: number } }>("/private-graphs", {
     schema: {
       tags: ["private graphs"],
       summary: "Make your private graph, or that of an organization you are an admin of (from a signed-in session)",
@@ -122,6 +124,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
               "to the graph everyone here reads, as a proposal. Left out, nothing is offered until an administrator of the graph turns it on.",
           },
           gate_mode: { type: "string", enum: [...GRAPH_GATE_MODES], description: "With propose_new_nodes: how the gate treats a wording. Left out: a person decides as well." },
+          gate_wait_hours: { ...WAIT_HOURS, description: "With gate_mode `redactor`: how many hours what the Redactor lets through waits before it is proposed. Left out: none." },
         },
       },
     },
@@ -130,8 +133,8 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       const actorId = request.auth!.userId!;
       try {
         const made = await createGraph({ ownerId: request.body?.owner_id ?? actorId, actorId });
-        if (request.body?.propose_new_nodes !== undefined || request.body?.gate_mode !== undefined) {
-          await setGraphGate({ graphId: made.id, actorId, proposesNewNodes: request.body.propose_new_nodes, mode: request.body.gate_mode });
+        if (request.body?.propose_new_nodes !== undefined || request.body?.gate_mode !== undefined || request.body?.gate_wait_hours !== undefined) {
+          await setGraphGate({ graphId: made.id, actorId, proposesNewNodes: request.body.propose_new_nodes, mode: request.body.gate_mode, waitHours: request.body.gate_wait_hours });
         }
         return reply.code(201).send({ graph: await getGraph(made.id, actorId, [made.base_label]) });
       } catch (err) {
@@ -389,7 +392,9 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
         "What leaves a private graph passes its gate (docs/private-graphs.md, \"What leaves a graph\"). One thing flows to it, where an " +
         "administrator of the graph has turned that on (`proposes_new_nodes`): the wording of each node made in the graph from " +
         "`proposes_since` on, and nothing else of the node. The Redactor works on it under the policy of the boundary (`boundaries`, one for " +
-        "each label of the graph), and `mode` says whether what the Redactor lets through goes, or waits for an administrator as well. A " +
+        "each label of the graph), and `mode` says whether what the Redactor lets through goes, or waits for an administrator as well. " +
+        "Where the Redactor decides, what it lets through waits `wait_hours` from when it was offered before it is proposed; such a " +
+        "proposal stands at `waiting_to_go` with the time in `goes_at`, and an administrator may keep it in the graph until then. A " +
         "wording that comes through as written is filed as a proposed node, a contribution reviewed like any other, by the contributor " +
         "`acts_as` names and not in the owner's name. Each of `proposals` gives the wording, the node it is of, where it stands " +
         "(`standing`, `in_words`), the Redactor's note where it held or referred it, and, once admitted, the node it became " +
@@ -407,26 +412,34 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  app.put<{ Params: { graph_id: string }; Body: { propose_new_nodes?: boolean; mode?: string } }>("/private-graphs/:graph_id/gate", {
+  app.put<{ Params: { graph_id: string }; Body: { propose_new_nodes?: boolean; mode?: string; wait_hours?: number } }>("/private-graphs/:graph_id/gate", {
     schema: {
       tags: ["private graphs"],
       summary: "Set what flows to a private graph's gate and how the gate treats it (its administrators, from a signed-in session)",
       description:
         "`propose_new_nodes` true offers the wording of each node made in the graph from now on; what the graph already holds is not " +
         "offered. False offers nothing more, and what is at the gate or through it stays where it is. `mode` is `redactor` (what the " +
-        "Redactor lets through goes) or `person` (it waits for an administrator of the graph as well), and applies to what has not gone through.",
+        "Redactor lets through goes) or `person` (it waits for an administrator of the graph as well), and applies to what has not gone through. " +
+        "`wait_hours` is how long what the Redactor lets through waits before it is proposed, counted from when the wording was offered; 0 is " +
+        "no wait. It applies to wordings that reach the gate from then on. What is left out stays as it is.",
       params: GRAPH_PARAMS,
       body: {
         type: "object",
         additionalProperties: false,
-        properties: { propose_new_nodes: { type: "boolean" }, mode: { type: "string", enum: [...GRAPH_GATE_MODES] } },
+        properties: { propose_new_nodes: { type: "boolean" }, mode: { type: "string", enum: [...GRAPH_GATE_MODES] }, wait_hours: WAIT_HOURS },
       },
     },
     preHandler: session,
     handler: async (request, reply) => {
       const actorId = request.auth!.userId!;
       try {
-        const set = await setGraphGate({ graphId: request.params.graph_id, actorId, proposesNewNodes: request.body.propose_new_nodes, mode: request.body.mode });
+        const set = await setGraphGate({
+          graphId: request.params.graph_id,
+          actorId,
+          proposesNewNodes: request.body.propose_new_nodes,
+          mode: request.body.mode,
+          waitHours: request.body.wait_hours,
+        });
         return reply.send({ changed: set.changed, gate: await graphGate(request.params.graph_id, actorId) });
       } catch (err) {
         return refused(reply, err);
@@ -488,7 +501,8 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       summary: "Decide one proposal waiting at a private graph's gate (its administrators, from a signed-in session)",
       description:
         "`propose` lets the wording go as the Redactor left it, lifting the Redactor's hold where there is one. `keep` holds it at the " +
-        "gate, with a `reason` from the gate's list. Either is an act at the gate, on its record. What has been proposed is not taken back.",
+        "gate, with a `reason` from the gate's list. Either is an act at the gate, on its record. What has been proposed is not taken back. " +
+        "A proposal in its waiting time (`waiting_to_go`) can be kept; it is not proposed sooner than the time it waits until.",
       params: GRAPH_PARAMS,
       body: {
         type: "object",

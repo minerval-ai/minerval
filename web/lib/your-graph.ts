@@ -48,8 +48,10 @@ export async function listMyGraphs(externalId: string): Promise<PrivateGraph[]> 
  * `proposeNewNodes`, its gate is set in the same request so that the
  * wording of each node made in it is offered to the public graph.
  */
-export async function makeMyGraph(externalId: string, gate?: { proposeNewNodes: boolean; mode?: GraphGateMode }): Promise<PrivateGraph> {
-  const body = gate ? { propose_new_nodes: gate.proposeNewNodes, ...(gate.mode ? { gate_mode: gate.mode } : {}) } : {};
+export async function makeMyGraph(externalId: string, gate?: { proposeNewNodes: boolean; mode?: GraphGateMode; waitHours?: number }): Promise<PrivateGraph> {
+  const body = gate
+    ? { propose_new_nodes: gate.proposeNewNodes, ...(gate.mode ? { gate_mode: gate.mode } : {}), ...(gate.waitHours !== undefined ? { gate_wait_hours: gate.waitHours } : {}) }
+    : {};
   return (await accountFetch<{ graph: PrivateGraph }>("/private-graphs", { method: "POST", actingUser: externalId, body })).graph;
 }
 
@@ -91,6 +93,14 @@ export async function removeGraphGrant(externalId: string, graphId: string, gran
 
 export type GraphGateMode = "redactor" | "person";
 
+/**
+ * How long what the Redactor lets through waits before it is proposed, in a
+ * person's own graph made from the site: a day, in which the person can
+ * keep a wording they did not mean to make public. They change it on
+ * /home/graph.
+ */
+export const PERSONAL_GRAPH_WAIT_HOURS = 24;
+
 /** One wording a graph offered at its gate, and where it stands (the API's GraphProposalView). */
 export interface GraphProposal {
   id: string;
@@ -101,6 +111,8 @@ export interface GraphProposal {
   in_words: string;
   note: string | null;
   reads_at_gate: string | null;
+  /** When its waiting time is over, where it stands at `waiting_to_go`. */
+  goes_at: string | null;
   contribution_id: string | null;
   became_node_id: string | null;
   offered_at: string;
@@ -114,6 +126,7 @@ export interface GraphGate {
   proposes_new_nodes: boolean;
   proposes_since: string | null;
   mode: GraphGateMode;
+  wait_hours: number;
   acts_as: { contributor_id: string; name: string } | null;
   redactor_run_estimate_owls: number;
   boundaries: Array<{
@@ -128,11 +141,11 @@ export async function fetchGraphGate(externalId: string, graphId: string): Promi
   return (await accountFetch<{ gate: GraphGate }>(`/private-graphs/${pathSegment(graphId)}/gate`, { actingUser: externalId })).gate;
 }
 
-export async function setGraphGate(externalId: string, graphId: string, set: { proposeNewNodes: boolean; mode: GraphGateMode }): Promise<void> {
+export async function setGraphGate(externalId: string, graphId: string, set: { proposeNewNodes: boolean; mode: GraphGateMode; waitHours?: number }): Promise<void> {
   await accountFetch(`/private-graphs/${pathSegment(graphId)}/gate`, {
     method: "PUT",
     actingUser: externalId,
-    body: { propose_new_nodes: set.proposeNewNodes, mode: set.mode },
+    body: { propose_new_nodes: set.proposeNewNodes, mode: set.mode, ...(set.waitHours !== undefined ? { wait_hours: set.waitHours } : {}) },
   });
 }
 
