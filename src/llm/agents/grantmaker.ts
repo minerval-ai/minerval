@@ -101,7 +101,7 @@ import {
 } from "../../services/bounty-service.js";
 import { executeLookoutTool, getLookoutToolDefinitions } from "../tools/lookout-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
-import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
+import { executeCommissionedSessionTools, getCommissionedSessionToolDefinitions } from "../tools/commissioned-session-tools.js";
 import {
   executeCorrespondentManagementTool,
   getCorrespondentManagementToolDefinitions,
@@ -681,7 +681,7 @@ async function runGrantmakerTurnImpl(input: {
   // audience, shared with the review pass the same way.
   const lookoutTools = [
     ...getLookoutToolDefinitions(),
-    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
+    getFeedItemsToolDefinition(), ...getCommissionedSessionToolDefinitions(),
     ...getCorrespondentManagementToolDefinitions(),
   ];
 
@@ -1245,7 +1245,7 @@ export async function executeManagementTool(
   if (lookout !== null) return lookout;
   const feedItems = await executeFeedItemsTool(name, toolInput);
   if (feedItems !== null) return feedItems;
-  const sessionFiles = await executeSessionFilesTool(name, toolInput);
+  const sessionFiles = await executeCommissionedSessionTools(name, toolInput);
   if (sessionFiles !== null) return sessionFiles;
   // The Correspondent tools (#563): spawn_correspondent, list_correspondents,
   // correspondent_report, update_correspondent, poke_correspondent.

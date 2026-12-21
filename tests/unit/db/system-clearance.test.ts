@@ -525,6 +525,10 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
   ],
   "src/workers/session-harness.ts": [
     [
+      "A container session worker finds sessions at every label whose worker has stopped; each is closed at the label of its own row.",
+      "The ids, actions and labels of open session rows its worker has not stamped for STALE_MS; each is closed, settled and delivered inside runAtLabel at its row's label.",
+    ],
+    [
       "A container session worker finds commissioned sessions at every label and claims one; the session then runs at the label of its own row.",
       "The claim of the one ledger row it found (its status, nothing else); the session is served inside runAtLabel at that row's label.",
     ],

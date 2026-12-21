@@ -60,7 +60,7 @@ import {
 } from "../../services/curation-service.js";
 import { getConsistencyCheckerSystemPromptBlocks } from "../prompts/consistency-checker.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
-import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
+import { executeCommissionedSessionTools, getCommissionedSessionToolDefinitions } from "../tools/commissioned-session-tools.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import {
@@ -217,7 +217,7 @@ async function runConsistencyCheckerImpl(input: {
     ...researchTools.definitions,
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
+    getFeedItemsToolDefinition(), ...getCommissionedSessionToolDefinitions(),
     // A dry run leaves the graph as it found it, so it mints nothing.
     ...(input.dryRun ? [] : [getNodeProposalToolDefinition()]),
     // The instance tools: a source this run reads that states a node is
@@ -455,7 +455,7 @@ async function runConsistencyCheckerImpl(input: {
       if (sql !== null) return sql;
       const feedItems = await executeFeedItemsTool(name, toolInput);
       if (feedItems !== null) return feedItems;
-      const sessionFiles = await executeSessionFilesTool(name, toolInput);
+      const sessionFiles = await executeCommissionedSessionTools(name, toolInput);
       if (sessionFiles !== null) return sessionFiles;
       if (!input.dryRun) {
         const node = await executeNodeProposalTool(name, toolInput, { role: "consistency_checker" });

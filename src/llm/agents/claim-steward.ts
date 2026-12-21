@@ -63,7 +63,7 @@ import { executeLookoutTool, getLookoutToolDefinitions, nodeLookoutNote } from "
 import { executeNodeFundTool, getNodeFundToolDefinition, nodeFundNote } from "../tools/node-fund-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
-import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
+import { executeCommissionedSessionTools, getCommissionedSessionToolDefinitions } from "../tools/commissioned-session-tools.js";
 import { executePolicyReadTool, getPolicyReadToolDefinition } from "../tools/policy-read-tool.js";
 import { executeLeaveStandingTool, getLeaveStandingToolDefinition, LEAVE_STANDING_TOOL_NAME } from "../tools/leave-standing-tool.js";
 import { oneLabelOnly } from "../../services/judgment-version-service.js";
@@ -966,7 +966,7 @@ async function runClaimStewardImpl(input: {
     ...getLookoutToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
+    getFeedItemsToolDefinition(), ...getCommissionedSessionToolDefinitions(),
     // Where a page may be shown below its label, the policy it would be
     // shown under (label-note.ts). Not on the public graph.
     ...(oneLabelOnly() ? [] : [getPolicyReadToolDefinition()]),
@@ -1301,7 +1301,7 @@ ${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${unreviewedNot
     if (lookoutOutput !== null) return lookoutOutput;
     const feedItems = await executeFeedItemsTool(name, toolInput);
     if (feedItems !== null) return feedItems;
-    const sessionFiles = await executeSessionFilesTool(name, toolInput);
+    const sessionFiles = await executeCommissionedSessionTools(name, toolInput);
     if (sessionFiles !== null) return sessionFiles;
     const sqlOutput = await executeSqlTool(name, toolInput);
     if (sqlOutput !== null) return sqlOutput;

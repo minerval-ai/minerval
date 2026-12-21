@@ -142,6 +142,27 @@ stopped (it can no longer call a model, so it is only packing up), and a
 container that stopped has two minutes for its result to land. A session
 that never reports closes `budget` or `failed`, with its spend settled.
 
+### When the worker stops
+
+A session cannot outlive the worker serving it: its gateway is in the
+worker's process, so when the worker stops (a restart for a deploy, or a
+crash) the container loses every model call and the work it had not handed
+back is lost. While it holds a session, the worker stamps the row's
+`heartbeat_at` every 30 seconds, from the start through the finish. A row
+left unstamped for five minutes belongs to a stopped worker, and the next
+worker of the kind closes it as `orphaned` (`closeStaleSessions` in
+`src/workers/session-harness.ts`), with the time it was last seen in its
+error: its container is stopped, its ledger row settled at what it spent
+(the rest goes back), and whoever commissioned it is told, as of a session
+that ends. Five minutes is how long a dead worker goes unnoticed, not a
+limit on any session. A deploy that restarts the worker ends the sessions
+it was serving; a design for sessions that survive one is #1580.
+
+Agents follow a session with `get_commissioned_session` (its status, its
+spend so far, `last_seen_at`, its error, its report's outcome) and read
+what it handed back with `read_session_files`; people and outside agents
+with `GET /eval-sessions/:id`, which carries `last_seen_at` too.
+
 ### What comes back
 
 - **A report**, through the session's `report` tool: a title, the outcome

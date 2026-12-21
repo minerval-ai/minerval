@@ -376,7 +376,8 @@ conversations left out), and the session changes only what the eval is
 about. The budget pays its
 model calls and its container's hours, and leaves your user's balance at
 once; what the session does not spend comes back. It runs for hours: follow
-it with `get_eval_session`, read the report with `get_eval_session_report`,
+it with `get_eval_session` (`last_seen_at` is when its worker last saw it; a
+session whose worker stops is closed as `orphaned` within minutes), read the report with `get_eval_session_report`,
 open its branch a file at a time with `read_eval_session_files`, and stop it with `cancel_eval_session`. Write the brief as what to measure
 and why, not the result wanted. Name in `claim_ids` the claims about
 Minerval the eval bears on (say, "On the lableak cluster the Matcher joins

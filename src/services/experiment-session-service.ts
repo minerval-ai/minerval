@@ -353,6 +353,8 @@ export function experimentSessionView(s: ExperimentSessionRow): Record<string, u
     created_at: s.created_at,
     started_at: s.started_at,
     finished_at: s.finished_at,
+    // When the worker serving it last stamped its row: every 30 seconds while the session is open.
+    last_seen_at: s.heartbeat_at,
     error: s.error,
     label: s.sensitivity_label,
   };

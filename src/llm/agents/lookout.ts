@@ -72,7 +72,7 @@ import { toolUseLoop } from "../client.js";
 import { GRAPH_CHANGE_KINDS, listGraphChanges, messageStandings } from "../../services/graph-change-service.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
-import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
+import { executeCommissionedSessionTools, getCommissionedSessionToolDefinitions } from "../tools/commissioned-session-tools.js";
 
 /** How many change-stream entries one run reads; the rest wait for the next. */
 const GRAPH_FEED_PER_RUN = 60;
@@ -363,7 +363,7 @@ async function runLookoutImpl(input: {
     ...reportTools.definitions, ...candidateTools.definitions,
     ...getGraphReadToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
+    getFeedItemsToolDefinition(), ...getCommissionedSessionToolDefinitions(),
     ...contributionTools.definitions,
     ...mandateTools.definitions,
     ...connectionTools.definitions,
@@ -727,7 +727,7 @@ async function runLookoutImpl(input: {
           if (sqlOut !== null) return sqlOut;
           const feedItems = await executeFeedItemsTool(name, toolInput);
           if (feedItems !== null) return feedItems;
-          const sessionFiles = await executeSessionFilesTool(name, toolInput);
+          const sessionFiles = await executeCommissionedSessionTools(name, toolInput);
           if (sessionFiles !== null) return sessionFiles;
 
           const spend = await executeSpendTool(name, toolInput);

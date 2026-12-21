@@ -200,6 +200,7 @@ describe("runGrantor", () => {
       "search_claims", "get_claim", "get_decomposition", "get_dependents",
       "query_sql",
       "feed_items",
+      "get_commissioned_session",
       "read_session_files",
       "read_page", "update_workspace",
       "list_requests",

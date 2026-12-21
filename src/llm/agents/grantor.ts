@@ -66,7 +66,7 @@ import { executeKindTool, getRequestToolDefinitions } from "../tools/kind-tools.
 import { microUsdToOwls, owlsToMicroUsd } from "../../services/owl.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
-import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
+import { executeCommissionedSessionTools, getCommissionedSessionToolDefinitions } from "../tools/commissioned-session-tools.js";
 import { grantmakerShareLeftMicroUsd } from "../../services/action-service.js";
 import { grantmakerShareNote } from "../../services/claim-mandate-service.js";
 
@@ -209,7 +209,7 @@ async function runGrantorImpl(input: {
     // The territory's signals (importance, contestation, standing, what is
     // stale or deferred) over a subtree or a set of nodes.
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
+    getFeedItemsToolDefinition(), ...getCommissionedSessionToolDefinitions(),
     ...mandateTools.definitions,
     // The open requests in the territory (#683): work the plan may make
     // happen once the mandate runs. Reading them commits nothing; the
@@ -295,7 +295,7 @@ async function runGrantorImpl(input: {
         if (sqlOut !== null) return sqlOut;
         const feedItems = await executeFeedItemsTool(name, toolInput);
         if (feedItems !== null) return feedItems;
-        const sessionFiles = await executeSessionFilesTool(name, toolInput);
+        const sessionFiles = await executeCommissionedSessionTools(name, toolInput);
         if (sessionFiles !== null) return sessionFiles;
         const mandateTool = await mandateTools.execute(name, toolInput);
         if (mandateTool !== null) return annotateOpenActions(name, mandateTool, grant.id);

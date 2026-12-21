@@ -24,7 +24,9 @@
  * own and bound no agent: how long a container that has spent its budget
  * has to hand back its result (RESULT_GRACE_MS, so a container that is not
  * reporting is not left running unpaid), and how long a container that
- * stopped has for its result to land.
+ * stopped has for its result to land. A third bounds no session either: how
+ * long a row its worker no longer stamps waits before it is closed as
+ * orphaned and its commissioner told (STALE_MS, closeStaleSessions).
  */
 import { AsyncResource } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
@@ -48,6 +50,9 @@ import type { SessionLauncher } from "../services/session-launcher.js";
 /** Why a session worker looks past its own label (withSystemClearance). */
 const FINDS_AT_EVERY_LABEL =
   "A container session worker finds commissioned sessions at every label and claims one; the session then runs at the label of its own row.";
+/** Why the stale sweep looks past its own label. */
+const FINDS_STALE_AT_EVERY_LABEL =
+  "A container session worker finds sessions at every label whose worker has stopped; each is closed at the label of its own row.";
 
 /** How often a live session is watched: its hours charged, its row stamped, a cancellation looked for. */
 export const WATCH_MS = 30_000;
@@ -55,6 +60,17 @@ export const WATCH_MS = 30_000;
 const RESULT_GRACE_MS = 10 * 60_000;
 /** How long the result of a container that stopped has to land before the session closes without one. */
 const STOPPED_GRACE_MS = 2 * 60_000;
+/**
+ * How long a session's row may go unstamped before the worker serving it is
+ * taken for dead. A live worker stamps heartbeat_at every WATCH_MS from the
+ * moment it takes the row until the row is closed (keepAlive), so ten
+ * missed stamps mean the worker stopped: a restart or a crash. A session
+ * cannot outlive its worker (its gateway is in the worker's process), so the
+ * row is closed and its commissioner told, rather than left reading
+ * `running` until the ledger's six-hourly sweep reopens its action. It
+ * bounds no agent: it is how long a dead worker goes unnoticed.
+ */
+export const STALE_MS = 10 * WATCH_MS;
 
 export interface Logger {
   info: (...a: unknown[]) => void;
@@ -170,25 +186,81 @@ async function funderOf(action: RunnableAction): Promise<{ jobId: string | null;
   return { jobId: funder.jobId ?? null, userId: funder.userId ?? null, grantId: null };
 }
 
-/** Close a session a dead worker left running: its container stopped, what it spent settled. */
+/** Why an orphaned session ended, as its row and its commissioner are told. */
+function orphanError(lastSeen: string | Date | null): string {
+  const at = lastSeen ? ` (its last sign of life was at ${new Date(lastSeen).toISOString().slice(0, 16).replace("T", " ")} UTC)` : "";
+  return (
+    `the worker serving it stopped${at}, by a restart or a crash, and the session cannot go on without it: ` +
+    `its model calls go through that worker. It handed nothing back, so what it had not committed and pushed is lost. ` +
+    `What it spent until then is charged and the rest of its budget returned`
+  );
+}
+
+/**
+ * Close a session a dead worker left open: its container stopped, its row
+ * closed as orphaned, its action settled at what it spent (the rest goes
+ * back), and whoever commissioned it told, as of any session that ends.
+ * Only a row still open is closed, so two workers that find it close it once.
+ */
 async function closeOrphan<Row extends HarnessRow>(
   kind: SessionKind<Row>,
-  action: RunnableAction,
-  session: Row,
+  sessionId: string,
+  actionId: string | null,
   launcher: SessionLauncher,
   logger: Logger
 ): Promise<ProcessResult> {
-  if (session.task_ref) await launcher.stop(session.task_ref, "the worker running it stopped").catch(() => null);
-  await rawQuery(
-    `UPDATE ${kind.table} SET status = 'orphaned', finished_at = now(),
-            error = coalesce(error, 'the worker running it stopped before it ended') WHERE id = $1`,
-    [session.id]
+  const [seen] = await rawQuery<{ heartbeat_at: string | null }>(`SELECT heartbeat_at FROM ${kind.table} WHERE id = $1`, [sessionId]);
+  const [closed] = await rawQuery<{ task_ref: string | null; spent_micro_usd: number }>(
+    `UPDATE ${kind.table} SET status = 'orphaned', finished_at = now(), error = coalesce(error, $2)
+      WHERE id = $1 AND status IN ('starting', 'running', 'cancelling')
+      RETURNING task_ref, spent_micro_usd::float8 AS spent_micro_usd`,
+    [sessionId, orphanError(seen?.heartbeat_at ?? null)]
   );
-  await completeAction(action.id, Number(session.spent_micro_usd)).catch((err) =>
-    logger.error(`completeAction failed for ${action.id}:`, err instanceof Error ? err.message : err)
+  if (!closed) return { status: "skipped", sessionId };
+  if (closed.task_ref) await launcher.stop(closed.task_ref, "the worker serving it stopped").catch(() => null);
+  if (actionId) {
+    await completeAction(actionId, Number(closed.spent_micro_usd)).catch((err) =>
+      logger.error(`completeAction failed for ${actionId}:`, err instanceof Error ? err.message : err)
+    );
+  }
+  const row = await kind.get(sessionId);
+  if (row && (row.deliver_to_node || row.grant_id)) {
+    await kind.deliver(row).catch((err) => logger.error(`delivering ${sessionId} failed:`, err instanceof Error ? err.message : err));
+  }
+  logger.warn(`${kind.noun} ${sessionId} was left open by a stopped worker; closed as orphaned`);
+  return { status: "processed", sessionId, sessionStatus: "orphaned" };
+}
+
+/**
+ * Close the sessions of the kind whose worker has stopped: open rows not
+ * stamped for STALE_MS, other than those this worker is serving itself
+ * (a worker that lost the database for a while finds its own rows stale
+ * when it comes back, and they are alive).
+ */
+export async function closeStaleSessions<Row extends HarnessRow>(
+  kind: SessionKind<Row>,
+  opts: { logger: Logger; launcher?: SessionLauncher; serving?: ReadonlySet<string>; staleMs?: number }
+): Promise<number> {
+  const stale = await withSystemClearance(FINDS_STALE_AT_EVERY_LABEL, () =>
+    rawQuery<{ id: string; action_id: string | null; sensitivity_label: string }>(
+      `SELECT id, action_id, sensitivity_label FROM ${kind.table}
+        WHERE status IN ('starting', 'running', 'cancelling')
+          AND coalesce(heartbeat_at, started_at, created_at) < now() - make_interval(secs => $1)`,
+      [(opts.staleMs ?? STALE_MS) / 1000]
+    )
   );
-  logger.warn(`${kind.noun} ${session.id} was left running by a stopped worker; closed as orphaned`);
-  return { status: "processed", sessionId: session.id, sessionStatus: "orphaned" };
+  let closed = 0;
+  for (const row of stale) {
+    if (opts.serving?.has(row.id)) continue;
+    const r = await runAtLabel(row.sensitivity_label, `${kind.noun} ${row.id}`, () =>
+      closeOrphan(kind, row.id, row.action_id, opts.launcher ?? kind.launcher(), opts.logger)
+    ).catch((err) => {
+      opts.logger.error(`closing ${row.id} failed:`, err instanceof Error ? err.message : err);
+      return null;
+    });
+    if (r?.status === "processed") closed += 1;
+  }
+  return closed;
 }
 
 /**
@@ -201,7 +273,7 @@ export async function startNextSession<Row extends HarnessRow>(
   kind: SessionKind<Row>,
   gateway: Gateway,
   opts: HarnessOptions & { logger: Logger }
-): Promise<{ disabled: true } | { disabled?: false; done: Promise<ProcessResult> } | null> {
+): Promise<{ disabled: true } | { disabled?: false; sessionId: string | null; done: Promise<ProcessResult> } | null> {
   if (!kind.enabled()) return { disabled: true };
   // The row is found and claimed under system clearance: a session
   // commissioned at a label other than public is not visible outside it.
@@ -219,7 +291,7 @@ export async function startNextSession<Row extends HarnessRow>(
   const done = runAtLabel(action.sensitivity_label, `ledger action ${action.id}`, () =>
     serveAction(kind, action, gateway, opts.launcher ?? kind.launcher(), opts.logger, opts.watchMs ?? WATCH_MS)
   );
-  return { done };
+  return { sessionId: action.target_ref ?? null, done };
 }
 
 /** Take the next row and serve it to its end (tests, a harness). */
@@ -252,7 +324,11 @@ async function serveAction<Row extends HarnessRow>(
     await completeAction(action.id, Number(session.spent_micro_usd)).catch(() => null);
     return { status: "skipped", sessionId: session.id };
   }
-  if (session.status !== "queued") return closeOrphan(kind, action, session, launcher, logger);
+  if (session.status !== "queued") {
+    const r = await closeOrphan(kind, session.id, action.id, launcher, logger);
+    if (r.status === "skipped") await completeAction(action.id, Number(session.spent_micro_usd)).catch(() => null);
+    return r;
+  }
 
   const funder = await funderOf(action);
   const ceiling = actionBudgetMicroUsd(action);
@@ -371,6 +447,13 @@ async function serveSession<Row extends HarnessRow>(
     [session.id, ctx.runId ?? null, ctx.jobId ?? null, tokenHash(token), launcher.name, ...extra.map(([, v]) => v)]
   );
   gateway.register(token, handle);
+  // The row is stamped as long as this worker holds it, through the start
+  // (an image pulled) and the finish (a branch pushed, a report filed) as
+  // well as the watch, so only a dead worker's row goes stale (STALE_MS).
+  const keepAlive = setInterval(() => {
+    void rawQuery(`UPDATE ${kind.table} SET heartbeat_at = now() WHERE id = $1`, [session.id]).catch(() => null);
+  }, watchMs);
+  keepAlive.unref?.();
   try {
     // Held to the list, a container this launcher can see would reach more
     // than the gateway is never started (session-launcher.ts).
@@ -462,15 +545,19 @@ async function serveSession<Row extends HarnessRow>(
     if (taskRef) await launcher.stop(taskRef, `${kind.noun} ${status}`).catch(() => null);
   }
 
-  await kind.finish(session, {
-    status,
-    error,
-    result,
-    spentMicroUsd: Math.round(meter.billedMicroUsd),
-    hostingMicroUsd: hosting,
-    calls,
-    egress: { mode: egressMode, probe, tunnels: Object.fromEntries(tunnels) },
-  });
+  try {
+    await kind.finish(session, {
+      status,
+      error,
+      result,
+      spentMicroUsd: Math.round(meter.billedMicroUsd),
+      hostingMicroUsd: hosting,
+      calls,
+      egress: { mode: egressMode, probe, tunnels: Object.fromEntries(tunnels) },
+    });
+  } finally {
+    clearInterval(keepAlive);
+  }
   logger.info(`${kind.noun} ${session.id} closed ${status} at ${(meter.billedMicroUsd / 1e6).toFixed(2)} USD`);
 }
 
@@ -493,22 +580,33 @@ export async function runWorker<Row extends HarnessRow>(
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
   const live = new Set<Promise<unknown>>();
+  const serving = new Set<string>();
   while (!stopping) {
+    // Sessions a stopped worker left open are closed and their commissioners
+    // told within minutes, not when their actions next come round.
+    await closeStaleSessions(kind, { logger, serving }).catch((err) =>
+      logger.error("closing stale sessions failed:", err instanceof Error ? err.message : err)
+    );
     const started = await startNextSession(kind, gateway, { logger }).catch((err) => {
       logger.error("tick failed:", err instanceof Error ? err.message : err);
       return null;
     });
     if (started?.disabled) break;
     if (started) {
+      const id = started.sessionId;
+      if (id) serving.add(id);
       const p = started.done
         .catch((err) => logger.error("session failed:", err instanceof Error ? err.message : err))
-        .finally(() => live.delete(p));
+        .finally(() => {
+          live.delete(p);
+          if (id) serving.delete(id);
+        });
       live.add(p);
       continue;
     }
     await new Promise((r) => setTimeout(r, 15_000));
   }
-  // A stopping worker leaves its sessions' rows running; the worker that
-  // next takes them closes them as orphaned and stops their containers.
+  // A stopping worker leaves its sessions' rows open; the next worker of the
+  // kind closes them as orphaned once they go stale (closeStaleSessions).
   await gateway.close();
 }

@@ -332,6 +332,7 @@ describe("runLookout", () => {
       "search_claims", "get_claim", "get_decomposition", "get_dependents",
       "query_sql",
       "feed_items",
+      "get_commissioned_session",
       "read_session_files",
       "submit_contribution",
       "read_page",

@@ -7,7 +7,8 @@
  * settling the row so what was not spent goes back; a session commissioned
  * on a claim has its report filed as a source with a message in the
  * claim's inbox; and a session a dead worker left running is closed as
- * orphaned with its container stopped.
+ * orphaned with its container stopped, within minutes of its last stamp,
+ * its commissioner told.
  */
 import { fetchListInForce } from "../../src/services/egress-hosts.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -21,7 +22,8 @@ import {
   getEvalSession,
   getEvalTranscript,
 } from "../../src/services/eval-session-service.js";
-import { processNextEvalAction } from "../../src/workers/eval-session-executor.js";
+import { evalSessionKind, processNextEvalAction } from "../../src/workers/eval-session-executor.js";
+import { closeStaleSessions } from "../../src/workers/session-harness.js";
 import { startGateway, type Gateway } from "../../src/services/session-gateway.js";
 import { EgressNotConfinedError, type SessionLauncher, type LaunchSpec } from "../../src/services/session-launcher.js";
 import { OWL, creditOwls, owlBalance, seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
@@ -331,6 +333,60 @@ describe("eval sessions", () => {
     expect(out).toMatchObject({ sessionId: res.sessionId, sessionStatus: "orphaned" });
     expect(launcher.stopped).toEqual(["left-behind"]);
     expect(await owlBalance(person)).toBe(9 * OWL);
+  });
+
+  it("closes a session whose worker stopped once its row goes stale, and tells whoever asked", async () => {
+    const person = await seedUser("eval stale");
+    await creditOwls(person, 20 * OWL);
+    const node = await seedClaim("A claim whose Steward commissioned an eval session that lost its worker.");
+    const commission = () =>
+      commissionEvalSession({
+        payer: { kind: "user", userId: person },
+        brief: BRIEF,
+        budgetMicroUsd: 5 * OWL,
+        requestedBy: "steward",
+        requestedByUser: person,
+        deliverToNode: node,
+      });
+    const dead = await commission();
+    const alive = await commission();
+    const mine = await commission();
+    if (!dead.ok || !alive.ok || !mine.ok) throw new Error("commission failed");
+    const run = async (id: string, actionId: string, ago: string) => {
+      await rawQuery(
+        `UPDATE eval_sessions SET status = 'running', task_ref = $2, spent_micro_usd = $3, heartbeat_at = now() - $4::interval WHERE id = $1`,
+        [id, `task-${id}`, OWL, ago]
+      );
+      await rawQuery(`UPDATE actions SET status = 'running' WHERE id = $1`, [actionId]);
+    };
+    await run(dead.sessionId, dead.actionId, "20 minutes");
+    await run(alive.sessionId, alive.actionId, "20 seconds");
+    await run(mine.sessionId, mine.actionId, "20 minutes");
+
+    const launcher = fakeLauncher(async () => {});
+    const logger = { info: () => {}, warn: () => {}, error: () => {} };
+    const closed = await closeStaleSessions(evalSessionKind, { logger, launcher, serving: new Set([mine.sessionId]) });
+    expect(closed).toBe(1);
+
+    const session = (await getEvalSession(dead.sessionId))!;
+    expect(session.status).toBe("orphaned");
+    expect(session.error).toMatch(/the worker serving it stopped \(its last sign of life was at \d{4}-\d\d-\d\d \d\d:\d\d UTC\)/);
+    expect(launcher.stopped).toEqual([`task-${dead.sessionId}`]);
+    const [action] = await rawQuery<{ status: string }>(`SELECT status FROM actions WHERE id = $1`, [dead.actionId]);
+    expect(action!.status).toBe("done");
+    // Its commissioner hears, as of any session that ends.
+    const messages = await rawQuery<{ body: string }>(
+      `SELECT body FROM node_messages WHERE node_id = $1 AND trigger = 'eval_session_report'`,
+      [node]
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.body).toContain("It did not report: the worker serving it stopped");
+    expect(messages[0]!.body).toContain(`ended orphaned`);
+
+    // A live session, and one this worker is serving itself, are left alone; a second sweep closes nothing more.
+    expect((await getEvalSession(alive.sessionId))!.status).toBe("running");
+    expect((await getEvalSession(mine.sessionId))!.status).toBe("running");
+    expect(await closeStaleSessions(evalSessionKind, { logger, launcher, serving: new Set([mine.sessionId]) })).toBe(0);
   });
 
   it("is commissioned by a mandate's Grantmaker from the mandate's money, its report bound for the mandate", async () => {

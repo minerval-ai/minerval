@@ -16,15 +16,19 @@ const mocks = vi.hoisted(() => ({
   getExperimentArchive: vi.fn(),
 }));
 
-vi.mock("../../../src/services/eval-session-service.js", () => ({ getEvalSession: mocks.getEvalSession }));
+vi.mock("../../../src/services/eval-session-service.js", () => ({
+  getEvalSession: mocks.getEvalSession,
+  evalSessionView: (s: Record<string, unknown>) => ({ ...s, last_seen_at: s.heartbeat_at }),
+}));
 vi.mock("../../../src/services/experiment-session-service.js", () => ({
   getExperimentSession: mocks.getExperimentSession,
   getExperimentArchive: mocks.getExperimentArchive,
+  experimentSessionView: (s: Record<string, unknown>) => s,
 }));
 
 import { loadConfig } from "../../../src/config.js";
 import { normalizeSessionPath, readSessionFiles, SessionFilesError } from "../../../src/services/session-files.js";
-import { executeSessionFilesTool } from "../../../src/llm/tools/session-files-tool.js";
+import { executeCommissionedSessionTools } from "../../../src/llm/tools/commissioned-session-tools.js";
 
 const ID = "79c30262-5f17-4be8-b93d-4f150b8897d9";
 const SHA = "191f0ed691c2e0ebf3bb1ffbaf9e31cd4dcad69e";
@@ -122,12 +126,32 @@ describe("an experiment session's workspace", () => {
 
 describe("the agents' tool", () => {
   it("returns the read, or the problem, and leaves other tools' names alone", async () => {
-    expect(await executeSessionFilesTool("feed_items", {})).toBeNull();
-    expect(JSON.parse((await executeSessionFilesTool("read_session_files", { session: "git", session_id: ID }))!)).toMatchObject({ success: false });
+    expect(await executeCommissionedSessionTools("feed_items", {})).toBeNull();
+    expect(JSON.parse((await executeCommissionedSessionTools("read_session_files", { session: "git", session_id: ID }))!)).toMatchObject({ success: false });
     mocks.getExperimentSession.mockResolvedValue(null);
-    expect(JSON.parse((await executeSessionFilesTool("read_session_files", { session: "experiment", session_id: ID }))!)).toMatchObject({
+    expect(JSON.parse((await executeCommissionedSessionTools("read_session_files", { session: "experiment", session_id: ID }))!)).toMatchObject({
       success: false,
       problem: expect.stringMatching(/is read at this label/),
+    });
+  });
+
+  it("get_commissioned_session says where a session stands, its report cut to the outcome", async () => {
+    mocks.getEvalSession.mockResolvedValue({
+      id: ID,
+      status: "orphaned",
+      heartbeat_at: "2026-12-15T14:39:35Z",
+      error: "the worker serving it stopped",
+      report: { outcome: "It found nothing.", findings: ["long"] },
+    });
+    const got = JSON.parse((await executeCommissionedSessionTools("get_commissioned_session", { session: "eval", session_id: ID }))!);
+    expect(got).toMatchObject({
+      success: true,
+      session: { status: "orphaned", last_seen_at: "2026-12-15T14:39:35Z", report_outcome: "It found nothing." },
+    });
+    expect(got.session.report).toBeUndefined();
+    mocks.getEvalSession.mockResolvedValue(null);
+    expect(JSON.parse((await executeCommissionedSessionTools("get_commissioned_session", { session: "eval", session_id: ID }))!)).toMatchObject({
+      success: false,
     });
   });
 });

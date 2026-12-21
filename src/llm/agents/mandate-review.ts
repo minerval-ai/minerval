@@ -109,7 +109,7 @@ import {
 } from "../../services/bounty-service.js";
 import { getLookoutToolDefinitions } from "../tools/lookout-tools.js";
 import { getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
-import { getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
+import { getCommissionedSessionToolDefinitions } from "../tools/commissioned-session-tools.js";
 import { getCorrespondentManagementToolDefinitions } from "../tools/correspondent-management-tools.js";
 import { listCorrespondents } from "../../services/correspondent-service.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
@@ -499,7 +499,7 @@ async function runMandateReviewImpl(input: {
     // watches this mandate funds. Same implementation as the management
     // chat, through executeManagementTool below.
     ...getLookoutToolDefinitions(),
-    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
+    getFeedItemsToolDefinition(), ...getCommissionedSessionToolDefinitions(),
     // The Correspondent tools (#563), through executeManagementTool too.
     ...getCorrespondentManagementToolDefinitions(),
     {

@@ -161,7 +161,7 @@ import {
 import { leanCheckerConfigured } from "../../services/lean-checker-client.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
-import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
+import { executeCommissionedSessionTools, getCommissionedSessionToolDefinitions } from "../tools/commissioned-session-tools.js";
 import {
   COMMISSION_EXPERIMENT_SESSION_TOOL,
   commissionExperimentFromRun,
@@ -644,7 +644,7 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     // itself, an experiment on models, from its own budget where the
     // deployment runs them (docs/experiment-sessions.md).
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
+    getFeedItemsToolDefinition(), ...getCommissionedSessionToolDefinitions(),
     ...(config.experimentSessionsEnabled ? [commissionExperimentSessionToolDefinition()] : []),
     getReadPageToolDefinition(),
     // What read_page cannot give: a figure looked at, and the source arXiv
@@ -821,7 +821,7 @@ async function runResearcherImpl(input: ResearcherInput): Promise<ResearcherResu
     if (sql !== null) return sql;
     const feedItems = await executeFeedItemsTool(name, toolInput);
     if (feedItems !== null) return feedItems;
-    const sessionFiles = await executeSessionFilesTool(name, toolInput);
+    const sessionFiles = await executeCommissionedSessionTools(name, toolInput);
     if (sessionFiles !== null) return sessionFiles;
     const issue = await reportTools.execute(name, toolInput);
     if (issue !== null) return issue;

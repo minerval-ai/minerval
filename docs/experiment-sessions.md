@@ -187,6 +187,13 @@ pre-registered and the session's record
 (`src/services/session-report-text.ts`). The Steward weighs it as any source; the
 session decides nothing about the claim.
 
+### When the worker stops
+
+As for eval sessions (docs/eval-sessions.md, "When the worker stops"): a
+session whose worker stops is closed as `orphaned` once its row has gone
+five minutes unstamped, its spend settled and its commissioner told. Agents
+follow one with `get_commissioned_session`.
+
 ### Who reads what
 
 A session, its report and its workspace are open to whoever may read its
