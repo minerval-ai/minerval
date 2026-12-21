@@ -517,7 +517,9 @@ A setting can keep what it lets through back for `delay_hours` from when
 it was produced, then send it at the next multiple of `batch_hours`, so
 that when a thing was made is not told by when it arrived. The delay is an
 act of the gate's setting on the item, shown like any delay, and a person
-at the gate may lift it.
+at the gate may lift it. While a delay stands on the whole item the
+setting consents to none of its parts, so a person may hold a part until
+the time comes.
 
 ## A private graph's gate
 

@@ -8,7 +8,7 @@ import { fmtDateLong } from "../../../lib/format";
 import { fetchGraphGate, fetchGraphLog, fetchGraphUpkeep, listGraphGrants, listMyGraphs, type GraphGate, type GraphGrant, type GraphLogEntry, type GraphUpkeep, type PrivateGraph } from "../../../lib/your-graph";
 import { listMembers, listMyOrganizations, type MemberView, type OrganizationView } from "../../../lib/organizations-api";
 import { PageHead } from "@/components/PageHead";
-import { DecideProposal, GateSetting } from "./Gate";
+import { DecideProposal, GateSetting, GoingOut } from "./Gate";
 import { FundUpkeep, PaceUpkeep } from "./Upkeep";
 import { Providers } from "./Providers";
 import { DefineLabel, GrantReading, MakeOrganizationGraph, RemoveGrant } from "./Reading";
@@ -312,7 +312,8 @@ function Leaves({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
   const there = gate.destination.in_words;
   const policy = gate.boundaries[0]?.policy;
   const waiting = gate.proposals.filter((p) => WAITS_ON_A_PERSON.has(p.standing));
-  const rest = gate.proposals.filter((p) => !WAITS_ON_A_PERSON.has(p.standing));
+  const going = gate.proposals.filter((p) => p.standing === "waiting_to_go");
+  const rest = gate.proposals.filter((p) => !WAITS_ON_A_PERSON.has(p.standing) && p.standing !== "waiting_to_go");
   return (
     <section className={styles.section} id="gate">
       <div className={styles.sectionHead}>
@@ -324,7 +325,7 @@ function Leaves({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
           ? `The wording of each node made here is offered to ${there} as a proposal, and nothing else leaves: not a document, a passage, a judgment made here, or who added what. A proposal that review there admits becomes a node everyone reads, and the node here becomes that node; it is not taken back afterwards.`
           : `Nothing. The graph can offer the wording of each node made here to ${there} as a proposal, so that it is assessed for everyone and what is kept here rests on the node everyone reads. Only the wording would go.`}
       </p>
-      <GateSetting graphId={graph.id} proposes={gate.proposes_new_nodes} mode={gate.mode} there={there} mayChange={gate.you_administer} />
+      <GateSetting graphId={graph.id} proposes={gate.proposes_new_nodes} mode={gate.mode} waitHours={gate.wait_hours} there={there} mayChange={gate.you_administer} />
       <dl className={styles.facts}>
         {gate.acts_as && (
           <>
@@ -395,6 +396,7 @@ function Leaves({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
           </ul>
         </>
       )}
+      {going.length > 0 && <GoingOut graphId={graph.id} going={going} there={there} mayKeep={gate.you_administer} />}
       {rest.length > 0 && (
         <ul className={styles.rows}>
           {rest.slice(0, 40).map((p) => (

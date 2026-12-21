@@ -6,7 +6,8 @@ import { accountApiConfigured, fetchAccount } from "../../lib/account-api";
 import { owls } from "../../lib/account-format";
 import { fmtDateLong } from "../../lib/format";
 import { PUBLIC_API_BASE } from "../../lib/public-api";
-import { fetchYourGraph } from "../../lib/your-graph";
+import { fetchGraphGate, fetchYourGraph } from "../../lib/your-graph";
+import { GoingOut } from "./graph/Gate";
 import {
   additionHref,
   additionKind,
@@ -110,6 +111,20 @@ export default async function YourGraphPage() {
   const apps = view.connections.apps.reduce((n, a) => n + a.apps, 0);
   const privately = [...view.connections.api_keys, ...view.connections.apps].some((c) => !readByAnyone(c.label));
   const mcp = `${PUBLIC_API_BASE}/mcp`;
+  // What each graph the person administers is about to propose: the wordings in their waiting time, which they can
+  // still keep. A gate that cannot be read just now shows nothing here, and /home/graph says so.
+  const externalId = session.externalId;
+  const goingOut = (
+    await Promise.all(
+      view.graphs
+        .filter((g) => g.you_administer)
+        .map((g) =>
+          fetchGraphGate(externalId, g.id)
+            .then((gate) => ({ graphId: g.id, there: gate.destination.in_words, going: gate.proposals.filter((p) => p.standing === "waiting_to_go") }))
+            .catch(() => null)
+        )
+    )
+  ).filter((g): g is NonNullable<typeof g> => g !== null && g.going.length > 0);
 
   return (
     <div className="col">
@@ -120,6 +135,20 @@ export default async function YourGraphPage() {
         <input type="hidden" name="send" value="1" />
         <button type="submit">Ask</button>
       </form>
+
+      {goingOut.length > 0 && (
+        <section className={styles.section} id="going-out">
+          <div className={styles.sectionHead}>
+            <h2>About to be proposed</h2>
+            <span className={styles.aside}>
+              <Link href="/home/graph#gate">What leaves your graph, and the waiting time</Link>
+            </span>
+          </div>
+          {goingOut.map((g) => (
+            <GoingOut key={g.graphId} graphId={g.graphId} going={g.going} there={g.there} mayKeep />
+          ))}
+        </section>
+      )}
 
       <section className={styles.section}>
         <div className={styles.sectionHead}>

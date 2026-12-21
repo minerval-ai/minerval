@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
 import { AccountApiError, proposeArtifact } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
-import { decideGraphProposal, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
+import { decideGraphProposal, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, PERSONAL_GRAPH_WAIT_HOURS, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
 
 // What the signed-in home does for the person in the server's own session.
 // The API decides what they may do and holds any charge.
@@ -66,7 +66,7 @@ async function labelChosen(externalId: string, form: FormData): Promise<{ label:
   let own = graphs.find((g) => g.owner.kind === "person" && g.you_administer);
   let madeGraph = false;
   if (!own) {
-    own = await makeMyGraph(externalId, { proposeNewNodes: form.get("propose") === "on", mode: "redactor" });
+    own = await makeMyGraph(externalId, { proposeNewNodes: form.get("propose") === "on", mode: "redactor", waitHours: PERSONAL_GRAPH_WAIT_HOURS });
     madeGraph = true;
   }
   return { label: own.base_label, madeGraph };
@@ -144,9 +144,16 @@ export async function setGateAction(_previous: GateState, form: FormData): Promi
   const session = await auth();
   if (!session?.externalId) return { error: "You are not signed in." };
   const mode = form.get("mode") === "redactor" ? "redactor" : "person";
+  // The field is disabled, and so absent, while a person decides each wording: the waiting time then stays as it is.
+  const typed = form.get("wait_hours");
+  const waitHours = typed === null || String(typed).trim() === "" ? undefined : Number(typed);
+  if (waitHours !== undefined && !(Number.isInteger(waitHours) && waitHours >= 0 && waitHours <= 2160)) {
+    return { error: "Give the waiting time as a whole number of hours, from 0 (none) to 2,160 (ninety days)." };
+  }
   try {
-    await setGraphGate(session.externalId, String(form.get("graph_id") ?? ""), { proposeNewNodes: form.get("propose") === "on", mode });
+    await setGraphGate(session.externalId, String(form.get("graph_id") ?? ""), { proposeNewNodes: form.get("propose") === "on", mode, waitHours });
     revalidatePath("/home/graph");
+    revalidatePath("/home");
     return { saved: true };
   } catch (err) {
     if (err instanceof AccountApiError) return { error: err.message };
@@ -163,6 +170,7 @@ export async function decideProposalAction(_previous: GateState, form: FormData)
   try {
     await decideGraphProposal(session.externalId, String(form.get("graph_id") ?? ""), String(form.get("proposal_id") ?? ""), decision);
     revalidatePath("/home/graph");
+    revalidatePath("/home");
     return { saved: true };
   } catch (err) {
     if (err instanceof AccountApiError) return { error: err.message };

@@ -44,6 +44,15 @@ export function fmtDateLong(iso: string | null | undefined): string {
   return `${d.getUTCDate()} ${month} ${d.getUTCFullYear()}`;
 }
 
+// A date with its time of day, for something that happens at a set hour ("12 March 2026, 14:05 UTC").
+export function fmtDateTime(iso: string | null | undefined): string {
+  if (!iso) return "–";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "–";
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${fmtDateLong(iso)}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
+}
+
 // Days from now to an ISO instant, floored at zero; null when unparseable.
 export function daysUntil(iso: string | null | undefined, now = Date.now()): number | null {
   if (!iso) return null;
