@@ -9,9 +9,10 @@
 import type { FastifyInstance } from "fastify";
 import { deploymentHoldsLabels } from "../db/client.js";
 import type { ApiKey } from "../db/schema.js";
-import { baseLabel } from "../labels.js";
+import { baseLabel, isOpenLabel } from "../labels.js";
 import { membersOnly } from "../permissions.js";
-import { LABEL_FIELD, chooseLabel } from "../server/plugins/request-label.js";
+import { LABEL_FIELD, OPEN_CREDENTIAL_LABEL_FIELD, chooseLabel, chooseOpenCredentialLabel } from "../server/plugins/request-label.js";
+import { graphsMayBeMade } from "../services/private-graph-service.js";
 import {
   createApiKey,
   listApiKeys,
@@ -29,7 +30,9 @@ export function serializeKey(key: ApiKey, showLabel = false) {
     name: key.name,
     key_prefix: key.keyPrefix,
     scope: key.scope,
-    ...(showLabel ? { label: key.workLabel } : {}),
+    // On an open graph a key says its label only where it was made at one
+    // of a private graph (docs/private-graphs.md).
+    ...(showLabel || !isOpenLabel(key.workLabel) ? { label: key.workLabel } : {}),
     // The organization the key acts as, or null for its person's own.
     acting_for: key.actingFor ?? null,
     created_at: key.createdAt?.toISOString(),
@@ -103,7 +106,9 @@ export async function apiKeyRoutes(app: FastifyInstance): Promise<void> {
           name: { type: "string", minLength: 1, maxLength: 120 },
           // The label the key will work at. Only a members-only deployment
           // has the field: the public graph has one label.
-          ...(membersOnly() ? { label: LABEL_FIELD } : { acting_for: ACTING_FOR_FIELD }),
+          ...(membersOnly()
+            ? { label: LABEL_FIELD }
+            : { acting_for: ACTING_FOR_FIELD, ...(graphsMayBeMade() ? { label: OPEN_CREDENTIAL_LABEL_FIELD } : {}) }),
         },
       },
     },
@@ -118,6 +123,13 @@ export async function apiKeyRoutes(app: FastifyInstance): Promise<void> {
       const showLabel = await keysCarryLabels();
       if (membersOnly()) {
         const chosen = chooseLabel(request.auth, label, showLabel);
+        if ("refusal" in chosen) {
+          const { status, ...body } = chosen.refusal;
+          return reply.code(status).send(body);
+        }
+        workLabel = chosen.label ?? baseLabel();
+      } else {
+        const chosen = chooseOpenCredentialLabel(request.auth, label);
         if ("refusal" in chosen) {
           const { status, ...body } = chosen.refusal;
           return reply.code(status).send(body);

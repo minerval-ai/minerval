@@ -11,6 +11,9 @@
  *    label that does not exist.
  *  - A request about a row already in the graph works at that row's label,
  *    and work on a public node can be ordered at the graph's label.
+ *  - A key or an MCP connection made at a label of the graph works there
+ *    for everything it does, and writes nothing to the public graph. One
+ *    made at `public` is as it always was.
  *  - A graph's label starts cleared for the providers the host has set up,
  *    and the graph's administrator narrows the list.
  */
@@ -40,6 +43,10 @@ import { setNoContextSessionForTests, withSystemClearance } from "../../src/db/c
 import { resetProviderClearanceForTests } from "../../src/llm/provider-clearance.js";
 import { LABEL_MESSAGES } from "../../src/server/plugins/request-label.js";
 import { describeProviders, knownProviderNames } from "../../src/provider-labels.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { AddressInfo } from "node:net";
+import { graphConnectionNote } from "../../src/mcp/server.js";
 import { createApiKey } from "../../src/services/api-key-service.js";
 
 const system = <T>(fn: () => Promise<T>) => withSystemClearance("A test seeds and removes rows at every label.", fn);
@@ -83,6 +90,20 @@ async function claimAt(label: string, text: string): Promise<string> {
   return row!.id;
 }
 
+let baseUrl: string;
+
+async function connect(headers: Record<string, string>): Promise<Client> {
+  const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), { requestInit: { headers } });
+  const client = new Client({ name: "private-graphs-material-test", version: "0.0.0" });
+  await client.connect(transport);
+  return client;
+}
+
+function toolJson(result: { content?: unknown }): Record<string, unknown> {
+  const content = result.content as Array<{ type: string; text: string }>;
+  return JSON.parse(content[0]!.text);
+}
+
 let alice: Person;
 let bob: Person;
 let graphId: string;
@@ -95,7 +116,8 @@ beforeAll(async () => {
   resetProviderClearanceForTests();
   const { buildApp } = await import("../../src/server/app.js");
   app = await buildApp();
-  await app.ready();
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  baseUrl = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   alice = await signIn("material-alice");
   bob = await signIn("material-bob");
   publicClaim = await claimAt("public", `Anyone reads this ${randomUUID()}.`);
@@ -108,6 +130,7 @@ afterAll(async () => {
     for (const table of ["assessment_orders", "contributions", "sources", "claims"]) {
       await rawQuery(`DELETE FROM ${table} WHERE sensitivity_label = ANY($1::text[])`, [labels]).catch(() => undefined);
     }
+    await rawQuery(`DELETE FROM api_keys WHERE work_label = ANY($1::text[])`, [labels]);
     await rawQuery(`DELETE FROM administrative_events WHERE graph_id IS NOT NULL`);
     await rawQuery(`DELETE FROM provider_clearances WHERE label = ANY($1::text[])`, [labels]);
     await rawQuery(`DELETE FROM label_reads WHERE label = ANY($1::text[])`, [labels]);
@@ -228,6 +251,93 @@ describe("filing into your own graph", () => {
       payload: { claim_id: publicClaim, contribution_type: "challenge", content: "A challenge.", label: base },
     });
     expect([beside.statusCode, beside.json().code]).toEqual([400, "LABEL_FOLLOWS_ROW"]);
+  });
+});
+
+describe("a key or an MCP connection made at a label of the graph", () => {
+  let graphKey: string;
+
+  it("is made by the person from their session, and by nobody at a label they do not read", async () => {
+    const made = await as(alice, { method: "POST", url: "/api-keys", payload: { name: "dbtest alice's agent", label: base } });
+    expect(made.statusCode, made.body).toBe(201);
+    expect(made.json().label).toBe(base);
+    graphKey = made.json().key;
+    const theirs = await as(bob, { method: "POST", url: "/api-keys", payload: { name: "dbtest bob's reach", label: base } });
+    expect([theirs.statusCode, theirs.json().code]).toEqual([403, "LABEL_NOT_READABLE"]);
+    // Naming nothing makes a key for the public graph, which says no label.
+    const open = await as(alice, { method: "POST", url: "/api-keys", payload: { name: "dbtest alice's public key" } });
+    expect(open.statusCode, open.body).toBe(201);
+    expect(open.json().label).toBeUndefined();
+    expect((await app.inject({ url: `/claims/${aliceClaim}`, headers: { "x-api-key": open.json().key } })).statusCode).toBe(404);
+  });
+
+  it("reads the graph and the public graph, files at its label, and writes nothing public", async () => {
+    const withKey = (request: { method?: string; url: string; payload?: unknown }) =>
+      app.inject({
+        method: (request.method ?? "GET") as "GET",
+        url: request.url,
+        headers: { "x-api-key": graphKey },
+        ...(request.payload !== undefined ? { payload: request.payload as Record<string, unknown> } : {}),
+      });
+    expect((await withKey({ url: `/claims/${aliceClaim}` })).statusCode).toBe(200);
+    expect((await withKey({ url: `/claims/${publicClaim}` })).statusCode).toBe(200);
+
+    const proposed = await withKey({ method: "POST", url: "/claims/propose", payload: { claim: `From my agent ${randomUUID()}` } });
+    expect(proposed.statusCode, proposed.body).toBe(202);
+    expect(await labelOf("contributions", proposed.json().contribution.id)).toBe(base);
+    const named = await withKey({ method: "POST", url: "/claims/propose", payload: { claim: "Made public.", label: "public" } });
+    expect([named.statusCode, named.json().code]).toEqual([400, "LABEL_FIXED"]);
+
+    const mine = await withKey({
+      method: "POST",
+      url: "/contributions",
+      payload: { claim_id: aliceClaim, contribution_type: "challenge", content: "My agent's challenge." },
+    });
+    expect(mine.statusCode, mine.body).toBe(201);
+    expect(await labelOf("contributions", mine.json().contribution.id)).toBe(base);
+    const open = await withKey({
+      method: "POST",
+      url: "/contributions",
+      payload: { claim_id: publicClaim, contribution_type: "challenge", content: "Text read in the graph." },
+    });
+    expect([open.statusCode, open.json().code]).toEqual([409, "LABEL_MISMATCH"]);
+  });
+
+  it("tells an MCP client its label up front and holds its tools to it", async () => {
+    const client = await connect({ Authorization: `Bearer ${graphKey}` });
+    expect(client.getInstructions()).toContain(graphConnectionNote(base));
+    const read = await client.callTool({ name: "get_claim", arguments: { claim_id: aliceClaim } });
+    expect(read.isError, JSON.stringify(read.content)).toBeFalsy();
+    const proposed = toolJson(await client.callTool({ name: "propose_claim", arguments: { claim: `Over MCP ${randomUUID()}` } }));
+    expect(await labelOf("contributions", (proposed.contribution as { id: string }).id)).toBe(base);
+    const own = toolJson(
+      await client.callTool({
+        name: "submit_contribution",
+        arguments: { claim_id: aliceClaim, contribution_type: "challenge", content: "A challenge over MCP." },
+      })
+    );
+    expect(await labelOf("contributions", (own.contribution as { id: string }).id)).toBe(base);
+    const open = await client.callTool({
+      name: "submit_contribution",
+      arguments: { claim_id: publicClaim, contribution_type: "challenge", content: "Text read in the graph." },
+    });
+    expect(open.isError).toBe(true);
+    expect(JSON.stringify(open.content)).toContain("LABEL_MISMATCH");
+    await client.close();
+
+    // A connection made for the public graph is told nothing of labels.
+    const key = await createApiKey({ userId: alice.id, name: "dbtest material alice's public agent" });
+    const plain = await connect({ Authorization: `Bearer ${key.plaintext}` });
+    expect(plain.getInstructions()).not.toContain("private graph kept for them");
+    await plain.close();
+  });
+
+  it("is refused once its person no longer reads the label", async () => {
+    // Bob is granted nothing in Alice's graph, so a key of his at her label reads nothing and is refused.
+    const { createApiKey: make } = await import("../../src/services/api-key-service.js");
+    const stale = await make({ userId: bob.id, name: "dbtest bob's stale key", workLabel: base });
+    const res = await app.inject({ url: `/claims/${publicClaim}`, headers: { "x-api-key": stale.plaintext } });
+    expect([res.statusCode, res.json().code]).toEqual([403, "CREDENTIAL_LABEL_NOT_READABLE"]);
   });
 });
 

@@ -61,9 +61,17 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 
 Everything filed on an open graph is public unless the request says otherwise. A route that starts something new (`POST /claims/propose`, `POST /sources`, `POST /contributions` with no node, and the others `src/server/request-labels.ts` marks `chosen`) takes an optional `label`. Left out, or `public`, the request is what it always was. A person signed in on the site may name a label of a private graph they read: what they file is then at that label, read by those who read it, and the work on it (extraction, matching, assessment) is done there, reading the public graph beside it. A request about a row already at a graph's label works at that row's label with nothing named, and work on a public node (an order, money for its assessment) can name a graph's label that reads `public`, as in a deployment with labels.
 
-A label is given only to a session whose person reads it. A request with no credential, an API key or an access token (neither is made at a label here), or a person naming a label that is not theirs is refused with `LABEL_NOT_READABLE`, in the same words whether or not a label of that name exists. A request given no label reads `public` alone, so nothing read from a private graph is written where everyone reads it.
+A label is named only by a session whose person reads it. A request with no credential, an API key or an access token made for the public graph, or a person naming a label that is not theirs is refused with `LABEL_NOT_READABLE`, in the same words whether or not a label of that name exists. A request given no label reads `public` alone, so nothing read from a private graph is written where everyone reads it.
 
 This is wired when the API starts (`registerOpenRequestLabel`, `src/server/plugins/request-label.ts`), where `PRIVATE_GRAPHS` allows graphs; with it off the routes take no `label`. `GET /claims/:claim_id` then says a node's `label` and the `versions` of its judgment to a reader at a graph's label, and to nobody else.
+
+### A key or a connection at a label
+
+A person's own agent reaches their graph with an API key or an MCP connection made at one of its labels. `POST /api-keys` and `POST /oauth/requests/:request_id/approve` take an optional `label`, from a signed-in session, among the labels of private graphs the person reads. Left out, the key or connection is for the public graph, as every one made before is.
+
+A credential made at a graph's label works there for the whole of every request (`src/server/plugins/graph-reach.ts`): it reads what the label reads, the public graph included, within what its person reads now, and what it files or starts is at the label. It may start work on a public node at its label, where the route allows that. Anything else it would add to a row at another label is refused with `LABEL_MISMATCH`, and a `label` named that is not its own with `LABEL_FIXED`: nothing it read in the graph is written where everyone reads it. One whose person no longer reads its label is refused with `CREDENTIAL_LABEL_NOT_READABLE`. An MCP client is told all of this when it connects (`graphConnectionNote`, `src/mcp/server.ts`).
+
+This differs from a members-only deployment, where a key adds to a row at a label its own reads, at that row's label. There the readers of the lower label are the organization's own members. Here they are everyone, and what leaves a graph for the public graph is the gate's to pass.
 
 ### Providers at a graph's label
 

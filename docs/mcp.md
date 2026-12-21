@@ -94,6 +94,12 @@ reads what that label reads, as an API key does, and acts for the person
 within it (below, "The label a connection works at"). Where the deployment
 holds one label, nothing is asked.
 
+On an open graph that hosts private graphs, an approval may name a label of
+a private graph the person reads, and the connector then works at that
+label for everything it does (docs/private-graphs.md, "A key or a
+connection at a label"). With nothing named it is a connection to the
+public graph, as before.
+
 ### Connecting from Claude Code
 
 ```bash
