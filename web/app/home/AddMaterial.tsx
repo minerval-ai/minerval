@@ -15,6 +15,7 @@ export function AddMaterial({
   options,
   mayMakeGraph,
   cost,
+  startAt = "",
 }: {
   /** The labels of the private graphs the person belongs to. */
   options: GraphLabelOption[];
@@ -22,6 +23,8 @@ export function AddMaterial({
   mayMakeGraph: boolean;
   /** The line on what submitting holds. */
   cost: string;
+  /** The choice of who reads it that the form opens on: "" is anyone, or a label, or "only-you". */
+  startAt?: string;
 }) {
   const [state, action, pending] = useActionState<AddMaterialState, FormData>(addMaterialAction, {});
   if (state.submitted) {
@@ -35,14 +38,14 @@ export function AddMaterial({
         </p>
         <p className={styles.doneLinks}>
           {s.contributionId && <Link href={`/contributions/${s.contributionId}`}>The submission and its review</Link>}
-          {s.madeGraph && <Link href="/home/graph">Who is sent your private graph&rsquo;s text, and what leaves it</Link>}
+          {s.madeGraph && <Link href="/home/boundary">What leaves your private graph</Link>}
           <Link href="/home">Add another</Link>
         </p>
       </div>
     );
   }
   const choice = options.length > 0 || mayMakeGraph;
-  const [where, setWhere] = useState("");
+  const [where, setWhere] = useState(startAt);
   return (
     <form action={action} className={styles.form}>
       <label>

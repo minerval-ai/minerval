@@ -10,7 +10,9 @@ import { Icon } from "./icons";
 import { COUNTS_CHANGED } from "./counts-changed";
 
 // The sidebar of a members-only deployment (components/work/Shell.tsx places
-// it). It marks the page being read from the address in the browser, because
+// it), and of a signed-in person on the public site where private graphs are
+// made (components/work/GraphShell.tsx), which names its own home and where
+// its counts are read. It marks the page being read from the address in the browser, because
 // the shell is rendered once around every page; and it reads the counts
 // beside its entries after the page has drawn (app/api/work/counts), so no
 // page waits on them.
@@ -26,12 +28,18 @@ export function Sidebar({
   role,
   initials,
   tools,
+  home = "/inbox",
+  countsHref = "/api/work/counts",
 }: {
   sections: SidebarSection[];
   person: string;
   role: string;
   initials: string;
   tools: React.ReactNode;
+  /** Where the name at the top leads. */
+  home?: string;
+  /** The address the counts beside the entries are read from. */
+  countsHref?: string;
 }) {
   const path = usePathname() ?? "";
   const router = useRouter();
@@ -44,7 +52,7 @@ export function Sidebar({
     let latest = 0;
     const read = () => {
       const n = ++latest;
-      fetch("/api/work/counts", { cache: "no-store" })
+      fetch(countsHref, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((c) => live && n === latest && c && setCounts(c as WorkCounts))
         .catch(() => {});
@@ -57,11 +65,11 @@ export function Sidebar({
       window.removeEventListener(COUNTS_CHANGED, read);
     };
     // Read again on each page: a decision made on one page changes the counts.
-  }, [path]);
+  }, [path, countsHref]);
 
   return (
     <nav className="w-side" aria-label="Workspace">
-      <Link className="w-brand" href="/inbox">
+      <Link className="w-brand" href={home}>
         <Mark size={20} />
         <span className="w-brand-name">Minerval</span>
         {counts?.deployment && <span className="w-brand-dep" title={counts.deployment}>{counts.deployment}</span>}

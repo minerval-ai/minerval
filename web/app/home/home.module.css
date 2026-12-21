@@ -111,3 +111,24 @@ fieldset.where label.nested { margin: 0.2rem 0 0.2rem 1.4rem; padding: 0.5rem 0.
 .more { margin-top: 0.8rem; font-family: var(--sans); font-size: 0.84rem; }
 .more > summary { cursor: pointer; color: var(--ink-soft); }
 .form label.tick { display: flex; gap: 0.5rem; align-items: baseline; }
+
+/* The boundary and review pages of a private graph (app/home/boundary, app/home/review). */
+.callout { max-width: 40rem; margin: 1.2rem 0 0; padding: 0.7rem 0.9rem; border: 1px solid var(--rule); border-left: 3px solid var(--link); border-radius: 3px; font-family: var(--sans); font-size: 0.86rem; line-height: 1.5; color: var(--ink); }
+.policyList { max-width: 40rem; margin: 0.8rem 0 0; font-family: var(--sans); font-size: 0.84rem; line-height: 1.5; color: var(--ink-soft); }
+.policyList dt { font-weight: 600; color: var(--ink); margin-top: 0.6rem; }
+.policyList dd { margin: 0; }
+.policyList ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.policyForm { display: grid; gap: 0.7rem; max-width: 40rem; margin-top: 0.8rem; font-family: var(--sans); font-size: 0.8rem; color: var(--ink-soft); }
+.policyForm fieldset { display: grid; gap: 0.5rem; border: 1px solid var(--rule); border-radius: 3px; padding: 0.6rem 0.8rem; margin: 0; background: none; }
+.policyForm legend { padding: 0 0.3rem; color: var(--muted); font-size: 0.72rem; }
+.policyForm label { display: grid; gap: 0.2rem; }
+.policyForm label span { font-size: 0.72rem; color: var(--muted); }
+.policyForm input, .policyForm textarea { font: inherit; width: 100%; box-sizing: border-box; }
+.policyForm button { justify-self: start; }
+.policyForm .quiet { background: none; border: 0; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
+
+/* The three ways to start, for someone with nothing here yet (app/home/page.tsx). */
+.start { list-style: none; counter-reset: start; margin: 0; padding: 0; max-width: 40rem; }
+.start > li { counter-increment: start; margin-top: 2.4rem; padding-left: 2.6rem; position: relative; }
+.start > li::before { content: counter(start); position: absolute; left: 0; top: 0.1rem; width: 1.7rem; height: 1.7rem; border: 1px solid var(--rule); border-radius: 50%; display: grid; place-items: center; font-family: var(--sans); font-size: 0.82rem; color: var(--muted); }
+.start h2 { margin: 0; padding: 0; border: 0; font-size: 1.15rem; }

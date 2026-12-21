@@ -97,7 +97,7 @@ export type GraphGateMode = "redactor" | "person";
  * How long what the Redactor lets through waits before it is proposed, in a
  * person's own graph made from the site: a day, in which the person can
  * keep a wording they did not mean to make public. They change it on
- * /home/graph.
+ * /home/boundary.
  */
 export const PERSONAL_GRAPH_WAIT_HOURS = 24;
 
@@ -146,6 +146,19 @@ export async function setGraphGate(externalId: string, graphId: string, set: { p
     method: "PUT",
     actingUser: externalId,
     body: { propose_new_nodes: set.proposeNewNodes, mode: set.mode, ...(set.waitHours !== undefined ? { wait_hours: set.waitHours } : {}) },
+  });
+}
+
+/** Save a new version of the policy at the boundary from one label of a graph. */
+export async function saveGraphGatePolicy(
+  externalId: string,
+  graphId: string,
+  policy: { label: string; categories: Array<{ name: string; covers: string; examples: string }>; referWhen: string[] }
+): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/gate/policy`, {
+    method: "PUT",
+    actingUser: externalId,
+    body: { label: policy.label, categories: policy.categories, refer_when: policy.referWhen },
   });
 }
 
