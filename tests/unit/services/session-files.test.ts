@@ -53,9 +53,9 @@ describe("an eval session's branch", () => {
 
   it("lists a directory and reads a file at the pushed commit, in windows", async () => {
     mocks.getEvalSession.mockResolvedValue({ id: ID, branch: `eval/${ID}`, head_sha: SHA });
-    const asked: Array<[string, string]> = [];
-    const ask = vi.fn(async (path: string, accept: string) => {
-      asked.push([path, accept]);
+    const asked: Array<[string, string, string]> = [];
+    const ask = vi.fn(async (repo: string, path: string, accept: string) => {
+      asked.push([repo, path, accept]);
       if (path.startsWith("contents/corpus?"))
         return json({ type: "dir", entries: [{ name: "plan.md", path: "corpus/plan.md", type: "file", size: 11 }, { name: "results", path: "corpus/results", type: "dir", size: 0 }] });
       return json({ type: "file", size: 11, encoding: "base64", content: Buffer.from("hello world").toString("base64") });
@@ -65,12 +65,12 @@ describe("an eval session's branch", () => {
     expect(dir.where).toBe(`eval/${ID} at ${SHA.slice(0, 12)}`);
     const file = await readSessionFiles({ kind: "eval", id: ID, path: "corpus/plan.md", offset: 6, maxChars: 3 }, ask);
     expect(file).toMatchObject({ kind: "file", content: "wor", total_chars: 11, next_offset: 9 });
-    expect(asked[1]![0]).toBe(`contents/corpus/plan.md?ref=${SHA}`);
+    expect(asked[1]!.slice(0, 2)).toEqual(["org/evals", `contents/corpus/plan.md?ref=${SHA}`]);
   });
 
   it("asks for the raw bytes of a file too large to come inline", async () => {
     mocks.getEvalSession.mockResolvedValue({ id: ID, branch: `eval/${ID}`, head_sha: SHA });
-    const ask = vi.fn(async (_path: string, accept: string) =>
+    const ask = vi.fn(async (_repo: string, _path: string, accept: string) =>
       accept === "application/vnd.github.raw" ? new Response("big text") : json({ type: "file", size: 2_000_000, encoding: "none", content: "" })
     );
     expect(await readSessionFiles({ kind: "eval", id: ID, path: "big.jsonl" }, ask)).toMatchObject({ kind: "file", content: "big text" });
@@ -111,6 +111,21 @@ describe("an experiment session's workspace", () => {
     expect(logs).toMatchObject({ kind: "dir", entries: [{ name: "blob.bin" }, { name: "run.json" }] });
     expect(await readSessionFiles({ kind: "experiment", id: ID, path: "plan.md" })).toMatchObject({ kind: "file", content: "the plan" });
     expect(await readSessionFiles({ kind: "experiment", id: ID, path: "logs/blob.bin" })).toMatchObject({ kind: "binary", size: 6 });
+  });
+
+  it("reads its branch in the experiments repository when it pushed one", async () => {
+    (loadConfig() as { experimentSessionRepo: string }).experimentSessionRepo = "org/experiments";
+    mocks.getExperimentSession.mockResolvedValue({ id: ID, branch: `experiment/${ID}`, head_sha: SHA });
+    const ask = vi.fn(async (_repo: string, _path: string, _accept: string) =>
+      new Response(JSON.stringify({ type: "file", size: 3, encoding: "base64", content: Buffer.from("abc").toString("base64") }))
+    );
+    expect(await readSessionFiles({ kind: "experiment", id: ID, path: "plan.md" }, ask)).toMatchObject({
+      kind: "file",
+      content: "abc",
+      where: `experiment/${ID} at ${SHA.slice(0, 12)}`,
+    });
+    expect(ask).toHaveBeenCalledWith("org/experiments", `contents/plan.md?ref=${SHA}`, expect.any(String));
+    expect(mocks.getExperimentArchive).not.toHaveBeenCalled();
   });
 
   it("says so when no workspace came back", async () => {

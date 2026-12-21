@@ -20,8 +20,8 @@ export function getSessionFilesToolDefinition(): Anthropic.Tool {
     name: SESSION_FILES_TOOL_NAME,
     description:
       "Read the files a commissioned session handed back: an eval session's branch (at the commit its worker " +
-      "pushed, in the deployment's private repository) or an experiment session's workspace (its code, logs and " +
-      "data). A directory returns its entries (name, path, file or dir, size); a file returns its text in windows " +
+      "pushed, in the deployment's private repository) or an experiment session's branch (its code, logs and " +
+      "data, at the commit its worker pushed; a session from before branches, its workspace as handed back). A directory returns its entries (name, path, file or dir, size); a file returns its text in windows " +
       "of max_chars (12,000 by default, 20,000 at most), paged with offset (next_offset in the reply); a file " +
       "that is not text returns its size and kind only. path empty or left out is the top. A session whose label " +
       "this run does not read is not found.",

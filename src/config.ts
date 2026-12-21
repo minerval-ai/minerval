@@ -1249,6 +1249,13 @@ const configSchema = z.object({
   // names another. The models it experiments on are any the deployment's
   // providers serve.
   experimentSessionModel: z.string().default(MODELS.strong),
+  // The repository a session's history is pushed to, as its branch
+  // (experiment/<session id>), as owner/name. None by default: a session's
+  // commits can quote its brief and the claims it bears on, so each
+  // deployment names a repository of its own, private unless anyone reads
+  // the deployment and its sessions work at an open label, and sessions
+  // cannot be switched on until it does (settingsThatDisagree).
+  experimentSessionRepo: z.string().default(""),
   // What an hour of a session's container is charged at, in micro-USD, on
   // the session's own budget beside its model calls.
   experimentSessionHourCostMicroUsd: z.coerce.number().int().min(0).default(250_000),
@@ -1928,7 +1935,8 @@ export function settingsThatDisagree(
   config: Pick<
     Config,
     "owls" | "reads" | "stripeSecretKey" | "usageReportUrl" | "usageReportDir" | "evalSessionsEnabled" | "evalSessionRepo"
-  >,
+  > &
+    Partial<Pick<Config, "experimentSessionsEnabled" | "experimentSessionRepo">>,
   /** The free grants the deployment's own settings ask for, in owls: zero where it sets none. */
   grantsSet: { signup: number; monthly: number } = grantsSetBySettings()
 ): string | null {
@@ -1964,6 +1972,13 @@ export function settingsThatDisagree(
       "EVAL_SESSIONS_ENABLED is on but EVAL_SESSION_REPO names no repository. A session's branch is " +
       "pushed there, and its commits can quote the deployment's own material: name a private repository " +
       "the deployment's GitHub credential can push to, as owner/name, or turn eval sessions off."
+    );
+  }
+  if (config.experimentSessionsEnabled && !config.experimentSessionRepo?.trim()) {
+    return (
+      "EXPERIMENT_SESSIONS_ENABLED is on but EXPERIMENT_SESSION_REPO names no repository. A session's history " +
+      "is pushed there as its branch, and its commits can quote the deployment's own material: name a " +
+      "repository the deployment's GitHub credential can push to, as owner/name, or turn experiment sessions off."
     );
   }
   if (config.usageReportUrl && config.usageReportDir) {
@@ -2255,6 +2270,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     evalSessionAllowedHosts: env.EVAL_SESSION_ALLOWED_HOSTS,
     experimentSessionsEnabled: env.EXPERIMENT_SESSIONS_ENABLED,
     experimentSessionModel: env.EXPERIMENT_SESSION_MODEL || undefined,
+    experimentSessionRepo: env.EXPERIMENT_SESSION_REPO || undefined,
     experimentSessionHourCostMicroUsd: env.EXPERIMENT_SESSION_HOUR_COST_MICRO_USD || undefined,
     experimentSessionLauncher: env.EXPERIMENT_SESSION_LAUNCHER || undefined,
     experimentSessionImage: env.EXPERIMENT_SESSION_IMAGE || undefined,
