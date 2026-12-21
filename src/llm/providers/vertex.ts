@@ -4,7 +4,7 @@
  * Vertex serves Claude through the Anthropic Messages API, so this is the
  * Anthropic adapter (providers/anthropic.ts, messagesApiAdapter) with
  * Anthropic's Vertex client in place of its own. A model id is "vertex:"
- * and then Vertex's id for the model ("vertex:claude-sonnet-5-5", or a
+ * and then Vertex's id for the model ("vertex:claude-sonnet-5-6", or a
  * pinned version, "vertex:claude-sonnet-4-5@20250929"); routing.ts sends it
  * here, and what follows the prefix is what Vertex is sent.
  *

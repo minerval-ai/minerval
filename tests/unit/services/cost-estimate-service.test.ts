@@ -49,9 +49,19 @@ import {
 
 describe("what work is funded at", () => {
   it("is the policy's stated figure for each Steward tier", async () => {
-    expect(await estimateStewardRunCostMicroUsd("claude-sonnet-5")).toBe(3_000_000);
-    expect(await estimateStewardRunCostMicroUsd("claude-opus-5-5")).toBe(8_000_000);
+    expect(await estimateStewardRunCostMicroUsd("standard")).toBe(3_000_000);
+    expect(await estimateStewardRunCostMicroUsd("strong")).toBe(8_000_000);
     expect(await stewardTierCostEstimates()).toEqual({ standardMicroUsd: 3_000_000, strongMicroUsd: 8_000_000 });
+  });
+
+  it("keeps the two tiers' figures apart when both run one model", async () => {
+    const before = state.config.stewardModel;
+    state.config.stewardModel = state.config.stewardStrongModel;
+    try {
+      expect(await stewardTierCostEstimates()).toEqual({ standardMicroUsd: 3_000_000, strongMicroUsd: 8_000_000 });
+    } finally {
+      state.config.stewardModel = before;
+    }
   });
 
   it("is the policy's stated figure for each kind of ledger work", async () => {

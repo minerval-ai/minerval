@@ -5,6 +5,7 @@
  * deeper analysis. Acts through tools -- no structured return value.
  */
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { getDisputeArbitratorSystemPromptBlocks } from "../prompts/dispute-arbitrator.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import { domainsForContribution } from "./skill-selection.js";
@@ -151,6 +152,7 @@ ${turnBudgetLine(ARBITRATION_MAX_TURNS)}${skillLoader.pointerNote}`;
     tools,
     system,
     model,
+    ...frontierEffort(model),
     // Headroom, not a budget: thinking is always on for this agent tier and
     // counts against max_tokens, and toolUseLoop treats a max_tokens stop as
     // terminal — a truncated final turn loses the run's work. 16384 matches

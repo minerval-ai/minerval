@@ -15,6 +15,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { getUsageContext, runWithUsageContext, withAgent } from "../usage-context.js";
 import { RUN_TURN_GUARD } from "../prompts/turn-budget.js";
 import {
@@ -55,6 +56,8 @@ export interface AssistantTurnInput {
   /** The surface sections to append to the role. */
   sections: string[];
   model: string;
+  /** Whether the run is on the frontier tier (frontierEffort), delegated copies included. */
+  frontier?: boolean;
   account: AccountTools;
   /** What the conversation had cost before this reply. */
   conversationMicroUsd: number;
@@ -258,6 +261,7 @@ async function runAssistantTurnImpl(input: AssistantTurnInput): Promise<Assistan
         tools: copy.definitions,
         system: withConnectionsBlock(blocks([DELEGATE_SECTION]), connectionTools),
         model: input.model,
+        ...(input.frontier ? frontierEffort(input.model) : {}),
         maxIterations: RUN_TURN_GUARD,
         stream: true,
         executeTool: announced(copy.execute),
@@ -308,6 +312,7 @@ async function runAssistantTurnImpl(input: AssistantTurnInput): Promise<Assistan
         tools: tools.definitions,
         system: withConnectionsBlock(blocks(input.sections), connectionTools),
         model: input.model,
+        ...(input.frontier ? frontierEffort(input.model) : {}),
         // A halting guard only: what bounds the run is its user's balance
         // and their stop button (see the module comment).
         maxIterations: RUN_TURN_GUARD,

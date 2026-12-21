@@ -61,6 +61,7 @@ import { importanceSql } from "../services/overlay-service.js";
 import { followReleases, retryGatePayments } from "../services/release-service.js";
 import { settleWaiting } from "../services/release-gate-service.js";
 import { offerMandatesWhereEverythingFlows } from "../services/gate-service.js";
+import { followGraphGates } from "../services/graph-gate-service.js";
 
 async function gateUpkeep(): Promise<void> {
   if (oneLabelOnly()) return;
@@ -101,6 +102,14 @@ async function followTheGates(): Promise<void> {
   // changed setting was keeping, and offer mandates where everything flows.
   await gateUpkeep().catch((err: unknown) =>
     console.error(`[allocation-scheduler] the gate's upkeep failed: ${err instanceof Error ? err.message : String(err)}`)
+  );
+
+  // Each private graph's own gate (graph-gate-service.ts): the wording of
+  // its new nodes is offered where its administrators set that, what came
+  // through is filed as proposals, and what review decided is taken in. It
+  // runs no agent, and does nothing where no graph's gate has work.
+  await followGraphGates().catch((err: unknown) =>
+    console.error(`[allocation-scheduler] following private graphs' gates failed: ${err instanceof Error ? err.message : String(err)}`)
   );
 
   // What passes between this deployment and the public graph besides

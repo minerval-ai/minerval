@@ -15,7 +15,8 @@ import {
 import { microUsdToOwls } from "../services/owl.js";
 import { listOpenPrizeClaimsFor } from "../services/prize-account-service.js";
 import { trustLevelFor } from "../services/reputation-service.js";
-import { membersOnly } from "../permissions.js";
+import { membersOnly, standingOf } from "../permissions.js";
+import { yourGraph } from "../services/your-graph-service.js";
 import {
   GUEST_EXTERNAL_ID_PREFIX,
   carryGuestToAccount,
@@ -211,6 +212,35 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         guest: { id: result.account.id, external_id: result.account.externalId, granted_owls: result.grantedOwls },
       });
     },
+  });
+
+  // GET /users/me/graph — what the signed-in home on the site is drawn from
+  // (services/your-graph-service.ts).
+  app.get<{ Querystring: { since?: string } }>("/me/graph", {
+    schema: {
+      tags: ["users"],
+      summary:
+        "Your graph: what you have added, the private graphs you belong to and what each label holds, what the graph " +
+        "has since concluded about the nodes your additions touch, and the keys and apps you have connected",
+      description:
+        "`changes` are those under the nodes your contributions are on and the nodes read out of sources you filed " +
+        "(the hundred most recently touched), newest first, after `since` (thirty days back when absent). " +
+        "`graphs` is empty for an account with no private graph. A row at a label is counted or returned only " +
+        "where the caller reads that label.",
+      querystring: {
+        type: "object",
+        properties: { since: { type: "string", format: "date-time", description: "Changes after this time" } },
+      },
+    },
+    preHandler: [app.authenticate, app.requireUser],
+    handler: async (request, reply) =>
+      reply.send(
+        await yourGraph({
+          accountId: request.auth!.userId!,
+          clearance: standingOf(request.auth).clearance,
+          since: request.query.since ? new Date(request.query.since) : undefined,
+        })
+      ),
   });
 
   // GET /users/me — the acting account plus its current entitlement and,

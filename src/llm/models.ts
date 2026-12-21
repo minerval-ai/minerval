@@ -21,42 +21,41 @@
  */
 export const MODELS = {
   /**
-   * Fable 5.2 — the frontier tier, for the judgments and the long runs where
-   * the best model class pays for itself and volume is low or already bounded
-   * by a budget: the Steward's strong variant and its money triggers
+   * The frontier tier: the judgments and the long runs where the most money
+   * is spent on one answer and volume is low or already bounded by a budget:
+   * the Steward's strong variant and its money triggers
    * (STEWARD_STRONG_MODEL), the Dispute Arbitrator, the Grantmaker, the
-   * solver, and the researcher's strong tier. $8/$40 per MTok with cache reads
-   * at $0.20: twice Opus 5.5 on input and output, the same on cache reads.
-   *
-   * Its request surface is the strong tier's (below) with these differences:
-   * an omitted `effort` defaults to `high`, where Opus 5.5 defaults to
-   * `medium`; the prefix check on replayed thinking blocks is enforced for
-   * every account whatever its age, so an edited history is a 400 here even
-   * where Opus 5.5 lets it through; it needs 30-day data retention; and its rate limit is its own, lower than Opus 5.5's.
+   * Assistant, the solver, and the researcher's strong tier. It runs the
+   * strong tier's model, and is a key of its own so the two can be set apart
+   * by a one-line change here. Its judgments run at `high` effort
+   * (frontierEffort, below), where the strong tier's run at the default.
    */
-  frontier: "claude-fable-5-2",
+  frontier: "claude-opus-5-6",
   /**
-   * Opus 5.5 — the strong tier: the high-volume load-bearing agents (the
+   * Opus 5.6 — the strong tier: the high-volume load-bearing agents (the
    * Steward's standard pass, Curator, Audit, Extractor) run on it in
-   * production (issue #77; moved off Fable 5.1). $4/$20 per MTok with cache
-   * reads at $0.20 — half the frontier tier's $8/$40.
+   * production (issue #77). $4/$20 per MTok with cache reads at $0.20.
    *
-   * Its request surface matches Fable 5.1's, and each difference matters to
-   * this codebase: thinking is always on (never send a `thinking` config —
-   * `disabled` and `budget_tokens` 400 at every effort level); forced tool use
-   * (`tool_choice` "any" or "tool") 400s — the Anthropic adapter never sends
-   * one, and must not start; thinking blocks are bound to the model and the
-   * conversation that produced them, so an agent loop replaying `rawContent`
-   * has to stay append-only (client.ts is); and its cyber/bio safety
+   * What its request surface asks of this codebase: thinking is always on
+   * (never send a `thinking` config — `disabled` and `budget_tokens` 400 at
+   * every effort level); forced tool use (`tool_choice` "any" or "tool") 400s
+   * — the Anthropic adapter never sends one, and must not start; thinking
+   * blocks are bound to the model, the account and the conversation that
+   * produced them, and an edited history is a 400 for every account, so an
+   * agent loop replaying `rawContent` has to stay append-only (client.ts is);
+   * a structured output that never matches its schema ends with stop_reason
+   * "schema_enforcement_failed" (the adapter throws); and its safety
    * classifiers can refuse, and a refusal is shown as one: the client asks
-   * for no server-side fallback on any model (#1044).
+   * for no server-side fallback on any model (#1044). It needs 30-day data
+   * retention: an organization under zero data retention gets a 400 and
+   * points these roles at "claude-opus-5-5".
    *
-   * Unlike Fable, an omitted `effort` defaults to `medium`, not `high`.
+   * An omitted `effort` defaults to `medium`, on Sonnet 5.6 too.
    */
-  strong: "claude-opus-5-5",
+  strong: "claude-opus-5-6",
   /** Opus 4.8, a direct override option. */
   opus: "claude-opus-4-8",
-  sonnet: "claude-sonnet-5-5",
+  sonnet: "claude-sonnet-5-6",
   /**
    * Haiku 5.5 — the small Claude model: the Assistant's conversation titles
    * (ASSISTANT_TITLE_MODEL) and an Anthropic-only override for a cheap-tier
@@ -71,7 +70,7 @@ export const MODELS = {
    * modelAcceptsTemperature allowlist); an assistant prefill 400s; `effort`
    * takes low through max and defaults to `medium`; and its safety
    * classifiers can refuse, and a refusal fails loudly like any other
-   * model's. Like the 5.5 tiers above, its
+   * model's. Like the tiers above, its
    * thinking blocks are bound to the conversation, so a tool loop on it stays
    * append-only.
    */
@@ -166,7 +165,7 @@ export function claudeModelName(id: string): string | null {
 
 /**
  * Whether a model accepts the `temperature` request parameter. The Claude 5
- * family (Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5) and Opus 4.7+ reject
+ * family (Opus 5.6, Sonnet 5.6, Haiku 5.5) and Opus 4.7+ reject
  * non-default sampling params with a 400 — and the client sends
  * `temperature: 0`, which counts as non-default — so this is an ALLOWLIST of
  * families known to accept it (Haiku 4.x, Sonnet 4.x), not a blocklist of
@@ -188,6 +187,21 @@ export function modelAcceptsTemperature(id: string): boolean {
  */
 export function modelSupportsLongRun(id: string): boolean {
   return /^claude-(fable|mythos|opus-5)/.test(claudeModelName(id) ?? "");
+}
+
+/**
+ * The effort the frontier tier's judgments run at: the Steward's strong
+ * pass, the Dispute Arbitrator, the Grantmaker and the Assistant. Spread
+ * into a call's options. Stated, because the tier's model defaults to
+ * `medium`, and because the strong tier runs the same model: it is what sets
+ * a strong pass apart beside its budget. Empty for a Claude model that takes
+ * no `effort` (Haiku 4.5, Sonnet 4.5 and earlier reject it with a 400); the
+ * other providers' adapters do not send one.
+ */
+export function frontierEffort(model: string): { effort?: "high" } {
+  const claude = claudeModelName(model);
+  if (claude && !/^claude-(fable|mythos|opus-5|opus-4-[5-9]|sonnet-5|sonnet-4-6|haiku-5)/.test(claude)) return {};
+  return { effort: "high" };
 }
 
 /**

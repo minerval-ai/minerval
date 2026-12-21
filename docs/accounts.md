@@ -760,8 +760,11 @@ a members-only build has either:
 with `READS=members`. A file named `page.members.tsx` is then a page, and
 `proxy.members.ts` the proxy; in any other build Next does not see them. So
 the public site has none of a private deployment's pages, compiles none of
-their code, and runs no proxy in front of its requests
-(`tests/unit/web/members-gate.test.ts`). What a private deployment adds to
+their code, and does not run the gate
+(`tests/unit/web/members-gate.test.ts`). The reverse holds for a file named
+`*.open.ts`: there is one, `proxy.open.ts`, the public build's proxy, which
+matches the front page alone and sends a signed-in visitor to their home
+(docs/private-graphs.md, "Your graph"). What a private deployment adds to
 the site is named this way.
 
 **The pages a members-only build adds.** A sidebar on every page lists
@@ -1638,8 +1641,9 @@ sign in, and the question is sent on their return. The conversation's
 address replaces `/ask?…`, so going back does not send it twice. Searching
 the claims stays one link away, under the box.
 
-**Model.** Claude Fable 5.2 by default (`ASSISTANT_MODEL`), with Claude
-Opus 5.5 as the cheaper choice per conversation (`ASSISTANT_STANDARD_MODEL`).
+**Model.** Claude Opus 5.6 (`ASSISTANT_MODEL`). A deployment that names a
+different model in `ASSISTANT_STANDARD_MODEL` offers it as a second choice
+per conversation; both default to Opus 5.6, so one model is offered.
 
 ## Guests
 

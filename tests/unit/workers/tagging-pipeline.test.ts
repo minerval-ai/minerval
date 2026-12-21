@@ -377,7 +377,7 @@ describe("the lane's wait on a platform fault", () => {
     expect(tick.waiting).toMatchObject({ reason: "credits_fault" });
     expect(tick.waiting!.reason_label).toContain("out of credits");
     // The provider's own words are not in what the lane publishes.
-    expect(JSON.stringify(state.flag)).not.toContain("402");
+    expect(JSON.stringify(state.flag)).not.toContain("maximum cost");
   });
 
   it("ends when a claim is tagged, and the rest of the batch runs", async () => {

@@ -372,6 +372,7 @@ async function runStewardOnClaim(
               // The messages are the node's inbox, which the run reads itself.
               context: "",
               model: input.model,
+              tier: action?.variant === "strong" ? "strong" : "standard",
             })
           )
         )

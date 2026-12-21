@@ -53,7 +53,7 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 | The preflight and the gate on agents' work (docs/deployment.md) | Not a private deployment: the gate is open and the checks are information | |
 | The sweeps that work label by label (`everyLabel`) | | A graph's label is swept once it holds a node |
 
-**What is not built yet.** Nothing puts material into a graph on an open graph through a route: sources, proposals and agents' work at a graph's label are the next step of #1535. Until then a graph there is its labels, its grants and its log.
+**What is not built yet.** An organization's published material read as a layer of its graph, and loading a deployment's rows into a graph here, are what remains of #1535. The Assistant on the site works on the public graph only.
 
 **What it costs.** The database client keeps one pool of connections for each distinct clearance (`src/db/client.ts`): at most eight pools and twenty connections in use for a process, a pool closed once it has been quiet for ten seconds. That was sized for a deployment with a handful of labels and readers. On an open graph every reader with no graph shares one pool, and each person who reads a graph is a clearance of their own. What was measured is in the pull request that added this section.
 
@@ -64,6 +64,14 @@ Everything filed on an open graph is public unless the request says otherwise. A
 A label is named only by a session whose person reads it. A request with no credential, an API key or an access token made for the public graph, or a person naming a label that is not theirs is refused with `LABEL_NOT_READABLE`, in the same words whether or not a label of that name exists. A request given no label reads `public` alone, so nothing read from a private graph is written where everyone reads it.
 
 This is wired when the API starts (`registerOpenRequestLabel`, `src/server/plugins/request-label.ts`), where `PRIVATE_GRAPHS` allows graphs; with it off the routes take no `label`. `GET /claims/:claim_id` then says a node's `label` and the `versions` of its judgment to a reader at a graph's label, and to nobody else.
+
+### Artifacts in a graph
+
+An artifact (constitution §II.6) is proposed at a graph's label as any node is: `POST /claims/propose-artifact` takes the `label`, the proposal is reviewed there, and an artifact admitted is minted at the label with its specification, the material its proposer sent and everything its Steward writes (`artifact_specs`, `node_messages`, `artifact_documents`, each row at the label). What a private graph admits is §VIII.2's to say; the Contribution Reviewer's prompt cites it and adds nothing.
+
+On the site, "Artifacts" on `/home` (`web/app/home/AskForArtifact.tsx`) proposes a document (the kind `other`), a model, a list or a timeline by its title or specification, with optional material for a document or a model, on the public graph or in a graph the person reads; "Only you" makes the person's graph as it does for a source. A saved page's "Propose as an artifact" (`/ask/pages/:id`) offers the same choice of who reads the artifact where the person reads a graph. A safety case is proposed through the API or a connected agent.
+
+Saved pages (`save_page`, docs/accounts.md, "The Assistant") are as they were. The Assistant on the site works on the public graph, so a page is still the one place it keeps something private for its user.
 
 ### A key or a connection at a label
 
@@ -81,6 +89,29 @@ A run at a label is served only by a model provider or outside service cleared f
 
 The reconcile scan (`scanReconcileCandidates`, `src/services/curation-service.ts`) looks up each recent node's nearest neighbour. Where labels are held it also looks up the nearest among the nodes the anchor's own label reads, so a node of somebody's graph that sits closest to a public node does not stand in for the public node's nearest public neighbour. A pair across a graph and `public` is put to the Curator at the graph's label, on the graph's node, and nothing is written at `public`.
 
+### Your graph
+
+A signed-in person's home on the public site is `/home`, "Your graph" (`web/app/home`). A signed-in visitor to `/` is sent there (`web/proxy.open.ts`, the public build's only proxy, which matches the front page alone); `/?front=1` is the public front page for someone signed in, and signing in with nowhere named lands on `/home`. The page asks for no private material: a person who has only used the public graph sees the same page with no graph on it.
+
+It is drawn from one read, `GET /users/me/graph` (`src/services/your-graph-service.ts`, the tool `get_my_graph`):
+
+- `added` counts the nodes the account proposed, the sources it filed and its other contributions, and how many await review; `recent` and `material` are the newest of each, every row with its label.
+- `changes` is the change stream (`listGraphChanges`, docs/mcp.md) asked about the nodes the account's additions touch: the node a contribution is on or became, and the nodes read out of a source it filed. It follows the hundred most recently touched, which is the stream's own cap on `under`, and returns the newest thirty changes since `since` (thirty days back when absent).
+- `graphs` is the private graphs the account belongs to, each label with how many nodes and sources it holds; `may_make_graph` says whether the account could make its own now.
+- `connections` counts the account's API keys and connected applications by the label each was made at.
+
+Every query runs as the request does, so a row at a graph's label is counted or returned only to a caller who reads it: a key made for the public graph gets the same read without the graph's rows.
+
+**Filing from the page.** The page's form files a source (`POST /sources`) on the public graph or at a label of a graph the person reads. "Only you" is offered to a person with no graph where graphs may be made, and makes their graph (`POST /private-graphs`) before filing at its base label, so nobody sets a graph up before keeping something private.
+
+**Who is sent a graph's text.** `/home/graph` lists each label of the person's graphs with who reads it and the model providers and outside services set up where the graph is hosted (`providers_here` on `GET /private-graphs/:graph_id`, each with what it is sent text for), ticked where the label is cleared. An administrator of the graph changes the ticks there; `providers_fixed` says the host's settings fix them. The graph's log is below.
+
+**Who reads, and an organization's graph.** For a graph the person administers, `/home/graph` lists the grants made in it (`GET /private-graphs/:graph_id/grants`), each with a control that removes it, and has two forms: one grants an account reading, or opening sources, at a label (a member chosen from the organization's for its graph; an account named by its profile's address for a person's), and one defines a narrower label, by default one whose readers also read the base label. An admin of an organization that has no graph is offered the button that makes it (`POST /private-graphs` with `owner_id`). Each is the administrator's own request from their session; none is an act as the organization.
+
+**Keys and connections.** `/account` (API keys) and the consent page a connecting application opens (`/oauth/consent`) ask a person who belongs to a graph where the key or the application works: the public graph, which is what is chosen when nothing is, or a label of a graph.
+
+**Reading private rows on the site.** The public site's pages read the graph for anybody and share the answer for thirty seconds. Where private graphs are made (the web app started and built with `PRIVATE_GRAPHS=on`, as the API is), a signed-in person's reads name them and are kept for no one (`web/lib/viewer.ts`, `web/lib/api.ts`), so a node, source or contribution only they read opens on its usual page. A visitor who is not signed in is served as before.
+
 ## What the deployment's administrators are shown and may do
 
 Nothing of a private graph. To every route they work through, a graph's label is a label the deployment does not define:
@@ -95,9 +126,72 @@ Nothing of a private graph. To every route they work through, a graph's label is
 
 The people who run the deployment's database and its machines can read every row in it, a private graph's included. A support agent (docs/support.md) is shown an account's orders, jobs and mandates with their ids, labels and budgets, at any label, and not the text they are about. Row-level security keeps one account's requests from reading another's graph; it does not keep the operator out.
 
-## Releasing
+## What leaves a graph
 
-Nothing is released from or to a private graph's label. `POST /releases` and `PUT /redaction-policies` refuse one with `PRIVATE_GRAPH_LABEL`, and the gates page makes no boundary with one.
+One thing leaves a private graph: the wording of a node made in it, offered as a proposal to the label every account reads (`public` on an open graph). It passes the graph's gate, which is the gate docs/the-gate.md describes, at the boundary from each label of the graph to that label. Nothing else of the node is offered: not the document it was drawn from, the passage, a judgment made in the graph, or who added it. A page is not released from a graph's label, and the deployment's own routes make no boundary with one: `POST /releases` and `PUT /redaction-policies` refuse it with `PRIVATE_GRAPH_LABEL`.
+
+**The setting.** Nothing flows until an administrator of the graph turns it on (`PUT /private-graphs/:graph_id/gate`, or `propose_new_nodes` when the graph is made), and then only nodes made from then on are offered. The gate is set to `redactor` (what the Redactor lets through goes) or `person` (an administrator of the graph decides each wording as well); where none is set, a person decides. On the site, "Only you" makes a person's graph with the flow on and the gate set to `redactor` unless they untick it, and `/home/graph` changes both. A run at a label of the graph is told how the gate is set (`graphGateNote`, in the label note).
+
+**The flow** (`src/services/graph-gate-service.ts`, followed by the allocation scheduler):
+
+1. The wordings of the nodes found at one label on one look are one item at the gate, each wording a part, at most `WORDINGS_IN_ONE_ITEM` to an item so that one run reads them together. Claims, quantities and questions are offered; an artifact, a node that arrived through a gate, and one merged or retracted are not.
+2. The Redactor works on the item under the boundary's policy. A graph's boundary starts from a policy of its own (`GRAPH_GATE_CATEGORIES`, `GRAPH_GATE_REFER_WHEN` in `src/services/redaction-policy.ts`): the owner's own affairs, what only the graph's material shows, private persons, and when to ask the owner. The graph's administrators save a new version with `PUT /private-graphs/:graph_id/gate/policy`. The run is paid from the owner's balance; with too little there the item waits for funds.
+3. A wording that comes through as written is filed at the destination as a proposed node, by a contributor made for the graph whose name gives a handle and nothing of the graph (`A private graph (1a2b3c4d)`). A proposal is free and its review is paid as any free proposal's is, under the same hourly count on free contributions; one kept back by the count is filed on a later look. A wording a passage was removed from is not proposed, since a proposal with a gap is not the node. One the Redactor holds or refers waits for an administrator of the graph, who proposes it or keeps it (`POST /private-graphs/:graph_id/gate/decisions`).
+4. When review admits a proposal as a node in the same words and of the same kind, the graph's node is merged into it at the graph's label: the public node is the node from then on, and what the graph recorded on its own stays at its label. Admitted as a node worded otherwise, the two stay two and the graph is shown which node it became. One not admitted stays in the graph.
+
+What is proposed is not taken back: a consent is not withdrawn (constitution §VIII.6), and a node the public graph admitted is the public graph's.
+
+**Who is shown what.** `GET /private-graphs/:graph_id/gate` (`get_private_graph_gate`) gives a member of the graph the setting, the policy, the contributor the graph acts as, the estimate of a Redactor's run, and each wording offered at the labels they read with where it stands. Each setting and each policy version is in the graph's log. On the destination's side the gate keeps what it keeps for any boundary: the policy, and for each item its kind, how many parts, and the acts on it. On an open graph those rows are not served by a route or a view.
+
+## Keeping a graph assessed
+
+A label's upkeep is paid by the General mandate at that label and no other (docs/allocation.md; `getGeneralMandate`): reassessment when something under a node changes, curation, the consistency sweeps, the passes contributions wait on, and the Redactor's run at a gate. A deployment's label gets one from its administrators, out of owls the deployment creates. A private graph's base label gets one from its owner, out of their balance (`src/services/graph-upkeep-service.ts`).
+
+**Until it is funded.** A graph has no mandate. A source its owner files is read out of the owls its submission holds, and the upkeep that follows waits. `/home` and `/home/graph` say so, with the form that starts it.
+
+**Funding it.** `POST /private-graphs/:graph_id/upkeep/fund` (`fund_private_graph_upkeep`) escrows owls from the owner's balance. The first time, it makes the mandate at the graph's base label: `is_platform` and `policy = 'general'`, which is what makes it the label's General mandate, with `mandate.seed_key = 'graph-upkeep'`, the owner as funder, and terms written for a graph (`graphUpkeepMandate`). Its Grantmaker writes its operating policy from those terms at its first sitting, as any standing mandate's does. Funding again adds to the same mandate and resumes one that had run out. Nothing is drawn from the balance on a schedule: the owner funds again when they choose to.
+
+**Its pace.** The mandate commits at most so many owls in a rolling day (`grants.pace`, docs/allocation.md), `owls_per_day` when it is funded or `PUT /private-graphs/:graph_id/upkeep/pace` (`set_private_graph_upkeep_pace`) afterwards; a new mandate starts at 5 where none is given.
+
+**Its lookout.** The first funding stands up one lookout of the mandate's, at the graph's label, woken by changes to the graph (docs/lookouts.md): it watches the graph everyone reads where this graph's nodes rest on it or sit beside it, and has reassessed here what a change there bears on. Two owls of the mandate's budget are put in its charge. Where the mandate had too little room for that, it is given its budget the next time owls are put in.
+
+**Who is shown and who may.** `GET /private-graphs/:graph_id/upkeep` (`get_private_graph_upkeep`) gives an account that belongs to the graph the mandate's terms, what was put in and what is left, the pace and the lookouts; whoever may fund it is also given the owner's balance. The mandate is a mandate like any other at the graph's label, so those who read the label open it at `/mandates/:id` with its conversations, allocation and work, and its funder is shown as the graph's owner. The owner pays, and `paid_by` names them. The person whose graph it is funds and paces theirs. An organization's graph is funded and paced by one of its admins, signed in as themselves, from the organization's balance, all of which an admin may spend (docs/organizations.md); its other members are shown the mandate and not the balance. Each act is in the graph's log, with the admin who made it.
+
+## Taking a graph elsewhere
+
+An administrator of a graph downloads it as a file: `GET /private-graphs/:graph_id/export`, or "Taking it elsewhere" on `/home/graph`. Exporting changes nothing in the graph.
+
+**What the file holds.** The graph's own rows in the mirror feed's row format ([mirror.md](mirror.md), "What travels"): the same tables, the same columns, the same ids. Nodes with their vectors, edges and links, arguments, sources with their text and segments, passages and readings, artifacts, and every judgment, current and past. It holds the labels of the graph that the person exporting reads; a label they do not read is named in the header (`labels_not_included`) and its rows are not in the file. No row of the public graph is in it. A row of the graph that points to a public node, edge or source keeps the id the public graph gave that row, and a deployment that mirrors the public graph holds it under the same id.
+
+**What it does not hold.** What the mirror leaves out, for the reasons it gives (`NOT_MIRRORED` in `src/services/mirror-manifest.ts`): run transcripts, tags, the provenance tables, requests and the work on them, proposals and contributions. And what is the graph's standing here and not its content: its upkeep mandate and the owls in it, grants, keys and connections, the gate's record, the log. A judgment's `run_id` names a run on the graph it was exported from and resolves to nothing elsewhere. A judgment made beside a version at another label loses the name of that label (`judgment_inputs.input_label`).
+
+**The file.** Lines of JSON, written from one snapshot and read a chunk at a time, so that neither side holds a graph in memory (`src/services/graph-export-service.ts`).
+
+| Line | |
+| --- | --- |
+| first | The header: `format` (`minerval-graph-export/1`), `exported_at`, the graph and its owner, `labels` (each by the name the graph's people use, with what it reads), `labels_not_included`, `migration`, `shape` and `embedding` as a mirror batch states them, `exported_from`, and the signing key (`key_id`, `public_key`) |
+| then | `{ table, rows }`, tables parents first. Each row is its replicated columns and `sensitivity_label`, which holds the label's local name |
+| last | `{ end, rows, hash, signature }`: the count of rows by table, sha256 over `"minerval-graph-export/1\n"` and every line before this one, and an Ed25519 signature over the hash under the mirror feed's signing key (`MIRROR_SIGNING_KEY`), or `null` where the deployment has none |
+
+**Loading it into a deployment** is the operator's act:
+
+```sh
+npx tsx scripts/graph-export.ts show <file>                         # the header
+npx tsx scripts/graph-export.ts load <file> --label=base=<label>    # one --label for each label of the file
+                                           [--dry-run] [--unsigned]
+```
+
+Every row is written as the deployment's own (`origin = 'local'`) at the label named for its label in the file, under the id it has, in one transaction. A node arrives out of the Steward's and the tagger's queues, as a mirrored node does, and is taken up when work on it is funded. Nothing is written unless all of this holds:
+
+- The file's lines match its hash, and its signature verifies under a key this deployment trusts for the mirror feed (`MIRROR_FEED_PUBLIC_KEYS`, or a key accepted on the Mirror page). `--unsigned` loads a file with no signature, or one under another key, on the operator's word.
+- The rows were written in this deployment's table shape and embedding model, as for a batch ([mirror.md](mirror.md), "Schema compatibility").
+- Each label named exists here and is not one anyone may read.
+- No row of the file has an id this deployment already holds. A file is loaded once.
+- Every row the file points to is here. The public rows are, where the mirror is current as of the file's `exported_at`; the refusal says so where one is missing.
+
+The labels' pairs (`reads`) and descriptions in the header are for the operator to read; the loader defines no label and grants nothing. The graph where it was exported from is unchanged by the move; removing a graph is not built.
+
+The other direction, a deployment's rows at a label loaded into a private graph here, is not built. It would be a way out of a deployment past its gate to outside, and a load into a database many accounts share has to prove that no row of the file points to another account's rows.
 
 ## What the database holds to
 
@@ -109,14 +203,17 @@ Migration `0244_private_graphs.sql`. Three triggers hold, for the owner's connec
 
 `private_graphs` is a wall table, as `labels` is: a connection held to a clearance reads it and does not write it.
 
+Migration `0248_graph_gate.sql` adds `graph_proposals` (one row for each wording a graph offered, at the graph's label), the graph's setting and contributor on `private_graphs`, and the graph a party stands for on `parties`.
+
 Migration `0245_claims_label_index.sql` adds a partial index on the label of nodes that are not at `public`, for the sweeps that ask whether a label holds any node.
 
 ## Routes
 
-Every write takes a signed-in session of one of the graph's administrators, as the deployment's own label and grant writes do (docs/accounts.md), so none is an MCP tool. The reads are tools.
+Every write takes a signed-in session of one of the graph's administrators, as the deployment's own label and grant writes do (docs/accounts.md), so none of those is an MCP tool. The two that fund and pace a graph's upkeep change nobody's reading and move only the caller's own owls, so they are tools, as funding any mandate is. The reads are tools.
 
 | Route | Tool | Who |
 |---|---|---|
+| `GET /users/me/graph` | `get_my_graph` | signed in: what the account added, its graphs, what changed under its nodes, and what it connected ("Your graph") |
 | `GET /private-graphs` | `list_private_graphs` | signed in: the graphs you belong to, with the labels of each you read |
 | `POST /private-graphs` | | signed in, from a session: your own graph, or with `owner_id` an organization's you are an admin of |
 | `GET /private-graphs/:graph_id` | `get_private_graph` | an account that belongs to the graph |
@@ -128,5 +225,13 @@ Every write takes a signed-in session of one of the graph's administrators, as t
 | `POST /private-graphs/:graph_id/grants` | | its administrators, from a session |
 | `DELETE /private-graphs/:graph_id/grants/:grant_id` | | its administrators, from a session |
 | `GET /private-graphs/:graph_id/log` | `get_private_graph_log` | its administrators |
+| `GET /private-graphs/:graph_id/gate` | `get_private_graph_gate` | an account that belongs to the graph |
+| `GET /private-graphs/:graph_id/upkeep` | `get_private_graph_upkeep` | an account that belongs to the graph |
+| `POST /private-graphs/:graph_id/upkeep/fund` | `fund_private_graph_upkeep` | the person whose graph it is, or an admin of the organization whose it is |
+| `PUT /private-graphs/:graph_id/upkeep/pace` | `set_private_graph_upkeep_pace` | the person whose graph it is, or an admin of the organization whose it is |
+| `GET /private-graphs/:graph_id/export` | | its administrators: the graph as a file ("Taking a graph elsewhere"). A file, so not a tool |
+| `PUT /private-graphs/:graph_id/gate` | | its administrators, from a session |
+| `PUT /private-graphs/:graph_id/gate/policy` | | its administrators, from a session |
+| `POST /private-graphs/:graph_id/gate/decisions` | | its administrators, from a session |
 
 A label is named in these routes by either of its names. A graph an account does not belong to answers 404, whoever asks.

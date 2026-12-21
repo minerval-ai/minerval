@@ -191,9 +191,14 @@ async function withRunLabel(messages: MessageParam[]): Promise<MessageParam[]> {
   const posture = postureNote(currentLabel());
   const { askableFaces, askableNote } = await import("../services/ask-above-service.js");
   const askable = askableNote(await askableFaces().catch(() => []));
+  // In a private graph kept beside this one, how its gate is set for the
+  // nodes this run makes; a failure to read the setting fails the call, as
+  // a failure to work out what the run reads does.
+  const { graphGateNote } = await import("../services/graph-gate-service.js");
+  const gate = await graphGateNote(currentLabel());
   return withLabelNote(
     messages,
-    labelNote(currentLabel(), reads, { writesJudgments, mirror, posture, askable }),
+    labelNote(currentLabel(), reads, { writesJudgments, mirror, posture, askable, gate }),
     mirror || askable ? LABEL_NOTE_HEADING : undefined
   );
 }
@@ -292,7 +297,7 @@ export async function complete(options: {
     messages: await withRunBrief(options.messages, model),
     ...(options.tools ? { tools: withoutUnclearedTools(options.tools) } : {}),
   };
-  // Sonnet 5.5 runs adaptive thinking by default and thinking spend counts
+  // Sonnet 5.6 runs adaptive thinking by default and thinking spend counts
   // against max_tokens, so the old 4096 default left too little room for the
   // actual answer — 8192 keeps headroom without changing agent call sites.
   const result = await adapter.complete({

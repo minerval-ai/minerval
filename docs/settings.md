@@ -282,30 +282,30 @@ still fix it. A machine setting always applies at a restart.
 
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
-| `models.steward` | `STEWARD_MODEL` | administrators | live | `claude-sonnet-5-5` | The Steward: assesses and decomposes nodes, the graph's main work. |
+| `models.steward` | `STEWARD_MODEL` | administrators | live | `claude-sonnet-5-6` | The Steward: assesses and decomposes nodes, the graph's main work. |
 | `models.steward_strong` | `STEWARD_STRONG_MODEL` | administrators | live | empty | The Steward's strong pass, and the model its money decisions run on. Empty, there is no strong pass. |
-| `models.curator` | `CURATOR_MODEL` | administrators | live | `claude-sonnet-5-5` | The Curator: merges, splits and structure. |
-| `models.extractor` | `EXTRACTOR_MODEL` | administrators | live | `claude-sonnet-5-5` | The Extractor: reads a document and states its claims in the graph's words. |
+| `models.curator` | `CURATOR_MODEL` | administrators | live | `claude-sonnet-5-6` | The Curator: merges, splits and structure. |
+| `models.extractor` | `EXTRACTOR_MODEL` | administrators | live | `claude-sonnet-5-6` | The Extractor: reads a document and states its claims in the graph's words. |
 | `models.matcher` | `MATCHER_MODEL` | administrators | live | `openai/gpt-6-luna` | The Matcher: decides whether a claim is already in the graph. |
 | `models.tagger` | `TAGGER_MODEL` | administrators | live | `openai/gpt-6-luna` | The tagger: says what each node is about. |
-| `models.contribution_reviewer` | `GOVERNANCE_MODEL` | administrators | live | `claude-sonnet-5-5` | The Contribution Reviewer. |
-| `models.audit` | `AUDIT_MODEL` | administrators | live | `claude-sonnet-5-5` | The Audit Agent. |
-| `models.arbitration` | `ARBITRATION_MODEL` | administrators | live | `claude-sonnet-5-5` | Arbitration of an appeal: few runs, each one final. |
-| `models.grantmaker` | `GRANTMAKER_MODEL` | administrators | live | `claude-fable-5-2` | The Grantmaker: designs mandates and decides what they fund. |
+| `models.contribution_reviewer` | `GOVERNANCE_MODEL` | administrators | live | `claude-sonnet-5-6` | The Contribution Reviewer. |
+| `models.audit` | `AUDIT_MODEL` | administrators | live | `claude-sonnet-5-6` | The Audit Agent. |
+| `models.arbitration` | `ARBITRATION_MODEL` | administrators | live | `claude-sonnet-5-6` | Arbitration of an appeal: few runs, each one final. |
+| `models.grantmaker` | `GRANTMAKER_MODEL` | administrators | live | `claude-opus-5-6` | The Grantmaker: designs mandates and decides what they fund. |
 | `models.program_officer` | `PROGRAM_OFFICER_MODEL` | administrators | live | `openai/gpt-6-luna` | Program officers: routine decisions under a mandate's written policy. |
-| `models.lookout` | `LOOKOUT_MODEL` | administrators | live | `claude-opus-5-5` | Lookouts: standing watches a mandate or a node's Steward posts. |
-| `models.correspondent` | `CORRESPONDENT_MODEL` | administrators | live | `claude-opus-5-5` | Correspondents: write updates on the graph for an audience. |
+| `models.lookout` | `LOOKOUT_MODEL` | administrators | live | `claude-opus-5-6` | Lookouts: standing watches a mandate or a node's Steward posts. |
+| `models.correspondent` | `CORRESPONDENT_MODEL` | administrators | live | `claude-opus-5-6` | Correspondents: write updates on the graph for an audience. |
 | `models.consistency` | `CONSISTENCY_MODEL` | administrators | live | `openai/gpt-6-luna` | The Consistency Checker's standard sweep. |
-| `models.consistency_strong` | `CONSISTENCY_STRONG_MODEL` | administrators | live | `claude-sonnet-5-5` | The Consistency Checker's strong sweep. |
-| `models.assistant` | `ASSISTANT_MODEL` | administrators | live | `claude-fable-5-2` | The Assistant, on its strongest tier. |
-| `models.assistant_standard` | `ASSISTANT_STANDARD_MODEL` | administrators | live | `claude-opus-5-5` | The Assistant's cheaper tier, which a person may choose for a conversation. |
+| `models.consistency_strong` | `CONSISTENCY_STRONG_MODEL` | administrators | live | `claude-sonnet-5-6` | The Consistency Checker's strong sweep. |
+| `models.assistant` | `ASSISTANT_MODEL` | administrators | live | `claude-opus-5-6` | The Assistant, on its strongest tier. |
+| `models.assistant_standard` | `ASSISTANT_STANDARD_MODEL` | administrators | live | `claude-opus-5-6` | The Assistant's cheaper tier, which a person may choose for a conversation. |
 | `models.assistant_title` | `ASSISTANT_TITLE_MODEL` | administrators | live | `claude-haiku-5-5` | Names a conversation with the Assistant from its first message. |
-| `models.assistant_markup` | `ASSISTANT_MARKUP_MODEL` | administrators | live | `claude-sonnet-5-5` | The Assistant's verdicts on a page's wording, which the browser extension draws. |
-| `models.researcher_strong` | `RESEARCHER_STRONG_MODEL` | administrators | live | `claude-fable-5-2` | The researcher's strong tier. |
-| `models.researcher_standard` | `RESEARCHER_STANDARD_MODEL` | administrators | live | `claude-opus-5-5` | The researcher's standard tier. |
+| `models.assistant_markup` | `ASSISTANT_MARKUP_MODEL` | administrators | live | `claude-sonnet-5-6` | The Assistant's verdicts on a page's wording, which the browser extension draws. |
+| `models.researcher_strong` | `RESEARCHER_STRONG_MODEL` | administrators | live | `claude-opus-5-6` | The researcher's strong tier. |
+| `models.researcher_standard` | `RESEARCHER_STANDARD_MODEL` | administrators | live | `claude-opus-5-6` | The researcher's standard tier. |
 | `models.researcher_cheap` | `RESEARCHER_CHEAP_MODEL` | administrators | live | `openai/gpt-6-luna` | The researcher's cheap tier. |
-| `models.solver` | `SOLVER_MODEL` | administrators | live | `claude-fable-5-2` | The solver: proof attempts, where mathematics is on. |
-| `models.judge` | `JUDGE_MODEL` | administrators | live | `claude-sonnet-5-5` | The judge that scores agents' output in evaluation runs. |
+| `models.solver` | `SOLVER_MODEL` | administrators | live | `claude-opus-5-6` | The solver: proof attempts, where mathematics is on. |
+| `models.judge` | `JUDGE_MODEL` | administrators | live | `claude-sonnet-5-6` | The judge that scores agents' output in evaluation runs. |
 | `models.redactor` | `REDACTOR_MODEL` | administrators | live | empty | The Redactor. Empty, it runs on the Steward's model. |
 
 #### `model_providers`
@@ -737,7 +737,7 @@ still fix it. A machine setting always applies at a restart.
 | Setting | Environment variable | Changed by | Applies | Default | What it decides |
 |---|---|---|---|---|---|
 | `eval_sessions.enabled` | `EVAL_SESSIONS_ENABLED` | administrators | restart | `false` | Whether the eval session worker launches commissioned Claude Code sessions. |
-| `eval_sessions.model` | `EVAL_SESSION_MODEL` | administrators | live | `claude-opus-5-5` | The Claude model a session runs on unless its commission names another. |
+| `eval_sessions.model` | `EVAL_SESSION_MODEL` | administrators | live | `claude-opus-5-6` | The Claude model a session runs on unless its commission names another. |
 | `eval_sessions.hour_cost_micro_usd` | `EVAL_SESSION_HOUR_COST_MICRO_USD` | administrators | live | `250000` | What an hour of a session's container is charged at, in millionths of a US dollar. |
 | `eval_sessions.repo` | `EVAL_SESSION_REPO` | administrators | restart | empty | The private repository a session's branch is pushed to, as owner/name. None by default, and sessions cannot be switched on until one is named. |
 | `eval_sessions.source_repo` | `EVAL_SESSION_SOURCE_REPO` | administrators | restart | `minerval-ai/minerval` | The repository a session's code is read from, as owner/name: the one the deployment was built from, so the commit it runs is there. |
@@ -763,7 +763,7 @@ still fix it. A machine setting always applies at a restart.
 |---|---|---|---|---|---|
 | `experiment_sessions.enabled` | `EXPERIMENT_SESSIONS_ENABLED` | administrators | restart | `false` | Whether the experiment session worker launches commissioned experiment sessions. |
 | `experiment_sessions.repo` | `EXPERIMENT_SESSION_REPO` | administrators | restart | empty | The repository a session's history is pushed to as its branch, as owner/name: private unless anyone reads the deployment and its sessions work at an open label. None by default, and sessions cannot be switched on until one is named. |
-| `experiment_sessions.model` | `EXPERIMENT_SESSION_MODEL` | administrators | live | `claude-opus-5-5` | The Claude model a session runs on unless its commission names another. |
+| `experiment_sessions.model` | `EXPERIMENT_SESSION_MODEL` | administrators | live | `claude-opus-5-6` | The Claude model a session runs on unless its commission names another. |
 | `experiment_sessions.hour_cost_micro_usd` | `EXPERIMENT_SESSION_HOUR_COST_MICRO_USD` | administrators | live | `250000` | What an hour of a session's container is charged at, in millionths of a US dollar. |
 | `experiment_sessions.launcher` | `EXPERIMENT_SESSION_LAUNCHER` | the machine | restart | `docker` | How sessions are started. `ecs`: A Fargate task for each session. `docker`: A container on this machine. |
 | `experiment_sessions.image` | `EXPERIMENT_SESSION_IMAGE` | the machine | restart | `minerval-experiment-session:latest` | The session image the launcher starts. |

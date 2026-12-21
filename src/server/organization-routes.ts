@@ -163,6 +163,7 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   "POST /deployments/me/retire": { deployment: "self" },
   "POST /deployments/me/key": { deployment: "self" },
   "GET /users/me": { member: "member", deployment: "any" },
+  "GET /users/me/graph": { member: "member", deployment: "any" },
   "GET /grants": { member: "member", deployment: "any" },
   "GET /reports/mine/:id": { member: "member", deployment: "any" },
   "GET /contributions/:id": { member: "member", deployment: "any" },
@@ -186,7 +187,10 @@ const PRIZES =
   "The prize rules name natural persons (docs/prizes.md, \"What a winner must do\"). An organization files under claim_prizes once a version of the rules allows it.";
 
 const GRAPH_ADMINISTRATOR =
-  "A private graph is made, and its labels and who reads them are changed, by a person signed in as themselves: for an organization's graph, one of its admins (docs/private-graphs.md).";
+  "A private graph is made, and its labels, who reads them and its gate are changed, by a person signed in as themselves: for an organization's graph, one of its admins (docs/private-graphs.md).";
+
+const GRAPH_UPKEEP =
+  "A private graph's upkeep is funded and paced by a person signed in as themselves: the person whose graph it is, from their own balance, or an admin of the organization whose it is, from the organization's (docs/private-graphs.md, \"Keeping a graph assessed\").";
 
 /**
  * Routes that write and that nobody calls as an organization, with the reason.
@@ -202,6 +206,11 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "PUT /private-graphs/:graph_id/labels/:label/providers": GRAPH_ADMINISTRATOR,
   "POST /private-graphs/:graph_id/grants": GRAPH_ADMINISTRATOR,
   "DELETE /private-graphs/:graph_id/grants/:grant_id": GRAPH_ADMINISTRATOR,
+  "PUT /private-graphs/:graph_id/gate": GRAPH_ADMINISTRATOR,
+  "PUT /private-graphs/:graph_id/gate/policy": GRAPH_ADMINISTRATOR,
+  "POST /private-graphs/:graph_id/gate/decisions": GRAPH_ADMINISTRATOR,
+  "POST /private-graphs/:graph_id/upkeep/fund": GRAPH_UPKEEP,
+  "PUT /private-graphs/:graph_id/upkeep/pace": GRAPH_UPKEEP,
   "DELETE /api-keys/:key_id": PERSONAL,
   "POST /oauth/register": PERSONAL,
   "POST /oauth/token": PERSONAL,

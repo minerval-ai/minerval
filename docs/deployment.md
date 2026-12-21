@@ -122,9 +122,9 @@ declares under `[[model_providers.endpoints]]`, below.
 
 Claude on a cloud account the deployment holds is an id with the cloud's
 prefix, then the cloud's own id for the model: `bedrock:` for Amazon
-Bedrock (`"bedrock:us.anthropic.claude-opus-5-5-v1:0"`, a model or an
+Bedrock (`"bedrock:us.anthropic.claude-opus-5-6"`, a model or an
 inference profile), and `vertex:` for Google Vertex AI
-(`"vertex:claude-opus-5-5"`, or a pinned version,
+(`"vertex:claude-opus-5-6"`, or a pinned version,
 `"vertex:claude-sonnet-4-5@20250929"`). Only Claude is served this way:
 both clouds serve it through the same API as Anthropic, so a role behaves
 the same on all three, except that Anthropic's own server tools (its web

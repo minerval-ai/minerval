@@ -156,6 +156,10 @@ const OPERATOR =
   "(server/plugins/request-label.ts).";
 const PRIVATE_GRAPH =
   "Makes a private graph, or changes its labels, what they read or who was granted reading in it. These rows carry no label: they are the wall itself, written on the owner's connection for an administrator of the graph (services/private-graph-service.ts).";
+const GRAPH_GATE =
+  "Sets a private graph's gate, saves its policy, or decides a proposal at it. The gate keeps rows on both sides of its boundary, written on the owner's connection for an administrator of the graph, each at the label of its side (services/graph-gate-service.ts).";
+const GRAPH_UPKEEP =
+  "Funds or paces the mandate at a private graph's own label. The request names the graph, not a row; the service checks that the caller is the graph's owner, or an admin of the organization that is, and writes the mandate, its job and its lookout at the graph's label (services/graph-upkeep-service.ts).";
 const ADMINISTRATION =
   "Changes who may read or do what. The route checks the administrator and the change is written on the database owner's connection, to tables that carry no label.";
 const SETTINGS =
@@ -483,6 +487,11 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "PUT /private-graphs/:graph_id/labels/:label/providers": { rule: "none", why: PRIVATE_GRAPH },
   "POST /private-graphs/:graph_id/grants": { rule: "none", why: PRIVATE_GRAPH },
   "DELETE /private-graphs/:graph_id/grants/:grant_id": { rule: "none", why: PRIVATE_GRAPH },
+  "PUT /private-graphs/:graph_id/gate": { rule: "none", why: GRAPH_GATE },
+  "PUT /private-graphs/:graph_id/gate/policy": { rule: "none", why: GRAPH_GATE },
+  "POST /private-graphs/:graph_id/gate/decisions": { rule: "none", why: GRAPH_GATE },
+  "POST /private-graphs/:graph_id/upkeep/fund": { rule: "none", why: GRAPH_UPKEEP },
+  "PUT /private-graphs/:graph_id/upkeep/pace": { rule: "none", why: GRAPH_UPKEEP },
   "POST /labels": { rule: "none", why: ADMINISTRATION },
   "POST /labels/:label/reads": { rule: "none", why: ADMINISTRATION },
   "PUT /labels/:label/face": {

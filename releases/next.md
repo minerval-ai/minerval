@@ -29,22 +29,102 @@ settings:
       why: "As above, for the strong tier, kept near the ratio of the two tiers' list prices. A deployment that set EST_STEWARD_RUN_COST_STRONG_OWLS, or whose General mandate's policy stores est_steward_run_cost_strong_owls, keeps its own value."
     - key: models.lookout
       from: "claude-sonnet-5-5"
-      to: "claude-opus-5-5"
+      to: "claude-opus-5-6"
       why: "A lookout chooses what is worth the graph's work and, from the budget it now holds, what to pay for: judgments, so it runs on the model the other administrators run on in production. A deployment without an Anthropic key sets LOOKOUT_MODEL to a model it can call. A lookout with its own model keeps it."
     - key: models.researcher_standard
       from: "claude-sonnet-5-5"
-      to: "claude-opus-5-5"
+      to: "claude-opus-5-6"
       why: "The standard tier is the one a commission for research gets when it names none, and it now runs on the model the other administrators run on in production. A deployment that set RESEARCHER_STANDARD_MODEL itself keeps its own value."
+    - key: models.steward
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set STEWARD_MODEL itself keeps its own value."
+    - key: models.curator
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set CURATOR_MODEL itself keeps its own value."
+    - key: models.extractor
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set EXTRACTOR_MODEL itself keeps its own value."
+    - key: models.contribution_reviewer
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set GOVERNANCE_MODEL itself keeps its own value."
+    - key: models.audit
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set AUDIT_MODEL itself keeps its own value."
+    - key: models.arbitration
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set ARBITRATION_MODEL itself keeps its own value."
+    - key: models.consistency_strong
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set CONSISTENCY_STRONG_MODEL itself keeps its own value."
+    - key: models.assistant_markup
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set ASSISTANT_MARKUP_MODEL itself keeps its own value."
+    - key: models.judge
+      from: "claude-sonnet-5-5"
+      to: "claude-sonnet-5-6"
+      why: "The current Sonnet, at the price of the one before it. A deployment that set JUDGE_MODEL itself keeps its own value."
+    - key: models.correspondent
+      from: "claude-opus-5-5"
+      to: "claude-opus-5-6"
+      why: "The current Opus, at the price of the one before it. It needs 30-day data retention; under zero data retention, set CORRESPONDENT_MODEL to claude-opus-5-5. A deployment that set it itself keeps its own value."
+    - key: models.assistant_standard
+      from: "claude-opus-5-5"
+      to: "claude-opus-5-6"
+      why: "The current Opus, at the price of the one before it. It needs 30-day data retention; under zero data retention, set ASSISTANT_STANDARD_MODEL to claude-opus-5-5. A deployment that set it itself keeps its own value."
+    - key: eval_sessions.model
+      from: "claude-opus-5-5"
+      to: "claude-opus-5-6"
+      why: "The current Opus, at the price of the one before it. It needs 30-day data retention; under zero data retention, set EVAL_SESSION_MODEL to claude-opus-5-5. A deployment that set it itself keeps its own value."
+    - key: experiment_sessions.model
+      from: "claude-opus-5-5"
+      to: "claude-opus-5-6"
+      why: "The current Opus, at the price of the one before it. It needs 30-day data retention; under zero data retention, set EXPERIMENT_SESSION_MODEL to claude-opus-5-5. A deployment that set it itself keeps its own value."
+    - key: models.grantmaker
+      from: "claude-fable-5-2"
+      to: "claude-opus-5-6"
+      why: "The tier above the other administrators' now runs on the same model, Opus 5.6, at half Fable 5.2's price a token. It needs 30-day data retention, as Fable 5.2 did. Set GRANTMAKER_MODEL to claude-fable-5-2 to keep it as it was."
+    - key: models.assistant
+      from: "claude-fable-5-2"
+      to: "claude-opus-5-6"
+      why: "The tier above the other administrators' now runs on the same model, Opus 5.6, at half Fable 5.2's price a token. It needs 30-day data retention, as Fable 5.2 did. Set ASSISTANT_MODEL to claude-fable-5-2 to keep it as it was."
+    - key: models.researcher_strong
+      from: "claude-fable-5-2"
+      to: "claude-opus-5-6"
+      why: "The tier above the other administrators' now runs on the same model, Opus 5.6, at half Fable 5.2's price a token. It needs 30-day data retention, as Fable 5.2 did. Set RESEARCHER_STRONG_MODEL to claude-fable-5-2 to keep it as it was."
+    - key: models.solver
+      from: "claude-fable-5-2"
+      to: "claude-opus-5-6"
+      why: "The tier above the other administrators' now runs on the same model, Opus 5.6, at half Fable 5.2's price a token. It needs 30-day data retention, as Fable 5.2 did. Set SOLVER_MODEL to claude-fable-5-2 to keep it as it was."
 operator_steps:
-  - "Optional, and costs no model spend: after migration 0248, run `npx tsx scripts/backfill-run-work.ts` to see how many existing assessments' runs can have their work counted from the steps they kept, then again with `--confirm` to write the counts. Without it, only assessments made from now on show how much work they were."
+  - "Optional, and costs no model spend: after migration 0249, run `npx tsx scripts/backfill-run-work.ts` to see how many existing assessments' runs can have their work counted from the steps they kept, then again with `--confirm` to write the counts. Without it, only assessments made from now on show how much work they were."
   - "Only where experiment sessions are switched on: create a repository for their branches (private unless anyone reads the deployment and its sessions work at an open label; an empty one will do), give the deployment's GitHub credential (the GitHub App's installation, or GITHUB_TOKEN) write access to it, and set experiment_sessions.repo to it as owner/name. Then rebuild the experiment session image (docker build -t minerval-experiment-session:latest experiment-session), which docker compose build does not, and restart the experiment worker. Until the repository is named, a session fails at its start, before anything is spent."
 ---
 
 ## What is new
 
-**A claim's line and card say how much work its assessment was.** Two assessments with the same status can stand on very different work, and a line of claims showed nothing to tell them apart. A run now keeps its own counts as it goes (`agent_runs.work`, migration 0248, one nullable column): the budget it was given and what it had spent of it when it closed, the distinct documents its reading tools returned text of (`read_page`, `read_arxiv_source`, `get_source_document`), its web searches, and its petitions for more. They are counted from the run's tool calls, for every agent alike, and no agent states them. `GET /claims/:id/card`, `GET /claims/cards`, `GET /claims` and `GET /claims/search/:query` (and their MCP tools) now carry `assessment_credence`, the claim's credence as its assessment in force states it, and `assessment_work`: `spent_owls`, `budget_owls`, `spent_all`, `documents_opened`, `searches` and `petitions`, null for an unassessed claim, a question or a quantity, and an assessment whose run kept no count. On the site, a line of a search shows the credence and "3.4 owls · 7 docs" beside the verdict, with the whole count on hover, in amber where the pass spent its whole budget; the documentation's live card shows the same. The verdict confidence stays off the site, as before (§IV.2). `scripts/backfill-run-work.ts` counts the work of runs that wrote assessments before this, from the steps and usage they kept; the budget such a run was given was not stored, so those show what was spent and not of how much. [docs/architecture.md](../docs/architecture.md), "The claim card"; [docs/run-log.md](../docs/run-log.md), "The work a run counts".
+**A claim's line and card say how much work its assessment was.** Two assessments with the same status can stand on very different work, and a line of claims showed nothing to tell them apart. A run now keeps its own counts as it goes (`agent_runs.work`, migration 0249, one nullable column): the budget it was given and what it had spent of it when it closed, the distinct documents its reading tools returned text of (`read_page`, `read_arxiv_source`, `get_source_document`), its web searches, and its petitions for more. They are counted from the run's tool calls, for every agent alike, and no agent states them. `GET /claims/:id/card`, `GET /claims/cards`, `GET /claims` and `GET /claims/search/:query` (and their MCP tools) now carry `assessment_credence`, the claim's credence as its assessment in force states it, and `assessment_work`: `spent_owls`, `budget_owls`, `spent_all`, `documents_opened`, `searches` and `petitions`, null for an unassessed claim, a question or a quantity, and an assessment whose run kept no count. On the site, a line of a search shows the credence and "3.4 owls · 7 docs" beside the verdict, with the whole count on hover, in amber where the pass spent its whole budget; the documentation's live card shows the same. The verdict confidence stays off the site, as before (§IV.2). `scripts/backfill-run-work.ts` counts the work of runs that wrote assessments before this, from the steps and usage they kept; the budget such a run was given was not stored, so those show what was spent and not of how much. [docs/architecture.md](../docs/architecture.md), "The claim card"; [docs/run-log.md](../docs/run-log.md), "The work a run counts".
 
 **Private graphs.** A person can make a private graph of their own, and an admin of an organization can make the organization's: a set of labels inside the deployment that its own administrators define, pair and grant reading at (docs/private-graphs.md). The deployment's administrators are shown nothing of a private graph and can grant nothing in it; their label, grant, log and checklist pages list the deployment's own labels, as before. Nothing is released from a private graph's label yet. Migration 0244 adds one table and three nullable columns, and replaces the enforcement step with one that names the new table. On an open graph nothing changes until whoever runs it sets `PRIVATE_GRAPHS=on`: from the first graph made there the database holds every read to a clearance, a signed-in person reads their own graph, and everyone else, every run at `public`, the mirror feed, the fetch list and the preflight are as they were (docs/private-graphs.md, "On an open graph"). Migration 0245 adds a small partial index on `claims`. Where graphs are on there, the routes that file something new take an optional `label`: a person signed in on the site may name a label of a private graph they read, and what they file is at that label and worked on there; left out, everything is public as before. A person makes an API key or an MCP connection at a label of their graph by naming it when the key is made or the connection approved; it then works at that label for everything it does and writes nothing to the public graph. Keys and connections made before are for the public graph, as they were. A graph's label on an open graph starts cleared for the model providers and outside services the host has set up, shown on the graph (`providers`), and the graph's administrators set the list with `PUT /private-graphs/:graph_id/labels/:label/providers`.
+
+**What leaves a private graph.** A private graph can offer the wording of each node made in it to the label everyone reads, as a proposal, through a gate of its own (docs/private-graphs.md, "What leaves a graph"). Nothing flows until an administrator of the graph turns it on; on the site, "Only you" makes a person's graph with it on unless they untick it. The Redactor's run at that gate is paid from the graph owner's balance. Migration 0248 adds one table and four nullable or defaulted columns. Part VIII of the constitution now speaks of a graph's owner, who may be a person, and of a graph kept beside the public graph; the Redactor's prompt names a proposal's wording among what crosses a gate.
+
+**A private graph as a file.** An administrator of a private graph downloads its own rows from `/home/graph` or `GET /private-graphs/:graph_id/export`, in the mirror feed's row format and signed with the feed's key where the deployment has one (docs/private-graphs.md, "Taking a graph elsewhere"). The operator of a deployment that mirrors the public graph loads the file as rows of the deployment's own with `npx tsx scripts/graph-export.ts load <file> --label=base=<label>`. No migration and no setting.
+
+**An organization's private graph on the site.** An admin of an organization makes its graph from `/home/graph`, defines narrower labels in it, grants members reading at them and removes a grant, and funds its upkeep from the organization's balance (`fund_private_graph_upkeep` and `set_private_graph_upkeep_pace` now serve an organization's admin; `get_private_graph_upkeep` gains `paid_by`). A person grants another account reading in their own graph from the same page. No migration and no setting.
+
+**Artifacts in a private graph, and what each graph admits, in the constitution.** §II.6 now says which artifacts the public graph admits: one that readers of its subject would consult under one identity, and not one whose selection or framing would be likely to distort how the nodes beside it are read. §VIII.2 says a private graph holds artifacts too: their subject, scope and form may follow what its owner needs, every standard of §II.6 binds them, fairness in selection and framing included, and an artifact is not shaped by what its owner would prefer to find. The Contribution Reviewer's prompt cites both. On the public site, "Artifacts" on `/home` proposes a document, a model, a list or a timeline on the public graph or in the person's private graph, and a saved page proposed as an artifact can be kept in a private graph (docs/private-graphs.md, "Artifacts in a graph"). No migration and no setting.
+
+**Keeping a private graph assessed.** A person's private graph gets a mandate of its own the first time its owner puts owls into it from their balance (docs/private-graphs.md, "Keeping a graph assessed"; `POST /private-graphs/:graph_id/upkeep/fund`): the General mandate at the graph's label, which pays that label's upkeep at a pace the owner sets, with a lookout on the label everyone reads. Nothing is drawn from a balance unless its owner funds. No migration and no setting.
+
+**A signed-in home on the public site.** A signed-in visitor to the front page is sent to `/home`, "Your graph": what they proposed, contributed and filed, what the graph has since concluded about the nodes those touch, how to connect their own agent, and, where they have one, their private graph (docs/private-graphs.md, "Your graph"; `GET /users/me/graph`, the tool `get_my_graph`). `/?front=1` is the front page for someone signed in, and signing in with nowhere named lands on `/home` in place of `/account`. The public build now has a proxy, on the front page alone. Where `PRIVATE_GRAPHS=on`, the page files a source on the public graph or as "Only you" (the person's graph is made the first time), `/home/graph` shows who is sent each label's text and lets the graph's administrator narrow it, and a new API key or connected application can be made inside a graph. For that the web app must be started and built with `PRIVATE_GRAPHS=on` as well: a signed-in person's reads on the site then name them and are not shared, so that what only they read opens for them.
 
 **The home page shows the whole graph.** Its first tab, which opened on one hand-picked claim's map, now shows the map of the whole graph the reader may read, as `/graph` draws it; a topic or a node opens its own view, and on a phone it links to `/graph`. The "Mapped so far" line that named the curated investigations is gone, and so are the investigations themselves. `FLAGSHIP_CLAIM_ID` no longer moves the home page's map; it still names the claim the documentation's live example card shows. A private deployment's home page no longer picks a node to open its map on.
 
@@ -73,7 +153,11 @@ operator_steps:
 
 **Settings that take one of a few words are chosen from a list.** On the Settings page, a setting such as `fetches.allowlist` (`auto`, `on` or `off`) is now a list to choose from, each word with its meaning, where it was a box to type in. Where the value leaves the answer to the deployment, the page says what is in force here and why: `auto` for the fetch list says whether it is on, and `run_log.level` says it is full while `run_log.mode` is `record`, whatever it is set to.
 
+**Opus 5.6 and Sonnet 5.6.** Every role that ran on Opus 5.5 or on Fable 5.2 now defaults to Opus 5.6, and every role that ran on Sonnet 5.5 to Sonnet 5.6. The Assistant's two models are then one, so a conversation offers no choice of model unless `ASSISTANT_STANDARD_MODEL` names another; a conversation begun on a model no longer offered goes on with Opus 5.6. The Steward's strong pass is the standard pass's model at high effort with a larger budget; arbitration, the Grantmaker and an account holder's Assistant run at high effort too. A deployment's config file or environment that names a model keeps it: one copied from `deploy/minerval.example.toml` names the old ones until it is edited.
+
 ## What an upgrade asks
+
+**Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.
 
 **No budget is taken from what past runs spent.** A plan item, a ledger row or a sweep whose commissioner named no budget was funded at the 80th percentile of what recent runs of its kind were metered at. A run stops inside its budget, so that figure could only fall: each round of runs was funded at a point inside the last round's budgets (a standard Steward pass was down to about 1.6 owls, and a consistency sweep to under a thousandth of an owl a node). Such work is now funded at a stated figure, the allocation policy's `est_*` keys, whatever runs have spent: 5 owls for a standard Steward pass and 8 for a strong one (the settings above), 4 for a Curator run (was 0.25), 5 for an ingest (was 1), and for a consistency sweep its model's list price for the tokens a node takes, or the policy's `est_consistency_node_cost_owls`. A General mandate whose stored allocation policy names any of these keys keeps its own figure, and so does a budget an operating policy or a plan item names: a deployment whose policies name figures that came from past spend should look at them again. Unspent budget comes back as before, but more is held against a steady pace while runs work, so a mandate on a steady pace places fewer runs at once. The General mandate's seeded operating policy (new deployments, or the seed run with `--replace-policy`) now names 5 owls for a standard pass, 8 for a strong one and 4 for a Curator run.
 

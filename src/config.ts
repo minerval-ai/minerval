@@ -466,7 +466,7 @@ const configSchema = z.object({
   // The strong variant's ceiling (#756): the same partition read by
   // consistencyStrongModel, a standard-tier reader that catches more of the
   // subtle tensions the sweep exists for. About 256 nodes at its
-  // price-based estimate (Sonnet 5.5's list rates, about 0.039 owl a node).
+  // price-based estimate (Sonnet 5.6's list rates, about 0.039 owl a node).
   capConsistencySweepStrongOwls: z.coerce.number().default(10),
   // The budget a paid assessment's Steward pass works to (an order, or a
   // proposal's first pass), shown to the Steward and enforced on its paid
@@ -842,9 +842,9 @@ const configSchema = z.object({
   // payer chose (docs/allocation.md, "Commissions and budgets"). Paid
   // express orders always use the strong model — the buyer pays for the
   // real thing.
-  // Production sets it to the frontier tier (Fable 5.2), so the strong
-  // variant is a different model from the standard pass (Opus 5.5) and the
-  // upgrade the allocators price is a real one.
+  // Production sets it to the frontier tier (Opus 5.6), the model the
+  // standard pass runs on too: there the strong variant is the same model
+  // at high effort, with a larger budget.
   stewardStrongModel: z.string().default(""),
   // What one Steward pass is funded at, in owls, by tier: the budget a
   // pass gets when whoever commissions it names none, and the cost in the
@@ -1088,7 +1088,7 @@ const configSchema = z.object({
   formalizationReviewAwardOwls: z.coerce.number().min(0).default(100),
 
   // --- Mathematics: the solver (§III.2) ---
-  // The solver runs on the frontier tier (Fable 5.2: a multi-hour proof
+  // The solver runs on the frontier tier (Opus 5.6: a multi-hour proof
   // attempt is the long-horizon work that model is for, and the attempt's
   // dollar ceiling bounds what it spends) and only on a long-run family: the
   // loop needs one that takes `effort`, streams 128K-token turns, and carries
@@ -1494,13 +1494,13 @@ const configSchema = z.object({
   matcherModel: modelId(OPENROUTER_MODELS.flash),
   // The Steward assesses AND decomposes the "main" claims — the load-bearing
   // epistemic work. Default Sonnet keeps tests cheap; production sets
-  // STEWARD_MODEL=claude-opus-5-5 so the most important claims get the deepest
+  // STEWARD_MODEL=claude-opus-5-6 so the most important claims get the deepest
   // judgment (issue #77). The importance-priority drain means the strong tier
   // only ever runs on the top of the queue.
   stewardModel: modelId(MODELS.sonnet),
   // The Curator adjudicates merges/splits and proposes structure — recognizing
   // duplicates saturates, but a contested split is judgment, so production runs
-  // it on the strong tier, Opus 5.5 (CURATOR_MODEL).
+  // it on the strong tier, Opus 5.6 (CURATOR_MODEL).
   curatorModel: modelId(MODELS.sonnet),
   // The Extractor authors the graph's language: given an arbitrary document —
   // whose framing it must not adopt and whose text is wholly untrusted — it
@@ -1510,7 +1510,7 @@ const configSchema = z.object({
   // It also runs ONCE PER DOCUMENT rather than once per claim (6 sources
   // yielded 41 claims in the first live epoch), so tier here is cheap
   // leverage, and its cost is already attributed to the mandate that chose
-  // the source. Production sets EXTRACTOR_MODEL=claude-opus-5-5.
+  // the source. Production sets EXTRACTOR_MODEL=claude-opus-5-6.
   //
   // Until this existed the extractor had no knob at all: no env, no config,
   // and no model passed by its caller, so it silently ran the cheap
@@ -1535,7 +1535,7 @@ const configSchema = z.object({
       }
     }),
   // Arbitration is the highest-stakes governance call; production sets
-  // ARBITRATION_MODEL=claude-fable-5-2 (the frontier tier: few runs, each one
+  // ARBITRATION_MODEL=claude-opus-5-6 (the frontier tier: few runs, each one
   // final).
   arbitrationModel: modelId(MODELS.sonnet),
   // The Grantmaker runs the granting conversation: mandate design, cost
@@ -1544,9 +1544,9 @@ const configSchema = z.object({
   // user-facing work where a weak model would be a false economy.
   grantmakerModel: modelId(MODELS.frontier),
   // The Assistant works for one user, who pays for it at metered cost: the
-  // strongest model by default (the one a Steward's strong pass and the
-  // Grantmaker run on), with the tier below as the user's cheaper choice
-  // for a conversation.
+  // model a Steward's strong pass and the Grantmaker run on. Where the
+  // standard one names a different model, a user may choose it for a
+  // conversation.
   assistantModel: modelId(MODELS.frontier),
   assistantStandardModel: modelId(MODELS.strong),
   // Names a conversation from its first message: a few words from a small
@@ -1577,7 +1577,7 @@ const configSchema = z.object({
   // The Lookout: a standing watch a mandate or a node's Steward posts
   // (docs/allocation.md, "Lookouts"). It decides what is worth raising and,
   // from the budget it holds, what is worth paying for, so it runs on the
-  // model the other administrators' judgment runs on in production, Opus 5.5,
+  // model the other administrators' judgment runs on in production, Opus 5.6,
   // with web search like every model (tools/web-search-tool.ts). A
   // Grantmaker or Steward can pin any other model on a lookout
   // (lookouts.model). Pinned identically in infra/lib/deployment-settings.ts;
@@ -2552,9 +2552,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
           `cheap default (${MODELS.sonnet}), the solver on ${MODELS.frontier}, ` +
           "and the Steward's money triggers on STEWARD_MODEL. " +
           "Fine for local dev; set the env(s) (production uses " +
-          `${MODELS.strong}, and ${MODELS.frontier} for STEWARD_STRONG_MODEL, ` +
-          "ARBITRATION_MODEL and SOLVER_MODEL) if this environment does real " +
-          "assessment work."
+          `${MODELS.strong}) if this environment does real assessment work.`
       );
     }
   }

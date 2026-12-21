@@ -145,6 +145,9 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   fund_mandate: "fund",
   top_up_grant: "fund",
   top_up_budget_job: "fund",
+  // The owner's own owls into their graph's mandate, and how fast it may commit them: held, as funding any mandate is.
+  fund_private_graph_upkeep: "fund",
+  set_private_graph_upkeep_pace: "fund",
   poke_correspondent: "fund",
   // Posts a note under Minerval's name at Common Notes, or holds one back
   // with a reason: what is filed in a name, so it sits with submit, and
@@ -345,6 +348,8 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   fund_mandate: "Back a mandate",
   top_up_grant: "Add to a grant's budget",
   top_up_budget_job: "Add to a funded job's budget",
+  fund_private_graph_upkeep: "Put owls into a private graph's upkeep, from its owner's balance",
+  set_private_graph_upkeep_pace: "Set the pace of a private graph's upkeep",
   poke_correspondent: "Ask a Correspondent for an update now",
   decide_common_note: "Post a Correspondent's note to Common Notes, or hold it back",
   subscribe_events: "Send events to an address outside Minerval",

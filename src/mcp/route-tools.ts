@@ -462,6 +462,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
 
   // ---- your account ----
   "GET /users/me": { name: "get_account" },
+  "GET /users/me/graph": { name: "get_my_graph" },
   "GET /usage": { name: "get_usage" },
   "GET /billing/packs": { name: "list_owl_packs" },
   "GET /billing/ledger": { name: "get_owl_ledger" },
@@ -538,6 +539,10 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /private-graphs/:graph_id": { name: "get_private_graph" },
   "GET /private-graphs/:graph_id/grants": { name: "list_private_graph_grants" },
   "GET /private-graphs/:graph_id/log": { name: "get_private_graph_log" },
+  "GET /private-graphs/:graph_id/gate": { name: "get_private_graph_gate" },
+  "GET /private-graphs/:graph_id/upkeep": { name: "get_private_graph_upkeep" },
+  "POST /private-graphs/:graph_id/upkeep/fund": { name: "fund_private_graph_upkeep", note: ESCROWS_OWLS },
+  "PUT /private-graphs/:graph_id/upkeep/pace": { name: "set_private_graph_upkeep_pace" },
   "GET /asks/askable": { name: "list_askable" },
   "GET /labels/mine": {
     name: "get_my_labels",
@@ -893,6 +898,12 @@ const PRIVATE_GRAPH_SESSION =
   "widen anyone's access. The matching reads (list_private_graphs, get_private_graph, " +
   "list_private_graph_grants, get_private_graph_log) are tools.";
 
+const GRAPH_GATE_SESSION =
+  "Sets what leaves a private graph for the graph everyone reads, or lets a wording through its gate, so it takes a " +
+  "signed-in session of one of the graph's administrators: what has gone through cannot be recalled, and a leaked " +
+  "key, an access token, or an agent following text it read must not be able to send it. The matching read " +
+  "(get_private_graph_gate) is a tool.";
+
 const PROVIDER_CLEARANCE_SESSION =
   "Clears a model provider or an outside service to be sent the text of work at a label, or takes that " +
   "back: who outside the deployment may read its private material. It takes a signed-in dashboard " +
@@ -966,6 +977,8 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_eval_session and get_eval_session_report carry what an agent needs.",
   "GET /experiment-sessions/:id/transcript":
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_experiment_session and get_experiment_session_report carry what an agent needs.",
+  "GET /private-graphs/:graph_id/export":
+    "A file of every row of a private graph, megabytes long, for its administrator to download and keep or load into a deployment; get_private_graph and the graph's reads carry what an agent needs.",
   "GET /experiment-sessions/:id/workspace":
     "A gzipped tarball of the session's branch (code, logs and data), for a person or a replication to download and unpack; read_experiment_session_files reads it a file at a time.",
   "POST /outside/mandates": OUTWARD_WORDS,
@@ -1009,6 +1022,9 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "PUT /private-graphs/:graph_id/labels/:label/providers": PRIVATE_GRAPH_SESSION,
   "POST /private-graphs/:graph_id/grants": PRIVATE_GRAPH_SESSION,
   "DELETE /private-graphs/:graph_id/grants/:grant_id": PRIVATE_GRAPH_SESSION,
+  "PUT /private-graphs/:graph_id/gate": GRAPH_GATE_SESSION,
+  "PUT /private-graphs/:graph_id/gate/policy": GRAPH_GATE_SESSION,
+  "POST /private-graphs/:graph_id/gate/decisions": GRAPH_GATE_SESSION,
   "POST /labels": ADMINISTRATION_SESSION,
   "POST /labels/:label/reads": ADMINISTRATION_SESSION,
   "PUT /labels/:label/face": ADMINISTRATION_SESSION,

@@ -61,6 +61,8 @@ const KEPT: Record<string, string> = {
     "An email follow is always at its correspondent's label, which is the public label: nothing else may be followed by email (email-service.ts, subscribeByEmail).",
   email_subscriptions_confirm_token_hash_unique: "The hash of a random token made for this row alone, which no other row's work could produce.",
   email_subscriptions_unsubscribe_token_unique: "A random token made for this row alone, which no other row's work could produce.",
+  uq_graph_proposals_node:
+    "One row for a node of a private graph, written at the node's own label by the graph's gate (graph-gate-service.ts): a node has one label, so no other label's work has a row under its id.",
   uq_mandate_events_ref: PINNED,
   mandate_valuations_grant_id_action_id_pk: PINNED,
   uq_outbound_packages_hash: OWN_PARENT,

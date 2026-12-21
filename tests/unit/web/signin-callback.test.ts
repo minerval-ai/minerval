@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // F45: a signed-in visitor to /signin?callbackUrl=/%5Cevil.example/login was
 // redirected to "/\evil.example/login", which browsers resolve off-site. The
-// page must fall back to /account for anything that is not a same-site
+// page must fall back to /home for anything that is not a same-site
 // relative path, both for the immediate redirect and for the redirectTo it
 // hands to signIn(), while honest callbacks pass through unchanged.
 //
@@ -131,28 +131,28 @@ describe("/signin callbackUrl (F45)", () => {
   it("does not send a signed-in visitor off-site for the finding's payload", async () => {
     const payload = new URLSearchParams("callbackUrl=/%5Cevil.example/login").get("callbackUrl");
     expect(payload).toBe("/\\evil.example/login");
-    expect(await signedInRedirect(payload)).toBe("/account");
+    expect(await signedInRedirect(payload)).toBe("/home");
   });
 
-  it.each(OFF_SITE_BYPASSES)("falls back to /account for %s (signed in)", async (_label, value) => {
-    expect(await signedInRedirect(value)).toBe("/account");
+  it.each(OFF_SITE_BYPASSES)("falls back to /home for %s (signed in)", async (_label, value) => {
+    expect(await signedInRedirect(value)).toBe("/home");
   });
 
   it.each(OFF_SITE_BYPASSES)("passes /account to signIn() for %s (signed out)", async (_label, value) => {
-    expect(await signInRedirectTos(value)).toEqual(["/account", "/account", "/account"]);
+    expect(await signInRedirectTos(value)).toEqual(["/home", "/home", "/home"]);
   });
 
-  it.each(ALWAYS_REJECTED)("still falls back to /account for %s", async (_label, value) => {
-    expect(await signedInRedirect(value)).toBe("/account");
+  it.each(ALWAYS_REJECTED)("still falls back to /home for %s", async (_label, value) => {
+    expect(await signedInRedirect(value)).toBe("/home");
   });
 
   it.each(SAME_SITE_CONTROL_CHAR_PATHS)("passes %s through unchanged, as before", async (_label, value) => {
     expect(await signedInRedirect(value)).toBe(value);
   });
 
-  it("falls back to /account when callbackUrl is absent", async () => {
-    expect(await signedInRedirect(undefined)).toBe("/account");
-    expect(await signInRedirectTos(undefined)).toEqual(["/account", "/account", "/account"]);
+  it("falls back to /home when callbackUrl is absent", async () => {
+    expect(await signedInRedirect(undefined)).toBe("/home");
+    expect(await signInRedirectTos(undefined)).toEqual(["/home", "/home", "/home"]);
   });
 
   it.each(HONEST_PATHS)("keeps the %s callback unchanged (signed in)", async (_src, path) => {

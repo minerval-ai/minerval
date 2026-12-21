@@ -11,12 +11,12 @@
  *   ^bedrock:         → bedrock     (Claude on Amazon Bedrock; what follows the
  *                                    prefix is Bedrock's own model or
  *                                    inference-profile id, e.g.
- *                                    "bedrock:us.anthropic.claude-opus-5-5-v1:0")
+ *                                    "bedrock:us.anthropic.claude-opus-5-6")
  *   ^vertex:          → vertex      (Claude on Google Vertex AI; what follows
  *                                    is Vertex's model id, e.g.
- *                                    "vertex:claude-sonnet-5-5" or
+ *                                    "vertex:claude-sonnet-5-6" or
  *                                    "vertex:claude-sonnet-4-5@20250929")
- *   ^claude-          → anthropic   (Anthropic direct, e.g. "claude-sonnet-5-5")
+ *   ^claude-          → anthropic   (Anthropic direct, e.g. "claude-sonnet-5-6")
  *   ^gpt- | ^o\d      → openai      (OpenAI direct, e.g. "gpt-5-nano", "o3")
  *   contains "/"      → openrouter  (their vendor/model convention,
  *                                    e.g. "qwen/qwen3-235b-a22b")
@@ -186,14 +186,14 @@ export function unresolvableModelIdMessage(id: string): string {
     return (
       `"${id}" does not name a Claude model on Amazon Bedrock. Write "bedrock:" and then ` +
       `Bedrock's id for a Claude model or its inference profile, for example ` +
-      `"bedrock:us.anthropic.claude-opus-5-5-v1:0". Other vendors' models on Bedrock ` +
+      `"bedrock:us.anthropic.claude-opus-5-6". Other vendors' models on Bedrock ` +
       `are not served here.`
     );
   }
   if (trimmed.startsWith(VERTEX_ID_PREFIX)) {
     return (
       `"${id}" does not name a Claude model on Google Vertex AI. Write "vertex:" and then ` +
-      `Vertex's id for a Claude model, for example "vertex:claude-sonnet-5-5" or ` +
+      `Vertex's id for a Claude model, for example "vertex:claude-sonnet-5-6" or ` +
       `"vertex:claude-sonnet-4-5@20250929". Other vendors' models on Vertex are not served here.`
     );
   }

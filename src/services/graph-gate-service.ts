@@ -1,0 +1,661 @@
+/**
+ * A private graph's gate to the graph its host serves (#1535;
+ * docs/private-graphs.md, "What leaves a graph").
+ *
+ * A private graph kept in a deployment's database reads the graph everyone
+ * there reads, and nothing it holds is read from there. What goes the other
+ * way passes a gate, as anything going from a label to readers who do not
+ * read it does (docs/the-gate.md): the boundary from each of the graph's
+ * labels to the deployment's base label, which on an open graph is `public`.
+ * It is the same gate a deployment's labels have, with the same items,
+ * policy, Redactor, acts and record. This file is what is particular to a
+ * graph's:
+ *
+ *  - Its authorities are the graph's administrators, and no one else's. The
+ *    party the graph's own material rests on is the graph's, and its
+ *    administrators consent for it.
+ *  - One thing flows to it: the wording of each node made at one of the
+ *    graph's labels, offered as a proposal. It flows only once an
+ *    administrator of the graph has turned that on, and for nodes made from
+ *    then on. The wordings found on one look are one item, each a part.
+ *  - A wording that comes through as written is filed on the other side as
+ *    a proposed node, a contribution reviewed like any other, by a
+ *    contributor made for the graph, so that it does not carry its owner's
+ *    name. One a passage was removed from is not proposed.
+ *  - When the proposal is admitted, the graph's node and the node it became
+ *    are one (constitution §VIII.2): where the words are the same the
+ *    graph's node is merged into it, at the graph's label, and otherwise the
+ *    pair is put to the Curator there.
+ *  - The Redactor's run is paid from the owner's balance where no mandate
+ *    pays (release-service.ts, payForGateWork).
+ */
+import { randomUUID } from "node:crypto";
+import { currentReadClearance, rawQuery, withTransaction } from "../db/client.js";
+import { withSystemClearance } from "../db/clearance.js";
+import { baseLabel, isOpenLabel } from "../labels.js";
+import { runAtLabel } from "../llm/usage-context.js";
+import { GATE_MODES, HOLD_REASONS, REFER_RECOMMENDATIONS, type GateMode, type HoldReason } from "./gate-kinds.js";
+import { requireGraph, type GraphStanding } from "./private-graph-service.js";
+import { ensureBoundaryPolicy, policyProblems, referWhenProblems, savePolicyVersion, type PolicyCategory, type PolicyView } from "./redaction-policy.js";
+
+const REASON =
+  "A private graph's gate keeps rows on both sides of its boundary, the graph's label and the label everyone here reads, and the two share no reader but the graph's own. The caller has checked that the actor administers the graph, or is the scheduler's look at every graph's gate.";
+const asOwner = <T>(fn: () => Promise<T>): Promise<T> => withSystemClearance(REASON, fn);
+
+export class GraphGateError extends Error {
+  constructor(
+    public code: "BAD_MODE" | "NOT_AT_THE_GATE" | "BAD_DECISION" | "BAD_REASON" | "POLICY_REFUSED",
+    message: string,
+    public status: number = 422
+  ) {
+    super(message);
+  }
+}
+
+/** How a graph's gate may be set for a wording: the Redactor decides, or its owner decides as well. */
+export const GRAPH_GATE_MODES = ["redactor", "person"] as const;
+export type GraphGateMode = (typeof GRAPH_GATE_MODES)[number];
+
+/**
+ * How many wordings one item carries at most. The wordings of one look are
+ * one item so that one Redactor's run reads them together; past this many a
+ * run could not read them in one pass, and the rest are the next item.
+ * It bounds an item, and nothing about how many are offered.
+ */
+export const WORDINGS_IN_ONE_ITEM = 40;
+
+/** Where a proposal stands, in the words its owner is shown. */
+export const PROPOSAL_STANDINGS = {
+  waiting_for_funds: "Waiting for funds: the Redactor's run at the gate is paid from your balance, which does not cover it.",
+  with_the_redactor: "With the Redactor, which has not finished.",
+  waiting_on_you: "Waiting for you to decide.",
+  referred_to_you: "The Redactor asks you to decide.",
+  held: "Held at the gate. It stays in your graph.",
+  through: "Through the gate, and about to be proposed.",
+  proposed: "Proposed, and waiting for review.",
+  admitted: "Admitted: your node is now this node.",
+  not_admitted: "Not admitted. It stays in your graph.",
+  not_proposed: "Not proposed: a passage was removed from the wording at the gate. It stays in your graph.",
+} as const;
+export type ProposalStanding = keyof typeof PROPOSAL_STANDINGS;
+
+interface GraphRow {
+  id: string;
+  key: string;
+  owner_id: string;
+  base_label: string;
+  proposes_new_nodes: boolean;
+  proposes_since: Date | null;
+  contributor_id: string | null;
+}
+
+const GRAPH_COLUMNS = `id, key, owner_id, base_label, proposes_new_nodes, proposes_since, contributor_id`;
+
+/** Where a graph's gate leads, in the words its owner is shown. */
+export function destinationInWords(): string {
+  return isOpenLabel(baseLabel()) ? "the public graph" : "the graph every member here reads";
+}
+
+/** The party that stands for the graph's own material at its gate, made the first time it is needed. Called as the owner. */
+async function graphParty(graph: Pick<GraphRow, "id" | "key">): Promise<string> {
+  const [row] = await rawQuery<{ id: string }>(
+    `INSERT INTO parties (name, graph_id) VALUES ($1, $2)
+     ON CONFLICT (graph_id) WHERE graph_id IS NOT NULL DO UPDATE SET name = parties.name RETURNING id`,
+    [`Private graph ${graph.key}`, graph.id]
+  );
+  return row!.id;
+}
+
+/**
+ * The contributor the graph acts as on the other side. Its name says that
+ * it is a private graph and gives a handle of its own, which is not the
+ * graph's key and names nothing in the graph. Called as the owner.
+ */
+async function graphContributor(graph: GraphRow): Promise<string> {
+  if (graph.contributor_id) return graph.contributor_id;
+  const handle = randomUUID().replace(/-/g, "").slice(0, 8);
+  const [made] = await rawQuery<{ id: string }>(
+    `INSERT INTO contributors (external_id, kind, display_name) VALUES ($1, 'person', $2) RETURNING id`,
+    [`private-graph:${handle}`, `A private graph (${handle})`]
+  );
+  const [kept] = await rawQuery<{ contributor_id: string }>(
+    `UPDATE private_graphs SET contributor_id = COALESCE(contributor_id, $2) WHERE id = $1 RETURNING contributor_id`,
+    [graph.id, made!.id]
+  );
+  return kept!.contributor_id;
+}
+
+/** The boundary from each label of the graph to the base label, with its policy, made where there is none. Called as the owner. */
+async function boundariesOf(graphId: string): Promise<Array<{ label: string; local_name: string; policy: PolicyView }>> {
+  const labels = await rawQuery<{ name: string; local_name: string }>(`SELECT name, local_name FROM labels WHERE graph_id = $1 ORDER BY created_at, name`, [graphId]);
+  const out: Array<{ label: string; local_name: string; policy: PolicyView }> = [];
+  for (const l of labels) out.push({ label: l.name, local_name: l.local_name, policy: await ensureBoundaryPolicy({ from: l.name, to: baseLabel() }) });
+  return out;
+}
+
+/** How the boundary is set for a wording: the setting its administrators made, or where a gate starts (a person decides as well). */
+async function modeOf(boundaryId: string): Promise<GraphGateMode> {
+  const [row] = await rawQuery<{ mode: string }>(
+    `SELECT mode FROM gate_settings WHERE boundary_id = $1 AND ended_at IS NULL AND kind = 'proposal' AND scope = 'boundary' AND party_id IS NULL
+      ORDER BY set_at DESC LIMIT 1`,
+    [boundaryId]
+  );
+  return row?.mode === "redactor" ? "redactor" : "person";
+}
+
+async function actorOf(graph: GraphStanding, accountId: string) {
+  const party = await graphParty(graph);
+  return { id: accountId, holding: ["graph_administrator"], administer: true, consentParties: [party], clearance: [] as string[], direct: true };
+}
+
+// ---- what its administrators are shown and set ----------------------------------
+
+export interface GraphProposalView {
+  id: string;
+  node_id: string;
+  node_kind: string;
+  /** The wording as it was offered. */
+  text: string;
+  label: string;
+  standing: ProposalStanding;
+  in_words: string;
+  /** What the Redactor would do with what it referred, and why; or why it is held. */
+  note: string | null;
+  /** The wording as it would go, where the Redactor removed a passage. */
+  reads_at_gate: string | null;
+  contribution_id: string | null;
+  became_node_id: string | null;
+  offered_at: string;
+  settled_at: string | null;
+}
+
+export interface GraphGateView {
+  graph_id: string;
+  you_administer: boolean;
+  destination: { label: string; in_words: string };
+  /** Whether the wording of each new node flows to the gate, and from when. */
+  proposes_new_nodes: boolean;
+  proposes_since: string | null;
+  mode: GraphGateMode;
+  mode_in_words: string;
+  modes: Record<GraphGateMode, string>;
+  /** The contributor the graph's proposals are filed by, once the gate has been set. */
+  acts_as: { contributor_id: string; name: string } | null;
+  /** What the Redactor's run on one item is estimated to cost, in owls, paid from the owner's balance. */
+  redactor_run_estimate_owls: number;
+  boundaries: Array<{ label: string; local_name: string; policy: { id: string; version: number; starting_text: boolean; categories: PolicyCategory[]; refer_when: string[]; saved_at: string } }>;
+  counts: Partial<Record<ProposalStanding, number>>;
+  proposals: GraphProposalView[];
+}
+
+interface ProposalRow {
+  id: string;
+  graph_id: string;
+  node_id: string;
+  node_kind: string;
+  text: string;
+  batch_id: string;
+  item_id: string | null;
+  state: "offered" | "proposed" | "admitted" | "not_admitted" | "not_proposed";
+  contribution_id: string | null;
+  public_node_id: string | null;
+  offered_at: Date;
+  settled_at: Date | null;
+  label: string;
+}
+
+const PROPOSAL_COLUMNS = `id, graph_id, node_id, node_kind, text, batch_id, item_id, state, contribution_id, public_node_id, offered_at, settled_at, sensitivity_label AS label`;
+
+async function viewsOf(rows: readonly ProposalRow[]): Promise<GraphProposalView[]> {
+  const { partStandings } = await import("./release-gate-service.js");
+  const atGate = await partStandings(rows.filter((r) => r.state === "offered" && r.item_id).map((r) => r.item_id!));
+  const byRef = new Map(atGate.filter((p) => p.ref_id).map((p) => [p.ref_id!, p]));
+  return rows.map((r) => {
+    let standing: ProposalStanding;
+    let note: string | null = null;
+    const part = byRef.get(r.id);
+    if (r.state !== "offered") standing = r.state;
+    else if (!part) standing = "with_the_redactor";
+    else if (part.released) standing = "through";
+    else if (part.stage === "to_redact") standing = part.waiting_for_funds ? "waiting_for_funds" : "with_the_redactor";
+    else if (part.held) {
+      standing = "held";
+      note = part.held.reason && part.held.reason in HOLD_REASONS ? `Held ${part.held.by === "redactor" ? "by the Redactor" : "by you"}: ${HOLD_REASONS[part.held.reason as HoldReason]}.` : null;
+    } else if (part.referred) {
+      standing = "referred_to_you";
+      const would = part.referred.would && part.referred.would in REFER_RECOMMENDATIONS ? REFER_RECOMMENDATIONS[part.referred.would as keyof typeof REFER_RECOMMENDATIONS] : null;
+      // The record's own sentence says what the Redactor would do; the recommendation alone is said where it gave no more.
+      note = part.referred.why || (would ? `The Redactor would ${would}.` : null);
+    } else standing = part.consented ? "through" : "waiting_on_you";
+    return {
+      id: r.id,
+      node_id: r.node_id,
+      node_kind: r.node_kind,
+      text: r.text,
+      label: r.label,
+      standing,
+      in_words: PROPOSAL_STANDINGS[standing],
+      note,
+      reads_at_gate: part && part.removals > 0 ? part.reads : null,
+      contribution_id: r.contribution_id,
+      became_node_id: r.public_node_id,
+      offered_at: r.offered_at.toISOString(),
+      settled_at: r.settled_at?.toISOString() ?? null,
+    };
+  });
+}
+
+/** A graph's gate as its members are shown it: how it is set, its policy, and where each proposal stands. */
+export async function graphGate(graphId: string, accountId: string): Promise<GraphGateView> {
+  const standing = await requireGraph(graphId, accountId);
+  return asOwner(async () => {
+    const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [graphId]);
+    const boundaries = await boundariesOf(graphId);
+    const mode = boundaries[0] ? await modeOf(boundaries[0].policy.boundary_id) : "person";
+    const [actsAs] = graph!.contributor_id
+      ? await rawQuery<{ id: string; display_name: string }>(`SELECT id, display_name FROM contributors WHERE id = $1`, [graph!.contributor_id])
+      : [];
+    // A member of an organization's graph is shown the proposals at the labels they read; its administrators, every one.
+    const { labelsReadWithoutAGrant } = await import("./private-graph-service.js");
+    const reads = standing.administers ? boundaries.map((b) => b.label) : (await labelsReadWithoutAGrant(accountId)).filter((l) => boundaries.some((b) => b.label === l));
+    const rows = await rawQuery<ProposalRow>(
+      `SELECT ${PROPOSAL_COLUMNS} FROM graph_proposals WHERE graph_id = $1 AND sensitivity_label = ANY($2::text[]) ORDER BY offered_at DESC, id LIMIT 200`,
+      [graphId, reads]
+    );
+    const proposals = await viewsOf(rows);
+    const counts: Partial<Record<ProposalStanding, number>> = {};
+    for (const p of proposals) counts[p.standing] = (counts[p.standing] ?? 0) + 1;
+    const { estimateLedgerKindCostMicroUsd } = await import("./cost-estimate-service.js");
+    const estimate = await runAtLabel(graph!.base_label, "the estimate of a Redactor's run at a graph's gate", () => estimateLedgerKindCostMicroUsd("redact")).catch(() => 0);
+    return {
+      graph_id: graphId,
+      you_administer: standing.administers,
+      destination: { label: baseLabel(), in_words: destinationInWords() },
+      proposes_new_nodes: graph!.proposes_new_nodes,
+      proposes_since: graph!.proposes_since?.toISOString() ?? null,
+      mode,
+      mode_in_words: GATE_MODES[mode as GateMode],
+      modes: { redactor: GATE_MODES.redactor, person: GATE_MODES.person },
+      acts_as: actsAs ? { contributor_id: actsAs.id, name: actsAs.display_name } : null,
+      redactor_run_estimate_owls: Math.round(estimate / 10_000) / 100,
+      boundaries: boundaries.map((b) => ({
+        label: b.label,
+        local_name: b.local_name,
+        policy: {
+          id: b.policy.id,
+          version: b.policy.version,
+          starting_text: b.policy.starting_text,
+          categories: b.policy.categories,
+          refer_when: b.policy.refer_when,
+          saved_at: b.policy.saved_at,
+        },
+      })),
+      counts,
+      proposals,
+    };
+  });
+}
+
+/**
+ * Set what flows to a graph's gate and how the gate treats it. Turning the
+ * flow on offers the wording of each node made from now on; nothing the
+ * graph already holds is offered. Turning it off offers nothing more, and
+ * what is already at the gate or through it stays where it is.
+ */
+export async function setGraphGate(input: {
+  graphId: string;
+  actorId: string;
+  proposesNewNodes?: boolean;
+  mode?: string;
+}): Promise<{ changed: boolean }> {
+  const standing = await requireGraph(input.graphId, input.actorId, "administer");
+  if (input.mode !== undefined && !(GRAPH_GATE_MODES as readonly string[]).includes(input.mode)) {
+    throw new GraphGateError("BAD_MODE", `A graph's gate is set to one of: ${GRAPH_GATE_MODES.join(", ")}.`);
+  }
+  return asOwner(async () => {
+    const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [input.graphId]);
+    let changed = false;
+    const actor = await actorOf(standing, input.actorId);
+    await graphContributor(graph!);
+    const boundaries = await boundariesOf(input.graphId);
+    if (input.mode !== undefined) {
+      const { setGateMode } = await import("./gate-settings-service.js");
+      for (const b of boundaries) {
+        const set = await setGateMode({ boundaryId: b.policy.boundary_id, kind: "proposal", mode: input.mode, actor });
+        changed ||= set.changed;
+      }
+    }
+    if (input.proposesNewNodes !== undefined && input.proposesNewNodes !== graph!.proposes_new_nodes) {
+      await withTransaction(async (tx) => {
+        await tx.query(
+          `UPDATE private_graphs SET proposes_new_nodes = $2, proposes_since = CASE WHEN $2 THEN now() ELSE proposes_since END WHERE id = $1`,
+          [input.graphId, input.proposesNewNodes]
+        );
+        await tx.query(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_set', $1, $2::jsonb, $3)`, [
+          input.actorId,
+          JSON.stringify({ proposes_new_nodes: String(input.proposesNewNodes) }),
+          input.graphId,
+        ]);
+      });
+      changed = true;
+    } else if (changed) {
+      await rawQuery(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_set', $1, $2::jsonb, $3)`, [
+        input.actorId,
+        JSON.stringify({ mode: input.mode ?? null }),
+        input.graphId,
+      ]);
+    }
+    return { changed };
+  });
+}
+
+/** Save a new version of the policy at the boundary from one of the graph's labels. */
+export async function saveGraphGatePolicy(input: {
+  graphId: string;
+  actorId: string;
+  label: string;
+  categories: readonly PolicyCategory[];
+  referWhen?: readonly string[];
+}): Promise<PolicyView> {
+  await requireGraph(input.graphId, input.actorId, "administer");
+  const { resolveGraphLabel } = await import("./private-graph-service.js");
+  const label = await asOwner(() => resolveGraphLabel(input.graphId, input.label));
+  if (!label) throw new GraphGateError("NOT_AT_THE_GATE", "This graph has no label of that name.", 404);
+  const problems = [...policyProblems(input.categories), ...referWhenProblems(input.referWhen ?? [])];
+  const saved = problems.length === 0 ? await savePolicyVersion({ boundary: { from: label, to: baseLabel() }, categories: input.categories, referWhen: input.referWhen, savedBy: input.actorId, ofGraphGate: true }) : null;
+  if (!saved || !saved.ok) {
+    throw new GraphGateError("POLICY_REFUSED", saved && !saved.ok ? saved.message : "This version was not saved. " + problems.map((p) => `"${p.category}": ${p.problem}`).join(" "));
+  }
+  await asOwner(() =>
+    rawQuery(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_policy_saved', $1, $2::jsonb, $3)`, [
+      input.actorId,
+      JSON.stringify({ label, version: String(saved.policy.version) }),
+      input.graphId,
+    ])
+  );
+  return saved.policy;
+}
+
+/**
+ * An administrator of the graph decides one proposal at its gate: `propose`
+ * lets the wording go as the Redactor left it, lifting the Redactor's hold
+ * where there is one; `keep` holds it, with a reason from the gate's list.
+ * Both are acts at the gate, on its record (release-gate-service.ts).
+ */
+export async function decideGraphProposal(input: {
+  graphId: string;
+  actorId: string;
+  proposalId: string;
+  decision: string;
+  reason?: string;
+}): Promise<{ standing: ProposalStanding; in_words: string }> {
+  const standing = await requireGraph(input.graphId, input.actorId, "administer");
+  if (input.decision !== "propose" && input.decision !== "keep") {
+    throw new GraphGateError("BAD_DECISION", "Say what to do with the proposal: propose, or keep.");
+  }
+  const reason = input.reason ?? "no_reason_given";
+  if (input.decision === "keep" && !(reason in HOLD_REASONS)) {
+    throw new GraphGateError("BAD_REASON", `A reason for keeping it is one of: ${Object.keys(HOLD_REASONS).join(", ")}.`);
+  }
+  return asOwner(async () => {
+    const [row] = /^[0-9a-f-]{36}$/i.test(input.proposalId)
+      ? await rawQuery<ProposalRow>(`SELECT ${PROPOSAL_COLUMNS} FROM graph_proposals WHERE id = $1 AND graph_id = $2`, [input.proposalId, input.graphId])
+      : [];
+    if (!row) throw new GraphGateError("NOT_AT_THE_GATE", "This graph has offered no proposal with that id.", 404);
+    const [before] = await viewsOf([row]);
+    if (row.state !== "offered" || !row.item_id || before!.standing === "with_the_redactor" || before!.standing === "waiting_for_funds" || before!.standing === "through") {
+      throw new GraphGateError("NOT_AT_THE_GATE", `This proposal is not waiting at the gate. ${before!.in_words}`, 409);
+    }
+    const [part] = await rawQuery<{ position: number }>(`SELECT position FROM release_parts WHERE page_id = $1 AND ref_id = $2`, [row.item_id, row.id]);
+    const actor = await actorOf(standing, input.actorId);
+    const { decideAtGate } = await import("./release-gate-service.js");
+    const item = { item_id: row.item_id, part: part!.position };
+    if (input.decision === "propose") {
+      if (before!.standing === "held") await decideAtGate({ actor, items: [{ ...item, decision: "lift" }] });
+      // The item itself carries no words of the graph's: what is always shown of it is how many wordings it has and
+      // of what kinds. It is consented with the first wording a person lets through.
+      await decideAtGate({ actor, items: [{ item_id: row.item_id, part: null, decision: "consent" }, { ...item, decision: "consent" }] });
+    } else {
+      await decideAtGate({ actor, items: [{ ...item, decision: "hold", reason }] });
+    }
+    const [now] = await rawQuery<ProposalRow>(`SELECT ${PROPOSAL_COLUMNS} FROM graph_proposals WHERE id = $1`, [row.id]);
+    const [after] = await viewsOf([now!]);
+    return { standing: after!.standing, in_words: after!.in_words };
+  });
+}
+
+// ---- the flow -----------------------------------------------------------------------
+
+/**
+ * Offer the wording of each node made at a label of a graph whose gate has
+ * that flow, since the flow was turned on and not yet offered. The wordings
+ * found at one label on one look are one item. A node that came through a
+ * gate, or that is no longer a node of its own (merged, retracted), is not
+ * offered, and neither is an artifact, which is not proposed by its wording
+ * alone. Called as the owner; returns how many wordings were offered.
+ */
+export async function offerNewGraphNodes(): Promise<number> {
+  const found = await rawQuery<{ graph_id: string; key: string; label: string; node_id: string; kind: string; text: string }>(
+    `SELECT g.id AS graph_id, g.key, c.sensitivity_label AS label, c.id AS node_id, c.kind, c.text
+       FROM private_graphs g
+       JOIN labels l ON l.graph_id = g.id
+       JOIN claims c ON c.sensitivity_label = l.name
+      WHERE g.proposes_new_nodes AND c.created_at >= g.proposes_since
+        AND c.state = 'active' AND c.merged_into IS NULL
+        AND c.kind IN ('claim', 'quantity', 'question') AND c.created_by <> 'gate'
+        AND NOT EXISTS (SELECT 1 FROM graph_proposals p WHERE p.node_id = c.id)
+      ORDER BY g.id, c.sensitivity_label, c.created_at, c.id`
+  );
+  if (found.length === 0) return 0;
+  const { offerToGate } = await import("./gate-service.js");
+  let offered = 0;
+  const byLabel = new Map<string, typeof found>();
+  for (const f of found) byLabel.set(f.label, [...(byLabel.get(f.label) ?? []), f]);
+  for (const [label, nodes] of byLabel) {
+    await graphParty({ id: nodes[0]!.graph_id, key: nodes[0]!.key });
+    for (let i = 0; i < nodes.length; i += WORDINGS_IN_ONE_ITEM) {
+      const batch = nodes.slice(i, i + WORDINGS_IN_ONE_ITEM);
+      const batchId = randomUUID();
+      const kept = await withTransaction(async (tx) => {
+        let n = 0;
+        for (const node of batch) {
+          const rows = await tx.query(
+            `INSERT INTO graph_proposals (graph_id, node_id, node_kind, text, batch_id, sensitivity_label)
+             VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (node_id) DO NOTHING RETURNING id`,
+            [node.graph_id, node.node_id, node.kind, node.text.trim(), batchId, label]
+          );
+          n += rows.length;
+        }
+        return n;
+      });
+      if (kept === 0) continue;
+      // A batch with no item at the gate would never be decided, so one the
+      // gate did not take is undone and found again on the next look.
+      const item = await offerToGate({ kind: "proposal", fromLabel: label, toLabel: baseLabel(), subject: { graphBatchId: batchId } }).catch((err: unknown) => {
+        console.error(`[graph-gate] offering the wordings at ${label} failed: ${err instanceof Error ? err.message : String(err)}`);
+        return null;
+      });
+      if (!item) {
+        await rawQuery(`DELETE FROM graph_proposals WHERE batch_id = $1 AND item_id IS NULL`, [batchId]);
+        continue;
+      }
+      await rawQuery(`UPDATE graph_proposals SET item_id = $2 WHERE batch_id = $1`, [batchId, item.item_id]);
+      offered += kept;
+    }
+  }
+  return offered;
+}
+
+/**
+ * The parts of an item that have come through the gate: each wording that
+ * went as written is filed as a proposed node at the destination, by the
+ * graph's contributor, and one a passage was removed from is recorded as
+ * not proposed. The proposal is made without an assessment being bought
+ * with it, as a free contribution is, so it is held to the count free
+ * contributions are held to: a wording that count keeps back is filed on a
+ * later look. Called inside the gate's own bothSides, and by the look.
+ */
+export async function proposalsCameThrough(itemId: string): Promise<number> {
+  const through = await rawQuery<{ id: string; graph_id: string; node_kind: string; text: string; reads: string | null; marks: unknown[] | null }>(
+    `SELECT p.id, p.graph_id, p.node_kind, p.text, rc.text AS reads, rc.marks
+       FROM graph_proposals p
+       JOIN release_parts rp ON rp.page_id = p.item_id AND rp.ref_id = p.id
+       JOIN received_parts rc ON rc.id = rp.id
+      WHERE p.item_id = $1 AND p.state = 'offered' AND rc.released_at IS NOT NULL
+      ORDER BY rp.position`,
+    [itemId]
+  );
+  if (through.length === 0) return 0;
+  const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [through[0]!.graph_id]);
+  const contributorId = await graphContributor(graph!);
+  const [contributor] = await rawQuery<{ id: string; reputationScore: number; createdAt: Date; is_suspended: boolean; standing: string }>(
+    `SELECT id, reputation_score AS "reputationScore", created_at AS "createdAt", is_suspended, contribution_standing AS standing FROM contributors WHERE id = $1`,
+    [contributorId]
+  );
+  const { checkContributionRateLimit } = await import("./reputation-service.js");
+  const { createClaimProposal } = await import("./intake-service.js");
+  let filed = 0;
+  for (const p of through) {
+    if ((p.marks ?? []).length > 0 || (p.reads ?? "").trim() !== p.text) {
+      await rawQuery(`UPDATE graph_proposals SET state = 'not_proposed', settled_at = now() WHERE id = $1 AND state = 'offered'`, [p.id]);
+      continue;
+    }
+    // A contributor that is suspended or must pay to contribute files nothing, as at any door (contributor-gate.ts).
+    if (contributor!.is_suspended || contributor!.standing === "must_pay") break;
+    if (checkContributionRateLimit(contributor!).limited) break;
+    const kind = p.node_kind === "quantity" || p.node_kind === "question" ? p.node_kind : "claim";
+    const contribution = await runAtLabel(baseLabel(), `filing a private graph's proposal ${p.id}`, () =>
+      createClaimProposal({ claimText: p.text, contributorId, kind, assessOnAccept: false })
+    );
+    await rawQuery(`UPDATE graph_proposals SET state = 'proposed', contribution_id = $2, proposed_at = now() WHERE id = $1 AND state = 'offered'`, [p.id, contribution.id]);
+    filed++;
+  }
+  return filed;
+}
+
+/**
+ * Take in what review made of each proposal that was filed. An admitted
+ * one names the node it became, and the graph's node is then that node
+ * (constitution §VIII.2): where the two have the same words and kind the
+ * graph's node is merged into it at the graph's label, each row on it
+ * keeping its label; otherwise the pair is put to the Curator at that
+ * label, whose judgment it is. Called as the owner.
+ */
+export async function settleGraphProposals(): Promise<number> {
+  const waiting = await rawQuery<ProposalRow & { review_status: string; claim_id: string | null }>(
+    `SELECT ${PROPOSAL_COLUMNS.split(", ").map((c) => `p.${c}`).join(", ")}, c.review_status, c.claim_id
+       FROM graph_proposals p JOIN contributions c ON c.id = p.contribution_id
+      WHERE p.state = 'proposed' AND c.review_status IN ('accepted', 'rejected')`
+  );
+  let settled = 0;
+  for (const p of waiting) {
+    if (p.review_status === "rejected") {
+      await rawQuery(`UPDATE graph_proposals SET state = 'not_admitted', settled_at = now() WHERE id = $1`, [p.id]);
+      settled++;
+      continue;
+    }
+    if (!p.claim_id) continue;
+    await rawQuery(`UPDATE graph_proposals SET state = 'admitted', public_node_id = $2, settled_at = now() WHERE id = $1`, [p.id, p.claim_id]);
+    settled++;
+    await becomeThatNode(p, p.claim_id).catch((err: unknown) =>
+      console.error(`[graph-gate] proposal ${p.id} was admitted and the graph's node was not joined to the node it became: ${err instanceof Error ? err.message : String(err)}`)
+    );
+  }
+  return settled;
+}
+
+async function becomeThatNode(p: ProposalRow, admittedId: string): Promise<void> {
+  const [mine] = await rawQuery<{ text: string; kind: string; state: string }>(`SELECT text, kind, state FROM claims WHERE id = $1`, [p.node_id]);
+  const [theirs] = await rawQuery<{ text: string; kind: string }>(`SELECT text, kind FROM claims WHERE id = $1`, [admittedId]);
+  if (!mine || !theirs || mine.state !== "active") return;
+  const same = mine.text.trim() === theirs.text.trim() && mine.kind === theirs.kind;
+  // Admitted as a node whose words or kind differ, the two stay two here,
+  // each shown with the other: whether they are one node is a Curator's
+  // judgment, and a Curator runs only where an agent asks for one
+  // (tests/unit/workers/curation-trigger-lockdown.test.ts).
+  if (!same) return;
+  await runAtLabel(p.label, `joining node ${p.node_id} to the node its proposal became`, async () => {
+    const { mergeClaims } = await import("./reconciliation-service.js");
+    await mergeClaims({
+      survivorId: admittedId,
+      loserId: p.node_id,
+      stanceRelation: "same",
+      reasoning: `This node's wording was proposed to ${destinationInWords()} through this graph's gate and admitted there in the same words, so the two are one node (constitution §VIII.2). What this graph recorded on it stays at this graph's label.`,
+    });
+  });
+}
+
+/**
+ * The scheduler's look at every graph's gate. It offers what is new, files
+ * what came through and was kept back by the count on free contributions,
+ * and takes in what review decided. Where the deployment defines no label
+ * of its own, the gate's general upkeep does not run (the deployment has no
+ * gates), so the two steps of it a graph's gate needs run here: paying
+ * again for a Redactor's run the owner's balance could not cover, and
+ * letting through what a changed setting was keeping. Returns what it did,
+ * for the log.
+ */
+export async function followGraphGates(): Promise<{ offered: number; filed: number; settled: number }> {
+  // The gate's own code does nothing in a process that has not yet learned
+  // that a label besides the one everyone reads exists; this asks.
+  await currentReadClearance();
+  return asOwner(async () => {
+    const [any] = await rawQuery<{ n: number }>(
+      `SELECT (SELECT count(*) FROM private_graphs WHERE proposes_new_nodes)::int
+            + (SELECT count(*) FROM graph_proposals WHERE state IN ('offered', 'proposed'))::int AS n`
+    );
+    if (!any || any.n === 0) return { offered: 0, filed: 0, settled: 0 };
+    const offered = await offerNewGraphNodes();
+    const { deploymentDefinesLabels } = await import("../db/clearance.js");
+    if (!deploymentDefinesLabels()) {
+      const { retryGatePayments } = await import("./release-service.js");
+      const { settleWaiting } = await import("./release-gate-service.js");
+      await retryGatePayments();
+      await settleWaiting();
+    }
+    let filed = 0;
+    const items = await rawQuery<{ item_id: string }>(`SELECT DISTINCT item_id FROM graph_proposals WHERE state = 'offered' AND item_id IS NOT NULL`);
+    for (const i of items) filed += await proposalsCameThrough(i.item_id);
+    const settled = await settleGraphProposals();
+    return { offered, filed, settled };
+  });
+}
+
+// ---- what a run in the graph is told --------------------------------------------
+
+/**
+ * The passage of the label note (llm/label-note.ts) for a run at a label of
+ * a private graph whose gate offers the wording of new nodes: what happens
+ * to a node the run creates, after the run and not as its act, and who
+ * decides. "" for any other label and where nothing flows. The setting is
+ * named as it is when the run starts.
+ */
+export async function graphGateNote(label: string): Promise<string> {
+  if (label === baseLabel()) return "";
+  const [row] = await asOwner(() =>
+    rawQuery<{ mode: string | null }>(
+      `SELECT (SELECT s.mode
+                 FROM redaction_policies p
+                 JOIN gate_settings s ON s.boundary_id = p.boundary_id
+                WHERE p.side = 'page' AND p.from_label = l.name AND p.to_label = $2
+                  AND s.ended_at IS NULL AND s.kind = 'proposal' AND s.scope = 'boundary' AND s.party_id IS NULL
+                ORDER BY s.set_at DESC LIMIT 1) AS mode
+         FROM labels l
+         JOIN private_graphs g ON g.id = l.graph_id
+        WHERE l.name = $1 AND g.proposes_new_nodes`,
+      [label, baseLabel()]
+    )
+  );
+  if (!row) return "";
+  const there = destinationInWords();
+  const who =
+    row.mode === "redactor"
+      ? `the Redactor decides whether the wording goes`
+      : `the Redactor proposes whether the wording goes and this graph's administrators decide`;
+  return (
+    `This graph's gate to ${there} is set so that the wording of each new node is offered there as a ` +
+    `proposal. That happens after this run and is not its act: ${who}, and review there decides whether ` +
+    `it is admitted. Nothing else of the node is offered. A node you create is worded as §II.3 and §III.1 ` +
+    `ask, whether or not its wording will be offered (§VIII.6).`
+  );
+}

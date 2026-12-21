@@ -176,6 +176,16 @@ export const privateGraphs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // What flows to the graph's gate to the graph its host serves
+    // (docs/private-graphs.md, "What leaves a graph"): the wording of each
+    // node made at one of its labels from `proposes_since` on, offered as a
+    // proposal. Off until one of the graph's administrators turns it on.
+    proposesNewNodes: boolean("proposes_new_nodes").notNull().default(false),
+    proposesSince: timestamp("proposes_since", { withTimezone: true }),
+    // The contributor the graph acts as on the graph its host serves, so
+    // that a proposal drawn from private material does not carry its
+    // owner's name. Made the first time the gate is set.
+    contributorId: uuid("contributor_id").references((): AnyPgColumn => contributors.id),
   },
   (table) => [
     // One graph for an account.
@@ -334,8 +344,13 @@ export const parties = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // The private graph whose own material this party stands for at its
+    // gate (services/graph-gate-service.ts): its administrators consent for
+    // it. Null for a party of the deployment's.
+    graphId: uuid("graph_id").references((): AnyPgColumn => privateGraphs.id),
   },
   (table) => [
+    uniqueIndex("uq_parties_graph").on(table.graphId).where(sql`graph_id IS NOT NULL`),
     // One party per name, however it is capitalized.
     uniqueIndex("uq_parties_name").on(sql`lower(${table.name})`),
     uniqueIndex("uq_parties_own_organization")
@@ -1108,7 +1123,7 @@ export const assessments = pgTable(
     // as maximal by convention.
     marginalYield: real("marginal_yield"),
     // Raw API id of the model that produced this assessment (#294), e.g.
-    // "claude-opus-5-5" — a verdict is only as trustworthy as its assessor, so
+    // "claude-opus-5-6" — a verdict is only as trustworthy as its assessor, so
     // the assessor is recorded on the verdict, not just in llm_usage. Nullable:
     // legacy rows predate the column and degrade gracefully (date only in UI).
     model: text("model"),
@@ -10739,6 +10754,48 @@ export const receivedParts = pgTable(
     sensitivityLabel: sensitivityLabelColumn(),
   },
   (table) => [uniqueIndex("uq_received_parts_position").on(table.pageId, table.position)]
+);
+
+// The wording of one node of a private graph, offered to the graph its host
+// serves as a proposal (#1535; docs/private-graphs.md, "What leaves a
+// graph"). The row is at the node's label. `item_id` is the item at the
+// gate it is a part of (release_pages.id): one item carries the wordings
+// found on one look. `state`: 'offered' while it is at the gate, 'proposed'
+// once it is through and filed as a contribution, then 'admitted' with the
+// node it became or 'not_admitted'.
+export const graphProposals = pgTable(
+  "graph_proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    graphId: uuid("graph_id")
+      .notNull()
+      .references((): AnyPgColumn => privateGraphs.id),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references((): AnyPgColumn => claims.id, { onDelete: "cascade" }),
+    // 'claim', 'quantity' or 'question'.
+    nodeKind: text("node_kind").notNull().default("claim"),
+    // The node's wording when it was offered.
+    text: text("text").notNull(),
+    // The look that offered it: the wordings of one look are one item.
+    batchId: uuid("batch_id").notNull(),
+    itemId: uuid("item_id"),
+    state: text("state").notNull().default("offered"),
+    // The contribution it was filed as, and the node that became.
+    contributionId: uuid("contribution_id"),
+    publicNodeId: uuid("public_node_id"),
+    offeredAt: timestamp("offered_at", { withTimezone: true }).notNull().defaultNow(),
+    proposedAt: timestamp("proposed_at", { withTimezone: true }),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    // A node is offered once.
+    uniqueIndex("uq_graph_proposals_node").on(table.nodeId),
+    index("idx_graph_proposals_batch").on(table.batchId),
+    index("idx_graph_proposals_contribution").on(table.contributionId),
+    check("ck_graph_proposals_state", sql`${table.state} IN ('offered', 'proposed', 'admitted', 'not_admitted', 'not_proposed')`),
+  ]
 );
 
 // A selection of rows offered to a gate to go down as themselves (#1363;

@@ -1,6 +1,6 @@
 /**
  * Fill in agent_runs.work for the runs that wrote an assessment before runs
- * kept their own counts (migration 0248; services/run-work.ts),
+ * kept their own counts (migration 0249; services/run-work.ts),
  * so a card or a line of claims can say how much work stands behind those
  * assessments too (services/assessment-work-service.ts).
  *

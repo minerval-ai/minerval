@@ -144,6 +144,28 @@ describe("on the public graph", () => {
   });
 });
 
+describe("on a public site where private graphs are made", () => {
+  it("a read is for anybody until someone signs in, and then names them and is kept for no one", async () => {
+    const { api, members } = await load(undefined);
+    vi.stubEnv("PRIVATE_GRAPHS", "on");
+    expect(members.privateGraphsOffered()).toBe(true);
+    fetchMock.mockResolvedValue(answer(200, { events: [] }));
+
+    await api.fetchClaimEvents(ID);
+    expect(lastCall()[1]).toEqual({ headers: { "x-api-key": KEY }, next: { revalidate: 30 } });
+
+    h.session = { externalId: "github:1" };
+    await api.fetchClaimEvents(ID);
+    expect(lastCall()[1]).toEqual({ headers: { "x-api-key": KEY, "x-acting-user": "github:1" }, cache: "no-store" });
+  });
+
+  it("is not what a members-only deployment is, whatever the variable says", async () => {
+    const { members } = await load("members");
+    vi.stubEnv("PRIVATE_GRAPHS", "on");
+    expect(members.privateGraphsOffered()).toBe(false);
+  });
+});
+
 describe("in a members-only deployment", () => {
   it("a read names the signed-in reader and is kept for no one", async () => {
     const { api, members } = await load("members");
