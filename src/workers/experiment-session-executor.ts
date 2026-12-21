@@ -29,6 +29,13 @@ import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { isOpenLabel } from "../labels.js";
+import { getGithubBearer, githubAuthConfigured } from "../services/github-app-auth.js";
 import { rawQuery, closeDb } from "../db/client.js";
 import { loadConfig } from "../config.js";
 import { startStoredSettings } from "../services/settings-service.js";
@@ -69,11 +76,14 @@ export const MAX_PLAN_CHARS = 100_000;
 /** The shortest: what will be run, on which models, and how the result will be judged. */
 export const MIN_PLAN_CHARS = 200;
 
+/** The prefix of a session's branch in EXPERIMENT_SESSION_REPO; the session's id follows it. */
+export const EXPERIMENT_BRANCH_PREFIX = "experiment/";
+
 /** What the runner hands back (POST /session/result). */
 export interface ExperimentResult {
   report: Record<string, unknown> | null;
-  /** The workspace (code, Inspect's logs, data) as a gzipped tarball, base64. */
-  workspace_tgz_b64?: string | null;
+  /** The workspace's history (code, Inspect's logs, data) as a git bundle, base64. */
+  workspace_bundle_b64?: string | null;
   /** The session's transcript: its JSONL files, concatenated and gzipped, base64. */
   transcript_gz_b64?: string | null;
 }
@@ -255,6 +265,85 @@ const books = new Map<string, PreregistrationBook>();
  * pre-registration route and the hold on the /test/ routes served, and what
  * comes back kept and filed.
  */
+const run = promisify(execFile);
+
+/** Whether GitHub says EXPERIMENT_SESSION_REPO is private: null when it would not say. */
+async function repoIsPrivate(): Promise<boolean | null> {
+  const config = loadConfig();
+  try {
+    const bearer = githubAuthConfigured() ? await getGithubBearer() : "";
+    const res = await fetch(`${config.githubApiBaseUrl}/repos/${config.experimentSessionRepo}`, {
+      headers: { ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) return null;
+    return Boolean(((await res.json()) as { private?: boolean }).private);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Why this session may not start, or null. Its history is pushed to
+ * EXPERIMENT_SESSION_REPO, and its commits can quote its brief and the
+ * claims it bears on, which are at its label; so a session at a label not
+ * everyone reads pushes only to a repository GitHub says is private. Asked
+ * before anything is spent.
+ */
+export async function experimentRepoRefused(
+  label: string,
+  isPrivate: () => Promise<boolean | null> = repoIsPrivate
+): Promise<string | null> {
+  const config = loadConfig();
+  if (!config.experimentSessionRepo.trim()) {
+    return "This deployment names no repository for experiment sessions (EXPERIMENT_SESSION_REPO), so the session's history would have nowhere to go. Nothing was spent.";
+  }
+  if (config.reads === "open" && isOpenLabel(label)) return null;
+  const known = await isPrivate();
+  if (known === true) return null;
+  return (
+    `This session works at label "${label}", which not everyone may read, but its history is pushed to ` +
+    `${config.experimentSessionRepo}, which ` +
+    (known === false ? `is public` : `GitHub would not say is private`) +
+    `, and its commits can quote its brief and the claims it bears on. Set experiment_sessions.repo to a private ` +
+    `repository. Nothing was spent.`
+  );
+}
+
+/**
+ * Push the session's history as its branch (experiment/<id>) of
+ * EXPERIMENT_SESSION_REPO, from the bundle the runner handed back. The
+ * history goes as the session made it, so the commit ids its report quotes
+ * are there; the runner took .github/workflows and files GitHub refuses out
+ * of it first (experiment-session/workspace-bundle.mjs). The container never
+ * held a credential: the worker pushes, so the branch is always under the
+ * prefix.
+ */
+export async function pushExperimentBranch(input: {
+  sessionId: string;
+  bundle: Buffer;
+  /** Where the repository is, given the credential; GitHub's, unless a test names another. */
+  remote?: (bearer: string) => string;
+}): Promise<{ branch: string; headSha: string }> {
+  const config = loadConfig();
+  const bearer = await getGithubBearer();
+  if (!bearer) throw new Error("No GitHub credential is configured (GITHUB_APP_* or GITHUB_TOKEN), so the branch could not be pushed.");
+  const branch = `${EXPERIMENT_BRANCH_PREFIX}${input.sessionId}`;
+  const remote = (input.remote ?? ((b: string) => `https://x-access-token:${b}@github.com/${config.experimentSessionRepo}.git`))(bearer);
+  const dir = await mkdtemp(join(tmpdir(), "experiment-push-"));
+  const git = (...args: string[]) => run("git", args, { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  try {
+    await git("init", "-q");
+    const file = join(dir, ".session.bundle");
+    await writeFile(file, input.bundle);
+    await git("fetch", "-q", file, "HEAD");
+    const headSha = (await git("rev-parse", "FETCH_HEAD")).stdout.trim();
+    await git("push", "-q", remote, `${headSha}:refs/heads/${branch}`);
+    return { branch, headSha };
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => null);
+  }
+}
+
 export const experimentSessionKind: SessionKind<ExperimentSessionRow> = {
   ledgerKind: "experiment_session",
   agent: EXPERIMENT_AGENT,
@@ -267,6 +356,9 @@ export const experimentSessionKind: SessionKind<ExperimentSessionRow> = {
   launcher: experimentLauncher,
   async prepare(session, ceiling, launcher) {
     const config = loadConfig();
+    // Before anything is spent: the history goes only where it may (experimentRepoRefused).
+    const refused = await experimentRepoRefused(session.sensitivity_label);
+    if (refused) throw new Error(refused);
     const hourCost = config.experimentSessionHourCostMicroUsd;
     const egressMode = config.experimentSessionEgress;
     const claims = session.claim_ids.length
@@ -297,6 +389,7 @@ export const experimentSessionKind: SessionKind<ExperimentSessionRow> = {
       handle: {
         start: async () => ({
           session_id: session.id,
+          branch: `${EXPERIMENT_BRANCH_PREFIX}${session.id}`,
           brief: session.brief,
           model: session.model,
           budget: { ceiling_micro_usd: ceiling, hour_cost_micro_usd: hourCost },
@@ -337,7 +430,7 @@ export const experimentSessionKind: SessionKind<ExperimentSessionRow> = {
   },
   async finish(session, outcome) {
     const back = outcome.result as ExperimentResult | null;
-    const error = outcome.error;
+    let error = outcome.error;
     const unzip = (b64: string | null | undefined): { gz: Buffer | null; bytes: number | null } => {
       if (!b64) return { gz: null, bytes: null };
       const gz = Buffer.from(b64, "base64");
@@ -348,11 +441,18 @@ export const experimentSessionKind: SessionKind<ExperimentSessionRow> = {
       }
     };
     const transcript = unzip(back?.transcript_gz_b64);
-    const workspace = unzip(back?.workspace_tgz_b64);
+    let pushed: { branch: string; headSha: string } | null = null;
+    if (back?.workspace_bundle_b64) {
+      const bundle = Buffer.from(back.workspace_bundle_b64, "base64");
+      pushed = await pushExperimentBranch({ sessionId: session.id, bundle }).catch((err) => {
+        error = `${error ? `${error}; ` : ""}its history could not be pushed: ${err instanceof Error ? err.message : err}`;
+        return null;
+      });
+    }
     const tested = books.get(session.id)?.modelsUnderTest() ?? {};
     books.delete(session.id);
     await rawQuery(
-      `UPDATE experiment_sessions SET status = $2, report = $3::jsonb, workspace_gz = $4, workspace_bytes = $5,
+      `UPDATE experiment_sessions SET status = $2, report = $3::jsonb, branch = $4, head_sha = $5,
               transcript_gz = $6, transcript_bytes = $7, spent_micro_usd = $8, hosting_micro_usd = $9, calls = $10,
               models_under_test = $11::jsonb, error = coalesce($12, error), finished_at = now()
         WHERE id = $1`,
@@ -360,8 +460,8 @@ export const experimentSessionKind: SessionKind<ExperimentSessionRow> = {
         session.id,
         outcome.status,
         back?.report ? JSON.stringify(back.report) : null,
-        workspace.gz,
-        workspace.bytes,
+        pushed?.branch ?? null,
+        pushed?.headSha ?? null,
         transcript.gz,
         transcript.bytes,
         outcome.spentMicroUsd,
@@ -387,7 +487,8 @@ export const experimentSessionKind: SessionKind<ExperimentSessionRow> = {
       preregistrations: (closed?.preregistrations ?? []).map(({ n, sha256, at, amends, calls_before }) => ({ n, sha256, at, amends, calls_before })),
       models_under_test: tested,
       report: back?.report ?? null,
-      workspace_bytes: workspace.bytes,
+      branch: pushed?.branch ?? null,
+      head_sha: pushed?.headSha ?? null,
       transcript_bytes: transcript.bytes,
       spent_micro_usd: outcome.spentMicroUsd,
       hosting_micro_usd: outcome.hostingMicroUsd,

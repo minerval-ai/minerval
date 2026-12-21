@@ -143,7 +143,7 @@ Migration `0244_private_graphs.sql`. Three triggers hold, for the owner's connec
 
 `private_graphs` is a wall table, as `labels` is: a connection held to a clearance reads it and does not write it.
 
-Migration `0247_graph_gate.sql` adds `graph_proposals` (one row for each wording a graph offered, at the graph's label), the graph's setting and contributor on `private_graphs`, and the graph a party stands for on `parties`.
+Migration `0248_graph_gate.sql` adds `graph_proposals` (one row for each wording a graph offered, at the graph's label), the graph's setting and contributor on `private_graphs`, and the graph a party stands for on `parties`.
 
 Migration `0245_claims_label_index.sql` adds a partial index on the label of nodes that are not at `public`, for the sweeps that ask whether a label holds any node.
 

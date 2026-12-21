@@ -1734,8 +1734,15 @@
     {
       "idx": 247,
       "version": "7",
-      "when": 1797880531936,
-      "tag": "0247_graph_gate",
+      "when": 1797879894968,
+      "tag": "0247_experiment_session_branch",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1797882157637,
+      "tag": "0248_graph_gate",
       "breakpoints": true
     }
   ]

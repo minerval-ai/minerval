@@ -654,6 +654,7 @@ export const SETTINGS: readonly Setting[] = [
   // Experiment sessions (docs/experiment-sessions.md). A worker of their own,
   // read as it starts like the eval session worker's.
   atStart("experiment_sessions.enabled", "EXPERIMENT_SESSIONS_ENABLED", "boolean", "experimentSessionsEnabled", "Whether the experiment session worker launches commissioned experiment sessions."),
+  atStart("experiment_sessions.repo", "EXPERIMENT_SESSION_REPO", "text", "experimentSessionRepo", "The repository a session's history is pushed to as its branch, as owner/name: private unless anyone reads the deployment and its sessions work at an open label. None by default, and sessions cannot be switched on until one is named."),
   live("experiment_sessions.model", "EXPERIMENT_SESSION_MODEL", "text", "experimentSessionModel", "The Claude model a session runs on unless its commission names another."),
   live("experiment_sessions.hour_cost_micro_usd", "EXPERIMENT_SESSION_HOUR_COST_MICRO_USD", "number", "experimentSessionHourCostMicroUsd", "What an hour of a session's container is charged at, in millionths of a US dollar.", T),
   machine("experiment_sessions.launcher", "EXPERIMENT_SESSION_LAUNCHER", "text", "experimentSessionLauncher", "How sessions are started.", { choices: {

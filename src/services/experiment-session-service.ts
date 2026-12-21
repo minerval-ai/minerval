@@ -107,6 +107,10 @@ export interface ExperimentSessionRow {
   preregistrations: Preregistration[];
   models_under_test: Record<string, { calls: number; served: string[] }>;
   report: Record<string, unknown> | null;
+  /** The branch of EXPERIMENT_SESSION_REPO its history was pushed to, and its head. */
+  branch: string | null;
+  head_sha: string | null;
+  /** A session from before branches: the size of the workspace tarball kept on its row. */
   workspace_bytes: number | null;
   transcript_bytes: number | null;
   source_ids: string[];
@@ -123,7 +127,7 @@ export interface ExperimentSessionRow {
 const COLUMNS = `id, action_id, run_id, job_id, requested_by, requested_by_user, requester_run_id, grant_id,
   claim_ids, brief, model, status, ceiling_micro_usd::float8 AS ceiling_micro_usd,
   spent_micro_usd::float8 AS spent_micro_usd, hosting_micro_usd::float8 AS hosting_micro_usd, calls,
-  launcher, task_ref, preregistrations, models_under_test, report, workspace_bytes, transcript_bytes,
+  launcher, task_ref, preregistrations, models_under_test, report, branch, head_sha, workspace_bytes, transcript_bytes,
   source_ids, deliver_to_node, heartbeat_at, created_at, started_at, finished_at, error, sensitivity_label`;
 
 /** The shortest brief worth launching a container for: a question, its context, what a good answer is. */
@@ -347,6 +351,8 @@ export function experimentSessionView(s: ExperimentSessionRow): Record<string, u
     models_under_test: s.models_under_test,
     // The files filed with the report are in its text (the report address), not repeated here.
     report: reportWithoutFileText(s.report),
+    branch: s.branch,
+    head_sha: s.head_sha,
     workspace_bytes: s.workspace_bytes,
     transcript_bytes: s.transcript_bytes,
     source_ids: s.source_ids,
@@ -412,15 +418,32 @@ export function renderExperimentReport(s: ExperimentSessionRow, opts: { files?: 
     : s.error
       ? `## Outcome\n\nIt did not report: ${s.error}`
       : "## Outcome\n\nIt did not report; its transcript is what there is.";
-  const files = reportFiles(filesOf(r), opts.files ?? true, "the session's workspace");
+  const files = reportFiles(
+    filesOf(r),
+    opts.files ?? true,
+    `the session's workspace${s.head_sha ? ` at ${s.head_sha.slice(0, 12)}` : ""}`
+  );
   const prereg = s.preregistrations.length
     ? `## The plan it pre-registered\n\nVerbatim, as first registered.\n\n${demoteHeadings(s.preregistrations[0]!.plan.slice(0, 12000).trim(), 2)}`
     : "";
+  // What the runner took out of the history before handing it back (experiment-session/workspace-bundle.mjs).
+  const leftOut: string[] = Array.isArray(r?.workspace_left_out)
+    ? (r.workspace_left_out as unknown[]).filter((p): p is string => typeof p === "string")
+    : [];
   const about = [
     `Experiment session ${s.id} ended ${s.status}, having spent ${owls(s.spent_micro_usd)} of its ` +
       `${owls(s.ceiling_micro_usd)} owls (${owls(s.hosting_micro_usd)} of it the container's hours). It was designed ` +
       `and run by ${s.model}, commissioned by ${s.requested_by === "person" ? "a person" : `the ${s.requested_by}`}, ` +
       `at label ${s.sensitivity_label}.`,
+    s.branch
+      ? `Its workspace's history (code, logs, data) is branch ${s.branch}${s.head_sha ? ` (${s.head_sha.slice(0, 12)})` : ""}, ` +
+        (leftOut.length
+          ? `its commits rewritten to leave out ${leftOut.join(", ")} (GitHub refuses workflows and files of 95 MB and more ` +
+            `from a session's push, and the workspace comes back whole only under the size the worker takes).`
+          : `with every commit as the session made it.`)
+      : leftOut.length
+        ? `Its workspace did not come back: even without ${leftOut.join(", ")} it was over the size the worker takes.`
+        : "",
     renderPreregistrations(s),
     s.source_ids.length ? `The report was submitted as source ${s.source_ids.join(", ")} on the claims it bears on.` : "",
     `The report is the session's account and is evidence to weigh, not a verified result: its pre-registrations, its ` +
