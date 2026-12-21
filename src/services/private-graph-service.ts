@@ -24,7 +24,7 @@ import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { withSystemClearance } from "../db/clearance.js";
 import { armEnforcement, enforcementFacts, enforcementProblems } from "../db/enforcement.js";
 import { baseLabel, isOpenLabel } from "../labels.js";
-import { clearanceFixedBySettings } from "../provider-labels.js";
+import { clearanceFixedBySettings, clearedLabels, describeProviders, knownProviderNames } from "../provider-labels.js";
 import { loadConfig } from "../config.js";
 import { membersOnly } from "../permissions.js";
 
@@ -57,6 +57,8 @@ export class PrivateGraphError extends Error {
       | "READS_ITSELF"
       | "ALREADY_READS"
       | "DATABASE_NOT_READY"
+      | "FIXED_BY_SETTINGS"
+      | "UNKNOWN_PROVIDER"
       | "NOT_READ",
     message: string,
     public status: number = 422
@@ -165,6 +167,12 @@ export interface GraphLabelView {
   /** The labels of the graph a holder of this one also reads, as recorded: one step. */
   reads: string[];
   is_base: boolean;
+  /**
+   * The model providers and outside services that may be sent text at this
+   * label, as in force now (docs/architecture.md, "Providers cleared by
+   * label"). Work at the label is served by these alone.
+   */
+  providers: string[];
   created_at: string;
 }
 
@@ -195,6 +203,10 @@ async function viewOf(graph: GraphStanding, clearance: readonly string[]): Promi
       [graph.id, graph.base_label]
     );
     const may = new Set(clearance);
+    const config = loadConfig();
+    const { readStoredClearance } = await import("./provider-clearance-service.js");
+    const stored = clearanceFixedBySettings(config) ? {} : await readStoredClearance();
+    const known = knownProviderNames(config);
     return {
       id: graph.id,
       owner: { id: graph.owner_id, display_name: head?.display_name ?? "", kind: graph.owner_kind },
@@ -209,6 +221,7 @@ async function viewOf(graph: GraphStanding, clearance: readonly string[]): Promi
           description: r.description,
           reads: graph.administers ? (r.reads ?? []) : (r.reads ?? []).filter((x) => may.has(x)),
           is_base: r.name === graph.base_label,
+          providers: known.filter((p) => clearedLabels(p, config, stored).includes(r.name)),
           created_at: r.created_at.toISOString(),
         })),
     };
@@ -244,12 +257,23 @@ async function logGraphEvent(
  * What a new label of a graph is cleared for: the providers and outside
  * services the deployment's base label is cleared for now, under the stored
  * choice. The host cleared those for its members' own work, and a graph it
- * hosts starts from the same. Where the deployment's settings fix the
- * clearance (PROVIDER_LABELS) nothing is stored and the label is served by
- * what the settings name for it.
+ * hosts starts from the same. On an open graph the base label is `public`,
+ * which every provider is cleared for and nothing is stored for, so the
+ * label starts with the providers and services the host has set up: the
+ * ones its own agents are served by. The graph's administrators see the
+ * list on the graph and narrow it (setGraphLabelProviders). Where the
+ * deployment's settings fix the clearance (PROVIDER_LABELS) nothing is
+ * stored and the label is served by what the settings name for it.
  */
 async function startingProviders(tx: TxQuery): Promise<string[]> {
-  if (clearanceFixedBySettings(loadConfig())) return [];
+  const config = loadConfig();
+  if (clearanceFixedBySettings(config)) return [];
+  if (isOpenLabel(baseLabel())) {
+    return describeProviders(config)
+      .filter((p) => p.configured)
+      .map((p) => p.name)
+      .sort();
+  }
   const rows = await tx.query<{ provider: string }>(
     `SELECT provider FROM provider_clearances WHERE label = $1 ORDER BY provider`,
     [baseLabel()]
@@ -495,6 +519,68 @@ export async function removeGraphLabelRead(input: { graphId: string; label: stri
       await logGraphEvent(tx, graph.id, "label_read_removed", input.actorId, { label, reads });
     })
   );
+}
+
+/**
+ * Set which providers and outside services may be sent text at a label of
+ * the graph: exactly those given, so an empty list clears none and no run
+ * at the label is served. Its administrators', and logged in the graph's
+ * own log.
+ */
+export async function setGraphLabelProviders(input: {
+  graphId: string;
+  label: string;
+  providers: readonly string[];
+  actorId: string;
+}): Promise<{ label: string; providers: string[] }> {
+  const graph = await requireGraph(input.graphId, input.actorId, "administer");
+  const config = loadConfig();
+  if (clearanceFixedBySettings(config)) {
+    throw new PrivateGraphError(
+      "FIXED_BY_SETTINGS",
+      "Which providers may be sent each label's text is fixed by the settings of whoever runs this graph (PROVIDER_LABELS), so it is not changed here.",
+      409
+    );
+  }
+  const wanted = [...new Set(input.providers.map((p) => p.trim()).filter((p) => p.length > 0))].sort();
+  const known = knownProviderNames(config);
+  const unknown = wanted.filter((p) => !known.includes(p));
+  if (unknown.length > 0) {
+    throw new PrivateGraphError(
+      "UNKNOWN_PROVIDER",
+      `${unknown.map((p) => `"${p}"`).join(", ")} ${unknown.length === 1 ? "is" : "are"} not a model provider or outside service here. They are: ${known.join(", ")}.`,
+      422
+    );
+  }
+  const name = await asOwner(() =>
+    withTransaction(async (tx) => {
+      const label = await labelInGraph(tx, graph.id, input.label);
+      if (!label) return null;
+      const before = (
+        await tx.query<{ provider: string }>(`SELECT provider FROM provider_clearances WHERE label = $1 ORDER BY provider FOR UPDATE`, [label])
+      ).map((r) => r.provider);
+      const cleared = wanted.filter((p) => !before.includes(p));
+      const noLonger = before.filter((p) => !wanted.includes(p));
+      if (noLonger.length > 0) {
+        await tx.query(`DELETE FROM provider_clearances WHERE label = $1 AND provider = ANY($2::text[])`, [label, noLonger]);
+      }
+      for (const provider of cleared) {
+        await tx.query(`INSERT INTO provider_clearances (provider, label, cleared_by) VALUES ($1, $2, $3)`, [provider, label, input.actorId]);
+      }
+      if (cleared.length > 0 || noLonger.length > 0) {
+        await logGraphEvent(tx, graph.id, "provider_clearance_set", input.actorId, {
+          label,
+          cleared: cleared.join("\n"),
+          no_longer_cleared: noLonger.join("\n"),
+        });
+      }
+      return label;
+    })
+  );
+  if (!name) throw new PrivateGraphError("UNKNOWN_LABEL", "This graph has no label of that name.", 404);
+  const { readStoredClearance } = await import("./provider-clearance-service.js");
+  await asOwner(() => readStoredClearance());
+  return { label: name, providers: wanted };
 }
 
 /** The full name of a label of the graph, for a caller that names it either way. */

@@ -57,6 +57,22 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 
 **What it costs.** The database client keeps one pool of connections for each distinct clearance (`src/db/client.ts`): at most eight pools and twenty connections in use for a process, a pool closed once it has been quiet for ten seconds. That was sized for a deployment with a handful of labels and readers. On an open graph every reader with no graph shares one pool, and each person who reads a graph is a clearance of their own. What was measured is in the pull request that added this section.
 
+### Filing into a graph
+
+Everything filed on an open graph is public unless the request says otherwise. A route that starts something new (`POST /claims/propose`, `POST /sources`, `POST /contributions` with no node, and the others `src/server/request-labels.ts` marks `chosen`) takes an optional `label`. Left out, or `public`, the request is what it always was. A person signed in on the site may name a label of a private graph they read: what they file is then at that label, read by those who read it, and the work on it (extraction, matching, assessment) is done there, reading the public graph beside it. A request about a row already at a graph's label works at that row's label with nothing named, and work on a public node (an order, money for its assessment) can name a graph's label that reads `public`, as in a deployment with labels.
+
+A label is given only to a session whose person reads it. A request with no credential, an API key or an access token (neither is made at a label here), or a person naming a label that is not theirs is refused with `LABEL_NOT_READABLE`, in the same words whether or not a label of that name exists. A request given no label reads `public` alone, so nothing read from a private graph is written where everyone reads it.
+
+This is wired when the API starts (`registerOpenRequestLabel`, `src/server/plugins/request-label.ts`), where `PRIVATE_GRAPHS` allows graphs; with it off the routes take no `label`. `GET /claims/:claim_id` then says a node's `label` and the `versions` of its judgment to a reader at a graph's label, and to nobody else.
+
+### Providers at a graph's label
+
+A run at a label is served only by a model provider or outside service cleared for it (docs/architecture.md, "Providers cleared by label"). A graph's label starts cleared for what the deployment's base label is cleared for. On an open graph the base label is `public`, which everything is cleared for, so a graph's label starts cleared for the providers and services the host has set up: the ones its own agents are served by. `GET /private-graphs/:graph_id` lists them on each label (`providers`), and the graph's administrators set the list with `PUT /private-graphs/:graph_id/labels/:label/providers`; an empty list stops work at the label. Where `PROVIDER_LABELS` fixes the clearance nothing is stored for a graph's label and the route refuses with `FIXED_BY_SETTINGS`.
+
+### Duplicates across a graph and the public graph
+
+The reconcile scan (`scanReconcileCandidates`, `src/services/curation-service.ts`) looks up each recent node's nearest neighbour. Where labels are held it also looks up the nearest among the nodes the anchor's own label reads, so a node of somebody's graph that sits closest to a public node does not stand in for the public node's nearest public neighbour. A pair across a graph and `public` is put to the Curator at the graph's label, on the graph's node, and nothing is written at `public`.
+
 ## What the deployment's administrators are shown and may do
 
 Nothing of a private graph. To every route they work through, a graph's label is a label the deployment does not define:
@@ -99,6 +115,7 @@ Every write takes a signed-in session of one of the graph's administrators, as t
 | `POST /private-graphs/:graph_id/labels` | | its administrators, from a session |
 | `POST /private-graphs/:graph_id/labels/:label/reads` | | its administrators, from a session |
 | `DELETE /private-graphs/:graph_id/labels/:label/reads/:reads` | | its administrators, from a session |
+| `PUT /private-graphs/:graph_id/labels/:label/providers` | | its administrators, from a session |
 | `GET /private-graphs/:graph_id/grants` | `list_private_graph_grants` | its administrators |
 | `POST /private-graphs/:graph_id/grants` | | its administrators, from a session |
 | `DELETE /private-graphs/:graph_id/grants/:grant_id` | | its administrators, from a session |

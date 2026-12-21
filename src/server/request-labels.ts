@@ -480,6 +480,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /private-graphs/:graph_id/labels": { rule: "none", why: PRIVATE_GRAPH },
   "POST /private-graphs/:graph_id/labels/:label/reads": { rule: "none", why: PRIVATE_GRAPH },
   "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": { rule: "none", why: PRIVATE_GRAPH },
+  "PUT /private-graphs/:graph_id/labels/:label/providers": { rule: "none", why: PRIVATE_GRAPH },
   "POST /private-graphs/:graph_id/grants": { rule: "none", why: PRIVATE_GRAPH },
   "DELETE /private-graphs/:graph_id/grants/:grant_id": { rule: "none", why: PRIVATE_GRAPH },
   "POST /labels": { rule: "none", why: ADMINISTRATION },

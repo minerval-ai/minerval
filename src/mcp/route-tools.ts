@@ -1000,6 +1000,7 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "POST /private-graphs/:graph_id/labels": PRIVATE_GRAPH_SESSION,
   "POST /private-graphs/:graph_id/labels/:label/reads": PRIVATE_GRAPH_SESSION,
   "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": PRIVATE_GRAPH_SESSION,
+  "PUT /private-graphs/:graph_id/labels/:label/providers": PRIVATE_GRAPH_SESSION,
   "POST /private-graphs/:graph_id/grants": PRIVATE_GRAPH_SESSION,
   "DELETE /private-graphs/:graph_id/grants/:grant_id": PRIVATE_GRAPH_SESSION,
   "POST /labels": ADMINISTRATION_SESSION,

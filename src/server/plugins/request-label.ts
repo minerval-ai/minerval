@@ -20,7 +20,14 @@
  *
  * Where the deployment's only label is `public` the wrapper asks one
  * remembered question (is there a second label?) and calls the handler as
- * it was. On the public graph nothing here is registered at all.
+ * it was.
+ *
+ * On an open graph that hosts private graphs (docs/private-graphs.md, "On
+ * an open graph") the same routes are wrapped, with a different decision
+ * (decideOpenLabel): a request files at `public` unless a signed-in person
+ * names a label of a private graph they read, or works on a row that is
+ * already at one. Where PRIVATE_GRAPHS leaves graphs off when the API
+ * starts, nothing here is registered.
  *
  * Work a handler starts and does not wait for (a Grantmaker's turn, the
  * Assistant's) is started inside the wrapper, so it inherits the label.
@@ -32,6 +39,7 @@ import { runAtLabel, runWithUsageContext } from "../../llm/usage-context.js";
 import { LABEL_DESCRIPTION, VERSIONS_DESCRIPTION } from "../../services/judgment-version-service.js";
 import { LEFT_STANDING_DESCRIPTION, NOT_EXAMINED_AT_DESCRIPTION } from "../../services/left-standing-service.js";
 import { membersOnly, standingOf } from "../../permissions.js";
+import { graphsMayBeMade } from "../../services/private-graph-service.js";
 import { CARRIERS, REQUEST_LABELS, takesChosenLabel, type RequestLabelRule } from "../request-labels.js";
 import type { CredentialLabel, FixedLabel, RequestAuth } from "./auth.js";
 import { routeKey } from "./route-catalog.js";
@@ -60,6 +68,25 @@ export const WORK_LABEL_FIELD = {
     "the node's own judgment stays as it is. A request made with an API key or an access token " +
     "may name such a label among those its key or token reads; left out, its work is at the label " +
     "the key or token was made at.",
+} as const;
+
+/** The `label` field on an open graph, on a route that starts something new. */
+export const OPEN_LABEL_FIELD = {
+  type: "string",
+  description:
+    "Optional. Left out, this is public, as everything filed here is by default. A person signed in on " +
+    "the site may name a label of a private graph they belong to (GET /private-graphs lists them): " +
+    "what is filed is then read only by those who read that label, and the work on it is done there.",
+} as const;
+
+/** The `label` field on an open graph, on a route that starts work on a node that is already there. */
+export const OPEN_WORK_LABEL_FIELD = {
+  type: "string",
+  description:
+    "Optional. The label the work is done at. Left out, it is the node's own label. A person signed in on " +
+    "the site may name a label of a private graph they belong to that reads the node's label (GET " +
+    "/private-graphs lists them), to have the node worked on there: what that work writes is read only " +
+    "at the label named, and the node's own judgment stays as it is.",
 } as const;
 
 const quoted = (labels: readonly string[]) => labels.map((l) => `"${l}"`).join(", ");
@@ -105,6 +132,11 @@ export const LABEL_MESSAGES = {
       ? `It holds the public graph's own material, which the mirror brings in. `
       : `It holds what this organization released outside, which gets there through the gate to outside. `) +
     (choices.length > 0 ? `Name one of: ${choices.map((c) => `"${c}"`).join(", ")}.` : `This account reads no label it can file at.`),
+  notYours: (named: string, choices: readonly string[]) =>
+    `The request named the label "${named}". Here a request files at "${PUBLIC_LABEL}", or, from a session ` +
+    `signed in on the site, at a label of a private graph the person belongs to` +
+    (choices.length > 0 ? `: ${quoted(choices)}.` : `. GET /private-graphs lists them, and this request reads none.`) +
+    ` Leave "label" out to file at "${PUBLIC_LABEL}".`,
   unknownOnOneLabel: (named: string) =>
     `The request named the label "${named}", and this deployment has one label, "${baseLabel()}".`,
 } as const;
@@ -312,6 +344,49 @@ export async function decideRequestLabel(
   return { label: rowLabel };
 }
 
+/**
+ * The label a request works at on an open graph, or the refusal.
+ *
+ * Everything is public unless the request says otherwise, so a request that
+ * names nothing and is about nothing private gets no label and runs as it
+ * always has. A label is given in two cases, both only to a session signed
+ * in on the site whose person reads a private graph's label
+ * (plugins/graph-reach.ts put their standing on the request):
+ *
+ *  - the request starts something new and names one of those labels;
+ *  - the request is about a row already at one of them, or names one of
+ *    them for work on a public node.
+ *
+ * A key or an access token is made at no label here and files at `public`.
+ */
+export async function decideOpenLabel(
+  rule: RequestLabelRule,
+  request: Pick<FastifyRequest, "auth" | "params" | "body">
+): Promise<Decision> {
+  if (rule.rule === "none") return {};
+  const body = (request.body ?? {}) as Record<string, unknown>;
+  const named = typeof body.label === "string" && body.label !== "" && body.label !== PUBLIC_LABEL ? body.label : null;
+  const standing = request.auth?.standing;
+  const mine = (standing?.clearance ?? []).filter((l) => l !== PUBLIC_LABEL);
+  // The same answer whether or not a label of that name exists.
+  const notYours = (): Decision => ({
+    refusal: { status: 403, code: "LABEL_NOT_READABLE", error: LABEL_MESSAGES.notYours(named ?? "", mine), labels: [PUBLIC_LABEL, ...mine] },
+  });
+  if (!standing || mine.length === 0 || rule.rule === "credential") return named ? notYours() : {};
+  const chosen = (): Decision => (named === null ? {} : mine.includes(named) ? { label: named } : notYours());
+  if (rule.rule === "chosen") return chosen();
+  const container = (rule.in === "params" ? request.params : request.body) as Record<string, unknown> | undefined;
+  const id = container?.[rule.field];
+  if (id === undefined || id === null || id === "") return rule.otherwise === "chosen" ? chosen() : {};
+  if (named !== null && !mine.includes(named)) return notYours();
+  // The row is read as the person reads it. One they do not read is left
+  // to the route, which answers that in its own words.
+  return runWithUsageContext({ clearance: standing.clearance }, async () => {
+    const decision = await decideRequestLabel(rule, request);
+    return "refusal" in decision && decision.refusal.code === "NOT_FOUND" ? {} : decision;
+  });
+}
+
 type Handler = (this: FastifyInstance, request: FastifyRequest, reply: FastifyReply) => unknown;
 
 /**
@@ -381,7 +456,10 @@ function showVersions(route: RouteOptions): void {
  * comment). Registers nothing where the deployment is not members-only.
  */
 export async function registerRequestLabel(app: FastifyInstance): Promise<void> {
-  if (!membersOnly()) return;
+  if (!membersOnly()) {
+    if (graphsMayBeMade()) registerOpenRequestLabel(app);
+    return;
+  }
 
   app.addHook("onRoute", (route: RouteOptions) => {
     const methods = (Array.isArray(route.method) ? route.method : [route.method]).map((m) => String(m).toUpperCase());
@@ -433,6 +511,61 @@ export async function registerRequestLabel(app: FastifyInstance): Promise<void> 
       if ("refusal" in decision) return sendRefusal(reply, decision.refusal);
       if (decision.label === undefined) return handler.call(this, request, reply);
       return runWithUsageContext({ label: decision.label }, () => handler.call(this, request, reply));
+    };
+  });
+}
+
+/**
+ * The open graph's own wiring (decideOpenLabel): the `label` field on the
+ * routes that take one, a node's read able to say its label and versions,
+ * and each writing route's handler run at the label decided. A request
+ * given no label runs the handler as it was, in the context it arrived in.
+ * One given a label runs it with the person's clearance and that label:
+ * plugins/graph-reach.ts enters a clearance for reads alone, so a write
+ * reads a private graph only once it has a label there to write at.
+ */
+function registerOpenRequestLabel(app: FastifyInstance): void {
+  app.addHook("onRoute", (route: RouteOptions) => {
+    const methods = (Array.isArray(route.method) ? route.method : [route.method]).map((m) => String(m).toUpperCase());
+    if (methods.includes("GET") && routeKey("GET", route.url) === "GET /claims/:claim_id") showVersions(route);
+    const rule = methods
+      .filter((m) => m !== "GET" && m !== "HEAD" && m !== "OPTIONS")
+      .map((m) => REQUEST_LABELS[routeKey(m, route.url)])
+      .find((r): r is RequestLabelRule => r !== undefined);
+    if (!rule || rule.rule === "none") return;
+
+    const worksAtAReader = rule.rule === "from" && rule.orReader === true && route.schema?.body !== undefined;
+    if (takesChosenLabel(rule) || worksAtAReader) {
+      const body = (route.schema?.body ?? { type: "object" }) as { properties?: Record<string, unknown> };
+      route.schema = {
+        ...route.schema,
+        body: {
+          ...body,
+          properties: { ...(body.properties ?? {}), label: worksAtAReader ? OPEN_WORK_LABEL_FIELD : OPEN_LABEL_FIELD },
+        },
+      };
+    }
+
+    const handler = route.handler as Handler;
+    route.handler = async function labelledOnAnOpenGraph(this: FastifyInstance, request: FastifyRequest, reply: FastifyReply) {
+      // One remembered question, and every request takes the path it always took until a graph exists.
+      if (!(await deploymentHoldsLabels())) {
+        const named = (request.body as { label?: unknown } | undefined)?.label;
+        if (typeof named === "string" && named !== "" && named !== PUBLIC_LABEL) {
+          return sendRefusal(reply, {
+            status: 403,
+            code: "LABEL_NOT_READABLE",
+            error: LABEL_MESSAGES.notYours(named, []),
+            labels: [PUBLIC_LABEL],
+          });
+        }
+        return handler.call(this, request, reply);
+      }
+      const decision = await decideOpenLabel(rule, request);
+      if ("refusal" in decision) return sendRefusal(reply, decision.refusal);
+      const standing = request.auth?.standing;
+      if (decision.label === undefined || decision.label === PUBLIC_LABEL || !standing) return handler.call(this, request, reply);
+      return runWithUsageContext({ clearance: standing.clearance, label: decision.label }, () => handler.call(this, request, reply));
     };
   });
 }
