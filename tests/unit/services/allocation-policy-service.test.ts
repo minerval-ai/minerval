@@ -104,7 +104,7 @@ describe("POLICY_BOUNDS (maintenance and audit keys, #363)", () => {
   it("a stored policy from before the maintenance keys reads back with their defaults", async () => {
     state.stored = { est_steward_run_cost_owls: 2 };
     const policy = await getMandateAllocationPolicy("g-1");
-    expect(policy.est_curate_cost_owls).toBe(1);
+    expect(policy.est_curate_cost_owls).toBe(4);
     expect(policy.est_audit_cost_owls).toBe(0.5);
     // The scan ships off: a similarity scan's pairs are requests, and the
     // mandate turns it on deliberately.

@@ -304,7 +304,7 @@ async function extractClaimsImpl(input: {
   /**
    * The most one Matcher run on a recorded claim can cost, when the caller
    * matches every recorded claim afterwards from the same run budget (the
-   * extension, assess_text). Stated with the budget, so the Extractor knows
+   * extension). Stated with the budget, so the Extractor knows
    * its records spend money after it finishes too.
    */
   matchMicroUsd?: number;

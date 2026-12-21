@@ -137,7 +137,7 @@ export default function Page() {
             <tr>
               <td><code>NOT_SHARED</code></td>
               <td className="dc-num">404 / tool error</td>
-              <td><code>get_page_analysis</code>: the graph holds no shared analysis and no recorded passages for that URL. To check the page, run <code>assess_text</code> on its text.</td>
+              <td><code>get_page_analysis</code>: the graph holds no shared analysis and no recorded passages for that URL. Its text can be checked with <code>extract_claims</code> and <code>match_claim</code>.</td>
             </tr>
             <tr>
               <td><code>NO_BOUNTY</code></td>
@@ -295,7 +295,7 @@ export default function Page() {
             <tr>
               <td><code>PLATFORM_FAULT</code></td>
               <td className="dc-num">tool error</td>
-              <td><code>match_claim</code>, <code>extract_claims</code>, <code>assess_text</code>: a fault on the platform's side, such as its model provider's credit or key, kept the work from running. You were not charged. <code>platform_fault</code> names the kind. Try again later.</td>
+              <td><code>match_claim</code>, <code>extract_claims</code>: a fault on the platform's side, such as its model provider's credit or key, kept the work from running. You were not charged. <code>platform_fault</code> names the kind. Try again later.</td>
             </tr>
             <tr>
               <td><code>SERVICE_UNAVAILABLE</code></td>
