@@ -272,6 +272,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "POST /grants/:id/topup": { name: "top_up_grant", note: ESCROWS_OWLS },
   "POST /grants/:id/cancel": { name: "cancel_grant" },
   "GET /mandates": { name: "list_mandates" },
+  "POST /mandates/text": { name: "assess_text", note: ESCROWS_OWLS },
   "GET /mandates/:id": { name: "get_mandate" },
   "GET /mandates/:id/allocation": { name: "get_mandate_allocation" },
   "GET /mandates/:id/work": { name: "get_mandate_work" },
@@ -1165,8 +1166,8 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
 
   "POST /extension/analyze":
     "The browser extension's page protocol (content hashing, polling, " +
-    "sharing by URL hash); assess_text and extract_claims are the MCP " +
-    "equivalents for text an agent holds.",
+    "sharing by URL hash); extract_claims and match_claim are the MCP " +
+    "equivalents for text an agent holds, and assess_text funds a mandate to assess it.",
   "GET /extension/analysis/:content_hash": "Polls POST /extension/analyze; see it.",
   "GET /extension/shared":
     "The extension's private lookup: it sends a 4-character hash prefix so " +

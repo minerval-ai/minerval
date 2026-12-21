@@ -63,6 +63,7 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRouteRule>
   // What a mandate the organization funds is placed to take up: said publicly in its name.
   "PUT /grants/:id/capability-note": speak,
   "POST /grants/:id/cancel": spend,
+  "POST /mandates/text": spend,
   "POST /mandates/:id/contribute": spend,
   "POST /mandates/:id/raise": spend,
   "POST /mandates/:id/withdraw": spend,
@@ -322,7 +323,6 @@ export const NATIVE_TOOL_PERMISSIONS: Readonly<Record<string, MemberPermission>>
   // Paid analyses: each runs a model, charged to whoever the call is for.
   match_claim: "spend",
   extract_claims: "spend",
-  assess_text: "spend",
 };
 
 export type MemberCheck =

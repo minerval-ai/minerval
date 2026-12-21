@@ -86,10 +86,19 @@ export default function Privacy() {
         Content you hand over to be analyzed rather than ingested is
         different, and is never part of a transcript: the page open in your
         browser when you use the extension and passages sent to the MCP
-        server&rsquo;s analysis tools are processed and then discarded. The
+        server&rsquo;s analysis tools (<code>match_claim</code>,{" "}
+        <code>extract_claims</code>) are processed and then discarded. The
         result of an analysis, which quotes the passages it found claims in,
         is kept for you alone to read for one day after it finishes, and
         then deleted. Only the metering record described above remains.
+      </p>
+      <p>
+        A passage sent with <code>assess_text</code> is not handed over for
+        analysis: it is submitted for assessment. It funds a mandate on the
+        passage, and the passage is kept in that mandate&rsquo;s notes. Like
+        every mandate it is public, with its funder shown as &ldquo;a
+        reader&rdquo;, and the work it funds is the graph&rsquo;s own work,
+        kept on the record as above.
       </p>
 
       <h2 id="assistant">The Assistant</h2>

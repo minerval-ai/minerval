@@ -320,7 +320,6 @@ export const SETTINGS: readonly Setting[] = [
   live("pricing.cap_source_ingest_owls", "CAP_SOURCE_INGEST_OWLS", "number", "capSourceIngestOwls", "The most reading a submitted source costs."),
   live("pricing.cap_extension_analysis_owls", "CAP_EXTENSION_ANALYSIS_OWLS", "number", "capExtensionAnalysisOwls", "The most the analysis of one page costs, and that run's budget."),
   live("pricing.cap_text_analysis_owls", "CAP_TEXT_ANALYSIS_OWLS", "number", "capTextAnalysisOwls", "The most a call to match_claim or extract_claims costs."),
-  live("pricing.cap_text_assessment_owls", "CAP_TEXT_ASSESSMENT_OWLS", "number", "capTextAssessmentOwls", "The most a call to assess_text costs, and that run's budget."),
   // Whether owls are sold or the deployment's administrators create them.
   // The billing routes or the creating ones are mounted as the process starts.
   atStart("pricing.owls", "OWLS", "text", "owls", "Whether owls are sold, or created by this deployment's administrators.", { choices: {
