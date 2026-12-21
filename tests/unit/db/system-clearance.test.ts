@@ -352,6 +352,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "A time, moved back, on the slot each of this process's own runs was holding (a node's own row, or its label's row in steward_slots), and the status of that run's own ledger row. No text, and nothing for another recipient.",
     ],
   ],
+  "src/services/graph-export-service.ts": [
+    [
+      "Loading an exported graph writes rows at labels the operator named, with ids and judgments no run here made, in one transaction that must see a row at any label with the same id. The operator runs it by hand (scripts/graph-export.ts).",
+      "The rows of the file the operator loads, each as the deployment's own at the label the operator named for it, never a label anyone may read. Nothing is read from one label and written at another: an existing row is only checked for its id.",
+    ],
+  ],
   "src/services/mirror-apply-service.ts": [
     [
       "The mirror's applier writes the public graph's rows, which belong to no run, and must see a row at any label that points to one it removes.",

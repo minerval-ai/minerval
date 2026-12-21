@@ -53,7 +53,7 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 | The preflight and the gate on agents' work (docs/deployment.md) | Not a private deployment: the gate is open and the checks are information | |
 | The sweeps that work label by label (`everyLabel`) | | A graph's label is swept once it holds a node |
 
-**What is not built yet.** An organization's published material read as a layer of its graph, and moving a graph elsewhere, are the later steps of #1535. The Assistant on the site works on the public graph only.
+**What is not built yet.** An organization's published material read as a layer of its graph, and loading a deployment's rows into a graph here, are what remains of #1535. The Assistant on the site works on the public graph only.
 
 **What it costs.** The database client keeps one pool of connections for each distinct clearance (`src/db/client.ts`): at most eight pools and twenty connections in use for a process, a pool closed once it has been quiet for ten seconds. That was sized for a deployment with a handful of labels and readers. On an open graph every reader with no graph shares one pool, and each person who reads a graph is a clearance of their own. What was measured is in the pull request that added this section.
 
@@ -157,6 +157,42 @@ A label's upkeep is paid by the General mandate at that label and no other (docs
 
 **Who is shown and who may.** `GET /private-graphs/:graph_id/upkeep` (`get_private_graph_upkeep`) gives an account that belongs to the graph the mandate's terms, what was put in and what is left, the pace and the lookouts; whoever may fund it is also given the owner's balance. The mandate is a mandate like any other at the graph's label, so those who read the label open it at `/mandates/:id` with its conversations, allocation and work, and its funder is shown as the graph's owner. The owner pays, and `paid_by` names them. The person whose graph it is funds and paces theirs. An organization's graph is funded and paced by one of its admins, signed in as themselves, from the organization's balance, all of which an admin may spend (docs/organizations.md); its other members are shown the mandate and not the balance. Each act is in the graph's log, with the admin who made it.
 
+## Taking a graph elsewhere
+
+An administrator of a graph downloads it as a file: `GET /private-graphs/:graph_id/export`, or "Taking it elsewhere" on `/home/graph`. Exporting changes nothing in the graph.
+
+**What the file holds.** The graph's own rows in the mirror feed's row format ([mirror.md](mirror.md), "What travels"): the same tables, the same columns, the same ids. Nodes with their vectors, edges and links, arguments, sources with their text and segments, passages and readings, artifacts, and every judgment, current and past. It holds the labels of the graph that the person exporting reads; a label they do not read is named in the header (`labels_not_included`) and its rows are not in the file. No row of the public graph is in it. A row of the graph that points to a public node, edge or source keeps the id the public graph gave that row, and a deployment that mirrors the public graph holds it under the same id.
+
+**What it does not hold.** What the mirror leaves out, for the reasons it gives (`NOT_MIRRORED` in `src/services/mirror-manifest.ts`): run transcripts, tags, the provenance tables, requests and the work on them, proposals and contributions. And what is the graph's standing here and not its content: its upkeep mandate and the owls in it, grants, keys and connections, the gate's record, the log. A judgment's `run_id` names a run on the graph it was exported from and resolves to nothing elsewhere. A judgment made beside a version at another label loses the name of that label (`judgment_inputs.input_label`).
+
+**The file.** Lines of JSON, written from one snapshot and read a chunk at a time, so that neither side holds a graph in memory (`src/services/graph-export-service.ts`).
+
+| Line | |
+| --- | --- |
+| first | The header: `format` (`minerval-graph-export/1`), `exported_at`, the graph and its owner, `labels` (each by the name the graph's people use, with what it reads), `labels_not_included`, `migration`, `shape` and `embedding` as a mirror batch states them, `exported_from`, and the signing key (`key_id`, `public_key`) |
+| then | `{ table, rows }`, tables parents first. Each row is its replicated columns and `sensitivity_label`, which holds the label's local name |
+| last | `{ end, rows, hash, signature }`: the count of rows by table, sha256 over `"minerval-graph-export/1\n"` and every line before this one, and an Ed25519 signature over the hash under the mirror feed's signing key (`MIRROR_SIGNING_KEY`), or `null` where the deployment has none |
+
+**Loading it into a deployment** is the operator's act:
+
+```sh
+npx tsx scripts/graph-export.ts show <file>                         # the header
+npx tsx scripts/graph-export.ts load <file> --label=base=<label>    # one --label for each label of the file
+                                           [--dry-run] [--unsigned]
+```
+
+Every row is written as the deployment's own (`origin = 'local'`) at the label named for its label in the file, under the id it has, in one transaction. A node arrives out of the Steward's and the tagger's queues, as a mirrored node does, and is taken up when work on it is funded. Nothing is written unless all of this holds:
+
+- The file's lines match its hash, and its signature verifies under a key this deployment trusts for the mirror feed (`MIRROR_FEED_PUBLIC_KEYS`, or a key accepted on the Mirror page). `--unsigned` loads a file with no signature, or one under another key, on the operator's word.
+- The rows were written in this deployment's table shape and embedding model, as for a batch ([mirror.md](mirror.md), "Schema compatibility").
+- Each label named exists here and is not one anyone may read.
+- No row of the file has an id this deployment already holds. A file is loaded once.
+- Every row the file points to is here. The public rows are, where the mirror is current as of the file's `exported_at`; the refusal says so where one is missing.
+
+The labels' pairs (`reads`) and descriptions in the header are for the operator to read; the loader defines no label and grants nothing. The graph where it was exported from is unchanged by the move; removing a graph is not built.
+
+The other direction, a deployment's rows at a label loaded into a private graph here, is not built. It would be a way out of a deployment past its gate to outside, and a load into a database many accounts share has to prove that no row of the file points to another account's rows.
+
 ## What the database holds to
 
 Migration `0244_private_graphs.sql`. Three triggers hold, for the owner's connection as for every other:
@@ -191,8 +227,9 @@ Every write takes a signed-in session of one of the graph's administrators, as t
 | `GET /private-graphs/:graph_id/log` | `get_private_graph_log` | its administrators |
 | `GET /private-graphs/:graph_id/gate` | `get_private_graph_gate` | an account that belongs to the graph |
 | `GET /private-graphs/:graph_id/upkeep` | `get_private_graph_upkeep` | an account that belongs to the graph |
-| `POST /private-graphs/:graph_id/upkeep/fund` | `fund_private_graph_upkeep` | the person whose graph it is |
-| `PUT /private-graphs/:graph_id/upkeep/pace` | `set_private_graph_upkeep_pace` | the person whose graph it is |
+| `POST /private-graphs/:graph_id/upkeep/fund` | `fund_private_graph_upkeep` | the person whose graph it is, or an admin of the organization whose it is |
+| `PUT /private-graphs/:graph_id/upkeep/pace` | `set_private_graph_upkeep_pace` | the person whose graph it is, or an admin of the organization whose it is |
+| `GET /private-graphs/:graph_id/export` | | its administrators: the graph as a file ("Taking a graph elsewhere"). A file, so not a tool |
 | `PUT /private-graphs/:graph_id/gate` | | its administrators, from a session |
 | `PUT /private-graphs/:graph_id/gate/policy` | | its administrators, from a session |
 | `POST /private-graphs/:graph_id/gate/decisions` | | its administrators, from a session |

@@ -975,6 +975,8 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_eval_session and get_eval_session_report carry what an agent needs.",
   "GET /experiment-sessions/:id/transcript":
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_experiment_session and get_experiment_session_report carry what an agent needs.",
+  "GET /private-graphs/:graph_id/export":
+    "A file of every row of a private graph, megabytes long, for its administrator to download and keep or load into a deployment; get_private_graph and the graph's reads carry what an agent needs.",
   "GET /experiment-sessions/:id/workspace":
     "A gzipped tarball of the session's branch (code, logs and data), for a person or a replication to download and unpack; read_experiment_session_files reads it a file at a time.",
   "POST /outside/mandates": OUTWARD_WORDS,
