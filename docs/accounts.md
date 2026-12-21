@@ -1195,6 +1195,38 @@ Semantics:
 - `GET /orders` (optionally `?claim_id=` for the claim page's poll),
   `GET /orders/:id`.
 
+## Reading a source and assessing its claims
+
+Reading a source and assessing the nodes it states are separate work at
+separate prices. A submission (`POST /sources`, `submit_source`, the Add
+source drawer) pays for the Extractor and the Matcher: the claims the
+document states are recorded and matched to the graph, and none is judged.
+
+A submission can ask for both. `assess_claims` is the most of the nodes
+the reading brings in to assess, at most 25
+(services/source-follow-service.ts). When the reading finishes, the
+extraction worker places an assessment order in the submitter's name on
+each node the document states that has no judgment, the most important
+first, up to that number. Each is an ordinary order (above): charged as its
+pass starts, at most the assessment cap, cancellable free while pending,
+and failing uncharged where the balance is short by then. Nothing is held
+for them at submission, so the reply's `price` states both ceilings and
+their sum: the reading's, held now, and one assessment's for each node
+asked for.
+
+The Add source drawer asks for both by default (ten claims) and shows that
+sum before the button is pressed. The API and `submit_source` read nothing
+into an absent `assess_claims`: the source is read and nothing is ordered.
+
+`GET /sources/:source_id/progress` (`get_source_progress`) is the one read
+of where a source stands: its reading (waiting for review, queued, being
+read, read, failed), how many assessments the submission asked for and how
+many are ordered, and each stated node with its page address and whether it
+is assessed, being assessed, queued or unassessed. The source page and the
+drawer poll it while anything is moving, and the Assistant shows the same
+panel under a `submit_source` it made. A source's contribution
+(`get_contribution_status`) carries `source_id` and `source_page_url`.
+
 ## Proposing a node
 
 A node proposed for a person is assessed as soon as review accepts it.

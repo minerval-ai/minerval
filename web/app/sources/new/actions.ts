@@ -22,6 +22,8 @@ export async function addSourceAction(_previous: AddSourceState, form: FormData)
   const content = String(form.get("content") ?? "");
   // Named where the deployment holds material at more than one label.
   const label = String(form.get("label") ?? "").trim();
+  // The most of the claims it brings in to assess once it is read; none at 0.
+  const assessClaims = Math.max(0, Math.min(25, Math.floor(Number(form.get("assess_claims") ?? 0) || 0)));
   try {
     // The same test the API makes, so the commonest mistake is said plainly.
     const parsed = new URL(url);
@@ -35,6 +37,7 @@ export async function addSourceAction(_previous: AddSourceState, form: FormData)
       ...(title ? { title } : {}),
       ...(content.trim() ? { content } : {}),
       ...(label ? { label } : {}),
+      ...(assessClaims > 0 ? { assess_claims: assessClaims } : {}),
     });
     // The page shows the balance, which the submission has just drawn on, and the list the new source is in.
     revalidatePath("/sources");

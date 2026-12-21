@@ -743,10 +743,19 @@ export function formatContribution(c: {
   proposedArtifact?: unknown;
   grantId?: string | null;
   namedPerson?: string | null;
+  sourceId?: string | null;
 }) {
   return {
     id: c.id,
     claim_id: c.claimId,
+    // A propose_source's document: GET /sources/:source_id/progress follows
+    // its reading and the assessment of the nodes it brings in.
+    ...(c.contributionType === "propose_source" && c.sourceId
+      ? {
+          source_id: c.sourceId,
+          source_page_url: `${loadConfig().publicWebBaseUrl.replace(/\/$/, "")}/sources/${c.sourceId}`,
+        }
+      : {}),
     // A mandate's contribution does not name its funder (§IV.5/§VI.3).
     contributor_id: c.grantId ? null : c.contributorId,
     // Who put it on the record for an organization, where the organization names people (docs/organizations.md, "Who acted").

@@ -258,9 +258,10 @@ function defaultsFromConfig(): AllocationPolicy {
     reconcile_candidate_min_similarity: 0.92,
     // Requests (Part VII). The design's prior for a scoping pass.
     est_request_scope_cost_owls: 2,
-    // Ingests: one extraction and its Matcher runs have cost about half an
-    // owl to a few owls for a news article or paper (Nov 2026).
-    est_ingest_cost_owls: 2,
+    // Ingests: one extraction and its Matcher runs, for a news article or a
+    // paper. The figure buys reading and matching only: the claims an
+    // ingest brings in are assessed by assess rows, each at its own budget.
+    est_ingest_cost_owls: 5,
   };
 }
 

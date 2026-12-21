@@ -847,7 +847,9 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         "type, kind (claim, quantity, or question; a quantity's canonical " +
         "form is its definition with its unit), and provisional importance. " +
         "Claims worth minting are scarce " +
-        "relative to text, so most sentences yield none. Runs a model: metered to your " +
+        "relative to text, so most sentences yield none. It writes nothing to the " +
+        "graph and assesses nothing: submit_source reads a document into the graph. " +
+        "Runs a model: metered to your " +
         "account and quota-gated. At most 100,000 characters and 50 claims per " +
         "call, so one call stays within the text_analysis charge; split longer text." +
         RUNS_IN_BACKGROUND +

@@ -1,0 +1,1 @@
+ALTER TABLE "contributions" ADD COLUMN "assess_claims_max" integer;

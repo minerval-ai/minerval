@@ -302,6 +302,38 @@ export async function fetchRequest(id: string): Promise<RequestItem | null> {
   }
 }
 
+// Where a source stands (GET /sources/:source_id/progress): its reading and
+// the assessment of each node it states. Read fresh each time: it is polled.
+export interface SourceProgress {
+  source_id: string;
+  page_url: string;
+  reading: "pending_review" | "not_admitted" | "queued" | "reading" | "extracted" | "failed" | "recorded";
+  read_at: string | null;
+  assess_claims: { asked: number; ordered: number } | null;
+  counts: { stated: number; assessed: number; running: number; queued: number; unassessed: number };
+  nodes: Array<{
+    id: string;
+    kind: string;
+    text: string;
+    page_url: string;
+    status: string | null;
+    state: "assessed" | "running" | "queued" | "unassessed";
+  }>;
+}
+
+export async function fetchSourceProgress(id: string): Promise<SourceProgress | null> {
+  try {
+    if (!BASE) throw new Error("MINERVAL_API_URL is not set");
+    const options = await readOptions();
+    const res = await fetch(`${BASE}/sources/${pathSegment(id)}/progress`, { headers: options.headers, cache: "no-store" });
+    if (!res.ok) throw new ApiError(`Minerval API ${res.status} for a source's progress`, res.status, await errorCode(res));
+    return (await res.json()) as SourceProgress;
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 400)) return null;
+    throw err;
+  }
+}
+
 // A source page (#507): the facts, the document as annotated text, and the
 // examinations. Facts are the page; the other two degrade to absent rather
 // than failing it. Null when the source does not exist.
