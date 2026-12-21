@@ -198,7 +198,7 @@ export function standingMandates(owner: StandingMandateOwner): StandingMandate[]
         budgets:
           "Set each budget at what the work needs to be done properly, worked " +
           "out as the costing skill says; what a run does not spend comes back.\n" +
-          "- Curate: 1 owl. Audit: 0.75. A request: its quote, or the " +
+          "- Curate: 4 owls. Audit: 0.75. A request: its quote, or the " +
           "scoping pass's price where it has none.\n" +
           "- Assess or reassess, standard: 3.0. Strong: 8.0, only where a " +
           "consistency flag or a failed standard pass says the standard tier " +

@@ -133,6 +133,8 @@ export const HELD_TOOLS: Readonly<Record<string, HeldKind>> = {
   fund_claim_assessment: "assess",
   fund_node: "fund",
   fund_deep_decomposition: "fund",
+  // Escrows the person's owls on a public mandate on a passage: held.
+  assess_text: "fund",
   fund_request_work: "fund",
   // Spends the person's owls on a session that runs for hours: held.
   commission_eval_session: "fund",
@@ -336,6 +338,7 @@ export const HELD_TOOL_LABELS: Readonly<Record<string, string>> = {
   fund_claim_assessment: "Fund an assessment",
   fund_node: "Give owls to a node's fund, for its Steward to spend on it",
   fund_deep_decomposition: "Fund a deep decomposition",
+  assess_text: "Fund a mandate to assess a passage's claims",
   fund_request_work: "Fund the work on a request",
   commission_eval_session: "Commission an eval session of Minerval",
   commission_experiment_session: "Commission an experiment on models",
@@ -411,7 +414,6 @@ export const RUNS_WITHOUT_ASKING: Readonly<Record<string, string>> = {
     "Private to the user and free: a new address for their own feed of what they follow. It sends nothing anywhere; the old address stops working and the new one is shown to the user.",
   match_claim: "A private analysis, metered and charged as its description states; it writes nothing to the graph.",
   extract_claims: "As match_claim: private, metered, and it writes nothing to the graph.",
-  assess_text: "As match_claim: private, metered, and it writes nothing to the graph.",
   try_the_redactor:
     "As match_claim: a private trial, charged within the budget the call names, and nothing is released, recorded at the gate or saved.",
 };

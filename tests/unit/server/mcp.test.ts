@@ -510,7 +510,6 @@ describe("MCP tools", () => {
   it("lists the expected tools, resources, and prompts", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
-      "assess_text",
       "extract_claims",
       "get_argument",
       "get_bounty_terms",
@@ -755,78 +754,6 @@ describe("MCP tools", () => {
     const payload = parseText(result);
     expect(payload.matched).toBeNull();
     expect(payload).not.toHaveProperty("proposed_canonical_form");
-    await client.close();
-  });
-
-  it("assess_text composes extract → match → graph verdicts", async () => {
-    mocks.extractClaims.mockResolvedValueOnce([
-      {
-        verbatim_text: "Inflation was caused by supply chains",
-        context: null,
-        proposed_canonical_form: CLAIM_ROW.text,
-        claim_type: "causal",
-        confidence: 0.9,
-        importance: 0.8,
-        source_location: null,
-        domains: ["mathematics"],
-      },
-      {
-        verbatim_text: "The moon is made of cheese",
-        context: null,
-        proposed_canonical_form: "The moon is made of cheese",
-        claim_type: "empirical_verifiable",
-        confidence: 0.9,
-        importance: 0.1,
-        source_location: null,
-      },
-    ]);
-    mocks.matchClaim
-      .mockImplementationOnce(async () => ({
-        is_match: true,
-        matched_claim_id: CLAIM_ID,
-        new_canonical_form: null,
-        instance_stance: "affirms",
-        confidence: 0.88,
-        reasoning: "Same proposition.",
-        alternative_matches: [],
-        relationship_notes: null,
-      }))
-      .mockImplementationOnce(async () => ({
-        is_match: false,
-        matched_claim_id: null,
-        new_canonical_form: "The moon is made of cheese",
-        instance_stance: "affirms",
-        confidence: 0.7,
-        reasoning: "No such claim.",
-        alternative_matches: [],
-        relationship_notes: null,
-      }));
-
-    const payload = (await runAnalysis(client, "assess_text", {
-      text: "Some passage.",
-      max_claims: 5,
-    })) as { judgments: Array<Record<string, unknown>> };
-    expect(payload.judgments).toHaveLength(2);
-    // Each judgment was readable as soon as it was made.
-    const progress = [...analyses.values()].at(-1)!.progress as Array<{ judgments: unknown[] }>;
-    expect(progress.map((p) => p.judgments.length)).toEqual([0, 1, 2]);
-    expect(payload.judgments[0]).toMatchObject({ verdict: "well_supported" });
-    // Not "unknown", which is an assessed status (#752).
-    expect(payload.judgments[1]).toMatchObject({ verdict: "not_in_graph", matched: false });
-    expect(mocks.extractClaims).toHaveBeenCalledWith(
-      expect.objectContaining({ maxClaims: 5 })
-    );
-    // Extracted claims carry the Extractor's own domain prior to the
-    // Matcher; no second prior is made for them (#469).
-    expect(mocks.inferDomainPrior).not.toHaveBeenCalled();
-    expect(mocks.matchClaim).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ domains: ["mathematics"] })
-    );
-    expect(mocks.matchClaim).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ domains: [] })
-    );
     await client.close();
   });
 
@@ -1559,53 +1486,6 @@ describe("MCP tools on quantities and questions (§II.5)", () => {
     await client.close();
   });
 
-  it("assess_text judges a figure by its quantity's estimate and a question by its standing", async () => {
-    mocks.extractClaims.mockResolvedValueOnce([
-      {
-        verbatim_text: "Inflation hit 8% in 2022",
-        context: null,
-        proposed_canonical_form: QUANTITY_ROW.text,
-        claim_type: "empirical_verifiable",
-        kind: "quantity",
-        confidence: 0.9,
-        importance: 0.8,
-        source_location: null,
-      },
-      {
-        verbatim_text: "What drove inflation in 2022?",
-        context: null,
-        proposed_canonical_form: QUESTION_ROW.text,
-        claim_type: "causal",
-        kind: "question",
-        confidence: 0.9,
-        importance: 0.8,
-        source_location: null,
-      },
-    ]);
-    const matchTo = (id: string, stance: string) => async () => ({
-      is_match: true,
-      matched_claim_id: id,
-      new_canonical_form: null,
-      instance_stance: stance,
-      confidence: 0.9,
-      reasoning: "Same node.",
-      alternative_matches: [],
-      relationship_notes: null,
-    });
-    mocks.matchClaim
-      .mockImplementationOnce(matchTo(QUANTITY_ID, "states"))
-      .mockImplementationOnce(matchTo(QUESTION_ID, "asks"));
-    const { judgments } = (await runAnalysis(client, "assess_text", {
-      text: "Inflation hit 8% in 2022. What drove it?",
-    })) as { judgments: Array<Record<string, unknown>> };
-    expect(mocks.matchClaim.mock.calls.map((c) => (c[0] as { kind: string }).kind)).toEqual([
-      "quantity",
-      "question",
-    ]);
-    expect(judgments[0]).toMatchObject({ kind: "quantity", verdict: "estimated" });
-    expect(judgments[1]).toMatchObject({ kind: "question", verdict: "leaning" });
-    await client.close();
-  });
 });
 
 describe("MCP identity & metering", () => {

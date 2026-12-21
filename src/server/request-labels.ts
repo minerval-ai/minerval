@@ -253,6 +253,10 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /grants/:id/topup": from("mandate", "id", "Adds to this mandate's budget."),
   "PUT /grants/:id/capability-note": from("mandate", "id", "Writes on this mandate's own row."),
   "POST /grants/:id/cancel": from("mandate", "id", "Stops this mandate."),
+  "POST /mandates/text": {
+    rule: "chosen",
+    why: "The mandate on a passage is new, and the passage and the work it funds take its label.",
+  },
   "POST /mandates/:id/contribute": from("mandate", "id", "Backs this mandate."),
   "POST /mandates/:id/withdraw": from("mandate", "id", "Takes a funder's share back from this mandate."),
   "POST /mandates/:id/raise": from("mandate", "id", "Puts a node in front of this mandate's officers."),
