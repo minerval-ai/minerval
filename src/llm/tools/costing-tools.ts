@@ -199,7 +199,7 @@ async function ledgerLines(): Promise<Record<string, unknown>[]> {
   }>(
     `SELECT kind, variant, COUNT(*)::int AS runs,
             COUNT(*) FILTER (WHERE cost_est_micro_usd > 0
-                               AND metered_cost_micro_usd >= $2 * cost_est_micro_usd)::int AS at_budget,
+                               AND metered_cost_micro_usd >= $2::numeric * cost_est_micro_usd)::int AS at_budget,
             percentile_cont(0.5) WITHIN GROUP (ORDER BY metered_cost_micro_usd)::bigint AS p50,
             percentile_cont(0.8) WITHIN GROUP (ORDER BY metered_cost_micro_usd)::bigint AS p80
        FROM actions
@@ -269,7 +269,7 @@ export const executeCostSheet: SkillToolExecutor = async () => {
     model_tier: string; runs: number; at_budget: number; p50: string | null; p80: string | null; max: string | null;
   }>(
     `SELECT model_tier, COUNT(*)::int AS runs,
-            COUNT(*) FILTER (WHERE spent_micro_usd >= $2 * ceiling_micro_usd)::int AS at_budget,
+            COUNT(*) FILTER (WHERE spent_micro_usd >= $2::numeric * ceiling_micro_usd)::int AS at_budget,
             percentile_cont(0.5) WITHIN GROUP (ORDER BY spent_micro_usd)::bigint AS p50,
             percentile_cont(0.8) WITHIN GROUP (ORDER BY spent_micro_usd)::bigint AS p80,
             MAX(spent_micro_usd)::bigint AS max
