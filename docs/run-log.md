@@ -240,8 +240,8 @@ While the log is best-effort, three kinds of model work are kept off it on
 purpose (#356). Each handles a reader's own content, which the public
 service's terms say is never stored:
 
-- the MCP tools `match_claim`, `extract_claims` and `assess_text`, which
-  analyze a passage the caller hands over;
+- the MCP tools `match_claim` and `extract_claims`, which analyze a
+  passage the caller hands over;
 - the browser extension's page analysis, which reads whatever page the
   reader has open;
 - the naming of an Assistant conversation from its first message. The
@@ -265,9 +265,8 @@ the seal the run waits on. If a log cannot be written whole, the tool or
 the analysis fails with `RunLogError`, and the cap charged for an MCP tool
 call is refunded, as it is for any failure. One call makes one run for
 each agent it invokes: `match_claim` makes two (the domain prior, which
-runs as the `extractor` agent, and the Matcher), `extract_claims` one
-Extractor run, and `assess_text` one Extractor run and a Matcher run for
-each claim it judges. The runs of one MCP call share its `request_id`.
+runs as the `extractor` agent, and the Matcher), and `extract_claims` one
+Extractor run. The runs of one MCP call share its `request_id`.
 Naming a conversation is one run of the `assistant` agent, whose role part
 is the prompt set's `assistant-title`; if its log cannot be written the
 name is dropped and the conversation keeps its opening words as its title.

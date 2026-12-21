@@ -1,5 +1,5 @@
 /**
- * Background text analyses (MCP extract_claims / assess_text), against real
+ * Background text analyses (MCP extract_claims), against real
  * Postgres: the job comes back before the work runs, progress is readable
  * while it runs, the result is the asking account's alone, a failure is
  * recorded, an analysis whose process died reads as failed, and a finished

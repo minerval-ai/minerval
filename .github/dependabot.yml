@@ -62,6 +62,12 @@ updates:
     ignore: # as for /
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # rehype-katex (7.0.1) renders with its own KaTeX ^0.16, and KaTeX
+      # 0.18 renamed its CSS classes: a newer top-level katex would load a
+      # stylesheet that no longer matches the markup. Lift this when
+      # rehype-katex moves.
+      - dependency-name: "katex"
+        versions: [">=0.17.0"]
     groups:
       web-minor-and-patch:
         update-types: [minor, patch]

@@ -169,7 +169,7 @@ export default function Page() {
       </div>
       <p>On the public graph the analysis runs off the run log: no agent run, no transcript, no source and no claim instance is written from a page. A deployment that keeps its run log as a record (<code>RUN_LOG_MODE=record</code>) logs those runs, private to the reader, and still writes no source from them. The site's <a href="https://minerval.ai/privacy">privacy policy</a> states this in full.</p>
       <h2 id="api">The same data over MCP and REST</h2>
-      <p><code>get_page_analysis</code> takes a page's URL and returns what the graph holds about it: a shared analysis, the passages it recorded, or both. It is free. A page with neither answers <code>NOT_SHARED</code>; <code>assess_text</code> on the page's text is the way to check it. <code>get_page_claims</code> takes the ids of nodes that passages were matched to and returns what the graph holds on each now, in the shape a verdict on a page's wording is judged from; it is free too. The extension's own routes:</p>
+      <p><code>get_page_analysis</code> takes a page's URL and returns what the graph holds about it: a shared analysis, the passages it recorded, or both. It is free. A page with neither answers <code>NOT_SHARED</code>; its text can be checked with <code>extract_claims</code> and <code>match_claim</code>, and <code>assess_text</code> funds a mandate to assess it. <code>get_page_claims</code> takes the ids of nodes that passages were matched to and returns what the graph holds on each now, in the shape a verdict on a page's wording is judged from; it is free too. The extension's own routes:</p>
       <div className="dc-tablewrap">
         <table>
           <thead>

@@ -236,10 +236,10 @@ function defaultsFromConfig(): AllocationPolicy {
     attempt_cooldown_days: 30,
     attempt_claim_lifetime_cap_owls: 500,
     // Maintenance and audit (#363). A Curator run with a real concern
-    // reads the structure around a node and acts on it: runs funded at
-    // 0.25 spent a median of 0.46 (Dec 2026), so the figure sits at about
-    // twice that.
-    est_curate_cost_owls: 1,
+    // reads the structure around a node, the nodes it touches and often
+    // their sources, and acts on what it finds; 4 owls gives it room to
+    // read a region on the model the Stewards run on.
+    est_curate_cost_owls: 4,
     est_audit_cost_owls: 0.5,
     // Until both variants have enough sweeps for the evidence (#756). At
     // the default price-based estimates a strong sweep costs about 8 times
