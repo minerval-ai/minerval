@@ -9,8 +9,8 @@
  * Tool tiers mirror the REST API's metering split (#70):
  *   - Free reads: search_claims, get_claim, get_decomposition, get_dependents
  *     — no LLM work.
- *   - Agentic (metered + quota-gated): match_claim, extract_claims,
- *     assess_text — these run the Matcher/Extractor, so each call passes the
+ *   - Agentic (metered + quota-gated): match_claim, extract_claims — these
+ *     run the Matcher/Extractor, so each call passes the
  *     same rate-limit + monthly-grant gate as the REST agentic endpoints, and
  *     runs inside a usage context so the per-token meter attributes the spend.
  *   - Writes: submit_contribution — routes through the existing contribution
@@ -66,7 +66,6 @@ import {
 import { matchClaim } from "../llm/agents/matcher.js";
 import { extractClaims } from "../llm/agents/extractor.js";
 import { inferDomainPrior } from "../llm/agents/domain-prior.js";
-import { sanitizeDomains } from "../llm/agents/skill-selection.js";
 import {
   createContribution,
   formatContribution,
@@ -715,8 +714,8 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
           "passages the graph itself took from the page when it read it as a " +
           "source, each with its claim, quantity or question and no verdict " +
           "on the page. Statuses are read now. A page with neither is " +
-          "NOT_SHARED, and assess_text on the page's text is the way to check " +
-          "it. Free.",
+          "NOT_SHARED: extract_claims and match_claim read the page's text " +
+          "against the graph, and assess_text funds a mandate to assess it. Free.",
         inputSchema: {
           url: z.string().url().max(4000).describe("The page's address"),
         },
@@ -733,7 +732,7 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         if (!analysis && !recorded) {
           return errorResult(
             "NOT_SHARED",
-            "No shared analysis of this page, and the graph has not read it as a source; assess_text on its text checks it"
+            "No shared analysis of this page, and the graph has not read it as a source"
           );
         }
         // A page only the graph read has no analysis, which is not the same
@@ -886,113 +885,13 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
   );
 
   server.registerTool(
-    "assess_text",
-    {
-      title: "Assess a passage against the claim graph",
-      description:
-        "Fact-check a passage: extract its claims, match each to a canonical " +
-        "claim, and report the graph's current assessment of each. Verdicts " +
-        "come from assessments reached by direct examination of evidence, " +
-        "with the reasoning included, never from a model's recollection. " +
-        "Statuses run verified, supported, inconclusive, doubtful, " +
-        "contradicted, unknown; 'unknown' is an assessed finding (the " +
-        "evidence is insufficient to assess). 'not_in_graph' means the graph " +
-        "holds no such claim, 'unassessed' that it exists but has no " +
-        "assessment yet, and 'undecided' that the Matcher reached no verdict. " +
-        "Each judgment's `stance` says whether the passage affirms, denies " +
-        "(read the assessment inverted) or poses (asks, asserting nothing) " +
-        "the claim. A figure is matched to the " +
-        "quantity it is a value of ('estimated', with the graph's " +
-        "`estimate`) and a question to the question it asks (its standing: " +
-        "answered, leaning, open, ill_posed, or unknown). Runs a model: " +
-        "metered to your account and quota-gated, under its own cap " +
-        "(text_assessment), which is also the call's budget: the Extractor " +
-        "and each claim's Matcher run spend from it. At most 50,000 " +
-        "characters and 20 judged claims per call; split a longer document " +
-        "into passages." +
-        RUNS_IN_BACKGROUND +
-        " While it runs, the result holds the judgments made so far.",
-      inputSchema: {
-        text: z.string().min(1).max(50_000).describe("The passage to assess"),
-        max_claims: z
-          .number()
-          .int()
-          .min(1)
-          .max(20)
-          .default(10)
-          .describe("Cap on how many extracted claims to judge"),
-      },
-    },
-    async ({ text, max_claims }) =>
-      startAgentic(
-        ctx,
-        "text_assessment",
-        "assess_text",
-        { text_chars: text.length, max_claims },
-        async (progress) => {
-          const extracted = await extractClaims({
-            content: text,
-            sourceType: "assess_text",
-            maxClaims: max_claims,
-            // Each recorded claim is matched below from the same budget.
-            matchMicroUsd: Math.round(loadConfig().matcherBudgetUsd * 1_000_000),
-          });
-          await progress({ claims_extracted: extracted.length, judgments: [] });
-          const judgments = [];
-          // Sequential on purpose: each match is its own tool-use loop, and a
-          // passage's claims often overlap — bursting them in parallel just
-          // races the same vector searches while multiplying peak LLM load.
-          for (const c of extracted) {
-            const kind = nodeKindEnum.safeParse(c.kind).data ?? "claim";
-            const match = await matchAssertion(
-              c.verbatim_text,
-              c.context ?? undefined,
-              sanitizeDomains(c.domains),
-              kind,
-              c.proposed_canonical_form
-            );
-            judgments.push({
-              verbatim_text: c.verbatim_text,
-              proposed_canonical_form: c.proposed_canonical_form,
-              claim_type: c.claim_type,
-              kind,
-              // "not_in_graph": the graph has no canonical claim for this
-              // assertion. Its own value, not "unknown", which is an assessed
-              // status (insufficient evidence) and meant both until #752.
-              // "undecided": the Matcher reached no verdict (#419).
-              // "unassessed": it exists but has no current judgment yet.
-              // A matched quantity is "estimated" (its `estimate` beside it),
-              // a matched question its standing.
-              verdict:
-                match.matched === null
-                  ? "undecided"
-                  : !match.matched
-                    ? "not_in_graph"
-                    : match.claim.kind === "quantity"
-                      ? match.estimate
-                        ? "estimated"
-                        : "unassessed"
-                      : match.claim.kind === "question"
-                        ? (match.standing ?? "unassessed")
-                        : (match.assessment?.status ?? "unassessed"),
-              ...match,
-            });
-            // Each judgment is readable as soon as it is made.
-            await progress({ claims_extracted: extracted.length, judgments });
-          }
-          return { claims_extracted: extracted.length, judgments };
-        }
-      )
-  );
-
-  server.registerTool(
     "get_text_analysis",
     {
       title: "Get a text analysis's result",
       description:
-        "Read an analysis started by extract_claims or assess_text. status is " +
-        "\"processing\" while it runs (result holds what is ready so far: " +
-        "for assess_text, the judgments made so far), \"complete\" with the " +
+        "Read an analysis started by extract_claims. status is " +
+        "\"processing\" while it runs (result holds the claims recorded so " +
+        "far), \"complete\" with the " +
         "full result, or \"failed\" with an error. Only the account that " +
         "started an analysis can read it, and only for a day after it " +
         "finishes: the result quotes the text, which is not kept. Free.",
@@ -1617,22 +1516,23 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
             type: "text",
             text:
               "Fact-check the following document against the Minerval claim graph.\n\n" +
-              "Use the `assess_text` tool on the document. For each judged " +
-              "claim, report the verdict the graph " +
-              "returned, not your own recollection. `not_in_graph` means the " +
-              "graph holds no canonical claim for that assertion; `unknown` " +
-              "is an assessed status (the evidence is insufficient to " +
-              "assess), a finding to report as such; " +
+              "Use `extract_claims` on the document, then `match_claim` on each " +
+              "claim it returns. For each, report the verdict the graph " +
+              "returned, not your own recollection. A claim the graph does " +
+              "not hold, or holds with no assessment yet, is not assessed: " +
+              "say so; `unknown` is an assessed status (the evidence is " +
+              "insufficient to assess), a finding to report as such; " +
               "`undecided` means the Matcher reached no verdict (say so, do " +
-              "not read it as unknown); " +
-              "`unassessed` means the claim exists but has no assessment yet. " +
+              "not read it as unknown). " +
               "Watch the `stance` field: `denies` means the document asserts " +
               "the negation of the canonical claim, so invert the assessment " +
               "when judging the document's sentence, and `poses` means the " +
               "document asks the question without asserting either side. " +
-              "assess_text takes at most 50,000 characters a call, so " +
+              "extract_claims takes at most 50,000 characters a call, so " +
               "split a longer document on section boundaries. Cite each claim's " +
-              "`page_url`.\n\n" +
+              "`page_url`. Where claims that matter are unassessed or missing, " +
+              "`assess_text` funds a public mandate to assess the document's " +
+              "claims; it escrows owls, so ask before calling it.\n\n" +
               "Document:\n\n" +
               document,
           },

@@ -169,7 +169,7 @@ nothing else.
 
 | Permission | What it covers | Member | Deployment |
 | --- | --- | --- | --- |
-| `spend` | Spending or escrowing the organization's owls: opening a mandate with the public Grantmaker, approving its plan, funding and topping it up, adding to or withdrawing from a mandate, paying for a node's assessment or a request's work, asking a mandate for a fresh assessment, the paid reads (`match_claim`, `extract_claims`, `assess_text`), and the Assistant's own model calls while it acts as the organization | yes | yes |
+| `spend` | Spending or escrowing the organization's owls: opening a mandate with the public Grantmaker, approving its plan, funding and topping it up, adding to or withdrawing from a mandate, paying for a node's assessment or a request's work, asking a mandate for a fresh assessment, assessing a passage (`assess_text`), the paid reads (`match_claim`, `extract_claims`), and the Assistant's own model calls while it acts as the organization | yes | yes |
 | `buy` | Buying owls for the organization, paid by the person through Stripe | yes | no |
 | `speak` | Putting words on the public record in the organization's name: contributions, stated views, appeals, raising an issue, challenging a prize claim | yes | yes |
 | `propose` | Proposing claims and artifacts, and submitting sources | yes | yes |
