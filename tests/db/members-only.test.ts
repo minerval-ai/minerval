@@ -1048,8 +1048,8 @@ describe("release a page to readers who do not read its label, over HTTP", () =>
       const asked = await as(director, { method: "POST", url: "/releases", payload: body });
       expect(asked.statusCode, asked.body).toBe(201);
       const releaseId = asked.json().release_id as string;
-      // A gate starts from the Redactor's decision. This one is set to a person's decision as well, which is an
-      // administrator's to set for the gate as a whole; a person who directs, or who releases, may not.
+      // A gate starts with a person deciding as well; it is set here explicitly, which is an administrator's to
+      // set for the gate as a whole; a person who directs, or who releases, may not.
       const gateId = asked.json().boundary_id as string;
       expect((await as(director, { method: "PUT", url: `/gates/${gateId}/settings`, payload: { mode: "person" } })).statusCode).toBe(403);
       expect((await as(releaser, { method: "PUT", url: `/gates/${gateId}/settings`, payload: { mode: "person" } })).json().code).toBe("NOT_YOURS_TO_SET");

@@ -5,11 +5,11 @@
  * routes for models under test are held until the session pre-registers,
  * each plan is recorded with its hash on the row and the run in order, an
  * amendment needs its reason, and what the session hands back (its report,
- * its workspace, its transcript) is kept, the report filed as a source on
+ * its transcript) is kept, the report filed as a source on
  * the claim it bears on with its pre-registration.
  */
 import { fetchListInForce } from "../../src/services/egress-hosts.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import type { AddressInfo } from "node:net";
@@ -38,13 +38,26 @@ let gateway: Gateway;
 let gatewayUrl = "";
 
 beforeAll(async () => {
-  noteStoredSettings({ EXPERIMENT_SESSIONS_ENABLED: "true", EXPERIMENT_SESSION_HOUR_COST_MICRO_USD: String(3600 * OWL) });
+  noteStoredSettings({
+    EXPERIMENT_SESSIONS_ENABLED: "true",
+    EXPERIMENT_SESSION_REPO: "org/experiments",
+    EXPERIMENT_SESSION_HOUR_COST_MICRO_USD: String(3600 * OWL),
+  });
+  // GitHub, asked whether the experiments repository is private, says it is;
+  // every other request (the gateway's) goes through.
+  const realFetch = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+    String(input).includes("/repos/org/experiments")
+      ? new Response(JSON.stringify({ private: true }), { status: 200 })
+      : realFetch(input, init)
+  );
   gateway = startGateway(0, () => {});
   await new Promise((r) => gateway.server.once("listening", r));
   gatewayUrl = `http://127.0.0.1:${(gateway.server.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
+  vi.restoreAllMocks();
   await gateway.close();
   noteStoredSettings({});
 });
@@ -133,7 +146,6 @@ describe("experiment sessions", () => {
     if (!res.ok) throw new Error(res.message);
 
     const seen: Record<string, unknown> = {};
-    const workspace = gzipSync(Buffer.from("analysis.py and logs"));
     const launcher = fakeLauncher(async (spec, url) => {
       const post = (path: string, body: unknown) => fetch(`${url}${path}`, { method: "POST", headers: auth(spec), body: JSON.stringify(body) });
       seen.start = await (await fetch(`${url}/session`, { headers: auth(spec) })).json();
@@ -150,7 +162,8 @@ describe("experiment sessions", () => {
       await new Promise((r) => setTimeout(r, 120));
       await post("/session/result", {
         report: { outcome: "Paraphrase lowered the refusal rate by 7 points (95% CI 3 to 11).", kind: "new", findings: [] },
-        workspace_tgz_b64: workspace.toString("base64"),
+        // No history: pushing a bundle is tested against a local repository (tests/unit/experiment-session).
+        workspace_bundle_b64: null,
         transcript_gz_b64: gzipSync(Buffer.from('{"type":"user"}\n')).toString("base64"),
       });
     });
@@ -159,6 +172,7 @@ describe("experiment sessions", () => {
 
     expect(seen.start).toMatchObject({
       session_id: res.sessionId,
+      branch: `experiment/${res.sessionId}`,
       brief: BRIEF,
       claims: [{ id: claim }],
       providers_under_test: { anthropic: { base_path: "/test" } },
@@ -186,8 +200,8 @@ describe("experiment sessions", () => {
       [2, false],
     ]);
     expect(session.report).toMatchObject({ outcome: expect.stringContaining("7 points") });
-    expect(session.workspace_bytes).toBe("analysis.py and logs".length);
-    expect(await getExperimentArchive(res.sessionId, "workspace")).toEqual(workspace);
+    expect(session.branch).toBeNull();
+    expect(await getExperimentArchive(res.sessionId, "workspace")).toBeNull();
     expect(session.transcript_bytes).toBe('{"type":"user"}\n'.length);
     expect(launcher.stopped).toEqual([`fake-${res.sessionId}`]);
     expect(await owlBalance(person)).toBe(100 * OWL - session.spent_micro_usd);
@@ -213,6 +227,15 @@ describe("experiment sessions", () => {
     expect(report).toContain(hash(PLAN));
     expect(report).toContain("Amendment 1");
     expect(report).toContain("designed and run by");
+    // A branch with files taken out of its history says which, and that its commits were rewritten.
+    const onBranch = renderExperimentReport({
+      ...session,
+      branch: `experiment/${session.id}`,
+      head_sha: "a".repeat(40),
+      report: { ...session.report, workspace_left_out: ["data/big.parquet"] },
+    });
+    expect(onBranch).toContain(`branch experiment/${session.id} (aaaaaaaaaaaa)`);
+    expect(onBranch).toContain("rewritten to leave out data/big.parquet");
     const messages = await rawQuery<{ body: string }>(
       `SELECT body FROM node_messages WHERE node_id = $1 AND trigger = 'experiment_session_result'`,
       [claim]

@@ -143,9 +143,10 @@ export async function unwall(extraNodes: string[] = []): Promise<void> {
 
 /**
  * Set the gate between two labels (or to outside, with `to` null) to a
- * person's decision, as an administrator would. A gate starts from the
- * Redactor's decision; the tests of what a person at the gate does set
- * this first. Returns the gate's id.
+ * person's decision, as an administrator would. A gate starts there for
+ * anything carrying text from the label, but a test may have set it
+ * otherwise; the tests of what a person at the gate does set this first.
+ * Returns the gate's id.
  */
 export async function personDecidesAt(from: string, to: string | null, mode: "person" | "redactor" | "open" = "person"): Promise<string> {
   const { ensureBoundaryPolicy } = await import("../../src/services/redaction-policy.js");
