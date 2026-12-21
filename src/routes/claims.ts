@@ -508,6 +508,23 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
+  // GET /claims/search — the query belongs in the path. Without this route
+  // the request falls to GET /claims/:claim_id and is refused for "search"
+  // not being an id, which says nothing about where the query goes.
+  app.get("/search", {
+    schema: { tags: ["claims"], summary: "Says where the search query goes: GET /claims/search/{query}" },
+    handler: async (request, reply) =>
+      reply.code(400).send({
+        error: {
+          code: "QUERY_IN_PATH",
+          message:
+            "Put the search text in the path, URL-encoded: GET /claims/search/{query}. " +
+            "limit, min_similarity, assessed and the other filters stay in the query string.",
+          request_id: request.id,
+        },
+      }),
+  });
+
   // GET /claims/search/:query
   app.get<{ Params: { query: string }; Querystring: Record<string, string> }>(
     "/search/:query",

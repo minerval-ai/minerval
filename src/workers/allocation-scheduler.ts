@@ -331,9 +331,9 @@ export async function allocationSchedulerTick(
           trigger: "staleness_check",
           context:
             `Cadence check: this claim's current assessment is ${claim.days_old} ` +
-            `days old, past its reassessment interval. Re-examine whether the ` +
-            `evidence landscape has moved; if nothing material changed, ` +
-            `re-affirm cheaply and record a low marginal_yield.`,
+            `days old, past its reassessment interval. The question for this ` +
+            `pass: has anything that bears on the claim changed since then, ` +
+            `in the evidence, the argument or the world (§IV.6)?`,
         })
       );
       result.stalenessEnqueued++;

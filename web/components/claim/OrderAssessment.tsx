@@ -15,8 +15,9 @@ interface OrderView {
 }
 
 // The claim page's order surface: one button that becomes a live status line.
-// Everything is transparent about money: the button carries the ceiling ("up
-// to 2 owls"), a pending order is cancellable and uncharged, the ceiling is
+// Everything is transparent about money: the button carries the ceiling the
+// deployment sets for an assessment (read with the poll, so it is never a
+// figure written here), a pending order is cancellable and uncharged, the ceiling is
 // charged only when the run starts, and whatever the run doesn't use settles
 // back afterward. Polls while an order is open; when the assessment lands
 // the page refreshes and the real verdict replaces this.
@@ -45,6 +46,9 @@ export function OrderAssessment({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [underWay, setUnderWay] = useState<AssessmentUnderWay | null>(initialUnderWay);
+  // The most an assessment costs here, once the poll has read it.
+  const [cap, setCap] = useState<number | null>(null);
+  const ceiling = cap === null ? null : `${cap} ${cap === 1 ? "owl" : "owls"}`;
   const doneRef = useRef(false);
   // Whether this node was unassessed when the line was drawn: a judgment
   // appearing then means the pass it showed has landed.
@@ -60,8 +64,10 @@ export function OrderAssessment({
         signed_in: boolean;
         under_way?: AssessmentUnderWay | null;
         assessed?: boolean;
+        cap_owls?: number | null;
       };
       setSignedIn(data.signed_in);
+      if (typeof data.cap_owls === "number") setCap(data.cap_owls);
       setOrder(data.order);
       setUnderWay(data.under_way ?? null);
       if (awaitingFirst.current && data.assessed && !doneRef.current) {
@@ -149,8 +155,8 @@ export function OrderAssessment({
   if (signedIn === false) {
     return (
       <p className="order-line">
-        <a href="/signin">Sign in</a> to have this claim assessed. It costs
-        at most 2 owls, and new accounts start with 5 free.
+        <a href="/signin">Sign in</a> to have this claim assessed. The price
+        is a ceiling shown before you order, and new accounts start with 5 free owls.
       </p>
     );
   }
@@ -199,7 +205,7 @@ export function OrderAssessment({
           onClick={place}
           disabled={busy || blocked}
           // What the order does and costs, on the button rather than
-          // under it: the button already says "up to 2 owls".
+          // under it: the button already carries the ceiling.
           title={
             "Nothing has funded an assessment of this claim yet, and anyone can. " +
             "A Steward examines the evidence and records a verdict, usually within minutes. " +
@@ -210,14 +216,19 @@ export function OrderAssessment({
             "placing order…"
           ) : (
             <>
-              Assess this claim · up to{" "}
-              <OwlMark size={14} className="owl-mark" />2 owls
+              Assess this claim
+              {ceiling && (
+                <>
+                  {" "}· up to <OwlMark size={14} className="owl-mark" />
+                  {ceiling}
+                </>
+              )}
             </>
           )}
         </button>
       ) : (
         <button className="linklike" onClick={place} disabled={busy || blocked}>
-          {busy ? "placing order…" : "order a fresh assessment (up to 2 owls)"}
+          {busy ? "placing order…" : `order a fresh assessment${ceiling ? ` (up to ${ceiling})` : ""}`}
         </button>
       )}
       {error && <p className="form-error">{error}</p>}
