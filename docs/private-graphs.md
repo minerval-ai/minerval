@@ -53,7 +53,7 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 | The preflight and the gate on agents' work (docs/deployment.md) | Not a private deployment: the gate is open and the checks are information | |
 | The sweeps that work label by label (`everyLabel`) | | A graph's label is swept once it holds a node |
 
-**What is not built yet.** Artifacts at a graph's label, an organization's graph on the site (and its upkeep), and moving a graph elsewhere are the later steps of #1535. The Assistant on the site works on the public graph only.
+**What is not built yet.** An organization's graph on the site (and its upkeep), and moving a graph elsewhere are the later steps of #1535. The Assistant on the site works on the public graph only.
 
 **What it costs.** The database client keeps one pool of connections for each distinct clearance (`src/db/client.ts`): at most eight pools and twenty connections in use for a process, a pool closed once it has been quiet for ten seconds. That was sized for a deployment with a handful of labels and readers. On an open graph every reader with no graph shares one pool, and each person who reads a graph is a clearance of their own. What was measured is in the pull request that added this section.
 
@@ -64,6 +64,14 @@ Everything filed on an open graph is public unless the request says otherwise. A
 A label is named only by a session whose person reads it. A request with no credential, an API key or an access token made for the public graph, or a person naming a label that is not theirs is refused with `LABEL_NOT_READABLE`, in the same words whether or not a label of that name exists. A request given no label reads `public` alone, so nothing read from a private graph is written where everyone reads it.
 
 This is wired when the API starts (`registerOpenRequestLabel`, `src/server/plugins/request-label.ts`), where `PRIVATE_GRAPHS` allows graphs; with it off the routes take no `label`. `GET /claims/:claim_id` then says a node's `label` and the `versions` of its judgment to a reader at a graph's label, and to nobody else.
+
+### Artifacts in a graph
+
+An artifact (constitution §II.6) is proposed at a graph's label as any node is: `POST /claims/propose-artifact` takes the `label`, the proposal is reviewed there, and an artifact admitted is minted at the label with its specification, the material its proposer sent and everything its Steward writes (`artifact_specs`, `node_messages`, `artifact_documents`, each row at the label). What a private graph admits is §VIII.2's to say; the Contribution Reviewer's prompt cites it and adds nothing.
+
+On the site, "Artifacts" on `/home` (`web/app/home/AskForArtifact.tsx`) proposes a document (the kind `other`), a model, a list or a timeline by its title or specification, with optional material for a document or a model, on the public graph or in a graph the person reads; "Only you" makes the person's graph as it does for a source. A saved page's "Propose as an artifact" (`/ask/pages/:id`) offers the same choice of who reads the artifact where the person reads a graph. A safety case is proposed through the API or a connected agent.
+
+Saved pages (`save_page`, docs/accounts.md, "The Assistant") are as they were. The Assistant on the site works on the public graph, so a page is still the one place it keeps something private for its user.
 
 ### A key or a connection at a label
 

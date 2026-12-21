@@ -9,6 +9,8 @@ import {
 } from "../../../../lib/account-api";
 import { PageHead } from "@/components/PageHead";
 import { fmtDate } from "@/lib/format";
+import { graphLabelOptions } from "@/components/account/GraphLabelChoice";
+import { listMyGraphs } from "@/lib/your-graph";
 import { PageView } from "./PageView";
 
 export const metadata: Metadata = { title: "Page · Minerval" };
@@ -29,6 +31,9 @@ export default async function AskPagePage({ params }: { params: Promise<{ id: st
     throw err;
   }
 
+  // Where private graphs are made, an artifact proposed from the page may be kept in one.
+  const labels = graphLabelOptions(await listMyGraphs(session.externalId).catch(() => []));
+
   return (
     <div className="col-wide account ask-page">
       <PageHead
@@ -37,7 +42,7 @@ export default async function AskPagePage({ params }: { params: Promise<{ id: st
         title={page.title}
         meta={<>Saved {fmtDate(page.saved_at)}</>}
       />
-      <PageView key={page.saved_at} page={page} />
+      <PageView key={page.saved_at} page={page} labels={labels} />
     </div>
   );
 }

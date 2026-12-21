@@ -61,51 +61,68 @@ export function AddMaterial({
         </span>
         <textarea name="content" rows={4} />
       </label>
-      {choice && (
-        <fieldset className={styles.where}>
-          <legend>Who reads it</legend>
-          <label>
-            <input type="radio" name="label" value="" checked={where === ""} onChange={() => setWhere("")} />
-            <span>
-              <b>Anyone</b> It is filed on the public graph, and what it says is assessed there for everyone.
-            </span>
-          </label>
-          {options.map((o) => (
-            <label key={o.name}>
-              <input type="radio" name="label" value={o.name} checked={where === o.name} onChange={() => setWhere(o.name)} />
-              <span>
-                <b>{o.word}</b> It is filed in the private graph and read only there. Its text goes only to the
-                providers that graph&rsquo;s label is cleared for.
-              </span>
-            </label>
-          ))}
-          {options.length === 0 && mayMakeGraph && (
-            <label>
-              <input type="radio" name="label" value="only-you" checked={where === "only-you"} onChange={() => setWhere("only-you")} />
-              <span>
-                <b>Only you</b> It is filed in your private graph, which is made now if you have none. Its text goes
-                only to the model providers this site uses, which you can narrow afterwards.
-              </span>
-            </label>
-          )}
-          {options.length === 0 && mayMakeGraph && where === "only-you" && (
-            <label className={styles.nested}>
-              <input type="checkbox" name="propose" defaultChecked />
-              <span>
-                <b>Offer what it says about the world to the public graph</b> Only the wording of each claim,
-                question or quantity read from it is offered, as a proposal: not the document or anything else in
-                your graph. A Redactor keeps back wording about your own affairs, and asks you where it is unsure.
-                What is admitted there stays public. You can change this afterwards.
-              </span>
-            </label>
-          )}
-        </fieldset>
-      )}
+      {choice && <WhoReads options={options} mayMakeGraph={mayMakeGraph} where={where} setWhere={setWhere} />}
       <p className={styles.cost}>{cost}</p>
       {state.error && <p className="form-error">{state.error}</p>}
       <button type="submit" disabled={pending}>
         {pending ? "submitting…" : "Add source"}
       </button>
     </form>
+  );
+}
+
+// The one choice made with anything filed from the home page: the public
+// graph, or a label of a private graph the person reads. "Only you" is
+// offered before the person has a graph and makes it when first used.
+export function WhoReads({
+  options,
+  mayMakeGraph,
+  where,
+  setWhere,
+}: {
+  options: GraphLabelOption[];
+  mayMakeGraph: boolean;
+  where: string;
+  setWhere: (label: string) => void;
+}) {
+  return (
+    <fieldset className={styles.where}>
+      <legend>Who reads it</legend>
+      <label>
+        <input type="radio" name="label" value="" checked={where === ""} onChange={() => setWhere("")} />
+        <span>
+          <b>Anyone</b> It is filed on the public graph, and assessed there for everyone.
+        </span>
+      </label>
+      {options.map((o) => (
+        <label key={o.name}>
+          <input type="radio" name="label" value={o.name} checked={where === o.name} onChange={() => setWhere(o.name)} />
+          <span>
+            <b>{o.word}</b> It is filed in the private graph and read only there. Its text goes only to the
+            providers that graph&rsquo;s label is cleared for.
+          </span>
+        </label>
+      ))}
+      {options.length === 0 && mayMakeGraph && (
+        <label>
+          <input type="radio" name="label" value="only-you" checked={where === "only-you"} onChange={() => setWhere("only-you")} />
+          <span>
+            <b>Only you</b> It is filed in your private graph, which is made now if you have none. Its text goes
+            only to the model providers this site uses, which you can narrow afterwards.
+          </span>
+        </label>
+      )}
+      {options.length === 0 && mayMakeGraph && where === "only-you" && (
+        <label className={styles.nested}>
+          <input type="checkbox" name="propose" defaultChecked />
+          <span>
+            <b>Offer what it says about the world to the public graph</b> Only the wording of each claim,
+            question or quantity read from it is offered, as a proposal: not the document or anything else in
+            your graph. A Redactor keeps back wording about your own affairs, and asks you where it is unsure.
+            What is admitted there stays public. You can change this afterwards.
+          </span>
+        </label>
+      )}
+    </fieldset>
   );
 }

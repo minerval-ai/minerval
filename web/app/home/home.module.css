@@ -43,7 +43,7 @@
 
 .form { display: grid; gap: 0.7rem; max-width: 30rem; margin-top: 0.9rem; }
 .form > label { display: grid; gap: 0.2rem; font-family: var(--sans); font-size: 0.76rem; color: var(--ink-soft); }
-.form input[type="url"], .form input:not([type]), .form textarea {
+.form input[type="url"], .form input:not([type]), .form textarea, .form select {
   font-family: var(--serif); font-size: 0.92rem; padding: 0.4rem 0.6rem; color: var(--ink);
   background: var(--paper-card); border: 1px solid var(--rule); border-radius: 2px;
 }

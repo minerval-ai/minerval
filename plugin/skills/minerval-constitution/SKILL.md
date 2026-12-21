@@ -70,7 +70,7 @@ in general. For a specific question, go to the section:
 | Arguments for and against; machine-checked proofs | §III.2 |
 | Whether a region of the graph represents its subject | §III.4 |
 | Questions and their standing (answered, leaning, open, ill-posed) | §II.5 |
-| Artifacts: what they are, their specification, how they are judged | §II.6 |
+| Artifacts: what they are, their specification, which the public graph admits, how they are judged | §II.6 |
 | How a claim is assessed; consensus versus evidence; a source's interest | §IV.1 |
 | The statuses, verdict confidence, credence, estimates for quantities | §IV.2 |
 | Why every verdict carries its reasoning | §IV.4 |
