@@ -17,7 +17,7 @@
  * where this process knows that (enforcementLastKnown), so nothing the
  * public graph does or serves changes.
  */
-import { enforcementLastKnown } from "../db/clearance.js";
+import { labelsBearOnThisWork } from "../db/clearance.js";
 import { rawQuery } from "../db/client.js";
 import { baseLabel, layerRank } from "../labels.js";
 import { currentLabel } from "../llm/usage-context.js";
@@ -43,9 +43,14 @@ export type JudgmentTable =
  * one-label path in that moment on a deployment with more labels has done
  * nothing the database does not catch: a write to a row at another label
  * is refused there.
+ *
+ * It is also the answer for work that reads only what anyone may, on a
+ * graph that defines no label of its own and holds accounts' private graphs
+ * (db/clearance.ts, labelsBearOnThisWork): every row such work can meet is
+ * at `public`, and it is served as it was before any graph existed.
  */
 export function oneLabelOnly(): boolean {
-  return enforcementLastKnown() !== true;
+  return !labelsBearOnThisWork();
 }
 
 /**
