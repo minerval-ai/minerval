@@ -55,6 +55,7 @@ vi.mock("../../../src/services/action-service.js", () => ({
   ensureRequestActions: vi.fn(async () => null),
 }));
 vi.mock("../../../src/services/request-service.js", () => ({
+  REQUEST_TITLE_MAX: 120,
   getRequest: vi.fn(async () => state.request),
   notifyRequestKeeper: vi.fn(async (...args: unknown[]) => {
     state.notified.push(args);

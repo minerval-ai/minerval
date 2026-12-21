@@ -11,15 +11,18 @@
  *     spend, its report, its branch.
  *   GET  /eval-sessions/:id/report   the report as text: the address the
  *     report is filed at as a source on the claims it bears on.
+ *   GET  /eval-sessions/:id/files    one path of its branch: a directory's
+ *     entries, or a file's text in windows, read at the pushed commit.
  *   GET  /eval-sessions/:id/transcript  the session's transcript (gzipped
  *     JSONL), for whoever commissioned it or funds the mandate that did.
  *   POST /eval-sessions/:id/cancel   stop it; what it spent is settled.
  *
- * Reads of one session are open to whoever may read its label, like a
- * research run's report; the transcript, which is the session's raw
+ * Reads of one session, its branch's files included, are open to whoever
+ * may read its label, like a research run's report; the transcript, which is the session's raw
  * working, is its commissioner's.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { readSessionFiles, SessionFilesError, SESSION_FILES_QUERY } from "../services/session-files.js";
 import { presentsCredentials } from "../server/plugins/auth.js";
 import { optionalAuthHook } from "../server/optional-auth.js";
 import { requirePermission } from "../server/require-permission.js";
@@ -160,6 +163,31 @@ export async function evalSessionsRoutes(app: FastifyInstance): Promise<void> {
       const session = await getEvalSession(request.params.id);
       if (!session) return reply.code(404).send({ error: `No eval session ${request.params.id}.` });
       return reply.type("text/plain; charset=utf-8").send(renderEvalReport(session));
+    },
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { path?: string; offset?: number; max_chars?: number } }>("/eval-sessions/:id/files", {
+    schema: {
+      tags: ["eval-sessions"],
+      summary:
+        "One path of an eval session's branch, at the commit the worker pushed: a directory's entries, or a file's text in windows",
+      params: idParams,
+      querystring: SESSION_FILES_QUERY,
+    },
+    preHandler: [optionalAuth],
+    handler: async (request, reply) => {
+      try {
+        return await readSessionFiles({
+          kind: "eval",
+          id: request.params.id,
+          path: request.query.path,
+          offset: request.query.offset,
+          maxChars: request.query.max_chars,
+        });
+      } catch (err) {
+        if (err instanceof SessionFilesError) return reply.code(err.status).send({ error: err.message });
+        throw err;
+      }
     },
   });
 

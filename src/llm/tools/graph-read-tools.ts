@@ -3,9 +3,10 @@
  *
  * These are the reads any agent reasoning ABOUT the graph needs: find claims,
  * open one in full, walk down into what it rests on, walk up into what rests
- * on it, and open one of its arguments (#541). They cost no LLM tokens of
- * their own and touch no money, so every agent gets the same five
- * regardless of what else it is allowed to do.
+ * on it, open one of its arguments (#541), and read what the graph holds
+ * from one document and how the document is used (source-read-tools.ts).
+ * They cost no LLM tokens of their own and touch no money, so every agent
+ * gets the same reads regardless of what else it is allowed to do.
  *
  * The reads themselves are defined once and served to outside callers over
  * MCP too: get_claim in services/claim-view-service.ts (#774), and
@@ -39,6 +40,7 @@ import { describeIdShape, isMalformedIdError } from "../seen-ids.js";
 import { repairRead, type IdTarget } from "./id-repair.js";
 import { overlaid } from "../../services/overlay-service.js";
 import { annotateOpenActions } from "../../services/open-actions-service.js";
+import { SOURCE_READ_TOOL_NAMES, executeSourceReadTool, getSourceReadToolDefinitions } from "./source-read-tools.js";
 
 export const GRAPH_READ_TOOL_NAMES = [
   "search_claims",
@@ -46,6 +48,7 @@ export const GRAPH_READ_TOOL_NAMES = [
   "get_decomposition",
   "get_dependents",
   "get_argument",
+  ...SOURCE_READ_TOOL_NAMES,
 ] as const;
 
 /**
@@ -193,7 +196,14 @@ export function getGraphReadToolDefinitions(): Tool[] {
     description: d.name === "search_claims" ? d.description : d.description + ID_REPAIR_NOTE,
     input_schema: d.input_schema,
   }));
-  return [search!, getClaimToolDefinition(), decomposition!, dependents!, getArgumentToolDefinition()];
+  return [
+    search!,
+    getClaimToolDefinition(),
+    decomposition!,
+    dependents!,
+    getArgumentToolDefinition(),
+    ...getSourceReadToolDefinitions(),
+  ];
 }
 
 /** The id each read takes, and what it names. */
@@ -290,6 +300,8 @@ async function executeGraphReadToolUnchecked(
   name: string,
   input: Record<string, unknown>
 ): Promise<string | null> {
+  const sourceRead = await executeSourceReadTool(name, input);
+  if (sourceRead !== null) return sourceRead;
   if (name === "get_claim") {
     const view = await getClaimView(String(input.claim_id ?? ""), {
       include: Array.isArray(input.include) ? input.include.map(String) : [],

@@ -28,6 +28,7 @@ import { getProgramOfficerSystemPromptBlocks } from "../prompts/program-officer.
 import { getGraphReadToolDefinitions, executeGraphReadTool } from "../tools/graph-read-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { executeLookoutTool, getLookoutToolDefinitions } from "../tools/lookout-tools.js";
 import { createReportTools } from "../tools/report-tools.js";
 import { createCandidateTools } from "../tools/candidate-tools.js";
@@ -142,7 +143,7 @@ export function commissionForMandate(): Tool {
     "or any open row on the ledger by its " +
     `action_id (an ingest, a curation, an audit${researcher ? ", work on a request" : ""}; an inbox ` +
     "item names its row), with a budget from the operating policy and the " +
-    "costing skill (the high end, unless the operating policy says otherwise), " +
+    "costing skill, " +
     "a tier, a brief for the Steward, and your reason for the public record. " +
     "The brief reaches the node's Steward as a message; it may not name the " +
     "mandate or describe its mission. Runs count against the mandate's pace as they " +
@@ -340,7 +341,7 @@ export function getOfficerToolDefinitions(role: Role): Tool[] {
   // The lookout tools (lookout-tools.ts), on the mandate's own lookouts,
   // whose raises the officers work: posting, changing and reading them, as
   // the Grantmaker does.
-  const base = [DECIDE_PETITIONS, commissionForMandate(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), getFeedItemsToolDefinition(), ...getLookoutToolDefinitions(), ...costing];
+  const base = [DECIDE_PETITIONS, commissionForMandate(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), getFeedItemsToolDefinition(), getSessionFilesToolDefinition(), ...getLookoutToolDefinitions(), ...costing];
   return role === "officer" ? [...base, ESCALATE] : [...base, WRITE_OPERATING_POLICY];
 }
 
@@ -1048,6 +1049,8 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
   if (sqlOut !== null) return sqlOut;
   const feedItems = await executeFeedItemsTool(name, input);
   if (feedItems !== null) return feedItems;
+  const sessionFiles = await executeSessionFilesTool(name, input);
+  if (sessionFiles !== null) return sessionFiles;
   const lookout = await executeLookoutTool(name, input, {
     poster: { kind: "mandate", grantId: ctx.grant.id },
     createdBy: ctx.decidedBy,

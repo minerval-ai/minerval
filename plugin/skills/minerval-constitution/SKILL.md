@@ -62,13 +62,15 @@ in general. For a specific question, go to the section:
 | What is Minerval for; how is it unlike Wikipedia | Preamble, §I.1 |
 | What counts as a claim; claim versus argument, instance, definition, question | §II.1 |
 | When two wordings are one claim; a claim and its denial are one node | §II.2 |
+| When one statement is several claims, and when a claim is split | §II.1, §II.9 |
 | Why the canonical wording reads as it does | §II.3 |
 | Quantities: their definitions, readings, and estimates | §II.4 |
 | A source's own wording and framing | §II.7 |
 | Why a claim has subclaims; what a decomposition shows | §III.1 |
 | Arguments for and against; machine-checked proofs | §III.2 |
+| Whether a region of the graph represents its subject | §III.4 |
 | Questions and their standing (answered, leaning, open, ill-posed) | §II.5 |
-| Artifacts: what they are, their specification, how they are judged | §II.6 |
+| Artifacts: what they are, their specification, which the public graph admits, how they are judged | §II.6 |
 | How a claim is assessed; consensus versus evidence; a source's interest | §IV.1 |
 | The statuses, verdict confidence, credence, estimates for quantities | §IV.2 |
 | Why every verdict carries its reasoning | §IV.4 |
@@ -81,7 +83,7 @@ in general. For a specific question, go to the section:
 | Who does what: Steward, Matcher, Curator, Reviewer, Arbitrator, Redactor, Audit | Part VII |
 | Requests: work that would improve what the graph knows | §VII.3 |
 | Normative claims, and choices the argument leaves open | §I.3 |
-| What a private graph is, and what its admins owe the organization that runs it | §VIII.1 |
+| What a private graph is, and what its admins owe its owner | §VIII.1 |
 | What a private graph holds, and what belongs in one | §VIII.2 |
 | Labels: who may read what, and which outside services a run's text reaches | §VIII.3 |
 | Why a node can carry more than one judgment, one at each label | §VIII.4 |

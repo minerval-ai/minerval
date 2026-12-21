@@ -2,16 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { ClaimDetail } from "@/lib/types";
-import type { DataSource } from "@/lib/data";
 import { ALL_FEATURES_ON, featureOn, type Features } from "@/lib/features";
-import { GraphView } from "@/components/graph/GraphView";
+import { HomeGraph } from "./HomeGraph";
 import { Swatch } from "@/components/Assessment";
 import { AnnotatedDemo } from "./AnnotatedDemo";
 import styles from "./home.module.css";
 
 // The three-surface tabs (issue #80): the same graph served three ways. The
-// graph tab embeds the live claim map (GraphView in embed mode); the extension
+// graph tab sets the whole graph's map into the page (HomeGraph); the extension
 // tab holds the annotated-web demo; the MCP & API tab says what an agent can
 // do and what it costs, with a setup snippet per client, and leaves the tools
 // themselves to /docs/tools, which reads them from the server.
@@ -73,12 +71,10 @@ const CAPABILITIES: { title: string; what: string; cost: string; href: string }[
 const VERDICTS = ["verified", "supported", "inconclusive", "doubtful", "contradicted", "unknown"];
 
 export function Surfaces({
-  detail, source, features = ALL_FEATURES_ON, emptyMapNote, apiBase,
+  features = ALL_FEATURES_ON, emptyMapNote, apiBase,
 }: {
-  detail: ClaimDetail | null;
-  source: DataSource;
   features?: Features;
-  // What the map's place says when there is no claim to open on: a
+  // What the map's place says when there is nothing on it yet: a
   // members-only deployment says why in its own terms (#1092).
   emptyMapNote?: string;
   // A members-only deployment's own API address, which the setup snippets
@@ -118,41 +114,13 @@ export function Surfaces({
         ))}
       </div>
 
-      {/* ---- 01 · the graph: the live claim map ---- */}
+      {/* ---- 01 · the graph: the whole graph's map ---- */}
       <div id="panel-graph" role="tabpanel" aria-labelledby="tab-graph" hidden={tab !== "graph"}>
         <div className={styles.mapbox}>
-          <div className={styles.mapbar}>
-            <span className="sc">
-              Claim map · {source === "live" ? "click a claim to open it full-screen" : "click a claim to focus on it"}
-            </span>
-            {/* only claim "live" when the data actually is; the fixture
-                fallback owns up to being a sample */}
-            {source === "live" ? (
-              <span className={styles.live}>
-                <span className={styles.pulse} aria-hidden />live · interactive
-              </span>
-            ) : (
-              <span className={styles.live}>sample · interactive</span>
-            )}
-          </div>
-          {detail ? (
-            <GraphView initialDetail={detail} source={source} embed features={features} />
-          ) : (
-            <p style={{ padding: "2rem", color: "var(--muted)", fontFamily: "var(--sans)", fontSize: ".85rem" }}>
-              {emptyMapNote ?? "The map opens once a claim is available."}{" "}
-              <Link href="/claims">Browse the claims →</Link>
-            </p>
-          )}
+          <HomeGraph emptyNote={emptyMapNote} />
         </div>
         <p className={styles.mapLinks}>
-          {/* full-screen opens the claim the embedded map is showing (#252) */}
-          {detail && (
-            <>
-              <Link className={styles.cta} href={`/claims/${detail.claim.id}/map`}>Open the map full-screen →</Link>
-              <span style={{ color: "var(--faint)" }}> · </span>
-            </>
-          )}
-          <Link className={styles.cta} href="/claims">Browse all claims</Link>
+          <Link className={styles.cta} href="/graph">Search the graph →</Link>
         </p>
       </div>
 

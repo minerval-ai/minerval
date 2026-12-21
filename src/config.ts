@@ -431,12 +431,6 @@ const configSchema = z.object({
   // run, which settles back well under it.
   capExtensionAnalysisOwls: z.coerce.number().default(1),
   capTextAnalysisOwls: z.coerce.number().default(0.1),
-  // An assess_text call's cap is also its run budget: the Extractor and a
-  // Matcher for each judged claim (up to 20, each with up to
-  // matcherBudgetUsd) spend from it, and a Matcher gets no more than the run
-  // has left. Set for the most claims a call may judge, not the average
-  // call, which settles back well under it.
-  capTextAssessmentOwls: z.coerce.number().default(10),
   // One lookout run (kind 'lookout_run'): an agent reading its brief, its
   // inbox, the graph and the open web, and raising candidates. The run is
   // shown this as its budget and works to it, so it is set for a run that
@@ -472,7 +466,7 @@ const configSchema = z.object({
   // The strong variant's ceiling (#756): the same partition read by
   // consistencyStrongModel, a standard-tier reader that catches more of the
   // subtle tensions the sweep exists for. About 256 nodes at its
-  // price-based estimate (Sonnet 5.5's list rates, about 0.039 owl a node).
+  // price-based estimate (Sonnet 5.6's list rates, about 0.039 owl a node).
   capConsistencySweepStrongOwls: z.coerce.number().default(10),
   // The budget a paid assessment's Steward pass works to (an order, or a
   // proposal's first pass), shown to the Steward and enforced on its paid
@@ -848,38 +842,23 @@ const configSchema = z.object({
   // payer chose (docs/allocation.md, "Commissions and budgets"). Paid
   // express orders always use the strong model — the buyer pays for the
   // real thing.
-  // Production sets it to the frontier tier (Fable 5.2), so the strong
-  // variant is a different model from the standard pass (Opus 5.5) and the
-  // upgrade the allocators price is a real one.
+  // Production sets it to the frontier tier (Opus 5.6), the model the
+  // standard pass runs on too: there the strong variant is the same model
+  // at high effort, with a larger budget.
   stewardStrongModel: z.string().default(""),
-  // Expected-cost priors for one Steward pass, in owls, by tier — the EC
-  // denominators of the allocators' value/cost ordering, used until enough
-  // recent runs exist for the live figure (cost-estimate-service.ts).
+  // What one Steward pass is funded at, in owls, by tier: the budget a
+  // pass gets when whoever commissions it names none, and the cost in the
+  // allocators' value/cost ordering (cost-estimate-service.ts). A stated
+  // figure, never read back from what runs spent: a run stops inside its
+  // budget, so a figure taken from spend can only fall.
   //
-  // Re-based on the first live epoch, where 0.15/0.9 turned out to be an order
-  // of magnitude low: 58 metered Fable 5 steward runs came in at p50 2.10 owls
-  // and p80 3.30. A prior that low is not a harmless guess — it under-funds
-  // every action until the live series exists, and the shortfall is spent off
-  // the escrow without passing through an allocation, so it escapes the
-  // mandate's pace entirely. These now sit near the p80 of a real run at
-  // each tier, which is what the live estimate converges to.
-  estStewardRunCostOwls: z.coerce.number().default(1.4),
-  estStewardRunCostStrongOwls: z.coerce.number().default(3.3),
-  costEstimateWindowDays: z.coerce.number().default(14),
-  costEstimateMinRuns: z.coerce.number().default(5),
-  // Which point of the recent-run cost distribution the estimate takes.
-  //
-  // The estimate is a CAP: the allocator covers an action for it, the run costs
-  // what it costs, and the excess is drawn off the escrow outside any
-  // allocation — unpaced by the pace. Run cost is right-skewed (mean 2.31
-  // owls against a p90 of 4.36 and a max of 7.01 in the first epoch), so the
-  // mean under-funds about half of all runs and always in the expensive
-  // direction. p80 funds the large majority outright.
-  //
-  // Higher is tighter but slower: a bigger per-action estimate means fewer
-  // actions clear the same pace. 0.5 reproduces the old median-ish
-  // behaviour if throughput ever matters more than pacing accuracy.
-  costEstimatePercentile: z.coerce.number().min(0).max(1).default(0.8),
+  // 5 at the standard tier is the high end of what a first pass that has
+  // to read its sources needs (skills/costing, "For every administrator"):
+  // a budget the pass is expected to finish inside, at perhaps 2 spent,
+  // with the rest returned. 8 at the strong tier; the first live epoch's
+  // uncapped runs on a frontier model ran to 7.01 owls (p80 3.30, p90 4.36).
+  estStewardRunCostOwls: z.coerce.number().default(5),
+  estStewardRunCostStrongOwls: z.coerce.number().default(8),
   // The background lane's total metered spend per UTC day, in owls
   // (0 = uncapped). This replaces "drain the queue": the highest value/cost
   // actions run until the day's budget is gone, and the rest wait.
@@ -1109,7 +1088,7 @@ const configSchema = z.object({
   formalizationReviewAwardOwls: z.coerce.number().min(0).default(100),
 
   // --- Mathematics: the solver (§III.2) ---
-  // The solver runs on the frontier tier (Fable 5.2: a multi-hour proof
+  // The solver runs on the frontier tier (Opus 5.6: a multi-hour proof
   // attempt is the long-horizon work that model is for, and the attempt's
   // dollar ceiling bounds what it spends) and only on a long-run family: the
   // loop needs one that takes `effort`, streams 128K-token turns, and carries
@@ -1270,6 +1249,13 @@ const configSchema = z.object({
   // names another. The models it experiments on are any the deployment's
   // providers serve.
   experimentSessionModel: z.string().default(MODELS.strong),
+  // The repository a session's history is pushed to, as its branch
+  // (experiment/<session id>), as owner/name. None by default: a session's
+  // commits can quote its brief and the claims it bears on, so each
+  // deployment names a repository of its own, private unless anyone reads
+  // the deployment and its sessions work at an open label, and sessions
+  // cannot be switched on until it does (settingsThatDisagree).
+  experimentSessionRepo: z.string().default(""),
   // What an hour of a session's container is charged at, in micro-USD, on
   // the session's own budget beside its model calls.
   experimentSessionHourCostMicroUsd: z.coerce.number().int().min(0).default(250_000),
@@ -1508,13 +1494,13 @@ const configSchema = z.object({
   matcherModel: modelId(OPENROUTER_MODELS.flash),
   // The Steward assesses AND decomposes the "main" claims — the load-bearing
   // epistemic work. Default Sonnet keeps tests cheap; production sets
-  // STEWARD_MODEL=claude-opus-5-5 so the most important claims get the deepest
+  // STEWARD_MODEL=claude-opus-5-6 so the most important claims get the deepest
   // judgment (issue #77). The importance-priority drain means the strong tier
   // only ever runs on the top of the queue.
   stewardModel: modelId(MODELS.sonnet),
   // The Curator adjudicates merges/splits and proposes structure — recognizing
   // duplicates saturates, but a contested split is judgment, so production runs
-  // it on the strong tier, Opus 5.5 (CURATOR_MODEL).
+  // it on the strong tier, Opus 5.6 (CURATOR_MODEL).
   curatorModel: modelId(MODELS.sonnet),
   // The Extractor authors the graph's language: given an arbitrary document —
   // whose framing it must not adopt and whose text is wholly untrusted — it
@@ -1524,7 +1510,7 @@ const configSchema = z.object({
   // It also runs ONCE PER DOCUMENT rather than once per claim (6 sources
   // yielded 41 claims in the first live epoch), so tier here is cheap
   // leverage, and its cost is already attributed to the mandate that chose
-  // the source. Production sets EXTRACTOR_MODEL=claude-opus-5-5.
+  // the source. Production sets EXTRACTOR_MODEL=claude-opus-5-6.
   //
   // Until this existed the extractor had no knob at all: no env, no config,
   // and no model passed by its caller, so it silently ran the cheap
@@ -1549,7 +1535,7 @@ const configSchema = z.object({
       }
     }),
   // Arbitration is the highest-stakes governance call; production sets
-  // ARBITRATION_MODEL=claude-fable-5-2 (the frontier tier: few runs, each one
+  // ARBITRATION_MODEL=claude-opus-5-6 (the frontier tier: few runs, each one
   // final).
   arbitrationModel: modelId(MODELS.sonnet),
   // The Grantmaker runs the granting conversation: mandate design, cost
@@ -1558,9 +1544,9 @@ const configSchema = z.object({
   // user-facing work where a weak model would be a false economy.
   grantmakerModel: modelId(MODELS.frontier),
   // The Assistant works for one user, who pays for it at metered cost: the
-  // strongest model by default (the one a Steward's strong pass and the
-  // Grantmaker run on), with the tier below as the user's cheaper choice
-  // for a conversation.
+  // model a Steward's strong pass and the Grantmaker run on. Where the
+  // standard one names a different model, a user may choose it for a
+  // conversation.
   assistantModel: modelId(MODELS.frontier),
   assistantStandardModel: modelId(MODELS.strong),
   // Names a conversation from its first message: a few words from a small
@@ -1591,7 +1577,7 @@ const configSchema = z.object({
   // The Lookout: a standing watch a mandate or a node's Steward posts
   // (docs/allocation.md, "Lookouts"). It decides what is worth raising and,
   // from the budget it holds, what is worth paying for, so it runs on the
-  // model the other administrators' judgment runs on in production, Opus 5.5,
+  // model the other administrators' judgment runs on in production, Opus 5.6,
   // with web search like every model (tools/web-search-tool.ts). A
   // Grantmaker or Steward can pin any other model on a lookout
   // (lookouts.model). Pinned identically in infra/lib/deployment-settings.ts;
@@ -1849,6 +1835,9 @@ const configSchema = z.object({
   // whatever the deployment holds. Independent of PRIVATE_RUN_FETCHES: that
   // rule says which addresses a run may use, this one where they may lead.
   fetchAllowlist: z.enum(["auto", "on", "off"]).default("auto"),
+  // Whether an account may make a private graph here (docs/private-graphs.md).
+  // "auto" is on in a members-only deployment and off on an open graph.
+  privateGraphs: z.enum(["auto", "on", "off"]).default("auto"),
   // Where every fetch goes through a proxy that resolves the host itself
   // and refuses a non-public address (an eval session's gateway, which is
   // the container's only way out and whose network resolves no outside
@@ -1946,7 +1935,8 @@ export function settingsThatDisagree(
   config: Pick<
     Config,
     "owls" | "reads" | "stripeSecretKey" | "usageReportUrl" | "usageReportDir" | "evalSessionsEnabled" | "evalSessionRepo"
-  >,
+  > &
+    Partial<Pick<Config, "experimentSessionsEnabled" | "experimentSessionRepo">>,
   /** The free grants the deployment's own settings ask for, in owls: zero where it sets none. */
   grantsSet: { signup: number; monthly: number } = grantsSetBySettings()
 ): string | null {
@@ -1982,6 +1972,13 @@ export function settingsThatDisagree(
       "EVAL_SESSIONS_ENABLED is on but EVAL_SESSION_REPO names no repository. A session's branch is " +
       "pushed there, and its commits can quote the deployment's own material: name a private repository " +
       "the deployment's GitHub credential can push to, as owner/name, or turn eval sessions off."
+    );
+  }
+  if (config.experimentSessionsEnabled && !config.experimentSessionRepo?.trim()) {
+    return (
+      "EXPERIMENT_SESSIONS_ENABLED is on but EXPERIMENT_SESSION_REPO names no repository. A session's history " +
+      "is pushed there as its branch, and its commits can quote the deployment's own material: name a " +
+      "repository the deployment's GitHub credential can push to, as owner/name, or turn experiment sessions off."
     );
   }
   if (config.usageReportUrl && config.usageReportDir) {
@@ -2136,7 +2133,6 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     capSourceIngestOwls: env.CAP_SOURCE_INGEST_OWLS,
     capExtensionAnalysisOwls: env.CAP_EXTENSION_ANALYSIS_OWLS,
     capTextAnalysisOwls: env.CAP_TEXT_ANALYSIS_OWLS,
-    capTextAssessmentOwls: env.CAP_TEXT_ASSESSMENT_OWLS,
     capLookoutRunOwls: env.CAP_LOOKOUT_RUN_OWLS,
     capCorrespondentRunOwls: env.CAP_CORRESPONDENT_RUN_OWLS,
     capRequestMatchingOwls: env.CAP_REQUEST_MATCHING_OWLS,
@@ -2195,9 +2191,6 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     stewardStrongModel: env.STEWARD_STRONG_MODEL,
     estStewardRunCostOwls: env.EST_STEWARD_RUN_COST_OWLS,
     estStewardRunCostStrongOwls: env.EST_STEWARD_RUN_COST_STRONG_OWLS,
-    costEstimateWindowDays: env.COST_ESTIMATE_WINDOW_DAYS,
-    costEstimateMinRuns: env.COST_ESTIMATE_MIN_RUNS,
-    costEstimatePercentile: env.COST_ESTIMATE_PERCENTILE,
     backgroundDailyBudgetOwls: env.BACKGROUND_DAILY_BUDGET_OWLS,
     backgroundFallbackLaneEnabled: env.BACKGROUND_FALLBACK_LANE_ENABLED,
     mandateReviewEnabled: env.MANDATE_REVIEW_ENABLED,
@@ -2277,6 +2270,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     evalSessionAllowedHosts: env.EVAL_SESSION_ALLOWED_HOSTS,
     experimentSessionsEnabled: env.EXPERIMENT_SESSIONS_ENABLED,
     experimentSessionModel: env.EXPERIMENT_SESSION_MODEL || undefined,
+    experimentSessionRepo: env.EXPERIMENT_SESSION_REPO || undefined,
     experimentSessionHourCostMicroUsd: env.EXPERIMENT_SESSION_HOUR_COST_MICRO_USD || undefined,
     experimentSessionLauncher: env.EXPERIMENT_SESSION_LAUNCHER || undefined,
     experimentSessionImage: env.EXPERIMENT_SESSION_IMAGE || undefined,
@@ -2434,6 +2428,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     publicActsBy: env.PUBLIC_ACTS_BY || undefined,
     privateRunFetches: env.PRIVATE_RUN_FETCHES || undefined,
     fetchAllowlist: env.FETCH_ALLOWLIST || undefined,
+    privateGraphs: env.PRIVATE_GRAPHS || undefined,
     fetchProxyChecksAddresses: env.FETCH_PROXY_CHECKS_ADDRESSES,
     fetchAllowedHosts: env.FETCH_ALLOWED_HOSTS,
     webToolsOffFor: env.WEB_TOOLS_OFF_FOR,
@@ -2557,9 +2552,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
           `cheap default (${MODELS.sonnet}), the solver on ${MODELS.frontier}, ` +
           "and the Steward's money triggers on STEWARD_MODEL. " +
           "Fine for local dev; set the env(s) (production uses " +
-          `${MODELS.strong}, and ${MODELS.frontier} for STEWARD_STRONG_MODEL, ` +
-          "ARBITRATION_MODEL and SOLVER_MODEL) if this environment does real " +
-          "assessment work."
+          `${MODELS.strong}) if this environment does real assessment work.`
       );
     }
   }

@@ -57,7 +57,7 @@ import { microUsdToOwls } from "./owl.js";
 import { withOwlBalanceLock } from "./owl-ledger-service.js";
 import { createRegrant, spawnFundedMandate } from "./regrant-service.js";
 import { takeUpFromBelow } from "./request-adoption-service.js";
-import { fileRequest, RequestError, type RequestFiler } from "./request-service.js";
+import { fileRequest, REQUEST_TITLE_MAX, RequestError, type RequestFiler } from "./request-service.js";
 import { REQUEST_GROUP } from "./action-service.js";
 
 /** What a mandate made for a request from below records as where it came from (grants.mandate.origin). */
@@ -155,6 +155,8 @@ export async function askAbove(input: AskAboveInput): Promise<AskAboveResult> {
   let asked: { id: string };
   try {
     asked = await fileRequest({
+      // A person's own title, where it fits a request's; a longer one stays the mandate's alone.
+      title: input.title && input.title.trim().length <= REQUEST_TITLE_MAX ? input.title : null,
       ask: input.ask,
       why: input.why,
       satisfiedBy: input.satisfiedBy,

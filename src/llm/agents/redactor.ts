@@ -31,6 +31,7 @@ import { executeSkillTool, getActiveSkillToolDefinitions, isSkillTool } from "..
 import { executeGovernanceTool, getGovernanceToolDefinitions } from "../tools/governance-tools.js";
 import { executeSqlTool, getSqlToolDefinition } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import { createConnectionTools, withConnectionsBlock } from "../tools/connection-tools.js";
@@ -72,7 +73,7 @@ export function createRedactorReadTools(model: string): {
       ...webTools.definitions,
       ...getGovernanceToolDefinitions(),
       getSqlToolDefinition(),
-      getFeedItemsToolDefinition(),
+      getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
       ...researchTools.definitions,
       ...skillLoader.definitions,
     ],
@@ -87,6 +88,8 @@ export function createRedactorReadTools(model: string): {
       if (sql !== null) return sql;
       const feedItems = await executeFeedItemsTool(name, input);
       if (feedItems !== null) return feedItems;
+      const sessionFiles = await executeSessionFilesTool(name, input);
+      if (sessionFiles !== null) return sessionFiles;
       return researchTools.execute(name, input);
     },
   };

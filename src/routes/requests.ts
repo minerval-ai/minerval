@@ -91,6 +91,8 @@ export const REQUEST_SCHEMA = {
         },
       },
     },
+    // What it asks for in a line; null on a request filed without one.
+    title: { type: "string", nullable: true },
     ask: { type: "string" },
     why: { type: "string" },
     satisfied_by: { type: "string" },

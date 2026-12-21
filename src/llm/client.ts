@@ -45,6 +45,7 @@ import { DEFAULT_MODEL, modelSupportsLongRun } from "./models.js";
 import { currentLabel, getUsageContext, runBudget } from "./usage-context.js";
 import { spendLine } from "./budget-line.js";
 import { markRunPrivate, recordAgentStep, type AgentTrace } from "../services/trace-service.js";
+import { tallyRunWork } from "../services/run-work.js";
 import { toolPrivateReason } from "./run-visibility.js";
 import { getAdapter } from "./providers/index.js";
 import { malformedToolArguments } from "./providers/openai-dialect.js";
@@ -190,9 +191,14 @@ async function withRunLabel(messages: MessageParam[]): Promise<MessageParam[]> {
   const posture = postureNote(currentLabel());
   const { askableFaces, askableNote } = await import("../services/ask-above-service.js");
   const askable = askableNote(await askableFaces().catch(() => []));
+  // In a private graph kept beside this one, how its gate is set for the
+  // nodes this run makes; a failure to read the setting fails the call, as
+  // a failure to work out what the run reads does.
+  const { graphGateNote } = await import("../services/graph-gate-service.js");
+  const gate = await graphGateNote(currentLabel());
   return withLabelNote(
     messages,
-    labelNote(currentLabel(), reads, { writesJudgments, mirror, posture, askable }),
+    labelNote(currentLabel(), reads, { writesJudgments, mirror, posture, askable, gate }),
     mirror || askable ? LABEL_NOTE_HEADING : undefined
   );
 }
@@ -291,7 +297,7 @@ export async function complete(options: {
     messages: await withRunBrief(options.messages, model),
     ...(options.tools ? { tools: withoutUnclearedTools(options.tools) } : {}),
   };
-  // Sonnet 5.5 runs adaptive thinking by default and thinking spend counts
+  // Sonnet 5.6 runs adaptive thinking by default and thinking spend counts
   // against max_tokens, so the old 4096 default left too little room for the
   // actual answer — 8192 keeps headroom without changing agent call sites.
   const result = await adapter.complete({
@@ -316,6 +322,14 @@ export async function complete(options: {
  * A run that executes a tool whose output can carry private data, or a tool
  * nobody has classified, keeps its transcript private (run-visibility.ts).
  */
+/** The web searches the provider ran inside a turn: server tool uses, which no tool of ours executes. */
+function serverSearchesIn(content: unknown): number {
+  if (!Array.isArray(content)) return 0;
+  return content.filter(
+    (b) => (b as { type?: string; name?: string } | null)?.type === "server_tool_use" && (b as { name?: string }).name === "web_search"
+  ).length;
+}
+
 function markPrivateTools(trace: AgentTrace, executed: ReadonlyArray<{ name: string }>): void {
   for (const t of executed) {
     const reason = toolPrivateReason(t.name);
@@ -994,6 +1008,7 @@ export async function toolUseLoop(options: {
     if (trace && executedTools.length > 0) {
       recordAgentStep(trace, "tool_results", executedTools);
       markPrivateTools(trace, executedTools);
+      tallyRunWork(trace, executedTools, getUsageContext().passBudget, serverSearchesIn(result.rawContent));
     }
 
     // Tell the agent where it stands after every turn (#474), and, once the
@@ -1308,6 +1323,7 @@ export async function longRunToolLoop(options: {
     if (trace && executedTools.length > 0) {
       recordAgentStep(trace, "tool_results", executedTools);
       markPrivateTools(trace, executedTools);
+      tallyRunWork(trace, executedTools, getUsageContext().passBudget, serverSearchesIn(result.rawContent));
     }
 
     const userContent: Array<ToolResultBlockParam | { type: "text"; text: string }> = [

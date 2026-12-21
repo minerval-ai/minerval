@@ -1,7 +1,7 @@
 import { enforcementLastKnown } from "../db/clearance.js";
 import { currentReadClearance, rawQuery } from "../db/client.js";
 import { PUBLIC_LABEL, baseLabel, isOpenLabel, isMemberLabel, byLayerThenName, layersAreSplit, workableLabels } from "../labels.js";
-import { getUsageContext, runAtLabel } from "../llm/usage-context.js";
+import { getUsageContext, labelInContext, runAtLabel } from "../llm/usage-context.js";
 
 /**
  * Whether `public` is the only label this deployment has: no row in `labels`
@@ -25,6 +25,28 @@ export async function publicIsTheOnlyLabel(): Promise<boolean> {
 }
 
 /**
+ * What holds private material here, for the rules that follow from it
+ * (the fetch list, the note a run is given, the feed, how much a run
+ * depends on its log).
+ *
+ * `deployment`: the deployment defines a label of its own besides `public`.
+ * It is then a private deployment, and those rules hold for all of it.
+ * `work`: the label of the work in progress is a private graph's. On a
+ * graph whose own labels are open, an account's private graph makes nothing
+ * else private: the rules hold for work at its labels and for no other.
+ *
+ * Read from the table each time, for the reason publicIsTheOnlyLabel gives.
+ */
+export async function privateMaterialHeld(label: string | null = labelInContext()): Promise<{ deployment: boolean; work: boolean }> {
+  const [row] = await rawQuery<{ deployment: boolean; work: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM labels WHERE name <> $1 AND graph_id IS NULL) AS deployment,
+            EXISTS (SELECT 1 FROM labels WHERE name = $2::text AND graph_id IS NOT NULL) AS work`,
+    [PUBLIC_LABEL, label]
+  );
+  return { deployment: row?.deployment === true, work: row?.work === true };
+}
+
+/**
  * Every label this deployment's own work is done at, the base label first:
  * for a sweep that works label by label. On a deployment that has been
  * split into the three bottom layers that leaves out `public`, where the
@@ -40,7 +62,13 @@ export async function publicIsTheOnlyLabel(): Promise<boolean> {
  */
 export async function everyLabel(): Promise<string[]> {
   if (enforcementLastKnown() !== true) return [baseLabel()];
-  const rows = await rawQuery<{ name: string }>(`SELECT name FROM labels`);
+  // A private graph's label is swept once it holds a node: an account's
+  // graph with nothing in it has nothing to audit or to check, and there
+  // may be as many of those as there are accounts.
+  const rows = await rawQuery<{ name: string }>(
+    `SELECT l.name FROM labels l
+      WHERE l.graph_id IS NULL OR EXISTS (SELECT 1 FROM claims c WHERE c.sensitivity_label = l.name AND c.sensitivity_label <> 'public')`
+  );
   const base = baseLabel();
   const names = rows.map((r) => r.name).filter((name) => name !== base && (name !== PUBLIC_LABEL || !layersAreSplit()));
   return [base, ...names.sort(byLayerThenName)];
@@ -64,8 +92,14 @@ export function keyAtLabel(key: string, label: string): string {
  * on the public graph. For the preflight (src/preflight.ts), which says of
  * each such label whether the providers a run would use are cleared for it.
  */
-export async function labelsBesidesPublic(): Promise<string[]> {
-  const rows = await rawQuery<{ name: string }>(`SELECT name FROM labels WHERE name <> $1`, [PUBLIC_LABEL]);
+export async function labelsBesidesPublic(input: { deploymentsOwn?: boolean } = {}): Promise<string[]> {
+  // With `deploymentsOwn`, the labels of private graphs are left out: each
+  // starts from what the base label is cleared for (private-graph-service.ts),
+  // and its name is not the operator's or an administrator's to be shown.
+  const rows = await rawQuery<{ name: string }>(
+    `SELECT name FROM labels WHERE name <> $1 AND ($2::boolean IS NOT TRUE OR graph_id IS NULL)`,
+    [PUBLIC_LABEL, input.deploymentsOwn ?? false]
+  );
   return rows.map((r) => r.name).sort();
 }
 

@@ -85,7 +85,7 @@ import { releasesFacts, type ReleasesFacts } from "./services/product-release-se
 import { isDevVersion, lastWebVersion, releaseOf, runningVersion, versionWithCommit, type RunningVersion } from "./version.js";
 import { readStoredClearance } from "./services/provider-clearance-service.js";
 import { SETTINGS, strayVariables, type RetiredVariable, type UnknownVariable } from "./settings-registry.js";
-import { labelsBesidesPublic, publicIsTheOnlyLabel } from "./services/label-service.js";
+import { labelsBesidesPublic } from "./services/label-service.js";
 import { verifyRunLog } from "./services/run-view-service.js";
 import { runAtLabel } from "./llm/usage-context.js";
 import { openAgentRun, recordAgentStep, sealAgentRun } from "./services/trace-service.js";
@@ -1070,7 +1070,7 @@ function checkReportsStayInside({ config, holdsPrivate }: PreflightFacts): Outco
  */
 export const UNLOGGED_WORK: ReadonlyArray<{ file: string; what: string; feature: FeatureName | null }> = [
   { file: "services/extension-service.ts", what: "its page analysis and chat", feature: "extension" },
-  { file: "mcp/server.ts", what: "the MCP tools match_claim, extract_claims and assess_text", feature: null },
+  { file: "mcp/server.ts", what: "the MCP tools match_claim and extract_claims", feature: null },
   { file: "services/assistant-service.ts", what: "the naming of an Assistant conversation", feature: null },
 ];
 
@@ -1179,11 +1179,14 @@ export function evaluatePreflight(facts: PreflightFacts): PreflightReport {
 // ---------------------------------------------------------------------------
 
 /**
- * Whether this deployment holds private material: it has defined a label
- * other than `public`. Throws when the labels cannot be read.
+ * Whether this is a private deployment: it has defined a label of its own
+ * other than `public`. An account's private graph (docs/private-graphs.md)
+ * is not the deployment's: an open graph that holds some is still an open
+ * graph, and what it promises of them is docs/private-graphs.md, "What the
+ * host can read". Throws when the labels cannot be read.
  */
 export async function holdsPrivateMaterial(): Promise<boolean> {
-  return !(await publicIsTheOnlyLabel());
+  return (await labelsBesidesPublic({ deploymentsOwn: true })).length > 0;
 }
 
 /**
@@ -1312,7 +1315,10 @@ export async function gatherPreflightFacts(options: { callOut?: boolean } = {}):
   const database = await readDatabaseFacts();
   let privateLabels: string[] | null = null;
   try {
-    privateLabels = await labelsBesidesPublic();
+    // The deployment's own labels: an account's private graph is not the
+    // deployment's, does not make it a private deployment, and is not named
+    // to whoever reads the report (holdsPrivateMaterial).
+    privateLabels = await labelsBesidesPublic({ deploymentsOwn: true });
   } catch {
     // Left null: the checks that turn on it say that it could not be read.
   }

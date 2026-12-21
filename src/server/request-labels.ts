@@ -7,8 +7,8 @@
  * clearance, the labels they were granted to read, and until it is given a
  * label it can add nothing but `public` rows. Where a deployment holds
  * material at more than one label, each request that writes is therefore
- * given one label, and it comes from one of two places. No agent chooses
- * it, and a missing label is never read as `public`.
+ * given one label, and it comes from one of two places. A missing label is
+ * never read as `public`.
  *
  *  - From what the request is about ("from"). A contribution, an appeal, an
  *    order, funding, a message in a conversation that already exists: each
@@ -22,26 +22,33 @@
  *    preselected answer. A request that names none is refused and told
  *    which labels it may name.
  *
- * A credential that an agent holds works the other way round. An API key,
- * an access token and the Assistant in one conversation each work at one
- * label, fixed by the person when the key was minted, the token approved or
- * the conversation started (RequestAuth.fixedLabel). Every request made
- * with it reads what that label reads, within what the person may read, and
- * writes at that label: what it starts new is at that label with no
- * parameter, and it changes an existing row only where the row carries that
- * same label. The reason is the one the Assistant's cards have: an agent
- * reads other people's text while it works, and text it read must not be
- * able to file private material where more people can read it, by choosing
- * a label or by picking a row at another one to write into.
+ * The Assistant in one conversation works the other way round. It works at
+ * the conversation's label (RequestAuth.fixedLabel): it reads what that
+ * label reads, within what the person may read, and writes at that label
+ * alone. What it starts new is at that label with no parameter, and it
+ * changes an existing row only where the row carries that same label. The
+ * Assistant is the deployment's own agent, reading other people's text in
+ * a conversation its person started at one label, and text it read there
+ * must not be able to file material where more people can read it.
+ *
+ * An API key or an access token is its person's own agent and acts as they
+ * do, within the label it was made at (RequestAuth.credentialLabel): its
+ * request reads what that label reads, within what the person may read
+ * (plugins/members-only.ts), and within that each request gets its label as
+ * a signed-in person's does, from the row or by naming one. Where it may
+ * name one and names none, it works at the label it was made at, which has
+ * the fewest readers of the labels it reads, so that leaving the field out
+ * files nothing where more people see it (docs/accounts.md, "API keys and
+ * access tokens").
  *
  * Starting work on a node is not a change to the node. A node may carry a
  * judgment at each label, and work on it at one label has its own order,
  * its own ledger row and its own slot (src/labels.ts, "A judgment at each
  * label"), so the three routes that start work on an existing node (order,
  * fund, decompose) let the work be at the node's own label or at one that
- * reads it ("orReader"). A signed-in person may name such a label. A
- * credential names nothing: its work is at its own label, on any node that
- * label reads, and everything it writes is still at its own label alone.
+ * reads it ("orReader"). A signed-in person, a key or a token may name such
+ * a label. The Assistant names nothing: its work is at its conversation's
+ * label, on any node that label reads.
  *
  * "none" is for a route that adds no row that carries a label: accounts,
  * keys, owls, the tables that say what a clearance is (written as the
@@ -102,16 +109,18 @@ export type RequestLabelRule =
        * The request starts work on the row, and the work may be at the
        * row's own label or at one that reads it: an internal assessment of
        * a public claim. A signed-in person may name such a label among
-       * those they may read; left out, the work is at the row's own. A
-       * credential works at its own label, which reads every row it sees.
+       * those they may read; left out, the work is at the row's own. A key or
+       * a token may name one too, and left out works at the label it was
+       * made at, which reads every row it sees; the Assistant works at its
+       * conversation's.
        */
       orReader?: true;
       why: string;
     }
   /**
    * Many acts behind one address, each decided when it is made: the request
-   * works at its credential's label, and a signed-in session, which has
-   * none, is refused.
+   * works at the label its key or token was made at, and a signed-in
+   * session, which has none, is refused.
    */
   | { rule: "credential"; why: string }
   /** Adds no row that carries a label. */
@@ -145,6 +154,12 @@ const OPERATOR =
   "Guarded by the operator key, which names no person and carries no clearance: the request works at the deployment's base label " +
   "(`public`, or the members' own label where that is a label of its own), which the wrapper gives it once the key has been checked " +
   "(server/plugins/request-label.ts).";
+const PRIVATE_GRAPH =
+  "Makes a private graph, or changes its labels, what they read or who was granted reading in it. These rows carry no label: they are the wall itself, written on the owner's connection for an administrator of the graph (services/private-graph-service.ts).";
+const GRAPH_GATE =
+  "Sets a private graph's gate, saves its policy, or decides a proposal at it. The gate keeps rows on both sides of its boundary, written on the owner's connection for an administrator of the graph, each at the label of its side (services/graph-gate-service.ts).";
+const GRAPH_UPKEEP =
+  "Funds or paces the mandate at a private graph's own label. The request names the graph, not a row; the service checks that the caller is the graph's owner, or an admin of the organization that is, and writes the mandate, its job and its lookout at the graph's label (services/graph-upkeep-service.ts).";
 const ADMINISTRATION =
   "Changes who may read or do what. The route checks the administrator and the change is written on the database owner's connection, to tables that carry no label.";
 const SETTINGS =
@@ -238,6 +253,10 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   "POST /grants/:id/topup": from("mandate", "id", "Adds to this mandate's budget."),
   "PUT /grants/:id/capability-note": from("mandate", "id", "Writes on this mandate's own row."),
   "POST /grants/:id/cancel": from("mandate", "id", "Stops this mandate."),
+  "POST /mandates/text": {
+    rule: "chosen",
+    why: "The mandate on a passage is new, and the passage and the work it funds take its label.",
+  },
   "POST /mandates/:id/contribute": from("mandate", "id", "Backs this mandate."),
   "POST /mandates/:id/withdraw": from("mandate", "id", "Takes a funder's share back from this mandate."),
   "POST /mandates/:id/raise": from("mandate", "id", "Puts a node in front of this mandate's officers."),
@@ -355,7 +374,7 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
   // ---- MCP ----
   "POST /mcp": {
     rule: "credential",
-    why: "Each tool call is a request of its own with its own rule here, and the tools that are not routes write at the label of the key or token that called.",
+    why: "Each tool call is a request of its own with its own rule here, and the tools that are not routes write at the label the key or token that called was made at.",
   },
   "DELETE /mcp": { rule: "none", why: "Answers 405. The endpoint keeps no session to end." },
 
@@ -461,6 +480,18 @@ export const REQUEST_LABELS: Readonly<Record<string, RequestLabelRule>> = {
     rule: "none",
     why: "Says whose material a source is. It changes one column of a source that is already there and adds no row; the source keeps its label, and the change is made at that label (services/party-service.ts), since a row is changed only by work at its own.",
   },
+  "POST /private-graphs": { rule: "none", why: PRIVATE_GRAPH },
+  "POST /private-graphs/:graph_id/labels": { rule: "none", why: PRIVATE_GRAPH },
+  "POST /private-graphs/:graph_id/labels/:label/reads": { rule: "none", why: PRIVATE_GRAPH },
+  "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": { rule: "none", why: PRIVATE_GRAPH },
+  "PUT /private-graphs/:graph_id/labels/:label/providers": { rule: "none", why: PRIVATE_GRAPH },
+  "POST /private-graphs/:graph_id/grants": { rule: "none", why: PRIVATE_GRAPH },
+  "DELETE /private-graphs/:graph_id/grants/:grant_id": { rule: "none", why: PRIVATE_GRAPH },
+  "PUT /private-graphs/:graph_id/gate": { rule: "none", why: GRAPH_GATE },
+  "PUT /private-graphs/:graph_id/gate/policy": { rule: "none", why: GRAPH_GATE },
+  "POST /private-graphs/:graph_id/gate/decisions": { rule: "none", why: GRAPH_GATE },
+  "POST /private-graphs/:graph_id/upkeep/fund": { rule: "none", why: GRAPH_UPKEEP },
+  "PUT /private-graphs/:graph_id/upkeep/pace": { rule: "none", why: GRAPH_UPKEEP },
   "POST /labels": { rule: "none", why: ADMINISTRATION },
   "POST /labels/:label/reads": { rule: "none", why: ADMINISTRATION },
   "PUT /labels/:label/face": {

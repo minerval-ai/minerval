@@ -85,13 +85,14 @@ import { addFeed, getFeed, pollFeed } from "../../src/services/feed-service.js";
 import {
   decideCommonNote,
   getCommonNote,
-  passagesOnPosts,
+  recentPosts,
   proposeCommonNote,
   readCommonNotesVotes,
   staleness,
 } from "../../src/services/common-notes-service.js";
 import { createCorrespondent } from "../../src/services/correspondent-service.js";
 import { getOrCreateSource, pageHashOf } from "../../src/services/source-service.js";
+import { getSourceNodes, sourceIdForUrl } from "../../src/services/source-nodes-service.js";
 import { getRecordedPage, resetRecordedPages } from "../../src/services/recorded-page-service.js";
 
 const BODY =
@@ -132,7 +133,7 @@ async function recordPassage(url: string, status: string, stance = "affirms") {
     `INSERT INTO assessments (claim_id, status, confidence, reasoning_trace) VALUES ($1, $2, 0.9, 'dbtest')`,
     [c!.id, status]
   );
-  return { claimId: c!.id, instanceId: i!.id };
+  return { claimId: c!.id, instanceId: i!.id, sourceId: s.id };
 }
 
 async function correspondentFor(grantId: string, funder: string) {
@@ -195,12 +196,17 @@ describe("proposing and deciding a note", () => {
   const NOTE =
     "Minerval's assessment finds this claim contradicted: large reviews find no link between coffee and stomach cancer.";
 
-  it("lists the passage with the graph's judgment, and holds a correction for the manager without sending anything", async () => {
+  it("lists the post and what the graph holds from it, and holds a correction for the manager without sending anything", async () => {
     const t = await withPost("contradicted");
-    const passages = await passagesOnPosts({ postId: t.postId });
-    expect(passages).toHaveLength(1);
-    expect(passages[0]).toMatchObject({ instance_id: t.instanceId, stance: "affirms" });
-    expect(passages[0]!.judgment.status).toBe("contradicted");
+    const posts = await recentPosts({ days: 3 });
+    const post = posts.find((p) => p.post_id === t.postId);
+    expect(post).toMatchObject({ source_id: t.sourceId, nodes: 1, judged: 1, notes: 0 });
+    expect(await sourceIdForUrl(t.url)).toBe(t.sourceId);
+    const held = await getSourceNodes(t.sourceId, {});
+    expect(held!.stated.total).toBe(1);
+    expect(held!.stated.nodes[0]).toMatchObject({ id: t.claimId, kind: "claim" });
+    expect(held!.stated.nodes[0]!.judgment!.status).toBe("contradicted");
+    expect(held!.stated.nodes[0]!.passages[0]).toMatchObject({ instance_id: t.instanceId, stance: "affirms" });
 
     const res = await proposeCommonNote({ correspondentId: t.correspondentId, instanceId: t.instanceId, passage: PASSAGE, note: NOTE });
     expect(res).toMatchObject({ ok: true, status: "held" });

@@ -2,7 +2,8 @@
 //
 // This file is the app's proxy only in a build made with READS=members
 // (next.config.mjs, pageExtensions). A build for the public graph does not
-// contain it, so nothing runs in front of the public site's requests.
+// contain it; all that runs in front of the public site is proxy.open.ts,
+// on the front page alone.
 //
 // It runs before a page or a route handler is chosen. That is why it exists:
 // a layout cannot turn a visitor away, because Next renders a page's content

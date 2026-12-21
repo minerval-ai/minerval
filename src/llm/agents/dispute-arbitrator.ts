@@ -5,6 +5,7 @@
  * deeper analysis. Acts through tools -- no structured return value.
  */
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { getDisputeArbitratorSystemPromptBlocks } from "../prompts/dispute-arbitrator.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import { domainsForContribution } from "./skill-selection.js";
@@ -25,6 +26,7 @@ import { createConnectionTools, withConnectionsBlock } from "../tools/connection
 import { createFindingTools } from "../tools/finding-tools.js";
 import { createResearchTools } from "../tools/research-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { executeInstanceTool, getInstanceToolDefinitions } from "../tools/instance-tools.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
@@ -102,7 +104,7 @@ async function runArbitrationImpl(input: {
     // The graph's views, as every agent reads them (skills/sql): a
     // contributor's record, or how a claim's history ran, is a query.
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     getNodeProposalToolDefinition(),
     // The instance tools: a source this run reads that states a node is
     // recorded on that node, and its Steward curates the set (instance-tools.ts).
@@ -150,6 +152,7 @@ ${turnBudgetLine(ARBITRATION_MAX_TURNS)}${skillLoader.pointerNote}`;
     tools,
     system,
     model,
+    ...frontierEffort(model),
     // Headroom, not a budget: thinking is always on for this agent tier and
     // counts against max_tokens, and toolUseLoop treats a max_tokens stop as
     // terminal — a truncated final turn loses the run's work. 16384 matches
@@ -174,6 +177,8 @@ ${turnBudgetLine(ARBITRATION_MAX_TURNS)}${skillLoader.pointerNote}`;
       if (sql !== null) return sql;
       const feedItems = await executeFeedItemsTool(name, toolInput);
       if (feedItems !== null) return feedItems;
+      const sessionFiles = await executeSessionFilesTool(name, toolInput);
+      if (sessionFiles !== null) return sessionFiles;
       const research = await researchTools.execute(name, toolInput);
       if (research !== null) return research;
       const node = await executeNodeProposalTool(name, toolInput, { role: "dispute_arbitrator" });

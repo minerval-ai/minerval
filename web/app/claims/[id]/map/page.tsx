@@ -39,7 +39,7 @@ export default async function ClaimMapPage({
     // Same plain-language treatment as the claim page's not-found state (#195).
     return (
       <div className="col">
-        <PageHead back={{ href: "/claims", label: "claims" }} title="Claim not found." />
+        <PageHead back={{ href: "/graph", label: "the graph" }} title="Claim not found." />
         {source === "fixture" ? (
           <>
             <p style={{ color: "var(--muted)" }}>
@@ -53,7 +53,7 @@ export default async function ClaimMapPage({
             <p style={{ color: "var(--muted)" }}>
               There is no claim at this address. The link may be mistyped or out of date.
             </p>
-            <p><Link href="/claims">→ browse and search all claims</Link></p>
+            <p><Link href="/graph">→ search the graph</Link></p>
           </>
         )}
       </div>

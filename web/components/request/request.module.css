@@ -21,6 +21,16 @@
 .railList li { padding: 0.5rem 0; border-top: 1px solid var(--rule-soft); }
 .railList li:first-child { border-top: none; }
 .railAsk { display: block; font-size: 0.8rem; line-height: 1.4; color: var(--ink); }
+/* The ask behind a listed title, opened in place (FullAsk). */
+.fullAsk { margin: 0.2rem 0 0; font-family: var(--sans); }
+.fullAsk summary { cursor: pointer; font-size: 0.7rem; color: var(--muted); }
+.fullAsk summary:hover, .fullAsk[open] summary { color: var(--ink-soft); }
+.fullAskBody { margin: 0.35rem 0 0.2rem; font-size: 0.8rem; line-height: 1.45; color: var(--ink-soft); max-width: 40rem; }
+.fullAskBody p { margin: 0 0 0.4rem; }
+.fullAskBody ol { margin: 0 0 0.4rem; padding-left: 1.3rem; font-size: inherit; }
+.fullAskBody li { margin: 0 0 0.3rem; padding-left: 0.1rem; }
+/* A message is shown as written, its line breaks kept. */
+.message { white-space: pre-wrap; overflow-wrap: anywhere; }
 .railMeta { display: block; margin-top: 0.25rem; font-size: 0.7rem; color: var(--muted); }
 .railFoot { margin: 0.4rem 0 0; font-size: 0.74rem; color: var(--muted); }
 
@@ -41,8 +51,6 @@
 
 
 /* The index (it shares the findings index's layout: fnd-* in globals.css). */
-.headlineParts { margin: 0.25rem 0 0; padding-left: 1.4rem; font-size: 0.9rem; line-height: 1.4; color: var(--ink); }
-.headlineParts li { margin: 0.15rem 0 0; padding-left: 0.15rem; }
 .railNone { color: var(--faint); }
 .more { font-family: var(--sans); font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
 .who {

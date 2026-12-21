@@ -13,7 +13,10 @@
  *   GET  /experiment-sessions/:id/report   the report as text, with its
  *     pre-registrations: the address it is filed at as a source.
  *   GET  /experiment-sessions/:id/workspace  the session's workspace (its
- *     code, Inspect's logs, its data) as a gzipped tarball.
+ *     code, Inspect's logs, its data) as a gzipped tarball: its branch at
+ *     the pushed head.
+ *   GET  /experiment-sessions/:id/files  one path of that workspace: a
+ *     directory's entries, or a file's text in windows.
  *   GET  /experiment-sessions/:id/transcript  the session's transcript
  *     (gzipped JSONL), for whoever commissioned it or funds the mandate
  *     that did.
@@ -25,6 +28,7 @@
  * working, is its commissioner's, as an eval session's is.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { experimentWorkspaceTarball, readSessionFiles, SessionFilesError, SESSION_FILES_QUERY } from "../services/session-files.js";
 import { presentsCredentials } from "../server/plugins/auth.js";
 import { optionalAuthHook } from "../server/optional-auth.js";
 import { requirePermission } from "../server/require-permission.js";
@@ -158,19 +162,50 @@ export async function experimentSessionsRoutes(app: FastifyInstance): Promise<vo
   app.get<{ Params: { id: string } }>("/experiment-sessions/:id/workspace", {
     schema: {
       tags: ["experiment-sessions"],
-      summary: "An experiment session's workspace (its code, Inspect's logs, its data) as a gzipped tarball",
+      summary: "An experiment session's workspace (its code, Inspect's logs, its data) as a gzipped tarball: its branch at the pushed head",
       params: idParams,
     },
     preHandler: [optionalAuth],
     handler: async (request, reply) => {
       const session = await getExperimentSession(request.params.id);
       if (!session) return reply.code(404).send({ error: `No experiment session ${request.params.id}.` });
-      const archive = await getExperimentArchive(session.id, "workspace");
+      let archive: Buffer | null;
+      try {
+        archive = await experimentWorkspaceTarball(session);
+      } catch (err) {
+        if (err instanceof SessionFilesError) return reply.code(err.status).send({ error: err.message });
+        throw err;
+      }
       if (!archive) return reply.code(404).send({ error: "This experiment session handed back no workspace." });
       return reply
         .type("application/gzip")
         .header("content-disposition", `attachment; filename="experiment-session-${session.id}.tar.gz"`)
         .send(archive);
+    },
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { path?: string; offset?: number; max_chars?: number } }>("/experiment-sessions/:id/files", {
+    schema: {
+      tags: ["experiment-sessions"],
+      summary:
+        "One path of an experiment session's workspace as it handed it back: a directory's entries, or a file's text in windows",
+      params: idParams,
+      querystring: SESSION_FILES_QUERY,
+    },
+    preHandler: [optionalAuth],
+    handler: async (request, reply) => {
+      try {
+        return await readSessionFiles({
+          kind: "experiment",
+          id: request.params.id,
+          path: request.query.path,
+          offset: request.query.offset,
+          maxChars: request.query.max_chars,
+        });
+      } catch (err) {
+        if (err instanceof SessionFilesError) return reply.code(err.status).send({ error: err.message });
+        throw err;
+      }
     },
   });
 

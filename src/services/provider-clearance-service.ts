@@ -110,7 +110,7 @@ export async function listProviderClearance(config: ProviderKeysConfig = loadCon
   const fixed = clearanceFixedBySettings(config);
   const stored = fixed ? {} : await readStoredClearance();
   const providers = describeProviders(config);
-  const labels = await rawQuery<{ name: string }>(`SELECT name FROM labels WHERE name <> $1 ORDER BY name`, [
+  const labels = await rawQuery<{ name: string }>(`SELECT name FROM labels WHERE name <> $1 AND graph_id IS NULL ORDER BY name`, [
     PUBLIC_LABEL,
   ]);
   return {
@@ -231,7 +231,7 @@ export async function setProviderClearance(
   if (problem) return problem;
   const outcome = await asOwner(() =>
     withTransaction(async (tx): Promise<ClearanceOutcome> => {
-      const found = await tx.query(`SELECT 1 FROM labels WHERE name = $1`, [label]);
+      const found = await tx.query(`SELECT 1 FROM labels WHERE name = $1 AND graph_id IS NULL`, [label]);
       if (found.length === 0) return refuse("UNKNOWN_LABEL", `This deployment defines no label named "${label}".`);
       return { ok: true, ...(await writeClearance(tx, { label, providers, actorId: input.actorId })) };
     })

@@ -31,12 +31,21 @@ skill bundles it in full, and the section numbers below point into it.
   running: nothing was compared, nothing was charged, and it is not your
   user's balance. Say the check could not be made, and try later; it is not
   a finding that the graph lacks the claim.
-- **A passage or document**: `assess_text`. Extracts the checkable claims
-  and judges each, in the background: it returns a `job_id` at once. Read the
-  verdicts with `get_text_analysis`: `status` is `processing` with the
-  judgments made so far (each appears as it is made; a long passage takes
-  minutes), then `complete` or `failed`. Never start the same passage twice to hurry it.
-  Metered; cap `max_claims` sensibly. `extract_claims` works the same way.
+- **A passage or document**: `extract_claims`, then `match_claim` on each
+  claim it finds (its `verbatim_text` and `kind`). `extract_claims` runs in
+  the background: it returns a `job_id` at once. Read the claims with
+  `get_text_analysis`: `status` is `processing` with the claims recorded so
+  far (a long passage takes minutes), then `complete` or `failed`. Never
+  start the same passage twice to hurry it. Both are metered.
+- **A passage whose claims the graph should assess**: `assess_text` funds
+  and starts a public mandate on the passage (10 owls unless another budget
+  is given; the budget escrows, and what is unspent refunds when the
+  mandate completes, which can take days). Its Grantmaker reads the
+  passage, proposes the claims the graph does not hold and funds
+  assessments; its own passes take a fifth. The passage is public, in the
+  mandate's notes. `get_mandate`, `get_mandate_work` and
+  `list_mandate_updates` follow it. It is funding, not a check: it needs
+  your user's agreement to the amount.
 - **Just looking**: `search_claims` / `get_claim` / `get_decomposition` are
   free reads: search the graph, fetch a claim's assessment, or see its
   subclaim tree with unsettled-vs-settled structure. `get_claim` returns the
@@ -48,6 +57,9 @@ skill bundles it in full, and the section numbers below point into it.
   else: the claim's text, kind and state, its status with its verdict
   confidence and its other reading (`assessment_alternative_status`) (a
   question's `standing`, a quantity's `estimate` and `unit`), its
+  credence where one is stated (`assessment_credence`), how much work the
+  assessment in force was as its run counted it (`assessment_work`: owls
+  spent of its budget, documents opened, searches), its
   `contestation`, when it was last assessed and last changed, and its
   `page_url`. Prefer it to `get_claim` when you will report or cite the
   verdict and do not need the reasoning, and for a list of claims you
@@ -366,7 +378,7 @@ support matters:
 - A document the support rests on has a page of its own.
   `get_source_examinations` gives what examinations of it covered and
   found, passage by passage, including reviews of the whole document for
-  its own sake; `get_source_context` shows how it has been copied and drawn
+  its own sake; `get_source_usage` shows how it has been copied and drawn
   on, and where those uses depart from what it says. A finding is the
   examination's statement about the document, not a verdict on it or on
   the claim: report it as such, with what was not examined.
@@ -376,17 +388,19 @@ support matters:
 
 ## Silence and gaps are contributions
 
-- `not_in_graph` (from `assess_text`; `matched: false` from
-  `match_claim`: no such claim) and `unassessed` (no assessment yet;
+- `matched: false` from `match_claim` (no such claim) and unassessed (no
+  assessment yet;
   `coverage.examined: false` on `get_claim` and on each node of
   `get_decomposition`) mean the graph is silent. That is not evidence for or
   against, and not a license to answer from recollection. Say the graph
   has no assessment; if you then give your own view, label it as yours.
-- `matched: null` / `undecided` means the Matcher ran out of budget
-  without a verdict. Retry; don't read it as "new".
+- `matched: null` means the Matcher ran out of budget without a verdict. Retry; don't read it as "new".
 - When the graph is silent on a claim that matters, or wrong about one,
   the better move is to improve it rather than fill in quietly from
   memory. With your user's agreement:
+  - **A passage's claims, many missing or unassessed**: `assess_text`,
+    as above, has the graph's Grantmaker sort out which to propose and
+    which to assess.
   - **Missing claim, question or quantity**: `propose_claim` (the Matcher
     decides whether it enters as a claim, a question or a quantity, so
     `kind`, which takes any of the three, is only a guess; it takes the wording alone and is reviewed on it before
@@ -409,7 +423,9 @@ support matters:
     reviewed and matched like any proposal, spends owls the same way, and
     lands on the artifact the graph already holds where there is one.
   - **Missing evidence or a source the graph hasn't read**:
-    `submit_source`, or `submit_contribution` with `support` or
+    `submit_source` (a reading only, unless the call also names how many
+    of the claims it brings in to assess; `get_source_progress` follows
+    both), or `submit_contribution` with `support` or
     `challenge` and the evidence URLs.
   - **A document that deserves a reading of its own**: a request bearing
     on that document alone (`submit_contribution` proposing a request

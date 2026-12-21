@@ -144,6 +144,28 @@ describe("on the public graph", () => {
   });
 });
 
+describe("on a public site where private graphs are made", () => {
+  it("a read is for anybody until someone signs in, and then names them and is kept for no one", async () => {
+    const { api, members } = await load(undefined);
+    vi.stubEnv("PRIVATE_GRAPHS", "on");
+    expect(members.privateGraphsOffered()).toBe(true);
+    fetchMock.mockResolvedValue(answer(200, { events: [] }));
+
+    await api.fetchClaimEvents(ID);
+    expect(lastCall()[1]).toEqual({ headers: { "x-api-key": KEY }, next: { revalidate: 30 } });
+
+    h.session = { externalId: "github:1" };
+    await api.fetchClaimEvents(ID);
+    expect(lastCall()[1]).toEqual({ headers: { "x-api-key": KEY, "x-acting-user": "github:1" }, cache: "no-store" });
+  });
+
+  it("is not what a members-only deployment is, whatever the variable says", async () => {
+    const { members } = await load("members");
+    vi.stubEnv("PRIVATE_GRAPHS", "on");
+    expect(members.privateGraphsOffered()).toBe(false);
+  });
+});
+
 describe("in a members-only deployment", () => {
   it("a read names the signed-in reader and is kept for no one", async () => {
     const { api, members } = await load("members");
@@ -220,27 +242,18 @@ describe("in a members-only deployment", () => {
     expect((await data.loadSourcePage("anything")).page).toBeNull();
     expect((await data.loadArgument("anything")).page).toBeNull();
     expect((await data.loadClaimEvents("inflation-2022")).events).toBeNull();
-    expect(await data.loadDeploymentFront()).toEqual({ topics: [], flagship: null });
+    expect(await data.loadDeploymentFront()).toEqual({ topics: [] });
   });
 
   it("the home page's front is read from the deployment's own graph, as the reader (#1092)", async () => {
     const { data } = await load("members");
     h.session = { externalId: "oidc:alice" };
     const tag = { id: ID, slug: "q3-forecast", name: "Q3 forecast", description: "", claim_count: 4 };
-    const node = (id: string, importance: number) => ({
-      id, text: id, kind: "claim", claim_type: "empirical", state: "active", importance,
-      assessment_status: "supported", assessment_confidence: 0.7, prize_micro_usd: null, checked: null,
-    });
-    fetchMock.mockImplementation(async (url: string) =>
-      url.startsWith(`${BASE}/tags`)
-        ? answer(200, { tags: [tag] })
-        : answer(200, { results: [node("a", 0.4), node("b", 0.9), node("c", 0.9)], next_cursor: null }),
-    );
+    fetchMock.mockImplementation(async () => answer(200, { tags: [tag] }));
     const front = await data.loadDeploymentFront();
     expect(front.topics.map((t) => t.slug)).toEqual(["q3-forecast"]);
-    expect(front.flagship?.id).toBe("b");
-    const urls = fetchMock.mock.calls.map(([u]) => u as string).sort();
-    expect(urls).toEqual([`${BASE}/claims?assessed=assessed&limit=100`, `${BASE}/tags?limit=8`]);
+    const urls = fetchMock.mock.calls.map(([u]) => u as string);
+    expect(urls).toEqual([`${BASE}/tags?limit=8`]);
     for (const [, init] of fetchMock.mock.calls as [string, Init][]) {
       expect(headersOf(init)["x-acting-user"]).toBe("oidc:alice");
     }
@@ -248,20 +261,7 @@ describe("in a members-only deployment", () => {
     // A failed read shows nothing of its own, and nothing of public Minerval's.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     fetchMock.mockResolvedValue(answer(500, {}));
-    expect(await data.loadDeploymentFront()).toEqual({ topics: [], flagship: null });
-  });
-
-  it("the /claims overview has none of public Minerval's curated territories, and reads none of their anchors", async () => {
-    for (const api of [true, false]) {
-      const { data } = await load("members", api);
-      h.session = { externalId: "oidc:alice" };
-      fetchMock.mockClear();
-      expect(await data.loadTerritories(), String(api)).toEqual([]);
-      expect(fetchMock, String(api)).not.toHaveBeenCalled();
-    }
-    // The public graph keeps them, as before.
-    const { data } = await load(undefined, false);
-    expect((await data.loadTerritories()).length).toBeGreaterThan(0);
+    expect(await data.loadDeploymentFront()).toEqual({ topics: [] });
   });
 });
 

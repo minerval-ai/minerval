@@ -1,0 +1,142 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useState } from "react";
+import { fmtDateTime } from "../../../lib/format";
+import type { GraphProposal } from "../../../lib/your-graph";
+import { decideProposalAction, setGateAction, type GateState } from "../actions";
+import styles from "../home.module.css";
+
+// A private graph's gate to the graph it is kept beside
+// (docs/private-graphs.md, "What leaves a graph"): whether the wording of
+// each new node is offered there, whether the Redactor's decision is
+// enough or a person decides each one as well, and how long what the
+// Redactor lets through waits before it goes.
+export function GateSetting({
+  graphId,
+  proposes,
+  mode,
+  waitHours,
+  there,
+  mayChange,
+}: {
+  graphId: string;
+  proposes: boolean;
+  mode: "redactor" | "person";
+  /** How many hours what the Redactor lets through waits before it is proposed. */
+  waitHours: number;
+  /** Where the gate leads, in words: "the public graph". */
+  there: string;
+  mayChange: boolean;
+}) {
+  const [state, action, pending] = useActionState<GateState, FormData>(setGateAction, {});
+  const [on, setOn] = useState(proposes);
+  const [who, setWho] = useState(mode);
+  return (
+    <form action={action} className={styles.gate}>
+      <input type="hidden" name="graph_id" value={graphId} />
+      <label>
+        <input type="checkbox" name="propose" checked={on} onChange={(e) => setOn(e.target.checked)} disabled={!mayChange} />
+        <span>
+          <b>Offer the wording of each new node to {there}</b> From when this is turned on. What the graph already
+          holds is not offered.
+        </span>
+      </label>
+      <fieldset disabled={!on || !mayChange}>
+        <legend>Who decides whether a wording goes</legend>
+        <label>
+          <input type="radio" name="mode" value="redactor" checked={who === "redactor"} onChange={() => setWho("redactor")} />
+          <span>
+            <b>The Redactor</b> It works under the policy below, and asks you where the policy says to or it is
+            unsure.
+          </span>
+        </label>
+        <label>
+          <input type="radio" name="mode" value="person" checked={who === "person"} onChange={() => setWho("person")} />
+          <span>
+            <b>The Redactor, then you</b> Nothing goes until you have said so, wording by wording.
+          </span>
+        </label>
+      </fieldset>
+      <fieldset disabled={!on || !mayChange || who !== "redactor"}>
+        <legend>Before a wording goes</legend>
+        <label>
+          <span>
+            <b>Wait</b>
+            <input type="number" name="wait_hours" min={0} max={2160} step={1} defaultValue={waitHours} className={styles.hours} /> hours after it
+            is offered. Until then it is listed below and you can keep it in the graph. 0 is no wait. A change applies
+            to wordings offered from then on.
+          </span>
+        </label>
+      </fieldset>
+      {state.error && <p className="form-error">{state.error}</p>}
+      {state.saved && <p className={styles.saved}>Saved.</p>}
+      {mayChange && (
+        <button type="submit" disabled={pending}>
+          {pending ? "saving…" : "Save"}
+        </button>
+      )}
+    </form>
+  );
+}
+
+/** The two decisions a person has on a wording waiting at the gate; for one in its waiting time (`keepOnly`), keeping it. */
+export function DecideProposal({
+  graphId,
+  proposalId,
+  there,
+  held,
+  keepOnly,
+}: {
+  graphId: string;
+  proposalId: string;
+  there: string;
+  held: boolean;
+  keepOnly?: boolean;
+}) {
+  const [state, action, pending] = useActionState<GateState, FormData>(decideProposalAction, {});
+  return (
+    <form action={action} className={styles.decide}>
+      <input type="hidden" name="graph_id" value={graphId} />
+      <input type="hidden" name="proposal_id" value={proposalId} />
+      {!keepOnly && (
+        <button type="submit" name="decision" value="propose" disabled={pending}>
+          Propose it to {there}
+        </button>
+      )}
+      {!held && (
+        <button type="submit" name="decision" value="keep" disabled={pending}>
+          Keep it in the graph
+        </button>
+      )}
+      {state.error && <span className="form-error">{state.error}</span>}
+    </form>
+  );
+}
+
+// The wordings the gate has let through that are in their waiting time:
+// each with when it goes, and the one thing a person can still do with it.
+export function GoingOut({ graphId, going, there, mayKeep }: { graphId: string; going: GraphProposal[]; there: string; mayKeep: boolean }) {
+  return (
+    <>
+      <p className={styles.note}>
+        Going to {there} when their waiting time is over. {mayKeep ? "Until then you can keep one in the graph. " : ""}What is proposed
+        cannot be taken back.
+      </p>
+      <ul className={styles.rows}>
+        {going.map((p) => (
+          <li key={p.id}>
+            <div className={styles.rowMeta}>
+              <span className={styles.move}>Goes {fmtDateTime(p.goes_at)}</span>
+              <span>{p.node_kind}</span>
+            </div>
+            <Link className={styles.rowText} href={`/claims/${p.node_id}`}>
+              {p.text}
+            </Link>
+            {mayKeep && <DecideProposal graphId={graphId} proposalId={p.id} there={there} held={false} keepOnly />}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

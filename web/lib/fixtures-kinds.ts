@@ -501,6 +501,7 @@ const ORIGIN_REF = { id: FLU_ORIGIN_ID, text: "Where did the 1918 influenza pand
 export const REQUESTS: RequestItem[] = [
   {
     id: "req-flu-unregistered",
+    title: "Reconstruct 1918–1920 excess mortality where deaths were not registered",
     ask: "Reconstructions of 1918–1920 excess mortality for the large regions without death registration, from surviving colonial, missionary, census and burial records.",
     why: "Most of the estimate's width comes from these regions. Reconstructions near the registered countries' rates would pull the estimate toward 17 million; reconstructions at the rates the compilations assume would pull it toward 50 million and narrow the interval either way.",
     satisfied_by: "Estimates with stated methods and uncertainty for regions that together held at least half of the 1918 population outside the registered countries.",
@@ -571,6 +572,7 @@ export const REQUESTS: RequestItem[] = [
 REQUESTS.push(
   {
     id: "req-rs-review",
+    title: "Review the registry study after its August 2026 correction",
     ask: "Review the registry study as a whole after its correction of 12 August 2026: what its data are, what it asserts beyond them, and what the corrected Table 3 changes.",
     why: "Several claims and a 2023 meta-analysis draw on this study, and a correction replaced a row of the table its BMI result rests on. Each claim's Steward reads the part its claim touches; nobody has read the corrected paper as a whole, so a later reader cannot tell what the correction does and does not change.",
     satisfied_by: "A record on the study's page of which parts were examined, with findings anchored to the passages they concern, including the corrected table against the original.",

@@ -183,6 +183,17 @@ describe("Steward runner by kind", () => {
   });
 });
 
+describe("a Steward's tools are sent to the model as one list", () => {
+  // The provider refuses a request whose tools repeat a name, and the pass fails before its first turn.
+  it.each(["claim", "quantity", "question", "artifact"])("names no tool twice for a %s, and carries the reads of a source", async (kind) => {
+    const names = (await run(kind)).tools.map((t) => t.name);
+    const repeated = names.filter((n, i) => names.indexOf(n) !== i);
+    expect(repeated).toEqual([]);
+    expect(names).toContain("get_source_nodes");
+    expect(names).toContain("get_source_usage");
+  });
+});
+
 describe("an artifact's Steward keeps its sources (§II.6, §II.7)", () => {
   it("is offered the instance tools and told how to cite a source", async () => {
     const opts = await run("artifact");

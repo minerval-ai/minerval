@@ -113,8 +113,21 @@ export const labels = pgTable(
     // setting because the database's own functions read it
     // (minerval_base_label, minerval_published_label).
     layer: text("layer"),
+    // The private graph the label belongs to (private_graphs below), or
+    // null for a label of the deployment itself, which `public` and the
+    // three layers always are. A graph's label is named `<key>-<hex>`: the
+    // graph's key and a number. `local_name` is what the graph's people
+    // call it, so two graphs may each have a label called `board`, and
+    // rows carry a name that says nothing to anyone shown it.
+    graphId: uuid("graph_id").references((): AnyPgColumn => privateGraphs.id),
+    localName: text("local_name"),
   },
   (table) => [
+    check("ck_labels_graph_local_name", sql`(${table.graphId} IS NULL) = (${table.localName} IS NULL)`),
+    // The layers are the deployment's own.
+    check("ck_labels_graph_no_layer", sql`${table.graphId} IS NULL OR ${table.layer} IS NULL`),
+    uniqueIndex("uq_labels_graph_local_name").on(table.graphId, table.localName).where(sql`${table.graphId} IS NOT NULL`),
+    index("idx_labels_graph").on(table.graphId),
     check("ck_labels_layer", sql`${table.layer} IN ('public_graph', 'published', 'base')`),
     // One label for each layer.
     uniqueIndex("uq_labels_layer").on(table.layer).where(sql`${table.layer} IS NOT NULL`),
@@ -128,6 +141,57 @@ export const labels = pgTable(
     // And not the word null, which in the array a connection's clearance
     // is written as is no label at all.
     check("labels_name_plain", sql`${table.name} ~ '^[a-z][a-z0-9_-]{0,62}$' AND ${table.name} <> 'null'`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
+// Private graphs (docs/private-graphs.md)
+//
+// A private graph belongs to one account: a person, or an organization
+// (a `contributors` row of kind 'organization'). It is a set of labels of
+// its own inside this database. Its administrators are the person, or the
+// organization's admins (organization_members); they define its labels, say
+// which reads which, and grant reading at them. The deployment's
+// administrators do none of that and are shown none of it.
+//
+// A label of a graph reads labels of the same graph, and what every account
+// here reads with no grant; a boundary runs between two labels of one graph
+// or from a graph's label to the deployment's base label, and nowhere else.
+// Triggers hold both (migration 0244).
+// ---------------------------------------------------------------------------
+export const privateGraphs = pgTable(
+  "private_graphs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references((): AnyPgColumn => contributors.id),
+    // What its labels' names begin with: `g` and ten hex digits.
+    key: text("key").notNull(),
+    // The label its work is done at when none is named, and the one every
+    // member of an organization's graph reads. Set in the transaction that
+    // makes the graph.
+    baseLabel: text("base_label").references((): AnyPgColumn => labels.name),
+    createdBy: uuid("created_by").references((): AnyPgColumn => contributors.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // What flows to the graph's gate to the graph its host serves
+    // (docs/private-graphs.md, "What leaves a graph"): the wording of each
+    // node made at one of its labels from `proposes_since` on, offered as a
+    // proposal. Off until one of the graph's administrators turns it on.
+    proposesNewNodes: boolean("proposes_new_nodes").notNull().default(false),
+    proposesSince: timestamp("proposes_since", { withTimezone: true }),
+    // The contributor the graph acts as on the graph its host serves, so
+    // that a proposal drawn from private material does not carry its
+    // owner's name. Made the first time the gate is set.
+    contributorId: uuid("contributor_id").references((): AnyPgColumn => contributors.id),
+  },
+  (table) => [
+    // One graph for an account.
+    uniqueIndex("uq_private_graphs_owner").on(table.ownerId),
+    uniqueIndex("uq_private_graphs_key").on(table.key),
+    check("ck_private_graphs_key", sql`${table.key} ~ '^g[0-9a-f]{10}$'`),
   ]
 );
 
@@ -280,8 +344,13 @@ export const parties = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // The private graph whose own material this party stands for at its
+    // gate (services/graph-gate-service.ts): its administrators consent for
+    // it. Null for a party of the deployment's.
+    graphId: uuid("graph_id").references((): AnyPgColumn => privateGraphs.id),
   },
   (table) => [
+    uniqueIndex("uq_parties_graph").on(table.graphId).where(sql`graph_id IS NOT NULL`),
     // One party per name, however it is capitalized.
     uniqueIndex("uq_parties_name").on(sql`lower(${table.name})`),
     uniqueIndex("uq_parties_own_organization")
@@ -354,11 +423,11 @@ export const permissionGrants = pgTable(
     ),
     check(
       "ck_permission_grants_granted_via",
-      sql`${table.grantedVia} IN ('administrator', 'first_administrator', 'operator')`
+      sql`${table.grantedVia} IN ('administrator', 'first_administrator', 'operator', 'graph_administrator')`
     ),
     check(
       "ck_permission_grants_granted_by",
-      sql`(${table.grantedBy} IS NOT NULL) = (${table.grantedVia} = 'administrator')`
+      sql`(${table.grantedBy} IS NOT NULL) = (${table.grantedVia} IN ('administrator', 'graph_administrator'))`
     ),
     check(
       "ck_permission_grants_removal",
@@ -502,11 +571,14 @@ export const administrativeEvents = pgTable(
     action: text("action").notNull(),
     actorId: uuid("actor_id").references((): AnyPgColumn => contributors.id),
     detail: jsonb("detail").notNull(),
+    // The private graph the event is in, or null for the deployment's own
+    // log. A graph's events are its administrators' to read.
+    graphId: uuid("graph_id").references((): AnyPgColumn => privateGraphs.id),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("idx_administrative_events_time").on(table.createdAt)]
+  (table) => [index("idx_administrative_events_time").on(table.createdAt), index("idx_administrative_events_graph").on(table.graphId)]
 );
 
 // ---------------------------------------------------------------------------
@@ -726,6 +798,10 @@ export const claims = pgTable(
     origin: originColumn(),
   },
   (table) => [
+    // The nodes at a label other than `public`, for what asks whether a
+    // label holds any (label-service.ts, everyLabel). Nearly empty where
+    // nearly everything is public.
+    index("idx_claims_label_not_public").on(table.sensitivityLabel).where(sql`${table.sensitivityLabel} <> 'public'`),
     originCheck("ck_claims_origin", table.origin),
     index("idx_claims_state").on(table.state),
     check("ck_claims_kind", sql`${table.kind} IN ('claim', 'quantity', 'question', 'artifact')`),
@@ -1047,7 +1123,7 @@ export const assessments = pgTable(
     // as maximal by convention.
     marginalYield: real("marginal_yield"),
     // Raw API id of the model that produced this assessment (#294), e.g.
-    // "claude-opus-5-5" — a verdict is only as trustworthy as its assessor, so
+    // "claude-opus-5-6" — a verdict is only as trustworthy as its assessor, so
     // the assessor is recorded on the verdict, not just in llm_usage. Nullable:
     // legacy rows predate the column and degrade gracefully (date only in UI).
     model: text("model"),
@@ -3801,6 +3877,14 @@ export const agentRuns = pgTable(
     // steps were chained. A sealed run's log can be checked against log_hash.
     logHash: text("log_hash"),
     sealedAt: timestamp("sealed_at", { withTimezone: true }),
+    // How much work the run was, counted from its own tool calls as they
+    // ran and written when it closed (services/run-work.ts):
+    // the budget it was given and what it had spent of it, the documents it
+    // opened, its web searches and its petitions for more. Counts, not
+    // content, so a judgment can say how much stands behind it without a
+    // reader opening the steps. NULL on a run from before the column and on
+    // one still open.
+    work: jsonb("work"),
     // The label the run wrote at (src/labels.ts): every labelled row it
     // wrote carries the same one, and so does its prompt step's setup.
     sensitivityLabel: sensitivityLabelColumn(),
@@ -6459,6 +6543,10 @@ export const contributions = pgTable(
     // proposer chose to propose without assessing: the node then waits for
     // the graph's own allocation like any other.
     assessOnAccept: boolean("assess_on_accept").notNull().default(true),
+    // For a propose_source: the most of the nodes its reading brings in
+    // that are assessed on the submitter's orders once the document is read
+    // (source-follow-service.ts). Null or 0: reading only.
+    assessClaimsMax: integer("assess_claims_max"),
     // 'propose_artifact' intake: which kind of artifact (its subtype) and
     // any parts of its suggested structure the proposer gave
     // (proposedArtifactSchema in src/schemas/kinds.ts). The specification's
@@ -7516,9 +7604,13 @@ export const experimentSessions = pgTable(
     // The models under test it called: { "<model>": { calls, served: [...] } },
     // the model it asked for and the models that answered.
     modelsUnderTest: jsonb("models_under_test").notNull().default(sql`'{}'::jsonb`),
-    // What came back: the report, the workspace as a gzipped tarball (its
-    // code, Inspect's logs, its data), and the transcript (gzip of JSONL).
+    // What came back: the report, the workspace's history pushed as a branch
+    // of EXPERIMENT_SESSION_REPO with its head (its code, Inspect's logs, its
+    // data), and the transcript (gzip of JSONL). A session from before
+    // branches kept its workspace here as a gzipped tarball instead.
     report: jsonb("report"),
+    branch: text("branch"),
+    headSha: text("head_sha"),
     workspaceGz: bytea("workspace_gz"),
     workspaceBytes: integer("workspace_bytes"),
     transcriptGz: bytea("transcript_gz"),
@@ -8940,6 +9032,10 @@ export const requests = pgTable(
   "requests",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // What it asks for in a line, as lists show it (request-service.ts,
+    // REQUEST_TITLE_MAX). NULL on a request filed before titles, and on one
+    // taken up from the mirror, where a title does not travel yet.
+    title: text("title"),
     ask: text("ask").notNull(),
     // What the judgments it bears on would become under its outcomes.
     why: text("why").notNull(),
@@ -10658,6 +10754,48 @@ export const receivedParts = pgTable(
     sensitivityLabel: sensitivityLabelColumn(),
   },
   (table) => [uniqueIndex("uq_received_parts_position").on(table.pageId, table.position)]
+);
+
+// The wording of one node of a private graph, offered to the graph its host
+// serves as a proposal (#1535; docs/private-graphs.md, "What leaves a
+// graph"). The row is at the node's label. `item_id` is the item at the
+// gate it is a part of (release_pages.id): one item carries the wordings
+// found on one look. `state`: 'offered' while it is at the gate, 'proposed'
+// once it is through and filed as a contribution, then 'admitted' with the
+// node it became or 'not_admitted'.
+export const graphProposals = pgTable(
+  "graph_proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    graphId: uuid("graph_id")
+      .notNull()
+      .references((): AnyPgColumn => privateGraphs.id),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references((): AnyPgColumn => claims.id, { onDelete: "cascade" }),
+    // 'claim', 'quantity' or 'question'.
+    nodeKind: text("node_kind").notNull().default("claim"),
+    // The node's wording when it was offered.
+    text: text("text").notNull(),
+    // The look that offered it: the wordings of one look are one item.
+    batchId: uuid("batch_id").notNull(),
+    itemId: uuid("item_id"),
+    state: text("state").notNull().default("offered"),
+    // The contribution it was filed as, and the node that became.
+    contributionId: uuid("contribution_id"),
+    publicNodeId: uuid("public_node_id"),
+    offeredAt: timestamp("offered_at", { withTimezone: true }).notNull().defaultNow(),
+    proposedAt: timestamp("proposed_at", { withTimezone: true }),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    // A node is offered once.
+    uniqueIndex("uq_graph_proposals_node").on(table.nodeId),
+    index("idx_graph_proposals_batch").on(table.batchId),
+    index("idx_graph_proposals_contribution").on(table.contributionId),
+    check("ck_graph_proposals_state", sql`${table.state} IN ('offered', 'proposed', 'admitted', 'not_admitted', 'not_proposed')`),
+  ]
 );
 
 // A selection of rows offered to a gate to go down as themselves (#1363;

@@ -176,7 +176,7 @@ export interface Assessment {
   subclaim_summary: Record<string, number>;
   assessed_at: string;
   // Raw API id of the model that produced the assessment (#294), e.g.
-  // "claude-opus-5-5". Null/absent for assessments written before the model
+  // "claude-opus-5-6". Null/absent for assessments written before the model
   // was recorded — render the date alone, no dangling separator. Optional
   // while API deploys race the frontend.
   model?: string | null;
@@ -783,6 +783,8 @@ export interface WaitingMessage {
   sent_at: string;
   paid: boolean;
   summary: string;
+  /** The message whole, where summary is the head of a longer one; absent from an older API. */
+  body?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1364,6 +1366,11 @@ export interface RequestMatch {
 
 export interface RequestItem {
   id: string;
+  // What it asks for in a line, written by whoever filed it. Null on a
+  // request filed without one, absent from an older API: lists then show
+  // the opening of the ask (lib/requests.ts, requestTitle).
+  title?: string | null;
+  // What it asks for, in full.
   ask: string;
   // Who the request matcher judged well placed to supply it; null until a
   // matching run has read it, absent from an older API.
@@ -1436,8 +1443,27 @@ export interface RequestItem {
   };
 }
 
+/**
+ * How much work the pass that wrote a claim's assessment in force was,
+ * counted from its run's own tool calls (the API's `assessment_work`).
+ */
+export interface AssessmentWork {
+  /** Null where the run had no budget set. */
+  spent_owls: number | null;
+  budget_owls: number | null;
+  /** The pass spent its whole budget. */
+  spent_all: boolean;
+  documents_opened: number;
+  searches: number;
+  petitions: number;
+}
+
 export interface SearchResultItem {
   id: string;
+  // A claim's credence and the work behind its assessment in force; absent
+  // from an API older than the fields, null where there is none to give.
+  assessment_credence?: number | null;
+  assessment_work?: AssessmentWork | null;
   // Only where more than one judgment of the node is in force for the reader: how many.
   judgments_in_force?: number;
   // A claim, a quantity or a question (constitution §II.1, §II.5); absent from an
@@ -2505,6 +2531,10 @@ export interface ClaimCard {
   assessment_status: string | null;
   /** How sure the Steward is of the status (or a question's standing), 0..1. Not shown to readers. */
   assessment_confidence: number | null;
+  /** The probability the claim is true, as its assessment states it; null where none was stated. Optional while API deploys race the frontend. */
+  assessment_credence?: number | null;
+  /** The work behind the assessment in force; null where its run kept no count. */
+  assessment_work?: AssessmentWork | null;
   /** The other reading (§IV.2): the status the evidence could otherwise be read as; null where none was named. Optional while API deploys race the frontend. */
   assessment_alternative_status?: string | null;
   /** A question's standing; null for the other kinds and until judged. */

@@ -5,7 +5,7 @@
  * Anthropic adapter (providers/anthropic.ts, messagesApiAdapter) with
  * Anthropic's Bedrock client in place of its own. A model id is
  * "bedrock:" and then Bedrock's id for the model or its inference profile
- * ("bedrock:us.anthropic.claude-opus-5-5-v1:0"); routing.ts sends it here,
+ * ("bedrock:us.anthropic.claude-opus-5-6"); routing.ts sends it here,
  * and what follows the prefix is what Bedrock is sent.
  *
  * The region is BEDROCK_REGION, else AWS_REGION. The credentials are AWS's:

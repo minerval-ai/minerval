@@ -151,7 +151,7 @@ export async function readStoredSettings(): Promise<string | null> {
          LEFT JOIN contributors c ON c.id = s.set_by
         ORDER BY s.key`
     ),
-    privateLabels: (await labelsBesidesPublic()).length > 0,
+    privateLabels: (await labelsBesidesPublic({ deploymentsOwn: true })).length > 0,
   }));
   const values: Record<string, string> = {};
   const meta = new Map<string, StoredMeta>();
@@ -406,9 +406,13 @@ function endpointKeyViews(config: Config): SettingView[] {
   return views;
 }
 
-/** Whether the deployment defines a label besides the public graph's: it then holds private material (src/preflight.ts). */
+/**
+ * Whether the deployment defines a label of its own besides the public
+ * graph's: it is then a private deployment (src/preflight.ts). An account's
+ * private graph on an open graph does not make it one.
+ */
 async function holdsPrivateLabels(): Promise<boolean> {
-  return (await asOwner(() => labelsBesidesPublic())).length > 0;
+  return (await asOwner(() => labelsBesidesPublic({ deploymentsOwn: true }))).length > 0;
 }
 
 export interface SettingsListing {

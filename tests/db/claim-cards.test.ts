@@ -58,6 +58,36 @@ describe("claim cards", () => {
     });
   });
 
+  it("carries a claim's credence and the work its assessment's run counted", async () => {
+    const id = await seedClaim("card-work");
+    const runId = randomUUID();
+    await rawQuery(
+      `INSERT INTO agent_runs (id, agent, claim_id, work) VALUES ($1, 'steward', $2, $3::jsonb)`,
+      [
+        runId,
+        id,
+        JSON.stringify({ budget_micro_usd: 500_000, spent_micro_usd: 500_000, documents_opened: 1, searches: 2, petitions: 0 }),
+      ]
+    );
+    await rawQuery(
+      `INSERT INTO assessments (claim_id, status, confidence, claim_credence, reasoning_trace, is_current, run_id)
+       VALUES ($1, 'supported', 0.6, 0.7, 'dbtest', true, $2)`,
+      [id, runId]
+    );
+    const card = await getClaimCard(id);
+    expect(card!.assessment_credence).toBeCloseTo(0.7);
+    expect(card!.assessment_work).toMatchObject({ spent_all: true, documents_opened: 1, searches: 2, petitions: 0 });
+    expect(card!.assessment_work!.spent_owls).toBe(card!.assessment_work!.budget_owls);
+    expect(card!.assessment_work!.spent_owls).toBeGreaterThan(0);
+
+    // An assessment whose run kept no count says so with null, and an unassessed claim has neither.
+    const bare = await seedClaim("card-no-work");
+    await seedAssessment(bare, "supported", 0.75);
+    expect(await getClaimCard(bare)).toMatchObject({ assessment_credence: null, assessment_work: null });
+    const none = await seedClaim("card-work-unassessed");
+    expect(await getClaimCard(none)).toMatchObject({ assessment_credence: null, assessment_work: null });
+  });
+
   it("carries a question's standing and a quantity's estimate and unit", async () => {
     const question = await seedClaim("card-question");
     await rawQuery(`UPDATE claims SET kind = 'question' WHERE id = $1`, [question]);

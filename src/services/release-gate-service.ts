@@ -251,6 +251,73 @@ const gatePartsOf = (pageId: string) =>
     [pageId]
   );
 
+/** Where one part of an item stands at the gate, for the people on the side it was written at. */
+export interface PartStanding {
+  item_id: string;
+  part_id: string;
+  position: number;
+  /** The row the part was composed from, where the offer named one. */
+  ref_id: string | null;
+  /** The part as it would go: as written, or with each removal marked. */
+  reads: string;
+  removals: number;
+  released: boolean;
+  /** The hold that stands: the Redactor's, or a person's for a party. */
+  held: { by: string; reason: string | null } | null;
+  /** The Redactor's referral to a person, with what it would do. */
+  referred: { would: string | null; why: string | null } | null;
+  /** Every party it rests on has consented, or the gate's setting has for them. */
+  consented: boolean;
+  /** The time a delay that stands on the part, or on its whole item, runs until. */
+  delayed_until: Date | null;
+  stage: PageStage;
+  waiting_for_funds: boolean;
+}
+
+/**
+ * Where each part of the given items stands. For work on the side an item
+ * was written at, which reads the Redactor's notes. Called inside bothSides.
+ */
+export async function partStandings(itemIds: readonly string[]): Promise<PartStanding[]> {
+  const out: PartStanding[] = [];
+  for (const itemId of new Set(itemIds)) {
+    const [page] = await rawQuery<GatePage & { funds_wanted_at: Date | null }>(`SELECT ${GATE_PAGE_COLUMNS}, funds_wanted_at FROM release_pages WHERE id = $1`, [itemId]);
+    if (!page) continue;
+    const parts = await rawQuery<GatePart & { ref_id: string | null }>(
+      `SELECT id, position, kind, descriptor, original, redacted, marks, salt, rests_on, public_refs, own_refs, ref_id FROM release_parts WHERE page_id = $1 ORDER BY position`,
+      [itemId]
+    );
+    const acts = await actsOfPage(itemId);
+    const released = new Set(
+      (await rawQuery<{ id: string }>(`SELECT id FROM received_parts WHERE page_id = $1 AND released_at IS NOT NULL`, [itemId])).map((r) => r.id)
+    );
+    for (const part of parts) {
+      const hold = gateHold(acts, part.id);
+      const partyHold = part.rests_on.some((party) => standingOf(acts, part.id, party) === "held")
+        ? [...acts].reverse().find((a) => a.part_id === part.id && a.party_id !== null && a.act === "held")
+        : null;
+      const ref = referral(acts, part.id);
+      const answered = ref ? acts.some((a) => a.part_id === part.id && a.by === "person" && a.at > ref.at) : false;
+      out.push({
+        item_id: itemId,
+        part_id: part.id,
+        position: part.position,
+        ref_id: part.ref_id,
+        reads: part.redacted ?? part.original,
+        removals: (part.marks ?? []).length,
+        released: released.has(part.id),
+        held: hold ? { by: hold.by, reason: hold.reason } : partyHold ? { by: partyHold.by, reason: partyHold.reason } : null,
+        referred: ref && !answered ? { would: ref.reason, why: (page.least_sure ?? []).find((l) => l.referred && (l.part === part.position || l.part === undefined))?.why ?? null } : null,
+        consented: part.rests_on.every((party) => standingOf(acts, part.id, party) === "consented"),
+        delayed_until: (delayOn(acts, part.id) ?? delayOn(acts, null))?.until ?? null,
+        stage: page.stage,
+        waiting_for_funds: page.funds_wanted_at !== null,
+      });
+    }
+  }
+  return out;
+}
+
 // ---- settling: what the acts so far release -----------------------------------
 
 /**
@@ -312,8 +379,9 @@ async function settleLocked(pageId: string): Promise<{ released: boolean; newlyR
     }
     const through: Array<{ partId: string | null; party: string; setting: string | null }> = [];
     for (const item of [{ id: null as string | null, rests_on: page.rests_on }, ...parts]) {
-      // What the Redactor referred to a person waits for one, whatever the gate is set to.
-      if (gateHold(acts, item.id) || delayOn(acts, item.id) || referral(acts, item.id)) continue;
+      // What the Redactor referred to a person waits for one, whatever the gate is set to. A delay on the whole item
+      // keeps the setting from consenting to its parts as well, so that a person may still hold one until the time comes.
+      if (gateHold(acts, item.id) || delayOn(acts, item.id) || delayOn(acts, null) || referral(acts, item.id)) continue;
       for (const party of item.rests_on) {
         const mode = modes.get(party)!;
         if (mode.mode !== "person" && standingOf(acts, item.id, party) === "waiting") through.push({ partId: item.id, party, setting: mode.settingId });
@@ -598,6 +666,12 @@ export function pageReleasedMessage(input: { heldParts: number; parts: number; r
  * Called inside bothSides.
  */
 async function arrive(pageId: string, release: ReleaseRow): Promise<void> {
+  // Wordings a private graph proposes to the graph its host serves arrive as contributions there, one for each
+  // wording that came through whole (graph-gate-service.ts). No source is made of the item.
+  if (release.kind === "proposal" && !release.to_outside) {
+    await (await import("./graph-gate-service.js")).proposalsCameThrough(pageId);
+    return;
+  }
   if (release.kind !== "page") return arriveItem(pageId, release);
   const destination = destinationOf(release);
   const [page] = await rawQuery<ReceivedPageRow>(`SELECT ${RECEIVED_PAGE_COLUMNS} FROM received_pages WHERE id = $1`, [pageId]);

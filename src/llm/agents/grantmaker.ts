@@ -52,7 +52,7 @@ import {
   getGrantmakerSystemPromptBlocks,
 } from "../prompts/grantmaker.js";
 import { listSkills } from "../prompts/skills.js";
-import { modelSupportsLongRun } from "../models.js";
+import { frontierEffort, modelSupportsLongRun } from "../models.js";
 import { skillsForGrant } from "./skill-selection.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import {
@@ -101,6 +101,7 @@ import {
 } from "../../services/bounty-service.js";
 import { executeLookoutTool, getLookoutToolDefinitions } from "../tools/lookout-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import {
   executeCorrespondentManagementTool,
   getCorrespondentManagementToolDefinitions,
@@ -137,7 +138,11 @@ export interface GrantMandate {
    */
   funder_named?: boolean;
   funder_stake?: string | null;
-  /** "deep_decomposition" for a mandate bought on one claim (claim-mandate-service.ts). */
+  /**
+   * "deep_decomposition" for a mandate bought on one claim
+   * (claim-mandate-service.ts), "assess_text" for one bought on a passage
+   * (text-mandate-service.ts).
+   */
   origin?: string;
   /** The part of the budget its Grantmaker passes may spend, when it has one. */
   grantmaker_share_owls?: number;
@@ -676,7 +681,7 @@ async function runGrantmakerTurnImpl(input: {
   // audience, shared with the review pass the same way.
   const lookoutTools = [
     ...getLookoutToolDefinitions(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     ...getCorrespondentManagementToolDefinitions(),
   ];
 
@@ -821,6 +826,7 @@ async function runGrantmakerTurnImpl(input: {
     tools: [webSearch.tool, ...tools, ...skillLoader.definitions, ...getActiveSkillToolDefinitions(listSkills(), "grantmaker")],
     system,
     model,
+    ...frontierEffort(model),
     // A drafted mandate is one propose_mandate call carrying the whole plan,
     // and thinking draws on the same allowance. Streamed, a turn takes the
     // model's full output: nothing here is a spending limit (conversation
@@ -1240,6 +1246,8 @@ export async function executeManagementTool(
   if (lookout !== null) return lookout;
   const feedItems = await executeFeedItemsTool(name, toolInput);
   if (feedItems !== null) return feedItems;
+  const sessionFiles = await executeSessionFilesTool(name, toolInput);
+  if (sessionFiles !== null) return sessionFiles;
   // The Correspondent tools (#563): spawn_correspondent, list_correspondents,
   // correspondent_report, update_correspondent, poke_correspondent.
   const correspondent = await executeCorrespondentManagementTool(grantId, name, toolInput, {

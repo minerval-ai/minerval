@@ -30,10 +30,7 @@ import {
   ASSESS_GROUP,
   priceConsistencySweep,
 } from "../../src/services/action-service.js";
-import {
-  estimateConsistencyNodeCostMicroUsd,
-  resetCostEstimateCache,
-} from "../../src/services/cost-estimate-service.js";
+import { estimateConsistencyNodeCostMicroUsd } from "../../src/services/cost-estimate-service.js";
 import { fundGrantSelfActions } from "../../src/services/allocation-service.js";
 import { commissionAction } from "../../src/services/commission-service.js";
 import { resetAllocationPolicyCache } from "../../src/services/allocation-policy-service.js";
@@ -406,10 +403,8 @@ describe("partitions and sweeps (#330)", () => {
 });
 
 describe("what each variant's sweeps cost and found (#756)", () => {
-  it("records a funded sweep's variant and cost, and prices the variant from them once enough ran", async () => {
-    resetCostEstimateCache();
-    const before = await estimateConsistencyNodeCostMicroUsd("standard", 20);
-    expect(before.basis).not.toBe("observed");
+  it("records a funded sweep's variant and cost, and does not price the variant from them", async () => {
+    const before = await estimateConsistencyNodeCostMicroUsd("standard");
     const p = { partition: "residual" as const, tagId: null, label: "residual" };
     for (let i = 0; i < 5; i++) {
       const id = await startSweep(p, "standard");
@@ -420,10 +415,8 @@ describe("what each variant's sweeps cost and found (#756)", () => {
       `SELECT variant, cost_micro_usd::text FROM consistency_sweeps ORDER BY started_at DESC LIMIT 1`
     );
     expect(row).toEqual({ variant: "standard", cost_micro_usd: "32000" });
-    resetCostEstimateCache();
-    expect(await estimateConsistencyNodeCostMicroUsd("standard", 20)).toEqual({ microUsd: 800, basis: "observed" });
-    // The strong variant has no sweeps of its own: still its model's price.
-    expect((await estimateConsistencyNodeCostMicroUsd("strong", 20)).basis).toBe("model_price");
+    expect(await estimateConsistencyNodeCostMicroUsd("standard")).toEqual(before);
+    expect((await estimateConsistencyNodeCostMicroUsd("strong")).basis).toBe("model_price");
   });
 
   it("counts a variant's upheld flags per node read", async () => {

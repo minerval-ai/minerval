@@ -313,7 +313,9 @@ export const PLAN_KIND_RULES =
   "that its pass is placed without them, and a reassess item later is the " +
   "way to weigh them. Leave after off a pass whose node the sources do not " +
   "bear on, or that should run now regardless. " +
-  "ingest: an http(s) url; executes in plan order from your escrow. A " +
+  "ingest: an http(s) url; executes in plan order from your escrow. It " +
+  "extracts the document's claims and matches them to the graph, and " +
+  "assesses none of the nodes it brings in: assess items buy that. A " +
   `document over ${DOCUMENT_MAX_DOWNLOAD_MB} MB is not fetched and the item fails (it ` +
   "would be held whole in the memory of the server every agent runs on, " +
   "which no budget bounds); read_page meets the same limit, so a URL it " +
@@ -1016,7 +1018,7 @@ export async function getFundingLabelForJob(
     `SELECT id, COALESCE(mandate->>'title', name) AS title,
             (directed_in_public
              OR status IN ('active', 'completed', 'cancelled')
-             OR mandate->>'origin' = 'deep_decomposition') AS public
+             OR mandate->>'origin' IN ('deep_decomposition', 'assess_text')) AS public
        FROM grants WHERE budget_job_id = $1`,
     [jobId]
   );

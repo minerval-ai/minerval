@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { LabelChoice } from "../../components/admin/LabelChoice";
 import type { MyLabels } from "../../lib/admin-api";
+import { GraphLabelChoice, type GraphLabelOption } from "../../components/account/GraphLabelChoice";
 import { createKeyAction, type CreateKeyState } from "./actions";
 
 // Client island so the one-time plaintext key can be shown inline after
@@ -10,12 +11,21 @@ import { createKeyAction, type CreateKeyState } from "./actions";
 // `extension` says whether this deployment has the browser extension, which
 // is the example key name; without it the field gives no example. Where the
 // deployment holds material at more than one label, `labels` asks which one
-// the key works at: an agent holding the key reads and writes there alone.
+// the key is made at: an agent holding the key reads what that label reads
+// and acts for its person within it.
 export function KeyCreator({
   extension = true,
   labels,
   organizations = [],
+  graphLabels = [],
 }: {
+  /**
+   * The labels of the private graphs the person belongs to on the public
+   * site: a key can be made at one, and then works inside that graph
+   * (docs/private-graphs.md, "A key or a connection at a label"). Empty,
+   * nothing is asked and the key works on the public graph.
+   */
+  graphLabels?: GraphLabelOption[];
   extension?: boolean;
   labels?: MyLabels | null;
   /**
@@ -66,7 +76,17 @@ export function KeyCreator({
         <form action={formAction} className="key-create-stack">
           <LabelChoice
             mine={labels}
-            what="The label the key works at, for its whole life: whatever holds it reads what that label reads and files what it adds there. Make one key for each label you want an agent to work at."
+            what="The label the key is made at, for its whole life: whatever holds it reads what that label reads, and within that acts for you as you do. What it starts new is filed at a label it names among these, or at this one when it names none. To keep an agent from a label's material, make its key at a label that does not read it."
+          />
+          <div className="key-create">{nameAndSubmit}</div>
+        </form>
+      ) : graphLabels.length > 0 ? (
+        <form action={formAction} className="key-create-stack">
+          <GraphLabelChoice
+            options={graphLabels}
+            legend="Where the key works, for its whole life"
+            publicNote="reads and writes the public graph, and nothing of a private graph"
+            privateNote="reads this and the public graph, files what it adds here, and writes nothing to the public graph"
           />
           <div className="key-create">{nameAndSubmit}</div>
         </form>

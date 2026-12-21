@@ -14,10 +14,15 @@ const nextConfig = {
   // (page.members.tsx is a page, proxy.members.ts is the proxy) only in a
   // build made with READS=members; in any other build Next does not see it,
   // so the public site has no such page, compiles none of its code, and
-  // runs no proxy in front of its requests. What a private deployment adds
+  // does not run the gate in front of its requests. What a private deployment adds
   // to the site is named this way: the gate (proxy.members.ts) and the
   // administrators' pages under app/admin.
-  pageExtensions: [...(MEMBERS_ONLY ? ["members.tsx", "members.ts"] : []), "tsx", "ts", "jsx", "js"],
+  //
+  // A file named *.open.ts is the reverse: it takes its place only in a
+  // build for the public graph. There is one, proxy.open.ts, which sends a
+  // signed-in visitor to the front page to their own home; a members-only
+  // build has its gate as its proxy and does not see it.
+  pageExtensions: [...(MEMBERS_ONLY ? ["members.tsx", "members.ts"] : ["open.ts"]), "tsx", "ts", "jsx", "js"],
   // Whether this build was made for a members-only deployment (lib/members.ts),
   // fixed into the build so that instrumentation.ts can compare it with the
   // setting the app is started under. Nothing else reads it.
@@ -61,6 +66,9 @@ const nextConfig = {
       { source: "/about/agents/:key", destination: "/docs/agents/:key", permanent: true },
       // The public evals page (#368) lives under /docs; the short URL points at it.
       { source: "/evals", destination: "/docs/evals", permanent: true },
+      // The claim list became the graph's search (/graph?q=…); a claim keeps its
+      // own page at /claims/:id. The query string comes along.
+      { source: "/claims", destination: "/graph", permanent: true },
       // The logo assets were renamed from their pre-rebrand directory (#311).
       { source: "/episteme-logo/:file", destination: "/minerval-logo/:file", permanent: true },
       // The blog is a Substack on its own subdomain; the short URL points at it.

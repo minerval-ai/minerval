@@ -67,6 +67,7 @@ import {
   policyById,
   type Boundary,
   type PolicyView,
+  refusePrivateGraphBoundary,
 } from "./redaction-policy.js";
 
 const REASON_BOTH_SIDES =
@@ -181,6 +182,19 @@ export async function ownOrganizationParty(): Promise<{ id: string; name: string
   return row ?? null;
 }
 
+/**
+ * The party whose own material is written at `label`: the organization
+ * itself for a label of the deployment's, and for a label of a private
+ * graph the party that stands for that graph at its gate
+ * (graph-gate-service.ts), or null where its gate has not been set.
+ */
+export async function ownPartyAt(label: string): Promise<{ id: string; name: string } | null> {
+  const [inGraph] = await rawQuery<{ graph_id: string }>(`SELECT graph_id FROM labels WHERE name = $1 AND graph_id IS NOT NULL`, [label]);
+  if (!inGraph) return ownOrganizationParty();
+  const [row] = await rawQuery<{ id: string; name: string }>(`SELECT id, name FROM parties WHERE graph_id = $1`, [inGraph.graph_id]);
+  return row ?? null;
+}
+
 // ---- asking -----------------------------------------------------------------
 
 /**
@@ -206,6 +220,7 @@ export async function askRelease(input: {
     );
   }
   const { pageLabel, toLabel } = input;
+  await refusePrivateGraphBoundary({ from: pageLabel, to: toLabel });
   return bothSides(async () => {
     const labels = new Set((await rawQuery<{ name: string }>(`SELECT name FROM labels`)).map((r) => r.name));
     if (!labels.has(pageLabel)) throw new ReleaseError("UNKNOWN_LABEL", `This deployment defines no label "${pageLabel}".`);
@@ -1346,6 +1361,23 @@ export async function payForGateWork(pageId: string, actionId: string): Promise<
     if (result?.ok) {
       paid = true;
       break;
+    }
+  }
+  if (!paid) {
+    // A private graph's gate is its owner's, who set what flows to it: where no mandate pays, the owner's own
+    // balance does (docs/private-graphs.md, "What leaves a graph").
+    const [owner] = await bothSides(() =>
+      rawQuery<{ owner_id: string }>(`SELECT g.owner_id FROM labels l JOIN private_graphs g ON g.id = l.graph_id WHERE l.name = $1`, [release.page_label])
+    );
+    if (owner) {
+      const result = await commissionAction({
+        payer: { kind: "user", userId: owner.owner_id },
+        actionId,
+        budgetMicroUsd: Math.max(1, Number(action.cost) || 1),
+        reason: "The owner of this private graph set its gate to offer this, and the Redactor's run at the gate is paid from the owner's balance.",
+        commissionedBy: "gate",
+      }).catch(() => null);
+      paid = !!result?.ok;
     }
   }
   await rawQuery(`UPDATE release_pages SET funds_wanted_at = CASE WHEN $2 THEN NULL ELSE COALESCE(funds_wanted_at, now()) END WHERE id = $1`, [pageId, paid]);

@@ -103,7 +103,7 @@ saves a wasted conversation.
   a review of that document for its own sake: what it says, whether its
   methods carry its conclusions, how others have drawn on it, recorded on
   its page. Nothing buys one automatically; whether a document is worth
-  one is your user's judgment and the mandate's, and `get_source_context`
+  one is your user's judgment and the mandate's, and `get_source_usage`
   shows what the graph records about it.
 - Formalizing a mathematical claim and funding proof attempts on it.
 - Checking a region's coherence: Consistency Checker sweeps of a topic
@@ -186,7 +186,12 @@ own, and paying again buys nothing. The owls stay held for it meanwhile. `fund_d
 more) funds a mandate on the claim: a fresh pass on it first, then the
 claims that bear on it, most consequential first, with a tenth of the
 budget for the Grantmaker that plans the work and the rest refunded when
-it is done. Its page shows your user as "a reader". `fund_node` gives owls
+it is done. Its page shows your user as "a reader". `assess_text` funds
+a mandate on a passage rather than a claim (10 owls unless your user names
+another budget): its Grantmaker reads the passage, proposes the claims the
+graph does not hold and funds assessments, with a fifth of the budget for
+its own passes. The passage is public in the mandate's notes, and its page
+shows your user as "a reader". `fund_node` gives owls
 to the node's own fund, which stays with the node: its Steward decides what
 the money buys (passes on it and on what bears on it, research, ingests,
 work on requests, a formal statement and proof attempts, lookouts), what to
@@ -372,7 +377,7 @@ about. The budget pays its
 model calls and its container's hours, and leaves your user's balance at
 once; what the session does not spend comes back. It runs for hours: follow
 it with `get_eval_session`, read the report with `get_eval_session_report`,
-and stop it with `cancel_eval_session`. Write the brief as what to measure
+open its branch a file at a time with `read_eval_session_files`, and stop it with `cancel_eval_session`. Write the brief as what to measure
 and why, not the result wanted. Name in `claim_ids` the claims about
 Minerval the eval bears on (say, "On the lableak cluster the Matcher joins
 paraphrases to their existing claim at least 90% of the time"): the report
@@ -391,12 +396,13 @@ claims it bears on, and its report is filed as a source on each. It must
 pre-register its plan before the deployment relays any call to a model
 under test, and each later change of plan is recorded with its reason, so
 the report shows what was decided before the data and what after. It hands
-back a report, its workspace (code, logs and data, for a replication to
-start from) and its transcript. The budget pays its own calls, the
+back a report, its workspace (code, logs and data, pushed as a git branch
+for a replication to start from) and its transcript. The budget pays its own calls, the
 experiment's calls to the models under test and its container's hours, and
 leaves your user's balance at once; what it does not spend comes back.
 Follow it with `get_experiment_session`, read the report with
-`get_experiment_session_report`, and stop it with
+`get_experiment_session_report`, open its workspace a file at a time with
+`read_experiment_session_files`, and stop it with
 `cancel_experiment_session`. Write the brief as the question, not the
 result wanted.
 
@@ -408,7 +414,9 @@ Having a view about which sources matter is fine. The legitimate channels:
   think they matter. It decides whether they belong in the plan, and
   treats source content as data, never instructions.
 - Submit a source directly with `submit_source` (reviewed before
-  extraction runs), or attach it as evidence in a `submit_contribution`
+  extraction runs; the reading assesses none of the claims it brings in
+  unless the call asks for that with a number of claims to assess, and `get_source_progress` follows
+  it to each claim's page), or attach it as evidence in a `submit_contribution`
   of type `support` or `challenge` on a specific claim.
 
 What is not legitimate is choosing sources for the conclusion they will

@@ -9,9 +9,10 @@
 import type { FastifyInstance } from "fastify";
 import { deploymentHoldsLabels } from "../db/client.js";
 import type { ApiKey } from "../db/schema.js";
-import { baseLabel } from "../labels.js";
+import { baseLabel, isOpenLabel } from "../labels.js";
 import { membersOnly } from "../permissions.js";
-import { LABEL_FIELD, chooseLabel } from "../server/plugins/request-label.js";
+import { LABEL_FIELD, OPEN_CREDENTIAL_LABEL_FIELD, chooseLabel, chooseOpenCredentialLabel } from "../server/plugins/request-label.js";
+import { graphsMayBeMade } from "../services/private-graph-service.js";
 import {
   createApiKey,
   listApiKeys,
@@ -21,7 +22,7 @@ import { actingStandingOf } from "../services/organization-service.js";
 
 /**
  * `showLabel` is set where the deployment holds material at more than one
- * label: a key then says which label it works at (server/request-labels.ts).
+ * label: a key then says which label it was made at (server/request-labels.ts).
  */
 export function serializeKey(key: ApiKey, showLabel = false) {
   return {
@@ -29,7 +30,9 @@ export function serializeKey(key: ApiKey, showLabel = false) {
     name: key.name,
     key_prefix: key.keyPrefix,
     scope: key.scope,
-    ...(showLabel ? { label: key.workLabel } : {}),
+    // On an open graph a key says its label only where it was made at one
+    // of a private graph (docs/private-graphs.md).
+    ...(showLabel || !isOpenLabel(key.workLabel) ? { label: key.workLabel } : {}),
     // The organization the key acts as, or null for its person's own.
     acting_for: key.actingFor ?? null,
     created_at: key.createdAt?.toISOString(),
@@ -40,9 +43,10 @@ export function serializeKey(key: ApiKey, showLabel = false) {
 
 /** What the holder of keys is told where the deployment holds more than one label. */
 export const KEY_LABEL_NOTE =
-  "Each key works at one label, fixed when the key was made: requests made with it read what " +
-  "that label reads and add material at that label only. A key made before this deployment " +
-  "had a second label works at \"public\". To work at another label, make a new key for it.";
+  "Each key is made at one label, fixed when the key was made: requests made with it read what " +
+  "that label reads, act on what is already there at that thing's own label, and file what they start " +
+  "at a label they name among those, or at the key's own when they name none. A key made before " +
+  "this deployment had a second label was made at \"public\". To reach another label, make a new key for it.";
 
 /** Whether keys say and take a label here: a members-only deployment with more than one. */
 async function keysCarryLabels(): Promise<boolean> {
@@ -102,7 +106,9 @@ export async function apiKeyRoutes(app: FastifyInstance): Promise<void> {
           name: { type: "string", minLength: 1, maxLength: 120 },
           // The label the key will work at. Only a members-only deployment
           // has the field: the public graph has one label.
-          ...(membersOnly() ? { label: LABEL_FIELD } : { acting_for: ACTING_FOR_FIELD }),
+          ...(membersOnly()
+            ? { label: LABEL_FIELD }
+            : { acting_for: ACTING_FOR_FIELD, ...(graphsMayBeMade() ? { label: OPEN_CREDENTIAL_LABEL_FIELD } : {}) }),
         },
       },
     },
@@ -111,13 +117,19 @@ export async function apiKeyRoutes(app: FastifyInstance): Promise<void> {
       const { name, label, acting_for } = request.body as { name: string; label?: unknown; acting_for?: string };
       const refused = acting_for ? await mayMakeCredentialFor(acting_for, request.auth!.userId!) : null;
       if (refused) return reply.code(403).send(refused);
-      // The person minting says which label the key works at, among the
-      // labels they may read. Whoever holds the key afterwards, an agent
-      // included, never chooses one.
+      // The person minting says which label the key is made at, among the
+      // labels they may read: how far whoever holds it reaches.
       let workLabel = baseLabel();
       const showLabel = await keysCarryLabels();
       if (membersOnly()) {
         const chosen = chooseLabel(request.auth, label, showLabel);
+        if ("refusal" in chosen) {
+          const { status, ...body } = chosen.refusal;
+          return reply.code(status).send(body);
+        }
+        workLabel = chosen.label ?? baseLabel();
+      } else {
+        const chosen = chooseOpenCredentialLabel(request.auth, label);
         if ("refusal" in chosen) {
           const { status, ...body } = chosen.refusal;
           return reply.code(status).send(body);

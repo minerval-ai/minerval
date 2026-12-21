@@ -34,6 +34,29 @@ still chain from it, so the gap shows instead of being closed over. So:
 The code is in `src/services/run-log.ts` (the arithmetic, no database) and
 `src/services/trace-service.ts` (the writer).
 
+## The work a run counts
+
+A run keeps a small count of its own work on its row (`agent_runs.work`),
+written when it closes: `budget_micro_usd` and `spent_micro_usd` (the pass's
+budget as it stood at the end, after any petition granted or commission
+paid, and what the run's meter had billed; both null for a run no lane gave
+a budget), `documents_opened` (distinct documents a reading tool returned
+text of: `read_page`, `read_arxiv_source`, `get_source_document`; a
+document read in several windows or twice is one, and a read that failed is
+none), `searches` (web searches, the provider's own included) and
+`petitions` (requests for more budget, granted or not).
+
+The counts are taken from the tool calls as the loop executes them
+(`tallyRunWork` in `src/services/run-work.ts`, called from
+`src/llm/client.ts`), for every agent alike. No agent writes them, and they
+are not under the hash chain: the steps are, and the counts can be taken
+again from the steps (`scripts/backfill-run-work.ts` does that for runs from
+before the column). They are counts and hold no content, so they are read
+where a judgment is shown in a line: a claim's card and a line of a search
+give the work of the run that wrote the assessment in force
+(`src/services/assessment-work-service.ts`). A run that was not traced
+(`TRACE_LEVEL=off`) has no row and so no count.
+
 ## What the first step says about the run
 
 A run's first step is a prompt step (a run that starts more than one tool
@@ -100,7 +123,7 @@ Amazon Bedrock or Google Vertex account, or `endpoint:<name>` for an
 endpoint the deployment runs itself, as the model id resolved
 (docs/architecture.md, "Providers"). The model id beside it is the one as
 configured, so a Bedrock or Vertex run records the cloud's own id for the
-model as well (`bedrock:us.anthropic.claude-opus-5-5-v1:0`). A run
+model as well (`bedrock:us.anthropic.claude-opus-5-6`). A run
 is served only by a provider cleared for the label it works at
 (docs/architecture.md, "Providers cleared by label"), and the label and the
 provider together are what a later reader needs to check that this held for
@@ -240,8 +263,8 @@ While the log is best-effort, three kinds of model work are kept off it on
 purpose (#356). Each handles a reader's own content, which the public
 service's terms say is never stored:
 
-- the MCP tools `match_claim`, `extract_claims` and `assess_text`, which
-  analyze a passage the caller hands over;
+- the MCP tools `match_claim` and `extract_claims`, which analyze a
+  passage the caller hands over;
 - the browser extension's page analysis, which reads whatever page the
   reader has open;
 - the naming of an Assistant conversation from its first message. The
@@ -265,9 +288,8 @@ the seal the run waits on. If a log cannot be written whole, the tool or
 the analysis fails with `RunLogError`, and the cap charged for an MCP tool
 call is refunded, as it is for any failure. One call makes one run for
 each agent it invokes: `match_claim` makes two (the domain prior, which
-runs as the `extractor` agent, and the Matcher), `extract_claims` one
-Extractor run, and `assess_text` one Extractor run and a Matcher run for
-each claim it judges. The runs of one MCP call share its `request_id`.
+runs as the `extractor` agent, and the Matcher), and `extract_claims` one
+Extractor run. The runs of one MCP call share its `request_id`.
 Naming a conversation is one run of the `assistant` agent, whose role part
 is the prompt set's `assistant-title`; if its log cannot be written the
 name is dropped and the conversation keeps its opening words as its title.

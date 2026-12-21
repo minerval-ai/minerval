@@ -325,8 +325,8 @@ function briefPrompt(session, base, prepared) {
     `2. A report, through the report tool (mcp__eval__report), outcome first: what you found, the evidence each finding rests on ` +
     `(commands, data, scores, where they are in your commits), the eval's design and why it measures what the ` +
     `brief asks, and what remains open. Call it once, when you are done or near the end of your budget. Your ` +
-    `commits wait on a person's review and the graph's agents do not read them; the files you name in the report's ` +
-    `evidence_files are filed with it, where the Stewards who weigh it can read them.\n` +
+    `commits wait on a person's review; the graph's agents can open your branch a file at a time ` +
+    `(read_session_files), and the files you name in the report's evidence_files are filed with it, whole.\n` +
     `3. Your transcript is kept whole as the record of what you did.` +
     claims +
     graph +

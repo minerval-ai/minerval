@@ -7,6 +7,7 @@ import { pageOf, type WorkIcon, type WorkSignal } from "../../lib/work-sections"
 import type { WorkCounts } from "../../lib/work-counts";
 import { Mark } from "../../app/Mark";
 import { Icon } from "./icons";
+import { COUNTS_CHANGED } from "./counts-changed";
 
 // The sidebar of a members-only deployment (components/work/Shell.tsx places
 // it). It marks the page being read from the address in the browser, because
@@ -39,12 +40,21 @@ export function Sidebar({
 
   useEffect(() => {
     let live = true;
-    fetch("/api/work/counts", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((c) => live && c && setCounts(c as WorkCounts))
-      .catch(() => {});
+    // Only the latest read is shown, so an earlier one that answers late does not put back an old count.
+    let latest = 0;
+    const read = () => {
+      const n = ++latest;
+      fetch("/api/work/counts", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((c) => live && n === latest && c && setCounts(c as WorkCounts))
+        .catch(() => {});
+    };
+    read();
+    // A decision made in a form leaves the page where it is, and changes the counts (counts-changed.ts).
+    window.addEventListener(COUNTS_CHANGED, read);
     return () => {
       live = false;
+      window.removeEventListener(COUNTS_CHANGED, read);
     };
     // Read again on each page: a decision made on one page changes the counts.
   }, [path]);
@@ -62,11 +72,11 @@ export function Sidebar({
         onSubmit={(e) => {
           e.preventDefault();
           const q = new FormData(e.currentTarget).get("q");
-          if (typeof q === "string" && q.trim()) router.push(`/claims?q=${encodeURIComponent(q.trim())}`);
+          if (typeof q === "string" && q.trim()) router.push(`/graph?q=${encodeURIComponent(q.trim())}`);
         }}
       >
         <Icon name="search" size={14} />
-        <input name="q" type="search" placeholder="Search claims" aria-label="Search claims" />
+        <input name="q" type="search" placeholder="Search the graph" aria-label="Search the graph" />
       </form>
       {sections.map((s) => (
         <div key={s.name ?? "first"} style={{ display: "contents" }}>

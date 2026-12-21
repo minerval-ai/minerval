@@ -43,6 +43,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import { bundleWorkspace, GITHUB_FILE_MAX_BYTES } from "./workspace-bundle.mjs";
 import { REPORT_FILE_LIMITS, readReportFiles } from "./report-files.mjs";
 
 const GATEWAY = (process.env.EXPERIMENT_GATEWAY_URL ?? "").replace(/\/$/, "");
@@ -54,13 +55,13 @@ const CACHE = "/work/cache";
 /** The share of the budget at which the session is told to wrap up and report. */
 const WRAP_UP_FRACTION = 0.85;
 /**
- * The most the workspace's tarball may be. The gateway reads a session's
+ * The most the workspace's bundle may be. The gateway reads a session's
  * result into memory (256 MB, base64 included), so what is handed back has
  * to fit there with the transcript; this is a limit of the machine, not of
  * the budget, and the session is told it up front.
  */
 const WORKSPACE_MAX_BYTES = 150 * 1024 * 1024;
-/** Left out of the workspace's tarball: caches and environments anyone can rebuild. */
+/** Kept out of the workspace's history (its .gitignore): caches and environments anyone can rebuild. */
 const EXCLUDED = [".venv", "venv", "node_modules", "__pycache__", ".cache", ".pytest_cache", ".mypy_cache"];
 
 const usd = (micro) => `$${(Math.max(0, Number(micro)) / 1_000_000).toFixed(2)}`;
@@ -131,11 +132,14 @@ function useGatewayAsProxy() {
   process.env.NODE_USE_ENV_PROXY = "1";
 }
 
+/** git in the workspace; a last argument that is an object is options for execFileSync (input, env). */
 function git(...args) {
+  const opts = args.length && typeof args[args.length - 1] === "object" ? args.pop() : {};
   return execFileSync("git", ["-c", "user.name=Experiment session", "-c", "user.email=experiment-session@minerval.invalid", ...args], {
     cwd: WORK,
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
+    ...opts,
   });
 }
 
@@ -270,13 +274,17 @@ function briefPrompt(session) {
     `experiment calls came before it, and the report says which results it could have been shaped by.\n\n` +
     `What you hand back:\n` +
     `1. A report, through the report tool (mcp__experiment__report), outcome first, a null as plainly as any ` +
-    `other result. Call it once, when you are done or near the end of your budget. Your workspace is for people ` +
-    `to download and the graph's agents do not read it; the files you name in the report's evidence_files are ` +
-    `filed with it, where the Stewards who weigh it can read them.\n` +
-    `2. Your workspace: its code, Inspect's logs and your data, as a tarball of ${WORK} with its git history ` +
-    `(caches and virtual environments left out). It must fit in ${Math.round(WORKSPACE_MAX_BYTES / 1024 / 1024)} MB ` +
-    `compressed, because the gateway holds what you hand back in memory: name where a large dataset came from ` +
-    `rather than keep a copy. Commit as you go, so the history shows what was done when.\n` +
+    `other result. Call it once, when you are done or near the end of your budget. The graph's agents can open ` +
+    `your workspace a file at a time (read_session_files), and the files you name in the report's evidence_files ` +
+    `are filed with it, whole.\n` +
+    `2. Your workspace's git history, pushed as branch ${session.branch} of the deployment's experiments ` +
+    `repository, with every commit as you made it, so a commit id you quote in the report is there; what is ` +
+    `uncommitted at the end is committed for you. Caches and virtual environments stay out (.gitignore). ` +
+    `.github/workflows is not pushed, and a file of ${Math.round(GITHUB_FILE_MAX_BYTES / 1024 / 1024)} MB or more ` +
+    `is taken out of the history, since GitHub refuses both. The history must fit in ` +
+    `${Math.round(WORKSPACE_MAX_BYTES / 1024 / 1024)} MB as a git bundle, because the gateway holds what you hand ` +
+    `back in memory; past that, files over 10 MB are taken out: name where a large dataset came from rather than ` +
+    `keep a copy. Commit as you go, so the history shows what was done when.\n` +
     `3. Your transcript is kept whole as the record of what you did.` +
     claims
   );
@@ -304,28 +312,6 @@ async function collectTranscript() {
   };
   walk(root);
   return parts.length ? gzipSync(Buffer.from(parts.join(""), "utf8")) : null;
-}
-
-/** The workspace as a gzipped tarball, within WORKSPACE_MAX_BYTES; files over 10 MB are left out if it is not. */
-function packWorkspace() {
-  const out = "/work/workspace.tar.gz";
-  const pack = (extra) => {
-    execFileSync("tar", ["-czf", out, ...EXCLUDED.map((e) => `--exclude=${e}`), ...extra, "-C", WORK, "."], {
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    return readFileSync(out);
-  };
-  let tarball = pack([]);
-  let left_out = [];
-  if (tarball.length > WORKSPACE_MAX_BYTES) {
-    left_out = execFileSync("find", [WORK, "-type", "f", "-size", "+10M"], { encoding: "utf8" })
-      .split("\n")
-      .filter(Boolean)
-      .map((f) => f.slice(WORK.length + 1));
-    tarball = pack(left_out.map((f) => `--exclude=./${f}`));
-  }
-  if (tarball.length > WORKSPACE_MAX_BYTES) return { tarball: null, left_out: ["the whole workspace: it did not fit"] };
-  return { tarball, left_out };
 }
 
 async function main() {
@@ -522,11 +508,11 @@ async function main() {
   } catch (err) {
     console.error("[runner] committing the last work failed:", err instanceof Error ? err.message : err);
   }
-  let workspace = { tarball: null, left_out: [] };
+  let workspace = { bundle: null, left_out: [] };
   try {
-    workspace = packWorkspace();
+    workspace = bundleWorkspace(git, "/work/workspace.bundle", WORKSPACE_MAX_BYTES);
   } catch (err) {
-    console.error("[runner] packing the workspace failed:", err instanceof Error ? err.message : err);
+    console.error("[runner] bundling the workspace failed:", err instanceof Error ? err.message : err);
   }
   if (report && Array.isArray(report.evidence_files) && report.evidence_files.length) {
     try {
@@ -542,7 +528,7 @@ async function main() {
     method: "POST",
     body: JSON.stringify({
       report: handed,
-      workspace_tgz_b64: workspace.tarball ? workspace.tarball.toString("base64") : null,
+      workspace_bundle_b64: workspace.bundle ? workspace.bundle.toString("base64") : null,
       transcript_gz_b64: transcript ? transcript.toString("base64") : null,
     }),
   });

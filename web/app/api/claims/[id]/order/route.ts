@@ -3,6 +3,7 @@ import { auth } from "../../../../../auth";
 import {
   accountApiConfigured,
   createAssessmentOrder,
+  fetchAccount,
   getOpenOrderForClaim,
   AccountApiError,
 } from "../../../../../lib/account-api";
@@ -29,9 +30,13 @@ export async function GET(
   if (!accountApiConfigured()) {
     return NextResponse.json({ order: null, signed_in: true, ...(await underWay) });
   }
+  // The ceiling the button states: the deployment's cap on an assessment.
+  const cap = fetchAccount(session.externalId)
+    .then((a) => a.entitlement.caps_owls?.assessment ?? null)
+    .catch(() => null);
   try {
     const order = await getOpenOrderForClaim(session.externalId, id);
-    return NextResponse.json({ order, signed_in: true, ...(await underWay) });
+    return NextResponse.json({ order, signed_in: true, cap_owls: await cap, ...(await underWay) });
   } catch {
     return NextResponse.json({ order: null, signed_in: true, ...(await underWay) });
   }
@@ -62,8 +67,8 @@ export async function POST(
     if (err instanceof AccountApiError) {
       const error =
         err.code === "INSUFFICIENT_OWLS"
-          ? "An assessment holds up to 2 owls while it runs, and your balance " +
-            `cannot cover that ceiling. ${await gettingOwlsFor(session.externalId)}`
+          ? "An assessment holds its ceiling in owls while it runs, and your balance " +
+            `cannot cover that. ${await gettingOwlsFor(session.externalId)}`
           : err.code === "ORDER_ALREADY_OPEN"
             ? "You already have an open order for this claim."
             : err.message;

@@ -12,6 +12,8 @@ import { listMyOrganizations } from "../../../lib/organizations-api";
 import { membersOnly } from "../../../lib/members";
 import { fetchMyLabels, type MyLabels } from "../../../lib/admin-api";
 import { LabelChoice } from "../../../components/admin/LabelChoice";
+import { GraphLabelChoice, graphLabelOptions } from "../../../components/account/GraphLabelChoice";
+import { listMyGraphs } from "../../../lib/your-graph";
 
 export const metadata: Metadata = { title: "Authorize access · Minerval" };
 export const dynamic = "force-dynamic";
@@ -51,12 +53,19 @@ export default async function ConsentPage({
   }
 
   // On a members-only deployment that holds more than one label, the person
-  // approving names the label the client's tokens work at: the client is an
-  // agent, and an agent holding a token never chooses one, so the API refuses
-  // an approval without it (routes/oauth.ts).
+  // approving names the label the client's tokens are made at: how far the
+  // client reaches is the person's choice, so the API refuses an approval
+  // without it (routes/oauth.ts).
   const labels: MyLabels | null = membersOnly()
     ? await fetchMyLabels(session!.externalId!).catch(() => null)
     : null;
+
+  // On the public site, a person who belongs to a private graph may connect
+  // the application inside it instead (docs/private-graphs.md, "A key or a
+  // connection at a label"). Nothing is asked of anyone else.
+  const graphLabels = membersOnly()
+    ? []
+    : await listMyGraphs(session!.externalId!).then(graphLabelOptions).catch(() => []);
 
   const actable = membersOnly()
     ? []
@@ -104,7 +113,7 @@ export default async function ConsentPage({
       )}
       {error === "label" && (
         <p className="signin-note">
-          Choose a label you may work at for the application&apos;s access.
+          Choose the label the application&apos;s access reaches.
         </p>
       )}
       {error === "forbidden" && (
@@ -128,9 +137,15 @@ export default async function ConsentPage({
           {labels && (
             <LabelChoice
               mine={labels}
-              what="The application works at this label alone: it reads what the label reads, files what it adds there, and can act only on things that carry it. It cannot change the label."
+              what="The application reads what this label reads, and within that acts for you as you do: something it adds to (a conversation, a contribution) keeps its own label, and what it starts new is filed at a label it names among these, or at this one when it names none. It cannot reach past this label."
             />
           )}
+          <GraphLabelChoice
+            options={graphLabels}
+            legend="Connect it to"
+            publicNote="it reads and writes the public graph for you, and nothing of a private graph"
+            privateNote="it reads this and the public graph, files what it adds here, and writes nothing to the public graph"
+          />
           {actable.length > 0 && (
             // An organization the person may act for: the client then acts as
             // it, under their permissions there (docs/organizations.md,

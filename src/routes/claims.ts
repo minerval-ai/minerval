@@ -1,3 +1,7 @@
+import {
+  ASSESSMENT_CREDENCE_DESCRIPTION,
+  ASSESSMENT_WORK_JSON_SCHEMA,
+} from "../services/assessment-work-service.js";
 import { attachArgumentEvidence, sendArgumentEvidenceBacklog } from "../services/argument-evidence-service.js";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
@@ -340,6 +344,8 @@ export const claimCardSchema = {
       description:
         "How sure the Steward is of the status (for a question, of the standing), 0..1. Not the probability that the claim is true.",
     },
+    assessment_credence: { type: "number", nullable: true, description: ASSESSMENT_CREDENCE_DESCRIPTION },
+    assessment_work: ASSESSMENT_WORK_JSON_SCHEMA,
     assessment_alternative_status: {
       type: "string",
       nullable: true,
@@ -384,6 +390,8 @@ export const claimCardSchema = {
     "state",
     "assessment_status",
     "assessment_confidence",
+    "assessment_credence",
+    "assessment_work",
     "assessment_alternative_status",
     "standing",
     "estimate",
@@ -476,6 +484,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     importance: { type: "number", nullable: true },
                     assessment_status: { type: "string", nullable: true },
                     assessment_confidence: { type: "number", nullable: true },
+                    assessment_credence: { type: "number", nullable: true, description: ASSESSMENT_CREDENCE_DESCRIPTION },
+                    assessment_work: ASSESSMENT_WORK_JSON_SCHEMA,
                     ...prizeItemProperties,
                     ...tagItemProperties,
                     ...kindItemProperties,
@@ -507,6 +517,23 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
       },
     }
   );
+
+  // GET /claims/search — the query belongs in the path. Without this route
+  // the request falls to GET /claims/:claim_id and is refused for "search"
+  // not being an id, which says nothing about where the query goes.
+  app.get("/search", {
+    schema: { tags: ["claims"], summary: "Says where the search query goes: GET /claims/search/{query}" },
+    handler: async (request, reply) =>
+      reply.code(400).send({
+        error: {
+          code: "QUERY_IN_PATH",
+          message:
+            "Put the search text in the path, URL-encoded: GET /claims/search/{query}. " +
+            "limit, min_similarity, assessed and the other filters stay in the query string.",
+          request_id: request.id,
+        },
+      }),
+  });
 
   // GET /claims/search/:query
   app.get<{ Params: { query: string }; Querystring: Record<string, string> }>(
@@ -551,6 +578,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     importance: { type: "number", nullable: true },
                     assessment_status: { type: "string", nullable: true },
                     assessment_confidence: { type: "number", nullable: true },
+                    assessment_credence: { type: "number", nullable: true, description: ASSESSMENT_CREDENCE_DESCRIPTION },
+                    assessment_work: ASSESSMENT_WORK_JSON_SCHEMA,
                     ...prizeItemProperties,
                     ...tagItemProperties,
                     ...kindItemProperties,
@@ -849,6 +878,8 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                     sent_at: { type: "string" },
                     paid: { type: "boolean" },
                     summary: { type: "string" },
+                    // The message whole, where summary is the head of a longer one.
+                    body: { type: ["string", "null"] },
                   },
                 },
               },

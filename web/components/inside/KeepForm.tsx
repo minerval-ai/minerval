@@ -2,6 +2,7 @@
 
 import { useActionState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { FormAction } from "../admin/ActionForm";
+import { useCountsAfter } from "../work/counts-changed";
 
 // A form whose fields keep what was typed when the act is refused. A form
 // sent as a form action comes back with its fields as they first were, which
@@ -11,6 +12,7 @@ import type { FormAction } from "../admin/ActionForm";
 // Otherwise it is the administration pages' form (admin/ActionForm.tsx).
 export function KeepForm({ action, submit, children }: { action: FormAction; submit: string; children?: ReactNode }) {
   const [state, formAction] = useActionState(action, {});
+  useCountsAfter(state);
   const [pending, start] = useTransition();
   const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

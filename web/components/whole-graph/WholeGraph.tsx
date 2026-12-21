@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GraphEdges, GraphLayout, GraphTagArea, GraphTags } from "@/lib/graph";
 import { graphTagHref, statusToken } from "@/lib/graph";
-import { topicHref } from "@/components/Topics";
 import styles from "./whole-graph.module.css";
 
 // ---------------------------------------------------------------------------
@@ -24,6 +23,9 @@ import styles from "./whole-graph.module.css";
 // the label's verdict ringed by the verdict beneath (in the label's colour
 // where the two agree), and every other node it reads is grey. The map
 // never edits or replaces a judgment below (§VIII.4).
+//
+// A search (?q= or a filter, docs/graph-view.md, "Searching the graph") lights
+// the nodes it found and greys the rest, and the map opens fitted to them.
 // ---------------------------------------------------------------------------
 
 const STATUS_KEYS = ["verified", "supported", "inconclusive", "doubtful", "contradicted", "unknown", "unassessed"] as const;
@@ -87,6 +89,9 @@ function radius(importance: number, zoomGain: number): number {
   return (1.3 + 5 * Math.max(0, Math.min(1, importance))) * zoomGain;
 }
 
+/** How many of a search's best matches the map opens fitted to. */
+const FIT_BEST = 5;
+
 const STATUS_WORD: Record<string, string> = {
   verified: "verified",
   supported: "supported",
@@ -102,12 +107,18 @@ export function WholeGraph({
   edges,
   tags,
   atColour,
+  found,
+  embed = false,
 }: {
   layout: GraphLayout;
   edges: GraphEdges | null;
   tags: GraphTags | null;
   /** The colour of the label read at, as the deployment's pages draw it. */
   atColour?: string;
+  /** The nodes a search found, in its order; absent where nothing was searched. */
+  found?: string[];
+  /** The map alone, set into another page (the home page): no topic list, panel or summary. */
+  embed?: boolean;
 }) {
   const router = useRouter();
   const n = layout.nodes.id.length;
@@ -206,7 +217,17 @@ export function WholeGraph({
     }, 120);
     return () => clearTimeout(timer);
   }, [activeTag, at, index, members]);
-  const lit = activeTag ? members.get(activeTag) : undefined;
+  // The nodes the search found that are on the map.
+  const foundSet = useMemo(() => {
+    if (!found) return undefined;
+    const set = new Set<number>();
+    for (const id of found) {
+      const i = index.get(id);
+      if (i !== undefined) set.add(i);
+    }
+    return set;
+  }, [found, index]);
+  const lit = activeTag ? members.get(activeTag) : foundSet;
 
   // ---- drawing -------------------------------------------------------------
   const draw = useCallback(() => {
@@ -281,7 +302,7 @@ export function WholeGraph({
       const mark = layer ? (layer[i] ?? null) : undefined;
       // Read at a label, what is only read there, not the label's own or judged by it, is grey.
       const quiet = mark === null;
-      ctx.globalAlpha = (lit && !lit.has(i) ? 0.15 : 1) * (quiet ? 0.35 : 1);
+      ctx.globalAlpha = (lit && !lit.has(i) ? (lit === foundSet ? 0.1 : 0.15) : 1) * (quiet ? 0.35 : 1);
       ctx.beginPath();
       if (mark === "own") {
         // The label's own nodes are squares, of the same area as the dot.
@@ -327,6 +348,16 @@ export function WholeGraph({
       }
     }
     ctx.globalAlpha = 1;
+    // What the search found is ringed, so it stands out wherever it lies.
+    if (foundSet && !activeTag) {
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 1.2;
+      for (const i of foundSet) {
+        ctx.beginPath();
+        ctx.arc(sx(X[i]!), sy(Y[i]!), radius(importance[i]!, gain) + 2.6 * gain, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
     for (const i of [hoverNode, focusNode]) {
       if (i === null) continue;
       ctx.beginPath();
@@ -366,7 +397,7 @@ export function WholeGraph({
       ctx.fillText(label, cx, cy);
       drawn++;
     }
-  }, [activeTag, allTags, at, atColour, broad, bySlug, edgePairs, focusNode, hoverNode, layout, lit, n, tags]);
+  }, [activeTag, allTags, at, atColour, broad, bySlug, edgePairs, focusNode, foundSet, hoverNode, layout, lit, n, tags]);
 
   // redraw is stable: it calls the latest draw through a ref. Were it to
   // change with draw (every hover), the effects that size the canvas and
@@ -383,23 +414,37 @@ export function WholeGraph({
   }, [draw, redraw]);
 
   // ---- sizing and the first fit ---------------------------------------------
-  const fit = useCallback(() => {
+  const fit = useCallback((whole = false) => {
     const { w, h } = sizeRef.current;
     if (n === 0 || w === 0) return;
     const xs = layout.nodes.x;
     const ys = layout.nodes.y;
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (let i = 0; i < n; i++) {
-      minX = Math.min(minX, xs[i]!);
-      maxX = Math.max(maxX, xs[i]!);
-      minY = Math.min(minY, ys[i]!);
-      maxY = Math.max(maxY, ys[i]!);
-    }
-    const k = Math.min(w / Math.max(1, maxX - minX), h / Math.max(1, maxY - minY)) * 0.9;
-    fitKRef.current = k;
-    viewRef.current = { k, tx: w / 2 - ((minX + maxX) / 2) * k, ty: h / 2 - ((minY + maxY) / 2) * k };
+    const box = (of: Iterable<number>) => {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const i of of) {
+        minX = Math.min(minX, xs[i]!);
+        maxX = Math.max(maxX, xs[i]!);
+        minY = Math.min(minY, ys[i]!);
+        maxY = Math.max(maxY, ys[i]!);
+      }
+      return { minX, maxX, minY, maxY, span: Math.max(maxX - minX, maxY - minY) };
+    };
+    // The scale the zoom and the dots' growth are measured from is always the whole map's.
+    const all = box(Array.from({ length: n }, (_, i) => i));
+    const k0 = Math.min(w / Math.max(1, all.maxX - all.minX), h / Math.max(1, all.maxY - all.minY)) * 0.9;
+    fitKRef.current = k0;
+    // A search opens on its best matches (a weak one far off would widen the
+    // view to the whole map), never closer in than a fifth of the map.
+    const best = foundSet ? [...foundSet].slice(0, FIT_BEST) : [];
+    const on = best.length > 0 && !whole ? box(best) : all;
+    const minSpan = on === all ? 1 : all.span / 5;
+    const k = Math.min(
+      k0 * 40,
+      Math.min(w / Math.max(minSpan, on.maxX - on.minX), h / Math.max(minSpan, on.maxY - on.minY)) * 0.8,
+    );
+    viewRef.current = { k, tx: w / 2 - ((on.minX + on.maxX) / 2) * k, ty: h / 2 - ((on.minY + on.maxY) / 2) * k };
     redraw();
-  }, [layout, n, redraw]);
+  }, [foundSet, layout, n, redraw]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -633,7 +678,7 @@ export function WholeGraph({
 
   return (
     <>
-      <p className={styles.summary}>
+      {!embed && <p className={styles.summary}>
         {summary.nodes.toLocaleString()} nodes · {summary.edges.toLocaleString()} edges ·{" "}
         {summary.assessed.toLocaleString()} assessed · {summary.alone.toLocaleString()} joined to nothing
         {layout.unplaced > 0 && <> · {layout.unplaced.toLocaleString()} not on the map yet</>}
@@ -644,9 +689,9 @@ export function WholeGraph({
             also judges, {summary.differs.toLocaleString()} of them differently
           </>
         )}
-      </p>
-      <div className={styles.shell}>
-        <aside className={styles.rail} aria-label="Topics">
+      </p>}
+      <div className={`${styles.shell}${found ? ` ${styles.searching}` : ""}${embed ? ` ${styles.embed}` : ""}`}>
+        {!embed && <aside className={styles.rail} aria-label="Topics">
           <div className={styles.railHead}>
             <input
               className={styles.search}
@@ -691,7 +736,7 @@ export function WholeGraph({
               </li>
             )}
           </ul>
-        </aside>
+        </aside>}
 
         <div className={styles.stage} ref={stageRef}>
           <canvas
@@ -730,30 +775,30 @@ export function WholeGraph({
           <div className={styles.zoom}>
             <button type="button" aria-label="Zoom in" onClick={() => zoomAt(sizeRef.current.w / 2, sizeRef.current.h / 2, 1.5)}>+</button>
             <button type="button" aria-label="Zoom out" onClick={() => zoomAt(sizeRef.current.w / 2, sizeRef.current.h / 2, 1 / 1.5)}>−</button>
-            <button type="button" aria-label="Fit the whole graph" onClick={fit}>⤢</button>
+            <button type="button" aria-label="Fit the whole graph" onClick={() => fit(true)}>⤢</button>
           </div>
           <Legend at={at} atColour={atColour} />
         </div>
 
-        <aside className={styles.panel} aria-label="Topic">
+        {!embed && <aside className={styles.panel} aria-label="Topic">
           {panelTag ? (
             <TagPanel tag={panelTag} tags={tags} bySlug={bySlug} at={at} tagHref={tagHref} />
+          ) : found ? (
+            <>
+              <h2>{found.length.toLocaleString()} found</h2>
+              {foundSet!.size < found.length && (
+                <p className={styles.panelFacts}>
+                  {foundSet!.size === 0 ? "None" : foundSet!.size.toLocaleString()} on the map
+                </p>
+              )}
+              <p className={styles.panelFacts}>
+                <button type="button" className="linklike" onClick={() => fit(true)}>Show the whole map</button>
+              </p>
+            </>
           ) : (
             <>
               <h2>{at ? `The graph at ${at}` : "The whole graph"}</h2>
-              <p className={styles.panelFacts}>
-                Each dot is a node, placed by what it says: nodes about the same thing sit together. Its colour is
-                its status, its size the importance its Steward set. Point at a topic to see it here; open it to see
-                its nodes and how they are joined.
-              </p>
-              {at && (
-                <p className={styles.panelFacts}>
-                  Read at {at}: what its readers read, and nothing of a label it does not read. Its own nodes are
-                  squares; a node below that {at} also judges is ringed, in the verdict beneath where the two differ.
-                  The rest is grey.
-                </p>
-              )}
-              <p className={styles.panelFacts}>The largest topics:</p>
+              <p className={styles.panelFacts}>Largest topics</p>
               <ul className={styles.panelList}>
                 {allTags.slice(0, 8).map((t) => (
                   <li key={t.slug}>
@@ -764,7 +809,7 @@ export function WholeGraph({
               </ul>
             </>
           )}
-        </aside>
+        </aside>}
       </div>
     </>
   );
@@ -840,7 +885,7 @@ function TagPanel({
       )}
       <div className={styles.panelActions}>
         <Link href={tagHref(tag.slug)}>Open the topic →</Link>
-        <Link href={`${topicHref(tag.slug)}${at ? `&label=${encodeURIComponent(at)}` : ""}`}>In Claims →</Link>
+        <Link href={graphTagHref(tag.slug, { assessed: "all", at, label: at })}>As a list →</Link>
       </div>
     </>
   );

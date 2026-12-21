@@ -43,6 +43,8 @@ export interface TakenUpAbove {
 }
 
 interface Words {
+  /** Absent from the mirror, where a title does not travel yet. */
+  title?: string | null;
   ask: string;
   why: string;
   satisfied_by: string;
@@ -89,7 +91,7 @@ export async function takeUpFromBelow(
     ).map((t) => t.claim_id);
   } else {
     const [row] = await rawQuery<Words & { label: string }>(
-      `SELECT ask, why, satisfied_by, who_could, addressed_to, bears_on_text, budget_micro_usd, sensitivity_label AS label
+      `SELECT title, ask, why, satisfied_by, who_could, addressed_to, bears_on_text, budget_micro_usd, sensitivity_label AS label
          FROM requests WHERE id = $1`,
       [id]
     );
@@ -117,6 +119,7 @@ export async function takeUpFromBelow(
   );
   if (existing) return { adoption_id: existing.id, request_id: existing.request_id, already: true };
   const filed = await fileRequest({
+    title: words.title ?? null,
     ask: words.ask,
     why: words.why,
     satisfiedBy: words.satisfied_by,

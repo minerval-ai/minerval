@@ -17,6 +17,7 @@ vi.mock("../../../src/db/client.js", () => ({ rawQuery, getDb: vi.fn(), withTran
 vi.mock("../../../src/db/clearance.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/db/clearance.js")>()),
   enforcementLastKnown: () => enforcement.on,
+  labelsBearOnThisWork: () => enforcement.on === true,
 }));
 
 import {

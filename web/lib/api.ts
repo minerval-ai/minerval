@@ -86,14 +86,20 @@ async function errorCode(res: Response): Promise<string | undefined> {
 // answer shared between readers for a short window, because the graph
 // changes as claims are reassessed.
 //
+// Where private graphs are made on the public site, a signed-in reader is
+// named and their answer kept for no one, since it may hold rows only they
+// read; everyone else is served as above.
+//
 // In a members-only deployment (lib/members.ts) the API answers by who is
 // reading, so the read names the signed-in reader and its answer is kept
 // for no one. A visitor who is not signed in is named as nobody, and the
 // API refuses the read.
 async function readOptions(): Promise<RequestInit & { next?: { revalidate: number } }> {
   const key: Record<string, string> = KEY ? { "x-api-key": KEY } : {};
-  if (!membersOnly()) return { headers: key, next: { revalidate: 30 } };
   const viewer = await viewerExternalId();
+  // The public graph, read by nobody in particular. viewerExternalId names
+  // someone there only where private graphs are made and they are signed in.
+  if (!membersOnly() && !viewer) return { headers: key, next: { revalidate: 30 } };
   return {
     headers: { ...key, ...(viewer ? { "x-acting-user": viewer } : {}) },
     cache: "no-store",
@@ -115,7 +121,7 @@ function pathSegment(id: string): string {
 }
 
 import type { PublishedPageSummary, PublishedPageView } from "./published";
-import type { LayerNode, PublishedLayer, PublishedLayerSummary } from "./published-layers";
+import type { LayerDifferences, LayerNode, NodeAtLayer, PublishedLayer, PublishedLayerSummary } from "./published-layers";
 import type { ListedTool } from "./tool-catalog";
 import type { GraphEdges, GraphLayout, GraphTags, GraphTagView } from "./graph";
 
@@ -302,6 +308,38 @@ export async function fetchRequest(id: string): Promise<RequestItem | null> {
   }
 }
 
+// Where a source stands (GET /sources/:source_id/progress): its reading and
+// the assessment of each node it states. Read fresh each time: it is polled.
+export interface SourceProgress {
+  source_id: string;
+  page_url: string;
+  reading: "pending_review" | "not_admitted" | "queued" | "reading" | "extracted" | "failed" | "recorded";
+  read_at: string | null;
+  assess_claims: { asked: number; ordered: number } | null;
+  counts: { stated: number; assessed: number; running: number; queued: number; unassessed: number };
+  nodes: Array<{
+    id: string;
+    kind: string;
+    text: string;
+    page_url: string;
+    status: string | null;
+    state: "assessed" | "running" | "queued" | "unassessed";
+  }>;
+}
+
+export async function fetchSourceProgress(id: string): Promise<SourceProgress | null> {
+  try {
+    if (!BASE) throw new Error("MINERVAL_API_URL is not set");
+    const options = await readOptions();
+    const res = await fetch(`${BASE}/sources/${pathSegment(id)}/progress`, { headers: options.headers, cache: "no-store" });
+    if (!res.ok) throw new ApiError(`Minerval API ${res.status} for a source's progress`, res.status, await errorCode(res));
+    return (await res.json()) as SourceProgress;
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 400)) return null;
+    throw err;
+  }
+}
+
 // A source page (#507): the facts, the document as annotated text, and the
 // examinations. Facts are the page; the other two degrade to absent rather
 // than failing it. Null when the source does not exist.
@@ -346,23 +384,6 @@ export async function fetchArgumentPage(id: string): Promise<ArgumentPage | null
 // steward notes, newest-first. The API caps a window at 200 events.
 export async function fetchClaimEvents(id: string): Promise<ClaimEventsPage> {
   return apiGet<ClaimEventsPage>(`/claims/${pathSegment(id)}/events?limit=200`);
-}
-
-// The claim plus its decomposition tree, without the deep payload (arguments,
-// instances, dependents). Used by the /claims territory overview (#206), which
-// only needs the subtree to derive counts and the verdict mix. `standard`
-// carries the tree.
-//
-// This one DOES send an explicit depth. The API's default dropped to 3 to stop
-// agent readers paying for tree they didn't ask for, but the territory counts
-// are computed over the subtree, so they would silently shallow out on the
-// server default. Stating the depth here keeps a rendering surface's needs
-// independent of agent-context tuning. 8 is inside both the new cap and the
-// old one, so it is safe whichever of Vercel and the API deploys first.
-export async function fetchClaimTree(id: string): Promise<ClaimDetail> {
-  return withMathDefaults(
-    await apiGet<RawDetail>(`/claims/${pathSegment(id)}?information_depth=standard&depth=8`),
-  );
 }
 
 // Serialize the active filters into API query params. Defaults (all / 0) are
@@ -1027,6 +1048,16 @@ export async function fetchPublishedLayers(): Promise<PublishedLayerSummary[]> {
 // One publisher's layer: its roots, its releases, and its judgments against the public graph's.
 export async function fetchPublishedLayer(accountId: string): Promise<PublishedLayer> {
   return apiGet<PublishedLayer>(`/published-layers/${pathSegment(accountId)}`);
+}
+
+// A public node read at a publisher's layer: its judgment there and its subclaims composed there.
+export async function fetchNodeAtLayer(accountId: string, nodeId: string): Promise<NodeAtLayer> {
+  return apiGet<NodeAtLayer>(`/published-layers/${pathSegment(accountId)}/nodes/${pathSegment(nodeId)}`);
+}
+
+// Where a publisher's layer differs from the public graph.
+export async function fetchLayerDifferences(accountId: string): Promise<LayerDifferences> {
+  return apiGet<LayerDifferences>(`/published-layers/${pathSegment(accountId)}/differences`);
 }
 
 // The nodes of a publisher's layer, newest first, narrowed as the API allows.

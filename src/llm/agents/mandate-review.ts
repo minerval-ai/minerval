@@ -35,6 +35,7 @@ import { paceRoom } from "../../services/pace-service.js";
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { createWebSearch, WEB_SEARCH_TOOL_NAME } from "../tools/web-search-tool.js";
@@ -109,6 +110,7 @@ import {
 } from "../../services/bounty-service.js";
 import { getLookoutToolDefinitions } from "../tools/lookout-tools.js";
 import { getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { getCorrespondentManagementToolDefinitions } from "../tools/correspondent-management-tools.js";
 import { listCorrespondents } from "../../services/correspondent-service.js";
 import { RUN_TURN_GUARD, turnBudgetLine } from "../prompts/turn-budget.js";
@@ -498,7 +500,7 @@ async function runMandateReviewImpl(input: {
     // watches this mandate funds. Same implementation as the management
     // chat, through executeManagementTool below.
     ...getLookoutToolDefinitions(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     // The Correspondent tools (#563), through executeManagementTool too.
     ...getCorrespondentManagementToolDefinitions(),
     {
@@ -640,7 +642,7 @@ async function runMandateReviewImpl(input: {
     ? await grantmakerShareLeftMicroUsd({ id: grant.id, mandate: { grantmaker_share_owls: shareOwls } })
     : null;
   const shareNote = shareLeft
-    ? grantmakerShareNote(shareOwls, microUsdToOwls(shareLeft.leftMicroUsd), "review").trimStart() + "\n\n"
+    ? grantmakerShareNote(shareOwls, microUsdToOwls(shareLeft.leftMicroUsd), "review", grant.mandate?.origin).trimStart() + "\n\n"
     : "";
   // The inbox: what the mandate's work produced since the last pass
   // (mandate-event-service.ts). Whatever this pass is shown is marked
@@ -805,6 +807,7 @@ async function runMandateReviewImpl(input: {
     tools: [webSearch.tool, ...availableTools, ...getSubscriptionToolDefinitions(), ...getSessionToolDefinitions(), ...skillLoader.definitions, ...getActiveSkillToolDefinitions(listSkills(), "grantmaker")],
     system,
     model,
+    ...frontierEffort(model),
     // A turn may carry a whole-workspace rewrite or a long extend_plan:
     // 4096 cut both off (#690). 16384 is what the planning pass's and the
     // chat's non-streaming path allow, inside every supported model's output

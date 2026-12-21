@@ -152,6 +152,8 @@ export function labelNote(
     posture?: string;
     /** What can be asked of labels above this one (ask-above-service.ts askableNote); "" when nothing can. */
     askable?: string;
+    /** How a private graph's gate to the graph it is kept beside is set for new nodes (graph-gate-service.ts graphGateNote); "" when nothing flows. */
+    gate?: string;
   } = {}
 ): string {
   const mirror = opts.mirror ?? null;
@@ -209,6 +211,7 @@ export function labelNote(
     `What you write: everything this run records carries the label ${own}, whatever you read to write ` +
       `it. ${whoReads}${othersRows}${mirror ? ` ${MIRROR_NOT_CHANGED}` : ""}${reports}`,
     opts.posture ?? "",
+    opts.gate ?? "",
     judgments,
     opts.writesJudgments ? releasedBelowNote(label) : "",
     `If the work cannot be done well on what this label can read, say so in what you record, so that ` +

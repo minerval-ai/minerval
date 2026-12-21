@@ -797,7 +797,7 @@ describe("the Steward's tools on a mirrored node, for a run at a", () => {
       const filed = JSON.parse(
         (await executeKindTool(
           "file_request",
-          { ask: "Reword the node: it says per hectare and means per hectare of soil surface.", why: "The public wording is ambiguous.", satisfied_by: "A reworded node on the public graph.", claim_ids: [id.parent] },
+          { title: "Reword the node to say per hectare of soil surface", ask: "Reword the node: it says per hectare and means per hectare of soil surface.", why: "The public wording is ambiguous.", satisfied_by: "A reworded node on the public graph.", claim_ids: [id.parent] },
           { role: "claim_steward", claimId: id.parent }
         ))!
       ) as ToolAnswer;

@@ -31,7 +31,6 @@ const MODULE_STATE: Record<string, string> = {
   // ---- caches of what was read from labelled tables -------------------------
   "src/services/allocation-policy-service.ts:mandateCache": KEYED,
   "src/services/attempt-stats-service.ts:cache": KEYED,
-  "src/services/cost-estimate-service.ts:cache": KEYED,
   "src/services/extension-service.ts:askers": "Which accounts sent each analysis slot's page, keyed as the slots are, by clearance: who may poll it, and nothing read from a table.",
   "src/services/extension-service.ts:cache": KEYED,
   "src/services/extension-service.ts:failedRuns": KEYED,
@@ -42,6 +41,7 @@ const MODULE_STATE: Record<string, string> = {
   // ---- the wall's own bookkeeping --------------------------------------------
   "src/labels.ts:layers": "Which label is which of the bottom layers (labels.layer), read with the check on enforcement. Names of labels, the same for every reader; no labelled row.",
   "src/db/clearance.ts:contextReader": "The function that reads the context, set once at startup. No rows.",
+  "src/db/clearance.ts:deploymentsOwnLabels": "Whether the deployment defines a label of its own besides public, asked with enforcement. The same for every reader.",
   "src/db/clearance.ts:enforcement": "Whether enforcement is on, and when that was asked. The same for every reader.",
   "src/db/clearance.ts:enforcementCheck": "The one check of enforcement in flight. The same for every reader.",
   "src/db/clearance.ts:labelClearances": "What each label reads, keyed by the label. It is what a clearance is made from, not something read under one.",
@@ -87,6 +87,7 @@ const MODULE_STATE: Record<string, string> = {
   "src/llm/tools/skill-tools.ts:registry": "The tools a skill brings, registered by code at startup.",
   "src/mcp/caller-skills.ts:_skills": "The caller skills, read from files in the repository.",
   "src/mcp/route-tools.ts:inputCache": "Each route's input schema, worked out from the route catalog. No rows.",
+  "src/mcp/route-tools.ts:labelledInputCache": "Each route's input schema with the `label` field a members-only deployment adds, worked out from the route catalog. No rows.",
   "src/services/embedding-service.ts:_client": "The embedding provider's client.",
   "src/services/github-app-auth.ts:cached": "The GitHub App's installation token.",
   "src/services/github-app-auth.ts:inflight": "The one request for that token in flight.",
@@ -119,6 +120,7 @@ const MODULE_STATE: Record<string, string> = {
   "src/services/organization-domains.ts:txtResolver": "The function TXT records are read by: a function, no rows.",
   "src/services/oidc-provider.ts:signing": "The provider's signing key, read once from OIDC_SIGNING_KEY: a key, no rows.",
   "src/server/plugins/auth.ts:signedBodyHash": "The sha-256 of a deployment's signed request body while it is in flight, keyed by the request. A hash, no rows.",
+  "src/server/plugins/graph-reach.ts:labelOfRequest": "The label of the key or token each request in flight came with, on an open graph. Request objects and a label's name, no rows.",
   "src/server/plugins/members-only.ts:labelOfRequest": "The fixed label of the key or token each request in flight came with. Request objects and a label's name, no rows.",
   "src/server/plugins/quota.ts:windows": "Times of recent requests for each caller, for the rate limit. No content.",
   "src/server/require-permission.ts:permissionOfGuard": "Which permission each route guard checks. Functions, no rows.",

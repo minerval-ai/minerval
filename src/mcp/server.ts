@@ -9,8 +9,8 @@
  * Tool tiers mirror the REST API's metering split (#70):
  *   - Free reads: search_claims, get_claim, get_decomposition, get_dependents
  *     — no LLM work.
- *   - Agentic (metered + quota-gated): match_claim, extract_claims,
- *     assess_text — these run the Matcher/Extractor, so each call passes the
+ *   - Agentic (metered + quota-gated): match_claim, extract_claims — these
+ *     run the Matcher/Extractor, so each call passes the
  *     same rate-limit + monthly-grant gate as the REST agentic endpoints, and
  *     runs inside a usage context so the per-token meter attributes the spend.
  *   - Writes: submit_contribution — routes through the existing contribution
@@ -66,7 +66,6 @@ import {
 import { matchClaim } from "../llm/agents/matcher.js";
 import { extractClaims } from "../llm/agents/extractor.js";
 import { inferDomainPrior } from "../llm/agents/domain-prior.js";
-import { sanitizeDomains } from "../llm/agents/skill-selection.js";
 import {
   createContribution,
   formatContribution,
@@ -102,7 +101,7 @@ import { deploymentNote, skillTextHere } from "../llm/deployment-note.js";
 import { membersOnly } from "../permissions.js";
 import { enforcementLastKnown } from "../db/clearance.js";
 import { REQUEST_LABELS } from "../server/request-labels.js";
-import { decideRequestLabel } from "../server/plugins/request-label.js";
+import { decideOpenLabel, decideRequestLabel } from "../server/plugins/request-label.js";
 import { normalizePageUrl, pageUrlHash } from "../services/page-url.js";
 import { getRecordedPage } from "../services/recorded-page-service.js";
 import { getSharedAnalysis } from "../services/shared-analysis-service.js";
@@ -426,20 +425,43 @@ async function matchAssertion(
 // ---- server -----------------------------------------------------------------
 
 /**
- * What a caller is told about the one label its key or token works at
+ * What a caller is told about the labels its key or token reaches
  * (server/request-labels.ts), where the deployment holds material at more
  * than one: a limit it works under, stated up front with the reason. The
- * Assistant is told the same in its run's brief (llm/label-note.ts).
+ * Assistant is told of its conversation's one label in its run's brief
+ * (llm/label-note.ts).
  */
 export function connectionLabelNote(label: string): string {
   return (
     `This deployment holds material that only some of its readers may see, and everything in it ` +
-    `carries a label saying who may read it. This connection works at one label, fixed by your ` +
-    `user when its key or token was made: \`${label}\`. You read what that label reads. Everything ` +
-    `you add is filed at \`${label}\`, and you can act only on things that carry it: a call about ` +
-    `something at another label is refused and says so. You cannot choose or change the label, so ` +
-    `that nothing you read can be filed where more people would see it. get_my_labels says who ` +
-    `reads \`${label}\`.`
+    `carries a label saying who may read it. This connection was made at the label \`${label}\` ` +
+    `by your user, and it reads what that label reads, within what your user may read. Within ` +
+    `that it acts as your user does: something you act on that is already there (a conversation, ` +
+    `a contribution, a mandate) keeps its own label, and what you add to it is filed there. A tool ` +
+    `that starts something new, or starts work on a node, takes an optional \`label\` among the ` +
+    `labels this connection reads; left out, it is \`${label}\`, which has the fewest readers of ` +
+    `them. What you file at a label is read by everyone who reads that label: get_my_labels lists ` +
+    `the labels you may name and who reads each. Tools ` +
+    `that are not routes of the API file what they add at \`${label}\`.`
+  );
+}
+
+/**
+ * What a caller is told where its key or connection was made at a label of
+ * a private graph on an open graph (docs/private-graphs.md, "A key or a
+ * connection at a label"): the limit it works under, with the reason.
+ */
+export function graphConnectionNote(label: string): string {
+  return (
+    `This connection was made by your user at a label of a private graph kept for them here: \`${label}\` ` +
+    `(labels: the constitution, §VIII.3). Everything you do through it is done at that label. You read what ` +
+    `the label reads, which includes the public graph. What you file or start (a proposed node, a source, a ` +
+    `contribution, an order) is filed at the label and read only by those who read it, and the work on it is ` +
+    `done there. You can start work on a public node at this label; what that work writes is read at this ` +
+    `label only. A tool that would add to something public, such as a contribution to a public node, is ` +
+    `refused, so that nothing read in the private graph is written where everyone reads it; your user does ` +
+    `that on the site or with a connection made for the public graph. list_private_graphs says whose graph ` +
+    `this is, who reads each of its labels, and which model providers may be sent text at each.`
   );
 }
 
@@ -452,9 +474,11 @@ function withPermissions(instructions: string, ctx: McpRequestContext): string {
     ctx.app ? permissionsNote(withheldRouteTools(ctx.app, ctx.auth)) : "",
     // The members-only hook asked whether labels are held before this
     // request got here, so what this process last learned is current.
-    membersOnly() && ctx.auth.fixedLabel && enforcementLastKnown() === true
-      ? connectionLabelNote(ctx.auth.fixedLabel.label)
+    membersOnly() && ctx.auth.credentialLabel && enforcementLastKnown() === true
+      ? connectionLabelNote(ctx.auth.credentialLabel.label)
       : "",
+    // On an open graph only a key or a connection made at a private graph's label carries one.
+    !membersOnly() && ctx.auth.credentialLabel ? graphConnectionNote(ctx.auth.credentialLabel.label) : "",
   ].filter((note) => note.length > 0);
   return notes.length > 0 ? `${instructions}\n\n${notes.join("\n\n")}` : instructions;
 }
@@ -711,8 +735,8 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
           "passages the graph itself took from the page when it read it as a " +
           "source, each with its claim, quantity or question and no verdict " +
           "on the page. Statuses are read now. A page with neither is " +
-          "NOT_SHARED, and assess_text on the page's text is the way to check " +
-          "it. Free.",
+          "NOT_SHARED: extract_claims and match_claim read the page's text " +
+          "against the graph, and assess_text funds a mandate to assess it. Free.",
         inputSchema: {
           url: z.string().url().max(4000).describe("The page's address"),
         },
@@ -729,7 +753,7 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         if (!analysis && !recorded) {
           return errorResult(
             "NOT_SHARED",
-            "No shared analysis of this page, and the graph has not read it as a source; assess_text on its text checks it"
+            "No shared analysis of this page, and the graph has not read it as a source"
           );
         }
         // A page only the graph read has no analysis, which is not the same
@@ -844,7 +868,9 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         "type, kind (claim, quantity, or question; a quantity's canonical " +
         "form is its definition with its unit), and provisional importance. " +
         "Claims worth minting are scarce " +
-        "relative to text, so most sentences yield none. Runs a model: metered to your " +
+        "relative to text, so most sentences yield none. It writes nothing to the " +
+        "graph and assesses nothing: submit_source reads a document into the graph. " +
+        "Runs a model: metered to your " +
         "account and quota-gated. At most 100,000 characters and 50 claims per " +
         "call, so one call stays within the text_analysis charge; split longer text." +
         RUNS_IN_BACKGROUND +
@@ -882,113 +908,13 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
   );
 
   server.registerTool(
-    "assess_text",
-    {
-      title: "Assess a passage against the claim graph",
-      description:
-        "Fact-check a passage: extract its claims, match each to a canonical " +
-        "claim, and report the graph's current assessment of each. Verdicts " +
-        "come from assessments reached by direct examination of evidence, " +
-        "with the reasoning included, never from a model's recollection. " +
-        "Statuses run verified, supported, inconclusive, doubtful, " +
-        "contradicted, unknown; 'unknown' is an assessed finding (the " +
-        "evidence is insufficient to assess). 'not_in_graph' means the graph " +
-        "holds no such claim, 'unassessed' that it exists but has no " +
-        "assessment yet, and 'undecided' that the Matcher reached no verdict. " +
-        "Each judgment's `stance` says whether the passage affirms, denies " +
-        "(read the assessment inverted) or poses (asks, asserting nothing) " +
-        "the claim. A figure is matched to the " +
-        "quantity it is a value of ('estimated', with the graph's " +
-        "`estimate`) and a question to the question it asks (its standing: " +
-        "answered, leaning, open, ill_posed, or unknown). Runs a model: " +
-        "metered to your account and quota-gated, under its own cap " +
-        "(text_assessment), which is also the call's budget: the Extractor " +
-        "and each claim's Matcher run spend from it. At most 50,000 " +
-        "characters and 20 judged claims per call; split a longer document " +
-        "into passages." +
-        RUNS_IN_BACKGROUND +
-        " While it runs, the result holds the judgments made so far.",
-      inputSchema: {
-        text: z.string().min(1).max(50_000).describe("The passage to assess"),
-        max_claims: z
-          .number()
-          .int()
-          .min(1)
-          .max(20)
-          .default(10)
-          .describe("Cap on how many extracted claims to judge"),
-      },
-    },
-    async ({ text, max_claims }) =>
-      startAgentic(
-        ctx,
-        "text_assessment",
-        "assess_text",
-        { text_chars: text.length, max_claims },
-        async (progress) => {
-          const extracted = await extractClaims({
-            content: text,
-            sourceType: "assess_text",
-            maxClaims: max_claims,
-            // Each recorded claim is matched below from the same budget.
-            matchMicroUsd: Math.round(loadConfig().matcherBudgetUsd * 1_000_000),
-          });
-          await progress({ claims_extracted: extracted.length, judgments: [] });
-          const judgments = [];
-          // Sequential on purpose: each match is its own tool-use loop, and a
-          // passage's claims often overlap — bursting them in parallel just
-          // races the same vector searches while multiplying peak LLM load.
-          for (const c of extracted) {
-            const kind = nodeKindEnum.safeParse(c.kind).data ?? "claim";
-            const match = await matchAssertion(
-              c.verbatim_text,
-              c.context ?? undefined,
-              sanitizeDomains(c.domains),
-              kind,
-              c.proposed_canonical_form
-            );
-            judgments.push({
-              verbatim_text: c.verbatim_text,
-              proposed_canonical_form: c.proposed_canonical_form,
-              claim_type: c.claim_type,
-              kind,
-              // "not_in_graph": the graph has no canonical claim for this
-              // assertion. Its own value, not "unknown", which is an assessed
-              // status (insufficient evidence) and meant both until #752.
-              // "undecided": the Matcher reached no verdict (#419).
-              // "unassessed": it exists but has no current judgment yet.
-              // A matched quantity is "estimated" (its `estimate` beside it),
-              // a matched question its standing.
-              verdict:
-                match.matched === null
-                  ? "undecided"
-                  : !match.matched
-                    ? "not_in_graph"
-                    : match.claim.kind === "quantity"
-                      ? match.estimate
-                        ? "estimated"
-                        : "unassessed"
-                      : match.claim.kind === "question"
-                        ? (match.standing ?? "unassessed")
-                        : (match.assessment?.status ?? "unassessed"),
-              ...match,
-            });
-            // Each judgment is readable as soon as it is made.
-            await progress({ claims_extracted: extracted.length, judgments });
-          }
-          return { claims_extracted: extracted.length, judgments };
-        }
-      )
-  );
-
-  server.registerTool(
     "get_text_analysis",
     {
       title: "Get a text analysis's result",
       description:
-        "Read an analysis started by extract_claims or assess_text. status is " +
-        "\"processing\" while it runs (result holds what is ready so far: " +
-        "for assess_text, the judgments made so far), \"complete\" with the " +
+        "Read an analysis started by extract_claims. status is " +
+        "\"processing\" while it runs (result holds the claims recorded so " +
+        "far), \"complete\" with the " +
         "full result, or \"failed\" with an error. Only the account that " +
         "started an analysis can read it, and only for a day after it " +
         "finishes: the result quotes the text, which is not kept. Free.",
@@ -1130,128 +1056,135 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         if (!claim) return errorResult("NOT_FOUND", "Claim not found");
       }
       // The label the contribution is filed at, by the rule of the route
-      // this tool stands in for (server/request-labels.ts): this
-      // connection's one label, and a node at another label is refused.
-      // Decided only in a members-only deployment, as for the route.
-      if (membersOnly()) {
-        const decided = await decideRequestLabel(REQUEST_LABELS["POST /contributions"]!, {
+      // this tool stands in for (server/request-labels.ts): the node's own,
+      // or a new request's at the label the connection was made at. The
+      // rest runs at that label, as the route's handler does. Decided in a
+      // members-only deployment, and on an open graph for a connection made
+      // at a private graph's label, as for the route.
+      let at: string | undefined;
+      if (membersOnly() || ctx.auth.credentialLabel) {
+        const decided = await (membersOnly() ? decideRequestLabel : decideOpenLabel)(REQUEST_LABELS["POST /contributions"]!, {
           auth: ctx.auth,
           params: {},
           body: input,
         });
         if ("refusal" in decided) return errorResult(decided.refusal.code, decided.refusal.error);
+        at = decided.label;
       }
-      // A contribution addressed to a merged node is refused and told the
-      // survivor (#884), as POST /contributions refuses it.
-      for (const id of [input.claim_id, input.merge_target_claim_id]) {
-        const merged = await mergedAliasRefusal(id);
-        if (merged) {
-          return errorResult("CLAIM_MERGED", merged.message, { merged_into: merged.survivorId });
+      const contribute = async () => {
+        // A contribution addressed to a merged node is refused and told the
+        // survivor (#884), as POST /contributions refuses it.
+        for (const id of [input.claim_id, input.merge_target_claim_id]) {
+          const merged = await mergedAliasRefusal(id);
+          if (merged) {
+            return errorResult("CLAIM_MERGED", merged.message, { merged_into: merged.survivorId });
+          }
         }
-      }
-      // A mirrored node at its own label takes no contribution here, as
-      // POST /contributions refuses it (services/mirrored-node-service.ts).
-      const notTaken = await publicContributionRefusal(input.claim_id);
-      if (notTaken) return errorResult("PUBLIC_GRAPH_NODE", notTaken);
+        // A mirrored node at its own label takes no contribution here, as
+        // POST /contributions refuses it (services/mirrored-node-service.ts).
+        const notTaken = await publicContributionRefusal(input.claim_id);
+        if (notTaken) return errorResult("PUBLIC_GRAPH_NODE", notTaken);
 
-      const answered = await withAnsweredRequest({
-        contributionType: input.contribution_type,
-        claimId: input.claim_id,
-        requestId: input.request_id,
-        content: input.content,
-      });
-      if (!answered.ok) return errorResult(answered.code, answered.message);
-
-      const argumentTarget = await checkArgumentTarget({
-        type: input.contribution_type,
-        claimId: input.claim_id ?? null,
-        argumentId: input.argument_id,
-        mergeTargetArgumentId: input.merge_target_argument_id,
-        mergeTargetClaimId: input.merge_target_claim_id,
-      });
-      if (!argumentTarget.ok) return errorResult("ARGUMENT_TARGET", argumentTarget.message);
-
-      const aboutPage = await checkAboutPublishedPage(input.claim_id ?? null, input.about_published_page_id);
-      if (!aboutPage.ok) return errorResult("PUBLISHED_PAGE", aboutPage.message);
-
-      const addressed = await checkAddressedMandate(input.contribution_type, input.addressed_to_mandate);
-      if (!addressed.ok) return errorResult("PUBLISHED_MANDATE", addressed.message);
-
-      const contributor = await getOrCreateContributor({
-        externalId,
-        displayName: externalId,
-      });
-      if (contributor.isSuspended) {
-        return errorResult(
-          "CONTRIBUTOR_SUSPENDED",
-          `Contributor is suspended: ${contributor.suspensionReason ?? "No reason provided"}`
-        );
-      }
-
-      // Good-faith-free / bad-faith-pay (#71), same gate as POST
-      // /contributions: a suspected-bad-faith flag put this contributor in
-      // must-pay standing, and the deposit rail doesn't exist yet.
-      if (contributor.contributionStanding === "must_pay") {
-        return errorResult(
-          "DEPOSIT_REQUIRED",
-          "A suspected bad-faith contribution moved this account to " +
-            "pay-to-contribute standing. Deposits are not yet available; " +
-            "the flag can be appealed with submit_appeal (REST: POST /appeals)."
-        );
-      }
-
-      // Whether the pass it asks for is paid for now, as POST /contributions
-      // decides it (server/contribution-pass-charge.ts).
-      const passPlan = await planPassCharge(ctx.auth, input.contribution_type, input.assess);
-      if ("denied" in passPlan) {
-        const d = passPlan.denied;
-        return errorResult(d.code!, d.message!, d.entitlement ? { entitlement: d.entitlement } : undefined);
-      }
-
-      // Sybil / flood sandbox (#71): low-reputation and brand-new accounts
-      // get a tighter hourly cap. A paid contribution is bounded by its charge.
-      const rate = passPlan.charge ? { limited: false as const } : checkContributionRateLimit(contributor);
-      if (rate.limited) {
-        return errorResult(
-          "CONTRIBUTION_RATE_LIMITED",
-          rate.sandboxed
-            ? `New and low-reputation accounts are limited to ${rate.limitPerHour} contributions per hour; retry later`
-            : `Contribution rate limit (${rate.limitPerHour}/hour) exceeded; retry later`
-        );
-      }
-
-      const taken = await takePassCharge(ctx.auth, passPlan, input.assess);
-      if ("denied" in taken) {
-        const d = taken.denied;
-        return errorResult(d.code!, d.message!, d.entitlement ? { entitlement: d.entitlement } : undefined);
-      }
-      let contribution;
-      try {
-        contribution = await createContribution({
-          claimId: input.claim_id ?? null,
-          contributorId: contributor.id,
+        const answered = await withAnsweredRequest({
           contributionType: input.contribution_type,
-          content: answered.content,
-          evidenceUrls: input.evidence_urls,
-          mergeTargetClaimId: input.merge_target_claim_id,
-          argumentId: argumentTarget.argumentId,
-          mergeTargetArgumentId: argumentTarget.mergeTargetArgumentId,
-          proposedCanonicalForm: input.proposed_canonical_form,
-          aboutPublishedPageId: aboutPage.publishedPageId,
-          addressedToFaceId: addressed.faceId,
+          claimId: input.claim_id,
+          requestId: input.request_id,
+          content: input.content,
         });
-        await attachPassCharge(taken.entryId, contribution.id);
-      } catch (err) {
-        await refundPassCharge(ctx.auth, taken.charged);
-        throw err;
-      }
-      await enqueueContribution({ contributionId: contribution.id });
+        if (!answered.ok) return errorResult(answered.code, answered.message);
 
-      const passMessage = passChargeMessage(input.contribution_type, taken.charged, passPlan);
-      return jsonResult({
-        contribution: formatContribution(contribution),
-        ...(passMessage ? { assess_on_accept: taken.charged, message: passMessage } : {}),
-      });
+        const argumentTarget = await checkArgumentTarget({
+          type: input.contribution_type,
+          claimId: input.claim_id ?? null,
+          argumentId: input.argument_id,
+          mergeTargetArgumentId: input.merge_target_argument_id,
+          mergeTargetClaimId: input.merge_target_claim_id,
+        });
+        if (!argumentTarget.ok) return errorResult("ARGUMENT_TARGET", argumentTarget.message);
+
+        const aboutPage = await checkAboutPublishedPage(input.claim_id ?? null, input.about_published_page_id);
+        if (!aboutPage.ok) return errorResult("PUBLISHED_PAGE", aboutPage.message);
+
+        const addressed = await checkAddressedMandate(input.contribution_type, input.addressed_to_mandate);
+        if (!addressed.ok) return errorResult("PUBLISHED_MANDATE", addressed.message);
+
+        const contributor = await getOrCreateContributor({
+          externalId,
+          displayName: externalId,
+        });
+        if (contributor.isSuspended) {
+          return errorResult(
+            "CONTRIBUTOR_SUSPENDED",
+            `Contributor is suspended: ${contributor.suspensionReason ?? "No reason provided"}`
+          );
+        }
+
+        // Good-faith-free / bad-faith-pay (#71), same gate as POST
+        // /contributions: a suspected-bad-faith flag put this contributor in
+        // must-pay standing, and the deposit rail doesn't exist yet.
+        if (contributor.contributionStanding === "must_pay") {
+          return errorResult(
+            "DEPOSIT_REQUIRED",
+            "A suspected bad-faith contribution moved this account to " +
+              "pay-to-contribute standing. Deposits are not yet available; " +
+              "the flag can be appealed with submit_appeal (REST: POST /appeals)."
+          );
+        }
+
+        // Whether the pass it asks for is paid for now, as POST /contributions
+        // decides it (server/contribution-pass-charge.ts).
+        const passPlan = await planPassCharge(ctx.auth, input.contribution_type, input.assess);
+        if ("denied" in passPlan) {
+          const d = passPlan.denied;
+          return errorResult(d.code!, d.message!, d.entitlement ? { entitlement: d.entitlement } : undefined);
+        }
+
+        // Sybil / flood sandbox (#71): low-reputation and brand-new accounts
+        // get a tighter hourly cap. A paid contribution is bounded by its charge.
+        const rate = passPlan.charge ? { limited: false as const } : checkContributionRateLimit(contributor);
+        if (rate.limited) {
+          return errorResult(
+            "CONTRIBUTION_RATE_LIMITED",
+            rate.sandboxed
+              ? `New and low-reputation accounts are limited to ${rate.limitPerHour} contributions per hour; retry later`
+              : `Contribution rate limit (${rate.limitPerHour}/hour) exceeded; retry later`
+          );
+        }
+
+        const taken = await takePassCharge(ctx.auth, passPlan, input.assess);
+        if ("denied" in taken) {
+          const d = taken.denied;
+          return errorResult(d.code!, d.message!, d.entitlement ? { entitlement: d.entitlement } : undefined);
+        }
+        let contribution;
+        try {
+          contribution = await createContribution({
+            claimId: input.claim_id ?? null,
+            contributorId: contributor.id,
+            contributionType: input.contribution_type,
+            content: answered.content,
+            evidenceUrls: input.evidence_urls,
+            mergeTargetClaimId: input.merge_target_claim_id,
+            argumentId: argumentTarget.argumentId,
+            mergeTargetArgumentId: argumentTarget.mergeTargetArgumentId,
+            proposedCanonicalForm: input.proposed_canonical_form,
+            aboutPublishedPageId: aboutPage.publishedPageId,
+            addressedToFaceId: addressed.faceId,
+          });
+          await attachPassCharge(taken.entryId, contribution.id);
+        } catch (err) {
+          await refundPassCharge(ctx.auth, taken.charged);
+          throw err;
+        }
+        await enqueueContribution({ contributionId: contribution.id });
+
+        const passMessage = passChargeMessage(input.contribution_type, taken.charged, passPlan);
+        return jsonResult({
+          contribution: formatContribution(contribution),
+          ...(passMessage ? { assess_on_accept: taken.charged, message: passMessage } : {}),
+        });
+      };
+      return at === undefined ? contribute() : runWithUsageContext({ label: at }, contribute);
     }
   );
 
@@ -1607,22 +1540,23 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
             type: "text",
             text:
               "Fact-check the following document against the Minerval claim graph.\n\n" +
-              "Use the `assess_text` tool on the document. For each judged " +
-              "claim, report the verdict the graph " +
-              "returned, not your own recollection. `not_in_graph` means the " +
-              "graph holds no canonical claim for that assertion; `unknown` " +
-              "is an assessed status (the evidence is insufficient to " +
-              "assess), a finding to report as such; " +
+              "Use `extract_claims` on the document, then `match_claim` on each " +
+              "claim it returns. For each, report the verdict the graph " +
+              "returned, not your own recollection. A claim the graph does " +
+              "not hold, or holds with no assessment yet, is not assessed: " +
+              "say so; `unknown` is an assessed status (the evidence is " +
+              "insufficient to assess), a finding to report as such; " +
               "`undecided` means the Matcher reached no verdict (say so, do " +
-              "not read it as unknown); " +
-              "`unassessed` means the claim exists but has no assessment yet. " +
+              "not read it as unknown). " +
               "Watch the `stance` field: `denies` means the document asserts " +
               "the negation of the canonical claim, so invert the assessment " +
               "when judging the document's sentence, and `poses` means the " +
               "document asks the question without asserting either side. " +
-              "assess_text takes at most 50,000 characters a call, so " +
+              "extract_claims takes at most 50,000 characters a call, so " +
               "split a longer document on section boundaries. Cite each claim's " +
-              "`page_url`.\n\n" +
+              "`page_url`. Where claims that matter are unassessed or missing, " +
+              "`assess_text` funds a public mandate to assess the document's " +
+              "claims; it escrows owls, so ask before calling it.\n\n" +
               "Document:\n\n" +
               document,
           },

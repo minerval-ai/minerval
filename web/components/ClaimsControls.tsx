@@ -8,7 +8,7 @@ import { useSuggestedClaim } from "@/components/useSuggestedClaim";
 
 // Defaults the browse feed lands on: only assessed claims, no importance floor.
 // These are the values omitted from the URL, so a shared link stays clean and
-// "/claims" means exactly this.
+// "/graph" with no search means exactly this.
 const DEFAULT_ASSESSED: AssessedFilter = "assessed";
 const DEFAULT_IMP: ImportanceFloor = "any";
 
@@ -72,8 +72,14 @@ function Segmented<T extends string>({
 }
 
 export function ClaimsControls({
-  q, assessed, imp, prizes = false, prizeFilter = true, type, tag, kind, labels = [], label, resultCount, suggest = true,
+  path = "/graph", at = null, filters = true, q, assessed, imp, prizes = false, prizeFilter = true, type, tag, kind, labels = [], label, resultCount, suggest = true,
 }: {
+  /** The page the search is on. */
+  path?: string;
+  /** The label the map is read at (/graph?at=), kept as the search changes. */
+  at?: string | null;
+  /** Whether the filters are shown at first; before a search, the box alone, with a way to open them. */
+  filters?: boolean;
   q: string;
   assessed: AssessedFilter;
   imp: ImportanceFloor;
@@ -82,8 +88,8 @@ export function ClaimsControls({
   // Whether the prize filter is offered at all: false in a deployment with
   // prizes switched off, where no claim can carry one.
   prizeFilter?: boolean;
-  // A claim-type restriction, set by a territory's front door rather than a
-  // control of its own; shown as a removable lever while active.
+  // A claim-type restriction, set by a link rather than a control of its own;
+  // shown as a removable lever while active.
   type?: ClaimType;
   // A topic-tag restriction (#272), set by a tag chip or the /tags page;
   // shown as a removable lever while active. `name` is the live tag name,
@@ -96,8 +102,7 @@ export function ClaimsControls({
   labels?: string[];
   // The label the list is narrowed to; omitted means every label read.
   label?: string;
-  // Omitted on the pre-search overview (#206), where there is no result list to
-  // count and a number would misrepresent the territory cards as a feed.
+  // Omitted where nothing is searched, and there is no result list to count.
   resultCount?: number;
   // Whether the placeholder suggests one of public Minerval's claims. False in
   // a members-only deployment, which holds none of them (#1092).
@@ -105,6 +110,7 @@ export function ClaimsControls({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(q);
+  const [showFilters, setShowFilters] = useState(filters);
   const suggestedClaim = useSuggestedClaim();
 
   // Build a clean URL — only non-default levers appear. `next` overrides the
@@ -131,8 +137,9 @@ export function ClaimsControls({
     if (ng) p.set("tag", ng);
     if (nk !== "all") p.set("kind", nk);
     if (nl) p.set("label", nl);
+    if (at) p.set("at", at);
     const qs = p.toString();
-    router.push(qs ? `/claims?${qs}` : "/claims");
+    router.push(qs ? `${path}?${qs}` : path);
   }
 
   const isDefault =
@@ -154,7 +161,14 @@ export function ClaimsControls({
         />
       </form>
 
-      <div className="filter-row">
+      {!showFilters && (
+        <p className="sc" style={{ margin: ".4rem 0 0" }}>
+          <button type="button" className="linklike" onClick={() => setShowFilters(true)} aria-expanded={false}>
+            filter by kind, assessment, importance
+          </button>
+        </p>
+      )}
+      {showFilters && <div className="filter-row">
         <span className="filter-group">
           <span className="sc">Kind</span>
           <Segmented
@@ -245,12 +259,12 @@ export function ClaimsControls({
             </>
           )}
           {!isDefault && (
-            <button type="button" className="filter-reset" onClick={() => { setQuery(""); router.push("/claims"); }}>
+            <button type="button" className="filter-reset" onClick={() => { setQuery(""); router.push(at ? `${path}?${new URLSearchParams({ at })}` : path); }}>
               reset
             </button>
           )}
         </span>
-      </div>
+      </div>}
     </div>
   );
 }

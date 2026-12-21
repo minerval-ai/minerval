@@ -259,7 +259,7 @@ async function dispatchOrder(order: OrderRow, model: string): Promise<OrderProce
               ),
               source: "the budget for a paid assessment",
             },
-            () => runClaimSteward({ trigger, claimId: order.claim_id, context, model })
+            () => runClaimSteward({ trigger, claimId: order.claim_id, context, model, tier: "strong" })
           )
         )
     );

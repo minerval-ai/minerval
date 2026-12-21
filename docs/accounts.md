@@ -397,8 +397,7 @@ a deployment has one label, `public`, nothing below is asked and nothing
 changes. Where it has more, every request that writes is given its label
 in one of two ways (`src/server/request-labels.ts` has the rule for each
 route, with the reason, and a test fails for a writing route that has
-none). No agent chooses a label, and a label that is missing is never read
-as `public`. Nothing is filed at `public` or `published` by a person or an
+none). A label that is missing is never read as `public`. Nothing is filed at `public` or `published` by a person or an
 agent: the first holds the public graph's own material and the second what
 the gate to outside let through. A request that names either is refused
 (`LABEL_NOT_FILED_AT`) with the labels it may name, and a request about a
@@ -459,43 +458,56 @@ runs, it reads what its label and the person's clearance both read. A
 request about a node at `members` does not read the person's private labels
 while it writes rows there.
 
-**API keys and access tokens** work the other way round, because an agent
-holds them. A key works at one label, named by the person when they mint it
-(`POST /api-keys` takes `label`, required where there is more than one),
-and never changed. An access token works at the label the person named when
-they approved the client on the consent page
-(`POST /oauth/requests/:request_id/approve` takes `label`), through every
-refresh. Every request made with one:
+**API keys and access tokens** act for their person, as the person does
+when signed in, within the label they were made at. A key is made at one
+label, named by the person when they mint it (`POST /api-keys` takes
+`label`, required where there is more than one), and never changed. An
+access token is made at the label the person named when they approved the
+client on the consent page (`POST /oauth/requests/:request_id/approve`
+takes `label`), through every refresh. Every request made with one:
 
 - reads what that label reads, within what the person may read, and not
   the rest of the person's clearance;
-- files what it starts new at that label, with no parameter. The MCP tools
-  have no `label` input, and a REST request that names another label is
-  refused (`400 LABEL_FIXED`);
-- changes an existing row only where the row carries that same label. A
-  row it can read at another label is refused with `409 LABEL_MISMATCH`
-  and the reason;
-- may start work on a node its label reads, at its own label: an order,
-  funding or a decomposition made with a key at `internal` on a `public`
-  node is an internal assessment of that node, written at `internal` and
-  nowhere else. It names no label, and what it starts is never at the
-  node's label unless that is its own.
+- acts on a row that already exists at the row's own label, as a signed-in
+  request does: a message sent with a key made at `sensitive` into a
+  granting conversation at `members` is filed at `members`, where the
+  conversation is. A row the label does not read is not found;
+- may name a `label` for something new, or for work on a node at a label
+  that reads the node's, among the labels it reads (the MCP tools that
+  start something take the same optional `label`). Named, it is checked as
+  a signed-in person's is (`LABEL_NOT_READABLE`, `LABEL_DOES_NOT_READ`,
+  `LABEL_NOT_FILED_AT`). Left out, the request works at the label the key
+  or token was made at, which has the fewest readers of those it reads, so
+  leaving it out never files anything where more people can read it: an
+  order made with a key at `internal` on a `public` node is an internal
+  assessment of it, written at `internal`.
 
-So an agent holding a key cannot choose where something is filed, and
-cannot read at one label and write into a row at another, whatever text
-it has read. The Assistant in one conversation is held the same way, to the
-conversation's label. Within a turn it reads with the clearance its user held
+A key or a token is its person's agent: what it files, at a label it may
+name, is the person's act, as it would be from the site. How far it reaches
+is set when it is made. A person who wants an agent kept to one label's
+material makes its key or token at that label.
+
+The Assistant in one conversation is the deployment's own agent and is held
+to the conversation's label. Every request it makes reads what that label
+reads, within what its user may read, files what it starts new there with no
+parameter, changes an existing row only where the row carries that same
+label (another is refused with `409 LABEL_MISMATCH` and the reason), and
+starts work on a node only at that label. So the Assistant cannot choose where
+something is filed, and cannot read at one label and write into a row at
+another, whatever text it has read. Within a turn it reads with the clearance its user held
 when the turn began: the user's standing is resolved once for the turn
 (`openAccountTools` in `src/llm/tools/assistant-tools.ts`), so a grant
 removed while a turn is running takes effect from the user's next message
 and not inside the turn. A turn ends with its reply or when the user stops
-it (`POST /assistant/conversations/:id/stop`). A key minted with no label named
-works at `members`: it reads and writes what every member reads, and its holder
-mints a new key to work at another label (`GET /api-keys` shows each key's
-label and says this). A key or a token whose label the person may no longer
-read is refused (`403 CREDENTIAL_LABEL_NOT_READABLE`). The MCP endpoint
-itself takes a key or a token: a signed-in session has no label of its own
-and is refused there.
+it (`POST /assistant/conversations/:id/stop`).
+
+A key minted with no label named is made at `members`: it reads what every
+member reads and files there, and its holder mints a new key to reach
+another label (`GET /api-keys` shows each key's label and says this). A key
+or a token whose label the person may no longer read is refused
+(`403 CREDENTIAL_LABEL_NOT_READABLE`). The MCP endpoint itself takes a key
+or a token: a signed-in session has no label of its own and is refused
+there.
 
 The operator key names no person and carries no clearance. The routes it
 guards work at the deployment's base label, `members`.
@@ -748,8 +760,11 @@ a members-only build has either:
 with `READS=members`. A file named `page.members.tsx` is then a page, and
 `proxy.members.ts` the proxy; in any other build Next does not see them. So
 the public site has none of a private deployment's pages, compiles none of
-their code, and runs no proxy in front of its requests
-(`tests/unit/web/members-gate.test.ts`). What a private deployment adds to
+their code, and does not run the gate
+(`tests/unit/web/members-gate.test.ts`). The reverse holds for a file named
+`*.open.ts`: there is one, `proxy.open.ts`, the public build's proxy, which
+matches the front page alone and sends a signed-in visitor to their home
+(docs/private-graphs.md, "Your graph"). What a private deployment adds to
 the site is named this way.
 
 **The pages a members-only build adds.** A sidebar on every page lists
@@ -1138,18 +1153,13 @@ spent (§V.3):
 | submit a source (`POST /sources`) | **up to 10 owls** | `CAP_SOURCE_INGEST_OWLS` |
 | extension page analysis | up to 1 owl | `CAP_EXTENSION_ANALYSIS_OWLS` |
 | MCP `match_claim`, `extract_claims` | up to 0.1 owl | `CAP_TEXT_ANALYSIS_OWLS` |
-| MCP `assess_text` | up to 10 owls | `CAP_TEXT_ASSESSMENT_OWLS` |
 
 A source's cap is a ceiling, not a price: the submitter pays what the
 extraction and its Matcher runs actually cost (about half an owl to a few
 owls for an article or a paper), up to the cap. It is held from the balance
 when the source is submitted, so submitting one needs a balance of the cap.
-`assess_text` is the same: its cap is held when the call starts and is the
-call's budget (the Extractor and a Matcher run for each claim it judges), and
-it settles to what the work cost.
 A mandate's ingest rows are not priced at the cap: they carry the ledger's
-own figure for an ingest (the p80 of recent ones, else
-`est_ingest_cost_owls`).
+own figure for an ingest (the policy's `est_ingest_cost_owls`).
 
 A page analysis's cap is above its average run on purpose: it is also the
 run's budget, which the Extractor is told and which pays for matching every
@@ -1187,6 +1197,38 @@ Semantics:
   jobId=order id), so per-order cost is queryable from `llm_usage`.
 - `GET /orders` (optionally `?claim_id=` for the claim page's poll),
   `GET /orders/:id`.
+
+## Reading a source and assessing its claims
+
+Reading a source and assessing the nodes it states are separate work at
+separate prices. A submission (`POST /sources`, `submit_source`, the Add
+source drawer) pays for the Extractor and the Matcher: the claims the
+document states are recorded and matched to the graph, and none is judged.
+
+A submission can ask for both. `assess_claims` is the most of the nodes
+the reading brings in to assess, at most 25
+(services/source-follow-service.ts). When the reading finishes, the
+extraction worker places an assessment order in the submitter's name on
+each node the document states that has no judgment, the most important
+first, up to that number. Each is an ordinary order (above): charged as its
+pass starts, at most the assessment cap, cancellable free while pending,
+and failing uncharged where the balance is short by then. Nothing is held
+for them at submission, so the reply's `price` states both ceilings and
+their sum: the reading's, held now, and one assessment's for each node
+asked for.
+
+The Add source drawer asks for both by default (ten claims) and shows that
+sum before the button is pressed. The API and `submit_source` read nothing
+into an absent `assess_claims`: the source is read and nothing is ordered.
+
+`GET /sources/:source_id/progress` (`get_source_progress`) is the one read
+of where a source stands: its reading (waiting for review, queued, being
+read, read, failed), how many assessments the submission asked for and how
+many are ordered, and each stated node with its page address and whether it
+is assessed, being assessed, queued or unassessed. The source page and the
+drawer poll it while anything is moving, and the Assistant shows the same
+panel under a `submit_source` it made. A source's contribution
+(`get_contribution_status`) carries `source_id` and `source_page_url`.
 
 ## Proposing a node
 
@@ -1599,8 +1641,9 @@ sign in, and the question is sent on their return. The conversation's
 address replaces `/ask?…`, so going back does not send it twice. Searching
 the claims stays one link away, under the box.
 
-**Model.** Claude Fable 5.2 by default (`ASSISTANT_MODEL`), with Claude
-Opus 5.5 as the cheaper choice per conversation (`ASSISTANT_STANDARD_MODEL`).
+**Model.** Claude Opus 5.6 (`ASSISTANT_MODEL`). A deployment that names a
+different model in `ASSISTANT_STANDARD_MODEL` offers it as a second choice
+per conversation; both default to Opus 5.6, so one model is offered.
 
 ## Guests
 
@@ -1854,7 +1897,7 @@ have to cover (#1309), so the promise stays keepable as tables are added.
   only in an in-memory cache (see the extension section of
   [architecture.md](architecture.md)). Erasure has nothing to find here,
   which is the point of keeping it that way. One thing is kept for a short
-  while: a text analysis's result (`extract_claims`, `assess_text`) quotes
+  while: a text analysis's result (`extract_claims`) quotes
   the passages it found claims in, and is deleted a day after it finishes
   (`TEXT_ANALYSIS_KEEP_HOURS`, `expireTextAnalyses`, run by the
   trace-retention sweep in every mode). This is true of a deployment

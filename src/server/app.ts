@@ -17,6 +17,7 @@ import { registerPartialResponse } from "./plugins/partial-response.js";
 import { registerPublicRead } from "./plugins/public-read.js";
 import { registerClaimAliasResolution } from "./plugins/claim-alias.js";
 import { registerAnonymousRateLimit } from "./plugins/anonymous-rate-limit.js";
+import { registerGraphReach } from "./plugins/graph-reach.js";
 import { registerMembersOnly } from "./plugins/members-only.js";
 import { registerRequestLabel } from "./plugins/request-label.js";
 import { registerOrganizationSpending } from "./plugins/organization-spending.js";
@@ -71,6 +72,7 @@ import { tagRoutes } from "../routes/tags.js";
 import { graphRoutes } from "../routes/graph.js";
 import { requestRoutes } from "../routes/requests.js";
 import { permissionRoutes } from "../routes/permissions.js";
+import { privateGraphRoutes } from "../routes/private-graphs.js";
 import { releaseRoutes } from "../routes/releases.js";
 import { outboundRoutes } from "../routes/outbound.js";
 import { outwardRoutes } from "../routes/outward.js";
@@ -122,6 +124,10 @@ export async function buildApp() {
   // After the rate limit, so a made-up key is counted before it costs a
   // lookup. On the public graph this registers nothing.
   await registerMembersOnly(app);
+  // On an open graph, a signed-in person's request reads their own private
+  // graph (docs/private-graphs.md). In a members-only deployment, and until
+  // a graph exists, this registers or does nothing.
+  await registerGraphReach(app);
   // `fields=` on GET routes. Before the catalog, so the catalog (and the MCP
   // tools built from it) records each GET route with `fields` in its schema.
   await registerPartialResponse(app);
@@ -220,6 +226,9 @@ export async function buildApp() {
   await app.register(supportRoutes);
   await app.register(operationsRoutes);
   await app.register(mcpRoutes, { prefix: "/mcp" });
+  // A private graph is labels of an account's own inside this database
+  // (docs/private-graphs.md), on an open graph and in a members-only one.
+  await app.register(privateGraphRoutes);
   // Permissions, parties and labels exist only where a deployment is
   // members-only (src/permissions.ts). The public graph mounts none of
   // these routes, so it has none of their tools either.

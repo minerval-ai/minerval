@@ -2,6 +2,7 @@
 
 import { useActionState, type ReactNode } from "react";
 import type { FormAction } from "../admin/ActionForm";
+import { useCountsAfter } from "./counts-changed";
 
 // A form in the members' workspace: its fields are whatever the page puts in
 // it, and its action is a server action that answers with what went wrong or
@@ -41,6 +42,7 @@ export function WorkForm({
   id?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  useCountsAfter(state);
   const cls = ["w-btn", primary && "w-pri", danger && "w-dng", (small || inline) && "w-sm"].filter(Boolean).join(" ");
   return (
     <form action={formAction} className={inline ? "w-form w-inline" : "w-form"} id={id}>

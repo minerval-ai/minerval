@@ -164,6 +164,8 @@ GET https://api.claimgraph.io/claims/cards?ids=dc02e01f-ce69-4dbe-ba36-ed0e2e90d
   "state": "active",
   "assessment_status": "doubtful",
   "assessment_confidence": 0.77,
+  "assessment_credence": 0.12,
+  "assessment_work": { "spent_owls": 3.4, "budget_owls": 5, "spent_all": false, "documents_opened": 7, "searches": 9, "petitions": 0 },
   "assessment_alternative_status": null,
   "standing": null,
   "estimate": null,
@@ -195,6 +197,14 @@ GET https://api.claimgraph.io/claims/cards?ids=dc02e01f-ce69-4dbe-ba36-ed0e2e90d
             <tr>
               <td><code>assessment_confidence</code></td>
               <td>How sure the Steward is that the status (or a question's standing) is the right reading of the evidence. It is not the probability that the claim is true, and the site does not show it.</td>
+            </tr>
+            <tr>
+              <td><code>assessment_credence</code></td>
+              <td>The probability that the claim is true, as its assessment states it. Null where the assessment states none, and for a question or a quantity.</td>
+            </tr>
+            <tr>
+              <td><code>assessment_work</code></td>
+              <td>How much work the assessment in force was, counted by its run and not written by the Steward: owls spent of its budget, whether it spent the whole budget, the documents it opened, its web searches, and its requests for more budget. Null where the run kept no count. It says how much was done, not how good the reading was.</td>
             </tr>
             <tr>
               <td><code>assessment_alternative_status</code></td>

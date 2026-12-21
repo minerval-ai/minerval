@@ -43,6 +43,8 @@ export interface MandateSummary {
   title: string;
   objective: string | null;
   is_platform: boolean;
+  /** True for a private graph's own mandate: its label's General mandate, funded by the graph's owner (graph-upkeep-service.ts). */
+  owners_own?: true;
   status: string;
   /** Who funds it, as its page shows them (see funderDisclosure). */
   manager: string;
@@ -100,7 +102,7 @@ interface GrantRow {
  * state, its planning and its wait for approval included: the Grantmaker
  * drafted it, and directing the public graph is public. One made before
  * that rule is public once live, as it was promised, and a decomposition
- * from the moment it is bought.
+ * or a passage submitted with assess_text from the moment it is bought.
  */
 export function mandateIsPublic(row: {
   status: string;
@@ -110,7 +112,7 @@ export function mandateIsPublic(row: {
   return (
     row.directed_in_public ||
     ["active", "completed", "cancelled"].includes(row.status) ||
-    (row.status === "planning" && row.origin === "deep_decomposition")
+    (row.status === "planning" && (row.origin === "deep_decomposition" || row.origin === "assess_text"))
   );
 }
 
@@ -139,7 +141,8 @@ function actionMix(plan: GrantRow["plan"]): Record<string, number> {
  * organization's own and are shown under the name its own account carries
  * (owl-creation-service.ts, deploymentOwnAccountId). A funder who
  * chose not to be named is "an anonymous funder", or "a reader" for a
- * decomposition (one reader buying depth on one claim); their stake, if
+ * decomposition (one reader buying depth on one claim) and for a passage
+ * submitted with assess_text; their stake, if
  * they declared one, is shown either way. A mandate funded before funders
  * were asked shows its funder's display name, as it always did.
  */
@@ -151,13 +154,15 @@ export function funderDisclosure(row: {
   const m = row.mandate;
   const declared = m?.funder_named !== undefined;
   const named = row.is_platform || !declared || m!.funder_named === true;
+  // A private graph's own mandate is its label's General mandate and is paid by the graph's owner (graph-upkeep-service.ts).
+  const ownersOwn = (m as { seed_key?: string } | null)?.seed_key === "graph-upkeep";
   const shown_as = row.is_platform
-    ? membersOnly()
+    ? membersOnly() || ownersOwn
       ? row.manager_name
       : "Minerval"
     : named
       ? row.manager_name
-      : m?.origin === "deep_decomposition"
+      : m?.origin === "deep_decomposition" || m?.origin === "assess_text"
         ? "a reader"
         : "an anonymous funder";
   const stake = m?.funder_stake?.trim() || null;
@@ -178,6 +183,7 @@ function summaryOf(row: GrantRow, escrow: GrantEscrowBreakdown, contributorCount
     title: row.mandate?.title ?? row.name,
     objective: row.mandate?.objective ?? null,
     is_platform: row.is_platform,
+    ...((row.mandate as { seed_key?: string } | null)?.seed_key === "graph-upkeep" ? { owners_own: true as const } : {}),
     status: row.status,
     manager: funderDisclosure(row).shown_as,
     funder: funderDisclosure(row),

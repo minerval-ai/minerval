@@ -24,7 +24,8 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { loadConfig } from "../config.js";
 import { deploymentHoldsLabels } from "../db/client.js";
 import { membersOnly } from "../permissions.js";
-import { LABEL_FIELD, chooseLabel } from "../server/plugins/request-label.js";
+import { LABEL_FIELD, OPEN_CREDENTIAL_LABEL_FIELD, chooseLabel, chooseOpenCredentialLabel } from "../server/plugins/request-label.js";
+import { graphsMayBeMade } from "../services/private-graph-service.js";
 import {
   approveAuthorizationRequest,
   createAuthorizationRequest,
@@ -482,23 +483,36 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
         required: ["request_id"],
         properties: { request_id: { type: "string", format: "uuid" } },
       },
-      // The label the issued tokens will work at. Only a members-only
+      // The label the issued tokens are made at. Only a members-only
       // deployment has the field: the public graph has one label.
       // On the public graph the body is optional: `acting_for`, read below,
       // names an organization for the client to act as. An approval with no
       // body acts as the person, as every approval did before.
+      // Where it hosts private graphs the body may also name a label of one
+      // (`label`, described below); it is given no schema, so that an
+      // approval with no body is taken as it always was.
       ...(membersOnly() ? { body: { type: "object", properties: { label: LABEL_FIELD } } } : {}),
+      ...(!membersOnly() && graphsMayBeMade()
+        ? { description: `The body may carry \`acting_for\` and \`label\`. label: ${OPEN_CREDENTIAL_LABEL_FIELD.description}` }
+        : {}),
     },
     preHandler: [app.authenticate, app.requireSession, app.requireUser],
     handler: async (request, reply) => {
       const { request_id } = request.params as { request_id: string };
-      // The person approving says which label the client's tokens work at,
-      // among the labels they may read: the client is an agent, and an agent
-      // holding a token never chooses one (server/request-labels.ts).
+      // The person approving says which label the client's tokens are made
+      // at, among the labels they may read: how far the client reaches
+      // (server/request-labels.ts).
       let workLabel: string | undefined;
       if (membersOnly()) {
         const named = (request.body as { label?: unknown } | null | undefined)?.label;
         const chosen = chooseLabel(request.auth, named, await deploymentHoldsLabels());
+        if ("refusal" in chosen) {
+          const { status, ...body } = chosen.refusal;
+          return reply.code(status).send(body);
+        }
+        workLabel = chosen.label;
+      } else {
+        const chosen = chooseOpenCredentialLabel(request.auth, (request.body as { label?: unknown } | null | undefined)?.label);
         if ("refusal" in chosen) {
           const { status, ...body } = chosen.refusal;
           return reply.code(status).send(body);

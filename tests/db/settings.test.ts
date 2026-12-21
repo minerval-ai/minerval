@@ -239,9 +239,9 @@ describe("changing a setting", () => {
     expect(noSuchModel.statusCode).toBe(400);
     expect(loadConfig().stewardModel).toBe(MODELS.sonnet);
 
-    const outOfRange = await put(admin, "allocation.cost_estimate_percentile", 7);
+    const outOfRange = await put(admin, "allocation.mandate_review_move_fraction_per_pass", 7);
     expect(outOfRange.statusCode).toBe(400);
-    expect(await rawQuery(`SELECT 1 FROM deployment_settings WHERE key IN ('models.steward', 'allocation.cost_estimate_percentile')`)).toEqual([]);
+    expect(await rawQuery(`SELECT 1 FROM deployment_settings WHERE key IN ('models.steward', 'allocation.mandate_review_move_fraction_per_pass')`)).toEqual([]);
   });
 
   it("refuses a setting it does not have, one that stays on the machine, and one the machine has fixed", async () => {

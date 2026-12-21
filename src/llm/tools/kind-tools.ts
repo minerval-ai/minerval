@@ -10,9 +10,9 @@
  *   add_subquestion, add_answer, remove_answer, set_answer_relation,
  *   update_question_assessment, record_question_instance.
  * - Request tools, for Stewards and the Curator: file_request,
- *   list_requests, revise_request, close_request, and get_source_context,
- *   for judging whether a document deserves a review of its own (#865); the
- *   Curator also has set_request_targets and list_documents_for_review.
+ *   list_requests, revise_request, close_request; the Curator also has
+ *   set_request_targets and list_documents_for_review. The reads of one
+ *   document (get_source_nodes, get_source_usage) are source-read-tools.ts's.
  * - change_node_kind, for the Curator.
  *
  * The services (quantity-service, question-service, request-service,
@@ -23,7 +23,6 @@
 import type { MatchOutcome } from "../../services/request-matching-service.js";
 import { CUT_RULE } from "../../services/quote-elision.js";
 import { recordedQuoteProblem } from "../../services/source-map-service.js";
-import { oneSourceForAddressSql } from "../../services/layer-service.js";
 import { refusalForCaller } from "../../db/clearance.js";
 import { mirroredNode, mirroredRefusalForAgent, mirroredRowMessage } from "../../services/mirrored-node-service.js";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -58,6 +57,7 @@ import {
 } from "../../services/question-service.js";
 import {
   RequestError,
+  REQUEST_TITLE_MAX,
   fileRequest,
   listRequests,
   reviseRequest,
@@ -67,9 +67,9 @@ import {
 } from "../../services/request-service.js";
 import { requestToActOn } from "../../services/request-adoption-service.js";
 import { changeNodeKind } from "../../services/reconciliation-service.js";
+import { executeSourceReadTool } from "./source-read-tools.js";
 import {
   DOCUMENT_REVIEW_ORDERS,
-  getSourceContext,
   listDocumentsForReview,
   type DocumentReviewOrder,
 } from "../../services/source-context-service.js";
@@ -525,16 +525,16 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
       name: "file_request",
       description:
         "File a request (Part VII): something that would improve what the graph knows and that " +
-        "you are not doing in this run, beside your work, not in place of it. ask: what is " +
-        "asked for. why: what your judgment would become under its possible outcomes. " +
+        "you are not doing in this run, beside your work, not in place of it. title: what is " +
+        "asked for, in a line. ask: what is asked for, in full. why: what your judgment would become under its possible outcomes. " +
         "satisfied_by: what would satisfy it. A request asks for what would decide the matter " +
         "either way, never a particular result. It bears on nodes (claim_ids), sources " +
         "(source_ids, or source_urls for one the graph may not hold), or something the graph " +
         "does not hold yet (bears_on_text). A request that bears on one document and on no node " +
         "asks for a review of that document for its own sake: whoever takes it up reads it " +
         "whole and records what it examined and found on the document's page, for every later " +
-        "reader. Whether a document deserves that is your judgment (get_source_context shows " +
-        "what the graph records about it); say in why what about the document makes it worth " +
+        "reader. Whether a document deserves that is your judgment (get_source_usage shows " +
+        "how it is used across the graph, get_source_nodes what the graph holds from it); say in why what about the document makes it worth " +
         "the cost. Look at the open requests first (list_requests, by claim_id or source_id) " +
         "and join one that asks for the same thing. " +
         "budget_usd: what doing it should cost, if you can say (the costing skill says how to " +
@@ -547,12 +547,18 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
       input_schema: {
         type: "object" as const,
         properties: {
+          title: {
+            type: "string",
+            description:
+              `What is asked for, in a line of at most ${REQUEST_TITLE_MAX} characters; a longer one is refused. It is what ` +
+              "a list shows in place of the ask (beside the node, in the index, in a browser tab), with the ask " +
+              "one step behind it, so it is read without the ask.",
+          },
           ask: {
             type: "string",
             description:
-              "What is asked for. Its first sentence is the request's title wherever it is listed, beside the node " +
-              "and in the index, so it says the thing asked for on its own. Like why and satisfied_by, it is read by " +
-              "the people who could take the request up, in the voice of the graph (§IV.5).",
+              "What is asked for, in full. Like title, why and satisfied_by, it is read by the people who could take " +
+              "the request up, in the voice of the graph (§IV.5).",
           },
           why: { type: "string" },
           satisfied_by: { type: "string" },
@@ -581,13 +587,13 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
           source_ids: {
             type: "array",
             items: { type: "string" },
-            description: "Sources the graph holds, by id (from a provenance map, an instance, or get_source_context).",
+            description: "Sources the graph holds, by id (from a provenance map, an instance, or get_source_nodes).",
           },
           source_urls: { type: "array", items: { type: "string" } },
           bears_on_text: { type: "string" },
           budget_usd: { type: "number", description: "What doing it should cost, in USD; omit to have it scoped first." },
         },
-        required: ["ask", "why", "satisfied_by"],
+        required: ["title", "ask", "why", "satisfied_by"],
       },
     },
     {
@@ -617,7 +623,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
     {
       name: "revise_request",
       description:
-        "Sharpen a request you keep: reword what it asks, why, or what would satisfy it, or put " +
+        "Sharpen a request you keep: reword its title, what it asks, why, or what would satisfy it, or put " +
         "it to a party. Keep its sense; a different ask is a different request. budget_usd sets " +
         "what doing it should cost: the full work is priced at it and opens for funding again, " +
         "so when work came back short, set it to what the rest would take.",
@@ -625,6 +631,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
         type: "object" as const,
         properties: {
           request_id: { type: "string" },
+          title: { type: "string", description: `At most ${REQUEST_TITLE_MAX} characters; a longer one is refused.` },
           ask: { type: "string" },
           why: { type: "string" },
           satisfied_by: { type: "string" },
@@ -658,26 +665,6 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
         required: ["request_id", "state", "note"],
       },
     },
-    {
-      name: "get_source_context",
-      description:
-        "What the graph records about one document across all its uses: lineage (the documents " +
-        "it draws on and that draw on it, by relation and fidelity, and where a use departs from " +
-        "what it says), prominence (republished copies; the claims whose map it is in and where " +
-        "it stands in them; what the Stewards found reading it), reviews (reviews of it for its " +
-        "own sake, with the request each was asked in and how much of it each covered, " +
-        "examinations commissioned for a claim, and the requests bearing on it), and a dated " +
-        "history. The figures are inputs to judgment, not a score: read them when deciding " +
-        "whether a document deserves a review of its own, and before asking for one. By " +
-        "source_id, or url for a document the graph may hold.",
-      input_schema: {
-        type: "object" as const,
-        properties: {
-          source_id: { type: "string" },
-          url: { type: "string" },
-        },
-      },
-    },
   ];
   if (role === "curator") {
     tools.push({
@@ -691,7 +678,7 @@ export function getRequestToolDefinitions(role: KindToolContext["role"]): Tool[]
         "sort by (drawn_on, divergent_uses, copies, claims, readings); each is a different reason " +
         "a document may matter, and none decides it. unreviewed: true leaves out documents " +
         "already reviewed. This lists; it files nothing. Read a document's context " +
-        "(get_source_context) before asking for its review with file_request.",
+        "(get_source_usage) before asking for its review with file_request.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -991,6 +978,10 @@ export async function executeKindTool(
   input: Record<string, unknown>,
   ctx: KindToolContext
 ): Promise<string | null> {
+  // The reads of one document travel with the kind tools to the Stewards
+  // and the Curator, and with the graph reads to every other agent.
+  const sourceRead = await executeSourceReadTool(name, input);
+  if (sourceRead !== null) return sourceRead;
   if (!KIND_TOOL_NAMES.has(name)) return null;
   try {
     // A Steward writes only to its own node (Part VII; #757). Other roles
@@ -1338,7 +1329,7 @@ async function executeKindToolImpl(
       for (const id of ids(input.source_ids)) {
         if (!UUID_RE.test(id)) return refuse(`source_id "${id}" is not a source id.`);
         const [known] = await rawQuery<{ id: string }>(`SELECT id FROM sources WHERE id = $1`, [id]);
-        if (!known) return refuse(`No source ${id} exists. Take source ids from a provenance map or get_source_context.`);
+        if (!known) return refuse(`No source ${id} exists. Take source ids from a provenance map, an instance or get_source_nodes.`);
         sourceIds.push(id);
       }
       for (const url of ids(input.source_urls)) {
@@ -1347,12 +1338,16 @@ async function executeKindToolImpl(
         if (!sourceIds.includes(source.id)) sourceIds.push(source.id);
       }
       const claimIds = ids(input.claim_ids);
+      if (!optStr(input.title)) {
+        return refuse(`A request needs a title: what it asks for, in a line of at most ${REQUEST_TITLE_MAX} characters.`);
+      }
       // Asked first, so a duplicate is visible before it is filed.
       const open = [
         ...(await Promise.all(claimIds.map((c) => listRequests({ claimId: c, live: true, limit: 20 })))).flatMap((r) => r.items),
         ...(await Promise.all(sourceIds.map((sid) => listRequests({ sourceId: sid, live: true, limit: 20 })))).flatMap((r) => r.items),
       ];
       const { id, matching } = await fileRequest({
+        title: str(input.title),
         ask: str(input.ask),
         why: str(input.why),
         satisfiedBy: str(input.satisfied_by),
@@ -1383,7 +1378,7 @@ async function executeKindToolImpl(
         `Request ${id} filed.` + review + (others.length ? duplicateNote : "") + matchingNote(matching),
         {
           request_id: id,
-          ...(others.length ? { open_requests: others.map((r) => ({ id: r.id, ask: r.ask })) } : {}),
+          ...(others.length ? { open_requests: others.map((r) => ({ id: r.id, title: r.title, ask: r.ask })) } : {}),
           ...(matching?.ran ? { matched_with: matching.matches.map((m) => ({ kind: m.kind, id: m.id, name: m.name })) } : {}),
         }
       );
@@ -1412,6 +1407,7 @@ async function executeKindToolImpl(
         ...(offset + items.length < total ? { next_offset: offset + items.length } : {}),
         requests: items.map((r) => ({
           id: r.id,
+          title: r.title,
           ask: r.ask,
           why: r.why,
           satisfied_by: r.satisfied_by,
@@ -1425,29 +1421,6 @@ async function executeKindToolImpl(
           // never whether it was paid for (the public page discloses that).
           work: r.work.map(({ funded_by: _funded, ...w }) => w),
         })),
-      });
-    }
-
-    case "get_source_context": {
-      let sourceId = str(input.source_id);
-      if (!sourceId && str(input.url)) {
-        const [row] = await rawQuery<{ id: string }>(
-          `SELECT id FROM sources WHERE url = $1${oneSourceForAddressSql() || " ORDER BY retrieved_at LIMIT 1"}`,
-          [str(input.url)]
-        );
-        if (!row) return refuse(`The graph holds no source at ${str(input.url)}.`);
-        sourceId = row.id;
-      }
-      if (!UUID_RE.test(sourceId)) return refuse("Name the document: source_id, or url.");
-      const context = await getSourceContext(sourceId);
-      if (!context) return refuse(`No source ${sourceId} exists.`);
-      const HISTORY = 30;
-      return JSON.stringify({
-        success: true,
-        source_id: sourceId,
-        ...context,
-        history: context.history.slice(0, HISTORY),
-        ...(context.history.length > HISTORY ? { history_total: context.history.length } : {}),
       });
     }
 
@@ -1473,7 +1446,7 @@ async function executeKindToolImpl(
       // here keeps this label's take-up of it (request-adoption-service.ts).
       const denied = await mayKeep(str(input.request_id), ctx);
       if (denied) return refuse(denied);
-      const rewords = ["ask", "why", "satisfied_by", "who_could", "addressed_to", "addressee_account_id", "addressee_identifier"].some(
+      const rewords = ["title", "ask", "why", "satisfied_by", "who_could", "addressed_to", "addressee_account_id", "addressee_identifier"].some(
         (k) => input[k] !== undefined
       );
       if (!rewords && input.budget_usd === undefined) return refuse("Nothing to revise.");
@@ -1485,6 +1458,7 @@ async function executeKindToolImpl(
       if (rewords) {
         await reviseRequest({
           requestId,
+          title: input.title === undefined ? undefined : str(input.title),
           ask: input.ask === undefined ? undefined : str(input.ask),
           why: input.why === undefined ? undefined : str(input.why),
           satisfiedBy: input.satisfied_by === undefined ? undefined : str(input.satisfied_by),

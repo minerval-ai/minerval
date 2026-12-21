@@ -39,6 +39,9 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { RequestAuth } from "../server/plugins/auth.js";
 import { routeKey, type CatalogRoute } from "../server/plugins/route-catalog.js";
 import { dispatchToRoute } from "./dispatch.js";
+import { REQUEST_LABELS, takesChosenLabel } from "../server/request-labels.js";
+import { LABEL_FIELD, WORK_LABEL_FIELD } from "../server/plugins/request-label.js";
+import { membersOnly as deploymentIsMembersOnly } from "../permissions.js";
 import {
   bindsInBothModes,
   holdsPermission,
@@ -269,6 +272,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "POST /grants/:id/topup": { name: "top_up_grant", note: ESCROWS_OWLS },
   "POST /grants/:id/cancel": { name: "cancel_grant" },
   "GET /mandates": { name: "list_mandates" },
+  "POST /mandates/text": { name: "assess_text", note: ESCROWS_OWLS },
   "GET /mandates/:id": { name: "get_mandate" },
   "GET /mandates/:id/allocation": { name: "get_mandate_allocation" },
   "GET /mandates/:id/work": { name: "get_mandate_work" },
@@ -359,6 +363,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /eval-sessions": { name: "list_eval_sessions" },
   "GET /eval-sessions/:id": { name: "get_eval_session" },
   "GET /eval-sessions/:id/report": { name: "get_eval_session_report" },
+  "GET /eval-sessions/:id/files": { name: "read_eval_session_files" },
   "POST /eval-sessions/:id/cancel": { name: "cancel_eval_session" },
 
   // ---- experiment sessions (docs/experiment-sessions.md) ----
@@ -373,14 +378,18 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   "GET /experiment-sessions": { name: "list_experiment_sessions" },
   "GET /experiment-sessions/:id": { name: "get_experiment_session" },
   "GET /experiment-sessions/:id/report": { name: "get_experiment_session_report" },
+  "GET /experiment-sessions/:id/files": { name: "read_experiment_session_files" },
   "POST /experiment-sessions/:id/cancel": { name: "cancel_experiment_session" },
 
   // ---- sources ----
   "POST /sources": {
     name: "submit_source",
     note:
-      "The submission is reviewed before any extraction runs; track it with " +
-      "get_contribution_status. " +
+      "The submission is reviewed before any extraction runs. The reading extracts the document's claims " +
+      "and matches them to the graph and assesses none of them: with assess_claims, an assessment order is " +
+      "placed on each unassessed node it states once it is read, each charged as its pass starts. " +
+      "get_source_progress follows it from review through reading to each node's assessment, with each " +
+      "node's page_url. " +
       SPENDS_OWLS +
       " There is no hourly cap: your balance is the bound.",
   },
@@ -389,7 +398,9 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     note: "Titles, addresses and where each stands, never a document's text: get_source_document reads that.",
   },
   "GET /sources/:source_id": { name: "get_source" },
-  "GET /sources/:source_id/context": { name: "get_source_context" },
+  "GET /sources/:source_id/context": { name: "get_source_usage" },
+  "GET /sources/:source_id/nodes": { name: "get_source_nodes" },
+  "GET /sources/:source_id/progress": { name: "get_source_progress" },
   "GET /sources/:source_id/examinations": { name: "get_source_examinations" },
   "GET /sources/:source_id/document": { name: "get_source_document" },
   "GET /jobs/:job_id": { name: "get_job" },
@@ -451,6 +462,7 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
 
   // ---- your account ----
   "GET /users/me": { name: "get_account" },
+  "GET /users/me/graph": { name: "get_my_graph" },
   "GET /usage": { name: "get_usage" },
   "GET /billing/packs": { name: "list_owl_packs" },
   "GET /billing/ledger": { name: "get_owl_ledger" },
@@ -518,13 +530,26 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
       "Which model providers and outside services each label may be sent text at, with what each is " +
       "sent. Changing it is a person's act on the labels page, from a signed-in session.",
   },
+  "GET /private-graphs": {
+    name: "list_private_graphs",
+    note:
+      "Free. Each label's `name` is what a tool's `label` takes. Making a graph, defining its labels and " +
+      "granting reading in it are a person's acts, from a signed-in session.",
+  },
+  "GET /private-graphs/:graph_id": { name: "get_private_graph" },
+  "GET /private-graphs/:graph_id/grants": { name: "list_private_graph_grants" },
+  "GET /private-graphs/:graph_id/log": { name: "get_private_graph_log" },
+  "GET /private-graphs/:graph_id/gate": { name: "get_private_graph_gate" },
+  "GET /private-graphs/:graph_id/upkeep": { name: "get_private_graph_upkeep" },
+  "POST /private-graphs/:graph_id/upkeep/fund": { name: "fund_private_graph_upkeep", note: ESCROWS_OWLS },
+  "PUT /private-graphs/:graph_id/upkeep/pace": { name: "set_private_graph_upkeep_pace" },
   "GET /asks/askable": { name: "list_askable" },
   "GET /labels/mine": {
     name: "get_my_labels",
     note:
-      "Free. works_at is the one label this connection works at where the deployment holds " +
-      "material at more than one: everything you add is filed there, and you act only on what " +
-      "carries it.",
+      "Free. Where the deployment holds material at more than one label: labels are the ones this " +
+      "connection may name in a tool's `label`, with who reads each, and works_at is the label it was " +
+      "made at, where what it starts is filed when it names none.",
   },
 
   // ---- the gate: members-only deployments only (docs/the-gate.md) ----
@@ -609,6 +634,11 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     note: "Free. A layer's judgments are its publisher's, never this graph's: report them as the publisher's, beside this graph's own.",
   },
   "GET /published-layers/:account_id/nodes": { name: "list_published_layer_nodes" },
+  "GET /published-layers/:account_id/nodes/:node_id": {
+    name: "get_node_at_published_layer",
+    note: "Free. What it reads at the layer is the publisher's, never this graph's: say whose each judgment is.",
+  },
+  "GET /published-layers/:account_id/differences": { name: "get_published_layer_differences" },
   // A mandate another graph published here, which a request can be addressed to (published-mandate-service.ts).
   "POST /published-mandates": {
     name: "submit_published_mandate",
@@ -772,6 +802,8 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
 /** Routes a hand-written tool in server.ts already covers. */
 export const NATIVE_TOOL_ROUTES: Record<string, string[]> = {
   "GET /claims/search/:query": ["search_claims"],
+  // Only says the query goes in the path; search_claims is the search.
+  "GET /claims/search": ["search_claims"],
   "GET /claims/:claim_id": ["get_claim", "get_decomposition"],
   "GET /claims/:claim_id/dependents": ["get_dependents"],
   "GET /claims/:claim_id/formalization": ["get_claim"],
@@ -860,6 +892,18 @@ const ADMINISTRATION_SESSION =
   "access token, or an agent following text it read can then never widen anyone's access. " +
   "The matching reads (list_permission_grants, list_parties, list_labels) are tools.";
 
+const PRIVATE_GRAPH_SESSION =
+  "Changes who may read a private graph, so it takes a signed-in session of one of the graph's " +
+  "administrators: a leaked key, an access token, or an agent following text it read can then never " +
+  "widen anyone's access. The matching reads (list_private_graphs, get_private_graph, " +
+  "list_private_graph_grants, get_private_graph_log) are tools.";
+
+const GRAPH_GATE_SESSION =
+  "Sets what leaves a private graph for the graph everyone reads, or lets a wording through its gate, so it takes a " +
+  "signed-in session of one of the graph's administrators: what has gone through cannot be recalled, and a leaked " +
+  "key, an access token, or an agent following text it read must not be able to send it. The matching read " +
+  "(get_private_graph_gate) is a tool.";
+
 const PROVIDER_CLEARANCE_SESSION =
   "Clears a model provider or an outside service to be sent the text of work at a label, or takes that " +
   "back: who outside the deployment may read its private material. It takes a signed-in dashboard " +
@@ -933,8 +977,10 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_eval_session and get_eval_session_report carry what an agent needs.",
   "GET /experiment-sessions/:id/transcript":
     "A gzipped file of the session's raw transcript, megabytes long, for a person to download and read; get_experiment_session and get_experiment_session_report carry what an agent needs.",
+  "GET /private-graphs/:graph_id/export":
+    "A file of every row of a private graph, megabytes long, for its administrator to download and keep or load into a deployment; get_private_graph and the graph's reads carry what an agent needs.",
   "GET /experiment-sessions/:id/workspace":
-    "A gzipped tarball of the session's code, logs and data, for a person or a replication to download and unpack; get_experiment_session_report carries what an agent needs to read.",
+    "A gzipped tarball of the session's branch (code, logs and data), for a person or a replication to download and unpack; read_experiment_session_files reads it a file at a time.",
   "POST /outside/mandates": OUTWARD_WORDS,
   "POST /outside/mandates/conversations/:conversation_id/messages": OUTWARD_WORDS,
   "POST /outside/assistant/conversations": OUTWARD_ASSISTANT,
@@ -969,6 +1015,16 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
   "POST /setup/first-administrator":
     "Makes the first administrator of a deployment that has none, from the code its API printed: a person's act in " +
     "their signed-in session, once, before there is anyone to hold a tool.",
+  "POST /private-graphs": PRIVATE_GRAPH_SESSION,
+  "POST /private-graphs/:graph_id/labels": PRIVATE_GRAPH_SESSION,
+  "POST /private-graphs/:graph_id/labels/:label/reads": PRIVATE_GRAPH_SESSION,
+  "DELETE /private-graphs/:graph_id/labels/:label/reads/:reads": PRIVATE_GRAPH_SESSION,
+  "PUT /private-graphs/:graph_id/labels/:label/providers": PRIVATE_GRAPH_SESSION,
+  "POST /private-graphs/:graph_id/grants": PRIVATE_GRAPH_SESSION,
+  "DELETE /private-graphs/:graph_id/grants/:grant_id": PRIVATE_GRAPH_SESSION,
+  "PUT /private-graphs/:graph_id/gate": GRAPH_GATE_SESSION,
+  "PUT /private-graphs/:graph_id/gate/policy": GRAPH_GATE_SESSION,
+  "POST /private-graphs/:graph_id/gate/decisions": GRAPH_GATE_SESSION,
   "POST /labels": ADMINISTRATION_SESSION,
   "POST /labels/:label/reads": ADMINISTRATION_SESSION,
   "PUT /labels/:label/face": ADMINISTRATION_SESSION,
@@ -1131,8 +1187,8 @@ export const MCP_EXCLUDED_ROUTES: Record<string, string> = {
 
   "POST /extension/analyze":
     "The browser extension's page protocol (content hashing, polling, " +
-    "sharing by URL hash); assess_text and extract_claims are the MCP " +
-    "equivalents for text an agent holds.",
+    "sharing by URL hash); extract_claims and match_claim are the MCP " +
+    "equivalents for text an agent holds, and assess_text funds a mandate to assess it.",
   "GET /extension/analysis/:content_hash": "Polls POST /extension/analyze; see it.",
   "GET /extension/shared":
     "The extension's private lookup: it sends a 4-character hash prefix so " +
@@ -1182,6 +1238,23 @@ interface RouteInput {
 }
 
 const inputCache = new WeakMap<CatalogRoute, RouteInput>();
+const labelledInputCache = new WeakMap<CatalogRoute, RouteInput>();
+
+/**
+ * The `label` input a route's tool takes in a members-only deployment, or
+ * null. The catalog recorded each route before plugins/request-label.ts
+ * added the field to its body schema, so the tool is given it here: on a
+ * route that starts something new, and on one that starts work on a node
+ * at a label that reads the node's. A tool that acts on something already
+ * there takes no label: what it writes carries that thing's.
+ */
+export function labelInputFor(route: CatalogRoute): typeof LABEL_FIELD | typeof WORK_LABEL_FIELD | null {
+  if (!deploymentIsMembersOnly()) return null;
+  const rule = REQUEST_LABELS[routeKey(route.method, route.url)];
+  if (takesChosenLabel(rule)) return LABEL_FIELD;
+  if (rule?.rule === "from" && rule.orReader) return WORK_LABEL_FIELD;
+  return null;
+}
 
 /** The path params a route URL names: `:claim_id` in `/claims/:claim_id/x`. */
 export function urlParams(url: string): string[] {
@@ -1193,8 +1266,9 @@ export function urlParams(url: string): string[] {
  * properties merged, with each name remembered by where it goes back. The
  * three never share a name on an exposed route (the parity test checks).
  */
-export function routeInput(route: CatalogRoute): RouteInput {
-  const cached = inputCache.get(route);
+export function routeInput(route: CatalogRoute, label: typeof LABEL_FIELD | typeof WORK_LABEL_FIELD | null = null): RouteInput {
+  const cache = label ? labelledInputCache : inputCache;
+  const cached = cache.get(route);
   if (cached) return cached;
 
   const part = (s: unknown) => (s ?? {}) as JsonSchemaObject;
@@ -1211,7 +1285,10 @@ export function routeInput(route: CatalogRoute): RouteInput {
     if (!(name in params.properties!)) params.properties![name] = { type: "string" };
   }
   const query = part(route.schema?.querystring);
-  const body = route.schema?.body ? part(route.schema.body) : null;
+  const declaredBody = route.schema?.body ? part(route.schema.body) : null;
+  const body: JsonSchemaObject | null = label
+    ? { ...(declaredBody ?? { type: "object" }), properties: { ...(declaredBody?.properties ?? {}), label } }
+    : declaredBody;
 
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
@@ -1244,7 +1321,7 @@ export function routeInput(route: CatalogRoute): RouteInput {
     query: Object.keys(query.properties ?? {}),
     body: body ? Object.keys(body.properties ?? {}) : null,
   };
-  inputCache.set(route, input);
+  cache.set(route, input);
   return input;
 }
 
@@ -1427,7 +1504,7 @@ export function registerRouteTools(
     if (!tool) continue;
     if (missingPermission(route, auth)) continue;
     if (organizationRefusal(auth, { routeKey: key, name: tool.name })) continue;
-    const input = routeInput(route);
+    const input = routeInput(route, labelInputFor(route));
 
     server.registerTool(
       tool.name,

@@ -72,6 +72,7 @@ import { toolUseLoop } from "../client.js";
 import { GRAPH_CHANGE_KINDS, listGraphChanges, messageStandings } from "../../services/graph-change-service.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 
 /** How many change-stream entries one run reads; the rest wait for the next. */
 const GRAPH_FEED_PER_RUN = 60;
@@ -362,7 +363,7 @@ async function runLookoutImpl(input: {
     ...reportTools.definitions, ...candidateTools.definitions,
     ...getGraphReadToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     ...contributionTools.definitions,
     ...mandateTools.definitions,
     ...connectionTools.definitions,
@@ -472,7 +473,7 @@ async function runLookoutImpl(input: {
           rationale: { type: "string" },
           budget_owls: {
             type: "number",
-            description: "Optional: the budget you suggest for the pass, from cost_sheet's high end for a pass on such a node.",
+            description: "Optional: the budget you suggest for the pass, in owls.",
           },
         },
         required: ["claim_id", "rationale"],
@@ -726,6 +727,8 @@ async function runLookoutImpl(input: {
           if (sqlOut !== null) return sqlOut;
           const feedItems = await executeFeedItemsTool(name, toolInput);
           if (feedItems !== null) return feedItems;
+          const sessionFiles = await executeSessionFilesTool(name, toolInput);
+          if (sessionFiles !== null) return sessionFiles;
 
           const spend = await executeSpendTool(name, toolInput);
           if (spend !== null) return spend;

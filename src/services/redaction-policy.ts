@@ -82,6 +82,39 @@ export const DEFAULT_CATEGORIES: readonly PolicyCategory[] = [
   },
 ];
 
+/**
+ * The categories the boundary from a private graph's label to the graph its
+ * host serves starts from (docs/private-graphs.md, "What leaves a graph").
+ * What crosses it is the wording of a node, so they are about what a
+ * wording would tell its readers.
+ */
+export const GRAPH_GATE_CATEGORIES: readonly PolicyCategory[] = [
+  {
+    name: "the owner's own affairs",
+    covers:
+      "What the owner of this graph, their employer, their clients or the people they work with did, decided, plan, hold, earn or pay, where they have not made it public.",
+    examples: "What a team decided at a meeting; a contract's terms; a plan that has not been announced.",
+  },
+  {
+    name: "what only this graph's material shows",
+    covers:
+      "A figure, a name, a date or an event that a reader of the wording would learn, and that is stated in this graph's unpublished material and is not public.",
+    examples: "A measurement from an unpublished study; the date of an event that was not reported.",
+  },
+  {
+    name: "private persons",
+    covers: "Personal detail about a person who has not entered public discourse.",
+    examples: "A named colleague's conduct; a client's circumstances.",
+  },
+];
+
+/** When the Redactor at a private graph's gate asks the graph's owner, in the policy the boundary starts from. */
+export const GRAPH_GATE_REFER_WHEN: readonly string[] = [
+  "The wording is about the world at large and its only support in this graph is unpublished material.",
+  "The wording names an organization or a product this graph's material shows its owner deals with.",
+  "It is unclear whether something the wording states is already public.",
+];
+
 /** What is shown whenever a page is shown, as the policy states it. */
 export const ALWAYS_RELEASED: readonly string[] = [
   "The verdict: the status, the estimate or the answer, with its confidence and any credence.",
@@ -124,7 +157,13 @@ function referralSection(referWhen: readonly string[]): string[] {
 }
 
 /** The whole policy as a reader is given it. The same on both sides of the boundary. */
-export function renderPolicy(categories: readonly PolicyCategory[], version: number, referWhen: readonly string[] = []): string {
+export function renderPolicy(
+  categories: readonly PolicyCategory[],
+  version: number,
+  referWhen: readonly string[] = [],
+  /** Whose boundary it is: the deployment's, or a private graph's own gate. */
+  whose: "deployment" | "graph" = "deployment"
+): string {
   return [
     `# Redaction policy, version ${version}`,
     "",
@@ -154,7 +193,7 @@ export function renderPolicy(categories: readonly PolicyCategory[], version: num
     ...referralSection(referWhen),
     "## Changing this policy",
     "",
-    "The deployment's administrators save a new version to add, reword or drop categories. A version cannot " +
+    `${whose === "graph" ? "The graph's administrators" : "The deployment's administrators"} save a new version to add, reword or drop categories. A version cannot ` +
       "change how removal works or what is shown whenever a page is released, and cannot define a category by " +
       "whether a passage is favorable. Every removal records the version it was made under.",
   ].join("\n");
@@ -374,12 +413,54 @@ export async function policyById(id: string): Promise<PolicyView | null> {
  * boundary is used. The caller has checked who is asking; this writes as
  * the tables' owner, since the two sides may share no label.
  */
+/**
+ * A boundary that cannot be: one side is a private graph's label
+ * (services/private-graph-service.ts). Nothing is released from or to a
+ * private graph's label, so no boundary is made with one. Answered as a
+ * refusal (422) wherever it reaches a route.
+ */
+export class BoundaryRefused extends Error {
+  statusCode = 422;
+  code = "PRIVATE_GRAPH_LABEL";
+  constructor() {
+    super(
+      "Nothing is released from or to a private graph's label here: what is written there is read by the people its administrators granted. " +
+        "What leaves a private graph goes through the graph's own gate, which its administrators set."
+    );
+  }
+}
+
+/** Refuse a boundary one of whose sides is a private graph's label. */
+export async function refusePrivateGraphBoundary(boundary: Boundary): Promise<void> {
+  const { graphsOfLabels } = await import("./private-graph-service.js");
+  const inGraph = await withSystemClearance(REASON_POLICY, () => graphsOfLabels([boundary.from, ...(boundary.to === null ? [] : [boundary.to])]));
+  if (inGraph.size > 0) throw new BoundaryRefused();
+}
+
+/**
+ * Whether a boundary is a private graph's own gate: from one of its labels
+ * to the label everyone the deployment serves reads. It is the one boundary
+ * made with a graph's label, and the graph's administrators keep its policy
+ * (graph-gate-service.ts).
+ */
+export async function isGraphGate(boundary: Boundary): Promise<boolean> {
+  if (boundary.to === null || boundary.to !== baseLabel()) return false;
+  const { graphsOfLabels } = await import("./private-graph-service.js");
+  return (await withSystemClearance(REASON_POLICY, () => graphsOfLabels([boundary.from]))).size > 0;
+}
+
 export async function savePolicyVersion(input: {
   boundary: Boundary;
   categories: readonly PolicyCategory[];
   /** When the Redactor asks a person. Left out: none. */
   referWhen?: readonly string[];
   savedBy: string | null;
+  /**
+   * The save is for a private graph's own gate, by one of the graph's
+   * administrators or for its starting text: the caller has checked. Any
+   * other save that names a graph's label is refused.
+   */
+  ofGraphGate?: boolean;
 }): Promise<
   | { ok: true; policy: PolicyView }
   | { ok: false; code: "POLICY_REFUSED"; message: string; problems: PolicyProblem[] }
@@ -399,6 +480,8 @@ export async function savePolicyVersion(input: {
       problems,
     };
   }
+  const graphGate = input.ofGraphGate === true && (await isGraphGate(input.boundary));
+  if (!graphGate) await refusePrivateGraphBoundary(input.boundary);
   const { from, to } = input.boundary;
   const row = await withSystemClearance(REASON_POLICY, () =>
     withTransaction(async (tx) => {
@@ -411,7 +494,7 @@ export async function savePolicyVersion(input: {
         [from, to, to === null]
       );
       const version = (last?.version ?? 0) + 1;
-      const body = renderPolicy(categories, version, referWhen);
+      const body = renderPolicy(categories, version, referWhen, graphGate ? "graph" : "deployment");
       const hash = hashPolicy(body);
       const [page] = await tx.query<PolicyRow>(
         `INSERT INTO redaction_policies
@@ -446,13 +529,18 @@ export async function savePolicyVersion(input: {
  */
 export async function ensureBoundaryPolicy(boundary: Boundary): Promise<PolicyView> {
   const existing = await withSystemClearance(REASON_POLICY, () => policyAtPageSide(boundary));
-  if (existing && existing.body !== renderPolicy(existing.categories, existing.version, existing.refer_when)) {
-    const resaved = await savePolicyVersion({ boundary, categories: existing.categories, referWhen: existing.refer_when, savedBy: null });
+  const ofGraphGate = await isGraphGate(boundary);
+  if (existing && existing.body !== renderPolicy(existing.categories, existing.version, existing.refer_when, ofGraphGate ? "graph" : "deployment")) {
+    const resaved = await savePolicyVersion({ boundary, categories: existing.categories, referWhen: existing.refer_when, savedBy: null, ofGraphGate });
     // Categories that a later check would refuse stay under the version they were saved in until someone saves anew.
     return resaved.ok ? resaved.policy : existing;
   }
   if (existing) return existing;
-  const saved = await savePolicyVersion({ boundary, categories: DEFAULT_CATEGORIES, savedBy: null });
+  const saved = await savePolicyVersion(
+    ofGraphGate
+      ? { boundary, categories: GRAPH_GATE_CATEGORIES, referWhen: GRAPH_GATE_REFER_WHEN, savedBy: null, ofGraphGate }
+      : { boundary, categories: DEFAULT_CATEGORIES, savedBy: null }
+  );
   if (!saved.ok) throw new Error(`The starting policy text was refused: ${saved.message}`);
   return saved.policy;
 }

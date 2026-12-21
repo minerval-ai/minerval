@@ -30,6 +30,7 @@ import { keepGrantmakingPromise } from "../private-grantmaking.js";
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { runBudget, withAgent, withSkills } from "../usage-context.js";
@@ -66,6 +67,7 @@ import { executeKindTool, getRequestToolDefinitions } from "../tools/kind-tools.
 import { microUsdToOwls, owlsToMicroUsd } from "../../services/owl.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { grantmakerShareLeftMicroUsd } from "../../services/action-service.js";
 import { grantmakerShareNote } from "../../services/claim-mandate-service.js";
 
@@ -159,12 +161,17 @@ async function runGrantorImpl(input: {
     `fill from the world. An empty plan is a last resort, and its strategy ` +
     `note must say what you looked for and did not find.`;
 
-  // A decomposition's passes share a tenth of its budget: say so, and what
-  // is left of it.
+  // A decomposition's passes share a tenth of its budget, and a passage's
+  // (text-mandate-service.ts) a fifth: say so, and what is left of it.
   const shareOwls = Number((grant.mandate as { grantmaker_share_owls?: number } | null)?.grantmaker_share_owls ?? 0);
   if (shareOwls > 0) {
     const share = await grantmakerShareLeftMicroUsd({ id: grant.id, mandate: { grantmaker_share_owls: shareOwls } });
-    system[0] += grantmakerShareNote(shareOwls, microUsdToOwls(share?.leftMicroUsd ?? 0), "planning");
+    system[0] += grantmakerShareNote(
+      shareOwls,
+      microUsdToOwls(share?.leftMicroUsd ?? 0),
+      "planning",
+      (grant.mandate as { origin?: string } | null)?.origin
+    );
   }
 
   const model = input.model ?? config.grantmakerModel;
@@ -203,7 +210,7 @@ async function runGrantorImpl(input: {
     // The territory's signals (importance, contestation, standing, what is
     // stale or deferred) over a subtree or a set of nodes.
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     ...mandateTools.definitions,
     // The open requests in the territory (#683): work the plan may make
     // happen once the mandate runs. Reading them commits nothing; the
@@ -264,6 +271,7 @@ async function runGrantorImpl(input: {
       tools: [webSearch.tool, ...tools, ...skillLoader.definitions, ...getActiveSkillToolDefinitions(listSkills(), "grantmaker")],
       system,
       model,
+      ...frontierEffort(model),
       maxTokens: 8192,
       maxIterations: PLANNING_MAX_TURNS,
       executeTool: async (name, toolInput) => {
@@ -289,6 +297,8 @@ async function runGrantorImpl(input: {
         if (sqlOut !== null) return sqlOut;
         const feedItems = await executeFeedItemsTool(name, toolInput);
         if (feedItems !== null) return feedItems;
+        const sessionFiles = await executeSessionFilesTool(name, toolInput);
+        if (sessionFiles !== null) return sessionFiles;
         const mandateTool = await mandateTools.execute(name, toolInput);
         if (mandateTool !== null) return annotateOpenActions(name, mandateTool, grant.id);
         if (name === LIST_REQUESTS_TOOL.name) {

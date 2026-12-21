@@ -4,6 +4,12 @@ This page is for whoever installs it. It says what the package in `deploy/`
 stands up, the steps in order, and what the package does not do yet. It
 says only what works today.
 
+You do not need this just to check your own text against the public graph:
+`match_claim` and `extract_claims` publish nothing and do not store the text
+sent to them. `assess_text` funds a public mandate, and its passage is public
+with it. Run a private graph for judgments of material the public must not
+see.
+
 ## What you get
 
 One Docker Compose file, `deploy/compose.yml`, that runs four containers on
@@ -426,8 +432,9 @@ An experiment session is a Claude Code session, in a container of its own,
 that designs and runs a pre-registered experiment on models, with Inspect
 and its published evals or code of its own, to a brief and a budget
 ([experiment-sessions.md](experiment-sessions.md)). It is separate from eval
-sessions: it needs no repository and no copy of Minerval, and a deployment
-can run either without the other. Its worker is in a file of its own,
+sessions: it starts from no repository and no copy of Minerval (it pushes
+its work to a repository of its own), and a deployment can run either
+without the other. Its worker is in a file of its own,
 `deploy/experiment-sessions.yml`, which runs sessions on this machine, at
 the same cost as `eval-sessions.yml` (the Docker socket, and up to 8 GB and
 2 CPUs a session, `EXPERIMENT_SESSION_DOCKER_MEMORY` and
@@ -439,9 +446,12 @@ the same cost as `eval-sessions.yml` (the Docker socket, and up to 8 GB and
    `compose.yml:eval-sessions.yml:experiment-sessions.yml` with eval
    sessions too) and set `DOCKER_GID`.
 2. Build the session image: `docker build -t minerval-experiment-session:latest ../experiment-session`.
-3. Turn `experiment_sessions.enabled` on in the app, and start the API
+3. Name the repository sessions push their branches to,
+   `experiment_sessions.repo`, and let the deployment's GitHub credential
+   push to it ([experiment-sessions.md](experiment-sessions.md), "Setting it up").
+4. Turn `experiment_sessions.enabled` on in the app, and start the API
    again so it offers the commission tools (`docker compose up -d api`).
-4. Build and start the worker: `docker compose build worker-experiment` and
+5. Build and start the worker: `docker compose build worker-experiment` and
    `docker compose up -d worker-experiment`.
 
 Sessions on a machine of their own are not packaged yet.

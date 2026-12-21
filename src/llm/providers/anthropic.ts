@@ -552,6 +552,15 @@ export function messagesApiAdapter(platform: MessagesPlatform): ProviderAdapter 
 
       const text = textOf(response.content);
 
+      // The 5.6 models end this way, with a 200, when the output never matched
+      // the schema. It may still parse, so it is refused before parsing.
+      if ((response.stop_reason as string | null) === "schema_enforcement_failed") {
+        throw new Error(
+          `Structured response "${req.schemaName}" did not match its schema ` +
+            `(stop_reason: schema_enforcement_failed).`
+        );
+      }
+
       if (response.stop_reason === "max_tokens") {
         // Truncated output is invalid/incomplete JSON (this bites on large inputs
         // — a 9k-word document once overflowed the extractor). Fail with an

@@ -37,6 +37,14 @@ import { A, B, C, asPerson, attachSource, caught, seedNode, seedUser, system, un
 const SECRET = "4711 units";
 
 /**
+ * The policies of this file's own boundaries. The files of a worker share a
+ * database, and one that lists the gates first leaves a boundary from every
+ * label to `public` (gate-settings-service.ts, ensureEveryBoundary), whose
+ * destination row every label that reads `public` is shown.
+ */
+const ours = async (read: Promise<Awaited<ReturnType<typeof readablePolicies>>>) => (await read).filter((p) => p.to === A || p.to === B || p.to === C);
+
+/**
  * A response's text with every id taken out, to look for a figure in. An id
  * is random hex, and "4500" turns up in one by chance (a party id
  * 6485d2f4-0ab1-4500-... failed CI), which says nothing about what was shown.
@@ -185,11 +193,11 @@ describe("asking", () => {
     expect(actions).toEqual([{ kind: "redact", status: "open", sensitivity_label: C }]);
 
     // The policy is read on both sides, and the destination's row names no label of origin.
-    const forA = await atA(() => readablePolicies());
+    const forA = await ours(atA(() => readablePolicies()));
     expect(forA.map((p) => [p.side, p.from, p.to])).toEqual([["destination", null, A]]);
-    expect(await atB(() => readablePolicies())).toEqual([]);
+    expect(await ours(atB(() => readablePolicies()))).toEqual([]);
     // A reader of both sides is given each version once, from the side that names the label of origin.
-    const forC = await atC(() => readablePolicies());
+    const forC = await ours(atC(() => readablePolicies()));
     expect(forC.map((p) => [p.side, p.from, p.to])).toEqual([["page", C, A]]);
     expect(forC[0]!.hash).toBe(forA[0]!.hash);
     expect(forC[0]).toMatchObject({ in_force: true, saved_by: null, starting_text: true });
@@ -840,7 +848,7 @@ describe("the policy of a boundary", () => {
     const saved = await save([{ name: "personal data", covers: "Detail about an identifiable person.", examples: "A name." }, { name: "plant layout", covers: "Where machines stand on the floor.", examples: "A floor plan." }]);
     expect(saved.ok).toBe(true);
     expect((saved as any).policy.version).toBe(2);
-    const forA = await atA(() => readablePolicies());
+    const forA = await ours(atA(() => readablePolicies()));
     expect(forA.map((p) => [p.version, p.categories.map((c) => c.name)])).toEqual([[2, ["personal data", "plant layout"]]]);
     expect(forA[0]!.body).toContain("### plant layout");
     // Every version, newest first, with who saved each and which is in force.
@@ -901,7 +909,7 @@ describe("two labels that do not read each other", () => {
     const forB = (await atB(() => receivedRelease(asked.release_id)))!;
     expect(forB.released_to).toBe(`readers at "${B}"`);
     expect((forB.nodes as any[])[0].state).toBe("held");
-    expect((await atB(() => readablePolicies())).map((p) => p.side)).toEqual(["destination"]);
+    expect((await ours(atB(() => readablePolicies()))).map((p) => p.side)).toEqual(["destination"]);
     // The first boundary's readers do not see this one's record, since they do not read b.
     expect(await atA(() => receivedRelease(asked.release_id))).toBeNull();
   });

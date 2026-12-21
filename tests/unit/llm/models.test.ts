@@ -3,6 +3,7 @@ import {
   MODELS,
   isAnthropicModelId,
   modelAcceptsTemperature,
+  frontierEffort,
   modelSupportsLongRun,
 } from "../../../src/llm/models.js";
 
@@ -33,6 +34,16 @@ describe("model helpers", () => {
     // every Matcher run).
     expect(modelAcceptsTemperature("claude-haiku-5")).toBe(false);
     expect(modelAcceptsTemperature("claude-haiku-5-20270101")).toBe(false);
+  });
+});
+
+describe("frontierEffort", () => {
+  it("is high on the current models and unset where Claude rejects the parameter", () => {
+    expect(frontierEffort(MODELS.frontier)).toEqual({ effort: "high" });
+    expect(frontierEffort(MODELS.sonnet)).toEqual({ effort: "high" });
+    expect(frontierEffort("bedrock:us.anthropic.claude-opus-5-6")).toEqual({ effort: "high" });
+    expect(frontierEffort("claude-haiku-4-5")).toEqual({});
+    expect(frontierEffort("claude-sonnet-4-5-20250929")).toEqual({});
   });
 });
 

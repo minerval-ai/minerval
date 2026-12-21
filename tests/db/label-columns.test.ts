@@ -105,7 +105,7 @@ describe("the label column, in the catalog", () => {
         WHERE c.table_schema = 'public' AND c.column_name = 'sensitivity_label' AND t.table_type = 'BASE TABLE'
         ORDER BY c.table_name`
     );
-    expect(columns).toHaveLength(161);
+    expect(columns).toHaveLength(162);
     for (const column of columns) {
       expect(column, column.table_name).toMatchObject({ column_default: "minerval_default_label()", is_nullable: "NO", data_type: "text" });
     }
@@ -267,6 +267,8 @@ describe("the label column, in the catalog", () => {
       "permission_grants",
       // Switches and marks the platform keeps for itself.
       "platform_flags",
+      // A private graph: who owns it and which label is its base (docs/private-graphs.md). Part of the wall, as labels is.
+      "private_graphs",
       "prize_payouts",
       // The signed list of Minerval's own releases, as this deployment holds it (docs/releases.md): public facts about the software.
       "product_release_entries",

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { apiConfigured, fetchClaimCard } from "@/lib/api";
 import { disputeMeta } from "@/lib/ontology";
+import { CredenceMark, WorkMark } from "@/components/Assessment";
 import type { ClaimCard } from "@/lib/types";
 import { Code } from "./Code";
 
@@ -19,6 +20,8 @@ const SAMPLE: ClaimCard = {
   state: "active",
   assessment_status: "doubtful",
   assessment_confidence: 0.77,
+  assessment_credence: 0.12,
+  assessment_work: { spent_owls: 3.4, budget_owls: 5, spent_all: false, documents_opened: 7, searches: 9, petitions: 0 },
   assessment_alternative_status: null,
   standing: null,
   estimate: null,
@@ -60,7 +63,9 @@ export async function LiveCard() {
             <span className="dc-status dc-v-unassessed">unassessed</span>
           )}
           {dispute && <span className="dc-disputed">{dispute.label}</span>}
+          <CredenceMark value={card.assessment_credence} />
           {card.assessed_at && <span>assessed {day(card.assessed_at)}</span>}
+          <WorkMark work={card.assessment_work} />
           <Link href={`/claims/${card.id}`}>Open the claim →</Link>
         </div>
       </div>

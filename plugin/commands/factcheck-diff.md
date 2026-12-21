@@ -22,16 +22,17 @@ Base ref (optional): `$ARGUMENTS`
    generated files. If the diff adds no prose, say so and stop — do not
    assess code as if it were claims.
 3. Concatenate the added prose (grouped per file) and run it through
-   `assess_text` (Minerval MCP; metered — one call per file or chunk, staying
-   under the tool's size limit). Each call returns a `job_id`; read the
-   verdicts with `get_text_analysis` until its `status` is `complete` or
-   `failed`. Claims are scarce relative to text; most
-   lines will yield none, and that is the expected result, not a failure.
-4. Interpret verdicts as in `/minerval:check`: verdicts come from the graph's
-   assessments, `stance: denies` inverts the reading, `not_in_graph` and
-   `unassessed` mean the graph is silent, and an assessed `unknown` means
-   the evidence is insufficient. Flag inconclusive or doubtful claims asserted as
-   settled.
+   `extract_claims` (Minerval MCP; metered — one call per file or chunk,
+   staying under the tool's size limit). Each call returns a `job_id`; read
+   the claims with `get_text_analysis` until its `status` is `complete` or
+   `failed`. Claims are scarce relative to text; most lines will yield none,
+   and that is the expected result, not a failure. Then run `match_claim`
+   (metered) on each claim found, with its `verbatim_text` and `kind`.
+4. Interpret matches as in `/minerval:check`: verdicts come from the graph's
+   assessments, `stance: denies` inverts the reading, a claim the graph does
+   not hold (`matched: false`) or has not assessed means the graph is
+   silent, and an assessed `unknown` means the evidence is insufficient.
+   Flag inconclusive or doubtful claims asserted as settled.
 
 ## Report
 
@@ -44,7 +45,9 @@ Then give a pre-commit bottom line:
 - **Cautions** — inconclusive or doubtful claims asserted flatly; suggest
   hedging or citing.
 - **Clear** — everything else, including graph-silent claims (noted, not
-  blocked).
+  blocked). Where silent claims matter, mention that `assess_text` can fund
+  a public mandate to have them assessed, for the user to decide on; do not
+  call it.
 
 Do not modify any files — this command reports; the user decides what to
 change before committing.

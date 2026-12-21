@@ -209,7 +209,7 @@ reading for its own sake, beyond what your claim needs (one much drawn on
 and quoted in ways that disagree, a long document known from excerpts),
 ask for a review of it instead: a request bearing on that document alone
 (`file_request` with its `source_id`). Whether it is worth it is your
-judgment, from what `get_source_context` records about the document; no
+judgment, from what `get_source_usage` records about the document; no
 count of claims or citations settles it.
 
 **Delegation.** Where a claim warrants more reading than one pass can give

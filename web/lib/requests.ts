@@ -1,7 +1,7 @@
 // The requests pages' own logic, kept apart from their markup so it can be
-// tested: what the index's URL says and how a filter changes it, how a long
-// ask is read as a headline and its parts, and how a request's funding and
-// importance are put in words.
+// tested: what the index's URL says and how a filter changes it, what a
+// request is listed under, how a long ask is read as its parts, and how a
+// request's funding and importance are put in words.
 
 import type { RequestItem, RequestState } from "./types";
 
@@ -171,19 +171,6 @@ function listFinishesHeadline(p: AskParts): boolean {
   return p.parts.length > 0 && p.rest === null && !/[.?!]$/.test(p.headline);
 }
 
-/** A list's parts written into its sentence: "(a) the paper; and (b) the cards." */
-function inlineParts(p: AskParts): string {
-  const n = p.parts.length;
-  return p.parts
-    .map((part, i) => {
-      const label = p.marker === "a" ? String.fromCharCode(97 + i) : String(i + 1);
-      const text = part.replace(/[.;,]$/, "");
-      return `${i === n - 1 && n > 1 ? "and " : ""}(${label}) ${text}`;
-    })
-    .join(n > 2 ? "; " : " ")
-    .concat(".");
-}
-
 /**
  * The title an ask is shown under, on its page and in the index: its
  * headline, and the parts listed beneath it when its list finishes the
@@ -196,14 +183,19 @@ export function askTitle(ask: string): { headline: string; parts: string[]; mark
 }
 
 /**
- * The headline of an ask as one line of text, as a margin or a browser tab
- * shows it. Where its list finishes its first sentence, the parts are
- * written into it.
+ * What a request is listed under, in a node's margin, in the index and at
+ * the head of its page: the title it was filed with. One filed without a
+ * title is listed under the opening of its ask (askTitle), which keeps its
+ * colon where a list finishes the sentence.
  */
-export function askHeadline(ask: string): string {
-  const p = splitAsk(ask);
-  if (listFinishesHeadline(p)) return `${shortHeadline(p.headline)} ${inlineParts(p)}`;
-  return shortHeadline(p.headline);
+export function requestTitle(r: Pick<RequestItem, "title" | "ask">): string {
+  return r.title?.trim() || askTitle(r.ask).headline;
+}
+
+/** Whether the ask says more than what the request is listed under, so that a list offers it in full. */
+export function askSaysMore(r: Pick<RequestItem, "title" | "ask">): boolean {
+  const bare = (t: string) => t.replace(/\s+/g, " ").trim().replace(/[\s.:;,]+$/, "");
+  return bare(r.ask) !== bare(requestTitle(r));
 }
 
 /** Whether the title shown leaves out part of the ask's first sentence, which the page then gives whole. */

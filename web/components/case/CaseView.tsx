@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SeveralAssessments, SeveralCounted } from "@/components/SeveralAssessments";
 import type { CaseElement, CaseNodeRef, ClaimDetail, SafetyCaseDetail } from "@/lib/types";
-import { CASE_FRAMEWORK, CASE_VERDICT, DEFINED_IN, LIST_FIDELITY, isCaseVerdict, isFidelity } from "@/lib/ontology";
+import { CASE_FRAMEWORK, CASE_VERDICT, DEFINED_IN, LIST_FIDELITY, isCaseVerdict, isFidelity, statusMeta } from "@/lib/ontology";
 import { buildClaimTextMap } from "@/lib/claim-links";
 import { mcpAddress } from "@/lib/mcp-address";
 import { modelDisplayName } from "@/lib/model-names";
@@ -18,15 +18,17 @@ import { AdequacyMark } from "@/components/model/ModelView";
 import { PageHead } from "@/components/PageHead";
 import listStyles from "@/components/list/list.module.css";
 import styles from "./case.module.css";
+import { ExpandAll } from "./ExpandAll";
 import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
 
-// A safety case's page (constitution §II.6, #1211). It leads with what the case
-// is about: the system, the deployment, the standard and whose it is. Then
-// two judgments, side by side and never merged: the graph's own assessment of
-// the conclusion as an ordinary claim, and the case's verdict, which says
-// whether the case establishes that conclusion to its standard. Then how far
-// the case can be relied on as a piece of work (its fidelity), its structure
-// as a tree, what counts against it, and where its form fails.
+// A safety case's page (constitution §II.6, #1211). It leads with the case's
+// argument structure, drawn as a tree and then listed a row to an element,
+// each row opening for what the case says of the element. Then two judgments,
+// side by side and never merged: the graph's own assessment of the conclusion
+// as an ordinary claim, and the case's verdict, which says whether the case
+// establishes that conclusion to its standard. Then the reasons for the
+// verdict, the issues still unresolved, and the check of form, where items
+// that say the same thing are said once. The specification is in the margin.
 //
 // An element may also be an assumption the case takes as given, another case
 // whose conclusion it relies on, or a model it relies on in a regime (#1441).
@@ -204,7 +206,7 @@ function VerdictReasons({ c, texts }: { c: SafetyCaseDetail; texts: Map<string, 
     <section id="verdict-basis" className={styles.reasonsSection}>
       {a.verdict_basis && (
         <>
-          <h2>What the verdict rests on</h2>
+          <h2>Basis of the verdict</h2>
           <div className="assessment-body">
             <CaseProse text={a.verdict_basis} texts={texts} />
           </div>
@@ -212,7 +214,7 @@ function VerdictReasons({ c, texts }: { c: SafetyCaseDetail; texts: Map<string, 
       )}
       {a.would_change && (
         <>
-          <h2>What would change it</h2>
+          <h2>What would change the verdict</h2>
           <div className="assessment-body">
             <CaseProse text={a.would_change} texts={texts} />
           </div>
@@ -381,113 +383,13 @@ function ReliedModel({ e }: { e: CaseElement }) {
   );
 }
 
-function Element({
-  e, parent, kids, seen,
-}: {
-  e: CaseElement;
-  parent: CaseElement | null;
-  /** Every element's children, by the element they hang under. */
-  kids: Map<string, CaseElement[]>;
-  /** The elements on the path down to this one, so a malformed structure that loops is drawn once. */
-  seen: ReadonlySet<string>;
-}) {
-  const isStep = e.type === "step";
-  const isDefeater = e.type === "defeater";
-  const under = seen.has(e.id) ? [] : (kids.get(e.id) ?? []);
-  const below = new Set(seen).add(e.id);
-  return (
-    <li id={anchorOf(e.id)} className={`${styles.element}${isDefeater ? ` ${styles.defeater}` : ""}`}>
-      <div className={styles.elementBody}>
-        <div className={styles.elementHead}>
-          <Role e={e} parent={parent} />
-          {isDefeater && parent && (
-            <span>
-              doubts <a href={`#${anchorOf(parent.id)}`}>the {parent.type === "step" ? "step" : words(parent.type)} it hangs under</a>
-            </span>
-          )}
-          {e.changed_since && <ChangedSince />}
-        </div>
-        {isStep ? (
-          <p className={styles.inference}>{e.statement}</p>
-        ) : (
-          <>
-            <p className={styles.nodeText}>
-              {e.node ? <Link href={`/claims/${e.node.id}`}>{e.node.text}</Link> : <span className={styles.gone}>A node no longer in the graph</span>}
-            </p>
-            {e.node && (
-              <div className={styles.meta}>
-                <Term
-                  gloss={
-                    isDefeater
-                      ? "The graph's own assessment of this claim, as its own page shows it. It is not where the doubt stands in this case, which is given below."
-                      : "The graph's own assessment of this node, as its own page shows it. The case does not change it."
-                  }
-                  href={DEFINED_IN.status}
-                >
-                  The graph&rsquo;s assessment of this{" "}
-                  {e.type === "case" ? "case" : e.type === "model" ? "model" : e.node.kind === "claim" ? "claim" : words(String(e.node.kind))}
-                </Term>
-                <NodeMark node={e.node} />
-              </div>
-            )}
-            {e.type === "case" && e.node && <ReliedCase node={e.node} />}
-            {e.type === "model" && <ReliedModel e={e} />}
-            <p className={styles.line}>
-              <span className={styles.lineLabel}>{isDefeater ? "The doubt, as the case states it" : "What the case needs of it"}</span>
-              {e.statement}
-            </p>
-          </>
-        )}
-        {isDefeater && (
-          <>
-            <p className={styles.line}>
-              <span className={styles.lineLabel}>Where the doubt stands in this case</span>
-              <span className={styles.standing}>{standingWords(e)}</span>
-              {e.standing_reason ? `. ${e.standing_reason}` : ""}
-            </p>
-            {e.standing === "sustained" && e.accepted_by && e.acceptance && (
-              <p className={styles.line}>
-                <span className={styles.lineLabel}>Why it was accepted</span>
-                {e.acceptance}
-              </p>
-            )}
-          </>
-        )}
-        {e.type === "assumption" && (
-          <p className={styles.line}>
-            <span className={styles.lineLabel}>Accepted</span>
-            {e.accepted_by ? (
-              <>
-                <span className={styles.standing}>By {e.accepted_by}</span>
-                {e.acceptance ? `. ${e.acceptance}` : ""}
-              </>
-            ) : (
-              <span className={styles.standing}>Not accepted by anyone</span>
-            )}
-          </p>
-        )}
-        {e.departure && (
-          <p className={styles.line}>
-            <span className={styles.lineLabel}>Departs from the framework</span>
-            {e.departure}
-          </p>
-        )}
-      </div>
-      {under.length > 0 && (
-        <ul>
-          {under.map((k) => (
-            <Element key={k.id} e={k} parent={e} kids={kids} seen={below} />
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
+/** How doubts and what the case leans on follow its premises under one parent, so a step's argument reads first. */
+const RANK: Record<string, number> = { side_claim: 1, assumption: 2, model: 2, defeater: 3 };
 
 /** The elements as a tree: tops first (the conclusion, and anything hanging under an element the case does not hold), siblings by position. */
 function treeOf(elements: CaseElement[]): { tops: CaseElement[]; children: Map<string, CaseElement[]> } {
   const ids = new Set(elements.map((e) => e.id));
-  const ordered = [...elements].sort((a, b) => a.position - b.position);
+  const ordered = [...elements].sort((a, b) => (RANK[a.type] ?? 0) - (RANK[b.type] ?? 0) || a.position - b.position);
   const children = new Map<string, CaseElement[]>();
   const tops: CaseElement[] = [];
   for (const e of ordered) {
@@ -497,110 +399,404 @@ function treeOf(elements: CaseElement[]): { tops: CaseElement[]; children: Map<s
   return { tops, children };
 }
 
-function Structure({ c }: { c: SafetyCaseDetail }) {
+/** Each element's number on the page: its place reading the tree from the top. */
+function numbered(tops: CaseElement[], children: Map<string, CaseElement[]>): Map<string, number> {
+  const numbers = new Map<string, number>();
+  const walk = (e: CaseElement) => {
+    if (numbers.has(e.id)) return;
+    numbers.set(e.id, numbers.size + 1);
+    for (const k of children.get(e.id) ?? []) walk(k);
+  };
+  tops.forEach(walk);
+  return numbers;
+}
+
+/**
+ * An element's mark, centred on the origin, in the shapes a Claims, Arguments,
+ * Evidence diagram uses: a claim an ellipse, an argument step a rounded box,
+ * evidence a rectangle. A doubt is a diamond.
+ */
+function Shape({ type, a, b }: { type: string; a: number; b: number }) {
+  switch (type) {
+    case "step":
+      return <rect x={-a} y={-b} width={2 * a} height={2 * b} rx={b * 0.75} />;
+    case "evidence":
+      return <rect x={-a} y={-b} width={2 * a} height={2 * b} />;
+    case "defeater":
+      return <polygon points={`${-a * 1.2},0 0,${-b * 1.25} ${a * 1.2},0 0,${b * 1.25}`} />;
+    case "model":
+      return <polygon points={`${-a},0 ${-a / 2},${-b} ${a / 2},${-b} ${a},0 ${a / 2},${b} ${-a / 2},${b}`} />;
+    case "case":
+      return (
+        <>
+          <rect x={-a} y={-b} width={2 * a} height={2 * b} />
+          <rect x={-a + 2} y={-b + 2} width={2 * a - 4} height={2 * b - 4} fill="none" />
+        </>
+      );
+    case "assumption":
+      return <ellipse rx={a} ry={b} strokeDasharray="3 2" />;
+    case "side_claim":
+      return <ellipse rx={a} ry={b} strokeDasharray="1 1.8" />;
+    default:
+      return <ellipse rx={a} ry={b} />;
+  }
+}
+
+/** The colour an element's mark takes: the status the graph gives the claim it presents, and ink otherwise. */
+function toneOf(e: CaseElement): string {
+  const status = e.node?.kind === "claim" ? e.node.judgment?.status : null;
+  return status ? statusMeta(status).cls : styles.noTone;
+}
+
+const KIND: Record<string, string> = {
+  claim: "Claim",
+  step: "Argument step",
+  side_claim: "Side claim",
+  evidence: "Evidence",
+  defeater: "Defeater",
+  assumption: "Assumption",
+  case: "Another case",
+  model: "Model",
+};
+
+function Glyph({ type, tone }: { type: string; tone: string }) {
+  return (
+    <svg viewBox="-12 -9 24 18" className={`${styles.glyph} ${type === "step" ? styles.stepTone : tone}`} aria-hidden>
+      <g stroke="currentColor" fill="currentColor" fillOpacity={type === "step" ? 0 : 0.16} strokeWidth="1.2">
+        <Shape type={type} a={9.5} b={6.5} />
+      </g>
+    </svg>
+  );
+}
+
+/** The structure drawn as a tree: every element a numbered mark that leads to its row below. */
+function Diagram({
+  tops, children, numbers,
+}: {
+  tops: CaseElement[];
+  children: Map<string, CaseElement[]>;
+  numbers: Map<string, number>;
+}) {
+  const DX = 25, DY = 44, A = 10, B = 8, PAD = 16;
+  const at = new Map<string, { x: number; y: number; e: CaseElement }>();
+  let leaves = 0;
+  let deepest = 0;
+  const place = (e: CaseElement, depth: number, seen: ReadonlySet<string>): number => {
+    deepest = Math.max(deepest, depth);
+    const under = seen.has(e.id) ? [] : (children.get(e.id) ?? []);
+    const below = new Set(seen).add(e.id);
+    const xs = under.map((k) => place(k, depth + 1, below));
+    const x = xs.length > 0 ? (xs[0] + xs[xs.length - 1]) / 2 : leaves++ * DX;
+    at.set(e.id, { x, y: depth * DY, e });
+    return x;
+  };
+  for (const t of tops) place(t, 0, new Set());
+  const W = Math.max(1, leaves - 1) * DX + 2 * PAD;
+  const H = deepest * DY + 2 * PAD;
+  const types = [...new Set([...at.values()].map((p) => p.e.type))].filter((t) => KIND[t]);
+  types.sort((x, y) => Object.keys(KIND).indexOf(x) - Object.keys(KIND).indexOf(y));
+
+  return (
+    <figure className={styles.figure}>
+      <div className={styles.diagramScroll}>
+        <svg viewBox={`${-PAD} ${-PAD} ${W} ${H}`} width={W} height={H} style={{ minWidth: Math.min(W, 520) }} className={styles.diagram} role="img" aria-label="The case's argument structure as a tree">
+          {[...at.values()].map(({ x, y, e }) => {
+            const p = e.parent ? at.get(e.parent) : undefined;
+            if (!p || p.e.id === e.id) return null;
+            const mid = (p.y + y) / 2;
+            return (
+              <path
+                key={`edge-${e.id}`}
+                d={`M${p.x},${p.y + B} C${p.x},${mid} ${x},${mid} ${x},${y - B - 2}`}
+                className={e.type === "defeater" ? styles.edgeDoubt : e.type === "side_claim" ? styles.edgeSide : styles.edge}
+              />
+            );
+          })}
+          {[...at.values()].map(({ x, y, e }) => (
+            <a key={e.id} href={`#${anchorOf(e.id)}`}>
+              <title>{`${numbers.get(e.id)}. ${e.type === "step" && e.block ? `${BLOCK[e.block] ?? words(e.block)}: ` : `${KIND[e.type] ?? words(e.type)}: `}${labelOf(e)}`}</title>
+              {/* The colour is set on the mark and not on its link, where the site's colour for a visited link would replace it. */}
+              <g className={e.type === "step" ? styles.stepTone : toneOf(e)} transform={`translate(${x},${y})`} stroke="currentColor" fill="currentColor" fillOpacity={e.type === "step" ? 0 : 0.16} strokeWidth={e.type === "defeater" && e.standing !== "answered" ? 1.8 : 1.1}>
+                <Shape type={e.type} a={A} b={B} />
+              </g>
+              <text x={x} y={y + 2.8} className={styles.diagramNum}>{numbers.get(e.id)}</text>
+            </a>
+          ))}
+        </svg>
+      </div>
+      <figcaption className={styles.legend}>
+        {types.map((t) => (
+          <span key={t}>
+            <Glyph type={t} tone={styles.noTone} /> {KIND[t]}
+          </span>
+        ))}
+        <span>Colour: the graph&rsquo;s assessment of the claim presented</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Where a defeater stands, or whether an assumption is accepted, in a word or two for the element's row. */
+function caseMark(e: CaseElement): string | null {
+  if (e.type === "defeater") {
+    if (e.standing === "sustained") return e.accepted_by ? "Residual doubt" : "Sustained, not accepted";
+    return e.standing ? (STANDING[e.standing] ?? capital(words(e.standing))) : "Standing not recorded";
+  }
+  if (e.type === "assumption") return e.accepted_by ? "Accepted" : "Not accepted";
+  return null;
+}
+
+function Element({
+  e, parent, kids, seen, numbers,
+}: {
+  e: CaseElement;
+  parent: CaseElement | null;
+  /** Every element's children, by the element they hang under. */
+  kids: Map<string, CaseElement[]>;
+  /** The elements on the path down to this one, so a malformed structure that loops is drawn once. */
+  seen: ReadonlySet<string>;
+  numbers: Map<string, number>;
+}) {
+  const isStep = e.type === "step";
+  const isDefeater = e.type === "defeater";
+  const under = seen.has(e.id) ? [] : (kids.get(e.id) ?? []);
+  const below = new Set(seen).add(e.id);
+  const mark = caseMark(e);
+  const steps = under.filter((k) => k.type === "step");
+  const rest = under.filter((k) => k.type !== "step");
+  const row = (k: CaseElement) => <Element key={k.id} e={k} parent={e} kids={kids} seen={below} numbers={numbers} />;
+  return (
+    <li id={anchorOf(e.id)} className={styles.element}>
+      <details className={styles.item}>
+        <summary className={styles.row}>
+          <span className={styles.num}>{numbers.get(e.id)}</span>
+          <Glyph type={e.type} tone={toneOf(e)} />
+          <span className={styles.rowBody}>
+            <span className={styles.rowHead}>
+              <Role e={e} parent={parent} />
+              {mark && <span className={styles.chip}>{mark}</span>}
+              {e.node && <NodeMark node={e.node} />}
+              {e.departure && <span className={styles.note}>departs from the framework</span>}
+              {e.raised_in_published === false && <span className={styles.note}>added</span>}
+              {e.changed_since && <ChangedSince />}
+            </span>
+            <span className={styles.rowText}>
+              {isStep ? (
+                <span className={styles.inference}>{e.statement}</span>
+              ) : e.node ? (
+                e.node.text
+              ) : (
+                <span className={styles.gone}>A node no longer in the graph</span>
+              )}
+            </span>
+          </span>
+        </summary>
+        <div className={styles.more}>
+          {!isStep && (
+            <>
+              {e.node && (
+                <p className={styles.line}>
+                  <Link href={`/claims/${e.node.id}`}>
+                    Open this {e.type === "case" ? "case" : e.type === "model" ? "model" : e.node.kind === "claim" ? "claim" : words(String(e.node.kind))}
+                    &rsquo;s page
+                  </Link>
+                  , where the graph assesses it on its own evidence.
+                </p>
+              )}
+              {e.type === "case" && e.node && <ReliedCase node={e.node} />}
+              {e.type === "model" && <ReliedModel e={e} />}
+              <p className={styles.line}>
+                <span className={styles.lineLabel}>{isDefeater ? "Doubt raised" : "Role in the case"}</span>
+                {e.statement}
+              </p>
+            </>
+          )}
+          {isDefeater && (
+            <>
+              <p className={styles.line}>
+                <span className={styles.lineLabel}>Standing in this case</span>
+                <span className={styles.standing}>{standingWords(e)}</span>
+                {e.standing_reason ? `. ${e.standing_reason}` : ""}
+              </p>
+              {e.standing === "sustained" && e.accepted_by && e.acceptance && (
+                <p className={styles.line}>
+                  <span className={styles.lineLabel}>Reason for acceptance</span>
+                  {e.acceptance}
+                </p>
+              )}
+            </>
+          )}
+          {e.type === "assumption" && (
+            <p className={styles.line}>
+              <span className={styles.lineLabel}>Acceptance</span>
+              {e.accepted_by ? (
+                <>
+                  <span className={styles.standing}>By {e.accepted_by}</span>
+                  {e.acceptance ? `. ${e.acceptance}` : ""}
+                </>
+              ) : (
+                <span className={styles.standing}>Not accepted by anyone</span>
+              )}
+            </p>
+          )}
+          {e.departure && (
+            <p className={styles.line}>
+              <span className={styles.lineLabel}>Departure from the framework</span>
+              {e.departure}
+            </p>
+          )}
+        </div>
+      </details>
+      {/* A step stands directly under the claim it argues for, and its premises a level in, so a
+          claim, its argument and the next claims read as two levels and not three. */}
+      {steps.length > 0 && <ol className={styles.flat}>{steps.map(row)}</ol>}
+      {rest.length > 0 && <ol>{rest.map(row)}</ol>}
+    </li>
+  );
+}
+
+type Numbers = Map<string, number>;
+
+function Structure({ c, numbers }: { c: SafetyCaseDetail; numbers: Numbers }) {
   const { tops, children } = treeOf(c.elements);
+  const added = c.not_raised_in_published.length;
   return (
     <section id="structure">
       <h2>
-        The case&rsquo;s structure <span className={listStyles.count}>{c.elements.length}</span>
+        Argument structure <span className={listStyles.count}>{c.elements.length}</span>
       </h2>
-      <p className={styles.sectionNote}>
-        Each element hangs under what it argues for, and a doubt under what it doubts. Every element but a step presents a node the graph
-        holds, shown with the graph&rsquo;s own assessment of it and, apart from that, what the case needs of it.
-      </p>
       {tops.length === 0 ? (
         <p className={listStyles.empty}>The case has no structure yet.</p>
       ) : (
-        <ul className={styles.tree}>
-          {tops.map((e) => (
-            <Element key={e.id} e={e} parent={null} kids={children} seen={new Set()} />
-          ))}
-        </ul>
+        <>
+          <Diagram tops={tops} children={children} numbers={numbers} />
+          <div className={styles.treeBar}>
+            <span>
+              Select an element to read its role in the case. Each status is the graph&rsquo;s own assessment of the node.
+            </span>
+            <ExpandAll within="structure-tree" className={styles.expandAll} />
+          </div>
+          <ol id="structure-tree" className={styles.tree}>
+            {tops.map((e) => (
+              <Element key={e.id} e={e} parent={null} kids={children} seen={new Set()} numbers={numbers} />
+            ))}
+          </ol>
+          {added > 0 && (
+            <p id="adds" className={styles.quiet}>
+              {added} of the {c.elements.length} elements {added === 1 ? "is" : "are"} marked &ldquo;added&rdquo;: the developer&rsquo;s published
+              case does not raise {added === 1 ? "it" : "them"}.
+            </p>
+          )}
+        </>
       )}
     </section>
   );
 }
 
-/** A link to an element's place in the structure, by what it presents. */
-function ElementLink({ id, byId, lead }: { id: string | null; byId: Map<string, CaseElement>; lead?: ReactNode }) {
-  const e = id ? byId.get(id) : undefined;
-  if (!e) return null;
+/** An element named in a list: its number and what it presents, on one line, leading to its row in the structure. */
+function ElementRef({ e, numbers, children }: { e: CaseElement; numbers: Numbers; children?: ReactNode }) {
   return (
-    <span className={styles.where}>
-      {lead}
-      <a href={`#${anchorOf(e.id)}`}>{labelOf(e)}</a>
-    </span>
+    <li>
+      <a href={`#${anchorOf(e.id)}`} className={styles.ref}>
+        <span className={styles.num}>{numbers.get(e.id)}</span>
+        <span className={styles.refText}>{labelOf(e)}</span>
+      </a>
+      {children}
+    </li>
   );
 }
 
-function CountsAgainst({ c, byId }: { c: SafetyCaseDetail; byId: Map<string, CaseElement> }) {
+interface Group {
+  title: string;
+  note: string | null;
+  elements: CaseElement[];
+  /** How many items the group stands for, some of which may name no element. */
+  n: number;
+}
+
+/** Items that say the same thing, said once, with the elements they are about beneath. */
+function Groups({ groups, numbers }: { groups: Group[]; numbers: Numbers }) {
+  return (
+    <ul className={styles.groups}>
+      {groups.map((g) => (
+        <li key={`${g.title}|${g.note}`}>
+          <p className={styles.groupTitle}>
+            {g.title} {g.n > 1 && <span className={listStyles.count}>{g.n}</span>}
+          </p>
+          {g.note && <p className={styles.groupNote}>{g.note}</p>}
+          {g.elements.length > 0 && (
+            <ul className={styles.refs}>
+              {g.elements.map((e) => (
+                <ElementRef key={e.id} e={e} numbers={numbers} />
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function grouped<T extends { element: string | null }>(
+  items: T[], byId: Map<string, CaseElement>, of: (x: T) => { title: string; note: string | null },
+): Group[] {
+  const groups = new Map<string, Group>();
+  for (const x of items) {
+    const { title, note } = of(x);
+    const key = `${title}|${note}`;
+    const g = groups.get(key) ?? { title, note, elements: [], n: 0 };
+    const e = x.element ? byId.get(x.element) : undefined;
+    if (e) g.elements.push(e);
+    g.n += 1;
+    groups.set(key, g);
+  }
+  return [...groups.values()];
+}
+
+const ISSUE: Record<string, string> = {
+  open_defeater: "Defeaters neither answered nor sustained",
+  sustained_defeater_not_accepted: "Defeaters sustained and not accepted as residual doubts",
+  assumption_not_accepted: "Assumptions no party has accepted",
+};
+
+function CountsAgainst({ c, byId, numbers }: { c: SafetyCaseDetail; byId: Map<string, CaseElement>; numbers: Numbers }) {
+  const groups = grouped(c.counts_against, byId, (x) => ({ title: ISSUE[x.kind] ?? x.message, note: null }));
   return (
     <section id="counts-against">
       <h2>
-        What counts against the case {c.counts_against.length > 0 && <span className={listStyles.count}>{c.counts_against.length}</span>}
+        Unresolved issues {c.counts_against.length > 0 && <span className={listStyles.count}>{c.counts_against.length}</span>}
       </h2>
       <p className={styles.sectionNote}>
-        The burden is on the case. This is what its own structure shows against it, as it stands now. None of it is a finding about any
-        claim the case presents.
+        The case carries the burden of proof, so each item counts against it until resolved. None is a finding about a claim the case presents.
       </p>
-      {c.counts_against.length === 0 ? (
-        <p className={styles.quiet}>Nothing in the case&rsquo;s structure counts against it as it stands.</p>
-      ) : (
-        <ul className={styles.plain}>
-          {c.counts_against.map((x, i) => (
-            <li key={i}>
-              {x.message}
-              <ElementLink id={x.element} byId={byId} lead="At: " />
-            </li>
-          ))}
-        </ul>
-      )}
+      {groups.length === 0 ? <p className={styles.quiet}>No unresolved issues in the structure.</p> : <Groups groups={groups} numbers={numbers} />}
     </section>
   );
 }
 
-function ResidualDoubts({ c, byId }: { c: SafetyCaseDetail; byId: Map<string, CaseElement> }) {
-  const doubts = c.residual_doubts.map((id) => byId.get(id)).filter((e): e is CaseElement => !!e);
-  if (doubts.length === 0) return null;
+function Accepted({
+  id, title, note, ids, byId, numbers,
+}: {
+  id: string;
+  title: string;
+  note: string;
+  ids: string[];
+  byId: Map<string, CaseElement>;
+  numbers: Numbers;
+}) {
+  const items = ids.map((x) => byId.get(x)).filter((e): e is CaseElement => !!e);
+  if (items.length === 0) return null;
   return (
-    <section id="residual-doubts">
+    <section id={id}>
       <h2>
-        Residual doubts <span className={listStyles.count}>{doubts.length}</span>
+        {title} <span className={listStyles.count}>{items.length}</span>
       </h2>
-      <p className={styles.sectionNote}>
-        Doubts the case sustains and proceeds past, each accepted by a named party. They do not count against the case, and the verdict
-        rests on them.
-      </p>
-      <ul className={styles.plain}>
-        {doubts.map((e) => (
-          <li key={e.id}>
-            <a href={`#${anchorOf(e.id)}`}>{labelOf(e)}</a>
+      <p className={styles.sectionNote}>{note}</p>
+      <ul className={styles.refs}>
+        {items.map((e) => (
+          <ElementRef key={e.id} e={e} numbers={numbers}>
             <span className={styles.where}>Accepted by {e.accepted_by}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function AcceptedAssumptions({ c, byId }: { c: SafetyCaseDetail; byId: Map<string, CaseElement> }) {
-  const taken = (c.accepted_assumptions ?? []).map((id) => byId.get(id)).filter((e): e is CaseElement => !!e);
-  if (taken.length === 0) return null;
-  return (
-    <section id="assumptions">
-      <h2>
-        Accepted assumptions <span className={listStyles.count}>{taken.length}</span>
-      </h2>
-      <p className={styles.sectionNote}>
-        What the case takes as given without establishing it, each accepted by a named party. They do not count against the case, and the
-        verdict rests on them.
-      </p>
-      <ul className={styles.plain}>
-        {taken.map((e) => (
-          <li key={e.id}>
-            <a href={`#${anchorOf(e.id)}`}>{labelOf(e)}</a>
-            <span className={styles.where}>Accepted by {e.accepted_by}</span>
-          </li>
+          </ElementRef>
         ))}
       </ul>
     </section>
@@ -644,52 +840,29 @@ function Successions({ c }: { c: SafetyCaseDetail }) {
   );
 }
 
-function Form({ c, byId }: { c: SafetyCaseDetail; byId: Map<string, CaseElement> }) {
+function Form({ c, byId, numbers }: { c: SafetyCaseDetail; byId: Map<string, CaseElement>; numbers: Numbers }) {
   const { framework, well_formed, failures } = c.form;
   if (failures.length === 0) {
     if (!well_formed || framework === "none") return null;
     return <p className={styles.quiet}>The case is well formed under its framework ({frameworkWords(framework)}).</p>;
   }
+  const groups = grouped(failures, byId, (f) => ({
+    title: f.message,
+    note: f.departure ? `Recorded as a departure from the framework: ${f.departure}` : null,
+  }));
   return (
     <section id="form">
       <h2>
-        Where the form fails <span className={listStyles.count}>{failures.length}</span>
+        Form check <span className={listStyles.count}>{failures.length}</span>
       </h2>
       <p className={styles.sectionNote}>
         {framework === "none"
           ? "The case names no framework. These are failures of what any case's structure must be."
-          : `Checked against the case's framework (${frameworkWords(framework)}).`}{" "}
-        Form is checked; whether a step is sound or a doubt is answered is judged.
+          : `Failures of form under the case's framework (${frameworkWords(framework)}).`}{" "}
+        One recorded as a departure does not count against the case. Whether a step is sound or a doubt is answered is a matter of judgment,
+        not of form.
       </p>
-      <ul className={styles.plain}>
-        {failures.map((f, i) => (
-          <li key={i}>
-            {f.message}
-            <ElementLink id={f.element} byId={byId} lead="At: " />
-            {f.departure && <span className={styles.where}>The case&rsquo;s Steward states this as a departure from the framework: {f.departure}</span>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function NotRaised({ c, byId }: { c: SafetyCaseDetail; byId: Map<string, CaseElement> }) {
-  const added = c.not_raised_in_published.map((id) => byId.get(id)).filter((e): e is CaseElement => !!e);
-  if (added.length === 0) return null;
-  return (
-    <section id="adds">
-      <h2>
-        What this structure adds <span className={listStyles.count}>{added.length}</span>
-      </h2>
-      <p className={styles.sectionNote}>Parts of the structure that the developer&rsquo;s published case never raises.</p>
-      <ul className={styles.plain}>
-        {added.map((e) => (
-          <li key={e.id}>
-            <a href={`#${anchorOf(e.id)}`}>{labelOf(e)}</a>
-          </li>
-        ))}
-      </ul>
+      <Groups groups={groups} numbers={numbers} />
     </section>
   );
 }
@@ -717,11 +890,13 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
   const byId = new Map(c.elements.map((e) => [e.id, e]));
   const texts = buildClaimTextMap(detail.tree);
   for (const e of c.elements) if (e.node) texts.set(e.node.id, e.node.text);
+  const tree = treeOf(c.elements);
+  const numbers = numbered(tree.tops, tree.children);
 
   return (
     <article className="col">
       <PageHead
-        back={{ href: "/claims", label: "claims" }}
+        back={{ href: "/graph", label: "the graph" }}
         kicker="Safety case"
         tags={
           <>
@@ -742,7 +917,7 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
         title={claim.text}
       />
 
-      <Structure c={c} />
+      <Structure c={c} numbers={numbers} />
 
       <Judgments c={c} />
 
@@ -783,11 +958,24 @@ export function CaseView({ detail, fixture = false }: { detail: ClaimDetail; fix
         !a && <p className={listStyles.empty}>Not yet judged.</p>
       )}
 
-      <CountsAgainst c={c} byId={byId} />
-      <ResidualDoubts c={c} byId={byId} />
-      <AcceptedAssumptions c={c} byId={byId} />
-      <Form c={c} byId={byId} />
-      <NotRaised c={c} byId={byId} />
+      <CountsAgainst c={c} byId={byId} numbers={numbers} />
+      <Accepted
+        id="residual-doubts"
+        title="Residual doubts"
+        note="Doubts the case sustains and proceeds past, each accepted by a named party. The verdict rests on them."
+        ids={c.residual_doubts}
+        byId={byId}
+        numbers={numbers}
+      />
+      <Accepted
+        id="assumptions"
+        title="Accepted assumptions"
+        note="Taken as given without being established, each accepted by a named party. The verdict rests on them."
+        ids={c.accepted_assumptions ?? []}
+        byId={byId}
+        numbers={numbers}
+      />
+      <Form c={c} byId={byId} numbers={numbers} />
       <Successions c={c} />
 
       <ArtifactProvenance detail={detail} noun="safety case" />
@@ -820,11 +1008,11 @@ export function CaseRail({ detail }: { detail: ClaimDetail }) {
   const items: [string, string, number | null][] = [
     ["structure", c.elements.length === 1 ? "element" : "elements", c.elements.length],
     ["judgments", "conclusion and verdict", null],
-    ["counts-against", "against the case", c.counts_against.length],
+    ["counts-against", c.counts_against.length === 1 ? "unresolved issue" : "unresolved issues", c.counts_against.length],
     ["residual-doubts", c.residual_doubts.length === 1 ? "residual doubt" : "residual doubts", c.residual_doubts.length],
     ["assumptions", (c.accepted_assumptions ?? []).length === 1 ? "accepted assumption" : "accepted assumptions", (c.accepted_assumptions ?? []).length],
-    ["form", c.form.failures.length === 1 ? "failure of form" : "failures of form", c.form.failures.length],
-    ["adds", "not in the published case", c.not_raised_in_published.length],
+    ["form", c.form.failures.length === 1 ? "form failure" : "form failures", c.form.failures.length],
+    ["adds", "not in the developer's published case", c.not_raised_in_published.length],
     ["succession", "earlier and later cases", (c.succeeds ?? []).length + (c.succeeded_by ?? []).length],
   ];
   return (
@@ -849,7 +1037,7 @@ export function CaseRail({ detail }: { detail: ClaimDetail }) {
           ))}
         {defeaters > 0 && (
           <li>
-            {defeaters} {defeaters === 1 ? "doubt" : "doubts"} raised in the structure
+            {defeaters} {defeaters === 1 ? "defeater" : "defeaters"} in the structure
           </li>
         )}
       </ul>

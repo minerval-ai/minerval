@@ -12,6 +12,7 @@
 import { nodeAssessed, reviewBeforeFirstAssessment, unreviewedInstancesNote } from "../../services/instance-review-service.js";
 import { PublicGraphNodeError, publicGraphJudges } from "../../services/mirrored-node-service.js";
 import { toolUseLoop } from "../client.js";
+import { frontierEffort } from "../models.js";
 import { getClaimStewardSystemPromptBlocks } from "../prompts/claim-steward.js";
 import { listSkills } from "../prompts/skills.js";
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
@@ -63,6 +64,7 @@ import { executeLookoutTool, getLookoutToolDefinitions, nodeLookoutNote } from "
 import { executeNodeFundTool, getNodeFundToolDefinition, nodeFundNote } from "../tools/node-fund-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
+import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
 import { executePolicyReadTool, getPolicyReadToolDefinition } from "../tools/policy-read-tool.js";
 import { executeLeaveStandingTool, getLeaveStandingToolDefinition, LEAVE_STANDING_TOOL_NAME } from "../tools/leave-standing-tool.js";
 import { oneLabelOnly } from "../../services/judgment-version-service.js";
@@ -861,6 +863,8 @@ async function runClaimStewardImpl(input: {
   claimId: string;
   context: string;
   model?: string;
+  /** The tier the pass was bought at; a strong pass runs at high effort. Both tiers may name one model. */
+  tier?: "standard" | "strong";
 }): Promise<PassOutcome> {
   const config = loadConfig();
   const model = input.model ?? config.stewardModel;
@@ -965,7 +969,7 @@ async function runClaimStewardImpl(input: {
     ...getLookoutToolDefinitions(),
     ...getSessionToolDefinitions(),
     getSqlToolDefinition(),
-    getFeedItemsToolDefinition(),
+    getFeedItemsToolDefinition(), getSessionFilesToolDefinition(),
     // Where a page may be shown below its label, the policy it would be
     // shown under (label-note.ts). Not on the public graph.
     ...(oneLabelOnly() ? [] : [getPolicyReadToolDefinition()]),
@@ -1196,6 +1200,7 @@ ${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${unreviewedNot
     tools,
     system,
     model,
+    ...(input.tier === "strong" ? frontierEffort(model) : {}),
     finalToolNudge: {
       max: 1,
       when: () => task.owed(done),
@@ -1300,6 +1305,8 @@ ${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${unreviewedNot
     if (lookoutOutput !== null) return lookoutOutput;
     const feedItems = await executeFeedItemsTool(name, toolInput);
     if (feedItems !== null) return feedItems;
+    const sessionFiles = await executeSessionFilesTool(name, toolInput);
+    if (sessionFiles !== null) return sessionFiles;
     const sqlOutput = await executeSqlTool(name, toolInput);
     if (sqlOutput !== null) return sqlOutput;
     const policyOutput = await executePolicyReadTool(name, toolInput);

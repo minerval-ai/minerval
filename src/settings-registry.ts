@@ -320,7 +320,6 @@ export const SETTINGS: readonly Setting[] = [
   live("pricing.cap_source_ingest_owls", "CAP_SOURCE_INGEST_OWLS", "number", "capSourceIngestOwls", "The most reading a submitted source costs."),
   live("pricing.cap_extension_analysis_owls", "CAP_EXTENSION_ANALYSIS_OWLS", "number", "capExtensionAnalysisOwls", "The most the analysis of one page costs, and that run's budget."),
   live("pricing.cap_text_analysis_owls", "CAP_TEXT_ANALYSIS_OWLS", "number", "capTextAnalysisOwls", "The most a call to match_claim or extract_claims costs."),
-  live("pricing.cap_text_assessment_owls", "CAP_TEXT_ASSESSMENT_OWLS", "number", "capTextAssessmentOwls", "The most a call to assess_text costs, and that run's budget."),
   // Whether owls are sold or the deployment's administrators create them.
   // The billing routes or the creating ones are mounted as the process starts.
   atStart("pricing.owls", "OWLS", "text", "owls", "Whether owls are sold, or created by this deployment's administrators.", { choices: {
@@ -353,7 +352,7 @@ export const SETTINGS: readonly Setting[] = [
   // Where an agent's fetches may go (docs/egress.md).
   live("fetches.allowlist", "FETCH_ALLOWLIST", "text", "fetchAllowlist",
     "Whether an agent's fetches are held to the list of hosts.", { choices: {
-      auto: "On where the deployment holds material at a label other than public; off on the public graph.",
+      auto: "On where the deployment defines a label of its own besides public. Where it defines none, on for a run at a private graph's label and off for every other run.",
       on: "Fetches go only to the hosts on the list.",
       off: "Fetches may go to any host.",
     } }),
@@ -429,6 +428,13 @@ export const SETTINGS: readonly Setting[] = [
       open: "Anyone may read the graph, signed in or not.",
       members: "Only signed-in members may read.",
     } }),
+  // Whether accounts make private graphs here (docs/private-graphs.md).
+  live("accounts.private_graphs", "PRIVATE_GRAPHS", "text", "privateGraphs",
+    "Whether an account may make a private graph: labels of its own in this database, read by the people it belongs to.", { ...T, choices: {
+      auto: "On in a members-only deployment; off on an open graph.",
+      on: "A signed-in account may make its graph, and an organization's admin the organization's.",
+      off: "No graph is made. Graphs that exist stay as they are.",
+    } }),
   machine("accounts.first_administrator", "FIRST_ADMINISTRATOR", "text", "firstAdministrator",
     "The sign-in identity made the first administrator, for an install that is scripted.", T),
   // The two labels a members-only deployment's `public` is split into at
@@ -472,11 +478,8 @@ export const SETTINGS: readonly Setting[] = [
   live("budgets.contribution_award_owl_per_point", "CONTRIBUTION_AWARD_OWL_PER_POINT", "number", "contributionAwardOwlPerPoint", "Owls an accepted contribution earns per point. 0 awards none.", T),
 
   // ---- Allocation: what the ledger prices and paces with ----
-  live("allocation.est_steward_run_cost_owls", "EST_STEWARD_RUN_COST_OWLS", "number", "estStewardRunCostOwls", "What a Steward pass is expected to cost, until recent runs say.", T),
-  live("allocation.est_steward_run_cost_strong_owls", "EST_STEWARD_RUN_COST_STRONG_OWLS", "number", "estStewardRunCostStrongOwls", "What a strong Steward pass is expected to cost, until recent runs say.", T),
-  live("allocation.cost_estimate_window_days", "COST_ESTIMATE_WINDOW_DAYS", "number", "costEstimateWindowDays", "How many days of runs a cost estimate is taken from.", T),
-  live("allocation.cost_estimate_min_runs", "COST_ESTIMATE_MIN_RUNS", "number", "costEstimateMinRuns", "How many recent runs an estimate needs before it replaces the prior.", T),
-  live("allocation.cost_estimate_percentile", "COST_ESTIMATE_PERCENTILE", "number", "costEstimatePercentile", "Which point of recent runs' costs the estimate takes, from 0 to 1.", T),
+  live("allocation.est_steward_run_cost_owls", "EST_STEWARD_RUN_COST_OWLS", "number", "estStewardRunCostOwls", "What a Steward pass is funded at when its commissioner names no budget, in owls.", T),
+  live("allocation.est_steward_run_cost_strong_owls", "EST_STEWARD_RUN_COST_STRONG_OWLS", "number", "estStewardRunCostStrongOwls", "What a strong Steward pass is funded at when its commissioner names no budget, in owls.", T),
   live("allocation.background_fallback_lane", "BACKGROUND_FALLBACK_LANE_ENABLED", "boolean", "backgroundFallbackLaneEnabled", "Whether Steward runs go ahead with no General mandate behind them.", T),
   live("allocation.mandate_review", "MANDATE_REVIEW_ENABLED", "boolean", "mandateReviewEnabled", "Whether mandates' own review passes are funded.", T),
   live("allocation.mandate_review_move_fraction_per_pass", "MANDATE_REVIEW_MOVE_FRACTION_PER_PASS", "number", "mandateReviewMoveFractionPerPass", "The share of a mandate's escrow one review pass may move.", T),
@@ -651,6 +654,7 @@ export const SETTINGS: readonly Setting[] = [
   // Experiment sessions (docs/experiment-sessions.md). A worker of their own,
   // read as it starts like the eval session worker's.
   atStart("experiment_sessions.enabled", "EXPERIMENT_SESSIONS_ENABLED", "boolean", "experimentSessionsEnabled", "Whether the experiment session worker launches commissioned experiment sessions."),
+  atStart("experiment_sessions.repo", "EXPERIMENT_SESSION_REPO", "text", "experimentSessionRepo", "The repository a session's history is pushed to as its branch, as owner/name: private unless anyone reads the deployment and its sessions work at an open label. None by default, and sessions cannot be switched on until one is named."),
   live("experiment_sessions.model", "EXPERIMENT_SESSION_MODEL", "text", "experimentSessionModel", "The Claude model a session runs on unless its commission names another."),
   live("experiment_sessions.hour_cost_micro_usd", "EXPERIMENT_SESSION_HOUR_COST_MICRO_USD", "number", "experimentSessionHourCostMicroUsd", "What an hour of a session's container is charged at, in millionths of a US dollar.", T),
   machine("experiment_sessions.launcher", "EXPERIMENT_SESSION_LAUNCHER", "text", "experimentSessionLauncher", "How sessions are started.", { choices: {

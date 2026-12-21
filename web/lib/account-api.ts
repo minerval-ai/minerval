@@ -146,6 +146,20 @@ export async function accountFetch<T>(
   return (await res.json()) as T;
 }
 
+// A response passed on as the API sends it, for a file too large to hold:
+// the body is not read here. The caller checks `ok`.
+export async function accountFetchRaw(path: string, actingUser: string): Promise<Response> {
+  if (!BASE) throw new Error("MINERVAL_API_URL is not set");
+  return fetch(`${BASE}${path}`, {
+    headers: {
+      ...(KEY ? { "x-api-key": KEY } : {}),
+      [WEB_VERSION_HEADER]: WEB_VERSION,
+      "x-acting-user": actingUser,
+    },
+    cache: "no-store",
+  });
+}
+
 // The multipart sibling of accountFetch (docs/mathematics.md §8.4): a
 // FormData body is forwarded as received, files included, with the same
 // service key and acting-user header. No content-type is set by hand; fetch
@@ -885,6 +899,30 @@ export async function proposeArtifactIntake(
   return r.contribution;
 }
 
+/**
+ * Propose an artifact (constitution §II.6) of any kind by its specification
+ * or title, optionally with the proposer's own material for its Steward, on
+ * the public graph or at a label the person reads. Reviewed before anything
+ * is minted, like any proposal.
+ */
+export async function proposeArtifact(
+  externalId: string,
+  input: { subtype: "list" | "timeline" | "model" | "other"; specification: string; material?: string; label?: string },
+  as: ActAs = "switch"
+): Promise<{ id: string; review_status: string }> {
+  const r = await accountFetch<{ contribution: { id: string; review_status: string } }>("/claims/propose-artifact", {
+    method: "POST",
+    actingUser: externalId, ...(await actingAs(as)),
+    body: {
+      subtype: input.subtype,
+      specification: input.specification,
+      ...(input.material ? { material: input.material } : {}),
+      ...(input.label ? { label: input.label } : {}),
+    },
+  });
+  return r.contribution;
+}
+
 // --- OAuth consent (remote MCP connectors) -----------------------------------
 
 export interface OAuthRequestView {
@@ -1088,6 +1126,8 @@ export interface MandateSummaryView {
   title: string;
   objective: string | null;
   is_platform: boolean;
+  /** A private graph's own mandate, funded by the graph's owner. */
+  owners_own?: true;
   status: string;
   manager: string;
   // The funder's disclosure: shown as, named or not, and the stake they

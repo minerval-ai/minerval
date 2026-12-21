@@ -122,9 +122,9 @@ declares under `[[model_providers.endpoints]]`, below.
 
 Claude on a cloud account the deployment holds is an id with the cloud's
 prefix, then the cloud's own id for the model: `bedrock:` for Amazon
-Bedrock (`"bedrock:us.anthropic.claude-opus-5-5-v1:0"`, a model or an
+Bedrock (`"bedrock:us.anthropic.claude-opus-5-6"`, a model or an
 inference profile), and `vertex:` for Google Vertex AI
-(`"vertex:claude-opus-5-5"`, or a pinned version,
+(`"vertex:claude-opus-5-6"`, or a pinned version,
 `"vertex:claude-sonnet-4-5@20250929"`). Only Claude is served this way:
 both clouds serve it through the same API as Anthropic, so a role behaves
 the same on all three, except that Anthropic's own server tools (its web
@@ -325,7 +325,7 @@ when both keys are set; the notewriter key is a secret,
 | `owl_packs` | What is sold, as a list of `"owls:cents:name"`. An empty list sells nothing. | `OWL_PACKS` |
 | `signup_grant_owls`, `monthly_grant_owls` | Owls given to a new account, and each month. | `SIGNUP_GRANT_OWLS`, `MONTHLY_GRANT_OWLS` |
 | `guest_ask_owls`, `guest_ask_daily_owls`, `guest_ask_per_address_per_day` | Guests on `/ask` ([accounts.md](accounts.md), "Guests"): the owls each visitor without an account is given to try the Assistant (`5`), the most given to all of them in a rolling 24 hours (`100`), and how many guest sessions one address may start in a UTC day (`1`). `0` in any of them turns guests off; a members-only deployment has none. | `GUEST_ASK_OWLS`, `GUEST_ASK_DAILY_OWLS`, `GUEST_ASK_PER_ADDRESS_PER_DAY` |
-| `cap_claim_proposal_owls`, `cap_assessment_owls`, `cap_source_ingest_owls`, `cap_extension_analysis_owls`, `cap_text_analysis_owls`, `cap_text_assessment_owls` | The most each paid operation can cost its buyer. | `CAP_CLAIM_PROPOSAL_OWLS`, `CAP_ASSESSMENT_OWLS`, `CAP_SOURCE_INGEST_OWLS`, `CAP_EXTENSION_ANALYSIS_OWLS`, `CAP_TEXT_ANALYSIS_OWLS`, `CAP_TEXT_ASSESSMENT_OWLS` |
+| `cap_claim_proposal_owls`, `cap_assessment_owls`, `cap_source_ingest_owls`, `cap_extension_analysis_owls`, `cap_text_analysis_owls` | The most each paid operation can cost its buyer. | `CAP_CLAIM_PROPOSAL_OWLS`, `CAP_ASSESSMENT_OWLS`, `CAP_SOURCE_INGEST_OWLS`, `CAP_EXTENSION_ANALYSIS_OWLS`, `CAP_TEXT_ANALYSIS_OWLS` |
 | `model_price_refresh_hours` | How many hours apart the deployment reads the public price lists and updates the prices its calls are metered at. The starting value is `6`; `0` never reads them, and calls are metered at what was read before or at the prices the release carries ([accounts.md](accounts.md), "Where model prices come from"). | `MODEL_PRICE_REFRESH_HOURS` |
 | `owls` | `"sold"`, the starting value, or `"created"`: the deployment's administrators create the owls that budget its agents' work, each act logged, and nothing is sold ([accounts.md](accounts.md), "Owls a deployment creates for itself"). `"created"` needs a members-only deployment, no Stripe key and no free grants. | `OWLS` |
 
@@ -364,7 +364,7 @@ Where an agent's fetches may go ([egress.md](egress.md)).
 
 | Name | What it sets | Environment variable |
 |---|---|---|
-| `allowlist` | Whether every page, document, feed or file an agent's run fetches, each redirect included, must be from a host on `allowed_hosts`. `"auto"`, the starting value: where the deployment holds material at a label other than `public`, and not on the public graph. `"on"` and `"off"` say so whatever it holds. Independent of `private_runs.fetches`, which says which addresses a run may use. | `FETCH_ALLOWLIST` |
+| `allowlist` | Whether every page, document, feed or file an agent's run fetches, each redirect included, must be from a host on `allowed_hosts`. `"auto"`, the starting value: where the deployment defines a label of its own besides `public`; on an open graph, only for a run at an account's private graph's label ([private-graphs.md](private-graphs.md)). `"on"` and `"off"` say so whatever it holds. Independent of `private_runs.fetches`, which says which addresses a run may use. | `FETCH_ALLOWLIST` |
 | `allowed_hosts` | The hosts, each with every host under it. Left out, a starter list of scholarly, reference and official hosts (`src/egress-lists.ts`); an empty list allows none. | `FETCH_ALLOWED_HOSTS` |
 | `web_tools_off_for` | The agent roles, by their key (`redactor`, `steward`, `audit`, ...), whose runs are offered no web search and no tool that reads the open web ([egress.md](egress.md), "Roles kept off the open web"). Empty, the starting value: every role has them. | `WEB_TOOLS_OFF_FOR` |
 
@@ -451,11 +451,12 @@ Eval sessions: Claude Code sessions, commissioned like research, that design and
 
 #### `[experiment_sessions]`
 
-Experiment sessions: Claude Code sessions, commissioned like research, that design and run experiments on models (Inspect and the like), pre-registered before any model under test is called ([experiment-sessions.md](experiment-sessions.md)). The worker that runs them is `npm run worker:experiment`. They share the container harness with eval sessions and nothing else: no repository, no copy of Minerval.
+Experiment sessions: Claude Code sessions, commissioned like research, that design and run experiments on models (Inspect and the like), pre-registered before any model under test is called ([experiment-sessions.md](experiment-sessions.md)). The worker that runs them is `npm run worker:experiment`. They share the container harness with eval sessions; they start from no repository and no copy of Minerval, and push what they made to a repository of their own.
 
 | Name | What it sets | Environment variable |
 |---|---|---|
 | `enabled` | Whether the worker launches sessions. `false`, the starting value. | `EXPERIMENT_SESSIONS_ENABLED` |
+| `repo` | The repository a session's history is pushed to as its branch, `experiment/<id>`, as `owner/name`. Private unless anyone reads the deployment and sessions work at an open label. None by default, and sessions cannot be switched on until one is named. | `EXPERIMENT_SESSION_REPO` |
 | `model` | The Claude model a session runs on unless its commission names another. The models it experiments on are any the deployment's providers serve. | `EXPERIMENT_SESSION_MODEL` |
 | `launcher` | `"docker"`, the starting value, or `"ecs"`, as for eval sessions. | `EXPERIMENT_SESSION_LAUNCHER` |
 | `image` | The session image, built from `experiment-session/`. | `EXPERIMENT_SESSION_IMAGE` |
@@ -556,8 +557,9 @@ ways:
 
 Some checks only matter, and some only block, when a deployment holds
 private material. For now that has one definition: **the deployment has
-defined a label other than `public`** (a row in the `labels` table;
-`src/labels.ts`). A members-only deployment always has: when it first starts
+defined a label of its own other than `public`** (a row in the `labels`
+table that is not an account's private graph's; `src/labels.ts`,
+[private-graphs.md](private-graphs.md)). A members-only deployment always has: when it first starts
 it is given `members`, for the organization's own material that every member
 reads, and `published`, for what it released outside, beside `public`, which
 there holds only the public graph's own material
@@ -612,7 +614,7 @@ at that label does not run at all.
 | `github_issues` | No repository is named, or one is named and a credential is set. A repository with no credential, or with half of the GitHub App's settings, fails. | no |
 | `reports_stay_inside` | Where private material is held, no issue repository is configured. | yes |
 | `features` | Which features are off. Where private material is held and the run log is best-effort, it fails if the browser extension is on: a best-effort log leaves out its page analysis and chat. In record mode they are logged, and it passes. | no |
-| `work_outside_the_run_log` | Where private material is held and the run log is best-effort, it fails: a best-effort log leaves out the MCP tools `match_claim`, `extract_claims` and `assess_text`, and the naming of an Assistant conversation, and they have no switch. In record mode they are logged runs, and it passes. | no |
+| `work_outside_the_run_log` | Where private material is held and the run log is best-effort, it fails: a best-effort log leaves out the MCP tools `match_claim` and `extract_claims`, and the naming of an Assistant conversation, and they have no switch. In record mode they are logged runs, and it passes. | no |
 | `database_tls` | How the connection to the database is secured. `tls = "off"` passes and says when that is right. A `ca_file` must be readable and hold a certificate. In production, a database that is not on RDS with neither set, and which cannot be reached, fails naming the two settings. | no |
 | `database_owner` | Where a label besides `public` is defined, the role in `DATABASE_URL` is not a superuser: row-level security does not bind one. | no |
 | `owls` | The settings about owls agree (`OWLS=created` needs a members-only deployment, no Stripe key and no free grants). A members-only deployment that sells owls with payments off fails: no account could get one. | no |

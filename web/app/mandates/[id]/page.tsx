@@ -75,6 +75,7 @@ function OwlFigure({ value }: { value: number }) {
  * than in the line.
  */
 function FunderLine({ mandate: m }: { mandate: MandateDetailView }) {
+  if (m.owners_own) return <p className="acct-note mnd-funder">This private graph&rsquo;s own mandate, funded by {m.manager} from their balance.</p>;
   if (m.is_platform) return <p className="acct-note mnd-funder">Run by Minerval.</p>;
   if (!m.funder) return <p className="acct-note mnd-funder">Managed by {m.manager}.</p>;
   if (!m.funder.declared) {
@@ -487,6 +488,8 @@ function MandateSection({ mandate, sections }: { mandate: MandateDetailView; sec
               Drafted by its Grantmaker and funded under a{" "}
               <a href={mandate.platform_approval.approval_url}>public approval</a>
             </>
+          ) : mandate.owners_own ? (
+            "The terms every private graph's mandate starts with, which its owner approved by funding it"
           ) : (
             "Drafted by its Grantmaker in conversation with the funder, who approved it by funding it"
           )}
@@ -573,7 +576,9 @@ function HistorySection({ mandate }: { mandate: MandateDetailView }) {
   const steps: Array<{ title: string; body: React.ReactNode; done: boolean }> = [
     {
       title: "Drafted",
-      body: mandate.is_platform
+      body: mandate.owners_own
+        ? `It began with the terms every private graph's mandate starts with${mandate.created_at ? `, on ${dateish(mandate.created_at)}` : ""}.`
+        : mandate.is_platform
         ? `Its Grantmaker drafted it for Minerval${mandate.created_at ? `, beginning ${dateish(mandate.created_at)}` : ""}.`
         : `Its funder and a Grantmaker drafted it in conversation${mandate.created_at ? `, beginning ${dateish(mandate.created_at)}` : ""}.`,
       done: true,

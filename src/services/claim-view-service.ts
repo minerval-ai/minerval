@@ -146,7 +146,7 @@ export const CLAIM_VIEW_DESCRIPTION =
   "`formalization_history`, `verification`, `lean_checks`), null or empty " +
   "when there is none; `waiting_messages`, what has arrived for the node's " +
   "Steward since its last pass and has not yet been weighed (each with its " +
-  "trigger, sender, date and the start of its text); `requests` bearing on the node (the newest " +
+  "trigger, sender, date, the start of its text, and in `body` the text whole where that was cut); `requests` bearing on the node (the newest " +
   `${REQUESTS_LIMIT}, with \`requests_total\` beside them); \`subclaim_count\`, ` +
   "`instance_count`, and `source_map` (the account of what the support " +
   "rests on). Contestation (how actively the claim is disputed, 0..1) is " +

@@ -594,6 +594,7 @@ describe("what a permission guards", () => {
       "POST /grant-conversations/:id/fund": ["fund"],
       "POST /grants/:id/topup": ["fund"],
       "POST /mandates/:id/contribute": ["fund"],
+      "POST /mandates/text": ["fund"],
       "POST /claims/:claim_id/order": ["fund"],
       "POST /claims/:claim_id/contribute": ["fund"],
       "POST /claims/:claim_id/decompose": ["fund"],
@@ -1047,8 +1048,8 @@ describe("release a page to readers who do not read its label, over HTTP", () =>
       const asked = await as(director, { method: "POST", url: "/releases", payload: body });
       expect(asked.statusCode, asked.body).toBe(201);
       const releaseId = asked.json().release_id as string;
-      // A gate starts from the Redactor's decision. This one is set to a person's decision as well, which is an
-      // administrator's to set for the gate as a whole; a person who directs, or who releases, may not.
+      // A gate starts with a person deciding as well; it is set here explicitly, which is an administrator's to
+      // set for the gate as a whole; a person who directs, or who releases, may not.
       const gateId = asked.json().boundary_id as string;
       expect((await as(director, { method: "PUT", url: `/gates/${gateId}/settings`, payload: { mode: "person" } })).statusCode).toBe(403);
       expect((await as(releaser, { method: "PUT", url: `/gates/${gateId}/settings`, payload: { mode: "person" } })).json().code).toBe("NOT_YOURS_TO_SET");
@@ -1091,7 +1092,7 @@ describe("release a page to readers who do not read its label, over HTTP", () =>
       expect(queue.items[4].wording_as_it_would_be_released).toBe(queue.items[1].as_it_would_be_released);
       expect(JSON.stringify(queue)).not.toContain(SECRET);
       // The code on its own, not four hex digits that happen to fall inside an id.
-      expect(JSON.stringify(queue)).not.toMatch(/(?<![0-9a-f])9931(?![0-9a-f])/);
+      expect(JSON.stringify(queue)).not.toMatch(/(?<![0-9a-f-])9931(?![0-9a-f-])/);
       expect(JSON.stringify(queue)).not.toContain("A code.");
       expect(queue.items.every((i: Record<string, unknown>) => i.removals === undefined && i.as_written === undefined && typeof i.seen_as_released === "string")).toBe(true);
       expect(queue.items[4].removals_by_category).toEqual({ "security detail": 1 });
