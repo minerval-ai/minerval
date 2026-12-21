@@ -57,6 +57,7 @@ import { LlmBudgetExceededError, isTransientApiError } from "../llm/errors.js";
 import { runAtLabel, runWithUsageContext, withPassBudget, type RunFunding } from "../llm/usage-context.js";
 import { runGrantor } from "../llm/agents/grantor.js";
 import { ASKED_FROM_BELOW } from "../services/ask-above-service.js";
+import { ASSESS_TEXT_ORIGIN } from "../services/text-mandate-service.js";
 import { offerMandateBelow } from "../services/gate-handoff.js";
 import { mandateEventsTick } from "../services/mandate-event-service.js";
 import { routeEvents } from "../services/subscription-router.js";
@@ -1761,12 +1762,15 @@ async function runGrantAgentAction(
             // does not read this label, so the plan is not sent down to be
             // approved. It is this Grantmaker's, and runs as drafted.
             const askedFromBelow = grant.mandate?.origin === ASKED_FROM_BELOW;
+            // A passage submitted with assess_text (text-mandate-service.ts)
+            // was approved when it was paid for, as a decomposition was.
+            const assessText = grant.mandate?.origin === ASSESS_TEXT_ORIGIN;
             await rawQuery(
               `UPDATE grants
                   SET plan = $2::jsonb, status = $3,
                       plan_cursor = 0, updated_at = now()
                 WHERE id = $1 AND status = 'planning'`,
-              [grant.id, JSON.stringify(plan), decomposition || askedFromBelow ? "active" : "pending_approval"]
+              [grant.id, JSON.stringify(plan), decomposition || askedFromBelow || assessText ? "active" : "pending_approval"]
             );
             if (askedFromBelow) await offerMandateBelow(grant.id);
           } else {

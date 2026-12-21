@@ -155,7 +155,7 @@ console.log(hash === step.hash ? "matches" : \`does not match: \${hash}\`);`}</C
               <td>Nothing to open. Some older judgments were written before runs were recorded.</td>
             </tr>
             <tr>
-              <td>The MCP text tools (<code>match_claim</code>, <code>extract_claims</code>, <code>assess_text</code>) and the browser extension's page analysis</td>
+              <td>The MCP text tools (<code>match_claim</code>, <code>extract_claims</code>) and the browser extension's page analysis</td>
               <td>No run on the public graph. They handle a reader's own text, which the public service does not store, so they run off the log. They are still metered and charged.</td>
             </tr>
           </tbody>
