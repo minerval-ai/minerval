@@ -15,9 +15,10 @@
  * upkeep waits: a source the owner files is read out of what its submission
  * holds, and nothing pays for what follows.
  *
- * Only a person's graph has one for now. An organization's graph is paid
- * for by the organization, which is not an account with a balance on this
- * path.
+ * The owner pays. A person funds their own graph. An organization's graph
+ * is funded from the organization's balance by one of its admins, signed in
+ * as themselves, as the Redactor's run at its gate is already charged
+ * (release-service.ts, payForGateWork).
  */
 import { rawQuery } from "../db/client.js";
 import { withSystemClearance } from "../db/clearance.js";
@@ -41,7 +42,7 @@ export const STARTING_OWLS_PER_DAY = 5;
 
 export class GraphUpkeepError extends Error {
   constructor(
-    public code: "NOT_A_PERSONS_GRAPH" | "NOT_THE_OWNER" | "BAD_AMOUNT" | "BAD_PACE" | "INSUFFICIENT_OWLS" | "NOT_STARTED" | "NOT_FUNDABLE",
+    public code: "NOT_THE_OWNER" | "BAD_AMOUNT" | "BAD_PACE" | "INSUFFICIENT_OWLS" | "NOT_STARTED" | "NOT_FUNDABLE",
     message: string,
     public statusCode = 422
   ) {
@@ -126,11 +127,13 @@ async function mandateOf(label: string): Promise<MandateRow | null> {
 
 export interface GraphUpkeepView {
   graph_id: string;
-  /** Whether the reader is the person whose balance pays. */
+  /** Whether the reader may put the owner's owls in: the person whose graph it is, or an admin of the organization whose it is. */
   you_pay: boolean;
+  /** Whose balance pays: the graph's owner. */
+  paid_by: { kind: "person" | "organization"; display_name: string };
   /** Why this graph can have no upkeep mandate here, where it cannot. */
   not_offered: string | null;
-  /** The owner's balance, in owls, shown to the owner alone. */
+  /** The owner's balance, in owls, shown to those who may put it in. */
   your_balance_owls: number | null;
   starting_owls_per_day: number;
   mandate: {
@@ -149,24 +152,33 @@ export interface GraphUpkeepView {
   } | null;
 }
 
+/**
+ * Whether an account may put the owner's owls into the graph's mandate and
+ * set its pace: the person whose graph it is, or an admin of the
+ * organization whose it is, who spends from the whole of its balance as an
+ * admin does everywhere (docs/organizations.md, "Spending").
+ */
+function mayPay(standing: { owner_kind: string; owner_id: string; administers: boolean }, accountId: string): boolean {
+  return standing.owner_kind === "person" ? standing.owner_id === accountId : standing.administers;
+}
+
 /** A graph's upkeep as the people who belong to it are shown it. */
 export async function graphUpkeep(graphId: string, accountId: string): Promise<GraphUpkeepView> {
   const standing = await requireGraph(graphId, accountId);
-  const youPay = standing.owner_kind === "person" && standing.owner_id === accountId;
+  const youPay = mayPay(standing, accountId);
   return asOwner(async () => {
+    const [owner] = await rawQuery<{ display_name: string | null }>(`SELECT display_name FROM contributors WHERE id = $1`, [standing.owner_id]);
     const row = await mandateOf(standing.base_label);
     let balance: number | null = null;
     if (youPay) {
       const { getOwlBalanceMicroUsd } = await import("./owl-ledger-service.js");
-      balance = microUsdToOwls(await getOwlBalanceMicroUsd(accountId));
+      balance = microUsdToOwls(await getOwlBalanceMicroUsd(standing.owner_id));
     }
     const base: Omit<GraphUpkeepView, "mandate"> = {
       graph_id: graphId,
       you_pay: youPay,
-      not_offered:
-        standing.owner_kind === "organization"
-          ? "An organization's graph has no upkeep mandate here yet: it is paid for by the organization, which has no balance on this path."
-          : null,
+      paid_by: { kind: standing.owner_kind === "organization" ? "organization" : "person", display_name: owner?.display_name?.trim() || "its owner" },
+      not_offered: null,
       your_balance_owls: balance,
       starting_owls_per_day: STARTING_OWLS_PER_DAY,
     };
@@ -240,24 +252,24 @@ async function standUpLookouts(m: StandingMandate, grantId: string): Promise<voi
  * Put owls from the owner's balance into the graph's upkeep mandate, making
  * the mandate the first time. `owlsPerDay` sets the pace; left out, a new
  * mandate starts at STARTING_OWLS_PER_DAY and one that exists keeps its own.
- * Only the person whose graph it is may: the money is theirs.
+ * The money is the owner's: a person funds their own graph, and an admin of
+ * an organization funds its graph from the organization's balance.
  */
 export async function fundGraphUpkeep(input: { graphId: string; actorId: string; owls: number; owlsPerDay?: number }): Promise<GraphUpkeepView> {
   const standing = await requireGraph(input.graphId, input.actorId, "administer");
-  if (standing.owner_kind !== "person") {
-    throw new GraphUpkeepError("NOT_A_PERSONS_GRAPH", "An organization's graph has no upkeep mandate here yet.");
-  }
-  if (standing.owner_id !== input.actorId) throw new GraphUpkeepError("NOT_THE_OWNER", "The graph's owner funds its upkeep, from their own balance.", 403);
+  if (!mayPay(standing, input.actorId)) throw new GraphUpkeepError("NOT_THE_OWNER", "The graph's owner funds its upkeep, from their own balance.", 403);
+  const payer = standing.owner_id;
+  const organizations = standing.owner_kind === "organization";
   if (!Number.isFinite(input.owls) || input.owls <= 0 || input.owls > FUNDING_CALL_MAX_OWLS) {
     throw new GraphUpkeepError("BAD_AMOUNT", `Give the amount in owls, above zero and at most ${FUNDING_CALL_MAX_OWLS} at a time.`);
   }
   const pace = input.owlsPerDay === undefined ? null : paceFor(input.owlsPerDay);
   await asOwner(async () => {
     const { getOwlBalanceMicroUsd } = await import("./owl-ledger-service.js");
-    if (microUsdToOwls(await getOwlBalanceMicroUsd(input.actorId)) < input.owls) {
-      throw new GraphUpkeepError("INSUFFICIENT_OWLS", "Your balance does not cover that amount. Nothing was put in.");
+    if (microUsdToOwls(await getOwlBalanceMicroUsd(payer)) < input.owls) {
+      throw new GraphUpkeepError("INSUFFICIENT_OWLS", `${organizations ? "The organization's" : "Your"} balance does not cover that amount. Nothing was put in.`);
     }
-    const [owner] = await rawQuery<{ display_name: string | null }>(`SELECT display_name FROM contributors WHERE id = $1`, [input.actorId]);
+    const [owner] = await rawQuery<{ display_name: string | null }>(`SELECT display_name FROM contributors WHERE id = $1`, [payer]);
     const terms = graphUpkeepMandate(owner?.display_name?.trim() || "its owner", pace?.owls ?? STARTING_OWLS_PER_DAY);
     await runAtLabel(standing.base_label, "funding a private graph's upkeep mandate", async () => {
       let row = await mandateOf(standing.base_label);
@@ -265,7 +277,7 @@ export async function fundGraphUpkeep(input: { graphId: string; actorId: string;
       if (!row) {
         await createStandingMandate({
           mandate: terms,
-          funderId: input.actorId,
+          funderId: payer,
           budgetReason: "admin_adjust",
           note: "This graph's own mandate, funded by its owner. Its Grantmaker writes its operating policy from these terms.",
           firstInTransaction: async (tx) => {
@@ -285,7 +297,7 @@ export async function fundGraphUpkeep(input: { graphId: string; actorId: string;
       } else if (pace) {
         await rawQuery(`UPDATE grants SET pace = $2::jsonb, updated_at = now() WHERE id = $1`, [row.id, JSON.stringify(pace)]);
       }
-      const topped = await topUpBudgetJob({ jobId: row.budget_job_id, userId: input.actorId, owls: input.owls });
+      const topped = await topUpBudgetJob({ jobId: row.budget_job_id, userId: payer, owls: input.owls });
       if (!topped.ok) {
         throw new GraphUpkeepError(topped.code === "INSUFFICIENT_OWLS" ? "INSUFFICIENT_OWLS" : "NOT_FUNDABLE", topped.message, topped.code === "INSUFFICIENT_OWLS" ? 422 : 409);
       }
@@ -302,7 +314,7 @@ export async function fundGraphUpkeep(input: { graphId: string; actorId: string;
 /** Set the pace of a graph's upkeep mandate: how many owls it may commit in a rolling day. */
 export async function setGraphUpkeepPace(input: { graphId: string; actorId: string; owlsPerDay: number }): Promise<GraphUpkeepView> {
   const standing = await requireGraph(input.graphId, input.actorId, "administer");
-  if (standing.owner_kind !== "person" || standing.owner_id !== input.actorId) {
+  if (!mayPay(standing, input.actorId)) {
     throw new GraphUpkeepError("NOT_THE_OWNER", "The graph's owner sets the pace of its upkeep.", 403);
   }
   const pace = paceFor(input.owlsPerDay);

@@ -523,8 +523,9 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
         "(docs/private-graphs.md, \"Keeping a graph assessed\"). `mandate` is null until the owner first puts owls in; until then " +
         "the graph's upkeep waits. Once made it gives the mandate's terms, `put_in_owls` and `left_owls`, the pace " +
         "(`owls_per_day`: the most it may commit in a rolling day), `state` (`paused_budget` where the money has run out) and its " +
-        "lookouts, each with the budget in its charge. `you_pay` says whether the reader is the person whose balance pays, and " +
-        "`your_balance_owls` is given to that person alone. `not_offered` says why, for a graph that can have no such mandate here.",
+        "lookouts, each with the budget in its charge. `paid_by` names the graph's owner, whose balance pays. `you_pay` says whether the reader may put that balance in: the " +
+        "person whose graph it is, or an admin of the organization whose it is. `your_balance_owls` is the owner's balance, given to " +
+        "those readers alone.",
       params: GRAPH_PARAMS,
     },
     preHandler: signedIn,
@@ -540,13 +541,13 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { graph_id: string }; Body: { owls: number; owls_per_day?: number } }>("/private-graphs/:graph_id/upkeep/fund", {
     schema: {
       tags: ["private graphs"],
-      summary: "Put owls from your balance into your private graph's upkeep mandate (the person whose graph it is)",
+      summary: "Put owls from the owner's balance into a private graph's upkeep mandate (the person whose graph it is, or an admin of the organization whose it is)",
       description:
-        "Escrows `owls` from the caller's balance into the mandate at the graph's label, making the mandate the first time, and " +
+        "Escrows `owls` from the balance of the graph's owner (the caller's own for their graph, the organization's for its graph) into the mandate at the graph's label, making the mandate the first time, and " +
         "resumes one that had run out. `owls_per_day` sets its pace, the most it may commit in a rolling day; left out, a new mandate " +
         "starts at the `starting_owls_per_day` the read gives and one that exists keeps its pace. The first funding also stands up the " +
         "mandate's lookout on the graph everyone here reads, with a budget in its charge out of the mandate's. Nothing is drawn from " +
-        "the balance again until the owner funds again. Refused for an organization's graph, and for anyone but the graph's owner.",
+        "the balance again until it is funded again. Refused for anyone else, an organization's other members included.",
       params: GRAPH_PARAMS,
       body: {
         type: "object",
@@ -569,7 +570,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
   app.put<{ Params: { graph_id: string }; Body: { owls_per_day: number } }>("/private-graphs/:graph_id/upkeep/pace", {
     schema: {
       tags: ["private graphs"],
-      summary: "Set the pace of your private graph's upkeep mandate (the person whose graph it is)",
+      summary: "Set the pace of a private graph's upkeep mandate (the person whose graph it is, or an admin of the organization whose it is)",
       description: "`owls_per_day` is the most the mandate may commit in a rolling day. It moves no owls. Refused until the mandate has been funded once.",
       params: GRAPH_PARAMS,
       body: { type: "object", required: ["owls_per_day"], additionalProperties: false, properties: { owls_per_day: { type: "number", exclusiveMinimum: 0 } } },

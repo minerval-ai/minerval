@@ -53,6 +53,42 @@ export async function makeMyGraph(externalId: string, gate?: { proposeNewNodes: 
   return (await accountFetch<{ graph: PrivateGraph }>("/private-graphs", { method: "POST", actingUser: externalId, body })).graph;
 }
 
+/** Make an organization's private graph, as one of its admins signed in as themselves. Nothing is offered at its gate until its admins say so. */
+export async function makeOrganizationGraph(externalId: string, organizationId: string): Promise<PrivateGraph> {
+  return (await accountFetch<{ graph: PrivateGraph }>("/private-graphs", { method: "POST", actingUser: externalId, body: { owner_id: organizationId } })).graph;
+}
+
+/** Define a label in a graph. Nobody reads it until a grant names them, its definer included. */
+export async function defineGraphLabel(externalId: string, graphId: string, label: { name: string; description: string; reads?: string[] }): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/labels`, { method: "POST", actingUser: externalId, body: label });
+}
+
+/** A grant a graph's administrators made (the API's GrantView, the parts shown). */
+export interface GraphGrant {
+  id: string;
+  permission: "read" | "read_sources";
+  account: { id: string; display_name: string } | null;
+  label: string | null;
+  granted_by: { id: string; display_name: string } | null;
+  granted_at: string;
+}
+
+export async function listGraphGrants(externalId: string, graphId: string): Promise<GraphGrant[]> {
+  return (await accountFetch<{ grants: GraphGrant[] }>(`/private-graphs/${pathSegment(graphId)}/grants`, { actingUser: externalId })).grants;
+}
+
+export async function grantInGraph(externalId: string, graphId: string, grant: { permission: "read" | "read_sources"; accountId: string; label: string }): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/grants`, {
+    method: "POST",
+    actingUser: externalId,
+    body: { permission: grant.permission, account_id: grant.accountId, label: grant.label },
+  });
+}
+
+export async function removeGraphGrant(externalId: string, graphId: string, grantId: string): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/grants/${pathSegment(grantId)}`, { method: "DELETE", actingUser: externalId });
+}
+
 export type GraphGateMode = "redactor" | "person";
 
 /** One wording a graph offered at its gate, and where it stands (the API's GraphProposalView). */
@@ -113,6 +149,8 @@ export interface GraphUpkeep {
   graph_id: string;
   you_pay: boolean;
   not_offered: string | null;
+  /** Whose balance pays: the graph's owner. */
+  paid_by: { kind: "person" | "organization"; display_name: string };
   your_balance_owls: number | null;
   starting_owls_per_day: number;
   mandate: {

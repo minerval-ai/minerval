@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { auth } from "../../../auth";
 import { accountApiConfigured } from "../../../lib/account-api";
 import { fmtDateLong } from "../../../lib/format";
-import { fetchGraphGate, fetchGraphLog, fetchGraphUpkeep, listMyGraphs, type GraphGate, type GraphLogEntry, type GraphUpkeep, type PrivateGraph } from "../../../lib/your-graph";
+import { fetchGraphGate, fetchGraphLog, fetchGraphUpkeep, listGraphGrants, listMyGraphs, type GraphGate, type GraphGrant, type GraphLogEntry, type GraphUpkeep, type PrivateGraph } from "../../../lib/your-graph";
+import { listMembers, listMyOrganizations, type MemberView, type OrganizationView } from "../../../lib/organizations-api";
 import { PageHead } from "@/components/PageHead";
 import { DecideProposal, GateSetting } from "./Gate";
 import { FundUpkeep, PaceUpkeep } from "./Upkeep";
 import { Providers } from "./Providers";
+import { DefineLabel, GrantReading, MakeOrganizationGraph, RemoveGrant } from "./Reading";
 import styles from "../home.module.css";
 
 export const metadata: Metadata = { title: "Your private graph · Minerval", robots: { index: false } };
@@ -18,9 +20,11 @@ export const dynamic = "force-dynamic";
 // The settings of the private graphs a person belongs to on the public site
 // (docs/private-graphs.md): each label with who reads it and which model
 // providers and outside services are sent its text, what leaves the graph
-// through its gate, and the graph's own log. Labels, pairs, grants and the
-// gate's policy are made through the API for now; this page shows them and
-// changes the providers and the gate's setting.
+// through its gate, and the graph's own log. An administrator defines a
+// label, grants and removes reading, changes the providers and the gate's
+// setting, and funds its upkeep here; an admin of an organization with no
+// graph makes its graph. Pairing two labels afterwards and the gate's policy
+// are made through the API.
 
 const EVENT_WORDS: Record<string, string> = {
   graph_made: "Graph made",
@@ -77,6 +81,36 @@ export default async function PrivateGraphPage() {
   const gates = await Promise.all(graphs.map((g) => fetchGraphGate(externalId, g.id).catch(() => null as GraphGate | null)));
   const upkeeps = await Promise.all(graphs.map((g) => fetchGraphUpkeep(externalId, g.id).catch(() => null as GraphUpkeep | null)));
 
+  // What an administrator changes about who reads: the grants made, and for an organization's graph its members to choose among.
+  const grants = await Promise.all(
+    graphs.map((g) => (g.you_administer ? listGraphGrants(externalId, g.id).catch(() => [] as GraphGrant[]) : Promise.resolve([] as GraphGrant[])))
+  );
+  const members = await Promise.all(
+    graphs.map((g) =>
+      g.you_administer && g.owner.kind === "organization"
+        ? listMembers(externalId, g.owner.id).catch(() => [] as MemberView[])
+        : Promise.resolve(null as MemberView[] | null)
+    )
+  );
+  // The organizations the person is an admin of that have no graph yet: theirs to make.
+  const organizations = accountApiConfigured() ? await listMyOrganizations(externalId).catch(() => [] as OrganizationView[]) : [];
+  const without = organizations.filter((o) => o.role === "admin" && !graphs.some((g) => g.owner.id === o.id));
+  const toMake = without.length > 0 && (
+    <section className={styles.section} id="organizations">
+      <div className={styles.sectionHead}>
+        <h2>For an organization</h2>
+      </div>
+      <p className={styles.note}>
+        An organization&rsquo;s private graph is read by every member of it, and administered by its admins. What is
+        filed there is charged to whoever files it; its upkeep and its gate are paid from the organization&rsquo;s
+        balance.
+      </p>
+      {without.map((o) => (
+        <MakeOrganizationGraph key={o.id} organizationId={o.id} name={o.name} />
+      ))}
+    </section>
+  );
+
   if (graphs.length === 0) {
     return (
       <div className="col">
@@ -88,6 +122,7 @@ export default async function PrivateGraphPage() {
         <p className={styles.note}>
           <Link href="/home#material">Add material</Link>
         </p>
+        {toMake}
       </div>
     );
   }
@@ -153,6 +188,7 @@ export default async function PrivateGraphPage() {
               />
             </section>
           ))}
+          {g.you_administer && <Readers graph={g} grants={grants[i]!} members={members[i] ?? null} />}
           {upkeeps[i] && <Kept graph={g} upkeep={upkeeps[i]!} />}
           {gates[i] && <Leaves graph={g} gate={gates[i]!} />}
           {logs[i]!.length > 0 && (
@@ -178,7 +214,67 @@ export default async function PrivateGraphPage() {
           )}
         </div>
       ))}
+      {toMake}
     </div>
+  );
+}
+
+// Who reads the graph beyond those who read it with no grant, and the
+// narrower labels inside it. Shown to its administrators, who are the only
+// ones who change either.
+function Readers({ graph, grants, members }: { graph: PrivateGraph; grants: GraphGrant[]; members: MemberView[] | null }) {
+  const word = (name: string | null) => {
+    const l = graph.labels.find((x) => x.name === name);
+    return l ? (l.is_base ? "everything filed here" : l.local_name) : (name ?? "");
+  };
+  const base = graph.labels.find((l) => l.is_base);
+  const organizations = graph.owner.kind === "organization";
+  return (
+    <section className={styles.section} id="readers">
+      <div className={styles.sectionHead}>
+        <h2>Who else reads it</h2>
+        <span className={styles.aside}>{grants.length === 0 ? "nobody" : `${grants.length} ${grants.length === 1 ? "grant" : "grants"}`}</span>
+      </div>
+      <p className={styles.note}>
+        {organizations
+          ? `Every member of ${graph.owner.display_name} reads everything filed here at large. A narrower label is read only by the members it is granted to: the admin who defines it does not read it until an admin grants it to them.`
+          : "You read every label of your graph. Anyone else reads only where you grant it, and stops when you remove the grant."}
+      </p>
+      {grants.length > 0 && (
+        <ul className={styles.rows}>
+          {grants.map((r) => (
+            <li key={r.id}>
+              <div className={styles.rowMeta}>
+                <span className={styles.move}>{r.permission === "read_sources" ? "opens sources" : "reads"}</span>
+                <span>
+                  {r.account ? <Link href={`/contributors/${r.account.id}`}>{r.account.display_name || "an account"}</Link> : "an account"} · {word(r.label)}
+                </span>
+                <span>
+                  {fmtDateLong(r.granted_at)}
+                  {r.granted_by ? ` · ${r.granted_by.display_name}` : ""}
+                </span>
+                <RemoveGrant graphId={graph.id} grantId={r.id} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <details className={styles.more}>
+        <summary>Grant reading</summary>
+        <GrantReading
+          graphId={graph.id}
+          labels={graph.labels.filter((l) => !(organizations && l.is_base)).map((l) => ({ name: l.name, word: l.is_base ? "Everything filed here" : l.local_name }))}
+          members={members ? members.map((m) => ({ id: m.account_id, name: m.display_name })) : null}
+        />
+        {organizations && graph.labels.length === 1 && <p className={styles.note}>Define a label first: every member already reads the graph at large.</p>}
+      </details>
+      {base && (
+        <details className={styles.more}>
+          <summary>Define a narrower label</summary>
+          <DefineLabel graphId={graph.id} baseLabel={base.name} />
+        </details>
+      )}
+    </section>
   );
 }
 
@@ -308,8 +404,9 @@ function Kept({ graph, upkeep }: { graph: PrivateGraph; upkeep: GraphUpkeep }) {
       </div>
       {!m && (
         <p className={styles.note}>
-          {upkeep.not_offered ??
-            "Nothing yet. A source you add is read out of the owls its submission holds. What keeps the nodes it yields assessed after that is upkeep: reassessment when something under a node changes, curation, the consistency sweeps, and a watch on the public graph for changes that bear on what is here. A mandate of the graph's own pays for it, from owls you put in, spent no faster than the pace you set. Its Grantmaker decides what each owl goes on, and every decision is on the mandate's page."}
+          {upkeep.paid_by.kind === "organization"
+            ? `Nothing yet. A source added here is read out of the owls its submission holds. What keeps the nodes it yields assessed after that is upkeep: reassessment when something under a node changes, curation, the consistency sweeps, and a watch on the public graph for changes that bear on what is here. A mandate of the graph's own pays for it, from owls one of ${upkeep.paid_by.display_name}'s admins puts in from its balance, spent no faster than the pace they set. Its Grantmaker decides what each owl goes on, and every decision is on the mandate's page.`
+            : "Nothing yet. A source you add is read out of the owls its submission holds. What keeps the nodes it yields assessed after that is upkeep: reassessment when something under a node changes, curation, the consistency sweeps, and a watch on the public graph for changes that bear on what is here. A mandate of the graph's own pays for it, from owls you put in, spent no faster than the pace you set. Its Grantmaker decides what each owl goes on, and every decision is on the mandate's page."}
         </p>
       )}
       {m && (
@@ -344,9 +441,9 @@ function Kept({ graph, upkeep }: { graph: PrivateGraph; upkeep: GraphUpkeep }) {
           </dl>
         </>
       )}
-      {upkeep.you_pay && !upkeep.not_offered && (
+      {upkeep.you_pay && (
         <>
-          <FundUpkeep graphId={graph.id} started={Boolean(m)} balance={upkeep.your_balance_owls} startingPerDay={upkeep.starting_owls_per_day} />
+          <FundUpkeep graphId={graph.id} started={Boolean(m)} balance={upkeep.your_balance_owls} whose={upkeep.paid_by.kind === "organization" ? `${upkeep.paid_by.display_name}’s` : "Your"} startingPerDay={upkeep.starting_owls_per_day} />
           {m && <PaceUpkeep graphId={graph.id} perDay={m.owls_per_day} />}
         </>
       )}
