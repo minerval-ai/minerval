@@ -37,6 +37,16 @@ vi.mock("../../src/llm/agents/grantmaker.js", () => ({
   }),
 }));
 
+// The small model that names a conversation: scripted, so no test calls out.
+const namer = vi.hoisted(() => ({ reply: "Education research" as string | Error }));
+vi.mock("../../src/llm/client.js", async (original) => ({
+  ...(await original<typeof import("../../src/llm/client.js")>()),
+  complete: vi.fn(async () => {
+    if (namer.reply instanceof Error) throw namer.reply;
+    return { content: namer.reply, model: "test", usage: {}, stopReason: "end_turn" };
+  }),
+}));
+
 import Fastify from "fastify";
 import { rawQuery } from "../../src/db/client.js";
 import { grantConversationRoutes } from "../../src/routes/grant-conversations.js";
@@ -45,11 +55,15 @@ import {
   addMessage,
   fundConversationMandate,
   getConversation,
+  serializeConversation,
+  serializeConversationSummary,
+  serializeSentMessage,
   resetGrantConversationRateLimiter,
   serializeTurn,
   settleGrantConversationTurns,
   startConversation,
 } from "../../src/services/grant-conversation-service.js";
+import { getPublicConversation } from "../../src/services/platform-mandate-service.js";
 import { seedUser, creditOwls, OWL } from "./helpers.js";
 
 function hold(): () => void {
@@ -72,6 +86,46 @@ beforeEach(() => {
   agent.fail = null;
   agent.mandate = null;
   agent.transcripts = [];
+  namer.reply = "Education research";
+});
+
+describe("a granting conversation's title", () => {
+  const MESSAGE = "Can you fund a list of the open problems in AI safety?";
+
+  it("is its opening words, then the small model's name, then its mandate's title", async () => {
+    const userId = await seedUser("title-named");
+    namer.reply = '"Open problems in AI safety."\n';
+    const started = await startConversation({ userId, message: MESSAGE });
+    if (!started.ok) throw new Error(started.message);
+    expect(serializeSentMessage(started.conversation).title).toBe(MESSAGE);
+    const id = started.conversation.id;
+    await settleGrantConversationTurns();
+    const named = (await getConversation(id, userId))!;
+    expect(serializeConversation(named).title).toBe("Open problems in AI safety");
+    expect(serializeConversationSummary(named).title).toBe("Open problems in AI safety");
+    expect((await getPublicConversation(id))?.title).toBe("Open problems in AI safety");
+
+    // A later message does not rename it; the draft's title takes its place.
+    namer.reply = "Something else";
+    agent.mandate = draft;
+    await addMessage({ conversationId: id, userId, message: "Draft it." });
+    await settleGrantConversationTurns();
+    const drafted = (await getConversation(id, userId))!;
+    expect(drafted.title).toBe("Open problems in AI safety");
+    expect(serializeConversationSummary(drafted).title).toBe(draft.title);
+    expect((await getPublicConversation(id))?.title).toBe(draft.title);
+  });
+
+  it("stays its opening words when the naming fails", async () => {
+    const userId = await seedUser("title-unnamed");
+    namer.reply = new Error("model unavailable");
+    const started = await startConversation({ userId, message: MESSAGE });
+    if (!started.ok) throw new Error(started.message);
+    await settleGrantConversationTurns();
+    const convo = (await getConversation(started.conversation.id, userId))!;
+    expect(serializeConversationSummary(convo).title).toBe(MESSAGE);
+    expect(serializeTurn(convo).state).toBe("idle");
+  });
 });
 
 describe("granting-conversation turns", () => {

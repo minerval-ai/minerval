@@ -37,6 +37,7 @@ import {
   getPlatformAccountId,
 } from "./platform-account.js";
 import {
+  conversationTitle,
   serializeTurn,
   type ConversationMessage,
 } from "./grant-conversation-service.js";
@@ -235,6 +236,7 @@ export async function getPublicConversation(conversationId: string) {
   const [row] = await rawQuery<{
     id: string;
     status: string;
+    title: string | null;
     messages: ConversationMessage[] | null;
     mandate: GrantMandate | null;
     grant_id: string | null;
@@ -248,7 +250,7 @@ export async function getPublicConversation(conversationId: string) {
     funder_named: boolean | null;
     display_name: string | null;
   }>(
-    `SELECT gc.id, gc.status, gc.messages, gc.mandate, gc.grant_id,
+    `SELECT gc.id, gc.status, gc.title, gc.messages, gc.mandate, gc.grant_id,
             gc.turn_started_at, gc.turn_heartbeat_at, gc.turn_error, gc.turn_partial,
             gc.created_at, gc.updated_at,
             c.external_id = $2 AS is_platform,
@@ -265,6 +267,7 @@ export async function getPublicConversation(conversationId: string) {
     id: row.id,
     funder: row.is_platform ? "Minerval" : row.funder_named && row.display_name ? row.display_name : "a reader",
     status: row.status,
+    title: conversationTitle(row),
     messages: row.messages ?? [],
     draft: row.mandate,
     draft_sha256: row.mandate ? mandateDraftHash(row.mandate) : null,
@@ -284,6 +287,7 @@ export async function getPublicPlatformConversation(conversationId: string) {
   const [row] = await rawQuery<{
     id: string;
     status: string;
+    title: string | null;
     messages: ConversationMessage[] | null;
     mandate: GrantMandate | null;
     grant_id: string | null;
@@ -294,7 +298,7 @@ export async function getPublicPlatformConversation(conversationId: string) {
     created_at: Date;
     updated_at: Date;
   }>(
-    `SELECT gc.id, gc.status, gc.messages, gc.mandate, gc.grant_id,
+    `SELECT gc.id, gc.status, gc.title, gc.messages, gc.mandate, gc.grant_id,
             gc.turn_started_at, gc.turn_heartbeat_at, gc.turn_error, gc.turn_partial,
             gc.created_at, gc.updated_at
        FROM grant_conversations gc
@@ -307,6 +311,7 @@ export async function getPublicPlatformConversation(conversationId: string) {
     id: row.id,
     funder: "Minerval",
     status: row.status,
+    title: conversationTitle(row),
     messages: row.messages ?? [],
     draft: row.mandate,
     draft_sha256: row.mandate ? mandateDraftHash(row.mandate) : null,

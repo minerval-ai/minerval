@@ -1385,6 +1385,12 @@ first message is sent: talking to a Grantmaker directs the public graph
 (docs/allocation.md, "Directing the public graph is public"). A
 conversation held before that rule stays private to its funder.
 
+A conversation's `title` is its drafted mandate's once there is a draft.
+Until then it is a name the small title model gives it from the first
+message, as it names the Assistant's conversations ("Names", below), with
+the message's opening words standing in. The naming is a logged run and
+costs the funder nothing.
+
 The Grantmaker replies in the background. Sending a message saves it and
 returns at once with the message's place (`message.index`,
 `message_count`), the draft's hash (`mandate_sha256`) and

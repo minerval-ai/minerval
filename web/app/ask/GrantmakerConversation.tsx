@@ -33,6 +33,8 @@ interface Message {
 interface ConversationView {
   id: string;
   status: "active" | "proposed" | "funded" | "declined" | "abandoned";
+  /** The draft's title, or before there is a draft the conversation's own. */
+  title: string | null;
   messages: Message[];
   mandate: MandateView | null;
   turn?: GrantTurn;
@@ -52,7 +54,7 @@ export function GrantmakerConversation({
 }: {
   /** The conversation to open; absent for one not yet started. */
   conversationId?: string;
-  /** What the bar says this conversation is about. */
+  /** What the bar says this conversation is about, until the conversation read has its own title. */
   title: string;
   /** The mandate's page, once there is one. */
   mandateHref?: string;
@@ -157,10 +159,11 @@ export function GrantmakerConversation({
       // Saved; the reply follows in the background. A send returns the
       // message's place and the turn, not the transcript (#905), so the chat
       // shows its own copy until the first read brings the saved one.
-      const sent = data.conversation as Pick<ConversationView, "id" | "status" | "grant_id" | "turn">;
+      const sent = data.conversation as Pick<ConversationView, "id" | "status" | "title" | "grant_id" | "turn">;
       const pending: ConversationView = {
         id: sent.id,
         status: sent.status,
+        title: sent.title,
         grant_id: sent.grant_id,
         turn: sent.turn,
         mandate: convo?.mandate ?? null,
@@ -187,14 +190,16 @@ export function GrantmakerConversation({
   const proposal = convo?.status === "proposed" ? convo.mandate : null;
   const funded = convo?.status === "funded" && convo.grant_id;
   const messages = convo?.messages ?? [];
+  // A funded mandate is called what its page calls it.
+  const barTitle = managing ? title : (convo?.title ?? title);
   const closed = convo?.status === "declined" || convo?.status === "abandoned";
 
   return (
     <div className={`ask-chat${panel ? "" : " ask-chat-no-panel"}`}>
       <div className="ask-col">
         <div className="ask-bar">
-          <span className="ask-bar-title" title={title}>
-            <span className="askm-who">Grantmaker</span> {title}
+          <span className="ask-bar-title" title={barTitle}>
+            <span className="askm-who">Grantmaker</span> {barTitle}
           </span>
           {mandateHref && (
             <Link href={mandateHref} className="askm-bar-link">

@@ -36,6 +36,8 @@ const CALLS_THE_CLIENT_WITHOUT_OPENING_A_RUN: Record<string, string> = {
     "Its relays are called by the gateway inside the session's run, which the container session harness opens (session-harness.ts, withAgent(kind.agent)).",
   "src/workers/experiment-session-executor.ts":
     "Its relays are called by the gateway inside the session's run, which the container session harness opens (session-harness.ts, withAgent(kind.agent)).",
+  "src/services/conversation-title.ts":
+    "Names a conversation inside the run its service opens (assistant-service.ts and grant-conversation-service.ts, nameConversation), the Assistant's and the Grantmaker's being logged differently.",
 };
 
 /** Files outside src/llm/providers that import a provider adapter module. */

@@ -155,7 +155,7 @@ export const SETTINGS: readonly Setting[] = [
   model("consistency_strong", "CONSISTENCY_STRONG_MODEL", "consistencyStrongModel", "The Consistency Checker's strong sweep."),
   model("assistant", "ASSISTANT_MODEL", "assistantModel", "The Assistant, on its strongest tier."),
   model("assistant_standard", "ASSISTANT_STANDARD_MODEL", "assistantStandardModel", "The Assistant's cheaper tier, which a person may choose for a conversation."),
-  model("assistant_title", "ASSISTANT_TITLE_MODEL", "assistantTitleModel", "Names a conversation with the Assistant from its first message."),
+  model("assistant_title", "ASSISTANT_TITLE_MODEL", "assistantTitleModel", "Names a conversation with the Assistant or a Grantmaker from its first message."),
   model("assistant_markup", "ASSISTANT_MARKUP_MODEL", "assistantMarkupModel", "The Assistant's verdicts on a page's wording, which the browser extension draws."),
   model("researcher_strong", "RESEARCHER_STRONG_MODEL", "researcherStrongModel", "The researcher's strong tier."),
   model("researcher_standard", "RESEARCHER_STANDARD_MODEL", "researcherStandardModel", "The researcher's standard tier."),
