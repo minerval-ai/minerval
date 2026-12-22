@@ -157,7 +157,7 @@ export function commissionForMandate(): Tool {
     "more is spent. A node that already has a pass paid for gets your " +
     "brief in its inbox, at no cost. A pass named by its row's action_id " +
     "is commissioned on that row's tier and queues its node, like one " +
-    "named by target." +
+    "named by target; an entry that also asks for another tier is refused." +
     (researcher
       ? ""
       : " The Researcher is switched off in this deployment, so research and work on requests cannot be commissioned here.") +
@@ -197,7 +197,7 @@ export function commissionForMandate(): Tool {
             },
             action_id: { type: "string", description: "For any other work: the ledger row's id." },
             budget_owls: { type: "number" },
-            tier: { type: "string", enum: ["standard", "strong"] },
+            tier: { type: "string", enum: ["standard", "strong"], description: "For a Steward pass named by target (default standard)." },
             brief: {
               type: "string",
               description:
@@ -1146,6 +1146,23 @@ const alreadyHandled = (item: InboxItem) =>
     ? `That item was already handled (${new Date(item.handled_at).toISOString().slice(0, 16).replace("T", " ")} UTC, by the ${item.handled_by ?? "mandate"}); nothing was changed.`
     : null;
 
+/**
+ * The entries of a call that takes a list of them, or, for a call with no
+ * list or an empty one, what the caller is told instead (#1820).
+ */
+function entriesOf(input: Record<string, unknown>, field: string, each: string): { entries: Array<Record<string, unknown>> } | { refusal: string } {
+  const given = input[field];
+  const wanted = `${field} must be a list with at least one entry, each an object with ${each}. Nothing was done.`;
+  if (!Array.isArray(given)) {
+    return { refusal: JSON.stringify({ success: false, message: `${given === undefined ? `${field} is missing` : `${field} is not a list`}: ${wanted}` }) };
+  }
+  if (given.length === 0) return { refusal: JSON.stringify({ success: false, message: `${field} is empty: ${wanted}` }) };
+  if (given.some((x) => typeof x !== "object" || x === null || Array.isArray(x))) {
+    return { refusal: JSON.stringify({ success: false, message: `${field} holds an entry that is not an object: ${wanted}` }) };
+  }
+  return { entries: given as Array<Record<string, unknown>> };
+}
+
 export async function executeOfficerTool(name: string, input: Record<string, unknown>, ctx: ToolCtx): Promise<string> {
   const graph = await executeGraphReadTool(name, input);
   if (graph !== null) return graph;
@@ -1163,8 +1180,10 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
   if (name === "cost_sheet") return executeSkillTool(name, input, { role: "program-officer" });
 
   if (name === "decide_petitions") {
+    const given = entriesOf(input, "decisions", "petition, decision and reason");
+    if ("refusal" in given) return given.refusal;
     const results: Array<{ petition: string; ok: boolean; message: string }> = [];
-    for (const d of Array.isArray(input.decisions) ? (input.decisions as Array<Record<string, unknown>>) : []) {
+    for (const d of given.entries) {
       const label = String(d.petition ?? "");
       const p = (await findAsk(ctx, label))?.petition;
       if (!p) {
@@ -1199,8 +1218,10 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
   }
 
   if (name === "commission") {
+    const given = entriesOf(input, "entries", "budget_owls, brief and reason, and what it pays for (target, action_id or kind)");
+    if ("refusal" in given) return given.refusal;
     const results: Array<{ target: string; ok: boolean; message: string }> = [];
-    for (const e of Array.isArray(input.entries) ? (input.entries as Array<Record<string, unknown>>) : []) {
+    for (const e of given.entries) {
       const target = String(e.target ?? "").trim();
       const budget = owlsToMicroUsd(Number(e.budget_owls ?? 0));
       if (ctx.role === "officer" && budget > ctx.limitMicroUsd) {
@@ -1322,6 +1343,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           payer: { kind: "grant", grantId: ctx.grant.id },
           actionId,
           budgetMicroUsd: budget,
+          ...(e.tier === "strong" || e.tier === "standard" ? { tier: e.tier } : {}),
           brief: String(e.brief ?? ""),
           reason: String(e.reason ?? ""),
           commissionedBy: ctx.decidedBy === "officer" ? "program_officer" : "grantmaker",
@@ -1343,8 +1365,8 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
             ok: true,
             message:
               (r.status === "commissioned"
-                ? `Commissioned the ${r.kind} at ${owls(budget)} owls.` + (r.quote ? ` ${r.quote.note}` : "") + (r.waiting ? ` ${r.waiting.note}` : "")
-                : "That work already has a run paid for or underway; nothing more was spent.") + answered,
+                ? `Commissioned the ${r.kind}${r.tier ? ` on the ${r.tier} tier` : ""} at ${owls(budget)} owls.` + (r.quote ? ` ${r.quote.note}` : "") + (r.waiting ? ` ${r.waiting.note}` : "")
+                : `That work already has a ${r.tier ? `${r.tier} pass` : "run"} paid for or underway; nothing more was spent.`) + answered,
           });
         } else {
           results.push({ target: actionId, ok: false, message: r.message });
@@ -1377,7 +1399,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           message:
             (res.status === "commissioned"
               ? `Commissioned a ${res.tier} pass at ${owls(budget)} owls.`
-              : "That node already had a pass paid for; your brief joined its inbox, at no cost.") +
+              : `That node already had a ${res.tier} pass paid for; your brief joined its inbox, at no cost.`) +
             commissionNoteText(res) +
             answered,
         });

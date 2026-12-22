@@ -133,6 +133,8 @@ export type CommissionResult =
       /** The node already has a pass commissioned or running: the brief went to its inbox, at no cost. */
       status: "already_commissioned";
       actionId: string;
+      /** The tier of the pass already paid for. */
+      tier: CommissionTier;
       ageMinutes: number;
       parked?: CommissionedPark;
     }
@@ -151,6 +153,8 @@ export type CommissionResult =
         | "PAYER_INACTIVE"
         /** The Researcher, which carries the work out, is switched off here (researcher-availability.ts). */
         | "RESEARCHER_OFF"
+        /** A tier asked for that is not the named row's (#1820). */
+        | "WRONG_TIER"
         /** An audit whose subject is the mandate whose money it would be (§VI.3). */
         | "RECUSED";
       message: string;
@@ -166,6 +170,7 @@ export type CommissionResult =
 
 interface LiveRow {
   action_id: string;
+  variant: string;
   status: string;
   commissioned_at: string | null;
 }
@@ -185,7 +190,7 @@ type Query = <T>(text: string, params?: unknown[]) => Promise<T[]>;
  */
 async function groupLive(q: Query, group: string): Promise<LiveRow | null> {
   const [row] = await q<LiveRow>(
-    `SELECT a.id AS action_id, a.status,
+    `SELECT a.id AS action_id, a.variant, a.status,
             (SELECT MAX(al.created_at) FROM minerval_whole.allocation_money al
               WHERE al.exclusion_group = $1
                 AND al.released_at IS NULL
@@ -293,7 +298,7 @@ export async function commissionNodePass(input: CommissionInput): Promise<Commis
     const age = live.commissioned_at
       ? Math.max(0, Math.round((Date.now() - new Date(live.commissioned_at).getTime()) / 60_000))
       : 0;
-    return { ok: true, status: "already_commissioned", actionId: live.action_id, ageMinutes: age, ...parked };
+    return { ok: true, status: "already_commissioned", actionId: live.action_id, tier: live.variant === "strong" ? "strong" : "standard", ageMinutes: age, ...parked };
   };
 
   const live = await groupLive(rawQuery, group);
@@ -358,6 +363,11 @@ export async function commissionAction(input: {
   commissionedBy: string;
   /** The lookout placing it (CommissionInput.lookoutId). */
   lookoutId?: string;
+  /**
+   * The tier the caller asked for, if it named one. The work runs on the
+   * row's own tier, so another is refused rather than dropped (#1820).
+   */
+  tier?: CommissionTier;
   /** For a Steward pass: how the brief reaches the node's inbox. */
   message?: CommissionInput["message"];
 }): Promise<
@@ -368,6 +378,8 @@ export async function commissionAction(input: {
       kind: string;
       /** For a Steward pass, its node; null for any other work. */
       nodeId: string | null;
+      /** For a Steward pass, the tier it runs on. */
+      tier?: CommissionTier;
       /**
        * For the full work on a request (#885): what it is quoted at, and
        * what the payer is told about its budget against that quote. Every
@@ -380,7 +392,7 @@ export async function commissionAction(input: {
        */
       waiting?: CommissionedWait | ResearcherPausedWait;
     }
-  | { ok: true; status: "already_commissioned"; kind: string; nodeId: string | null }
+  | { ok: true; status: "already_commissioned"; kind: string; nodeId: string | null; tier?: CommissionTier }
   | Extract<CommissionResult, { ok: false }>
 > {
   const budget = Math.round(input.budgetMicroUsd);
@@ -400,6 +412,18 @@ export async function commissionAction(input: {
     [input.actionId]
   );
   if (!row) return { ok: false, code: "NOT_FOUND", message: "No ledger row has that id." };
+  const isPass = (row.kind === "assess" || row.kind === "reassess") && row.claim_id !== null;
+  // "standard" on work that has no tiers asks for nothing it will not get.
+  if (input.tier && input.tier !== row.variant && (isPass || input.tier === "strong")) {
+    return {
+      ok: false,
+      code: "WRONG_TIER",
+      message: isPass
+        ? `That row is the node's ${row.variant} pass, and this asks for the ${input.tier} tier. Nothing was commissioned. ` +
+          `Name the node (${row.claim_id}) as target with tier ${input.tier}, or leave tier out to commission the ${row.variant} pass.`
+        : `That ${row.kind} has no strong tier to commission. Nothing was commissioned. Leave tier out to commission it as it is.`,
+    };
+  }
   // Work only the Researcher carries out is not sold while it is off: a
   // commission buys a run that starts at once (#1338).
   const researcher = RESEARCHER_KINDS.includes(row.kind) ? await researcherState() : null;
@@ -431,9 +455,10 @@ export async function commissionAction(input: {
           allocationId: res.allocationId,
           kind: row.kind,
           nodeId: row.claim_id,
+          tier: res.tier,
           ...(res.waiting ? { waiting: res.waiting } : {}),
         }
-      : { ok: true, status: "already_commissioned", kind: row.kind, nodeId: row.claim_id };
+      : { ok: true, status: "already_commissioned", kind: row.kind, nodeId: row.claim_id, tier: res.tier };
   }
   // No mandate pays for an audit of itself (§VI.3), whoever places the
   // money: the mandate, a run its money pays for, or a node's fund holding
