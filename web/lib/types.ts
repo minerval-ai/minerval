@@ -762,6 +762,8 @@ export interface ClaimDetail {
    * An artifact carries this or `list`, never both.
    */
   safety_case?: SafetyCaseDetail | null;
+  /** A view's specification, schema, content and judgment (constitution §II.6, #1807). */
+  view?: ViewArtifactDetail | null;
   /** A model's description, the nodes it presents, its relations and its judgment (constitution §II.6, #488). */
   model?: ModelDetail | null;
   /** An artifact of another kind's document and fidelity (constitution §II.6, #1324). */
@@ -794,7 +796,7 @@ export interface WaitingMessage {
 export type NodeKind = "claim" | "quantity" | "question" | "artifact";
 
 /** Which artifact a node of kind "artifact" is (constitution §II.6). "other" is an artifact of another kind. */
-export type ArtifactSubtype = "list" | "timeline" | "safety_case" | "model" | "other";
+export type ArtifactSubtype = "list" | "timeline" | "safety_case" | "view" | "model" | "other";
 
 // ---------------------------------------------------------------------------
 // Artifacts: lists (constitution §II.6)
@@ -2723,6 +2725,31 @@ export interface ModelDetail {
   coherence: ModelCoherence | null;
   headline: ModelHeadline | null;
   assessment: ModelAssessment | null;
+  stale: boolean | null;
+  changed_nodes: number;
+}
+
+/** One schema a view has carried. */
+export interface ViewVersion {
+  version: number;
+  /** Why it replaced the one before it; null on the first. */
+  reason: string | null;
+  created_at: string;
+  superseded_at: string | null;
+}
+
+export interface ViewArtifactDetail {
+  spec: { statement: string } | null;
+  schema: unknown;
+  schema_version: number | null;
+  /** The content, each node filled in; null while `revision` is 0. */
+  data: unknown;
+  revision: number;
+  written_at: string | null;
+  versions: ViewVersion[];
+  nodes: PresentedNode[];
+  fidelity: ListFidelity | null;
+  assessment: ArtifactAssessment | null;
   stale: boolean | null;
   changed_nodes: number;
 }

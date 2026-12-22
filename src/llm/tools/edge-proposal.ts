@@ -64,6 +64,8 @@ function artifactInstruction(subtype: ArtifactSubtype | null, noun: string, chil
       : subtype === "safety_case"
         ? `If the case needs it, present it with write_case_element (node ${childId}), under the element it bears on, ` +
           `with a statement of what the case needs of it.`
+        : subtype === "view"
+          ? `If it belongs in the view, put it in the content with write_view ({"$node": "${childId}"}, at a place the schema marks for a node).`
         : `If it belongs in the ${noun}, embed it in the document with write_artifact_document ([claim:${childId}] ` +
           `inline, or {{node ${childId}}} on a line of its own).`;
   const where =
@@ -73,6 +75,8 @@ function artifactInstruction(subtype: ArtifactSubtype | null, noun: string, chil
         ? "in the entry's note"
         : subtype === "safety_case"
           ? "in the element's statement, or by presenting it as a defeater where it doubts what the case argues"
+          : subtype === "view"
+          ? "where the view's form has a place for it, and in the judgment (update_artifact_assessment) otherwise"
           : "in the document where it presents the node";
   return (
     `${how} A ${noun} presents a node rather than taking it as a subclaim: the edge that follows says only that it ` +

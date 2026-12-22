@@ -10,6 +10,7 @@
  * only when the tools that write them do.
  */
 import { z } from "zod";
+import { parseViewSchema, type JsonObject } from "./view-schema.js";
 
 export const NODE_KINDS = ["claim", "quantity", "question", "artifact"] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
@@ -19,8 +20,8 @@ export const nodeKindEnum = z.enum(NODE_KINDS);
  * The kinds one node can be told apart from another of by its wording
  * alone, and so the kinds the Matcher may move a proposal between, a
  * Steward mints as a subclaim, and the Curator changes a node to. An
- * artifact is the fourth kind, and is none of these: a list's, a timeline's
- * or a safety case's identity is its specification, and a model's or an
+ * artifact is the fourth kind, and is none of these: a list's, a timeline's,
+ * a safety case's or a view's identity is its specification, and a model's or an
  * artifact of no kind's its title (§II.6). It is proposed through the same
  * review (intake type propose_artifact) and matched by the same Matcher,
  * against other artifacts only.
@@ -34,12 +35,14 @@ export type TextNodeKind = (typeof TEXT_NODE_KINDS)[number];
 
 /**
  * The kinds of artifact (§II.6). Lists (#845), timelines (#1357) and safety
- * cases (#1211) have a specification and a suggested structure. A model
+ * cases (#1211) have a specification and a suggested structure. A view
+ * (#1807) has a specification, a JSON Schema and content that matches it, for
+ * another program to read. A model
  * (#488) and `other`, an artifact of another kind (#1324), are identified by
  * their title alone, and what their Steward keeps is a document, markdown
  * that presents the nodes it draws on live, as a saved page does.
  */
-export const ARTIFACT_SUBTYPES = ["list", "timeline", "safety_case", "model", "other"] as const;
+export const ARTIFACT_SUBTYPES = ["list", "timeline", "safety_case", "view", "model", "other"] as const;
 export type ArtifactSubtype = (typeof ARTIFACT_SUBTYPES)[number];
 
 /**
@@ -60,6 +63,7 @@ export const ARTIFACT_NOUNS: Record<ArtifactSubtype, string> = {
   list: "list",
   timeline: "timeline",
   safety_case: "safety case",
+  view: "view",
   model: "model",
   other: "artifact",
 };
@@ -336,11 +340,30 @@ export const artifactMaterialSchema = z
 export type ArtifactMaterial = z.infer<typeof artifactMaterialSchema>;
 
 /**
+ * A view's part (#1807): the JSON Schema its content is to match, the form
+ * its use needs. Optional on a proposal, since its Steward writes one where
+ * the proposer gave none.
+ */
+export const viewSpecSchema = z
+  .object({
+    json_schema: z.unknown().transform((raw, ctx): JsonObject => {
+      try {
+        return parseViewSchema(raw);
+      } catch (err) {
+        ctx.addIssue({ code: "custom", message: err instanceof Error ? err.message : String(err) });
+        return z.NEVER;
+      }
+    }),
+  })
+  .strict();
+export type ViewSpecInput = z.infer<typeof viewSpecSchema>;
+
+/**
  * What a propose_artifact proposal carries beside its words (which ride in
  * proposed_canonical_form: a specification, or for a model or an artifact of
  * no kind its title): which kind of artifact it is, for a list, a timeline or
  * a safety case any parts of that kind's suggested structure the proposer
- * chose to give, and for a model or an artifact of no kind any material for
+ * chose to give, for a view its JSON Schema where they gave one, and for a model or an artifact of no kind any material for
  * its Steward.
  * Stored on the contribution while it waits for review.
  */
@@ -348,6 +371,7 @@ export const proposedArtifactSchema = z.discriminatedUnion("subtype", [
   z.object({ subtype: z.literal("list"), parts: listSpecSchema.optional() }).strict(),
   z.object({ subtype: z.literal("timeline"), parts: timelineSpecSchema.optional() }).strict(),
   z.object({ subtype: z.literal("safety_case"), parts: caseSpecPartsSchema.optional() }).strict(),
+  z.object({ subtype: z.literal("view"), parts: viewSpecSchema.optional() }).strict(),
   z
     .object({
       subtype: z.literal("model"),

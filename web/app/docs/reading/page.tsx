@@ -57,6 +57,11 @@ export default function Page() {
               <td><code>GET /claims/{"{"}id{"}"}</code> (its <code>tree</code>)</td>
             </tr>
             <tr>
+              <td>What a view holds, to show on a site of your own</td>
+              <td><code>get_view</code>, <code>get_view_schema</code></td>
+              <td><code>GET /claims/{"{"}id{"}"}/view</code>, <code>GET /claims/{"{"}id{"}"}/view/schema</code></td>
+            </tr>
+            <tr>
               <td>What rests on it</td>
               <td><code>get_dependents</code></td>
               <td><code>GET /claims/{"{"}id{"}"}/dependents</code></td>

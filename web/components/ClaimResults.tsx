@@ -62,8 +62,14 @@ const TIMELINE_TAG = {
     "A timeline: dated events that meet criteria a reader can check, in the order of their dates, nodes of the graph or things it holds no node for. It is judged for fidelity to those criteria, not for truth (constitution §II.6).",
   href: DEFINED_IN.artifact,
 };
-const ARTIFACT_TAG: Record<string, typeof CASE_TAG> = { safety_case: CASE_TAG, timeline: TIMELINE_TAG, model: MODEL_TAG, other: OTHER_TAG };
-const FIDELITY_OF: Record<string, "list" | "timeline" | "case" | "model" | "artifact"> = { safety_case: "case", list: "list", timeline: "timeline", model: "model", other: "artifact" };
+const VIEW_TAG = {
+  label: "View",
+  gloss:
+    "A view: content in a form its schema states, for another site or program to read, each node in it shown as the graph holds it. It is judged for how far it can be relied on, not for truth (constitution §II.6).",
+  href: DEFINED_IN.artifact,
+};
+const ARTIFACT_TAG: Record<string, typeof CASE_TAG> = { safety_case: CASE_TAG, timeline: TIMELINE_TAG, view: VIEW_TAG, model: MODEL_TAG, other: OTHER_TAG };
+const FIDELITY_OF: Record<string, "list" | "timeline" | "case" | "view" | "model" | "artifact"> = { view: "view", safety_case: "case", list: "list", timeline: "timeline", model: "model", other: "artifact" };
 
 // What stands where a claim's status would: a question's standing, a
 // quantity's estimate, or a claim's verdict.

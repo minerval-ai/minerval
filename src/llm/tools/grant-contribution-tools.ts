@@ -57,24 +57,24 @@ export function getGrantContributionToolDefinition(): Tool {
             "propose_claim, propose_question, propose_quantity, propose_artifact and propose_edit only: the wording " +
             "you propose, neutral, presupposing no more than it must. A quantity's wording says " +
             "what is measured, in which population and under which conditions, and in what unit. An " +
-            "artifact's is its specification, what it is for and what it covers, for a list, a timeline or a safety case; a model's " +
+            "artifact's is its specification, what it is for and what it covers, for a list, a timeline, a safety case or a view; a model's " +
             "or an artifact of another kind's is its title, saying what tells it from others and no more (§II.6).",
         },
         artifact_subtype: {
           type: "string",
           enum: [...ARTIFACT_SUBTYPES],
           description:
-            "propose_artifact only, required: which kind of artifact, list, timeline, safety_case, model, or other (any other kind).",
+            "propose_artifact only, required: which kind of artifact, list, timeline, safety_case, view (content in a stated form, for another program to read), model, or other (any other kind).",
         },
         artifact_parts: {
           type: "object",
           additionalProperties: true,
           description:
-            "propose_artifact only, optional, for a list, a timeline or a safety case: parts of the artifact's suggested structure, where you have them; its " +
+            "propose_artifact only, optional, for a list, a timeline, a safety case or a view: parts of the artifact's suggested structure, where you have them; its " +
             "Steward writes what you leave out. A list: purpose and inclusion together, with exclusion, ordering, " +
             "entry_description and entry_fields optional. A timeline: purpose, span and inclusion together, with " +
             "exclusion and entry_description optional. A safety case: conclusion_claim_id, framework, not_covered, and system, deployment, " +
-            "standard and standard_of together. A model or other is proposed by its title alone, with no parts.",
+            "standard and standard_of together. A view: json_schema, the JSON Schema its content is to match. A model or other is proposed by its title alone, with no parts.",
         },
         merge_target_claim_id: {
           type: "string",

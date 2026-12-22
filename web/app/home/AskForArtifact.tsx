@@ -18,6 +18,7 @@ const KINDS = [
   { value: "model", word: "A model of how something works", what: "Its title", hint: "What it is a model of, in a line that tells it from others." },
   { value: "list", word: "A list", what: "What it lists", hint: "What qualifies an entry, clearly enough that a reader could check a candidate against it." },
   { value: "timeline", word: "A timeline", what: "What it is the timeline of", hint: "Of what, over what period, and what counts as an event." },
+  { value: "view", word: "A view for a site of mine to read", what: "What it is for and what it covers", hint: "What will read it, and what of the graph it needs. Your site reads the content as JSON at the artifact\u2019s own address." },
 ] as const;
 
 export function AskForArtifact({
@@ -75,6 +76,18 @@ export function AskForArtifact({
             What you have <span className={styles.optional}>optional; notes or a draft its Steward reads as a source. The artifact&rsquo;s text is the Steward&rsquo;s.</span>
           </span>
           <textarea name="material" rows={5} maxLength={60000} />
+        </label>
+      )}
+      {kind === "view" && (
+        <label>
+          <span>
+            The form your site needs{" "}
+            <span className={styles.optional}>
+              optional; a JSON Schema. Its Steward writes content that matches it, or tells you why the form had to change. A place marked{" "}
+              <code>&quot;x-minerval-node&quot;: true</code> holds a claim or another node, with its judgment.
+            </span>
+          </span>
+          <textarea name="json_schema" rows={8} maxLength={60000} spellCheck={false} />
         </label>
       )}
       {(options.length > 0 || mayMakeGraph) && (

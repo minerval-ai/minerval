@@ -870,6 +870,14 @@ export const MODEL_FIDELITY_DEF: Record<ListFidelity, string> = {
   ill_specified: "Its specification does not fix which model of which phenomenon this is, or quietly asserts something contested.",
 };
 
+// A view (#1807): the four words said of content in a stated form.
+export const VIEW_FIDELITY_DEF: Record<ListFidelity, string> = {
+  faithful: "Accurate to what it draws on, complete for its specification, current, and fair in what it selects and the form it gives it.",
+  incomplete: "Something its specification covers is known to be missing; the page says what.",
+  misleading: "Its selection, framing or form would lead a reader to a conclusion what it draws on does not support.",
+  ill_specified: "Its specification does not say what belongs in it, or quietly asserts something contested.",
+};
+
 // An artifact of another kind (#1324): the four words said of a document.
 export const OTHER_FIDELITY_DEF: Record<ListFidelity, string> = {
   faithful: "Accurate to what it draws on, complete for its specification, current, and fair in what it selects and how it presents it.",

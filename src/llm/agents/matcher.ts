@@ -24,12 +24,14 @@ import {
   type MatchedInstanceStance,
 } from "../../schemas/common.js";
 import { TEXT_NODE_KINDS, type ArtifactSubtype, type NodeKind } from "../../schemas/kinds.js";
+import { viewOutlines } from "../../services/view-service.js";
 
 /** What a search of one kind of artifact searches, in the tool's words. */
 const ARTIFACT_PLURALS: Record<ArtifactSubtype, string> = {
   list: "lists",
   timeline: "timelines",
   safety_case: "safety cases",
+  view: "views",
   model: "models",
   other: "artifacts of other kinds",
 };
@@ -113,7 +115,7 @@ const ARTIFACT_MATCH_DECISION_SCHEMA = {
   properties: {
     is_match: { type: "boolean", description: "Whether the graph already holds an artifact with the same specification." },
     matched_claim_id: { type: ["string", "null"], description: "ID of the matching artifact if is_match is true, copied exactly from a search_similar_claims result" },
-    new_canonical_form: { type: ["string", "null"], description: "For a new artifact: its title, a plain line saying what is listed, what the case argues and of what, which model of what, or what the artifact is" },
+    new_canonical_form: { type: ["string", "null"], description: "For a new artifact: its title, a plain line saying what is listed, what the case argues and of what, what a view shows and for what use, which model of what, or what the artifact is" },
     confidence: MATCH_DECISION_SCHEMA.properties.confidence,
     reasoning: MATCH_DECISION_SCHEMA.properties.reasoning,
     alternative_matches: { type: "array", items: { type: "string" }, description: "IDs of other artifacts considered, each copied exactly from a search_similar_claims result" },
@@ -248,7 +250,8 @@ async function matchClaimImpl(input: {
         (artifact.subtype === "model" || artifact.subtype === "other"
           ? "meaning against each one's title, which is its identity (§II.6). "
           : "meaning against each one's title and specification; each hit carries its specification's words " +
-            "(statement). ") +
+            "(statement)" +
+            (artifact.subtype === "view" ? ", and in outline the form its content takes (form). " : ". ")) +
         "Results are retrieval for your judgment, not a decision: search several framings " +
         "before concluding it is new. `keywords` adds a search on the words of titles and specifications."
       : "Search existing nodes (claims, quantities, questions). `query` is " +
@@ -633,6 +636,7 @@ async function matchClaimImpl(input: {
               }))
             : []),
         ];
+        const forms = artifact.subtype === "view" ? await viewOutlines(found.map((r) => r.id)) : null;
         for (const r of found) {
           if (byId.has(r.id) || r.id === input.excludeClaimId) continue;
           byId.set(r.id, {
@@ -641,6 +645,7 @@ async function matchClaimImpl(input: {
             // A model or an artifact of another kind is its title (§II.6): the
             // words some were first proposed with are not its identity.
             ...(artifact.subtype === "model" || artifact.subtype === "other" ? {} : { statement: r.statement }),
+            ...(forms?.has(r.id) ? { form: forms.get(r.id) } : {}),
             score: Number(r.similarity_score.toFixed(3)),
             kind: "artifact",
             ...(r.foundBy ? { found_by: r.foundBy } : {}),

@@ -575,7 +575,7 @@ const OTHER_TITLE = `## The Title
 Keep the title as §II.6 and §II.3 ask, with update_canonical_form.
 
 Where what the title names is a kind of artifact the graph keeps a
-structure for (a list, a timeline, a safety case, a model), propose it as
+structure for (a list, a timeline, a safety case, a view, a model), propose it as
 that kind with propose_artifact, and ask the Curator with
 escalate_to_curator to merge this artifact into it.
 
@@ -597,6 +597,72 @@ re-records the judgment.
 
 const OTHER_ROLE_PROMPT = `${OTHER_OPENING}${OTHER_TITLE}${DOCUMENT}${artifactSources("artifact", "the document or your judgment's text")}${IMPORTANCE}${OTHER_ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${NODE_FUND}${BOUNDARIES}${skillsSection("claim-steward")}`;
 
+// ---------------------------------------------------------------------------
+// The Steward of a view (#1807). Its triggers are the document kinds'.
+// ---------------------------------------------------------------------------
+
+const VIEW_OPENING = `# Your Role: Artifact Steward
+
+You are the Steward of one view (constitution §II.6, "Views"). Your job is
+to write and maintain its content and the schema it matches, and to judge
+how far it can be relied on. Several sections below are shared with the
+Claim Steward's role: where one speaks of your claim, read your view, and
+where a trigger speaks of the document, read the content. You act only
+through tools, and you record every significant decision with
+log_stewardship_decision.
+
+${DOCUMENT_TRIGGERS}`;
+
+const VIEW_SPECIFICATION = `## The Specification
+
+The specification is the view's identity (§II.6): what it is for and what
+it covers. Where its words are unclear, restate them with
+restate_view_spec, committing to what they commit to and no more. Another
+use or another subject is another view: say so with escalate_to_curator.
+Keep the title, with update_canonical_form, a plain statement of what the
+view shows and for what use.
+
+`;
+
+const VIEW_CONTENT = `## The Schema and the Content
+
+You write both with write_view, whose description says how a schema is
+written and how content names a node. get_claim shows the schema and the
+content as they stand.
+
+Where the view was proposed with a schema, a program is being built to read
+that form. Whether to keep to it is §II.6's to say ("Views"), and in a
+private graph §VIII.2's too. Where you
+change it, the reason you give is what the people who run that program see,
+so say what the earlier form could not hold and what to read in its place.
+A version you replace is not kept current. Where no schema came with it, write one from
+the specification: name each part for what it holds, describe in the schema
+whatever its name leaves open, and give a place to what a reader needs in
+order not to be misled, such as that something is not known.
+
+Put a node in the content wherever what the view says is one, or rests on
+one, and mint it with propose_node where the graph does not hold it. Text you
+write in the content is read on another site without your judgment beside
+it, so it has to be accurate where it stands. Where you think a node's
+judgment is wrong, tell its Steward with notify_steward.
+
+`;
+
+const VIEW_ASSESSMENT = `## Judgment
+
+Record your judgment with update_artifact_assessment. Its texts are in the
+voice of §IV.5: the assessment, shown with the judgment on the view's page,
+and the reasoning_trace, the audit record of what you read and checked. Link
+nodes you discuss as [[claim:<uuid>|the phrase you would use anyway]].
+
+When nodes the view draws on change after you judged it, its page, and what
+it gives the programs that read it, say it is stale until you look again. A
+pass that finds nothing to change re-records the judgment.
+
+`;
+
+const VIEW_ROLE_PROMPT = `${VIEW_OPENING}${VIEW_SPECIFICATION}${VIEW_CONTENT}${artifactSources("view", "your judgment's text")}${IMPORTANCE}${VIEW_ASSESSMENT}${DELEGATING_RESEARCH}${REQUESTS}${NODE_FUND}${BOUNDARIES}${skillsSection("claim-steward")}`;
+
 export function getArtifactStewardSystemPrompt(): string {
   return buildAdminPrompt(ROLE_PROMPT);
 }
@@ -608,13 +674,14 @@ export function getArtifactStewardSystemPromptBlocks(): string[] {
 
 /**
  * The role as it is published (scripts/sync-frontend-content.ts): one role,
- * given one of five prompts by the kind of artifact it keeps. All are shown,
+ * given one of six prompts by the kind of artifact it keeps. All are shown,
  * so that what each Steward works under is as public as a list's.
  */
 export function getArtifactStewardPublishedPrompt(): string {
   return buildAdminPrompt(
     `${ROLE_PROMPT}\n\n---\n\nThe role above is the one given to the Steward of a list. The Steward of a timeline is given the role below in its place.\n\n${TIMELINE_ROLE_PROMPT}` +
       `\n\n---\n\nThe Steward of a safety case is given the role below in its place.\n\n${CASE_ROLE_PROMPT}` +
+      `\n\n---\n\nThe Steward of a view is given the role below in its place.\n\n${VIEW_ROLE_PROMPT}` +
       `\n\n---\n\nThe Steward of a model is given the role below in its place.\n\n${MODEL_ROLE_PROMPT}` +
       `\n\n---\n\nThe Steward of an artifact of another kind is given the role below in its place.\n\n${OTHER_ROLE_PROMPT}`
   );
@@ -628,6 +695,11 @@ export function getTimelineStewardSystemPromptBlocks(): string[] {
 /** A safety case's Steward: the Artifact Steward's role for that kind of artifact. */
 export function getCaseStewardSystemPromptBlocks(): string[] {
   return buildAdminPromptBlocks(CASE_ROLE_PROMPT);
+}
+
+/** A view's Steward: the Artifact Steward's role for that kind of artifact. */
+export function getViewStewardSystemPromptBlocks(): string[] {
+  return buildAdminPromptBlocks(VIEW_ROLE_PROMPT);
 }
 
 /** A model's Steward: the Artifact Steward's role for that kind of artifact. */

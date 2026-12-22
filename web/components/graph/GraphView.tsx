@@ -161,8 +161,8 @@ const ARTIFACT_GLOSS = {
     "An artifact of a kind the graph keeps no structure for: a document its Steward keeps, presenting nodes as the graph holds them. It is judged for how far it can be relied on, not for truth (constitution §II.6).",
 } as const;
 
-const ARTIFACT_WORD: Record<string, string> = { safety_case: "safety case", list: "list", timeline: "timeline", model: "model", other: "artifact" };
-const FIDELITY_OF: Record<string, "list" | "timeline" | "case" | "model" | "artifact"> = { safety_case: "case", list: "list", timeline: "timeline", model: "model", other: "artifact" };
+const ARTIFACT_WORD: Record<string, string> = { safety_case: "safety case", list: "list", timeline: "timeline", view: "view", model: "model", other: "artifact" };
+const FIDELITY_OF: Record<string, "list" | "timeline" | "case" | "view" | "model" | "artifact"> = { view: "view", safety_case: "case", list: "list", timeline: "timeline", model: "model", other: "artifact" };
 
 /** What a node is, in a word: a claim, a quantity, a question, a list or a safety case. */
 function kindWord(c: Pick<ClaimBits, "kind" | "artifactSubtype">): string {

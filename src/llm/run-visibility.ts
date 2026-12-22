@@ -157,6 +157,8 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   remove_model_relation: { reads: "public", why: "confirms the run's own write to public graph records" },
   update_model_assessment: { reads: "public", why: "confirms the run's own write to public graph records" },
   write_artifact_document: { reads: "public", why: "confirms the run's own write to public graph records" },
+  write_view: { reads: "public", why: "confirms the run's own write to public graph records" },
+  restate_view_spec: { reads: "public", why: "confirms the run's own write to public graph records" },
   update_artifact_assessment: { reads: "public", why: "confirms the run's own write to public graph records" },
   add_argument: { reads: "public", why: "confirms the run's own write to public graph records" },
   add_decomposition_edge: { reads: "public", why: "confirms the run's own write to public graph records" },

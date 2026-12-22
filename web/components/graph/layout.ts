@@ -5,8 +5,8 @@ import type {
 import { orderByMention } from "@/lib/claim-links";
 
 /** Which artifact a node's detail is, from the part it carries. */
-export function artifactSubtypeOfDetail(detail: Pick<ClaimDetail, "safety_case" | "list" | "timeline" | "model" | "artifact">): ArtifactSubtype | null {
-  return detail.safety_case ? "safety_case" : detail.list ? "list" : detail.timeline ? "timeline" : detail.model ? "model" : detail.artifact ? "other" : null;
+export function artifactSubtypeOfDetail(detail: Pick<ClaimDetail, "safety_case" | "list" | "timeline" | "view" | "model" | "artifact">): ArtifactSubtype | null {
+  return detail.safety_case ? "safety_case" : detail.list ? "list" : detail.timeline ? "timeline" : detail.view ? "view" : detail.model ? "model" : detail.artifact ? "other" : null;
 }
 import { isAssumesRelation } from "@/lib/ontology";
 import { liveBountyMicro } from "@/lib/prizes";

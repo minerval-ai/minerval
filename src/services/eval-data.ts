@@ -261,6 +261,7 @@ export const COPIED: readonly string[] = [
   "usage_reports",
   "usage_reports_received",
   "versions_run",
+  "view_versions",
 ];
 
 /**

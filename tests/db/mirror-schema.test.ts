@@ -64,6 +64,7 @@ const TABLES = [
   "source_interests",
   "source_segments",
   "sources",
+  "view_versions",
 ];
 
 /** The guard's own error code. */

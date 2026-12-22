@@ -62,6 +62,7 @@ const PER_GRAPH = new Set([
   "quantity_cuts",
   "quantity_definitions",
   "artifact_specs",
+  "view_versions",
   "sources",
 ]);
 

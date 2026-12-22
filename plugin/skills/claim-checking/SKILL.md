@@ -232,7 +232,7 @@ skill bundles it in full, and the section numbers below point into it.
   `open`, `ill_posed`, `unknown`); `ill_posed` means it rests on a false
   presupposition, which is worth saying.
 - **A list's judgment is about the list.** A node of kind `artifact` (§II.6)
-  is a list, a timeline, a safety case, a model, or an artifact of another kind
+  is a list, a timeline, a safety case, a view, a model, or an artifact of another kind
   (`artifact_subtype` `other`). A list's entries meet criteria in `list.spec`: each a node the
   graph holds (its judgment in `list.nodes`) or a thing named that it holds no
   node for. It is judged for how far it can be relied on under them
@@ -282,6 +282,15 @@ skill bundles it in full, and the section numbers below point into it.
   a model can be a useful approximation while an assumption of it is
   false. A model its Steward has not yet assessed has its title and no
   description.
+- **A view's judgment is about the view.** A view (`view` on `get_claim`;
+  `get_view` for the content alone, `get_view_schema` for the JSON Schema it
+  matches) is content in a stated form, made for another program to read.
+  Each node in it carries the graph's own judgment as of your read: cite
+  that for what the node says. `fidelity` and `stale` are the view's. A
+  program built on a view names the schema version it was written for
+  (`version`); once a later schema replaces it, `superseded` says when and
+  why, and the data stays as it last stood, so its judgments are no longer
+  the graph's current ones.
 - **An artifact of another kind** (`artifact` on `get_claim`) is a
   document its Steward keeps, judged for fidelity as a list is. Cite the
   nodes it presents for what they assert, each with its own verdict.

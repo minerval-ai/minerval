@@ -70,6 +70,7 @@ import {
   sourceInterests,
   sourceSegments,
   sources,
+  viewVersions,
 } from "../db/schema.js";
 import { canonicalContent } from "./run-log.js";
 
@@ -215,6 +216,8 @@ const ENTRIES: readonly TableEntry[] = [
   { table: listEntries },
   { table: modelRelations },
   { table: artifactDocuments },
+  // A view's schemas and the content of each (#1807).
+  { table: viewVersions },
   {
     table: claimInstances,
     keepWhenReferenced: `detached_at = COALESCE(detached_at, now()), detached_reason = COALESCE(detached_reason, 'Withdrawn by the public graph.')`,

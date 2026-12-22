@@ -13,6 +13,7 @@ import { ListView, ListRail } from "@/components/list/ListView";
 import { TimelineView, TimelineRail } from "@/components/timeline/TimelineView";
 import { CaseView, CaseRail } from "@/components/case/CaseView";
 import { ModelView, ModelRail } from "@/components/model/ModelView";
+import { ViewArtifactView, ViewArtifactRail } from "@/components/artifact/ViewArtifactView";
 import { OtherArtifactView, OtherArtifactRail } from "@/components/artifact/OtherArtifactView";
 import { RequestsRail } from "@/components/request/Requests";
 import { WaitingMessagesRail } from "./WaitingMessages";
@@ -110,7 +111,9 @@ export function ClaimMargins({
   // A model (#488) and an artifact of another kind (#1324) keep a
   // document; a model's page adds its gears, its relations and its regimes.
   const isModel = detail.claim.kind === "artifact" && !isList && !isTimeline && !isCase && !!detail.model;
-  const isOther = detail.claim.kind === "artifact" && !isList && !isTimeline && !isCase && !isModel && !!detail.artifact;
+  // A view (#1807) is content in a stated form, which other sites read.
+  const isView = detail.claim.kind === "artifact" && !!detail.view;
+  const isOther = detail.claim.kind === "artifact" && !isList && !isTimeline && !isCase && !isModel && !isView && !!detail.artifact;
   const hasSubclaims = (detail.tree?.children?.length ?? 0) > 0;
   return (
     <div className={styles.bleed}>
@@ -126,6 +129,8 @@ export function ClaimMargins({
             <CaseRail detail={detail} />
           ) : isModel ? (
             <ModelRail detail={detail} />
+          ) : isView ? (
+            <ViewArtifactRail detail={detail} />
           ) : isOther ? (
             <OtherArtifactRail detail={detail} />
           ) : isQuestion ? (
@@ -174,6 +179,8 @@ export function ClaimMargins({
             <CaseView detail={detail} fixture={source === "fixture"} />
           ) : isModel ? (
             <ModelView detail={detail} fixture={source === "fixture"} />
+          ) : isView ? (
+            <ViewArtifactView detail={detail} fixture={source === "fixture"} />
           ) : isOther ? (
             <OtherArtifactView detail={detail} fixture={source === "fixture"} />
           ) : isQuestion ? (

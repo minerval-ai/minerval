@@ -50,6 +50,7 @@ import {
   type ProposedArtifact,
   type TextNodeKind,
 } from "../schemas/kinds.js";
+import { schemaOutline } from "../schemas/view-schema.js";
 import { artifactIdentityText, listSpecLines } from "./artifact-service.js";
 import { mintArtifact, sendProposalMaterial } from "./artifact-mint.js";
 import { caseSpecLines, conclusionOf } from "./safety-case-service.js";
@@ -504,7 +505,12 @@ async function materializeProposedArtifact(contribution: {
       context:
         `An accepted propose_artifact contribution matched this ${ARTIFACT_NOUNS[proposed.subtype]}. ` +
         `${namedByTitle(proposed.subtype) ? "Proposed as" : "Proposed specification"}: "${statement}"` +
-        (parts.length > 0 ? `\n${parts.join("\n")}` : ""),
+        // A view's Steward is given the schema asked for as it was written: serving that use too may take it.
+        (proposed.subtype === "view" && proposed.parts
+          ? `\nThe JSON Schema it was proposed with: ${JSON.stringify(proposed.parts.json_schema)}`
+          : parts.length > 0
+            ? `\n${parts.join("\n")}`
+            : ""),
     });
     await sendProposalMaterial({
       artifactId: match.matched_claim_id,
@@ -521,7 +527,7 @@ async function materializeProposedArtifact(contribution: {
   const title = firstLine(match.new_canonical_form) ?? firstLine(statement)!;
   let embedding: number[] | undefined;
   try {
-    embedding = await generateEmbedding(artifactIdentityText(title, statement, parts));
+    embedding = await generateEmbedding(artifactIdentityText(title, statement, proposed.subtype === "view" ? [] : parts));
   } catch {
     // Proceed without an embedding, as a proposed claim does; the backfill makes it.
   }
@@ -576,6 +582,9 @@ export function artifactPartLines(proposed: ProposedArtifact, conclusionText: st
       return listSpecLines(proposed.parts);
     case "safety_case":
       return caseSpecLines(proposed.parts, conclusionText);
+    case "view":
+      // The form asked for is evidence of the use the view serves (§II.6).
+      return proposed.parts ? [`The form its content is to take: ${schemaOutline(proposed.parts.json_schema)}`] : [];
     case "model":
     case "other":
       // Identified by the title alone (§II.6): no parts.

@@ -200,6 +200,7 @@ const id = {
   caseSuccession: randomUUID(),
   model: randomUUID(),
   rivalModel: randomUUID(),
+  view: randomUUID(),
   modelRival: randomUUID(),
   listEntry: randomUUID(),
   listNamedEntry: randomUUID(),
@@ -395,6 +396,22 @@ async function seedPublicGraph(): Promise<void> {
   await ins(pub, "artifact_documents", {
     claim_id: id.model,
     body: `Spared muscle cells dedifferentiate and divide. [claim:${id.child}]`,
+  });
+  await claim("view", "What is known of zebrafish heart regrowth, for a lab's site", 12, { kind: "artifact" });
+  await ins(pub, "artifact_specs", {
+    claim_id: id.view,
+    subtype: "view",
+    statement: "For a lab's site: where each finding on zebrafish heart regrowth stands.",
+    created_by: "user",
+  });
+  await ins(pub, "view_versions", {
+    claim_id: id.view,
+    version: 1,
+    json_schema: JSON.stringify({ type: "array", items: { "x-minerval-node": true } }),
+    content: JSON.stringify([{ $node: id.child }]),
+    revision: 1,
+    content_at: "2026-01-02T00:00:00Z",
+    created_by: "user",
   });
   await ins(pub, "model_relations", {
     id: id.modelRival,
@@ -705,7 +722,7 @@ describe("applying: a mirror from nothing", () => {
       feed_id: last.feed_id,
       key_id: keyIdOf(publicKeyString(signing.publicKey)),
       public_web_base_url: "https://public.example",
-      searchable_claims: 13,
+      searchable_claims: 14,
       last_refusal: null,
     });
     expect(Date.parse(status.applied_at!)).toBeGreaterThanOrEqual(Date.parse(last.cut_at));

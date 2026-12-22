@@ -91,6 +91,7 @@ import {
   getCaseStewardSystemPromptBlocks,
   getModelStewardSystemPromptBlocks,
   getOtherArtifactStewardSystemPromptBlocks,
+  getViewStewardSystemPromptBlocks,
 } from "../prompts/artifact-steward.js";
 import {
   executeDocumentArtifactTool,
@@ -99,6 +100,7 @@ import {
   MODEL_ASSESSMENT_TOOL,
   OTHER_ASSESSMENT_TOOL,
 } from "../tools/document-artifact-tools.js";
+import { executeViewTool, getViewToolDefinitions } from "../tools/view-tools.js";
 import { executeArtifactProposalTool, getArtifactProposalToolDefinition } from "../tools/artifact-proposal-tools.js";
 import { executeNodeProposalTool, getNodeProposalToolDefinition } from "../tools/node-proposal-tools.js";
 import { CASE_ASSESSMENT_TOOL, executeCaseTool, getCaseToolDefinitions } from "../tools/case-tools.js";
@@ -203,6 +205,7 @@ const ARTIFACT_ASSESSMENT_TOOL: Record<ArtifactSubtype, string> = {
   list: LIST_ASSESSMENT_TOOL,
   timeline: TIMELINE_ASSESSMENT_TOOL,
   safety_case: CASE_ASSESSMENT_TOOL,
+  view: OTHER_ASSESSMENT_TOOL,
   model: MODEL_ASSESSMENT_TOOL,
   other: OTHER_ASSESSMENT_TOOL,
 };
@@ -409,6 +412,7 @@ export function defaultTask(
   const tool = kind === "artifact" ? ARTIFACT_ASSESSMENT_TOOL[subtype ?? "list"] : ASSESSMENT_TOOL[kind];
   const isModel = kind === "artifact" && subtype === "model";
   const isOther = kind === "artifact" && subtype === "other";
+  const isView = kind === "artifact" && subtype === "view";
   const record =
     kind === "quantity"
       ? `the estimate
@@ -425,7 +429,7 @@ rests on, and both texts)`
           ? `the assessment
 (${MODEL_ASSESSMENT_TOOL}, with its fidelity, its coherence, how it does in
 each regime, how it stands among its rivals, and both texts)`
-          : isOther
+          : isOther || isView
           ? `the assessment
 (${OTHER_ASSESSMENT_TOOL}, with its fidelity and both texts)`
           : kind === "artifact"
@@ -462,6 +466,18 @@ ${passNote}
 Read the model with get_claim: its specification, its description where you
 have written one, the nodes it presents with their current verdicts, its
 relations, and whether anything it draws on moved since it was judged.`
+      : isView
+      ? `You own this view: its specification, its schema, its content and its
+judgment. Your role describes what that involves. How you go about this pass
+is your judgment.
+
+${passNote}
+
+Read the view with get_claim: its specification, its schema where it has one,
+its content where you have written it, each node in it with its current
+verdict, and whether anything it draws on moved since it was judged. Start
+from the specification: form your own view of what it calls for before you
+rely on the form asked for or on what is already there.`
       : isOther
       ? `You own this artifact: its specification, its document and its judgment.
 Your role describes what that involves. How you go about this pass is your
@@ -891,7 +907,7 @@ async function runClaimStewardImpl(input: {
   const kind = (claimRow?.kind ?? "claim") as NodeKind;
   const kindRole =
     kind === "question" ? "question_steward" : kind === "artifact" ? "artifact_steward" : "claim_steward";
-  // Which artifact (§II.6): a list, a safety case, a model and an artifact of
+  // Which artifact (§II.6): a list, a safety case, a view, a model and an artifact of
   // another kind have one role, and each its own tools and prompt.
   const subtype = kind === "artifact" ? await artifactSubtypeOf(input.claimId) : null;
   const isCase = subtype === "safety_case";
@@ -997,6 +1013,8 @@ async function runClaimStewardImpl(input: {
           ? getModelToolDefinitions()
           : subtype === "other"
             ? getOtherArtifactToolDefinitions()
+            : subtype === "view"
+            ? getViewToolDefinitions()
             : kind === "artifact"
               ? getListToolDefinitions(subtype === "timeline" ? "timeline" : "list")
               : getQuantityToolDefinitions()),
@@ -1137,6 +1155,8 @@ ${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${unreviewedNot
           ? getModelStewardSystemPromptBlocks()
           : subtype === "other"
             ? getOtherArtifactStewardSystemPromptBlocks()
+            : subtype === "view"
+              ? getViewStewardSystemPromptBlocks()
             : subtype === "timeline"
               ? getTimelineStewardSystemPromptBlocks()
             : kind === "artifact"
@@ -1359,6 +1379,14 @@ ${task.text}\n\n${PAYER_TOLD}${fundNote ? `\n\n${fundNote}` : ""}${unreviewedNot
         context: input.context,
       });
       if (caseOutput !== null) return caseOutput;
+    } else if (subtype === "view") {
+      const viewOutput = await executeViewTool(name, toolInput, {
+        claimId: input.claimId,
+        model,
+        trigger: input.trigger,
+        context: input.context,
+      });
+      if (viewOutput !== null) return viewOutput;
     } else if (documentSubtype) {
       const documentOutput = await executeDocumentArtifactTool(name, toolInput, {
         claimId: input.claimId,

@@ -42,6 +42,7 @@ import { KindError } from "../../services/node-kind.js";
 import { conclusionOf } from "../../services/safety-case-service.js";
 import { matchClaim } from "../agents/matcher.js";
 import { matcherUnavailable } from "./matcher-tools.js";
+import { VIEW_SCHEMA_WORDS } from "./view-tools.js";
 
 type Tool = Anthropic.Tool;
 
@@ -53,7 +54,7 @@ export function getArtifactProposalToolDefinition(): Tool {
     description:
       "Propose an artifact the graph does not hold (§II.6): knowledge not best held as one claim, quantity or question. " +
       "A list (entries that meet stated criteria), a timeline (a list whose entries are dated, read in the order of their dates), a safety case (one conclusion about one system in one deployment, to a stated " +
-      "standard), a model (an explicit account of how something works: its moving parts, how they interact, and what that " +
+      "standard), a view (content in a form a JSON Schema states, for another program such as a site to read), a model (an explicit account of how something works: its moving parts, how they interact, and what that " +
       "explains or predicts), or other (an artifact of another kind, whose Steward keeps a document). The Matcher decides " +
       "first whether the graph already holds the same artifact, searching artifacts of that kind only: " +
       "a match names it and nothing is made. Otherwise the artifact is minted and handed to a Steward of its own; you do not " +
@@ -68,19 +69,20 @@ export function getArtifactProposalToolDefinition(): Tool {
         specification: {
           type: "string",
           description:
-            "For a list, a timeline or a safety case, its specification: what it is for and what it covers, in words a reader " +
+            "For a list, a timeline, a safety case or a view, its specification: what it is for and what it covers, in words a reader " +
             "could check a candidate against (for a list, what qualifies an entry; for a timeline, what it is the timeline of, over " +
             "what period, and what counts as an event; for a safety case, the conclusion about which system in which deployment, " +
-            "to whose standard). For a model or other, its title, which names it and says what tells it from others and no more.",
+            "to whose standard; for a view, what reads it and what it covers). For a model or other, its title, which names it and says what tells it from others and no more.",
         },
         parts: {
           type: "object",
           additionalProperties: true,
           description:
-            "Optional, for a list, a timeline or a safety case: parts of the kind's structure; its Steward writes what you leave out. A list: purpose and inclusion together, " +
+            "Optional, for a list, a timeline, a safety case or a view: parts of the kind's structure; its Steward writes what you leave out. A list: purpose and inclusion together, " +
             "with exclusion, ordering, entry_description and entry_fields optional. A timeline: purpose, span and " +
             "inclusion together, with exclusion and entry_description optional. A safety case: conclusion_claim_id, framework (assurance_2_cae or " +
-            "none), not_covered, and system, deployment, standard and standard_of together. A model or other takes none.",
+            "none), not_covered, and system, deployment, standard and standard_of together. A view: json_schema, the form its use needs. " +
+            `${VIEW_SCHEMA_WORDS} A model or other takes none.`,
         },
         material: {
           type: "string",
@@ -119,7 +121,7 @@ export async function executeArtifactProposalTool(
   if (typeof input.reasoning !== "string" || !input.reasoning.trim()) return fail("Say why the graph needs this artifact.");
   const materialBody = typeof input.material === "string" && input.material.trim() ? input.material : null;
   if (materialBody && subtype !== "model" && subtype !== "other") {
-    return fail("Material is for a model or an artifact of no kind. Propose a list or a safety case by its specification and parts.");
+    return fail("Material is for a model or an artifact of no kind. Any other artifact is proposed by its specification and parts.");
   }
   const parsed = proposedArtifactSchema.safeParse({
     subtype,
@@ -171,7 +173,7 @@ export async function executeArtifactProposalTool(
     const title = (match.new_canonical_form ?? statement).trim().split(/\n/)[0]!.slice(0, 300);
     let embedding: number[] | undefined;
     try {
-      embedding = await generateEmbedding(artifactIdentityText(title, statement, parts));
+      embedding = await generateEmbedding(artifactIdentityText(title, statement, proposed.subtype === "view" ? [] : parts));
     } catch {
       // Minted without an embedding, as a proposed claim is.
     }
