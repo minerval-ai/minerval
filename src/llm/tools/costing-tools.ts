@@ -25,6 +25,7 @@ import {
   stewardTierCostEstimates,
 } from "../../services/cost-estimate-service.js";
 import { CONSISTENCY_SWEEP_MIN_NODES, consistencySweepPrice } from "../../services/action-service.js";
+import { capMicroUsd } from "../../services/owl.js";
 import { getEffectiveAllocationPolicy } from "../../services/allocation-policy-service.js";
 import { reviewCostEstimateMicroUsd } from "../../services/contribution-service.js";
 import { hasExplicitRates, ratesForModel } from "../pricing.js";
@@ -92,6 +93,9 @@ async function ledgerBudgetMicroUsd(kind: string, variant: string): Promise<numb
       return estimateLedgerKindCostMicroUsd(kind);
     case "request":
       return variant === "scope" ? estimateLedgerKindCostMicroUsd("request_scope") : null;
+    case "correspondent_run":
+      // What openDueAgentRuns (action-service.ts) prices each run's row at.
+      return capMicroUsd("correspondent_run");
     case "consistency_sweep":
       // A sweep of the smallest partition: the floor, not a typical price.
       return (await sweepPricing(variant === "strong" ? "strong" : "standard")).floorMicroUsd;
