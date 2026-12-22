@@ -44,7 +44,7 @@ import {
   type Holder,
   type ReferRecommendation,
 } from "./gate-kinds.js";
-import { dueUnder, faceOfGate, gateOf, modesFor, type ModeFound } from "./gate-settings-service.js";
+import { administersGate, dueUnder, faceOfGate, gateOf, modesFor, type ModeFound } from "./gate-settings-service.js";
 import { VERDICT_DESCRIPTOR, citedRefs, hasRefsLine, pageRoot, partCommitment, type LeafRecord } from "./page-fingerprint.js";
 
 /** Whether a page is recorded under the construction whose parts carry the public ids they cite (#1157). */
@@ -76,6 +76,8 @@ export interface GateActor extends Actor {
   /** The parties they hold `consent` for. */
   consentParties: readonly string[];
   direct: boolean;
+  /** The private graphs they administer: each one's gates are theirs (gate-settings-service.ts, administersGate). */
+  graphs?: readonly string[];
 }
 
 type ItemStanding = "consented" | "held" | "waiting";
@@ -1735,7 +1737,7 @@ export async function gateQueue(
   const crossingOf = async (release: ReleaseRow): Promise<Record<string, unknown>> => {
     const known = crossings.get(release.boundary_id);
     if (known) return known;
-    const named = actor.administer || actor.clearance.includes(release.page_label);
+    const named = (await administersGate({ administer: actor.administer ?? false, graphs: actor.graphs }, release.boundary_id)) || actor.clearance.includes(release.page_label);
     const face = named ? null : await faceOfGate(release.boundary_id);
     const crossing = {
       gate_id: release.boundary_id,
@@ -2499,7 +2501,7 @@ export async function outsideRecord(releaseId: string, nodeId: string): Promise<
  * same counts as the tables' owner.
  */
 export async function gateBacklog(
-  reader: { clearance: readonly string[]; administer: boolean; consentParties: readonly string[] },
+  reader: { clearance: readonly string[]; administer: boolean; consentParties: readonly string[]; graphs?: readonly string[] },
   opts: { boundaryId?: string } = {}
 ): Promise<Record<string, unknown>> {
   const authority = reader.administer || reader.consentParties.length > 0;
@@ -2552,14 +2554,25 @@ export async function gateBacklog(
     }
     return { lines: [...lines.values()], gatesSeen };
   };
-  const { lines, gatesSeen } = authority ? await bothSides(read) : await read();
+  const all = authority ? await bothSides(read) : await read();
+  // An authority is given every gate's counts as the tables' owner, which no clearance limits. A private graph's
+  // gate is not theirs by that: it is counted only for those who read its label or administer the graph.
+  const { graphOfGate } = await import("./gate-settings-service.js");
+  const gatesSeen = new Map<string, { to: string; to_outside: boolean; visible: boolean }>();
+  for (const [id, seen] of all.gatesSeen) {
+    const graph = await graphOfGate(id);
+    const gate = graph === null ? null : await gateOf(id);
+    if (graph !== null && !(reader.graphs ?? []).includes(graph) && !(gate && reader.clearance.includes(gate.from_label))) continue;
+    gatesSeen.set(id, seen);
+  }
+  const lines = all.lines.filter((l) => gatesSeen.has(l.gate));
   // Where things come from: the label's name for those who read it and for administrators, who define
   // the labels; for anyone else the face that label shows on this side, where it shows one.
   const from = new Map<string, string>();
   for (const id of gatesSeen.keys()) {
     const gate = await gateOf(id);
     if (!gate) continue;
-    if (reader.administer || reader.clearance.includes(gate.from_label)) from.set(id, gate.from_label);
+    if ((await administersGate(reader, id)) || reader.clearance.includes(gate.from_label)) from.set(id, gate.from_label);
     else {
       const face = await faceOfGate(id);
       if (face) from.set(id, face);

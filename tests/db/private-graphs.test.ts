@@ -137,11 +137,15 @@ afterAll(async () => {
     // The policies this deployment's boundaries start with are written when a
     // release is first asked for; a later file in this database counts its own.
     await rawQuery(`DELETE FROM redaction_policies`);
+    // A graph's gate, once set, keeps its setting at the graph's label.
+    await rawQuery(`DELETE FROM gate_settings WHERE sensitivity_label = ANY($1::text[])`, [labels]);
+    await rawQuery(`DELETE FROM gates WHERE sensitivity_label = ANY($1::text[])`, [labels]);
     await rawQuery(`DELETE FROM permission_grants`);
     await rawQuery(`DELETE FROM provider_clearances WHERE label = ANY($1::text[])`, [labels]);
     await rawQuery(`DELETE FROM label_reads WHERE label = ANY($1::text[]) OR reads = ANY($1::text[])`, [labels]);
     await rawQuery(`UPDATE private_graphs SET base_label = NULL`);
     await rawQuery(`DELETE FROM labels WHERE graph_id IS NOT NULL`);
+    await rawQuery(`DELETE FROM parties WHERE graph_id IS NOT NULL`);
     await rawQuery(`DELETE FROM private_graphs`);
     await rawQuery(`DELETE FROM organization_members WHERE organization_id = ANY($1::uuid[])`, [made.organizations]);
     await rawQuery(`DELETE FROM parties WHERE NOT (id = ANY($1::uuid[]))`, [partiesBefore]);
@@ -414,5 +418,53 @@ describe("the database", () => {
     expect(await policy(aliceGraph.base_label, null)).toBe("MVL22");
     expect(await policy(aliceGraph.base_label, bobGraph.base_label)).toBe("MVL22");
     expect(await policy("internal", aliceGraph.base_label)).toBe("MVL22");
+  });
+});
+
+describe("a graph's gate, beside the deployment's own", () => {
+  it("is its administrators' to set and to read, and no part of it is the deployment's administrators'", async () => {
+    // Alice turns her gate on, which makes its boundary, its policy and the party that stands for the graph.
+    const set = await as(alice, { method: "PUT", url: `/private-graphs/${aliceGraph.id}/gate`, payload: { propose_new_nodes: true, mode: "person" } });
+    expect(set.statusCode, set.body).toBe(200);
+    const [boundary] = await system(() =>
+      rawQuery<{ boundary_id: string }>(`SELECT DISTINCT boundary_id FROM redaction_policies WHERE from_label = $1`, [aliceGraph.base_label])
+    );
+    const [party] = await system(() => rawQuery<{ id: string; name: string }>(`SELECT id, name FROM parties WHERE graph_id = $1`, [aliceGraph.id]));
+    expect(boundary?.boundary_id).toBeTruthy();
+    expect(party?.id).toBeTruthy();
+
+    {
+      // The deployment's administrator is not shown the gate, its label, its counts or its party.
+      const gates = await as(admin, { url: "/gates" });
+      expect(gates.statusCode).toBe(200);
+      expect(gates.body).not.toContain(boundary!.boundary_id);
+      expect(gates.body).not.toContain(aliceGraph.base_label);
+      const backlog = await as(admin, { url: "/gate/backlog" });
+      expect(backlog.body).not.toContain(boundary!.boundary_id);
+      expect(backlog.body).not.toContain(aliceGraph.base_label);
+      const parties = await as(admin, { url: "/parties" });
+      expect(parties.statusCode).toBe(200);
+      expect(parties.body).not.toContain(party!.id);
+      expect(parties.body).not.toContain(party!.name);
+
+      // Nor may they set it, or give anyone the permission to consent for the graph.
+      const mode = await as(admin, { method: "PUT", url: `/gates/${boundary!.boundary_id}/settings`, payload: { mode: "open" } });
+      expect([mode.statusCode, mode.json().code], mode.body).toEqual([403, "NOT_YOURS_TO_SET"]);
+      const whole = await as(admin, { method: "PUT", url: `/gates/${boundary!.boundary_id}`, payload: { backlog_visible: false } });
+      expect([whole.statusCode, whole.json().code], whole.body).toEqual([403, "NOT_YOURS_TO_SET"]);
+      const consent = await as(admin, { method: "POST", url: "/permissions/grants", payload: { permission: "consent", account_id: bob.id, party_id: party!.id } });
+      expect(consent.json().code, consent.body).toBe("UNKNOWN_PARTY");
+      const [setting] = await system(() => rawQuery<{ id: string }>(`SELECT id FROM gate_settings WHERE boundary_id = $1 AND ended_at IS NULL`, [boundary!.boundary_id]));
+      const end = await as(admin, { method: "DELETE", url: `/gates/settings/${setting!.id}` });
+      expect(end.json().code, end.body).toBe("SETTING_NOT_FOUND");
+
+      // Its owner, who reads its label, is shown it among the gates, as theirs to set.
+      const own = await as(alice, { url: "/gates" });
+      const mine = (own.json().gates as Array<Record<string, any>>).find((g) => g.gate_id === boundary!.boundary_id);
+      expect(mine?.from).toBe(aliceGraph.base_label);
+      expect(mine?.you_may_set.the_gate_as_a_whole).toBe(true);
+      // Another graph's owner is not.
+      expect((await as(bob, { url: "/gates" })).body).not.toContain(boundary!.boundary_id);
+    }
   });
 });
