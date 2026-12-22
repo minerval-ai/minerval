@@ -18,6 +18,7 @@ import {
   runCallerQuery,
   runReadOnlyQuery,
 } from "../../src/services/sql-service.js";
+import { openActionsForNodes } from "../../src/services/open-actions-service.js";
 import { SQL_TEST_PASSWORD, SQL_TEST_ROLE, TEST_DATABASE_URL } from "./urls.js";
 import { seedAction, seedAllocation, seedClaim, seedUser } from "./helpers.js";
 
@@ -36,7 +37,7 @@ const REVIEWED_COLUMNS: Record<string, string[]> = {
   tags: ["slug", "name", "description", "status", "node_count"],
   sources: ["id", "url", "title", "source_type", "publisher", "published_date", "doi", "retrieved_at"],
   instances: ["id", "node_id", "source_id", "stance", "speaker", "publication", "source_date", "verbatim_head", "created_at", "detached_at"],
-  ledger: ["action_id", "kind", "variant", "target_node_id", "target_ref", "label", "status", "spent_owls", "opened_at", "updated_at", "waiting_on", "waiting_since", "next_attempt_at", "extraction", "extraction_started_at", "queued_ahead", "partition", "closed_reason"],
+  ledger: ["action_id", "kind", "variant", "target_node_id", "target_ref", "label", "status", "spent_owls", "opened_at", "updated_at", "waiting_on", "waiting_since", "next_attempt_at", "extraction", "extraction_started_at", "queued_ahead", "partition", "closed_reason", "commissioned"],
   commissions: ["commission_id", "action_id", "exclusion_group", "payer_kind", "payer_mandate_id", "budget_owls", "spent_owls", "returned_owls", "commissioned_by", "brief", "reason", "parent_action_id", "created_at", "settled_at"],
   messages: ["message_id", "node_id", "trigger", "sender_kind", "sender_node_id", "paid", "body", "created_at", "read_at", "outcome", "outcome_note"],
   mandates: ["mandate_id", "title", "objective", "status", "is_platform", "pace", "reserve_owls", "reserve_reason", "escrow_owls", "operating_policy", "created_at", "capability_note"],
@@ -171,6 +172,62 @@ describe("read-only SQL", () => {
     expect(row?.[2]).toBe(true);
     expect(Number(row?.[3])).toBe(1);
     expect(row?.[4]).toEqual([changed]);
+  });
+
+  it("says whether an open ledger row is paid for, as open_actions does on the node (#1819)", async () => {
+    const node = await seedClaim("open rows, paid for and not");
+    const userId = await seedUser("open row funder");
+    const row = (variant: string, group: string, status = "open") =>
+      seedAction({ group: `assess:${node}:${group}`, variant, claimId: node, costMicroUsd: 1_000_000, status });
+    const pay = async (group: string, actionId: string | null, o: { by?: string | null; spent?: number; released?: boolean } = {}) => {
+      const id = await seedAllocation({
+        group: `assess:${node}:${group}`, actionId, claimId: node, userId, amountMicroUsd: 1_000_000,
+        spentMicroUsd: o.spent ?? 0, released: o.released ?? false,
+      });
+      await rawQuery(`UPDATE action_allocations SET commissioned_by = $2 WHERE id = $1`, [id, o.by === undefined ? "person" : o.by]);
+    };
+    const unpaid = await row("standard", "unpaid");
+    const pinned = await row("standard", "pinned");
+    const sibling = await row("strong", "pinned");
+    await pay("pinned", pinned);
+    const wholeA = await row("standard", "whole");
+    const wholeB = await row("strong", "whole");
+    await pay("whole", null);
+    const spent = await row("standard", "spent");
+    await pay("spent", spent, { spent: 1_000_000 });
+    const returned = await row("standard", "returned");
+    await pay("returned", returned, { released: true });
+    const placed = await row("standard", "placed");
+    await pay("placed", placed, { by: null });
+    const running = await row("standard", "running", "running");
+    await pay("running", running);
+
+    const res = await runReadOnlyQuery(`SELECT action_id, commissioned FROM ledger WHERE target_node_id = $1`, [node], { audience: "agent" });
+    const said = new Map(res.rows.map((r) => [r[0], r[1]]));
+    expect(said).toEqual(
+      new Map<unknown, unknown>([
+        [unpaid, false], [pinned, true], [sibling, false], [wholeA, true], [wholeB, true],
+        [spent, false], [returned, false], [placed, false], [running, null],
+      ])
+    );
+    const open = (await openActionsForNodes([node])).get(node)!;
+    expect(new Map(open.map((a) => [a.action_id, a.commissioned]))).toEqual(new Map([...said].filter(([, c]) => c !== null)));
+  });
+
+  it("prices a ledger row's commissioned once for the query, not once for each row", async () => {
+    // Rows enough that a subquery priced per row would show.
+    const run = randomUUID().slice(0, 8);
+    await rawQuery(
+      `INSERT INTO actions (kind, exclusion_group, variant, label, cost_est_micro_usd)
+       SELECT 'reassess', $1 || i, 'standard', 'a standing row', 1000000 FROM generate_series(1, 3000) i`,
+      [`priced:${run}:`]
+    );
+    await rawQuery(`ANALYZE actions`);
+    const cost = async (where: string) =>
+      (await runReadOnlyQuery(`SELECT count(*) FROM ledger WHERE ${where}`, [], { audience: "agent" })).plan_cost!;
+    const without = await cost("status = 'open'");
+    expect((await cost("status = 'open' AND commissioned")) - without).toBeLessThan(3000);
+    await rawQuery(`DELETE FROM actions WHERE exclusion_group LIKE $1`, [`priced:${run}:%`]);
   });
 
   it("refuses what isn't a single SELECT, before anything runs", async () => {

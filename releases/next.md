@@ -165,6 +165,8 @@ operator_steps:
 
 **An embeddings outage stops matching, is reported once, and is repaired afterwards.** When the embeddings account ran out of credits, searches fell back to keywords without saying so, the Matcher went on answering that nodes were new, and each agent that noticed filed its own report. Now a refusal for credits or a rejected key is recorded as a deployment fault like a model provider's: one blocking report, shown on `/monitors` and in Grantmakers' briefings. While it lasts the Matcher gives no verdict, so `match_claim` answers `unavailable` and ingests wait and are retried. `search_claims` and `GET /claims/search/:query` carry a `note` when they ran on words alone, and then match any of the query's words. Rows written without a vector, those already in the graph included, are given one by a new pass.
 
+**The ledger, read with SQL, says whether an open row is paid for.** `query_sql`'s `ledger` view has a new last column, `commissioned`: true or false on an open row, null on any other, with the meaning it has in the `open_actions` on a node. A node's assess and reassess rows stay open whether or not anyone has paid for a pass, and agents were reading unpaid ones as passes on their way. Migration 0252 replaces the view; it changes no table, and there is nothing to do on the machine.
+
 ## What an upgrade asks
 
 **Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.
