@@ -165,6 +165,8 @@ operator_steps:
 
 **An embeddings outage stops matching, is reported once, and is repaired afterwards.** When the embeddings account ran out of credits, searches fell back to keywords without saying so, the Matcher went on answering that nodes were new, and each agent that noticed filed its own report. Now a refusal for credits or a rejected key is recorded as a deployment fault like a model provider's: one blocking report, shown on `/monitors` and in Grantmakers' briefings. While it lasts the Matcher gives no verdict, so `match_claim` answers `unavailable` and ingests wait and are retried. `search_claims` and `GET /claims/search/:query` carry a `note` when they ran on words alone, and then match any of the query's words. Rows written without a vector, those already in the graph included, are given one by a new pass.
 
+**A cancelled ingest can be planned again.** A mandate's plan item for a URL (and focus) whose ingest was cancelled now runs it again, once, and its standing repeats why the last attempt was cancelled. Before, the new item took the old cancelled row's standing at once, though the reason often said that planning it again might succeed. A lookout or a feed that meets such a URL again still does not retry it.
+
 ## What an upgrade asks
 
 **Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.
