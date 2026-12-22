@@ -7,7 +7,14 @@
  * reconcile-candidate scan's bounds and memory.
  */
 import { randomUUID } from "node:crypto";
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
+
+// Raising an item starts an officer's sitting two seconds later, which
+// refreshes the same inbox these tests refresh and read: on a slow machine it
+// got there first, and the test's own refresh found nothing to rewrite.
+vi.hoisted(() => {
+  process.env.OFFICER_SITTINGS_ENABLED = "false";
+});
 
 import { rawQuery } from "../../src/db/client.js";
 import { OWL, seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
