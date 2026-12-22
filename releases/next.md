@@ -165,6 +165,8 @@ operator_steps:
 
 **An embeddings outage stops matching, is reported once, and is repaired afterwards.** When the embeddings account ran out of credits, searches fell back to keywords without saying so, the Matcher went on answering that nodes were new, and each agent that noticed filed its own report. Now a refusal for credits or a rejected key is recorded as a deployment fault like a model provider's: one blocking report, shown on `/monitors` and in Grantmakers' briefings. While it lasts the Matcher gives no verdict, so `match_claim` answers `unavailable` and ingests wait and are retried. `search_claims` and `GET /claims/search/:query` carry a `note` when they ran on words alone, and then match any of the query's words. Rows written without a vector, those already in the graph included, are given one by a new pass.
 
+**An artifact's full reasoning is about the artifact.** The reasoning an artifact's or a question's page shows under "Full reasoning" was described to its Steward as an audit record, and many artifacts' opened with who had paid for the pass and which messages had prompted it. The Stewards are now told that readers see it and that those facts are recorded elsewhere. Text already recorded stays as it was until the node is judged again.
+
 ## What an upgrade asks
 
 **Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.

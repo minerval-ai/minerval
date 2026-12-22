@@ -45,7 +45,7 @@ import {
   type DefeaterStanding,
 } from "../../schemas/kinds.js";
 import { getUsageContext } from "../usage-context.js";
-import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
+import { MARGINAL_YIELD_DESCRIPTION, TRACE_IS_READER_FACING } from "./judgment-fields.js";
 
 type Tool = Anthropic.Tool;
 
@@ -233,7 +233,7 @@ export function getCaseToolDefinitions(): Tool[] {
             type: "string",
             description: "Reader-facing, shown first on the case's page: what a reader should know before relying on the case.",
           },
-          reasoning_trace: { type: "string", description: "The audit record: how you built the structure, what you checked each step and side claim against, how you looked for doubts." },
+          reasoning_trace: { type: "string", description: `How you built the structure, what you checked each step and side claim against, how you looked for doubts. ${TRACE_IS_READER_FACING}` },
           gaps: { type: "string", description: "What you know is missing. Required when incomplete." },
           confidence: { type: "number", description: "How sure you are of this judgment, 0..1." },
           marginal_yield: { type: "number", description: MARGINAL_YIELD_DESCRIPTION },
