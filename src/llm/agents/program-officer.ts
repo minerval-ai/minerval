@@ -43,6 +43,7 @@ import { commissionAction, commissionNodePass, commissionNoteText, placeCommissi
 import { describePace, paceRoom, parsePace, validatePace } from "../../services/pace-service.js";
 import { grantCommittedMicroUsd } from "../../services/regrant-service.js";
 import { refreshCurationInboxItems } from "../../services/maintenance-funding.js";
+import { closeItemsAnsweredBy, itemWorkState, judgedAt } from "../../services/mandate-inbox-service.js";
 import {
   holdPetition,
   latestHold,
@@ -174,7 +175,7 @@ export function commissionForMandate(): Tool {
         items: {
           type: "object",
           properties: {
-            item: { type: "string", description: "Optional: the inbox item this answers (i1, i2, …, or its id); it is marked handled." },
+            item: { type: "string", description: "Optional: the inbox item this answers (i1, i2, …, or its id); it is marked handled. Other open items of the mandate that ask for the same work are marked handled with it, and the result names them." },
             kind: {
               type: "string",
               enum: commissionKinds().filter((k) => k !== "research" || researcher),
@@ -680,6 +681,7 @@ async function describeItem(i: InboxItem, label: string): Promise<string> {
   const detail = Object.entries(i.detail ?? {})
     .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
     .join("; ");
+  const work = await itemWorkState(i);
   return (
     `[${label}] ${i.kind} · from ${i.source} · ${ago(i.created_at)}` +
     (i.target_node_id
@@ -689,6 +691,7 @@ async function describeItem(i: InboxItem, label: string): Promise<string> {
         : "") +
     `\n  ${i.summary}` +
     (detail ? `\n  ${detail}` : "") +
+    (work ? `\n  ${work}` : "") +
     (i.escalation_note ? `\n  The officer's note: ${i.escalation_note}` : "") +
     (await heldRunsText(i.hold_refs))
   );
@@ -1042,6 +1045,42 @@ async function markHandled(ctx: ToolCtx, item: InboxItem | undefined) {
   await rawQuery(`UPDATE mandate_inbox SET handled_at = now(), handled_by = $2 WHERE id = $1`, [item.id, ctx.decidedBy]);
 }
 
+/** How much of each item closed with a commission its result repeats. */
+const CLOSED_ITEM_CHARS = 300;
+
+/**
+ * After a commission on a ledger row: the item it names is handled, and so is
+ * every other open item asking for the same work (closeItemsAnsweredBy).
+ * Returns what the decider is told of it: those others, whose words its brief
+ * may not carry, and, for a node's pass newly bought, that the node was
+ * assessed after the work was asked for.
+ */
+async function markAnswered(
+  ctx: ToolCtx,
+  input: { item: InboxItem | undefined; actionId: string; nodeId: string | null; bought: boolean }
+): Promise<string> {
+  await markHandled(ctx, input.item);
+  const closed = await closeItemsAnsweredBy({ grantId: ctx.grant.id, actionId: input.actionId, handledBy: ctx.decidedBy });
+  const labelOf = (id: string) => [...ctx.labels].find(([, e]) => e.item?.id === id)?.[0] ?? id;
+  let note = "";
+  const asked = [...closed.map((c) => c.created_at), ...(input.item ? [input.item.created_at] : [])].map((t) => new Date(t).getTime());
+  if (input.nodeId && input.bought && asked.length) {
+    const judged = await judgedAt(input.nodeId);
+    if (judged && judged.getTime() > Math.min(...asked)) {
+      note += ` The node was last assessed ${judged.toISOString().slice(0, 16).replace("T", " ")} UTC, after this work was asked for; this is a further pass.`;
+    }
+  }
+  const others = closed.filter((c) => c.id !== input.item?.id);
+  if (others.length) {
+    note +=
+      ` Also marked handled, asking for the same work: ` +
+      others.map((c) => `${labelOf(c.id)} from ${c.source} ("${c.summary.slice(0, CLOSED_ITEM_CHARS)}")`).join("; ") +
+      `.` +
+      (input.nodeId ? ` Commissioning the node again while the pass is paid for adds a brief to its inbox at no cost.` : "");
+  }
+  return note;
+}
+
 export async function executeOfficerTool(name: string, input: Record<string, unknown>, ctx: ToolCtx): Promise<string> {
   const graph = await executeGraphReadTool(name, input);
   if (graph !== null) return graph;
@@ -1185,6 +1224,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           contributionBudgetMicroUsd: owlsToMicroUsd(Number(e.contribution_budget_owls ?? 0)),
         });
         if (r.ok) {
+          await markHandled(ctx, e.item ? ctx.labels.get(String(e.item))?.item : undefined);
           await logDecision(ctx, { itemKind: "commission", decision: "commissioned research", target: r.runId, owls: budget, reason: String(e.reason ?? ""), actionId: r.actionId });
           results.push({
             target: `research ${r.runId}`,
@@ -1213,7 +1253,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
         });
         const item = e.item ? ctx.labels.get(String(e.item))?.item : undefined;
         if (r.ok) {
-          await markHandled(ctx, item);
+          const answered = await markAnswered(ctx, { item, actionId, nodeId: r.nodeId, bought: r.status === "commissioned" });
           await logDecision(ctx, {
             itemKind: "commission",
             decision: r.status === "commissioned" ? "commissioned" : "already paid for",
@@ -1226,9 +1266,9 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
             target: actionId,
             ok: true,
             message:
-              r.status === "commissioned"
+              (r.status === "commissioned"
                 ? `Commissioned the ${r.kind} at ${owls(budget)} owls.` + (r.quote ? ` ${r.quote.note}` : "") + (r.waiting ? ` ${r.waiting.note}` : "")
-                : "That work already has a run paid for or underway; nothing more was spent.",
+                : "That work already has a run paid for or underway; nothing more was spent.") + answered,
           });
         } else {
           results.push({ target: actionId, ok: false, message: r.message });
@@ -1247,7 +1287,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
       }).catch((err) => ({ ok: false as const, code: "NOT_FOUND" as const, message: err instanceof Error ? err.message : String(err) }));
       const item = e.item ? ctx.labels.get(String(e.item))?.item : undefined;
       if (res.ok) {
-        await markHandled(ctx, item);
+        const answered = await markAnswered(ctx, { item, actionId: res.actionId, nodeId: target, bought: res.status === "commissioned" });
         await logDecision(ctx, {
           itemKind: "commission",
           decision: res.status === "commissioned" ? "commissioned" : "joined a paid pass",
@@ -1263,7 +1303,8 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
             (res.status === "commissioned"
               ? `Commissioned a ${res.tier} pass at ${owls(budget)} owls.`
               : "That node already had a pass paid for; your brief joined its inbox, at no cost.") +
-            commissionNoteText(res),
+            commissionNoteText(res) +
+            answered,
         });
       } else {
         results.push({ target, ok: false, message: res.message });
