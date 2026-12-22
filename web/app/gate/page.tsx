@@ -96,6 +96,13 @@ function crossingOf(item: QueueItem): { from: string | null; to: string; words?:
   };
 }
 
+const isJson = (item: QueueItem): boolean => item.kind_of_thing === "view" && /^\s*["\d{}[\]-]/.test(item.as_it_would_be_released ?? "") && /\b(schema|content|node)\b/.test(item.kind);
+
+/** Text of a part: prose, or a view's schema, content or node, which is JSON and shown as written. */
+function Words({ item, content }: { item: QueueItem; content: string }) {
+  return isJson(item) ? <span className="w-review-json">{content}</span> : <ArgumentText content={content} />;
+}
+
 /**
  * A part as it would be released: each removed passage struck through in front of the mark that replaces it, where the person may see it.
  * The text between marks goes through ArgumentText, as on the released page, so a [[claim:<id>|phrase]] reference reads as its phrase, linked.
@@ -112,7 +119,7 @@ function Shown({ item, canRestore }: { item: QueueItem; canRestore: boolean }) {
               {run.text}
             </span>
           ) : (
-            <ArgumentText key={i} content={run.text} />
+            <Words item={item} key={i} content={run.text} />
           )
         )}
       </>
@@ -124,7 +131,7 @@ function Shown({ item, canRestore }: { item: QueueItem; canRestore: boolean }) {
     const mark = `[redacted: ${r.category}]`;
     const found = shown.indexOf(mark, at);
     if (found === -1) return;
-    out.push(<ArgumentText key={`t${i}`} content={shown.slice(at, found)} />);
+    out.push(<Words item={item} key={`t${i}`} content={shown.slice(at, found)} />);
     out.push(
       <del key={`d${i}`} className="w-removed" title={r.redactor_note ? `The Redactor's note: ${r.redactor_note}` : undefined}>
         {r.passage}
@@ -151,7 +158,7 @@ function Shown({ item, canRestore }: { item: QueueItem; canRestore: boolean }) {
     );
     at = found + mark.length;
   });
-  out.push(<ArgumentText key="t" content={shown.slice(at)} />);
+  out.push(<Words item={item} key="t" content={shown.slice(at)} />);
   return <>{out}</>;
 }
 
@@ -429,7 +436,7 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
         )}
         {header.removals && (
           <>
-            <span className="w-faint">·</span>
+            {(verdict || confidence || credence || header.sources) && <span className="w-faint">·</span>}
             <span>{plural(removals, "removal")}</span>
           </>
         )}
@@ -443,6 +450,12 @@ function Document({ entry, party }: { entry: Entry; party: { id: string; name: s
         </div>
       )}
       {unread && <div className="w-review-unread">{unread}</div>}
+      {first.kind_of_thing === "view" && (
+        <div className="w-review-unread">
+          A view goes whole or not at all: it is released once every part is consented to, with nothing removed and nothing held.{" "}
+          <Link href={`/gates/${first.gate_id}?tab=views`}>Release it whole in one step, or hold it</Link>
+        </div>
+      )}
       {first.leaves_once && <div className="w-review-unread">{first.leaves_once}</div>}
 
       {entry.rows.map((row) => {

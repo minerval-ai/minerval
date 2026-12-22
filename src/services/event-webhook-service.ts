@@ -49,6 +49,7 @@ import { type EventKind } from "./event-service.js";
 import { cursorNow, pollEvents, validateArguments, type EventName, type EventOccurrence } from "./event-types.js";
 import { decodeChangeCursor, encodeChangeCursor, toMicroIso } from "./graph-change-service.js";
 import { resolveStanding } from "./permission-service.js";
+import { isView } from "./view-service.js";
 import { createSubscription } from "./subscription-service.js";
 import { callbackUrlProblem, sendWebhook, type DeliveryFailure, type WebhookSend } from "./webhook-sender.js";
 import { challengeAnswered, deliveryHeaders, messageId, secretBytes, subscriptionId } from "./webhook-signing.js";
@@ -307,6 +308,15 @@ export async function subscribeWebhook(
       );
       if (visible.length === 0) return fail("INVALID_PARAMS", "correspondent_id names no Correspondent that a webhook can follow.");
     }
+    if (checked.name === "view.changed") {
+      const visible = await runAtLabel(publishedLabel(), "a webhook subscription", () => isView(String(checked.arguments.view_id)));
+      if (!visible) {
+        return fail(
+          "INVALID_PARAMS",
+          "view_id names no view that a webhook can follow: a delivery carries what anyone may read. Follow a view that only you may read by polling."
+        );
+      }
+    }
     const key = subscriptionId(`user:${principal.userId}`, url, checked.name, checked.arguments);
     let [existing] = await rawQuery<WebhookRow>(`SELECT ${COLUMNS} FROM event_webhooks WHERE subscription_key = $1`, [key]);
     if (existing?.expired) {
@@ -435,13 +445,16 @@ export async function subscribeWebhook(
         input.cursor != null,
       ]
     );
-    // A request.filed subscription is woken by every filing on the log; graph.change by the kinds it asks for.
+    // A request.filed subscription is woken by every filing on the log; graph.change by the kinds it asks for; a
+    // view's by a judgment on anything it presents. What its Steward writes wakes it directly (wakeWebhooksOnView).
     const filter =
       checked.name === "graph.change"
         ? routerFilterFor(checked.arguments)
         : checked.name === "request.filed"
           ? { kinds: ["request_filed" as EventKind] }
-          : null;
+          : checked.name === "view.changed"
+            ? { kinds: ["assessed" as EventKind], under: [String(checked.arguments.view_id)] }
+            : null;
     if (filter) {
       // The router's row is at the published label: it is matched as that label reads the graph, and only against events anyone may read.
       const sub = await runAtLabel(publishedLabel(), "a webhook subscription", () =>
@@ -539,6 +552,15 @@ export async function wakeWebhooksFollowing(correspondentId: string): Promise<vo
     `UPDATE event_webhooks SET wake_at = COALESCE(wake_at, now())
       WHERE event_name = 'correspondent.update' AND arguments->>'correspondent_id' = $1`,
     [correspondentId]
+  ).catch(() => []);
+}
+
+/** A view's Steward wrote it or judged it: whoever follows it has news. Never fails the write it follows. */
+export async function wakeWebhooksOnView(viewId: string): Promise<void> {
+  await rawQuery(
+    `UPDATE event_webhooks SET wake_at = COALESCE(wake_at, now())
+      WHERE event_name = 'view.changed' AND arguments->>'view_id' = $1`,
+    [viewId.toLowerCase()]
   ).catch(() => []);
 }
 

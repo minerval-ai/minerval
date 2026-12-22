@@ -360,6 +360,8 @@ export interface Gate {
   graph_id?: string;
   from_in_words?: string;
   to_in_words?: string;
+  /** A private graph's gate: how many views the graph releases through it. */
+  views_released?: number;
   flow: "asked" | "everything";
   flow_in_words: string;
   backlog_visible_to_the_other_side: boolean;

@@ -363,14 +363,15 @@ export async function setGateMode(input: {
         : "A setting for a party's material is set by someone who holds the permission to consent for that party."
     );
   }
-  // What crosses a private graph's gate is the wording of its new nodes, as proposals, for the graph as a whole
-  // (graph-gate-service.ts): its settings are for that kind and the whole boundary, and the Redactor reads every one.
+  // Two things cross a private graph's gate: the wording of its new nodes, as proposals (graph-gate-service.ts), and
+  // the views it releases (view-release-service.ts). A setting is for one of those kinds and the whole boundary, and
+  // the Redactor reads every wording proposed.
   if (ofGraph) {
-    if (kind !== "proposal" || scope !== "boundary" || partyId !== null) {
-      throw new GateError("BAD_SCOPE", `A private graph's gate carries proposals of new nodes: its setting is for the kind "proposal" and the whole boundary, and names no party.`);
+    if ((kind !== "proposal" && kind !== "view") || scope !== "boundary" || partyId !== null) {
+      throw new GateError("BAD_SCOPE", `A private graph's gate carries proposals of new nodes and released views: a setting there is for the kind "proposal" or "view" and the whole boundary, and names no party.`);
     }
-    if (input.mode === "open") {
-      throw new GateError("BAD_MODE", `A private graph's gate is set to "redactor" or "person": every wording it offers is read by the Redactor before it leaves the graph.`);
+    if (input.mode === "open" && kind === "proposal") {
+      throw new GateError("BAD_MODE", `For proposals a private graph's gate is set to "redactor" or "person": every wording it offers is read by the Redactor before it leaves the graph.`);
     }
   }
   const gate = await gateOf(input.boundaryId);
@@ -549,6 +550,13 @@ export const GRAPH_FLOW_WORDS = {
   everything: "The wording of each node made in the graph from now on is offered to this gate as a proposal. Nothing else of the node is offered.",
 } as const;
 
+/** What is offered to a private graph's gate: its flow, and the views its administrators release through it. */
+function graphFlowWords(flow: keyof typeof GRAPH_FLOW_WORDS, views: number): string {
+  if (views === 0) return GRAPH_FLOW_WORDS[flow];
+  const released = `${views === 1 ? "One view of the graph is" : `${views} views of the graph are`} released through this gate, each version offered to it.`;
+  return flow === "asked" ? released : `${GRAPH_FLOW_WORDS[flow]} ${released}`;
+}
+
 export async function gatesFor(
   actor: GateAuthority & { clearance: readonly string[] },
   /** For an open graph, whose own label is read by everyone and leads nowhere: its only gates are private graphs'. */
@@ -579,6 +587,7 @@ export async function gatesFor(
       if (!reads && !administers && !consents) continue;
       const gate = (await gateOf(p.boundary_id))!;
       if (graph !== null) gate.flow = await flowOfGraph(graph);
+      const views = graph !== null ? await (await import("./view-release-service.js")).viewsBeingReleased(p.boundary_id) : 0;
       const settings = (await liveSettings(p.boundary_id)).filter(
         (s) => reads || administers || s.party_id === null || actor.consentParties.includes(s.party_id)
       );
@@ -597,14 +606,15 @@ export async function gatesFor(
             }
           : {}),
         flow: gate.flow,
-        flow_in_words: graph !== null ? GRAPH_FLOW_WORDS[gate.flow] : FLOW_WORDS[gate.flow],
+        ...(graph !== null ? { views_released: views } : {}),
+        flow_in_words: graph !== null ? graphFlowWords(gate.flow, views) : FLOW_WORDS[gate.flow],
         backlog_visible_to_the_other_side: gate.backlog_visible,
         ...(gate.to_outside ? { send_as_released: gate.send_as_released } : {}),
         keeps_the_other_side_current: keepCurrentWords(gate),
         keep_current_mandate: gate.keep_current_mandate,
         ...(gate.to_outside ? {} : { keep_current_owls: gate.keep_current_micro_usd / 1_000_000 }),
-        // A private graph's gate carries one kind, the wording of a new node offered as a proposal.
-        starting_positions: graph !== null ? { proposal: startingPositions(false).proposal } : startingPositions(gate.to_outside),
+        // A private graph's gate carries two kinds: the wording of a new node, offered as a proposal, and a view it releases.
+        starting_positions: graph !== null ? { proposal: startingPositions(false).proposal, view: startingPositions(false).view } : startingPositions(gate.to_outside),
         // How often its people let the Redactor's proposals through as they stood: what tells them a kind can be handed to it.
         agreement: await (await import("./gate-trust-service.js")).gateAgreement(gate.boundary_id),
         settings: settings.map((s) => settingView(s, names, setters)),

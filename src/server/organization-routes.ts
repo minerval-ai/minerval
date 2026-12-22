@@ -208,6 +208,8 @@ export const PERSON_ROUTES: Readonly<Record<string, string>> = {
   "DELETE /private-graphs/:graph_id/grants/:grant_id": GRAPH_ADMINISTRATOR,
   "PUT /private-graphs/:graph_id/gate": GRAPH_ADMINISTRATOR,
   "PUT /private-graphs/:graph_id/gate/policy": GRAPH_ADMINISTRATOR,
+  "PUT /private-graphs/:graph_id/gate/views/:view_id": GRAPH_ADMINISTRATOR,
+  "POST /private-graphs/:graph_id/gate/views/:view_id/decisions": GRAPH_ADMINISTRATOR,
   "POST /private-graphs/:graph_id/gate/decisions": GRAPH_ADMINISTRATOR,
   // The gate's own routes, which on an open graph serve private graphs' gates and nothing else (routes/releases.ts).
   "PUT /gates/:gate_id": GRAPH_ADMINISTRATOR,

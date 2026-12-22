@@ -23,6 +23,8 @@ const EVENT_WORDS: Record<string, string> = {
   removed: "Reading taken back",
   graph_gate_set: "Gate set",
   graph_gate_policy_saved: "Gate policy saved",
+  graph_view_release_started: "A view began to be released",
+  graph_view_release_ended: "A view stopped being released",
   graph_upkeep_started: "Upkeep started",
   graph_upkeep_funded: "Owls put into upkeep",
   graph_upkeep_pace_set: "Upkeep pace set",
@@ -43,6 +45,13 @@ function logLine(e: GraphLogEntry): string {
     return [
       d.proposes_new_nodes === "true" ? "new nodes' wording is offered" : d.proposes_new_nodes === "false" ? "nothing is offered" : null,
       d.mode === "redactor" ? "the Redactor decides" : d.mode === "person" ? "a person decides as well" : null,
+      d.view_mode === "open"
+        ? "views go as written"
+        : d.view_mode === "redactor"
+          ? "the Redactor decides each version of a view"
+          : d.view_mode === "person"
+            ? "a person decides each version of a view as well"
+            : null,
     ]
       .filter(Boolean)
       .join("; ");

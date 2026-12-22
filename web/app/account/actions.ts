@@ -22,6 +22,7 @@ export interface CreateKeyState {
   label?: string;
   /** The organization the new key acts as, where it was made for one. */
   actingFor?: string;
+  readOnly?: boolean;
   error?: string;
 }
 
@@ -39,10 +40,13 @@ export async function createKeyAction(
   const label = String(formData.get("label") ?? "").trim() || undefined;
   // An organization the key is to act as, where the person chose one.
   const actingFor = String(formData.get("acting_for") ?? "").trim() || undefined;
+  // A key that only reads, or reads the one view it is made for.
+  const viewId = String(formData.get("view_id") ?? "").trim() || undefined;
+  const readOnly = formData.get("does") === "read";
   try {
-    const created = await createApiKey(session.externalId, name, label, actingFor);
+    const created = await createApiKey(session.externalId, name, label, actingFor, viewId ? { viewId } : readOnly ? {} : undefined);
     revalidatePath("/account");
-    return { plaintext: created.key, name: created.name, label: created.label, actingFor: created.acting_for ?? undefined };
+    return { plaintext: created.key, name: created.name, label: created.label, actingFor: created.acting_for ?? undefined, readOnly: created.read_only };
   } catch (err) {
     const message =
       err instanceof AccountApiError ? err.message : "Key creation failed.";

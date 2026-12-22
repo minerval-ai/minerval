@@ -35,9 +35,13 @@ export interface BoundaryRow {
 
 const OUTSIDE = "outside this deployment";
 
-/** What flows to a gate, in two or three words. A private graph's gate carries the wording of its new nodes and nothing else. */
+/** What flows to a gate, in two or three words. A private graph's gate carries the wording of its new nodes and the views it releases. */
 export function flowShort(gate: Gate): string {
-  if (gate.graph_id) return gate.flow === "everything" ? "Wording of new nodes" : "Nothing";
+  if (gate.graph_id) {
+    const n = gate.views_released ?? 0;
+    const views = n === 0 ? null : n === 1 ? "1 view" : `${n} views`;
+    return [gate.flow === "everything" ? "Wording of new nodes" : null, views].filter(Boolean).join(", ") || "Nothing";
+  }
   return gate.flow === "everything" ? "Everything" : "Asked for";
 }
 
@@ -117,6 +121,7 @@ export const KIND_SHORT: Record<string, string> = {
   statement: "A statement of spend",
   report: "An agent's report",
   proposal: "A proposed wording",
+  view: "A released view",
 };
 
 export function kindName(kind: string, kinds?: Record<string, string>): string {

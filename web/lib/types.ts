@@ -2754,6 +2754,40 @@ export interface ViewArtifactDetail {
   changed_nodes: number;
 }
 
+/** A view a private graph released (the API's GET /released-views/:id). */
+export interface ReleasedView {
+  id: string;
+  page_url: string;
+  title: string | null;
+  specification: string | null;
+  publisher: string;
+  note: string;
+  schema_version: number | null;
+  superseded: { by_version: number; current_version: number } | null;
+  revision: number | null;
+  written_at: string | null;
+  fidelity: ListFidelity | null;
+  assessed_at: string | null;
+  assessment: string | null;
+  gaps: string | null;
+  released_at: string | null;
+  data: unknown;
+  release: { began_at: string; began: string | null; ended_at: string | null };
+  history: Array<{
+    offered_at: string;
+    outcome: "released" | "replaced" | "not_released";
+    in_words: string;
+    released_at: string | null;
+    schema_version: number | null;
+    revision: number | null;
+    decided: Array<{ the_gate: string; in_words: string }>;
+    let_go_by: "person" | "redactor" | "setting" | null;
+    acts: Array<{ act: string; by: string; in_words: string; at: string }>;
+    policy_version: number | null;
+    fingerprint: { format: number | string; root: string } | null;
+  }>;
+}
+
 export interface OtherArtifactDetail {
   document: ArtifactDocument | null;
   nodes: PresentedNode[];

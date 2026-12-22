@@ -413,6 +413,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "At the graph's label: how its gate is set, the wordings it offered and where each stands. At the label everyone reads: the boundary's policy, the fixed record of an item at the gate, and a proposal carrying a wording only once the Redactor, or the Redactor and the graph's administrators, let it through as written (the gate's own settle writes the text; this file files it as a contribution by the graph's contributor, whose name gives a handle and nothing of the graph). A node is joined to the node its proposal became inside runAtLabel at the graph's label. What a run is told of the setting is fixed words and the mode.",
     ],
   ],
+  "src/services/view-release-service.ts": [
+    [
+      "A view's release keeps rows on both sides of a private graph's boundary. The caller has checked that the actor administers the graph, or is the gate or the scheduler's look at it.",
+      "One fact for the item offered at the gate: whether the release began before the view was first assessed, and the contributor's name the graph acts under, a handle that says nothing of whose graph it is. The view itself is read inside runAtLabel at the graph's label and what everyone reads inside runAtLabel at theirs, and a released view is served from rows at that label alone.",
+    ],
+  ],
   "src/services/graph-upkeep-service.ts": [
     [
       "A private graph's upkeep mandate is at the graph's label and is paid from its owner's balance. The caller has checked that the actor is the graph's owner, or belongs to the graph for a read.",

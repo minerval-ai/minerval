@@ -24,6 +24,12 @@
  *     policy at the boundary from one of its labels.
  *   POST   /private-graphs/:graph_id/gate/decisions: propose or keep one
  *     proposal that is waiting at the gate.
+ *   PUT    /private-graphs/:graph_id/gate/views/:view_id: start releasing a
+ *     view of it to everyone here, or stop.
+ *   POST   /private-graphs/:graph_id/gate/views/:view_id/decisions: release
+ *     or hold the version of it that is waiting at the gate.
+ *   GET    /released-views/:id and /released-views/:id/schema: a view so
+ *     released, for anyone, and the schema its content matches.
  *   GET    /private-graphs/:graph_id/upkeep: the mandate that keeps the
  *     graph assessed: what is in it, its pace, its lookouts.
  *   POST   /private-graphs/:graph_id/upkeep/fund: put owls from the owner's
@@ -67,12 +73,16 @@ import {
 import {
   GRAPH_GATE_MODES,
   GraphGateError,
+  VIEW_GATE_MODES,
   decideGraphProposal,
+  decideView,
+  setViewRelease,
   graphGate,
   saveGraphGatePolicy,
   setGraphGate,
 } from "../services/graph-gate-service.js";
 import { HOLD_REASONS } from "../services/gate-kinds.js";
+import { getReleasedView, getReleasedViewSchema } from "../services/view-release-service.js";
 import { GraphUpkeepError, fundGraphUpkeep, graphUpkeep, setGraphUpkeepPace } from "../services/graph-upkeep-service.js";
 
 const UUID = { type: "string", format: "uuid" } as const;
@@ -389,7 +399,9 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       tags: ["private graphs"],
       summary: "A private graph's gate to the graph everyone here reads: how it is set, its policy, and where each proposal stands",
       description:
-        "What leaves a private graph passes its gate (docs/private-graphs.md, \"What leaves a graph\"). One thing flows to it, where an " +
+        "What leaves a private graph passes its gate (docs/private-graphs.md, \"What leaves a graph\"). Two things do. `views` lists each view " +
+        "the graph releases to everyone here, with where its last version stands and the address it is read at; `view_mode` says how the gate " +
+        "treats one. The other flows to it where an " +
         "administrator of the graph has turned that on (`proposes_new_nodes`): the wording of each node made in the graph from " +
         "`proposes_since` on, and nothing else of the node. The Redactor works on it under the policy of the boundary (`boundaries`, one for " +
         "each label of the graph), and `mode` says whether what the Redactor lets through goes, or waits for an administrator as well. " +
@@ -399,7 +411,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
         "`acts_as` names and not in the owner's name. Each of `proposals` gives the wording, the node it is of, where it stands " +
         "(`standing`, `in_words`), the Redactor's note where it held or referred it, and, once admitted, the node it became " +
         "(`became_node_id`), which the graph's node is from then on. `redactor_run_estimate_owls` is what one Redactor's run is estimated " +
-        "to cost, paid from the owner's balance. A member of an organization's graph is shown the proposals at the labels they read.",
+        "to cost, paid from the owner's balance. A member of an organization's graph is shown the proposals and views at the labels they read.",
       params: GRAPH_PARAMS,
     },
     preHandler: signedIn,
@@ -412,7 +424,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  app.put<{ Params: { graph_id: string }; Body: { propose_new_nodes?: boolean; mode?: string; wait_hours?: number } }>("/private-graphs/:graph_id/gate", {
+  app.put<{ Params: { graph_id: string }; Body: { propose_new_nodes?: boolean; mode?: string; wait_hours?: number; view_mode?: string } }>("/private-graphs/:graph_id/gate", {
     schema: {
       tags: ["private graphs"],
       summary: "Set what flows to a private graph's gate and how the gate treats it (its administrators, from a signed-in session)",
@@ -421,12 +433,14 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
         "offered. False offers nothing more, and what is at the gate or through it stays where it is. `mode` is `redactor` (what the " +
         "Redactor lets through goes) or `person` (it waits for an administrator of the graph as well), and applies to what has not gone through. " +
         "`wait_hours` is how long what the Redactor lets through waits before it is proposed, counted from when the wording was offered; 0 is " +
-        "no wait. It applies to wordings that reach the gate from then on. What is left out stays as it is.",
+        "no wait. It applies to wordings that reach the gate from then on. `view_mode` is how the gate treats a view the graph releases " +
+        "(PUT /private-graphs/:graph_id/gate/views/:view_id): `open` (each version goes as written, and no Redactor runs), `redactor` or " +
+        "`person`. What is left out stays as it is.",
       params: GRAPH_PARAMS,
       body: {
         type: "object",
         additionalProperties: false,
-        properties: { propose_new_nodes: { type: "boolean" }, mode: { type: "string", enum: [...GRAPH_GATE_MODES] }, wait_hours: WAIT_HOURS },
+        properties: { propose_new_nodes: { type: "boolean" }, mode: { type: "string", enum: [...GRAPH_GATE_MODES] }, wait_hours: WAIT_HOURS, view_mode: { type: "string", enum: [...VIEW_GATE_MODES] } },
       },
     },
     preHandler: session,
@@ -439,6 +453,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
           proposesNewNodes: request.body.propose_new_nodes,
           mode: request.body.mode,
           waitHours: request.body.wait_hours,
+          viewMode: request.body.view_mode,
         });
         return reply.send({ changed: set.changed, gate: await graphGate(request.params.graph_id, actorId) });
       } catch (err) {
@@ -530,6 +545,89 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       } catch (err) {
         return refused(reply, err);
       }
+    },
+  });
+
+  const VIEW_PARAMS = { type: "object", required: ["graph_id", "view_id"], properties: { graph_id: UUID, view_id: UUID } } as const;
+  app.put<{ Params: { graph_id: string; view_id: string }; Body: { releasing: boolean } }>("/private-graphs/:graph_id/gate/views/:view_id", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Start releasing a view of a private graph to everyone here, or stop (its administrators, from a signed-in session)",
+      description:
+        "Started, the version of the view that stands, once its Steward has judged it, and each later one is offered at the graph's gate, " +
+        "under the policy of the boundary and as `view_mode` is set (PUT /private-graphs/:graph_id/gate). A version that comes through is read " +
+        "by anyone at `api_url` and `page_url`, as this graph's own assessment. It goes whole or not at all: one from which a passage is " +
+        "removed, or of which a part is held, is not released. A node everyone here already reads is shown as their graph holds it at each " +
+        "read; a node only this graph holds goes with the view, in its words and with this graph's judgment, and without its id. Every version " +
+        "offered is in the record readers are shown. Stopped, no later version is released; what was released stays, and cannot be taken back.",
+      params: VIEW_PARAMS,
+      body: { type: "object", required: ["releasing"], additionalProperties: false, properties: { releasing: { type: "boolean" } } },
+    },
+    preHandler: session,
+    handler: async (request, reply) => {
+      try {
+        return reply.send(await setViewRelease({ graphId: request.params.graph_id, viewId: request.params.view_id, actorId: request.auth!.userId!, releasing: request.body.releasing }));
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.post<{ Params: { graph_id: string; view_id: string }; Body: { decision: string; reason?: string } }>("/private-graphs/:graph_id/gate/views/:view_id/decisions", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Release or hold the version of a view that is waiting at a private graph's gate (its administrators, from a signed-in session)",
+      description:
+        "`release` lets it go as its Steward wrote it: each passage the Redactor removed is put back and each hold lifted, since a view goes " +
+        "whole or not at all. It cannot be taken back. `hold` keeps that version in the graph; a later version is offered in its turn.",
+      params: VIEW_PARAMS,
+      body: {
+        type: "object",
+        required: ["decision"],
+        additionalProperties: false,
+        properties: { decision: { type: "string", enum: ["release", "hold"] }, reason: { type: "string", enum: Object.keys(HOLD_REASONS) } },
+      },
+    },
+    preHandler: session,
+    handler: async (request, reply) => {
+      try {
+        return reply.send({
+          view: await decideView({ graphId: request.params.graph_id, viewId: request.params.view_id, actorId: request.auth!.userId!, decision: request.body.decision, reason: request.body.reason }),
+        });
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  const RELEASED = {
+    params: { type: "object", required: ["id"], properties: { id: UUID } },
+    querystring: { type: "object", properties: { version: { type: "integer", minimum: 1, description: "A schema version that was released; the last released when omitted." } } },
+  } as const;
+  const noReleasedView = (reply: FastifyReply, id: string) =>
+    reply.code(404).send({
+      error: { code: "NOT_FOUND", message: "No released view with that id, or none released at that schema version. GET /released-views/:id without a version says what has been.", request_id: id },
+    });
+  app.get<{ Params: { id: string }; Querystring: { version?: number } }>("/released-views/:id", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Read a view that a private graph released: its content as JSON, whose assessment it is, and the record of its release",
+      description:
+        "The view is the assessment of the private graph `publisher` names, and not of the graph everyone here reads. `data` matches the schema " +
+        "at GET /released-views/:id/schema for the same version. Each node in it says whose judgment it carries: `judged_by` `publisher` is the " +
+        "private graph's as it stood when the version was released, and `here` is this graph's as it is now. `history` holds every version " +
+        "offered at the publisher's gate, those not released included, with who let it go (`let_go_by`: a person, the Redactor, or the gate's setting where it was open) and what else was done to it there (`acts`). `data` is null while " +
+        "no version has been released. Needs no credential.",
+      ...RELEASED,
+    },
+    handler: async (request, reply) => (await getReleasedView(request.params.id, request.query.version)) ?? noReleasedView(reply, request.id),
+  });
+  app.get<{ Params: { id: string }; Querystring: { version?: number } }>("/released-views/:id/schema", {
+    schema: { tags: ["private graphs"], summary: "Read the JSON Schema (2020-12) that a released view's `data` matches, for the last version released or a named one", ...RELEASED },
+    handler: async (request, reply) => {
+      const schema = await getReleasedViewSchema(request.params.id, request.query.version);
+      // As text, so that nothing is added to it on the way out.
+      return schema ? reply.type("application/schema+json; charset=utf-8").send(JSON.stringify(schema)) : noReleasedView(reply, request.id);
     },
   });
 

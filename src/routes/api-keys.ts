@@ -18,6 +18,8 @@ import {
   listApiKeys,
   revokeApiKey,
 } from "../services/api-key-service.js";
+import { runAtLabel } from "../llm/usage-context.js";
+import { isView } from "../services/view-service.js";
 import { actingStandingOf } from "../services/organization-service.js";
 
 /**
@@ -35,6 +37,10 @@ export function serializeKey(key: ApiKey, showLabel = false) {
     ...(showLabel || !isOpenLabel(key.workLabel) ? { label: key.workLabel } : {}),
     // The organization the key acts as, or null for its person's own.
     acting_for: key.actingFor ?? null,
+    // Whether the key only reads, and the one view it reads where it was
+    // made for one (server/read-only-key.ts).
+    read_only: key.readOnly,
+    view_id: key.viewId ?? null,
     created_at: key.createdAt?.toISOString(),
     last_used_at: key.lastUsedAt?.toISOString() ?? null,
     revoked_at: key.revokedAt?.toISOString() ?? null,
@@ -104,6 +110,15 @@ export async function apiKeyRoutes(app: FastifyInstance): Promise<void> {
         required: ["name"],
         properties: {
           name: { type: "string", minLength: 1, maxLength: 120 },
+          read_only: {
+            type: "boolean",
+            description: "The key reads what you read, at its label where it has one, and changes nothing and spends nothing",
+          },
+          view_id: {
+            type: "string",
+            format: "uuid",
+            description: "A view, for the key to read its content, its schema and its changes and nothing else. Makes the key read-only",
+          },
           // The label the key will work at. Only a members-only deployment
           // has the field: the public graph has one label.
           ...(membersOnly()
@@ -114,7 +129,13 @@ export async function apiKeyRoutes(app: FastifyInstance): Promise<void> {
     },
     preHandler: [app.authenticate, app.requireSession, app.requireUser],
     handler: async (request, reply) => {
-      const { name, label, acting_for } = request.body as { name: string; label?: unknown; acting_for?: string };
+      const { name, label, acting_for, read_only, view_id } = request.body as {
+        name: string;
+        label?: unknown;
+        acting_for?: string;
+        read_only?: boolean;
+        view_id?: string;
+      };
       const refused = acting_for ? await mayMakeCredentialFor(acting_for, request.auth!.userId!) : null;
       if (refused) return reply.code(403).send(refused);
       // The person minting says which label the key is made at, among the
@@ -136,6 +157,13 @@ export async function apiKeyRoutes(app: FastifyInstance): Promise<void> {
         }
         workLabel = chosen.label ?? baseLabel();
       }
+      // A key made for a view reads it at the label the key works at, so it is looked for there.
+      if (view_id && !(await runAtLabel(workLabel, "looking for the view a key is made for", () => isView(view_id)))) {
+        return reply.code(404).send({
+          error: workLabel === baseLabel() ? "There is no view with that id that the key would read." : `There is no view with that id that a key made at ${workLabel} would read.`,
+          code: "VIEW_NOT_FOUND",
+        });
+      }
       // Dashboard-minted keys are always consumer keys; service keys are
       // provisioned by operators out-of-band.
       const created = await createApiKey({
@@ -144,6 +172,7 @@ export async function apiKeyRoutes(app: FastifyInstance): Promise<void> {
         scope: "user",
         workLabel,
         ...(acting_for ? { actingFor: acting_for } : {}),
+        ...(read_only || view_id ? { readOnly: { viewId: view_id ?? null } } : {}),
       });
       return reply.code(201).send({
         key: created.plaintext,

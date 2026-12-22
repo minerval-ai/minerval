@@ -110,6 +110,26 @@ export interface GraphProposal {
   offered_at: string;
 }
 
+export type ViewGateMode = "open" | GraphGateMode;
+
+/** A view a graph releases, or released, and where its last version stands (the API's ViewReleaseView). */
+export interface ViewRelease {
+  view_id: string;
+  title: string;
+  label: string;
+  page_url: string;
+  api_url: string;
+  releasing: boolean;
+  began_at: string;
+  ended_at: string | null;
+  standing: string;
+  in_words: string;
+  notes: Array<{ part: string; what: string; passage: string | null }>;
+  goes_at: string | null;
+  offered_at: string | null;
+  serving: { schema_version: number; revision: number; released_at: string } | null;
+}
+
 /** A graph's gate to the graph it is kept beside (the API's GraphGateView). */
 export interface GraphGate {
   graph_id: string;
@@ -124,9 +144,14 @@ export interface GraphGate {
   boundaries: Array<{
     label: string;
     local_name: string;
+    /** How this label's gate treats a view the graph releases. Absent from an API older than the release of views. */
+    view_mode?: ViewGateMode;
     policy: { version: number; starting_text: boolean; categories: Array<{ name: string; covers: string; examples: string }>; refer_when: string[]; saved_at: string };
   }>;
   proposals: GraphProposal[];
+  /** Absent from an API older than the release of views. */
+  view_mode?: ViewGateMode;
+  views?: ViewRelease[];
 }
 
 export async function fetchGraphGate(externalId: string, graphId: string): Promise<GraphGate> {
@@ -152,6 +177,15 @@ export async function saveGraphGatePolicy(
     actingUser: externalId,
     body: { label: policy.label, categories: policy.categories, refer_when: policy.referWhen },
   });
+}
+
+/** Start releasing a view of a graph to everyone, or stop. */
+export async function setViewRelease(externalId: string, graphId: string, viewId: string, releasing: boolean): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/gate/views/${pathSegment(viewId)}`, { method: "PUT", actingUser: externalId, body: { releasing } });
+}
+
+export async function decideView(externalId: string, graphId: string, viewId: string, decision: "release" | "hold"): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/gate/views/${pathSegment(viewId)}/decisions`, { method: "POST", actingUser: externalId, body: { decision } });
 }
 
 export async function decideGraphProposal(externalId: string, graphId: string, proposalId: string, decision: "propose" | "keep"): Promise<void> {

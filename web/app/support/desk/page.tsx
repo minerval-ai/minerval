@@ -624,6 +624,7 @@ async function AccountView({
                 <tr key={k.id} {...mark(k.id)}>
                   <td>
                     {k.name} <span className="w-mono w-muted">{k.key_prefix}…</span>
+                    {k.read_only && <span className="w-muted"> · {k.view_id ? "reads one view" : "only reads"}</span>}
                   </td>
                   <td className="w-muted">{shortWhen(k.created_at)}</td>
                   <td className="w-muted">{k.last_used_at ? shortWhen(k.last_used_at) : "never"}</td>

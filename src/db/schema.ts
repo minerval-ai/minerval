@@ -3709,13 +3709,22 @@ export const apiKeys = pgTable(
     // the person's own (docs/organizations.md, "Other credentials"). Each
     // request is then checked against the person's standing there as it is.
     actingFor: uuid("acting_for").references(() => contributors.id, { onDelete: "cascade" }),
+    // The key reads and does nothing else (server/read-only-key.ts), and,
+    // where a view is named, reads that view alone. The view is named
+    // without a reference, so that a view that goes leaves a key that reads
+    // nothing, never one that reads more.
+    readOnly: boolean("read_only").notNull().default(false),
+    viewId: uuid("view_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
-  (table) => [index("idx_api_keys_user").on(table.userId)]
+  (table) => [
+    index("idx_api_keys_user").on(table.userId),
+    check("ck_api_keys_view_reads_only", sql`${table.viewId} IS NULL OR ${table.readOnly}`),
+  ]
 );
 
 // ---------------------------------------------------------------------------
@@ -10484,7 +10493,7 @@ export const releases = pgTable(
     check("ck_releases_destination", sql`(${table.toLabel} IS NULL) = ${table.toOutside}`),
     check("ck_releases_form", sql`${table.form} IN ('once', 'standing')`),
     check("ck_releases_scope", sql`${table.scope} IN ('node', 'under', 'mandate', 'boundary', 'item')`),
-    check("ck_releases_kind", sql`${table.kind} IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection')`),
+    check("ck_releases_kind", sql`${table.kind} IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view')`),
     check(
       "ck_releases_subject",
       sql`CASE WHEN ${table.scope} IN ('node', 'under') THEN ${table.nodeId} IS NOT NULL AND ${table.kind} = 'page'
@@ -11078,7 +11087,7 @@ export const gateSettings = pgTable(
     index("idx_gate_settings_boundary").on(table.boundaryId),
     check("ck_gate_settings_mode", sql`${table.mode} IN ('open', 'redactor', 'person')`),
     check("ck_gate_settings_scope", sql`${table.scope} IN ('boundary', 'mandate', 'under', 'request') AND ((${table.scope} = 'boundary') = (${table.scopeRef} IS NULL))`),
-    check("ck_gate_settings_kind", sql`${table.kind} IN ('*', 'page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal')`),
+    check("ck_gate_settings_kind", sql`${table.kind} IN ('*', 'page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view')`),
     check("ck_gate_settings_delay", sql`${table.delayHours} >= 0 AND ${table.batchHours} >= 0`),
   ]
 );

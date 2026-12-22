@@ -26,6 +26,7 @@ export const GATE_KINDS = {
   report: "an agent's report of a fault in Minerval's machinery, for its maintainers",
   proposal: "the words a node is proposed to the public graph in",
   selection: "a selection of nodes, to arrive as themselves",
+  view: "a private graph's view, for anyone to read",
 } as const;
 export type GateKind = keyof typeof GATE_KINDS;
 export const isGateKind = (k: unknown): k is GateKind => typeof k === "string" && k in GATE_KINDS;
@@ -83,6 +84,8 @@ export const STARTING_MODE: Record<GateKind, GateMode> = {
   proposal: "person",
   // A selection carries nodes' wordings, arguments and judgments as written at the label.
   selection: "person",
+  // A view goes to everyone, with the judgments of nodes only its graph holds.
+  view: "person",
 };
 
 /**
@@ -185,4 +188,11 @@ export const ITEM_PART_WORDS: Record<string, [one: string, several: string]> = {
   proposed: ["the words a node is proposed in", "wordings nodes are proposed in"],
   argument_name: ["an argument's name", "arguments' names"],
   evaluation: ["a paragraph of an argument's evaluation", "paragraphs of arguments' evaluations"],
+  view_title: ["the view's title", "views' titles"],
+  view_specification: ["the view's specification", "views' specifications"],
+  view_schema: ["some of the view's schema", "pieces of the view's schema"],
+  view_content: ["some of the view's content", "pieces of the view's content"],
+  view_node: ["a node the view shows, with this graph's judgment of it", "nodes the view shows, with this graph's judgments of them"],
+  view_judgment: ["the judgment of the view", "judgments of views"],
+  view_gaps: ["what the view is known to lack", "what views are known to lack"],
 };

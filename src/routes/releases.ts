@@ -61,7 +61,7 @@ import { GATE_ACTS, GATE_KINDS, GATE_MODES, GATE_SCOPES } from "../services/gate
 import { fundBelow, offerToGate } from "../services/gate-service.js";
 import { makeSelection } from "../services/gate-selection.js";
 import { FLOW_WORDS, GRAPH_FLOW_WORDS, GateError, endGateSetting, fromLabelOfGate, gatesFor, graphOfGate, graphOfLabel, keepCurrentWords, labelsOfGraphs, setGate, setGateMode } from "../services/gate-settings-service.js";
-import { GraphGateError, partiesOfGraphs, saveGraphGatePolicy } from "../services/graph-gate-service.js";
+import { GraphGateError, logGraphGateSetting, partiesOfGraphs, saveGraphGatePolicy } from "../services/graph-gate-service.js";
 import { graphsOf } from "../services/private-graph-service.js";
 import { BoundaryRefused, destinationProblem, keptReferWhen, policyVersionRecord, readablePolicies, savePolicyVersion } from "../services/redaction-policy.js";
 import {
@@ -707,6 +707,7 @@ export async function releaseRoutes(app: FastifyInstance, opts: { graphGatesOnly
           batchHours: request.body.batch_hours,
           actor,
         });
+        if (set.changed) await logGraphGateSetting(set.setting_id, actor.id);
         // A loosened setting lets through what was waiting on it.
         const let_through = set.changed ? await settleWaiting({ boundaryId: request.params.gate_id }) : 0;
         return reply.send({ ...set, let_through_now: let_through });
@@ -727,6 +728,7 @@ export async function releaseRoutes(app: FastifyInstance, opts: { graphGatesOnly
       const actor = await actorOf(request, "acts");
       try {
         const ended = await endGateSetting({ settingId: request.params.setting_id, actor });
+        if (ended.changed) await logGraphGateSetting(request.params.setting_id, actor.id);
         if (ended.changed) await settleWaiting();
         return reply.send(ended);
       } catch (err) {

@@ -141,6 +141,7 @@ export const KIND_PLURALS: Record<string, string> = {
   statement: "Statements",
   report: "Reports",
   proposal: "Proposals",
+  view: "Views",
 };
 
 export const KIND_ONE: Record<string, string> = {
@@ -154,6 +155,7 @@ export const KIND_ONE: Record<string, string> = {
   statement: "Statement",
   report: "Report",
   proposal: "Proposal",
+  view: "View",
 };
 
 /**

@@ -1772,6 +1772,20 @@
       "when": 1797974079250,
       "tag": "0252_general_steward_budgets",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1797975537143,
+      "tag": "0253_read_only_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1797975537144,
+      "tag": "0254_released_views",
+      "breakpoints": true
     }
   ]
 }
