@@ -148,6 +148,9 @@ export async function permissionRoutes(app: FastifyInstance): Promise<void> {
           ...(g.emailDomain !== null ? { through_email_domain: g.emailDomain } : {}),
         })),
         clearance: standing.clearance,
+        // The private graphs the person administers, as owner or as an administrator of the organization
+        // that owns one: their gates are theirs to set and decide at, with no grant (docs/private-graphs.md).
+        graphs_administered: (standing.graphs ?? []).filter((g) => g.administers).length,
         raw_source_labels: standing.rawSourceLabels,
         groups: standing.groups,
         // The verified email domain this sign-in carried, if any.

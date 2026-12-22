@@ -351,6 +351,10 @@ describe("a private graph's gate to the public graph", () => {
     expect(listed).toHaveLength(1);
     const gate = listed[0]!;
     expect(gate).toMatchObject({ graph_id: graph, from: label, to: "public", to_in_words: "the public graph", flow: "asked", you_may_set: { the_gate_as_a_whole: true } });
+    // It is named in words to the person asking, carries the one kind a graph offers, and is set as a whole.
+    expect(gate.from_in_words).toBe("your graph");
+    expect(Object.keys(gate.starting_positions)).toEqual(["proposal"]);
+    expect(gate.you_may_set.for_parties).toEqual([]);
     expect(gate.flow_in_words).toBe("Nothing is offered to this gate.");
 
     const flowing = await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}`, payload: { flow: "everything" } });
@@ -392,7 +396,7 @@ describe("a private graph's gate to the public graph", () => {
     const queue = (await as(carol, { url: "/gate/queue" })).json();
     const waiting = (queue.items as Array<Record<string, any>>).filter((i) => i.gate_id === gate.gate_id);
     expect(waiting.length).toBeGreaterThan(0);
-    expect(waiting[0]).toMatchObject({ from: label, to: "public" });
+    expect(waiting[0]).toMatchObject({ from: label, to: "public", from_in_words: "your graph", to_in_words: "the public graph" });
     const part = waiting.find((i) => i.part !== null && i.part !== undefined) ?? waiting[0]!;
     const decided = await as(carol, {
       method: "POST",

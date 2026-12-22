@@ -22,7 +22,7 @@ import { Sidebar } from "./Sidebar";
 
 export async function GraphShell({ externalId, name, children }: { externalId: string; name: string | null; children: ReactNode }) {
   const graphs = accountApiConfigured() ? await listMyGraphs(externalId).catch(() => []) : [];
-  const sections = graphSections({ belongsToAGraph: graphs.length > 0 }).map((s) => ({
+  const sections = graphSections({ belongsToAGraph: graphs.length > 0, administersAGraph: graphs.some((g) => g.you_administer) }).map((s) => ({
     name: s.name,
     pages: s.pages.map(({ href, name: page, icon, also, signal }) => ({ href, name: page, icon, also, signal })),
   }));

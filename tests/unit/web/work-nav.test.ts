@@ -71,18 +71,23 @@ describe("the members' work pages", () => {
 describe("the pages of a person's own graph on the public site", () => {
   it("lists a graph's own pages only to someone who belongs to one, each page once", async () => {
     const { graphSections } = await import("../../../web/lib/graph-sections");
-    const hrefs = (belongs: boolean) => graphSections({ belongsToAGraph: belongs }).flatMap((s) => s.pages.map((p) => p.href));
+    const hrefs = (belongs: boolean, administers = belongs) =>
+      graphSections({ belongsToAGraph: belongs, administersAGraph: administers }).flatMap((s) => s.pages.map((p) => p.href));
     expect(hrefs(false)).toContain("/home");
-    expect(hrefs(false).some((h) => h.startsWith("/home/"))).toBe(false);
-    expect(hrefs(true)).toEqual(expect.arrayContaining(["/home/review", "/home/boundary", "/home/graph", "/home/upkeep", "/home/log"]));
+    expect(hrefs(false).some((h) => h.startsWith("/home/") || h.startsWith("/gate"))).toBe(false);
+    expect(hrefs(true)).toEqual(expect.arrayContaining(["/gate", "/gates", "/home/graph", "/home/upkeep", "/home/log"]));
     expect(new Set(hrefs(true)).size).toBe(hrefs(true).length);
+    // The gate's pages are its administrators': someone who only reads a graph is not shown them.
+    expect(hrefs(true, false)).toEqual(expect.arrayContaining(["/home/graph", "/home/upkeep", "/home/log"]));
+    expect(hrefs(true, false).some((h) => h.startsWith("/gate"))).toBe(false);
   });
 
   it("marks the page being read, a graph's page before the home it sits under", async () => {
     const { graphSections } = await import("../../../web/lib/graph-sections");
-    const sections = graphSections({ belongsToAGraph: true });
+    const sections = graphSections({ belongsToAGraph: true, administersAGraph: true });
     expect(pageOf(sections, "/home")).toBe("/home");
-    expect(pageOf(sections, "/home/review")).toBe("/home/review");
+    expect(pageOf(sections, "/home/graph")).toBe("/home/graph");
+    expect(pageOf(sections, "/gates/abc")).toBe("/gates");
     expect(pageOf(sections, "/claims/abc")).toBe("/graph");
   });
 });
