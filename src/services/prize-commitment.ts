@@ -21,9 +21,9 @@
  * releasePrizeReviewReserve uses).
  *
  * One SQL fragment, exported here and used verbatim by every statement that
- * computes committed money (grantCommittedMicroUsd, refundUnspentBudget's
- * settlement statement, fundGrantSelfActions' inline headroom), so the
- * readings cannot drift.
+ * computes committed money (grantEscrowBreakdown, which every report, the
+ * headroom check and refundUnspentBudget read, and fundGrantSelfActions'
+ * inline headroom), so the readings cannot drift.
  */
 import { rawQuery, type TxQuery } from "../db/client.js";
 

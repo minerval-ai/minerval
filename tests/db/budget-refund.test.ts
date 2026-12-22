@@ -1,7 +1,7 @@
 /**
  * refundUnspentBudget (src/services/budget-job-service.ts) against real
  * Postgres: grant-backed escrow accounting (consumed pro-rata shares +
- * non-ledger metering via actions.metered_job_id, regrants-out held
+ * metering no share accounts for, regrants-out held
  * back, outstanding allocations released first), and the regrant-return
  * path — a live source's share is stamped on the regrant WITHOUT
  * crediting its budget, a dead source's share goes to its funder's owl
@@ -10,7 +10,8 @@
 import { describe, it, expect } from "vitest";
 import { rawQuery } from "../../src/db/client.js";
 import { refundUnspentBudget } from "../../src/services/budget-job-service.js";
-import { createRegrant, regrantsOutMicroUsd } from "../../src/services/regrant-service.js";
+import { completeAction } from "../../src/services/action-service.js";
+import { createRegrant, grantEscrowBreakdown, regrantsOutMicroUsd } from "../../src/services/regrant-service.js";
 import {
   seedUser,
   seedGrantWithJob,
@@ -92,20 +93,10 @@ describe("refundUnspentBudget — grant-backed job accounting", () => {
       spentMicroUsd: 100_000,
     });
 
-    // Metering: 80k on the job, of which 50k was consumed by a ledger run
-    // (an action stamped metered_job_id) — so non-ledger spend is 30k, and
-    // the 50k is NOT double-counted against the escrow.
-    await seedLlmUsage({ jobId, costMicroUsd: 80_000 });
-    await seedAction({
-      group: `dbtest:refund-grant-metered:${grantId}`,
-      costMicroUsd: 60_000,
-      status: "done",
-    });
-    await rawQuery(
-      `UPDATE actions SET metered_cost_micro_usd = 50000, metered_job_id = $1
-        WHERE exclusion_group = $2`,
-      [jobId, `dbtest:refund-grant-metered:${grantId}`]
-    );
+    // Metering: 130k on the job, of which the 100k consumed share accounts
+    // for all but 30k (the Grantmaker's chat, say): the share is NOT counted
+    // a second time as metered spend.
+    await seedLlmUsage({ jobId, costMicroUsd: 130_000 });
 
     // unspent = 1,000,000 − (shares 100k + nonledger 30k) − regrants 200k
     const refunded = await refundUnspentBudget({
@@ -140,6 +131,47 @@ describe("refundUnspentBudget — grant-backed job accounting", () => {
     expect(
       (await ledgerRows(funder)).filter((r) => r.reason === "escrow_refund")
     ).toHaveLength(1);
+  });
+});
+
+describe("refundUnspentBudget — a ledger row that ran more than once (#1811)", () => {
+  /** One commissioned pass on `actionId`, metered to the mandate's job and settled. */
+  async function runPass(m: { grantId: string; jobId: string }, group: string, actionId: string, budget: number, cost: number) {
+    // A row is reused for each pass on its node: reopened, then run.
+    await rawQuery(`UPDATE actions SET status = 'running' WHERE id = $1`, [actionId]);
+    await seedAllocation({ group, actionId, grantId: m.grantId, amountMicroUsd: budget });
+    await seedLlmUsage({ jobId: m.jobId, costMicroUsd: cost });
+    await completeAction(actionId, cost, { meteredJobId: m.jobId });
+  }
+
+  it("counts each pass once, and returns what the mandate's own figures say is left", async () => {
+    const funder = await seedUser("refund-reused");
+    const m = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 1_000_000 });
+    const group = `dbtest:refund-reused:${m.grantId}`;
+    const actionId = await seedAction({ group, costMicroUsd: 300_000 });
+    await runPass(m, group, actionId, 300_000, 250_000);
+    await runPass(m, group, actionId, 300_000, 200_000);
+    // An overrun is in the shares too, as an allocation already spent.
+    await runPass(m, group, actionId, 100_000, 120_000);
+    // The chat with the funder, in no share.
+    await seedLlmUsage({ jobId: m.jobId, costMicroUsd: 30_000 });
+
+    const before = await grantEscrowBreakdown({ id: m.grantId, budgetJobId: m.jobId });
+    expect(before).toMatchObject({ spent: 600_000, outsideLedger: 30_000, held: 0 });
+    const refunded = await refundUnspentBudget({ id: m.jobId, userId: funder, budgetMicroUsd: 1_000_000 });
+    expect(refunded).toBe(1_000_000 - before.committed);
+    expect(refunded).toBe(400_000);
+  });
+
+  it("does not count a mandate's pass again because another mandate ran the row after it", async () => {
+    const funder = await seedUser("refund-reused-a");
+    const a = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 1_000_000 });
+    const b = await seedGrantWithJob({ funderId: await seedUser("refund-reused-b"), budgetMicroUsd: 1_000_000 });
+    const group = `dbtest:refund-reused-by-other:${a.grantId}`;
+    const actionId = await seedAction({ group, costMicroUsd: 300_000 });
+    await runPass(a, group, actionId, 300_000, 250_000);
+    await runPass(b, group, actionId, 300_000, 200_000);
+    expect(await refundUnspentBudget({ id: a.jobId, userId: funder, budgetMicroUsd: 1_000_000 })).toBe(750_000);
   });
 });
 
