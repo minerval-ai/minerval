@@ -1182,7 +1182,8 @@ async function standingSubscriptions(grantId: string): Promise<void> {
 /**
  * After a mandate's first sitting: a subscription that wakes its Grantmaker
  * once, when the first wave of work it set going (its plan's passes and
- * ingests, its commissions, the items waiting for their ingests) has all
+ * ingests, its commissions, its proposals under review, the items waiting
+ * for those or for their ingests) has all
  * settled. One wake for the whole wave, not one per run: each wake is a
  * paid sitting, and the moment a breaking story's first sources and
  * verdicts are all in is the one worth a sitting. What settled run by run
@@ -1206,7 +1207,7 @@ async function firstWaveSubscription(grantId: string): Promise<void> {
     once: true,
     reason:
       "your first wave settling: you are woken once, when every pass, ingest and commission your first sitting " +
-      "set going has landed and no plan item still waits for its ingests",
+      "set going has landed and no plan item still waits for its ingests or for a proposal's review",
     createdBy: "system",
   });
 }

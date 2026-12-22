@@ -196,7 +196,7 @@ export function describeSubscription(s: Pick<SubscriptionRow, "id" | "filter" | 
     parts.push(`when ${s.condition.at_least_micro_usd / 1_000_000} owls more are committed`);
   }
   if (s.condition?.kind === "work_settled") {
-    parts.push(`when none of your mandate's commissioned work is waiting to run or running`);
+    parts.push(`when none of your mandate's commissioned work is waiting to run or running and no plan item waits for its ingests or a proposal's review`);
   }
   const f = s.filter ?? {};
   if (f.kinds?.length) parts.push(`events ${f.kinds.join(", ")}`);

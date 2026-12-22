@@ -35,7 +35,7 @@ export function getSubscriptionToolDefinitions(): Tool[] {
         "mandates, or other refs such as a petition or research run), a time (at, or in_hours: a check-in), " +
         "money committed (when_committed_owls: owls committed by your mandate from now), or your mandate's " +
         "work settling (when_work_settled: once, when none of the passes, ingests and other runs your mandate " +
-        "commissioned is waiting to run or running, and no plan item waits for its ingests: one delivery for a " +
+        "commissioned is waiting to run or running, and no plan item waits for its ingests or for a proposal's review: one delivery for a " +
         "whole wave rather than one per run). delivery wake (the " +
         "default) resumes your session when it fires; queue holds it for your next turn without waking you. " +
         "once ends it at its first delivery. While you hold a subscription that wakes you, ending your turn " +
@@ -64,7 +64,7 @@ export function getSubscriptionToolDefinitions(): Tool[] {
           when_committed_owls: { type: "number", description: "Wake when your mandate has committed this many more owls." },
           when_work_settled: {
             type: "boolean",
-            description: "Wake once, when all the work your mandate has commissioned has settled (nothing waiting to run or running).",
+            description: "Wake once, when all the work your mandate has commissioned has settled (nothing waiting to run or running, and no proposal of its plan under review).",
           },
           delivery: { type: "string", enum: ["wake", "queue"] },
           once: { type: "boolean" },

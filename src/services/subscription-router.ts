@@ -129,7 +129,7 @@ async function deliverDue(): Promise<number> {
       const { mandateWorkInFlight } = await import("./action-service.js");
       if ((await atSubscriber(s, () => mandateWorkInFlight(c.grant_id))) > 0) continue;
       if (!(await claimEnd(s.id))) continue;
-      const text = `All the work your mandate set going is settled: no pass, ingest or other run it commissioned is waiting to run or running, and no plan item is waiting for its ingests (set ${c.since.slice(0, 16).replace("T", " ")} UTC).`;
+      const text = `All the work your mandate set going is settled: no pass, ingest or other run it commissioned is waiting to run or running, and no plan item is waiting for its ingests or for a proposal's review (set ${c.since.slice(0, 16).replace("T", " ")} UTC).`;
       if (await atSubscriber(s, () => deliver({ ...s, once: false }, null, text))) n++;
       continue;
     }
