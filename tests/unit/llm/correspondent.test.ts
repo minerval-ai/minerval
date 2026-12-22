@@ -22,6 +22,7 @@ const { state } = vi.hoisted(() => ({
     correspondent: null as null | Record<string, unknown>,
     window: null as null | Record<string, unknown>,
     events: [] as Array<{ id: string; kind: string; payload: Record<string, unknown>; created_at: Date }>,
+    late: [] as Array<[string, string]>,
     consumed: [] as string[][],
     published: [] as Array<Record<string, unknown>>,
     script: [] as Array<{ name: string; input: Record<string, unknown> }>,
@@ -72,6 +73,7 @@ vi.mock("../../../src/services/correspondent-service.js", async (importOriginal)
     ...real,
     pendingCorrespondentEvents: vi.fn(async () => state.events),
     correspondentWindow: vi.fn(async () => state.window),
+    changesAfterWindow: vi.fn(async () => new Map(state.late)),
     mandateRoom: vi.fn(async () => ({ sentence: "Pace as needed: the escrow is the only bound. Committed so far 3 of 15 owls in escrow; 12 uncommitted." })),
     consumeCorrespondentEvents: vi.fn(async (_id: string, ids: string[]) => {
       state.consumed.push(ids);
@@ -145,6 +147,7 @@ beforeEach(() => {
   const fresh = [change("c2", CLAIM_A), change("c3", CLAIM_B)];
   state.window = { from: "from-cur", to: "to-cur", seen, fresh, changes: [...seen, ...fresh], more: false };
   state.events = [{ id: "e1", kind: "graph_change", payload: {}, created_at: new Date() }];
+  state.late = [];
   state.consumed = [];
   state.published = [];
   state.script = [];
@@ -246,5 +249,19 @@ describe("runCorrespondent", () => {
     const res = await runCorrespondent({ correspondentId: CORR });
     expect(res).toMatchObject({ published: false, updateId: null, cursorTo: "to-cur" });
     expect(state.consumed).toEqual([["e1"]]);
+  });
+
+  it("takes a change that landed after its briefing, on the node it moved, and leaves the window as it was", async () => {
+    state.late = [["late", CLAIM_B]];
+    const publish = (claim_id: string) => ({
+      name: "publish_update",
+      input: { title: "X: B moved too", body: "Claim B was read again and moved.", items: [{ claim_id, reason: "The fresh pass moved it.", change_ids: ["late"] }], unexamined: "" },
+    });
+    state.script = [publish(CLAIM_A), publish(CLAIM_B)];
+    const res = await runCorrespondent({ correspondentId: CORR });
+    expect(JSON.parse(state.outputs[0]!)).toMatchObject({ ok: false });
+    expect(JSON.parse(state.outputs[1]!)).toMatchObject({ ok: true });
+    expect(state.published[0]).toMatchObject({ items: [{ change_ids: ["late"] }], changesTo: "to-cur" });
+    expect(res.cursorTo).toBe("to-cur");
   });
 });

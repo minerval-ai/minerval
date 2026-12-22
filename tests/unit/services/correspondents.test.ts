@@ -103,6 +103,27 @@ describe("an update's items", () => {
     expect(validateUpdateItems([{ claim_id: A, reason: "It moved.", change_ids: ["c9"] }], window, known)).toHaveProperty("problem");
     expect(validateUpdateItems([{ claim_id: A, reason: "?" }], window, known)).toHaveProperty("problem");
   });
+  it("may cite a change that landed after the window, on the node it moved", () => {
+    const late = new Map([["late", A]]);
+    const both = new Set([A, B]);
+    const cite = (claim_id: string) => [{ claim_id, reason: "It moved to doubtful.", change_ids: ["c1", "late"] }];
+    expect(validateUpdateItems(cite(A), window, both, late)).toMatchObject({ items: [{ change_ids: ["c1", "late"] }] });
+    expect(validateUpdateItems(cite(B), window, both, late)).toHaveProperty("problem");
+  });
+  it("are refused with everything wrong with them at once", () => {
+    const res = validateUpdateItems(
+      [
+        { claim_id: A, reason: "It moved to doubtful.", change_ids: ["c1", "c8", "c9"] },
+        { claim_id: B, reason: "It moved to doubtful." },
+        { claim_id: A, reason: "?" },
+      ],
+      window,
+      known
+    );
+    const problem = "problem" in res ? res.problem : "";
+    for (const part of ['"c8"', '"c9"', "items[1].claim_id", "items[2].reason"]) expect(problem).toContain(part);
+    expect(problem).not.toContain('"c1"');
+  });
   it("leave every change they do not cite, by id or by node, listed as not covered", () => {
     const nc = computeNotCovered(
       [change("c1", A), change("c2", B), change("c3", A)],
