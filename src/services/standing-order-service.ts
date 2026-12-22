@@ -148,7 +148,8 @@ export const newOrderQueue = (): OrderQueue => ({ rateRoomMicroUsd: null });
  * Place (or find) the order for one node's pass, paid by the mandate. Safe
  * to call on every sweep: an order already placed, or a pass anyone else
  * already paid for, is found and left alone, and nothing is posted to the
- * node's inbox for it a second time.
+ * node's inbox for it a second time (`briefIfLive` is set by a caller on its
+ * first look only).
  */
 export async function placeStandingOrder(input: StandingOrderInput): Promise<OrderStanding> {
   // An order is placed by the scheduler's sweeps as well as from inside a
@@ -168,6 +169,12 @@ interface StandingOrderInput {
   budgetMicroUsd?: number | null;
   /** What the Steward reads: what to look at, never the answer wanted, the mandate or its mission (§VI.3). */
   brief: string;
+  /**
+   * Send the brief to the node's inbox when its pass is already paid for, as
+   * a commission does. Off by default, so that a sweep that finds its own
+   * order again posts nothing twice.
+   */
+  briefIfLive?: boolean;
   /** The look this order is part of, when it is one of several. */
   queue?: OrderQueue;
 }
@@ -185,6 +192,8 @@ async function placeOrder(input: StandingOrderInput): Promise<OrderStanding> {
     );
     if (claim && claim.steward_state !== "pending" && claim.steward_state !== "running") {
       await enqueueSteward({ claimId: input.claimId, trigger: "mandate_plan", context: input.brief, paid: true });
+    } else if (claim && input.briefIfLive) {
+      await enqueueSteward({ claimId: input.claimId, trigger: "mandate_plan", context: input.brief });
     }
     return { state: "live", actionId: live.action_id };
   }
@@ -246,7 +255,7 @@ async function placeOrder(input: StandingOrderInput): Promise<OrderStanding> {
     brief: input.brief,
     reason: "A plan item of the mandate.",
     commissionedBy: PLAN_ORDER_COMMISSIONER,
-    ifLive: "leave",
+    ifLive: input.briefIfLive ? "brief" : "leave",
   });
   if (res.ok) {
     if (res.status !== "commissioned") return { state: "live", actionId: res.actionId };

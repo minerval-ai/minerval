@@ -165,6 +165,8 @@ operator_steps:
 
 **An embeddings outage stops matching, is reported once, and is repaired afterwards.** When the embeddings account ran out of credits, searches fell back to keywords without saying so, the Matcher went on answering that nodes were new, and each agent that noticed filed its own report. Now a refusal for credits or a rejected key is recorded as a deployment fault like a model provider's: one blocking report, shown on `/monitors` and in Grantmakers' briefings. While it lasts the Matcher gives no verdict, so `match_claim` answers `unavailable` and ingests wait and are retried. `search_claims` and `GET /claims/search/:query` carry a `note` when they ran on words alone, and then match any of the query's words. Rows written without a vector, those already in the graph included, are given one by a new pass.
 
+**A plan's Steward pass can carry a brief.** An `assess`, `reassess` or `deepen` item takes an optional `brief`, what the Steward should look at, sent to the node's inbox as a commission's brief is. A Grantmaker can so order passes through the plan, waiting on its ingests (`after`), and still say what to look at. The item's rationale is still never sent to the Steward. [docs/allocation.md](../docs/allocation.md), "A plan item is a standing order".
+
 ## What an upgrade asks
 
 **Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.

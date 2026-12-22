@@ -127,6 +127,17 @@ describe("a stewarding item that waits for the plan's ingests (after)", () => {
     expect(plain).not.toHaveProperty("after");
   });
 
+  it("keeps a stewarding item's brief in the stored form, and refuses one anywhere else", () => {
+    const [stored] = normalizePlanItems([item({ brief: "  What does the appendix show?  " })]);
+    expect(stored).toMatchObject({ action: "assess", brief: "What does the appendix show?" });
+    expect(normalizePlanItems([item({ brief: "  " })])[0]).not.toHaveProperty("brief");
+    expect(validatePlanItems([item({ brief: "What does the appendix show?" })])).toBeNull();
+    expect(validatePlanItems([item({ brief: 3 })])).toMatch(/brief must be text/);
+    expect(validatePlanItems([{ ...ingest, brief: "read it" } as PlanItem])).toMatch(
+      /brief is for assess, reassess and deepen items/
+    );
+  });
+
   it("tells the Grantmaker why and how long an item waits, in the tool text", async () => {
     const { PLAN_KIND_RULES, PLAN_ITEM_SCHEMA, AFTER_INGESTS_MAX_WAIT_HOURS } = await import(
       "../../../src/services/grant-service.js"
