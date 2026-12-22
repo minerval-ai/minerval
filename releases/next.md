@@ -165,6 +165,8 @@ operator_steps:
 
 **An embeddings outage stops matching, is reported once, and is repaired afterwards.** When the embeddings account ran out of credits, searches fell back to keywords without saying so, the Matcher went on answering that nodes were new, and each agent that noticed filed its own report. Now a refusal for credits or a rejected key is recorded as a deployment fault like a model provider's: one blocking report, shown on `/monitors` and in Grantmakers' briefings. While it lasts the Matcher gives no verdict, so `match_claim` answers `unavailable` and ingests wait and are retried. `search_claims` and `GET /claims/search/:query` carry a `note` when they ran on words alone, and then match any of the query's words. Rows written without a vector, those already in the graph included, are given one by a new pass.
 
+**The request matcher passes over mandates that have spent their budget, and an embeddings outage is not recorded as "no one".** `search_candidates` and `get_candidate` leave out a mandate with nothing left to spend, until it is topped up, and show each other mandate's budget, what of it is uncommitted and what is held. When the query cannot be searched by meaning, `search_candidates` now returns the candidates that share any of its words, with a `note` saying so. If no search by meaning ran in a matching run and it found no one, the request is left unmatched (`matches` null) and the run that filed it is told why.
+
 ## What an upgrade asks
 
 **Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.

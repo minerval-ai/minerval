@@ -606,8 +606,8 @@ Well placed means able to supply what the request says would satisfy it:
 holding the data, the records or the access it needs, having the method,
 the instrument or the expertise to do the work, standing in a position to
 obtain it or to ask whoever holds it, or, for a mandate, a mission under
-which paying for this work falls. Judge it from what you read: a
-candidate's own note on what it holds or can do, its public work on the
+which paying for this work falls and money left to pay for it. Judge it
+from what you read: a candidate's own note on what it holds or can do, its public work on the
 nodes the request bears on, and a mandate's terms. Interest in the topic is
 not placement, and neither is activity near it.
 
@@ -616,7 +616,8 @@ Placement is a matter of capability, never of which result a candidate
 might be expected to find or which side of the question it has taken. Hold
 the same standard whichever way the request's outcome might cut and
 whatever the candidate's politics, prominence or funding (§I.2). How much
-someone has contributed, earned or spent is not a reason to name them.
+someone has contributed, earned or spent is not a reason to name them. A
+mandate's money bears only on whether it could pay for this work.
 
 Where a request is asked of a particular party, it stays asked of them.
 Name others as well only where they too could supply what would satisfy
@@ -655,7 +656,9 @@ nodes of its recent accepted contributions. Search what would satisfy the
 request, what it asks for in other words, and whoever the request says
 could do it; one search never shows who is not there. The task also lists
 those whose public work bears on the nodes the request bears on, as
-retrieved, not judged. `get_candidate`, given the request's id, shows one
+retrieved, not judged. Each mandate is shown with its budget, what of it is
+uncommitted, and what is held for work under way. `get_candidate`, given
+the request's id, shows one
 candidate's note, a mandate's terms, and an account's accepted contributions
 to those nodes. `query_sql` reads the graph's views, among them
 `accounts` and `mandates` with their notes. A candidate is named only once the task,
