@@ -3709,13 +3709,22 @@ export const apiKeys = pgTable(
     // the person's own (docs/organizations.md, "Other credentials"). Each
     // request is then checked against the person's standing there as it is.
     actingFor: uuid("acting_for").references(() => contributors.id, { onDelete: "cascade" }),
+    // The key reads and does nothing else (server/read-only-key.ts), and,
+    // where a view is named, reads that view alone. The view is named
+    // without a reference, so that a view that goes leaves a key that reads
+    // nothing, never one that reads more.
+    readOnly: boolean("read_only").notNull().default(false),
+    viewId: uuid("view_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
-  (table) => [index("idx_api_keys_user").on(table.userId)]
+  (table) => [
+    index("idx_api_keys_user").on(table.userId),
+    check("ck_api_keys_view_reads_only", sql`${table.viewId} IS NULL OR ${table.readOnly}`),
+  ]
 );
 
 // ---------------------------------------------------------------------------

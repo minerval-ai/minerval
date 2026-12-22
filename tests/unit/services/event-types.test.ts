@@ -14,7 +14,7 @@ const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 
 describe("the event types", () => {
-  it("are the change stream, a Correspondent's updates and requests filed, each with a schema for its arguments and its payload", () => {
+  it("are the change stream, a Correspondent's updates, requests filed and a view's changes, each with a schema for its arguments and its payload", () => {
     const types = eventTypes();
     expect(types.map((t) => t.name)).toEqual([...EVENT_NAMES]);
     for (const t of types) {
@@ -49,6 +49,13 @@ describe("arguments", () => {
       name: "graph.change",
       arguments: { material_only: false, min_credence_delta: 0.2, kinds: ["state_changed"] },
     });
+  });
+
+  it("name one view for view.changed, and nothing else", () => {
+    expect(validateArguments("view.changed", { view_id: A.toUpperCase() })).toEqual({ ok: true, name: "view.changed", arguments: { view_id: A } });
+    expect(validateArguments("view.changed", {})).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
+    expect(validateArguments("view.changed", { view_id: "x" })).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
+    expect(validateArguments("view.changed", { view_id: A, kinds: [] })).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
   });
 
   it("are refused when the type does not take them, with what it does take", () => {

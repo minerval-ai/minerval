@@ -1765,6 +1765,13 @@
       "when": 1797966690847,
       "tag": "0251_views",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1797974005288,
+      "tag": "0252_read_only_keys",
+      "breakpoints": true
     }
   ]
 }

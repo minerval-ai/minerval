@@ -64,6 +64,8 @@ export async function createApiKey(input: {
    * credentials"). The caller has checked the person may act for it.
    */
   actingFor?: string | null;
+  /** The key reads and does nothing else, and of one view alone where it is named (server/read-only-key.ts). */
+  readOnly?: { viewId: string | null } | null;
 }): Promise<CreatedApiKey> {
   return asOwner(async () => {
     const plaintext = generateApiKeyPlaintext();
@@ -78,6 +80,7 @@ export async function createApiKey(input: {
         scope: input.scope ?? "user",
         ...(input.workLabel !== undefined ? { workLabel: input.workLabel } : {}),
         ...(input.actingFor ? { actingFor: input.actingFor } : {}),
+        ...(input.readOnly ? { readOnly: true, viewId: input.readOnly.viewId } : {}),
       })
       .returning();
     return { key: key!, plaintext };

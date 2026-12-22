@@ -288,6 +288,9 @@ export interface ApiKeyMeta {
   label?: string;
   /** The organization the key acts as (docs/organizations.md, "Other credentials"), or null for the person's own. */
   acting_for?: string | null;
+  /** Whether the key only reads, and the one view it reads where it was made for one. */
+  read_only?: boolean;
+  view_id?: string | null;
 }
 
 export interface UsageBucket {
@@ -433,7 +436,9 @@ export async function createApiKey(
   externalId: string,
   name: string,
   label?: string,
-  actingFor?: string
+  actingFor?: string,
+  /** The key only reads, and reads one view alone where it is named (docs/accounts.md, "Read-only keys"). */
+  readOnly?: { viewId?: string }
 ): Promise<ApiKeyMeta & { key: string }> {
   return accountFetch("/api-keys", {
     method: "POST",
@@ -441,7 +446,12 @@ export async function createApiKey(
     // works at the one named here, fixed for its life (docs/accounts.md).
     // On minerval.ai it may be made to act as an organization the person may
     // act for (docs/organizations.md, "Other credentials").
-    body: { name, ...(label ? { label } : {}), ...(actingFor ? { acting_for: actingFor } : {}) },
+    body: {
+      name,
+      ...(label ? { label } : {}),
+      ...(actingFor ? { acting_for: actingFor } : {}),
+      ...(readOnly ? { read_only: true, ...(readOnly.viewId ? { view_id: readOnly.viewId } : {}) } : {}),
+    },
     actingUser: externalId,
   });
 }

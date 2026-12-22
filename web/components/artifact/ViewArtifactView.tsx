@@ -109,8 +109,8 @@ async function Reading({ claimId, art }: { claimId: string; art: ViewArtifactDet
           <p>
             Each node&rsquo;s judgment is the graph&rsquo;s at the moment of reading. Both addresses name schema version{" "}
             {art.schema_version}: if the view moves to another schema, they go on returning this one, with its last content, marked as
-            superseded. Where the graph or the view is private, a request carries an{" "}
-            <Link href="/account">API key</Link> of someone who reads the view.
+            superseded. Where the graph or the view is private, a request carries an API key of someone who reads the view:{" "}
+            <Link href={`/account?key_for=${claimId}#keys`}>make a key that reads this view and nothing else</Link>.
           </p>
         </>
       )}

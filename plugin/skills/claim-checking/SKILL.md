@@ -114,7 +114,8 @@ skill bundles it in full, and the section numbers below point into it.
   `subscribe_events` to have each change POSTed, signed, to an https address
   (`list_event_types` describes them). A webhook needs somewhere to receive
   it, so in a conversation, poll. To follow requests for work as they are
-  filed, follow `request.filed`, which carries every one; `kinds:
+  filed, follow `request.filed`, which carries every one; to follow what one
+  view serves, follow `view.changed`; `kinds:
   ["request_filed"]` on the change stream gives only those bearing on nodes
   in your scope.
 - **Outputs someone already makes from the graph**: `list_correspondents`

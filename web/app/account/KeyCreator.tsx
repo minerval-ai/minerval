@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { LabelChoice } from "../../components/admin/LabelChoice";
 import type { MyLabels } from "../../lib/admin-api";
 import { GraphLabelChoice, type GraphLabelOption } from "../../components/account/GraphLabelChoice";
@@ -18,7 +19,14 @@ export function KeyCreator({
   labels,
   organizations = [],
   graphLabels = [],
+  view = null,
 }: {
+  /**
+   * The view a key is being made for, where the person came from its page:
+   * the key reads that view and nothing else (docs/accounts.md, "Read-only
+   * keys").
+   */
+  view?: { id: string; title: string } | null;
   /**
    * The labels of the private graphs the person belongs to on the public
    * site: a key can be made at one, and then works inside that graph
@@ -54,12 +62,21 @@ export function KeyCreator({
         ))}
       </select>
     ) : null;
+  const does = view ? (
+    <input type="hidden" name="view_id" value={view.id} />
+  ) : (
+    <select name="does" aria-label="What the key may do" defaultValue="">
+      <option value="">does what you can</option>
+      <option value="read">only reads</option>
+    </select>
+  );
   const nameAndSubmit = (
     <>
       {actsAs}
+      {does}
       <input
         name="name"
-        placeholder={extension ? 'key name, e.g. "browser extension"' : "key name"}
+        placeholder={view ? "key name, e.g. the site that reads it" : extension ? 'key name, e.g. "browser extension"' : "key name"}
         maxLength={120}
         required
         autoComplete="off"
@@ -72,6 +89,12 @@ export function KeyCreator({
 
   return (
     <div>
+      {view && (
+        <p className="acct-prose">
+          A key for one view, <Link href={`/claims/${view.id}`}>{view.title}</Link>: it reads the view&rsquo;s content, its schema and
+          its changes, and nothing else you can read. <Link href="/account#keys">Make another kind of key</Link>
+        </p>
+      )}
       {choosing && labels ? (
         <form action={formAction} className="key-create-stack">
           <LabelChoice
@@ -99,7 +122,7 @@ export function KeyCreator({
       {state.plaintext && (
         <div className="key-reveal" role="status">
           <p className="sc">
-            new key “{state.name}”{state.label ? ` at ${state.label}` : ""}
+            new {state.readOnly ? "read-only " : ""}key “{state.name}”{state.label ? ` at ${state.label}` : ""}
             {state.actingFor ? `, acting as ${organizations.find((o) => o.id === state.actingFor)?.name ?? "an organization"}` : ""}: copy it now;
             it will not be shown again
           </p>

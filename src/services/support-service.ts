@@ -503,7 +503,7 @@ function numbersOf(row: Record<string, unknown>): Record<string, unknown> {
 /** The account's API keys and the apps it let in: when each was last used and what it cost. */
 export async function accountCredentials(accountId: string) {
   const keys = await rawQuery<Record<string, unknown>>(
-    `SELECT k.id, k.name, k.key_prefix, k.scope, k.acting_for, k.created_at, k.last_used_at, k.revoked_at,
+    `SELECT k.id, k.name, k.key_prefix, k.scope, k.acting_for, k.read_only, k.view_id, k.created_at, k.last_used_at, k.revoked_at,
             COALESCE((SELECT SUM(u.cost_micro_usd) FROM llm_usage u WHERE u.api_key_id = k.id), 0)::bigint AS cost_micro_usd
        FROM api_keys k
       WHERE k.user_id = $1
