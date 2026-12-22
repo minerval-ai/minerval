@@ -74,6 +74,20 @@ describe("subscriptions", () => {
     expect(r[0]).toMatchObject({ kind: "subscription", delivered: false, wake: false });
   });
 
+  it("names the petition or inbox item an event is about, so its reader can act on it (#1816)", async () => {
+    const { grantId } = await seedGrantWithJob({ funderId: await seedUser("sub escalation"), budgetMicroUsd: 10 * OWL });
+    const id = await session("running");
+    await createSubscription({ subscriberKind: "session", subscriberRef: id, filter: { kinds: ["escalated"], grant_ids: [grantId] }, reason: "what your officers send you", createdBy: "test" });
+    const [petition, item] = [randomUUID(), randomUUID()];
+    await recordEvent({ kind: "escalated", grantId, refs: { petition, item: null }, summary: "Your officer sent you a petition." });
+    await recordEvent({ kind: "escalated", grantId, refs: { petition: null, item }, summary: "Your officer sent you an inbox item." });
+    await routeEvents();
+    const texts = (await replies(id)).map((r) => r.text);
+    expect(texts[0]).toContain(`(petition ${petition})`);
+    expect(texts[0]).not.toContain("inbox item null");
+    expect(texts[1]).toContain(`(inbox item ${item})`);
+  });
+
   it("raises a mandate-wide event to the mandate's inbox", async () => {
     const { grantId } = await seedGrantWithJob({ funderId: await seedUser("sub funder"), budgetMicroUsd: 10 * OWL });
     const node = await seedClaim("watched");
