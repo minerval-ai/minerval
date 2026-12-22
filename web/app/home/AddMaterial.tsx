@@ -122,7 +122,7 @@ export function WhoReads({
             <b>Offer what it says about the world to the public graph</b> Only the wording of each claim,
             question or quantity read from it is offered, as a proposal: not the document or anything else in
             your graph. A Redactor keeps back wording about your own affairs, and asks you where it is unsure.
-            What is admitted there stays public. You can change this afterwards.
+            What it lets through goes as soon as it is ready, and what is admitted there stays public. On Boundaries you can have it wait some hours first, or decide each one yourself.
           </span>
         </label>
       )}
