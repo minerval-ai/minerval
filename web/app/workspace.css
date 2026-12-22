@@ -109,6 +109,10 @@ body.w-body { background: var(--w-bg); --masthead-height: 0px; }
 .w-nav-a[aria-current] svg { color: var(--w-ink); }
 .w-nav-a .w-count, .w-nav-a .w-dot { margin-left: auto; }
 .w-me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 8px 0; border-top: 1px solid var(--w-rule); }
+.w-notice { margin-top: auto; padding: 12px 8px; display: flex; }
+.w-notice:empty { display: none; }
+.w-notice:not(:empty) + .w-me { margin-top: 0; }
+.w-notice .acting-chip { max-width: 100%; }
 .w-me-name { font-weight: 500; font-size: 13px; color: var(--w-ink); }
 .w-me-role { font-size: 11.5px; color: var(--w-muted); }
 .w-me-tools { margin-left: auto; display: flex; gap: 4px; align-items: center; }

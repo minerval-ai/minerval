@@ -221,7 +221,10 @@ in an address, so a link cannot switch anyone.
 
 - While it is on, the header shows the organization's name, in a colour
   of its own, on every page. Each form whose act would be the
-  organization's says so on its submit line ("Sent as Minerval, PBC").
+  organization's says so on its submit line ("You are acting as
+  Minerval, PBC. This will be done in its name."). A button that acts at
+  one press, with no form around it, carries the name itself ("order a
+  fresh assessment as Minerval, PBC").
   Switching back is one click from the header.
 - The menu shows, beside each organization, what you may do as it and
   the allowance left, so the limit is known before anything is tried.

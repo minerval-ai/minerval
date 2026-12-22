@@ -42,9 +42,9 @@ export function TakeUp({ requestId }: { requestId: string }) {
   }
   return (
     <>
-      <ActingLine permission="take_up" />
+      <ActingLine permission="take_up" named />
       <button type="button" className={styles.sideButton} onClick={takeUp} disabled={busy || blocked}>
-        {busy ? "Saying so…" : "Take it up"}
+        {busy ? "Saying so…" : acting && !blocked ? `Take it up as ${acting.name}` : "Take it up"}
       </button>
       {error && (
         <p role="status" className={styles.sideNote}>

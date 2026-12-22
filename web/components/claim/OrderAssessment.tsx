@@ -1,6 +1,6 @@
 "use client";
 
-import { ActingLine, useActingBlocked } from "@/components/account/ActingAs";
+import { ActingLine, useActing, useActingBlocked } from "@/components/account/ActingAs";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -40,6 +40,7 @@ export function OrderAssessment({
   underWay?: AssessmentUnderWay | null;
 }) {
   const router = useRouter();
+  const acting = useActing();
   const blocked = useActingBlocked("spend");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [order, setOrder] = useState<OrderView | null>(null);
@@ -196,9 +197,11 @@ export function OrderAssessment({
     );
   }
 
+  // One press places the order, with no form to say whose it is, so the button says it.
+  const asOrg = acting && !blocked ? ` as ${acting.name}` : "";
   return (
     <div className="order-line">
-      <ActingLine permission="spend" />
+      <ActingLine permission="spend" named />
       {variant === "unassessed" ? (
         <button
           className="order-button"
@@ -216,7 +219,7 @@ export function OrderAssessment({
             "placing order…"
           ) : (
             <>
-              Assess this claim
+              Assess this claim{asOrg}
               {ceiling && (
                 <>
                   {" "}· up to <OwlMark size={14} className="owl-mark" />
@@ -228,7 +231,7 @@ export function OrderAssessment({
         </button>
       ) : (
         <button className="linklike" onClick={place} disabled={busy || blocked}>
-          {busy ? "placing order…" : `order a fresh assessment${ceiling ? ` (up to ${ceiling})` : ""}`}
+          {busy ? "placing order…" : `order a fresh assessment${asOrg}${ceiling ? ` (up to ${ceiling})` : ""}`}
         </button>
       )}
       {error && <p className="form-error">{error}</p>}
