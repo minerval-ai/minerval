@@ -271,6 +271,26 @@ export async function graphOfGate(boundaryId: string): Promise<string | null> {
   return row?.graph_id ?? null;
 }
 
+/** The label a gate's things are written at; null where there is no such gate. */
+export async function fromLabelOfGate(boundaryId: string): Promise<string | null> {
+  const [row] = await asOwner(() =>
+    rawQuery<{ from_label: string }>(`SELECT from_label FROM redaction_policies WHERE boundary_id = $1 AND side = 'page' ORDER BY version LIMIT 1`, [boundaryId])
+  );
+  return row?.from_label ?? null;
+}
+
+/** The private graph a label belongs to; null for a label of the deployment's own, or one that does not exist. */
+export async function graphOfLabel(label: string): Promise<string | null> {
+  const [row] = await asOwner(() => rawQuery<{ graph_id: string | null }>(`SELECT graph_id FROM labels WHERE name = $1`, [label]));
+  return row?.graph_id ?? null;
+}
+
+/** Every label of these private graphs. */
+export async function labelsOfGraphs(graphIds: readonly string[]): Promise<string[]> {
+  if (graphIds.length === 0) return [];
+  return (await asOwner(() => rawQuery<{ name: string }>(`SELECT name FROM labels WHERE graph_id = ANY($1::uuid[])`, [[...graphIds]]))).map((r) => r.name);
+}
+
 /**
  * Whether the gate as a whole is this person's to set and to read in full.
  * A private graph's gate is its administrators' and nobody else's, the
@@ -332,13 +352,26 @@ export async function setGateMode(input: {
   if ((scope === "boundary") !== !input.scopeRef) {
     throw new GateError("BAD_SCOPE", scope === "boundary" ? "A setting for the whole boundary names nothing narrower." : `Say which ${scope === "under" ? "node" : scope} with scope_ref.`);
   }
-  if (partyId === null ? !(await administersGate(input.actor, input.boundaryId)) : !input.actor.consentParties.includes(partyId)) {
+  // A private graph's gate is its administrators' whatever party is named; any other is set as a whole by an
+  // administrator and for a party by whoever consents for it.
+  const ofGraph = (await graphOfGate(input.boundaryId)) !== null;
+  if (partyId === null || ofGraph ? !(await administersGate(input.actor, input.boundaryId)) : !input.actor.consentParties.includes(partyId)) {
     throw new GateError(
       "NOT_YOURS_TO_SET",
-      partyId === null
+      partyId === null || ofGraph
         ? "A setting for the gate as a whole is an administrator's. A person who consents for a party sets the gate for that party's material by naming the party."
         : "A setting for a party's material is set by someone who holds the permission to consent for that party."
     );
+  }
+  // What crosses a private graph's gate is the wording of its new nodes, as proposals, for the graph as a whole
+  // (graph-gate-service.ts): its settings are for that kind and the whole boundary, and the Redactor reads every one.
+  if (ofGraph) {
+    if (kind !== "proposal" || scope !== "boundary" || partyId !== null) {
+      throw new GateError("BAD_SCOPE", `A private graph's gate carries proposals of new nodes: its setting is for the kind "proposal" and the whole boundary, and names no party.`);
+    }
+    if (input.mode === "open") {
+      throw new GateError("BAD_MODE", `A private graph's gate is set to "redactor" or "person": every wording it offers is read by the Redactor before it leaves the graph.`);
+    }
   }
   const gate = await gateOf(input.boundaryId);
   if (!gate) throw new GateError("GATE_NOT_FOUND", "No gate has that id.");
@@ -418,6 +451,18 @@ export async function setGate(input: {
   }
   const gate = await gateOf(input.boundaryId);
   if (!gate) throw new GateError("GATE_NOT_FOUND", "No gate has that id.");
+  const graph = await graphOfGate(input.boundaryId);
+  if (graph !== null) {
+    // A graph's gate has one thing to set as a whole: whether the wording of each new node flows to it.
+    if (input.backlogVisible !== undefined || input.sendAsReleased !== undefined || input.keepCurrentMandate !== undefined || input.keepCurrentOwls !== undefined) {
+      throw new GateError("BAD_FLOW", `For a private graph's gate, what is set as a whole is what flows ("everything": the wording of each new node; "asked": nothing).`);
+    }
+    if (input.flow !== undefined) {
+      const { setGraphGate } = await import("./graph-gate-service.js");
+      await setGraphGate({ graphId: graph, actorId: input.actor.id, proposesNewNodes: input.flow === "everything" });
+    }
+    return { ...gate, flow: (await flowOfGraph(graph)) };
+  }
   if (input.keepCurrentMandate && !gate.to_outside) {
     const [grant] = await asOwner(() => rawQuery(`SELECT 1 FROM grants WHERE id = $1 AND sensitivity_label = $2`, [input.keepCurrentMandate, gate.from_label]));
     if (!grant) throw new GateError("MANDATE_NOT_FOUND", `No mandate with that id works at the label this gate's things come from.`);
@@ -492,9 +537,28 @@ export async function ensureEveryBoundary(): Promise<void> {
   });
 }
 
-export async function gatesFor(actor: GateAuthority & { clearance: readonly string[] }): Promise<Array<Record<string, unknown>>> {
+/** What flows to a private graph's gate, in a gate's own two words. */
+async function flowOfGraph(graphId: string): Promise<"asked" | "everything"> {
+  const { graphProposesNewNodes } = await import("./graph-gate-service.js");
+  return (await asOwner(() => graphProposesNewNodes(graphId))) ? "everything" : "asked";
+}
+
+/** What flows to a private graph's gate, said for that gate. */
+export const GRAPH_FLOW_WORDS = {
+  asked: "Nothing is offered to this gate.",
+  everything: "The wording of each node made in the graph from now on is offered to this gate as a proposal. Nothing else of the node is offered.",
+} as const;
+
+export async function gatesFor(
+  actor: GateAuthority & { clearance: readonly string[] },
+  /** For an open graph, whose own label is read by everyone and leads nowhere: its only gates are private graphs'. */
+  opts: { graphGatesOnly?: boolean } = {}
+): Promise<Array<Record<string, unknown>>> {
   // Every boundary is listed from the start, not only those something has crossed.
-  await ensureEveryBoundary();
+  if (!opts.graphGatesOnly) await ensureEveryBoundary();
+  if ((actor.graphs ?? []).length > 0) {
+    await (await import("./graph-gate-service.js")).ensureGraphBoundaries(actor.graphs!);
+  }
   return asOwner(async () => {
     const pairs = await rawQuery<{ boundary_id: string; from_label: string }>(
       `SELECT DISTINCT boundary_id, from_label FROM redaction_policies WHERE side = 'page' ORDER BY from_label, boundary_id`
@@ -508,9 +572,11 @@ export async function gatesFor(actor: GateAuthority & { clearance: readonly stri
       // A private graph's gate is listed to those who read its label, administer the graph or consent for it,
       // and to nobody else: that it exists is the graph's own. Any other gate is listed to whoever has a say at some gate.
       const graph = await graphOfGate(p.boundary_id);
+      if (graph === null && opts.graphGatesOnly) continue;
       const consents = graph === null ? actor.consentParties.length > 0 : (await partiesOfGraph(graph)).some((id) => actor.consentParties.includes(id));
       if (!reads && !administers && !consents) continue;
       const gate = (await gateOf(p.boundary_id))!;
+      if (graph !== null) gate.flow = await flowOfGraph(graph);
       const settings = (await liveSettings(p.boundary_id)).filter(
         (s) => reads || administers || s.party_id === null || actor.consentParties.includes(s.party_id)
       );
@@ -520,8 +586,10 @@ export async function gatesFor(actor: GateAuthority & { clearance: readonly stri
         from_named_by: reads || administers ? "its label" : "the face it shows where things arrive",
         to: gate.to_outside ? "outside this deployment" : gate.to_label,
         to_outside: gate.to_outside,
+        // A private graph's gate (docs/private-graphs.md): which graph, and where it leads in its owner's words.
+        ...(graph !== null ? { graph_id: graph, to_in_words: (await import("./graph-gate-service.js")).destinationInWords() } : {}),
         flow: gate.flow,
-        flow_in_words: FLOW_WORDS[gate.flow],
+        flow_in_words: graph !== null ? GRAPH_FLOW_WORDS[gate.flow] : FLOW_WORDS[gate.flow],
         backlog_visible_to_the_other_side: gate.backlog_visible,
         ...(gate.to_outside ? { send_as_released: gate.send_as_released } : {}),
         keeps_the_other_side_current: keepCurrentWords(gate),

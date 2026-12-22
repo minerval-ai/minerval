@@ -65,7 +65,7 @@ afterAll(async () => {
  * tables name them, the app built here does not have them, and the last
  * block builds the app that does.
  */
-const MEMBERS_ONLY_ROUTE = /^\/(permissions|parties|labels|asks|releases|gates?|redaction-policies|outbound|outside|connections|file-sets|standing-mandates|usage-reports\/outgoing)(\/|$)|^\/sources\/:source_id\/party$|^\/operator\/administrators$|^\/setup\/(checklist|restart|first-administrator|releases\/upload|releases\/steps)$|^\/settings(\/|$)|^\/requests\/:request_id\/adopt$|^\/mirror\/(setup|follow|pause|check|feed-keys)(\/|$)/;
+const MEMBERS_ONLY_ROUTE = /^\/(permissions|parties|labels|asks|releases|gate\/items|gate\/offers|outbound|outside|connections|file-sets|standing-mandates|usage-reports\/outgoing)(\/|$)|^\/sources\/:source_id\/party$|^\/operator\/administrators$|^\/setup\/(checklist|restart|first-administrator|releases\/upload|releases\/steps)$|^\/settings(\/|$)|^\/requests\/:request_id\/adopt$|^\/mirror\/(setup|follow|pause|check|feed-keys)(\/|$)/;
 /** Mounted only by a members-only deployment that creates its own owls. */
 const CREATED_OWLS_ROUTE = /^\/owls\/created$/;
 /** Not mounted where owls are created: the routes that sell them. */
@@ -76,7 +76,9 @@ const membersOnlyRoute = (key: string) => MEMBERS_ONLY_ROUTE.test(urlOf(key)) ||
 const openRouteTools = () =>
   Object.entries(ROUTE_TOOLS)
     .filter(([key]) => !membersOnlyRoute(key))
-    .map(([, tool]) => tool);
+    .map(([, tool]) => tool)
+    // An act at a private graph's gate takes a signed-in session, so on an open graph, where every gate is one, no tool is offered for it.
+    .filter((tool) => !tool.sessionAtAGraphGate);
 
 function excludedByPrefix(key: string): boolean {
   const url = key.slice(key.indexOf(" ") + 1);
@@ -151,6 +153,16 @@ describe("MCP parity with the REST API", () => {
         ].filter(Boolean).length > 1
     );
     expect(twice).toEqual([]);
+  });
+
+  it("on the public graph, offers the reads of a private graph's gate and none of the acts at it", () => {
+    const names = Object.keys(
+      (buildMcpServer({ auth: { method: "api_key", userId: "u", apiKeyId: "k", contributorExternalId: "x:u", isService: false, isSession: false }, requestId: "r", app }) as unknown as {
+        _registeredTools: Record<string, unknown>;
+      })._registeredTools
+    );
+    for (const read of ["list_gates", "get_gate_queue", "get_gate_backlog", "list_redaction_policies"]) expect(names).toContain(read);
+    for (const act of ["set_gate", "set_gate_mode", "end_gate_setting", "decide_at_gate", "save_redaction_policy"]) expect(names).not.toContain(act);
   });
 
   it("names no route that does not exist", () => {

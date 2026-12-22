@@ -151,7 +151,16 @@ One thing leaves a private graph: the wording of a node made in it, offered as a
 
 What is proposed is not taken back: a consent is not withdrawn (constitution §VIII.6), and a node the public graph admitted is the public graph's.
 
-**Who is shown what.** `GET /private-graphs/:graph_id/gate` (`get_private_graph_gate`) gives a member of the graph the setting, the policy, the contributor the graph acts as, the estimate of a Redactor's run, and each wording offered at the labels they read with where it stands. Each setting and each policy version is in the graph's log. On the destination's side the gate keeps what it keeps for any boundary: the policy, and for each item its kind, how many parts, and the acts on it. On an open graph those rows are not served by a route or a view.
+**Who is shown what.** `GET /private-graphs/:graph_id/gate` (`get_private_graph_gate`) gives a member of the graph the setting, the policy, the contributor the graph acts as, the estimate of a Redactor's run, and each wording offered at the labels they read with where it stands. Each setting and each policy version is in the graph's log. On the destination's side the gate keeps what it keeps for any boundary: the policy, and for each item its kind, how many parts, and the acts on it. A graph's policy is listed (`GET /redaction-policies`) to the people who read the label it is written at and to the graph's administrators, and to nobody else who reads the label it leads to.
+
+**Through the gate's own routes.** A graph's gate is also served by the routes every gate has (docs/the-gate.md), in a members-only deployment and on an open graph, where they are mounted for graphs' gates alone (`releaseRoutes` with `graphGatesOnly`). An administrator of the graph is the authority there with no grant: they act for the graph's party and read its labels at the gate.
+
+- `GET /gates` lists the gate with `graph_id` and `to_in_words`; `flow` is `everything` where the wording of each new node is offered and `asked` where nothing is.
+- `PUT /gates/:gate_id` sets `flow`, which is the same setting as `propose_new_nodes`. `PUT /gates/:gate_id/settings` sets the mode and the waiting time (`delay_hours`), for the kind `proposal` and the whole boundary, to `redactor` or `person`; anything else is refused (`BAD_SCOPE`, `BAD_MODE`).
+- `PUT /redaction-policies` with a label of the graph as `from_label` saves the boundary's next version. Left out, `refer_when` stays as the version in force has it.
+- `GET /gate/queue` and `POST /gate/decisions` show and decide what waits on the graph's administrators, with the Redactor's proposal for each part.
+
+Setting the gate, saving its policy and deciding at it take a signed-in session of one of the graph's administrators, here as through the graph's own routes; from a key or an access token they are refused (`SESSION_REQUIRED`), and on an open graph the tools for them are not offered. The reads are open to a key. The graph's own gate routes below do the same things and remain while the site's pages still call them.
 
 ## Keeping a graph assessed
 

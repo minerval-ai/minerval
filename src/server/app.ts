@@ -229,6 +229,9 @@ export async function buildApp() {
   // A private graph is labels of an account's own inside this database
   // (docs/private-graphs.md), on an open graph and in a members-only one.
   await app.register(privateGraphRoutes);
+  // A private graph's gate is set, read and decided at through the gate's own
+  // routes (routes/releases.ts). An open graph has those and no others of them.
+  if (!membersOnly(config)) await app.register(releaseRoutes, { graphGatesOnly: true });
   // Permissions, parties and labels exist only where a deployment is
   // members-only (src/permissions.ts). The public graph mounts none of
   // these routes, so it has none of their tools either.

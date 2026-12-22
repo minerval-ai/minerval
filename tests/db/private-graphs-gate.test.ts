@@ -339,6 +339,106 @@ describe("a private graph's gate to the public graph", () => {
     expect((await as(carol, { method: "PUT", url: `/private-graphs/${graph}/gate`, payload: { wait_hours: 5000 } })).statusCode).toBe(400);
   });
 
+  it("the gate's own routes serve a graph's gate to its administrators, and to nobody else", async () => {
+    // A graph of its own, so that nothing above bears on it.
+    const carol = await signIn("gate-carol");
+    const made = await as(carol, { method: "POST", url: "/private-graphs", payload: {} });
+    const graph = made.json().graph.id as string;
+    const label = made.json().graph.labels[0].name as string;
+
+    // The gate is listed to its administrator as a gate, and set as one.
+    const listed = (await as(carol, { url: "/gates" })).json().gates as Array<Record<string, any>>;
+    expect(listed).toHaveLength(1);
+    const gate = listed[0]!;
+    expect(gate).toMatchObject({ graph_id: graph, from: label, to: "public", to_in_words: "the public graph", flow: "asked", you_may_set: { the_gate_as_a_whole: true } });
+    expect(gate.flow_in_words).toBe("Nothing is offered to this gate.");
+
+    const flowing = await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}`, payload: { flow: "everything" } });
+    expect(flowing.statusCode, flowing.body).toBe(200);
+    expect(flowing.json()).toMatchObject({ flow: "everything" });
+    expect((await gateOf(carol, graph)).proposes_new_nodes).toBe(true);
+    // What a deployment's gate has besides is not a graph's to set.
+    expect((await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}`, payload: { backlog_visible: true } })).json()).toMatchObject({ code: "BAD_FLOW" });
+
+    // Its setting is for proposals and the whole boundary; the Redactor reads every one.
+    const set = await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "proposal", mode: "redactor", delay_hours: 6 } });
+    expect(set.statusCode, set.body).toBe(200);
+    expect(await gateOf(carol, graph)).toMatchObject({ mode: "redactor", wait_hours: 6 });
+    expect((await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "proposal", mode: "open" } })).json()).toMatchObject({ code: "BAD_MODE" });
+    expect((await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "page", mode: "person" } })).json()).toMatchObject({ code: "BAD_SCOPE" });
+    await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "proposal", mode: "person" } });
+
+    // Its policy is saved through the policies' own route, and keeps its guidelines for asking a person when none are given.
+    const before = (await gateOf(carol, graph)).boundaries[0].policy;
+    const saved = await as(carol, {
+      method: "PUT",
+      url: "/redaction-policies",
+      payload: { from_label: label, to_label: "public", categories: [{ name: "Clients", covers: "The name of a client of the practice." }] },
+    });
+    expect(saved.statusCode, saved.body).toBe(201);
+    const after = (await gateOf(carol, graph)).boundaries[0].policy;
+    expect(after.version).toBe(before.version + 1);
+    expect(after.refer_when).toEqual(before.refer_when);
+    const policies = (await as(carol, { url: "/redaction-policies" })).json().policies as Array<Record<string, any>>;
+    expect(policies.map((p) => p.boundary_id)).toEqual([gate.gate_id]);
+    expect((await as(carol, { url: `/redaction-policies/${saved.json().policy_id}` })).statusCode).toBe(200);
+
+    // What waits on her is in the gate's queue, and she decides it there.
+    const node = await nodeAt(label, `Coastal erosion doubled along the north shore ${tag}.`);
+    await creditOwls(carol.id, 50 * OWL);
+    await followGraphGates();
+    const item = (await itemOf(node))!;
+    expect((await redactor(label, item, "finish_redaction", { least_sure: [] })).success).toBe(true);
+    const queue = (await as(carol, { url: "/gate/queue" })).json();
+    const waiting = (queue.items as Array<Record<string, any>>).filter((i) => i.gate_id === gate.gate_id);
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting[0]).toMatchObject({ from: label, to: "public" });
+    const part = waiting.find((i) => i.part !== null && i.part !== undefined) ?? waiting[0]!;
+    const decided = await as(carol, {
+      method: "POST",
+      url: "/gate/decisions",
+      payload: { items: [{ item_id: item, part: null, decision: "consent" }, { item_id: item, part: part.part, decision: "consent" }] },
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    await followGraphGates();
+    expect(proposalOf(await gateOf(carol, graph), node)).toMatchObject({ standing: "proposed" });
+
+    // Somebody else is shown none of it and may do none of it: not the gate, its policy, its queue or its setting.
+    expect((await as(bob, { url: "/gates" })).json().gates).toEqual([]);
+    expect((await as(bob, { url: "/redaction-policies" })).json().policies).toEqual([]);
+    expect((await as(bob, { url: `/redaction-policies/${saved.json().policy_id}` })).statusCode).toBe(404);
+    expect((await as(bob, { url: "/gate/queue" })).json()).toMatchObject({ code: "NO_GRAPH_OF_YOURS" });
+    expect((await as(bob, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "proposal", mode: "redactor" } })).statusCode).toBe(403);
+    expect((await as(bob, { method: "PUT", url: "/redaction-policies", payload: { from_label: label, to_label: "public", categories: [] } })).statusCode).toBe(403);
+    // The owner of another graph administers a graph, and still not this one.
+    expect(((await as(alice, { url: "/gates" })).json().gates as Array<Record<string, any>>).map((g) => g.graph_id)).toEqual([graphId]);
+    expect((await as(alice, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "proposal", mode: "redactor" } })).json()).toMatchObject({ code: "NOT_YOURS_TO_SET" });
+    expect((await as(alice, { method: "PUT", url: "/redaction-policies", payload: { from_label: label, to_label: "public", categories: [] } })).json()).toMatchObject({ code: "UNKNOWN_LABEL" });
+    const notHers = await as(alice, { method: "POST", url: "/gate/decisions", payload: { items: [{ item_id: item, part: part.part, decision: "hold", reason: "timing" }] } });
+    expect(JSON.stringify(notHers.json())).toMatch(/not yours to act on|No item/);
+    expect(await system(() => rawQuery(`SELECT 1 FROM release_acts WHERE page_id = $1 AND actor_id = $2`, [item, alice.id]))).toHaveLength(0);
+
+    // The routes that move pages between a deployment's labels are not on an open graph.
+    expect((await as(carol, { url: "/releases" })).statusCode).toBe(404);
+    expect((await as(carol, { url: "/gate/items" })).statusCode).toBe(404);
+  });
+
+  it("from a key, a graph's gate is read and is not set or decided at", async () => {
+    const key = await as(alice, { method: "POST", url: "/api-keys", payload: { name: "gate key" } });
+    expect(key.statusCode, key.body).toBe(201);
+    const secret = (key.json().key ?? key.json().api_key?.key ?? key.json().plaintext) as string;
+    expect(typeof secret, key.body).toBe("string");
+    const withKey = (request: { method?: string; url: string; payload?: unknown }) =>
+      app.inject({ method: (request.method ?? "GET") as "GET", url: request.url, headers: { "x-api-key": secret }, ...(request.payload !== undefined ? { payload: request.payload as Record<string, unknown> } : {}) });
+    const listed = (await withKey({ url: "/gates" })).json().gates as Array<Record<string, any>>;
+    expect(listed.map((g) => g.graph_id)).toEqual([graphId]);
+    const refused = await withKey({ method: "PUT", url: `/gates/${listed[0]!.gate_id}/settings`, payload: { kind: "proposal", mode: "redactor" } });
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(refused.json()).toMatchObject({ code: "SESSION_REQUIRED" });
+    expect((await withKey({ method: "PUT", url: `/gates/${listed[0]!.gate_id}`, payload: { flow: "everything" } })).json()).toMatchObject({ code: "SESSION_REQUIRED" });
+    expect((await withKey({ method: "PUT", url: "/redaction-policies", payload: { from_label: base, to_label: "public", categories: [] } })).json()).toMatchObject({ code: "SESSION_REQUIRED" });
+  });
+
   it("a graph can be made with the flow on and the gate set, in one request", async () => {
     const made = await as(bob, { method: "POST", url: "/private-graphs", payload: { propose_new_nodes: true, gate_mode: "redactor" } });
     expect(made.statusCode, made.body).toBe(201);

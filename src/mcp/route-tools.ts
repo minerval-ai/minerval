@@ -54,6 +54,12 @@ import { NATIVE_TOOL_PERMISSIONS, memberMayCall } from "../server/organization-r
 import type { MemberPermission } from "../db/schema.js";
 
 export interface RouteTool {
+  /**
+   * The act, at a private graph's gate, takes a signed-in session
+   * (routes/releases.ts). Where every gate is a private graph's, on an open
+   * graph, a tool could only be refused, so none is offered there.
+   */
+  sessionAtAGraphGate?: boolean;
   name: string;
   /** Added after the route's summary: what an agent should know first. */
   note?: string;
@@ -65,6 +71,9 @@ const ESCROWS_OWLS =
   "Escrows owls from your balance now; unspent owls refund on completion or cancellation.";
 
 /** What every act at a gate says of itself. */
+const AT_A_GRAPH_GATE =
+  " At a private graph's gate it takes a signed-in session of one of the graph's administrators, and a call from a key or an access token is refused.";
+
 const GATE_ACT =
   "An act at a gate: it decides what goes to readers who do not read a label, and what has gone is not taken back. " +
   "It takes the account's own permission and is recorded under the account. The Assistant shows its user a card.";
@@ -575,18 +584,19 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
   },
   "GET /gate/queue": { name: "get_gate_queue" },
   "GET /gate/items": { name: "list_gate_items" },
-  "PUT /gates/:gate_id": { name: "set_gate", note: GATE_ACT },
-  "PUT /gates/:gate_id/settings": { name: "set_gate_mode", note: GATE_ACT },
-  "DELETE /gates/settings/:setting_id": { name: "end_gate_setting", note: GATE_ACT },
+  "PUT /gates/:gate_id": { name: "set_gate", note: GATE_ACT + AT_A_GRAPH_GATE, sessionAtAGraphGate: true },
+  "PUT /gates/:gate_id/settings": { name: "set_gate_mode", note: GATE_ACT + AT_A_GRAPH_GATE, sessionAtAGraphGate: true },
+  "DELETE /gates/settings/:setting_id": { name: "end_gate_setting", note: GATE_ACT + AT_A_GRAPH_GATE, sessionAtAGraphGate: true },
   "POST /gate/decisions": {
     name: "decide_at_gate",
-    note: GATE_ACT,
+    note: GATE_ACT + AT_A_GRAPH_GATE,
+    sessionAtAGraphGate: true,
   },
   "POST /gate/offers": { name: "offer_to_gate", note: GATE_ACT },
   "POST /releases": { name: "set_page_flow", note: GATE_ACT },
   "POST /releases/:release_id/end": { name: "end_page_flow", note: GATE_ACT },
   "POST /releases/:release_id/pages/:page_id/hold": { name: "hold_gate_item", note: GATE_ACT },
-  "PUT /redaction-policies": { name: "save_redaction_policy", note: GATE_ACT },
+  "PUT /redaction-policies": { name: "save_redaction_policy", note: GATE_ACT + AT_A_GRAPH_GATE, sessionAtAGraphGate: true },
   "POST /gates/:gate_id/trials": {
     name: "try_the_redactor",
     note:
@@ -1405,6 +1415,8 @@ function missingPermission(route: CatalogRoute, auth: RequestAuth): PermissionNa
     return binding ?? null;
   }
   const standing = standingOf(auth);
+  // A route that serves a private graph's gate too is its administrators' with no grant.
+  if (route.graphAdministrators && (standing.graphs ?? []).some((g) => g.administers)) return null;
   const missing = (route.permissions ?? []).find((p) => !holdsPermission(standing, p));
   if (missing) return missing;
   // A route that any one of several permissions opens: the first of them is
@@ -1503,6 +1515,8 @@ export function registerRouteTools(
     const tool = ROUTE_TOOLS[key];
     if (!tool) continue;
     if (missingPermission(route, auth)) continue;
+    // On an open graph every gate is a private graph's, and an act at one takes a signed-in session.
+    if (tool.sessionAtAGraphGate && !membersOnly()) continue;
     if (organizationRefusal(auth, { routeKey: key, name: tool.name })) continue;
     const input = routeInput(route, labelInputFor(route));
 
