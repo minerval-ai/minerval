@@ -31,12 +31,14 @@
  * conclusion: it writes no assessment, no edge, no importance and no
  * valuation, and it moves no money.
  */
+import { randomUUID } from "node:crypto";
 import { oneLabelOnly } from "./judgment-version-service.js";
 import { layered, lowerRowSql, oneCutForClaimSql } from "./layer-service.js";
 import { rawQuery } from "../db/client.js";
 import { ensureAssessActions, ASSESS_GROUP } from "./action-service.js";
 import { slotColumnSql } from "./steward-lease.js";
 import { enqueueSteward } from "./queue-service.js";
+import { flagReadSql, flagWaitsSql } from "./inbox-service.js";
 import { refreshQueuePriority } from "./priority-service.js";
 import { raiseToMandate } from "./mandate-inbox-service.js";
 import { getGeneralMandate } from "./allocation-policy-service.js";
@@ -553,9 +555,8 @@ export async function partitionClaims(
               WHERE r.parent_claim_id = c.id AND r.relation_type = 'contradicts') AS against,
             (SELECT COUNT(*)::int FROM claim_relationships r
               WHERE r.parent_claim_id = c.id AND r.relation_type = 'requires') AS required,
-            EXISTS (SELECT 1 FROM consistency_flags f JOIN actions x ON x.id = f.action_id
-                     WHERE f.primary_claim_id = c.id AND x.status IN ('open', 'running')
-                       AND f.assessment_id_at_flag = ${RECORD_ID}) AS flag_open,
+            EXISTS (SELECT 1 FROM consistency_flags f
+                     WHERE f.primary_claim_id = c.id AND ${flagWaitsSql("f")}) AS flag_open,
             (${slotColumnSql("steward_state", "c")} IN ('pending', 'running')) AS steward_pending,
             COUNT(*) OVER ()::int AS total
        FROM claims c ${CURRENT_RECORD_JOINS}
@@ -900,7 +901,7 @@ export function consistencyFlagContext(input: {
  * here writes a valuation: the formula prices the pass like any other,
  * and the allocator decides whether it runs.
  *
- * Folding: a flag on a primary whose earlier flag's pass has not landed
+ * Folding: a flag on a primary whose earlier flag no pass has read yet
  * is a repeat, not a new flag: its reading still reaches the waiting pass,
  * and the earlier flag takes the larger gain and the union of claims.
  */
@@ -1069,27 +1070,23 @@ export async function flagInconsistency(
     others,
   });
 
-  // An open flag is one whose pass has not landed: its action still open
-  // or running AND the primary's assessment still the one it was raised on
-  // (the assess row is reused when the claim is wanted again, so the row's
-  // status alone would revive a flag whose pass already ran).
+  // An open flag is one no pass has read yet (flagWaitsSql).
   const [open] = await rawQuery<{ id: string; created_at: Date }>(
     `SELECT f.id, f.created_at
        FROM consistency_flags f
-       LEFT JOIN actions a ON a.id = f.action_id
-      WHERE f.primary_claim_id = $1
-        AND f.assessment_id_at_flag = $2
-        AND (a.status IN ('open', 'running')
-             OR (f.action_id IS NULL AND f.created_at > now() - interval '7 days'))
+      WHERE f.primary_claim_id = $1 AND ${flagWaitsSql("f")}
       ORDER BY f.created_at DESC LIMIT 1`,
-    [input.primaryClaimId, primary.assessment_id]
+    [input.primaryClaimId]
   );
+  // Named before it is written, so the message that carries it can say which it is.
+  const flagId = open?.id ?? randomUUID();
+  const sender = { kind: "consistency_checker" as const, ref: flagId };
   if (open) {
     // A repeat: one pass is already asked for. Its Steward still gets this
     // reading (a second tension on the same claim is information, and the
     // queued context appends), the flag's gain rises to the larger
     // estimate, and the claims in tension accumulate.
-    await enqueueSteward({ claimId: input.primaryClaimId, trigger: "consistency_flag", context });
+    await enqueueSteward({ claimId: input.primaryClaimId, trigger: "consistency_flag", context, sender });
     await rawQuery(
       `UPDATE consistency_flags
           SET repeats = repeats + 1,
@@ -1110,7 +1107,7 @@ export async function flagInconsistency(
     };
   }
 
-  await enqueueSteward({ claimId: input.primaryClaimId, trigger: "consistency_flag", context });
+  await enqueueSteward({ claimId: input.primaryClaimId, trigger: "consistency_flag", context, sender });
   await ensureAssessActions(input.primaryClaimId);
   const [standard] = await rawQuery<{ id: string }>(
     `SELECT id FROM actions
@@ -1121,8 +1118,8 @@ export async function flagInconsistency(
   const [flag] = await rawQuery<{ id: string }>(
     `INSERT INTO consistency_flags
        (sweep_id, kind, primary_claim_id, claim_ids, action_id, rationale,
-        expected_gain, status_at_flag, credence_at_flag, assessment_id_at_flag, sensitivity_label)
-     VALUES ($1, $2, $3, $4::uuid[], $5, $6, $7, $8, $9, $10, $11)
+        expected_gain, status_at_flag, credence_at_flag, assessment_id_at_flag, sensitivity_label, id)
+     VALUES ($1, $2, $3, $4::uuid[], $5, $6, $7, $8, $9, $10, $11, $12)
      RETURNING id`,
     [
       input.sweepId,
@@ -1136,6 +1133,7 @@ export async function flagInconsistency(
       primary.claim_credence,
       primary.assessment_id,
       currentLabel(),
+      flagId,
     ]
   );
   await revalue(input.primaryClaimId, { rationale: input.rationale, expectedGain: input.expectedGain });
@@ -1171,7 +1169,7 @@ export interface ConsistencyFlagRow {
   credence_at_flag: number | null;
   status_now: string | null;
   credence_now: number | null;
-  /** A new verdict, estimate or standing landed on the primary after the flag. */
+  /** A pass has read the flag, or a new verdict, estimate or standing landed on the primary after it. */
   ran: boolean;
   /**
    * ...and it changed status (a question's standing), credence by more than
@@ -1193,7 +1191,8 @@ const FLAG_SELECT = `
          f.action_id, x.status AS action_status, f.rationale, f.expected_gain,
          f.status_at_flag, f.credence_at_flag,
          ${RECORD_STATUS} AS status_now, a.claim_credence AS credence_now,
-         (${RECORD_ID} IS NOT NULL AND ${RECORD_ID} IS DISTINCT FROM f.assessment_id_at_flag) AS ran,
+         ((${RECORD_ID} IS NOT NULL AND ${RECORD_ID} IS DISTINCT FROM f.assessment_id_at_flag)
+          OR ${flagReadSql("f")}) AS ran,
          (${RECORD_ID} IS NOT NULL AND ${RECORD_ID} IS DISTINCT FROM f.assessment_id_at_flag
           AND (${RECORD_STATUS} IS DISTINCT FROM f.status_at_flag
                OR ABS(COALESCE(a.claim_credence, 0) - COALESCE(f.credence_at_flag, 0)) > 0.1
@@ -1230,9 +1229,7 @@ export interface OpenFlag {
 export const OPEN_FLAG_RATIONALE_CHARS = 200;
 
 /**
- * The flags in a partition still waiting for their pass (the primary's
- * judgment is still the one flagged and its action is open or running):
- * what the next sweep is briefed with, so it neither repeats a tension
+ * The flags in a partition no pass has read yet (flagWaitsSql): what the next sweep is briefed with, so it neither repeats a tension
  * already raised nor loses track of one.
  */
 export async function openFlagsInScope(scope: PartitionScope): Promise<OpenFlag[]> {
@@ -1252,9 +1249,8 @@ export async function openFlagsInScope(scope: PartitionScope): Promise<OpenFlag[
      )
      SELECT f.id AS flag_id, f.primary_claim_id, f.kind, f.rationale, f.repeats, f.created_at
        FROM consistency_flags f
-       JOIN actions x ON x.id = f.action_id AND x.status IN ('open', 'running')
-       JOIN claims c ON c.id = f.primary_claim_id AND c.state = 'active' ${CURRENT_RECORD_JOINS}
-      WHERE f.assessment_id_at_flag = ${RECORD_ID}
+       JOIN claims c ON c.id = f.primary_claim_id AND c.state = 'active'
+      WHERE ${flagWaitsSql("f")}
         AND (($1::uuid IS NULL AND $2::uuid[] IS NULL) OR c.id IN (SELECT claim_id FROM scoped))
       ORDER BY f.created_at DESC
       LIMIT 50`,
@@ -1266,6 +1262,62 @@ export async function openFlagsInScope(scope: PartitionScope): Promise<OpenFlag[
     repeats: Number(r.repeats),
     created_at: new Date(r.created_at).toISOString(),
   }));
+}
+
+export interface AnsweredFlag {
+  flag_id: string;
+  primary_claim_id: string;
+  kind: string;
+  /** Every node in the tension, the primary included. */
+  claim_ids: string[];
+  rationale: string;
+  flagged_at: string;
+  /** The Steward's answers to it that kept its judgment, oldest first. */
+  answers: Array<{ outcome: "no_change" | "disagree"; note: string | null; answered_at: string }>;
+}
+
+/** How much of each answered flag's rationale and of its answers' notes the sweep briefing carries. */
+export const ANSWERED_FLAG_CHARS = 300;
+/** How many answered flags the sweep briefing carries, newest first. */
+export const ANSWERED_FLAGS_SHOWN = 50;
+
+/**
+ * Flags whose Steward read them and kept its judgment, and whose answer
+ * still stands: no node in the tension has a new judgment since the pass
+ * that answered, and none has been retired. A pass that changes nothing
+ * leaves the assessment as it was, so without these a sweep reads the same
+ * two pages and finds the same tension (#1818). Asked for a partition, or
+ * for the primaries named in `claimIds`.
+ */
+export async function answeredFlagsInScope(scope: PartitionScope, limit = ANSWERED_FLAGS_SHOWN): Promise<AnsweredFlag[]> {
+  const rows = await rawQuery<Omit<AnsweredFlag, "flagged_at"> & { flagged_at: Date }>(
+    `WITH scoped AS (
+       SELECT subject_id AS claim_id FROM taggings
+        WHERE $1::uuid IS NOT NULL AND tag_id = $1::uuid AND subject_kind = 'claim'
+       UNION
+       SELECT unnest($2::uuid[])
+     )
+     SELECT f.id AS flag_id, f.primary_claim_id, f.kind, f.claim_ids::text[] AS claim_ids, f.rationale,
+            f.created_at AS flagged_at, said.answers
+       FROM consistency_flags f
+       JOIN LATERAL (SELECT json_agg(json_build_object('outcome', m.outcome, 'note', m.outcome_note, 'answered_at', m.answered_at)
+                                     ORDER BY m.answered_at) AS answers,
+                            MAX(m.read_at) AS read_at
+                       FROM node_messages m
+                      WHERE m.sender_ref = f.id::text AND m.read_at IS NOT NULL
+                        AND m.outcome IN ('no_change', 'disagree')) said ON said.answers IS NOT NULL
+      WHERE (($1::uuid IS NULL AND $2::uuid[] IS NULL) OR f.primary_claim_id IN (SELECT claim_id FROM scoped))
+        AND NOT ${flagWaitsSql("f")}
+        -- Against when the pass ended (read_at), not when it answered: a pass may answer and then
+        -- record a judgment, and that judgment is the answer's own.
+        AND NOT EXISTS (SELECT 1 FROM claims c ${CURRENT_RECORD_JOINS}
+                         WHERE c.id = ANY(f.claim_ids)
+                           AND (c.state <> 'active' OR ${RECORD_AT} > said.read_at))
+      ORDER BY said.read_at DESC
+      LIMIT $3`,
+    [scope.tagId ?? null, scope.claimIds ?? null, limit]
+  );
+  return rows.map((r) => ({ ...r, flagged_at: new Date(r.flagged_at).toISOString() }));
 }
 
 /** What each variant's funded sweeps found, over a window (#756). */

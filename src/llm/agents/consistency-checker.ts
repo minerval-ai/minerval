@@ -68,6 +68,9 @@ import {
   getGraphReadToolDefinitions,
 } from "../tools/graph-read-tools.js";
 import {
+  ANSWERED_FLAG_CHARS,
+  ANSWERED_FLAGS_SHOWN,
+  answeredFlagsInScope,
   checkFlagInput,
   compareAssessments,
   CONSISTENCY_BOUNDS,
@@ -195,6 +198,7 @@ async function runConsistencyCheckerImpl(input: {
   const runId = getUsageContext().runId ?? null;
   const since = input.lastSweep?.started_at ?? null;
   const openFlags: OpenFlag[] = input.dryRun ? [] : await openFlagsInScope(input.scope);
+  const answeredFlags = input.dryRun ? [] : await answeredFlagsInScope(input.scope);
 
   const kinds = [...CONSISTENCY_FLAG_KINDS];
   const { listingTextChars, listingSummaryChars, rationaleChars, noteChars } = CONSISTENCY_BOUNDS;
@@ -268,7 +272,10 @@ async function runConsistencyCheckerImpl(input: {
         `characters of the reasoning trace (a quantity's work), with ` +
         `trace_chars and trace_truncated saying how much was not shown ` +
         `(get_claim reads the rest), and every edge or link among them with its ` +
-        `reasoning. The nodes need not be in this partition.`,
+        `reasoning. answered_flags lists the consistency flags on any of these nodes, ` +
+        `as the primary, that its Steward answered by keeping its judgment, with ` +
+        `the answer, while no node in the tension has been judged again since. ` +
+        `The nodes need not be in this partition.`,
       input_schema: {
         type: "object" as const,
         properties: { claim_ids: { type: "array", items: { type: "string" } } },
@@ -377,6 +384,16 @@ async function runConsistencyCheckerImpl(input: {
       `${f.repeats > 0 ? `, ${f.repeats} repeat(s)` : ""}): ${f.rationale}` +
       `${f.rationale.length >= OPEN_FLAG_RATIONALE_CHARS ? "..." : ""}`
   );
+  const cut = (text: string) =>
+    text.length > ANSWERED_FLAG_CHARS ? `${text.slice(0, ANSWERED_FLAG_CHARS)}...` : text;
+  const answeredFlagLines = answeredFlags.map(
+    (f) =>
+      `- ${f.primary_claim_id} (${f.kind}, flagged ${f.flagged_at.slice(0, 10)}, with ` +
+      `${f.claim_ids.filter((id) => id !== f.primary_claim_id).join(", ") || "no other node"}): ${cut(f.rationale)}\n` +
+      f.answers
+        .map((a) => `  Its Steward ${a.outcome === "disagree" ? "disagreed" : "made no change"}: ${a.note ? cut(a.note) : "(no reason given)"}`)
+        .join("\n")
+  );
   const briefing =
     `## Consistency sweep\n\n` +
     `Partition: ${input.partitionLabel}, ${input.claimsInScope} assessed node(s).\n\n` +
@@ -391,6 +408,12 @@ async function runConsistencyCheckerImpl(input: {
       : input.dryRun
         ? ""
         : `No flag in this partition is still waiting for its pass.\n\n`) +
+    (answeredFlags.length > 0
+      ? `Flags in this partition that their Steward answered by keeping its judgment, where no node ` +
+        `in the tension has been judged again since (the newest ${ANSWERED_FLAGS_SHOWN} at most, and ` +
+        `the first ${ANSWERED_FLAG_CHARS} characters of each text; compare_assessments gives them whole ` +
+        `for the nodes you name):\n${answeredFlagLines.join("\n")}\n\n`
+      : "") +
     `${turnBudgetLine(MAX_ITERATIONS, { canSpend: true })}\n\n` +
     (input.budgetBasis ? `${input.budgetBasis}\n\n` : "") +
     `Read the partition, compare what needs comparing, and flag what does not ` +
@@ -483,8 +506,17 @@ async function runConsistencyCheckerImpl(input: {
       }
       if (name === "compare_assessments") {
         const compared = await compareAssessments(toolInput.claim_ids);
-        // Said only where a node here carries a judgment at more than one label the sweep reads.
-        return JSON.stringify(compared.claims.some((c) => c.also_judged_at) ? { ...compared, note: ALSO_JUDGED_NOTE } : compared);
+        // A dry run is told of no flag, waiting or answered: it measures what a fresh sweep would raise.
+        const answered =
+          input.dryRun || compared.claims.length === 0
+            ? []
+            : await answeredFlagsInScope({ claimIds: compared.claims.map((c) => c.claim_id) });
+        return JSON.stringify({
+          ...compared,
+          ...(answered.length > 0 ? { answered_flags: answered } : {}),
+          // Said only where a node here carries a judgment at more than one label the sweep reads.
+          ...(compared.claims.some((c) => c.also_judged_at) ? { note: ALSO_JUDGED_NOTE } : {}),
+        });
       }
       if (name === "list_figure_and_answer_checks") {
         return JSON.stringify(await figureAndAnswerChecks(input.scope));
