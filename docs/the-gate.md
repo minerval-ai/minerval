@@ -42,6 +42,7 @@ same acts (`GATE_KINDS` in `src/services/gate-kinds.ts`).
 | `mandate` | That a mandate exists here, with its name, terms and budget | It was made for a request from the other side (when made, activated and closed); a person who directs offers it; or everything flows | A row in the asking request's work log where a request asked; listed among what came through (`GET /gate/items`) |
 | `funding` | A mandate here paying for a pass on a node on the other side | The mandate's side asks for it, or the gate names it to keep the other side current | The pass is commissioned there from the mandate's budget, or opened for that label's funders where the budget cannot pay |
 | `selection` | Nodes here, as themselves: each node's wording, its judgment, its arguments with their evaluations, and the edges among them and to nodes the other side reads | A person who directs offers it (`POST /gate/offers`), and again when they want what changed sent | Rows of the same kinds at the destination label, and the judgments beside them as this label's ("A selection", below) |
+| `view` | A view a private graph releases to everyone: its title, specification, schema and content, the wording and judgment of each node in it, and its own judgment without the reasoning. Whole or not at all | An administrator of the graph, for a view: each version its Steward has judged (docs/private-graphs.md) |
 
 An item is recorded the way a node's page is: a short list of what is
 always shown of it, and its parts as written, each resting on the parties
