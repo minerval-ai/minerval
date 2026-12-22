@@ -24,11 +24,11 @@ settings:
     - key: allocation.est_steward_run_cost_owls
       from: "1.4"
       to: "5"
-      why: "This is now what a standard Steward pass is funded at whenever its commissioner names no budget; it used to stand only until five runs had been metered. 5 owls is a budget a first pass that has to search and read can finish inside; what it does not spend comes back. A deployment that set EST_STEWARD_RUN_COST_OWLS itself, or whose General mandate's allocation policy stores est_steward_run_cost_owls, keeps its own value."
+      why: "This is now what a standard Steward pass is funded at whenever its commissioner names no budget; it used to stand only until five runs had been metered. 5 owls is a budget a first pass that has to search and read can finish inside; what it does not spend comes back. A deployment that set EST_STEWARD_RUN_COST_OWLS itself keeps its own value; a figure stored in a General mandate's allocation policy is cleared by the upgrade, so the setting applies."
     - key: allocation.est_steward_run_cost_strong_owls
       from: "3.3"
       to: "8"
-      why: "As above, for the strong tier, kept near the ratio of the two tiers' list prices. A deployment that set EST_STEWARD_RUN_COST_STRONG_OWLS, or whose General mandate's policy stores est_steward_run_cost_strong_owls, keeps its own value."
+      why: "As above, for the strong tier, kept near the ratio of the two tiers' list prices. A deployment that set EST_STEWARD_RUN_COST_STRONG_OWLS keeps its own value; a figure stored in a General mandate's allocation policy is cleared by the upgrade."
     - key: models.lookout
       from: "claude-sonnet-5-5"
       to: "claude-opus-5-6"
