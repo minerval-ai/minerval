@@ -236,6 +236,81 @@ describe("matchClaim", () => {
     expect(b.results.map((r: { id: string }) => r.id)).toEqual([KW]);
   });
 
+  describe("when the embedder is failing (2026-12-21)", () => {
+    const NEW = { ...SUBMISSION, is_match: false, matched_claim_id: null, new_canonical_form: "A new wording." };
+    const outOfCredits = () =>
+      Object.assign(new Error("429 You have no credits remaining."), { status: 429 });
+
+    it("ends the run on a deployment fault and throws the provider's own error, whatever was submitted", async () => {
+      const err = outOfCredits();
+      vi.mocked(generateEmbedding).mockRejectedValueOnce(err);
+      vi.mocked(keywordClaimSearch).mockClear();
+      let result = "";
+      script = async (opts) => {
+        result = await opts.executeTool("search_similar_claims", { query: "IUT" });
+        await opts.executeTool("submit_match_decision", NEW);
+        await opts.beforeTurn(1);
+      };
+      await expect(matchClaim(INPUT)).rejects.toBe(err);
+      expect(loopCalls).toHaveLength(1);
+      expect(keywordClaimSearch).not.toHaveBeenCalled();
+      expect(result).toMatch(/operator has been told; do not raise_issue/);
+      expect(result).not.toContain("no credits remaining");
+    });
+
+    it("throws a fault met on the run's last turn too", async () => {
+      const err = outOfCredits();
+      vi.mocked(generateEmbedding).mockRejectedValueOnce(err);
+      script = async (opts) => {
+        await opts.executeTool("search_similar_claims", { query: "IUT" });
+        await opts.executeTool("submit_match_decision", NEW);
+      };
+      await expect(matchClaim(INPUT)).rejects.toBe(err);
+    });
+
+    it("lets a passing failure through once a search by meaning has run", async () => {
+      vi.mocked(generateEmbedding).mockRejectedValueOnce(Object.assign(new Error("503 overloaded"), { status: 503 }));
+      let first = "";
+      script = async (opts) => {
+        first = await opts.executeTool("search_similar_claims", { query: "IUT" });
+        await opts.executeTool("search_similar_claims", { query: "IUT again" });
+        await opts.executeTool("submit_match_decision", NEW);
+      };
+      expect((await matchClaim(INPUT)).outcome).toBe("new");
+      expect(JSON.parse(first).note).toMatch(/only once a search by meaning has run/);
+    });
+
+    it("does not return new when no search by meaning ran, and keeps a match", async () => {
+      const err = Object.assign(new Error("503 overloaded"), { status: 503 });
+      const hit = { id: SUBMISSION.matched_claim_id, kind: "claim", text: "IUT structures.", similarity_score: 0.2 };
+      vi.mocked(keywordClaimSearch).mockResolvedValue([hit] as any);
+      const run = (submission: unknown) => async (opts: any) => {
+        await opts.executeTool("search_similar_claims", { query: "IUT" });
+        await opts.executeTool("submit_match_decision", submission);
+      };
+      vi.mocked(generateEmbedding).mockRejectedValueOnce(err);
+      script = run(NEW);
+      await expect(matchClaim(INPUT)).rejects.toBe(err);
+      vi.mocked(generateEmbedding).mockRejectedValueOnce(err);
+      script = run(SUBMISSION);
+      expect((await matchClaim(INPUT)).outcome).toBe("match");
+      vi.mocked(keywordClaimSearch).mockResolvedValue([]);
+    });
+
+    it("still decides on keywords where the deployment makes no embeddings", async () => {
+      vi.mocked(generateEmbedding).mockRejectedValueOnce(
+        Object.assign(new Error("OPENAI_API_KEY is not set, so this deployment makes no embeddings"), {
+          name: "EmbeddingsNotConfiguredError",
+        })
+      );
+      script = async (opts) => {
+        await opts.executeTool("search_similar_claims", { query: "IUT" });
+        await opts.executeTool("submit_match_decision", NEW);
+      };
+      expect((await matchClaim(INPUT)).outcome).toBe("new");
+    });
+  });
+
   it("gives the Matcher get_claim and get_decomposition, and no other graph read (#725)", async () => {
     let read = "";
     script = async (opts) => {

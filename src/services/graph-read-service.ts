@@ -286,7 +286,7 @@ async function searchClaims(input: Record<string, unknown>): Promise<GraphReadRe
     if (!resolved) return { ok: true, payload: { count: 0, results: [], note: `no tag "${tag}"` } };
     tagId = resolved.id;
   }
-  const { results } = await hybridSearch(query, {
+  const { results, note } = await hybridSearch(query, {
     limit: clampInt(input.limit, 1, MAX_SEARCH_LIMIT, DEFAULT_SEARCH_LIMIT),
     assessed: oneOf(input.assessed, ["all", "assessed", "unassessed"] as const) ?? "all",
     minImportance: Math.min(1, Math.max(0, Number(input.min_importance) || 0)),
@@ -315,6 +315,8 @@ async function searchClaims(input: Record<string, unknown>): Promise<GraphReadRe
     ok: true,
     payload: {
       count: results.length,
+      // Set when the search ran on words alone, with why.
+      ...(note ? { note } : {}),
       results: tagged.map((r) => {
         const s = signals.get(r.id);
         return {

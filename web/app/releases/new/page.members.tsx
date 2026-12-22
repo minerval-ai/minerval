@@ -47,7 +47,7 @@ export default async function NewReleasePage({ searchParams }: { searchParams: P
   let body;
   if (!detail) {
     const query = (q ?? "").trim();
-    const results: SearchResultItem[] = query && !nodeId ? await fetchSearch(query).catch(() => []) : [];
+    const results: SearchResultItem[] = query && !nodeId ? await fetchSearch(query).then((r) => r.results, () => []) : [];
     body = (
       <>
         <form method="get" action="/releases/new" className="w-field" role="search">

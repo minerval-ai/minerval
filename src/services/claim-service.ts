@@ -43,7 +43,7 @@ export async function proposeClaim(input: {
   try {
     embedding = await generateEmbedding(input.claim);
   } catch {
-    // Proceed without embedding; will be retried in pipeline
+    // Proceed without one; the embedding backfill makes it (workers/node-embedding-backfill.ts).
   }
 
   // Create claim

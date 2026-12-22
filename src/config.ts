@@ -1686,6 +1686,11 @@ const configSchema = z.object({
   // every row when the text it is made from changed) is given one. Every
   // tick embeds at most this many, oldest first. 0 disables the worker.
   candidateEmbeddingBackfillPerTick: z.coerce.number().default(20),
+  // The node embedding backfill: a claim, tag, finding or request written
+  // while the embedder was down carries no vector, so no search by meaning
+  // finds it, the tagger never reads it and the map does not place it. Every
+  // minute at most this many are given one. 0 disables the worker.
+  nodeEmbeddingBackfillPerTick: z.coerce.number().default(50),
   // The source backfill (#507): fills the facts and segments of sources that
   // lack them, each once: one pass over those already stored, then a sweep
   // of the sources cited since. Every source it takes costs up to three
@@ -2395,6 +2400,7 @@ function buildConfig(env: NodeJS.ProcessEnv): Config {
     reportEmbeddingBackfillIntervalSeconds:
       env.REPORT_EMBEDDING_BACKFILL_INTERVAL_SECONDS,
     candidateEmbeddingBackfillPerTick: env.CANDIDATE_EMBEDDING_BACKFILL_PER_TICK,
+    nodeEmbeddingBackfillPerTick: env.NODE_EMBEDDING_BACKFILL_PER_TICK,
     sourceBackfillPerTick: env.SOURCE_BACKFILL_PER_TICK,
     sourceBackfillIntervalSeconds: env.SOURCE_BACKFILL_INTERVAL_SECONDS,
     githubToken: env.GITHUB_TOKEN,

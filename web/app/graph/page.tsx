@@ -232,6 +232,12 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
                 </span>
               </p>
             )}
+            {found?.wordsOnly && (
+              <p style={{ marginBottom: "1.2rem", fontFamily: "var(--sans)", fontSize: ".86rem", color: "var(--muted)", maxWidth: "40rem" }}>
+                Search by meaning is unavailable just now, so this looks only for the words you typed. The graph may
+                hold what you are looking for in other words.
+              </p>
+            )}
             {results.length === 0 ? (
               <p style={{ color: "var(--muted)", fontFamily: "var(--sans)" }}>
                 {search.tag && !tagInfo

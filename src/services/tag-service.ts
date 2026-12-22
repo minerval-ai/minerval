@@ -435,7 +435,7 @@ export async function findOrCreateTag(input: {
     embedding = await generateEmbedding(tagEmbeddingText(name, description));
   } catch (err) {
     // A tag without an embedding is still a tag; it just cannot be found by
-    // meaning until re-embedded (scripts/tags.ts reembed).
+    // meaning until the embedding backfill makes it one.
     console.warn(
       `[tags] embedding failed for "${name}": ${err instanceof Error ? err.message : String(err)}`
     );
@@ -679,11 +679,12 @@ export async function updateTag(
       : existing.description;
   const slug = patch.name !== undefined ? slugifyTag(name) : existing.slug;
   if (!slug) throw new Error(`Tag name "${patch.name}" has no slug-able characters`);
-  let embedding: number[] | undefined;
+  // None rather than the old words' vector; the embedding backfill makes it one.
+  let embedding: number[] | null = null;
   try {
     embedding = await generateEmbedding(tagEmbeddingText(name, description));
   } catch {
-    // keep the old vector
+    // workers/node-embedding-backfill.ts
   }
   const [row] = await db
     .update(tags)
@@ -691,7 +692,7 @@ export async function updateTag(
       name,
       slug,
       description,
-      ...(embedding ? { embedding } : {}),
+      embedding,
       updatedAt: new Date(),
     })
     .where(eq(tags.id, tagId))
