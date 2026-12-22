@@ -125,6 +125,8 @@ Nothing of a private graph. To every route they work through, a graph's label is
 - `GET /labels`, `GET /labels/providers`, `GET /labels/faces`, `GET /permissions/grants`, `GET /permissions/accounts`, `GET /permissions/log` and `GET /setup/checklist` list the deployment's own labels and grants.
 - Granting at a graph's label, pairing it with a label, showing a face for it and choosing its providers are refused with `UNKNOWN_LABEL`.
 - The first administrator is granted reading at the deployment's own labels.
+- A graph's gate is its administrators' (`administersGate` in `src/services/gate-settings-service.ts`). `GET /gates` and `GET /gate/backlog` list it to those who read its label or administer the graph and to nobody else; `PUT /gates/:gate_id`, `PUT /gates/:gate_id/settings` and `DELETE /gates/settings/:setting_id` refuse the deployment's administrators (`NOT_YOURS_TO_SET`, `SETTING_NOT_FOUND`); and the setup checklist counts none of it.
+- The party that stands for a graph at its gate is not among the deployment's parties (`GET /parties`), and the permission to consent for it cannot be granted (`UNKNOWN_PARTY`): who consents for a graph is who administers it.
 
 `tests/db/private-graphs.test.ts` asks every GET route the app serves, as the owner of a second graph and as the deployment's administrator, and fails if any answers with text held in the first graph, the name of one of its labels, or what its people call a label.
 

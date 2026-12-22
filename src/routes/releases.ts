@@ -193,6 +193,7 @@ async function actorOf(request: FastifyRequest): Promise<GateActor & { administe
     consentParties: standing.grants.filter((g) => g.permission === "consent" && g.partyId).map((g) => g.partyId!),
     direct: holdsPermission(standing, "direct"),
     administer: holdsPermission(standing, "administer"),
+    graphs: (standing.graphs ?? []).filter((g) => g.administers).map((g) => g.id),
   };
 }
 
