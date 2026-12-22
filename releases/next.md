@@ -159,6 +159,8 @@ operator_steps:
 
 **A role kept off the open web fetches nothing.** `fetches.web_tools_off_for` took the open-web tools out of a named role's toolset, but a tool that fetches as part of its work could still reach the web: an eval session found Stewards kept off the web reading pages through `provenance_read_source`, which fetches a source the graph holds no text for, or any URL it is given. Now every fetch in such a run is refused, whichever tool asks, and the run is told so; it still reads the sources whose text the graph holds. [docs/egress.md](../docs/egress.md), "Roles kept off the open web".
 
+**A conversation with a Grantmaker has a name before it has a mandate.** Every one without a draft was listed in the Ask sidebar as "A mandate, in draft". It is now named from its first message by the small model that names the Assistant's conversations (`models.assistant_title`), and takes the mandate's title once one is drafted. `GET /grant-conversations`, `GET /grant-conversations/:id`, the public and platform reads, and what sending a message returns all serve it as `title`. Migration 0250 adds one nullable column to `grant_conversations` and titles the conversations already held by their opening words.
+
 ## What an upgrade asks
 
 **Opus 5.6 needs 30-day data retention.** An Anthropic organization under zero data retention gets an error from it, and on Amazon Bedrock or Google Vertex retention may have to be turned on first. Where it cannot be, name `claude-opus-5-5` for the roles that default to it.

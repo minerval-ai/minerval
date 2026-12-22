@@ -54,7 +54,7 @@ export default async function PublicMandateConversation({ params }: { params: Pr
   const pageUrl = typeof body.page_url === "string" ? body.page_url : null;
   const replying = turn.state === "replying";
   const funded = status === "funded" || !!body.grant_id;
-  const title = mandate?.title ?? "New public mandate";
+  const title = (typeof body.title === "string" ? body.title : mandate?.title) ?? "New public mandate";
   const balance = account?.connected ? (account.public_owls ?? 0) : null;
   const warnings = (mandate?.warnings ?? []).map((w) => (typeof w === "string" ? w : (w.message ?? w.text ?? ""))).filter(Boolean);
   const pill = status ? STATUS[status] : null;

@@ -53,12 +53,13 @@ async function AskSidebarLists({ externalId }: { externalId: string }) {
     }),
   ]);
   // A conversation with a Grantmaker that has not been funded is a mandate
-  // in draft; once funded it is listed as the mandate.
+  // in draft, listed by its draft's title or, before there is a draft, by the
+  // conversation's; once funded it is listed as the mandate.
   const drafts: SidebarItem[] = grantConversations
     .filter((c) => !c.grant_id && (c.status === "active" || c.status === "proposed"))
     .map((c) => ({
       id: c.id,
-      title: c.title ?? "A mandate, in draft",
+      title: c.title ?? "Untitled",
       note: c.turn.state === "replying" ? "working" : c.status === "proposed" ? "proposed" : "draft",
     }));
   const conversations: SidebarItem[] = (home?.conversations ?? []).map((c) => ({

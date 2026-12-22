@@ -963,6 +963,8 @@ export interface PublicGrantConversation {
   id: string;
   funder: string;
   status: string;
+  /** The draft's title, or before there is a draft the conversation's own. */
+  title: string | null;
   messages: Array<{ role: "user" | "assistant"; content: string; at: string; via?: "assistant" }>;
   draft: { title?: string } | null;
   grant_id: string | null;

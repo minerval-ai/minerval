@@ -28,7 +28,7 @@ import {
   grantConversations,
   type GrantConversation,
 } from "../db/schema.js";
-import { currentLabel, runWithUsageContext } from "../llm/usage-context.js";
+import { currentLabel, runWithUsageContext, withAgent } from "../llm/usage-context.js";
 import {
   runGrantmakerTurn,
   type GrantMandate,
@@ -36,6 +36,7 @@ import {
 } from "../llm/agents/grantmaker.js";
 import { owlsToMicroUsd } from "./owl.js";
 import { mandateDraftHash } from "./mandate-draft-hash.js";
+import { titleOf, writeTitle } from "./conversation-title.js";
 import { withOwlBalanceLock } from "./owl-ledger-service.js";
 import { PLATFORM_EXTERNAL_ID } from "./platform-account.js";
 import { loadConfig } from "../config.js";
@@ -390,6 +391,28 @@ async function beginTurn(
   return { ok: true, conversation: claim.claimed };
 }
 
+/**
+ * Name a new conversation from its first message, while the Grantmaker
+ * starts on the reply. The conversation is public, so the naming is a run
+ * of the grantmaker logged like its turns. Like them it costs the funder
+ * nothing, and if it fails the opening words stay as the title.
+ */
+async function nameConversation(convo: GrantConversation, message: string): Promise<void> {
+  try {
+    const title = await runWithUsageContext({ userId: convo.userId }, () =>
+      withAgent("grantmaker", () => writeTitle(message))
+    );
+    if (title) {
+      await getDb()
+        .update(grantConversations)
+        .set({ title })
+        .where(eq(grantConversations.id, convo.id));
+    }
+  } catch (err) {
+    console.error(`[grantmaker] naming conversation ${convo.id} failed:`, err);
+  }
+}
+
 /** Open a conversation with the funder's first message; the reply follows. */
 export async function startConversation(input: {
   userId: string;
@@ -405,13 +428,19 @@ export async function startConversation(input: {
   // Checked before the row is created: otherwise a rate-limited caller still
   // leaves an empty conversation behind on every attempt.
   if (!checkTurnRateLimit(input.userId)) return rateLimited();
+  const message = input.message.trim();
   const db = getDb();
   const [convo] = await db
     .insert(grantConversations)
     // The label of the request that opens the conversation (src/labels.ts).
-    .values({ userId: input.userId, sensitivityLabel: currentLabel() })
+    .values({ userId: input.userId, title: titleOf(message), sensitivityLabel: currentLabel() })
     .returning();
-  return beginTurn(convo!, input.message.trim());
+  const begun = await beginTurn(convo!, message);
+  if (begun.ok) {
+    const naming = nameConversation(convo!, message).finally(() => pendingTurns.delete(naming));
+    pendingTurns.add(naming);
+  }
+  return begun;
 }
 
 /** Continue a conversation; the reply follows in the background. */
@@ -769,6 +798,11 @@ function draftHash(convo: Pick<GrantConversation, "mandate">): string | null {
   return convo.mandate ? mandateDraftHash(convo.mandate) : null;
 }
 
+/** What the conversation is called: its mandate's title once one is drafted, its own until then. */
+export function conversationTitle(convo: Pick<GrantConversation, "title" | "mandate">): string | null {
+  return (convo.mandate as GrantMandate | null)?.title ?? convo.title;
+}
+
 function serializeMandate(mandate: GrantMandate) {
   return {
     title: mandate.title,
@@ -805,6 +839,7 @@ export function serializeConversation(
   return {
     id: convo.id,
     status: convo.status,
+    title: conversationTitle(convo),
     message_count: all.length,
     ...(after > 0 ? { messages_after: after } : {}),
     messages: after > 0 ? all.slice(after) : all,
@@ -833,6 +868,7 @@ export function serializeSentMessage(convo: GrantConversation) {
   return {
     id: convo.id,
     status: convo.status,
+    title: conversationTitle(convo),
     message: last ? { index: all.length - 1, role: last.role, at: last.at } : null,
     message_count: all.length,
     mandate_sha256: draftHash(convo),
@@ -848,7 +884,7 @@ export function serializeConversationSummary(convo: GrantConversation) {
   return {
     id: convo.id,
     status: convo.status,
-    title: mandate?.title ?? null,
+    title: conversationTitle(convo),
     message_count: ((convo.messages ?? []) as unknown[]).length,
     mandate_sha256: draftHash(convo),
     turn: serializeTurn(convo),

@@ -9,7 +9,7 @@ import {
 } from "../../../../../lib/account-api";
 import { GrantmakerConversation } from "../../../GrantmakerConversation";
 
-export const metadata: Metadata = { title: "A mandate, in draft · Minerval" };
+export const metadata: Metadata = { title: "Draft mandate · Minerval" };
 export const dynamic = "force-dynamic";
 
 // A conversation with a Grantmaker that has not been funded yet: the draft
@@ -34,7 +34,7 @@ export default async function DraftMandatePage({ params }: { params: Promise<{ i
     <GrantmakerConversation
       key={convo.id}
       conversationId={convo.id}
-      title={convo.mandate?.title ?? "A mandate, in draft"}
+      title={convo.title ?? "Untitled"}
     />
   );
 }

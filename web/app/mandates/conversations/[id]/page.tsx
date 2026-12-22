@@ -19,7 +19,7 @@ export default async function PublicGrantConversationPage({ params }: { params: 
   if (!apiConfigured()) notFound();
   const convo = await fetchPublicGrantConversation(id);
   if (!convo) notFound();
-  const title = convo.draft?.title ?? "A mandate in conversation";
+  const title = convo.title ?? "A mandate in conversation";
 
   return (
     <div className="col">

@@ -1019,6 +1019,8 @@ export interface MandateWarningView {
 export interface GrantConversationView {
   id: string;
   status: "active" | "proposed" | "funded" | "declined" | "abandoned";
+  /** The draft's title, or before there is a draft the conversation's own. */
+  title: string | null;
   messages: GrantConversationMessage[];
   message_count?: number;
   mandate: GrantMandateView | null;
@@ -1037,6 +1039,7 @@ export interface GrantConversationView {
 export interface GrantSentMessageView {
   id: string;
   status: GrantConversationView["status"];
+  title: string | null;
   message: { index: number; role: "user" | "assistant"; at: string } | null;
   message_count: number;
   mandate_sha256: string | null;

@@ -299,7 +299,7 @@ still fix it. A machine setting always applies at a restart.
 | `models.consistency_strong` | `CONSISTENCY_STRONG_MODEL` | administrators | live | `claude-sonnet-5-6` | The Consistency Checker's strong sweep. |
 | `models.assistant` | `ASSISTANT_MODEL` | administrators | live | `claude-opus-5-6` | The Assistant, on its strongest tier. |
 | `models.assistant_standard` | `ASSISTANT_STANDARD_MODEL` | administrators | live | `claude-opus-5-6` | The Assistant's cheaper tier, which a person may choose for a conversation. |
-| `models.assistant_title` | `ASSISTANT_TITLE_MODEL` | administrators | live | `claude-haiku-5-5` | Names a conversation with the Assistant from its first message. |
+| `models.assistant_title` | `ASSISTANT_TITLE_MODEL` | administrators | live | `claude-haiku-5-5` | Names a conversation with the Assistant or a Grantmaker from its first message. |
 | `models.assistant_markup` | `ASSISTANT_MARKUP_MODEL` | administrators | live | `claude-sonnet-5-6` | The Assistant's verdicts on a page's wording, which the browser extension draws. |
 | `models.researcher_strong` | `RESEARCHER_STRONG_MODEL` | administrators | live | `claude-opus-5-6` | The researcher's strong tier. |
 | `models.researcher_standard` | `RESEARCHER_STANDARD_MODEL` | administrators | live | `claude-opus-5-6` | The researcher's standard tier. |

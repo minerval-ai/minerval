@@ -6153,6 +6153,10 @@ export const grantConversations = pgTable(
       .references(() => contributors.id, { onDelete: "cascade" }),
     // active | proposed | funded | declined | abandoned
     status: text("status").notNull().default("active"),
+    // What the conversation is called until a mandate is drafted, whose
+    // title then takes its place: the first message's opening words, until
+    // the small title model names it (services/conversation-title.ts).
+    title: text("title"),
     // [{role: 'user'|'assistant', content, at}] — the visible transcript.
     // Tool traffic stays internal.
     messages: jsonb("messages").notNull().default([]),
