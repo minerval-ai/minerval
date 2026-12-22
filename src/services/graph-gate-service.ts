@@ -14,8 +14,10 @@
  *  - Its authorities are the graph's administrators, and no one else's. The
  *    party the graph's own material rests on is the graph's, and its
  *    administrators consent for it.
- *  - One thing flows to it: the wording of each node made at one of the
- *    graph's labels, offered as a proposal. It flows only once an
+ *  - Two things flow to it. One is a view its administrators release
+ *    (view-release-service.ts). The other, which the rest of this file is
+ *    about, is the wording of each node made at one of the graph's labels,
+ *    offered as a proposal. It flows only once an
  *    administrator of the graph has turned that on, and for nodes made from
  *    then on. The wordings found on one look are one item, each a part.
  *  - A wording that comes through as written is filed on the other side as
@@ -41,6 +43,7 @@ import { baseLabel, isOpenLabel } from "../labels.js";
 import { runAtLabel } from "../llm/usage-context.js";
 import { GATE_MODES, HOLD_REASONS, REFER_RECOMMENDATIONS, type GateMode, type HoldReason } from "./gate-kinds.js";
 import { requireGraph, type GraphStanding } from "./private-graph-service.js";
+import { offerViews, viewItemAtGate, viewReleasesAt, viewsBeingReleased, type ViewReleaseView } from "./view-release-service.js";
 import { ensureBoundaryPolicy, policyProblems, referWhenProblems, savePolicyVersion, type PolicyCategory, type PolicyView } from "./redaction-policy.js";
 
 const REASON =
@@ -49,7 +52,7 @@ const asOwner = <T>(fn: () => Promise<T>): Promise<T> => withSystemClearance(REA
 
 export class GraphGateError extends Error {
   constructor(
-    public code: "BAD_MODE" | "NOT_AT_THE_GATE" | "BAD_DECISION" | "BAD_REASON" | "POLICY_REFUSED",
+    public code: "BAD_MODE" | "NOT_AT_THE_GATE" | "BAD_DECISION" | "BAD_REASON" | "POLICY_REFUSED" | "VIEW_NOT_FOUND",
     message: string,
     public status: number = 422
   ) {
@@ -60,6 +63,9 @@ export class GraphGateError extends Error {
 /** How a graph's gate may be set for a wording: the Redactor decides, or its owner decides as well. */
 export const GRAPH_GATE_MODES = ["redactor", "person"] as const;
 export type GraphGateMode = (typeof GRAPH_GATE_MODES)[number];
+/** How it may be set for the views it releases: also open, where each version goes as written and no Redactor runs. */
+export const VIEW_GATE_MODES = ["open", "redactor", "person"] as const;
+export type ViewGateMode = (typeof VIEW_GATE_MODES)[number];
 
 /**
  * How many wordings one item carries at most. The wordings of one look are
@@ -176,6 +182,15 @@ async function settingOf(boundaryId: string): Promise<{ mode: GraphGateMode; wai
   return { mode: row?.mode === "redactor" ? "redactor" : "person", waitHours: row?.delay_hours ?? 0 };
 }
 
+/** How the boundary is set for a view: the setting its administrators made, or where a gate starts. */
+async function viewModeOf(boundaryId: string): Promise<ViewGateMode> {
+  const [row] = await rawQuery<{ mode: ViewGateMode }>(
+    `SELECT mode FROM gate_settings WHERE boundary_id = $1 AND ended_at IS NULL AND kind = 'view' AND scope = 'boundary' AND party_id IS NULL ORDER BY set_at DESC LIMIT 1`,
+    [boundaryId]
+  );
+  return row?.mode ?? "person";
+}
+
 async function actorOf(graph: GraphStanding, accountId: string) {
   const party = await graphParty(graph);
   // An administrator of this graph and of nothing else: the gate services ask whose gate it is (administersGate).
@@ -224,6 +239,11 @@ export interface GraphGateView {
   boundaries: Array<{ label: string; local_name: string; policy: { id: string; version: number; starting_text: boolean; categories: PolicyCategory[]; refer_when: string[]; saved_at: string } }>;
   counts: Partial<Record<ProposalStanding, number>>;
   proposals: GraphProposalView[];
+  /** How the gate treats a view it releases. */
+  view_mode: ViewGateMode;
+  view_modes: Record<ViewGateMode, string>;
+  /** Each view being released, or that was, with where its last version stands. */
+  views: ViewReleaseView[];
 }
 
 interface ProposalRow {
@@ -333,6 +353,9 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
       })),
       counts,
       proposals,
+      view_mode: boundaries[0] ? await viewModeOf(boundaries[0].policy.boundary_id) : "person",
+      view_modes: { open: GATE_MODES.open, redactor: GATE_MODES.redactor, person: GATE_MODES.person },
+      views: await viewReleasesAt(reads),
     };
   });
 }
@@ -352,10 +375,15 @@ export async function setGraphGate(input: {
   proposesNewNodes?: boolean;
   mode?: string;
   waitHours?: number;
+  /** How the gate treats a view the graph releases, from then on. */
+  viewMode?: string;
 }): Promise<{ changed: boolean }> {
   const standing = await requireGraph(input.graphId, input.actorId, "administer");
   if (input.mode !== undefined && !(GRAPH_GATE_MODES as readonly string[]).includes(input.mode)) {
     throw new GraphGateError("BAD_MODE", `A graph's gate is set to one of: ${GRAPH_GATE_MODES.join(", ")}.`);
+  }
+  if (input.viewMode !== undefined && !(VIEW_GATE_MODES as readonly string[]).includes(input.viewMode)) {
+    throw new GraphGateError("BAD_MODE", `For a view, a graph's gate is set to one of: ${VIEW_GATE_MODES.join(", ")}.`);
   }
   return asOwner(async () => {
     const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [input.graphId]);
@@ -377,6 +405,10 @@ export async function setGraphGate(input: {
         changed ||= set.changed;
       }
     }
+    if (input.viewMode !== undefined) {
+      const { setGateMode } = await import("./gate-settings-service.js");
+      for (const b of boundaries) changed = (await setGateMode({ boundaryId: b.policy.boundary_id, kind: "view", mode: input.viewMode, actor })).changed || changed;
+    }
     if (input.proposesNewNodes !== undefined && input.proposesNewNodes !== graph!.proposes_new_nodes) {
       await withTransaction(async (tx) => {
         await tx.query(
@@ -385,7 +417,7 @@ export async function setGraphGate(input: {
         );
         await tx.query(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_set', $1, $2::jsonb, $3)`, [
           input.actorId,
-          JSON.stringify({ proposes_new_nodes: String(input.proposesNewNodes) }),
+          JSON.stringify({ proposes_new_nodes: String(input.proposesNewNodes), ...(input.viewMode !== undefined ? { view_mode: input.viewMode } : {}) }),
           input.graphId,
         ]);
       });
@@ -393,7 +425,7 @@ export async function setGraphGate(input: {
     } else if (changed) {
       await rawQuery(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_set', $1, $2::jsonb, $3)`, [
         input.actorId,
-        JSON.stringify({ ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.waitHours !== undefined ? { wait_hours: String(input.waitHours) } : {}) }),
+        JSON.stringify({ ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.waitHours !== undefined ? { wait_hours: String(input.waitHours) } : {}), ...(input.viewMode !== undefined ? { view_mode: input.viewMode } : {}) }),
         input.graphId,
       ]);
     }
@@ -480,6 +512,101 @@ export async function decideGraphProposal(input: {
     const [now] = await rawQuery<ProposalRow>(`SELECT ${PROPOSAL_COLUMNS} FROM graph_proposals WHERE id = $1`, [row.id]);
     const [after] = await viewsOf([now!], mode);
     return { standing: after!.standing, in_words: after!.in_words };
+  });
+}
+
+/** A view at one of the graph's labels, or the refusal that there is none. Called as the owner. */
+async function viewOfGraph(graphId: string, viewId: string): Promise<{ label: string }> {
+  const [row] = await rawQuery<{ label: string }>(
+    `SELECT c.sensitivity_label AS label FROM claims c JOIN labels l ON l.name = c.sensitivity_label AND l.graph_id = $2
+       JOIN artifact_specs s ON s.claim_id = c.id AND s.subtype = 'view' WHERE c.id = $1 LIMIT 1`,
+    [viewId, graphId]
+  );
+  if (!row) throw new GraphGateError("VIEW_NOT_FOUND", "This graph holds no view with that id. A view at the label everyone here reads is read by everyone already.", 404);
+  return row;
+}
+
+/**
+ * Start releasing a view of the graph, or stop. Started, each version its
+ * Steward has judged is offered at the gate, the one that stands now first.
+ * Stopped, no later version is released, and what was released stays where
+ * anyone reads it: a release is not recalled (constitution §VIII.6).
+ */
+export async function setViewRelease(input: { graphId: string; viewId: string; actorId: string; releasing: boolean }): Promise<{ changed: boolean; view: ViewReleaseView | null }> {
+  const standing = await requireGraph(input.graphId, input.actorId, "administer");
+  return asOwner(async () => {
+    const { label } = await viewOfGraph(input.graphId, input.viewId);
+    const live = async () => (await rawQuery<{ id: string }>(`SELECT id FROM releases WHERE kind = 'view' AND subject_ref = $1 AND ended_at IS NULL AND NOT to_outside`, [input.viewId]))[0]?.id ?? null;
+    const actor = await actorOf(standing, input.actorId);
+    let release = await live();
+    const changed = input.releasing !== (release !== null);
+    if (changed && input.releasing) {
+      const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [input.graphId]);
+      await graphContributor(graph!);
+      const boundary = (await boundariesOf(input.graphId)).find((b) => b.label === label)!;
+      const { startOffering } = await import("./gate-service.js");
+      release = await withTransaction(async (tx) => {
+        // Two people starting it at once start one release.
+        await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`release-view:${input.viewId}`]);
+        return (
+          (await live()) ??
+          startOffering({ kind: "view", subjectRef: input.viewId, fromLabel: label, toLabel: baseLabel(), boundaryId: boundary.policy.boundary_id, askedBy: { id: actor.id, holding: actor.holding } })
+        );
+      });
+      await offerViews(release);
+    } else if (changed) {
+      const { endRelease } = await import("./release-service.js");
+      await endRelease({ releaseId: release!, reason: "no_longer_needed", actor });
+    }
+    if (changed) {
+      await rawQuery(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ($1, $2, $3::jsonb, $4)`, [
+        input.releasing ? "graph_view_release_started" : "graph_view_release_ended",
+        input.actorId,
+        JSON.stringify({ view_id: input.viewId }),
+        input.graphId,
+      ]);
+    }
+    return { changed, view: (await viewReleasesAt([label], input.viewId))[0] ?? null };
+  });
+}
+
+/**
+ * An administrator of the graph decides the version of a view that is at
+ * its gate. `release` lets it go as its Steward wrote it: each passage the
+ * Redactor removed is put back and each hold lifted, since a view goes whole
+ * or not at all. `hold` keeps that version here, with a reason from the
+ * gate's list. Each is an act at the gate, on its record.
+ */
+export async function decideView(input: { graphId: string; viewId: string; actorId: string; decision: string; reason?: string }): Promise<ViewReleaseView> {
+  const standing = await requireGraph(input.graphId, input.actorId, "administer");
+  if (input.decision !== "release" && input.decision !== "hold") throw new GraphGateError("BAD_DECISION", "Say what to do with the view: release, or hold.");
+  const reason = input.reason ?? "no_reason_given";
+  if (input.decision === "hold" && !(reason in HOLD_REASONS)) throw new GraphGateError("BAD_REASON", `A reason for holding it is one of: ${Object.keys(HOLD_REASONS).join(", ")}.`);
+  return asOwner(async () => {
+    const { label } = await viewOfGraph(input.graphId, input.viewId);
+    const at = await viewItemAtGate(input.viewId);
+    if (!at) throw new GraphGateError("NOT_AT_THE_GATE", "No version of this view is waiting at the gate for a decision.", 409);
+    const actor = await actorOf(standing, input.actorId);
+    const { decideAtGate } = await import("./release-gate-service.js");
+    const item_id = at.item_id;
+    const parts = await rawQuery<{ position: number }>(`SELECT position FROM release_parts WHERE page_id = $1 ORDER BY position`, [item_id]);
+    const every = [null, ...parts.map((p) => p.position)];
+    const refused = async (done: ReturnType<typeof decideAtGate>) => {
+      const first = (await done).refused[0];
+      if (first) throw new GraphGateError("NOT_AT_THE_GATE", first.why, 409);
+    };
+    if (input.decision === "hold") {
+      await refused(decideAtGate({ actor, items: [{ item_id, part: null, decision: "hold", reason }] }));
+    } else {
+      const removals = await rawQuery<{ id: string; position: number }>(
+        `SELECT r.id, p.position FROM release_removals r JOIN release_parts p ON p.id = r.part_id WHERE p.page_id = $1 AND r.taken_back_at IS NULL`,
+        [item_id]
+      );
+      if (removals.length > 0) await refused(decideAtGate({ actor, items: removals.map((r) => ({ item_id, part: r.position, decision: "restore", removal_id: r.id })) }));
+      await refused(decideAtGate({ actor, items: every.map((part) => ({ item_id, part, decision: "lift" })) }));
+      await refused(decideAtGate({ actor, items: every.map((part) => ({ item_id, part, decision: "consent" })) }));
+    }
+    return (await viewReleasesAt([label], input.viewId))[0]!;
   });
 }
 
@@ -654,7 +781,7 @@ async function becomeThatNode(p: ProposalRow, admittedId: string): Promise<void>
  * letting through what a changed setting was keeping. Returns what it did,
  * for the log.
  */
-export async function followGraphGates(): Promise<{ offered: number; filed: number; settled: number }> {
+export async function followGraphGates(): Promise<{ offered: number; filed: number; settled: number; views: number }> {
   // The gate's own code does nothing in a process that has not yet learned
   // that a label besides the one everyone reads exists; this asks.
   await currentReadClearance();
@@ -663,7 +790,8 @@ export async function followGraphGates(): Promise<{ offered: number; filed: numb
       `SELECT (SELECT count(*) FROM private_graphs WHERE proposes_new_nodes)::int
             + (SELECT count(*) FROM graph_proposals WHERE state IN ('offered', 'proposed'))::int AS n`
     );
-    if (!any || any.n === 0) return { offered: 0, filed: 0, settled: 0 };
+    if ((any?.n ?? 0) + (await viewsBeingReleased()) === 0) return { offered: 0, filed: 0, settled: 0, views: 0 };
+    const views = await offerViews();
     const offered = await offerNewGraphNodes();
     const { deploymentDefinesLabels } = await import("../db/clearance.js");
     if (!deploymentDefinesLabels()) {
@@ -676,7 +804,7 @@ export async function followGraphGates(): Promise<{ offered: number; filed: numb
     const items = await rawQuery<{ item_id: string }>(`SELECT DISTINCT item_id FROM graph_proposals WHERE state = 'offered' AND item_id IS NOT NULL`);
     for (const i of items) filed += await proposalsCameThrough(i.item_id);
     const settled = await settleGraphProposals();
-    return { offered, filed, settled };
+    return { offered, filed, settled, views };
   });
 }
 
@@ -705,7 +833,8 @@ export async function graphGateNote(label: string): Promise<string> {
       [label, baseLabel()]
     )
   );
-  if (!row) return "";
+  const views = await viewNote(label);
+  if (!row) return views;
   const there = destinationInWords();
   const [mode, wait] = (row.mode ?? "").split(":");
   const hours = Number(wait) || 0;
@@ -718,6 +847,19 @@ export async function graphGateNote(label: string): Promise<string> {
     `This graph's gate to ${there} is set so that the wording of each new node is offered there as a ` +
     `proposal. That happens after this run and is not its act: ${who}, and review there decides whether ` +
     `it is admitted. Nothing else of the node is offered. A node you create is worded as §II.3 and §III.1 ` +
-    `ask, whether or not its wording will be offered (§VIII.6).`
+    `ask, whether or not its wording will be offered (§VIII.6).` +
+    (views ? ` ${views}` : "")
+  );
+}
+
+/** What a run at a graph's label is told of the views its administrators release; "" where there is none. */
+async function viewNote(label: string): Promise<string> {
+  const releasing = (await asOwner(() => viewReleasesAt([label]))).filter((v) => v.releasing);
+  if (releasing.length === 0) return "";
+  return (
+    `This graph's administrators release ${releasing.length === 1 ? "a view" : `${releasing.length} views`} of it to every reader of ` +
+    `${destinationInWords()}, through its gate: ${releasing.map((v) => `"${v.title}" (${v.view_id})`).join(", ")}. Each version is offered ` +
+    `there once its Steward has judged it: its title, specification, schema and content, the wording and judgment of each node in it, and ` +
+    `the summary and gaps of the view's own judgment, whose reasoning is not offered (§VIII.6).`
   );
 }

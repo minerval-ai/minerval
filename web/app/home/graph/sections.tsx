@@ -1,9 +1,9 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { fmtDateLong } from "../../../lib/format";
-import type { GraphGate, GraphGrant, GraphLogEntry, GraphProposal, GraphUpkeep, PrivateGraph } from "../../../lib/your-graph";
+import type { GraphGate, GraphGrant, GraphLogEntry, GraphProposal, GraphUpkeep, PrivateGraph, ViewRelease } from "../../../lib/your-graph";
 import type { MemberView } from "../../../lib/organizations-api";
-import { DecideProposal, GateSetting, GoingOut, PolicyEditor } from "./Gate";
+import { DecideProposal, DecideView, GateSetting, GoingOut, PolicyEditor, ViewModeSetting } from "./Gate";
 import { FundUpkeep, PaceUpkeep } from "./Upkeep";
 import { DefineLabel, GrantReading, RemoveGrant } from "./Reading";
 import styles from "../home.module.css";
@@ -24,6 +24,8 @@ const EVENT_WORDS: Record<string, string> = {
   removed: "Reading taken back",
   graph_gate_set: "Gate set",
   graph_gate_policy_saved: "Gate policy saved",
+  graph_view_release_started: "A view began to be released",
+  graph_view_release_ended: "A view stopped being released",
   graph_upkeep_started: "Upkeep started",
   graph_upkeep_funded: "Owls put into upkeep",
   graph_upkeep_pace_set: "Upkeep pace set",
@@ -46,6 +48,13 @@ function logLine(e: GraphLogEntry): string {
     return [
       d.proposes_new_nodes === "true" ? "new nodes' wording is offered" : d.proposes_new_nodes === "false" ? "nothing is offered" : null,
       d.mode === "redactor" ? "the Redactor decides" : d.mode === "person" ? "a person decides as well" : null,
+      d.view_mode === "open"
+        ? "views go as written"
+        : d.view_mode === "redactor"
+          ? "the Redactor decides each version of a view"
+          : d.view_mode === "person"
+            ? "a person decides each version of a view as well"
+            : null,
     ]
       .filter(Boolean)
       .join("; ");
@@ -248,22 +257,70 @@ export function waitingAt(gate: GraphGate): { waiting: GraphProposal[]; going: G
   };
 }
 
-// What leaves the graph. One thing can: the wording of a node made in it,
-// offered through the graph's gate as a proposal. The section says so
-// whether or not the flow is on, since "nothing" is the answer a person
-// who keeps private material here most needs to be able to read.
+/** The standings at which a version of a view is a person's to decide. */
+const VIEW_WAITS = new Set(["waiting_on_you", "referred_to_you", "passages_removed", "held", "waiting_to_go"]);
+export const viewsWaiting = (gate: GraphGate): ViewRelease[] => (gate.views ?? []).filter((v) => v.releasing && VIEW_WAITS.has(v.standing));
+
+/** Where one view's release stands, what the gate said of its last version, and what a person may do with it. */
+export function ViewStanding({ graphId, view, mayDecide }: { graphId: string; view: ViewRelease; mayDecide: boolean }) {
+  return (
+    <>
+      <div className={styles.rowMeta}>
+        <span className={styles.move}>{view.releasing ? view.in_words : "No later version is released."}</span>
+        {view.goes_at && <span>goes {fmtDateLong(view.goes_at)}</span>}
+        {view.serving && (
+          <a href={view.page_url}>
+            What anyone reads now, released {fmtDateLong(view.serving.released_at)}
+          </a>
+        )}
+      </div>
+      {view.releasing &&
+        view.notes.map((n, i) => (
+          <span key={i} className={styles.proposalNote}>
+            {n.part.charAt(0).toUpperCase() + n.part.slice(1)}: {n.what}
+            {n.passage && <> &ldquo;{n.passage}&rdquo;</>}
+          </span>
+        ))}
+      {mayDecide && view.releasing && VIEW_WAITS.has(view.standing) && <DecideView graphId={graphId} viewId={view.view_id} standing={view.standing} />}
+    </>
+  );
+}
+
+function ViewRows({ graph, gate, views }: { graph: PrivateGraph; gate: GraphGate; views: ViewRelease[] }) {
+  return (
+    <ul className={styles.rows}>
+      {views.map((v) => (
+        <li key={v.view_id}>
+          <Link className={styles.rowText} href={`/claims/${v.view_id}`}>
+            {v.title}
+          </Link>
+          <ViewStanding graphId={graph.id} view={v} mayDecide={gate.you_administer} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// What leaves the graph: the wording of a node made in it, offered through
+// the graph's gate as a proposal, and a view its administrators release.
+// The section says so whether or not either is on, since "nothing" is the
+// answer a person who keeps private material here most needs to be able to
+// read.
 export function Boundary({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
   const there = gate.destination.in_words;
   const { waiting, going, rest } = waitingAt(gate);
+  const views = gate.views ?? [];
+  const releasing = views.filter((v) => v.releasing);
   const count = (standing: string) => rest.filter((p) => p.standing === standing).length;
   const tally = Array.from(new Set(rest.map((p) => p.standing))).map((s) => ({ standing: s, words: rest.find((p) => p.standing === s)!.in_words, n: count(s) }));
   return (
     <>
-      {(waiting.length > 0 || going.length > 0) && (
+      {(waiting.length > 0 || going.length > 0 || viewsWaiting(gate).length > 0) && (
         <p className={styles.callout}>
           {[
             waiting.length > 0 ? `${waiting.length} ${waiting.length === 1 ? "wording waits" : "wordings wait"} for ${gate.you_administer ? "your" : "an administrator’s"} decision` : null,
             going.length > 0 ? `${going.length} ${going.length === 1 ? "is" : "are"} in ${going.length === 1 ? "its" : "their"} waiting time` : null,
+            viewsWaiting(gate).length > 0 ? `${viewsWaiting(gate).length} ${viewsWaiting(gate).length === 1 ? "view has a version" : "views have a version"} at the gate` : null,
           ]
             .filter(Boolean)
             .join(", and ")}
@@ -273,18 +330,18 @@ export function Boundary({ graph, gate }: { graph: PrivateGraph; gate: GraphGate
       <section className={styles.section} id="gate">
         <div className={styles.sectionHead}>
           <h2>What leaves this graph</h2>
-          <span className={styles.aside}>{gate.proposes_new_nodes ? `since ${fmtDateLong(gate.proposes_since ?? "")}` : "nothing"}</span>
+          <span className={styles.aside}>{gate.proposes_new_nodes ? `since ${fmtDateLong(gate.proposes_since ?? "")}` : releasing.length > 0 ? "views" : "nothing"}</span>
         </div>
         <p className={styles.note}>
           {gate.proposes_new_nodes
-            ? `The wording of each node made here is offered to ${there} as a proposal, and nothing else leaves: not a document, a passage, a judgment made here, or who added what. A proposal that review there admits becomes a node everyone reads, and the node here becomes that node; it is not taken back afterwards.`
-            : `Nothing. The graph can offer the wording of each node made here to ${there} as a proposal, so that it is assessed for everyone and what is kept here rests on the node everyone reads. Only the wording would go.`}
+            ? `The wording of each node made here is offered to ${there} as a proposal, and ${releasing.length > 0 ? "nothing else of the node" : "nothing else leaves"}: not a document, a passage, a judgment made here, or who added what. A proposal that review there admits becomes a node everyone reads, and the node here becomes that node; it is not taken back afterwards.`
+            : `${releasing.length > 0 ? "Only the views below. " : "Nothing. "}The graph can offer the wording of each node made here to ${there} as a proposal, so that it is assessed for everyone and what is kept here rests on the node everyone reads. Only the wording would go.`}
         </p>
         <GateSetting graphId={graph.id} proposes={gate.proposes_new_nodes} mode={gate.mode} waitHours={gate.wait_hours} there={there} mayChange={gate.you_administer} />
         <dl className={styles.facts}>
           {gate.acts_as && (
             <>
-              <dt>Proposes as</dt>
+              <dt>Named there as</dt>
               <dd>
                 <Link href={`/contributors/${gate.acts_as.contributor_id}`}>{gate.acts_as.name}</Link>, a name that says nothing of whose graph it is
               </dd>
@@ -301,6 +358,21 @@ export function Boundary({ graph, gate }: { graph: PrivateGraph; gate: GraphGate
           )}
         </dl>
       </section>
+      {gate.view_mode && (
+        <section className={styles.section} id="views">
+          <div className={styles.sectionHead}>
+            <h2>Views it releases</h2>
+            <span className={styles.aside}>{releasing.length === 0 ? "none" : releasing.length}</span>
+          </div>
+          <p className={styles.note}>
+            A view can be released from its page. Anyone then reads it at an address of its own, as this graph&rsquo;s assessment and not
+            as {there}&rsquo;s: its title, specification and content, the wording and judgment of each node in it, and what its
+            Steward says of it. It goes whole or not at all, each version in its turn, and cannot be taken back.
+          </p>
+          {views.length > 0 && <ViewRows graph={graph} gate={gate} views={views} />}
+          <ViewModeSetting graphId={graph.id} mode={gate.view_mode} mayChange={gate.you_administer} />
+        </section>
+      )}
       {gate.boundaries.map((b) => (
         <section className={styles.section} key={b.label} id={gate.boundaries.length === 1 ? "policy" : `policy-${b.local_name}`}>
           <div className={styles.sectionHead}>
@@ -310,7 +382,7 @@ export function Boundary({ graph, gate }: { graph: PrivateGraph; gate: GraphGate
             </span>
           </div>
           <p className={styles.note}>
-            The Redactor works under this policy: it removes what the policy covers from a wording, or holds the wording
+            The Redactor works under this policy: it removes what the policy covers from a wording or a view, or holds it
             back, and asks {gate.you_administer ? "you" : "the graph’s administrators"} where the policy says to.
           </p>
           <dl className={styles.policyList}>
@@ -371,8 +443,19 @@ export function Boundary({ graph, gate }: { graph: PrivateGraph; gate: GraphGate
 export function Review({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
   const there = gate.destination.in_words;
   const { waiting, going, rest } = waitingAt(gate);
+  const views = viewsWaiting(gate);
   return (
     <>
+      {views.length > 0 && (
+        <section className={styles.section} id="views">
+          <div className={styles.sectionHead}>
+            <h2>Views at the gate</h2>
+            <span className={styles.aside}>{views.length}</span>
+          </div>
+          <p className={styles.note}>A version of a view goes whole or not at all. What is released is read by anyone and cannot be taken back.</p>
+          <ViewRows graph={graph} gate={gate} views={views} />
+        </section>
+      )}
       <section className={styles.section} id="waiting">
         <div className={styles.sectionHead}>
           <h2>Waiting on {gate.you_administer ? "you" : "the graph’s administrators"}</h2>
@@ -382,7 +465,7 @@ export function Review({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }
           <p className={styles.note}>
             {gate.proposes_new_nodes
               ? "Nothing waits. A wording comes here when the Redactor is unsure or the policy says to ask, and every one does where a person decides each."
-              : `Nothing waits, and nothing is offered to ${there}: this graph's boundary keeps everything here.`}{" "}
+              : `No wording waits, and none is offered to ${there}.`}{" "}
             <Link href="/home/boundary">The boundary</Link>
           </p>
         ) : (

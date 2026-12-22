@@ -112,7 +112,7 @@ Every query runs as the request does, so a row at a graph's label is counted or 
 
 **Starting.** Someone with nothing on `/home` yet (nothing proposed or filed, no graph, no key or application connected) is shown three ways to start in place of its sections: the form that files a source, set to "Only you" where they may make a graph; the address their own agent connects to over MCP; and a box that sends what they wish someone would look into to the Assistant (`/ask`). Once any is done the page is the one described above, and names under its heading the ones not tried.
 
-**Review, boundaries, upkeep, the log.** `/home/review` lists, for each graph, the wordings that wait on a person with the two decisions, the ones in their waiting time, and every earlier one with where it stands. `/home/boundary` holds the gate's setting and the policy at each label's boundary, which an administrator changes there (`PUT /private-graphs/:graph_id/gate/policy`: the things it protects, each with what it covers and examples, and when the Redactor asks). `/home/upkeep` holds the graph's mandate and the forms that fund and pace it, and `/home/log` its log and its export.
+**Review, boundaries, upkeep, the log.** `/home/review` lists, for each graph, the wordings that wait on a person with the two decisions, the ones in their waiting time, and every earlier one with where it stands, and above them each view with a version at the gate. `/home/boundary` holds the gate's setting and the policy at each label's boundary, which an administrator changes there (`PUT /private-graphs/:graph_id/gate/policy`: the things it protects, each with what it covers and examples, and when the Redactor asks). `/home/upkeep` holds the graph's mandate and the forms that fund and pace it, and `/home/log` its log and its export.
 
 **Keys and connections.** `/account` (API keys) and the consent page a connecting application opens (`/oauth/consent`) ask a person who belongs to a graph where the key or the application works: the public graph, which is what is chosen when nothing is, or a label of a graph.
 
@@ -136,7 +136,7 @@ The people who run the deployment's database and its machines can read every row
 
 ## What leaves a graph
 
-One thing leaves a private graph: the wording of a node made in it, offered as a proposal to the label every account reads (`public` on an open graph). It passes the graph's gate, which is the gate docs/the-gate.md describes, at the boundary from each label of the graph to that label. Nothing else of the node is offered: not the document it was drawn from, the passage, a judgment made in the graph, or who added it. A page is not released from a graph's label, and the deployment's own routes make no boundary with one: `POST /releases` and `PUT /redaction-policies` refuse it with `PRIVATE_GRAPH_LABEL`.
+Two things leave a private graph. One is a view its administrators release ("A view released to everyone", below). The other is the wording of a node made in it, offered as a proposal to the label every account reads (`public` on an open graph). Each passes the graph's gate, which is the gate docs/the-gate.md describes, at the boundary from each label of the graph to that label. Nothing else of the node is offered: not the document it was drawn from, the passage, a judgment made in the graph, or who added it. A page of another kind is not released from a graph's label, and the deployment's own routes make no boundary with one: `POST /releases` and `PUT /redaction-policies` refuse it with `PRIVATE_GRAPH_LABEL`.
 
 **The setting.** Nothing flows until an administrator of the graph turns it on (`PUT /private-graphs/:graph_id/gate`, or `propose_new_nodes` when the graph is made), and then only nodes made from then on are offered. The gate is set to `redactor` (what the Redactor lets through goes) or `person` (an administrator of the graph decides each wording as well); where none is set, a person decides. On the site, "Only you" makes a person's graph with the flow on, the gate set to `redactor` and no waiting time unless they untick it, so that what the graph relies on from the public graph is not held up; `/home/boundary` changes the flow and the setting, and sets a waiting time. A run at a label of the graph is told how the gate is set (`graphGateNote`, in the label note).
 
@@ -156,11 +156,27 @@ What is proposed is not taken back: a consent is not withdrawn (constitution §V
 **Through the gate's own routes.** A graph's gate is also served by the routes every gate has (docs/the-gate.md), in a members-only deployment and on an open graph, where they are mounted for graphs' gates alone (`releaseRoutes` with `graphGatesOnly`). An administrator of the graph is the authority there with no grant: they act for the graph's party and read its labels at the gate.
 
 - `GET /gates` lists the gate with `graph_id` and `to_in_words`; `flow` is `everything` where the wording of each new node is offered and `asked` where nothing is.
-- `PUT /gates/:gate_id` sets `flow`, which is the same setting as `propose_new_nodes`. `PUT /gates/:gate_id/settings` sets the mode and the waiting time (`delay_hours`), for the kind `proposal` and the whole boundary, to `redactor` or `person`; anything else is refused (`BAD_SCOPE`, `BAD_MODE`).
+- `PUT /gates/:gate_id` sets `flow`, which is the same setting as `propose_new_nodes`. `PUT /gates/:gate_id/settings` sets the mode and the waiting time (`delay_hours`), for the kind `proposal`, to `redactor` or `person`, or `view`, to `open` as well, and the whole boundary; anything else is refused (`BAD_SCOPE`, `BAD_MODE`).
 - `PUT /redaction-policies` with a label of the graph as `from_label` saves the boundary's next version. Left out, `refer_when` stays as the version in force has it.
 - `GET /gate/queue` and `POST /gate/decisions` show and decide what waits on the graph's administrators, with the Redactor's proposal for each part.
 
 Setting the gate, saving its policy and deciding at it take a signed-in session of one of the graph's administrators, here as through the graph's own routes; from a key or an access token they are refused (`SESSION_REQUIRED`), and on an open graph the tools for them are not offered. The reads are open to a key. The graph's own gate routes below do the same things and remain while the site's pages still call them.
+
+## A view released to everyone
+
+An administrator of a graph can release a view held in it (docs/artifacts.md, "A view"), so that a site can read it with no key and anyone can read whose assessment it is (constitution §VIII.6, §VIII.7; `src/services/view-release-service.ts`).
+
+**Starting and stopping.** `PUT /private-graphs/:graph_id/gate/views/:view_id` with `releasing`, or the button on the view's page. While a view is released, each version is offered at the gate of its label's boundary once its Steward has judged it since writing it, the one that stands now first. A version differs from the last when the view's title, specification, schema, content or judgment does, or the graph's judgment of a node in it. A change in a node everyone reads, where the graph has no judgment of its own, makes none: it is read live. One not yet decided is replaced by a later one. Stopped, no later version is released, and what was released goes on being served: a release is not recalled.
+
+**What goes.** The title, the specification, the schema, the content, each node that is only the graph's or carries the graph's own judgment, and the summary and gaps of the view's judgment. The judgment's reasoning does not go. A node everyone already reads, with no judgment of the graph's, goes as its id. The id of a node only the graph holds is replaced by one derived from it, which names it across versions and opens nothing. The version is named as the contributor the graph acts as, which says nothing of whose it is.
+
+**Whole or not at all.** A program relies on the content matching its schema, and a passage taken out could break that or change what the content says unseen. So a version from which the Redactor removed a passage, or of which a part is held, is not released, and no text of it reaches the other side. An administrator may release it as its Steward wrote it, which puts back each passage and lifts each hold, or hold it (`POST /private-graphs/:graph_id/gate/views/:view_id/decisions`). The Redactor is told this with the item.
+
+**Who decides.** `view_mode` on `PUT /private-graphs/:graph_id/gate`: `person` (the Redactor, then an administrator), where every graph starts; `redactor`; or `open`, where each version goes as written and no Redactor runs. The Redactor's run on each version is paid from the owner's balance, and a version waits where that does not cover it. `/home/boundary` holds the setting, and `/home/review` the versions that wait. A run at the view's label is told that it is being released.
+
+**What readers are served.** `GET /released-views/:id` (`get_released_view`) and `GET /released-views/:id/schema` (`get_released_view_schema`), and the page `/released-views/:id`, none of which takes a credential. The id is the release's, not the view's. `data` matches the schema; each node in it has `judged_by`, `publisher` for the private graph's judgment as it stood at the release and `here` for this graph's as it is now. `?version=n` goes on serving the last content released under schema version `n`. `history` has every version offered, those not released included, each with its fingerprint, the policy's version, who let it go (`let_go_by`) and what else was done to it at the gate (`acts`), so that a version a person released against the Redactor says so; `release.began` says whether the release began before or after the view was first assessed. The records are the gate's own (`releases`, `received_pages`, `received_parts`), so there is no table for it.
+
+A view in a members-only deployment's own labels is not released outside this way.
 
 ## Keeping a graph assessed
 
@@ -252,5 +268,9 @@ Every write takes a signed-in session of one of the graph's administrators, as t
 | `PUT /private-graphs/:graph_id/gate` | | its administrators, from a session |
 | `PUT /private-graphs/:graph_id/gate/policy` | | its administrators, from a session |
 | `POST /private-graphs/:graph_id/gate/decisions` | | its administrators, from a session |
+| `PUT /private-graphs/:graph_id/gate/views/:view_id` | | its administrators, from a session |
+| `POST /private-graphs/:graph_id/gate/views/:view_id/decisions` | | its administrators, from a session |
+| `GET /released-views/:id` | `get_released_view` | anyone |
+| `GET /released-views/:id/schema` | `get_released_view_schema` | anyone |
 
 A label is named in these routes by either of its names. A graph an account does not belong to answers 404, whoever asks.

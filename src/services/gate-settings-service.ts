@@ -363,14 +363,15 @@ export async function setGateMode(input: {
         : "A setting for a party's material is set by someone who holds the permission to consent for that party."
     );
   }
-  // What crosses a private graph's gate is the wording of its new nodes, as proposals, for the graph as a whole
-  // (graph-gate-service.ts): its settings are for that kind and the whole boundary, and the Redactor reads every one.
+  // Two things cross a private graph's gate: the wording of its new nodes, as proposals (graph-gate-service.ts), and
+  // the views it releases (view-release-service.ts). A setting is for one of those kinds and the whole boundary, and
+  // the Redactor reads every wording proposed.
   if (ofGraph) {
-    if (kind !== "proposal" || scope !== "boundary" || partyId !== null) {
-      throw new GateError("BAD_SCOPE", `A private graph's gate carries proposals of new nodes: its setting is for the kind "proposal" and the whole boundary, and names no party.`);
+    if ((kind !== "proposal" && kind !== "view") || scope !== "boundary" || partyId !== null) {
+      throw new GateError("BAD_SCOPE", `A private graph's gate carries proposals of new nodes and released views: a setting there is for the kind "proposal" or "view" and the whole boundary, and names no party.`);
     }
-    if (input.mode === "open") {
-      throw new GateError("BAD_MODE", `A private graph's gate is set to "redactor" or "person": every wording it offers is read by the Redactor before it leaves the graph.`);
+    if (input.mode === "open" && kind === "proposal") {
+      throw new GateError("BAD_MODE", `For proposals a private graph's gate is set to "redactor" or "person": every wording it offers is read by the Redactor before it leaves the graph.`);
     }
   }
   const gate = await gateOf(input.boundaryId);

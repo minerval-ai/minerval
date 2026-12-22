@@ -22,7 +22,7 @@ export default async function ReviewPage() {
     <div className="col">
       <PageHead
         title="Review"
-        lede="The wordings your graph would propose to the public graph that wait on a person, and the ones about to go."
+        lede="What your graph would send to the public graph that waits on a person, and what is about to go."
       />
       {graphs.map((g, i) => (
         <div key={g.id}>

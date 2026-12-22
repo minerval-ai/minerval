@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { fmtDateTime } from "../../../lib/format";
-import type { GraphProposal } from "../../../lib/your-graph";
-import { decideProposalAction, savePolicyAction, setGateAction, type GateState } from "../actions";
+import type { GraphProposal, ViewGateMode } from "../../../lib/your-graph";
+import { decideProposalAction, decideViewAction, releaseViewAction, savePolicyAction, setGateAction, setViewModeAction, type GateState } from "../actions";
 import styles from "../home.module.css";
 
 // A private graph's gate to the graph it is kept beside
@@ -138,6 +138,74 @@ export function GoingOut({ graphId, going, there, mayKeep }: { graphId: string; 
         ))}
       </ul>
     </>
+  );
+}
+
+// How the gate treats a view the graph releases. It starts at the third,
+// since what is released cannot be taken back.
+export function ViewModeSetting({ graphId, mode, mayChange }: { graphId: string; mode: ViewGateMode; mayChange: boolean }) {
+  const [state, action, pending] = useActionState<GateState, FormData>(setViewModeAction, {});
+  const [who, setWho] = useState(mode);
+  const choice = (value: ViewGateMode, name: string, what: string) => (
+    <label>
+      <input type="radio" name="view_mode" value={value} checked={who === value} onChange={() => setWho(value)} />
+      <span>
+        <b>{name}</b> {what}
+      </span>
+    </label>
+  );
+  return (
+    <form action={action} className={styles.gate}>
+      <input type="hidden" name="graph_id" value={graphId} />
+      <fieldset disabled={!mayChange}>
+        <legend>Who decides whether a version of a view goes</legend>
+        {choice("person", "The Redactor, then you", "Each version waits until you have released it.")}
+        {choice("redactor", "The Redactor", "A version it leaves whole goes. One it removes a passage from or holds stays, until you release it.")}
+        {choice("open", "Nobody", "Each version goes as written once its Steward has judged it, and nothing reads it first.")}
+      </fieldset>
+      {state.error && <p className="form-error">{state.error}</p>}
+      {state.saved && <p className={styles.saved}>Saved.</p>}
+      {mayChange && (
+        <button type="submit" disabled={pending}>
+          {pending ? "saving…" : "Save"}
+        </button>
+      )}
+    </form>
+  );
+}
+
+/** Start releasing a view, or stop. */
+export function ReleaseView({ graphId, viewId, releasing }: { graphId: string; viewId: string; releasing: boolean }) {
+  const [state, action, pending] = useActionState<GateState, FormData>(releaseViewAction, {});
+  return (
+    <form action={action} className={styles.decide}>
+      <input type="hidden" name="graph_id" value={graphId} />
+      <input type="hidden" name="view_id" value={viewId} />
+      <button type="submit" name="releasing" value={releasing ? "no" : "yes"} disabled={pending}>
+        {releasing ? "Stop releasing it" : "Release it to everyone"}
+      </button>
+      {state.error && <span className="form-error">{state.error}</span>}
+    </form>
+  );
+}
+
+/** What a person can still do with the version of a view at the gate. */
+export function DecideView({ graphId, viewId, standing }: { graphId: string; viewId: string; standing: string }) {
+  const [state, action, pending] = useActionState<GateState, FormData>(decideViewAction, {});
+  return (
+    <form action={action} className={styles.decide}>
+      <input type="hidden" name="graph_id" value={graphId} />
+      <input type="hidden" name="view_id" value={viewId} />
+      <button type="submit" name="decision" value="release" disabled={pending}>
+        {standing === "passages_removed" ? "Release it whole, with what was removed" : "Release this version"}
+      </button>
+      {standing !== "held" && (
+        <button type="submit" name="decision" value="hold" disabled={pending}>
+          Hold it
+        </button>
+      )}
+      {state.error && <span className="form-error">{state.error}</span>}
+    </form>
   );
 }
 

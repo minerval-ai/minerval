@@ -108,7 +108,7 @@ async function requireView(tx: TxQuery, claimId: string): Promise<void> {
  * The nodes named, by the id each was named with, as the graph holds them
  * now. A node merged since is the one it was merged into, and says so.
  */
-async function loadNodes(query: Query, ids: string[]): Promise<Map<string, ViewNode>> {
+export async function loadNodes(query: Query, ids: string[]): Promise<Map<string, ViewNode>> {
   if (ids.length === 0) return new Map();
   const { rows, survivors } = await readNodes(query, ids);
   const out = new Map<string, ViewNode>();
@@ -516,6 +516,14 @@ export async function getViewContent(claimId: string, version?: number): Promise
     stale: judgment?.stale ?? null,
     data: await dataOf(row),
   };
+}
+
+/** The current version as its Steward wrote it, its nodes by id: what a release of the view is made from. Null where there is none. */
+export async function getViewSource(claimId: string): Promise<{ version: number; schema: JsonObject; reason: string | null; created_at: Date; content: Json; revision: number; written_at: Date | null } | null> {
+  const row = (await isView(claimId)) ? await versionOf(rawQuery, claimId) : null;
+  return row
+    ? { version: row.version, schema: row.json_schema, reason: row.reason, created_at: row.created_at, content: row.content, revision: row.revision, written_at: row.revision > 0 ? row.content_at : null }
+    : null;
 }
 
 /** The schema `data` matches at a version, as standard JSON Schema. Null where there is no such version. */

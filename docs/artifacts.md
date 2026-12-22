@@ -257,6 +257,11 @@ view, so a site keeps it on its server and never in a page. The event type
 judgment changed, or a node in it did: by poll with that same key, and for a
 view anyone may read by webhook too.
 
+A view held in a private graph can be released to everyone through the
+graph's gate, and is then read with no key at an address of its own, as that
+graph's assessment ([private-graphs.md](private-graphs.md), "A view released
+to everyone").
+
 ## An artifact of another kind
 
 An artifact of subtype `other` is its title and a document: markdown with a page's

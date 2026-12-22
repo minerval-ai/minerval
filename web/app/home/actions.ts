@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
 import { AccountApiError, proposeArtifact } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
-import { decideGraphProposal, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, saveGraphGatePolicy, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
+import { decideGraphProposal, decideView, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, saveGraphGatePolicy, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace, setGraphViewMode, setViewRelease } from "../../lib/your-graph";
 
 // What the signed-in home does for the person in the server's own session.
 // The API decides what they may do and holds any charge.
@@ -183,6 +183,39 @@ export async function decideProposalAction(_previous: GateState, form: FormData)
     console.error("[home] deciding a proposal at a graph's gate failed:", err);
     return { error: "That did not work, and nothing was decided. Try again in a moment." };
   }
+}
+
+/** Run one act on a view a graph releases, and draw its pages again. */
+async function onView(what: string, act: (externalId: string) => Promise<void>): Promise<GateState> {
+  const session = await auth();
+  if (!session?.externalId) return { error: "You are not signed in." };
+  try {
+    await act(session.externalId);
+    revalidatePath("/home", "layout");
+    revalidatePath("/claims/[id]", "page");
+    return { saved: true };
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error(`[home] ${what} failed:`, err);
+    return { error: "That did not work, and nothing was changed. Try again in a moment." };
+  }
+}
+const said = (form: FormData, name: string): string => String(form.get(name) ?? "");
+
+/** Start releasing a view of a private graph to everyone, or stop. */
+export async function releaseViewAction(_previous: GateState, form: FormData): Promise<GateState> {
+  return onView("releasing a view", (who) => setViewRelease(who, said(form, "graph_id"), said(form, "view_id"), said(form, "releasing") === "yes"));
+}
+
+/** Release the version of a view that waits at a graph's gate, or hold it. */
+export async function decideViewAction(_previous: GateState, form: FormData): Promise<GateState> {
+  return onView("deciding a view at a graph's gate", (who) => decideView(who, said(form, "graph_id"), said(form, "view_id"), said(form, "decision") === "release" ? "release" : "hold"));
+}
+
+/** Say who decides whether a version of a released view goes. */
+export async function setViewModeAction(_previous: GateState, form: FormData): Promise<GateState> {
+  const mode = said(form, "view_mode");
+  return onView("setting a graph's gate for views", (who) => setGraphViewMode(who, said(form, "graph_id"), mode === "open" || mode === "redactor" ? mode : "person"));
 }
 
 const owlsIn = (form: FormData, name: string): number | null => {

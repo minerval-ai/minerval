@@ -58,6 +58,8 @@ export interface GateOffer {
     | { graphBatchId: string }
     /** A selection of nodes (gate-selection.ts), to arrive as themselves. */
     | { selectionId: string }
+    /** A view of a private graph (view-release-service.ts). */
+    | { viewId: string }
     /** `versionAt`: the version at `fromLabel` whose change is the reason for asking, where there is one. */
     | { nodeId: string; amountMicroUsd: number; versionAt?: string };
   /** The row at `toLabel` that asked, where one did. Toward outside, the public graph's own id for it. */
@@ -85,6 +87,8 @@ const subjectRefOf = (s: GateOffer["subject"]): string =>
                 ? s.graphBatchId
               : "selectionId" in s
                 ? s.selectionId
+              : "viewId" in s
+                ? s.viewId
                 : s.nodeId;
 const replyRefOf = (r: GateOffer["replyTo"]): string | null =>
   !r ? null : "requestId" in r ? r.requestId : "grantId" in r ? r.grantId : r.messageId;
@@ -338,6 +342,11 @@ async function compose(offer: GateOffer): Promise<Composed | null> {
       parts: composed.parts.map((p) => ({ kind: p.kind, descriptor: p.descriptor, text: p.text, needs: p.needs })),
     };
   }
+  if (offer.kind === "view") {
+    const { composeView } = await import("./view-release-service.js");
+    const composed = await composeView((offer.subject as { viewId: string }).viewId);
+    return composed && { at: composed.at, header: header(composed.header), parts: composed.parts };
+  }
   if (offer.kind === "proposal" && "graphBatchId" in offer.subject) {
     // The wordings of the nodes a private graph made since its last look, each a part of one item. Nothing else of
     // a node is in it: not the document it was drawn from, the passage, or any note made when it was created.
@@ -447,19 +456,7 @@ export async function offerToGate(offer: GateOffer): Promise<{ item_id: string; 
       [policy.boundary_id, offer.kind, subjectRef, offer.fromLabel, offer.payer?.grantId ?? null]
     );
     if (!release) {
-      await withTransaction(async (tx) => {
-        const [row] = await tx.query<{ id: string; asked_at: Date }>(
-          `INSERT INTO releases (kind, subject_ref, reply_ref, payer_grant_id, to_label, to_outside, boundary_id, form, scope, sensitivity_label)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, 'standing', 'item', $8) RETURNING id, asked_at`,
-          [offer.kind, subjectRef, replyRef, offer.payer?.grantId ?? null, offer.toLabel, offer.toLabel === null, policy.boundary_id, offer.fromLabel]
-        );
-        await tx.query(
-          `INSERT INTO received_releases (id, kind, reply_ref, to_outside, boundary_id, form, scope, asked_at, send_as_released, sensitivity_label)
-           VALUES ($1, $2, $3, $4, $5, 'standing', 'item', $6, $7, $8)`,
-          [row!.id, offer.kind, replyRef, offer.toLabel === null, policy.boundary_id, row!.asked_at, offer.toLabel === null && gate.send_as_released, destination]
-        );
-        await tx.query(`INSERT INTO release_acts (release_id, act, at, sensitivity_label) VALUES ($1, 'offered', $2, $3)`, [row!.id, row!.asked_at, destination]);
-      });
+      await startOffering({ kind: offer.kind, subjectRef, replyRef, payerGrantId: offer.payer?.grantId ?? null, fromLabel: offer.fromLabel, toLabel: offer.toLabel, boundaryId: policy.boundary_id, sendAsReleased: gate.send_as_released });
       [release] = await rawQuery<ReleaseRow>(
         `SELECT ${RELEASE_COLUMNS} FROM releases WHERE boundary_id = $1 AND kind = $2 AND subject_ref = $3 AND ended_at IS NULL AND sensitivity_label = $4
             AND payer_grant_id IS NOT DISTINCT FROM $5`,
@@ -486,6 +483,40 @@ export async function offerToGate(offer: GateOffer): Promise<{ item_id: string; 
     };
     const itemId = existing?.id ?? (await recordVersion(release!, destination, version));
     return { item_id: itemId, state: await stateOf(itemId) };
+  });
+}
+
+/**
+ * Record that a subject is offered at a gate, before any version of it is,
+ * on both sides. `askedBy` is kept on the side it comes from alone. Called
+ * inside bothSides, where no offering of the subject stands.
+ */
+export async function startOffering(input: {
+  kind: OfferedKind;
+  subjectRef: string;
+  replyRef?: string | null;
+  payerGrantId?: string | null;
+  fromLabel: string;
+  toLabel: string | null;
+  boundaryId: string;
+  sendAsReleased?: boolean;
+  askedBy?: { id: string; holding: string[] };
+}): Promise<string> {
+  const outside = input.toLabel === null;
+  const destination = input.toLabel ?? publishedLabel();
+  return withTransaction(async (tx) => {
+    const [row] = await tx.query<{ id: string; asked_at: Date }>(
+      `INSERT INTO releases (kind, subject_ref, reply_ref, payer_grant_id, to_label, to_outside, boundary_id, form, scope, asked_by, asked_holding, sensitivity_label)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'standing', 'item', $9, $10, $8) RETURNING id, asked_at`,
+      [input.kind, input.subjectRef, input.replyRef ?? null, input.payerGrantId ?? null, input.toLabel, outside, input.boundaryId, input.fromLabel, input.askedBy?.id ?? null, input.askedBy?.holding ?? []]
+    );
+    await tx.query(
+      `INSERT INTO received_releases (id, kind, reply_ref, to_outside, boundary_id, form, scope, asked_at, send_as_released, sensitivity_label)
+       VALUES ($1, $2, $3, $4, $5, 'standing', 'item', $6, $7, $8)`,
+      [row!.id, input.kind, input.replyRef ?? null, outside, input.boundaryId, row!.asked_at, outside && (input.sendAsReleased ?? false), destination]
+    );
+    await tx.query(`INSERT INTO release_acts (release_id, act, at, sensitivity_label) VALUES ($1, 'offered', $2, $3)`, [row!.id, row!.asked_at, destination]);
+    return row!.id;
   });
 }
 

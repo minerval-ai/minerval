@@ -30,6 +30,7 @@ import { rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { runAtLabel } from "../llm/usage-context.js";
 import { verifyReleasedPage, type Mark, type Verification } from "./page-fingerprint.js";
 import { releaseCovers } from "../published-page/shape.js";
+import { viewGoesWhole } from "./view-release-service.js";
 import { RemovalError, applyRemovals, countByCategory, heldWords, kindWords, locate, overlaps } from "./page-parts.js";
 import {
   GATE_ACTS,
@@ -320,6 +321,37 @@ export async function partStandings(itemIds: readonly string[]): Promise<PartSta
   return out;
 }
 
+/** Where an item as a whole stands at its gate, beside its parts (partStandings). Called as the owner. */
+export async function itemStanding(itemId: string): Promise<{
+  stage: string;
+  released: boolean;
+  waiting_for_funds: boolean;
+  held: { by: string; reason: string | null } | null;
+  referred: { why: string | null } | null;
+  /** Whether some of it still waits on a person, and not only on a delay. */
+  waits_on_a_person: boolean;
+}> {
+  const [page] = await rawQuery<GatePage & { funds_wanted_at: Date | null }>(`SELECT ${GATE_PAGE_COLUMNS}, funds_wanted_at FROM release_pages WHERE id = $1`, [itemId]);
+  const [release] = await rawQuery<ReleaseRow>(`SELECT ${RELEASE_COLUMNS} FROM releases WHERE id = $1`, [page!.release_id]);
+  const [received] = await rawQuery<{ released_at: Date | null }>(`SELECT released_at FROM received_pages WHERE id = $1`, [itemId]);
+  const acts = await actsOfPage(itemId);
+  const parts = await gatePartsOf(itemId);
+  const modes = await modesOfPage(release!, page!, parts);
+  const hold = gateHold(acts, null) ?? [...acts].reverse().find((a) => a.part_id === null && a.act === "held" && a.party_id !== null && standingOf(acts, null, a.party_id) === "held") ?? null;
+  const ref = referral(acts, null);
+  const answered = ref ? acts.some((a) => a.part_id === null && a.by === "person" && a.at > ref.at) : false;
+  return {
+    stage: page!.stage,
+    released: !!received?.released_at,
+    waiting_for_funds: page!.funds_wanted_at !== null,
+    held: hold ? { by: hold.by, reason: hold.reason } : null,
+    referred: ref && !answered ? { why: (page!.least_sure ?? []).find((l) => l.referred && (l.part === undefined || l.part === null))?.why ?? null } : null,
+    waits_on_a_person: [{ id: null as string | null, rests_on: page!.rests_on }, ...parts].some((item) =>
+      item.rests_on.some((party) => standingOf(acts, item.id, party) !== "consented" && modes.get(party)?.mode === "person")
+    ),
+  };
+}
+
 // ---- settling: what the acts so far release -----------------------------------
 
 /**
@@ -358,6 +390,10 @@ async function settleLocked(pageId: string): Promise<{ released: boolean; newlyR
   const destination = destinationOf(release!);
   const parts = await gatePartsOf(pageId);
   let acts = await actsOfPage(pageId);
+  // A private graph's view goes whole or not at all (view-release-service.ts). Nothing of a version with a passage
+  // removed is consented to by the setting either, so that a person can still put the passage back.
+  const whole = release!.kind === "view";
+  if (whole && !viewGoesWhole(parts)) return { released: false, newlyReleased: 0 };
   // What the gate's setting lets through with nobody waiting on a person: every item that neither the Redactor nor a
   // person holds and that is not delayed, for each party whose setting is not "a person decides as well". A release
   // that has ended lets nothing more through.
@@ -405,6 +441,7 @@ async function settleLocked(pageId: string): Promise<{ released: boolean; newlyR
   if (!isReleased) {
     const verdictReleased = page.rests_on.every((party) => standingOf(acts, null, party) === "consented");
     if (!verdictReleased || !free(null) || pageHeldByDirect(acts)) return { released: false, newlyReleased: 0 };
+    if (whole && !parts.every((part) => free(part.id) && part.rests_on.every((party) => standingOf(acts, part.id, party) === "consented"))) return { released: false, newlyReleased: 0 };
     // Anything but a node's page leaves this deployment once, as it stands when it is through (gate-outside.ts), so
     // a part decided after that would never reach the other side. Such an item waits until each of its parts is
     // decided: consented by every party it rests on, or held. A part delayed or still waiting on a party keeps it back.
@@ -674,6 +711,8 @@ async function arrive(pageId: string, release: ReleaseRow): Promise<void> {
     await (await import("./graph-gate-service.js")).proposalsCameThrough(pageId);
     return;
   }
+  // A private graph's view is read at its own address, from the rows just written (view-release-service.ts).
+  if (release.kind === "view") return;
   if (release.kind !== "page") return arriveItem(pageId, release);
   const destination = destinationOf(release);
   const [page] = await rawQuery<ReceivedPageRow>(`SELECT ${RECEIVED_PAGE_COLUMNS} FROM received_pages WHERE id = $1`, [pageId]);
@@ -1179,6 +1218,14 @@ export async function decideAtGate(input: {
         continue;
       }
       const parts = await gatePartsOf(page.id);
+      if (release!.kind === "view" && decision === "remove") {
+        refuse("A view goes whole or not at all, because a mark in its place would not match its schema. Hold it, or ask its Steward to change it.");
+        continue;
+      }
+      if (release!.kind === "view" && (decision === "consent" || decision === "approve") && !viewGoesWhole(parts)) {
+        refuse("A passage has been removed from this version, and a view goes whole or not at all. Take each removal back first, or leave it here.");
+        continue;
+      }
       let part: GatePart | null = null;
       if (item.part !== null && item.part !== undefined) {
         part = parts.find((p) => p.position === item.part) ?? null;
