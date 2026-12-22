@@ -1007,8 +1007,11 @@ the start of every run. Its **plan** (`update_plan`) holds what it means to
 do across runs, each item open until it marks it done or dropped; every open
 item is in each briefing, so it is bounded by what those items cost to read,
 not by a count. Its **record** is its published outputs: the briefing lists
-the latest, and `list_my_updates` reads further back. The Grantmaker sees
-the plan and workspace in `correspondent_report`.
+the latest, and `list_my_updates` reads further back, each with the address
+of its page, so a correction can link what it corrects. The Grantmaker sees
+the brief in `list_correspondents`, and the plan, the workspace and each
+update's page in `correspondent_report`, which with an `update_id` returns
+that update's text.
 
 **Integrity, not a template.** A correspondent holds to the constitution
 like every agent of the graph: what it makes represents what the graph

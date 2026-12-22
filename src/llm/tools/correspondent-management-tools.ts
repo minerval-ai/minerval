@@ -13,8 +13,10 @@ import { STANDING_ORDER_RETRY_MINUTES } from "../../services/standing-order-serv
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import {
+  correspondentUpdateUrl,
   createCorrespondent,
   getCorrespondent,
+  getCorrespondentUpdate,
   listCorrespondentUpdates,
   listCorrespondents,
   listPlanItems,
@@ -133,14 +135,16 @@ export function getCorrespondentManagementToolDefinitions(): Tool[] {
     {
       name: "correspondent_report",
       description:
-        "One correspondent's recent updates, with how many changes each left " +
-        "uncovered, its plan, and its workspace. Read it before you tighten " +
-        "its brief or retire it.",
+        "One correspondent's recent updates, each with its page_url, its summary and how many " +
+        "changes it left uncovered, its plan, and its workspace. With update_id, instead " +
+        "that one update in full: its Markdown body, its items and what it did not cover. " +
+        "Read it before you tighten its brief or retire it.",
       input_schema: {
         type: "object" as const,
         properties: {
           correspondent_id: { type: "string" },
           limit: { type: "number", description: "Updates returned, default 10, max 50." },
+          update_id: { type: "string", description: "One of its updates, as an earlier report gave its id, to read in full." },
         },
         required: ["correspondent_id"],
       },
@@ -233,6 +237,7 @@ export async function executeCorrespondentManagementTool(
       rows: rows.map((c) => ({
         id: c.id,
         title: c.title,
+        brief: c.brief,
         audience: c.audience,
         status: c.status,
         scope_claim_ids: c.scope_claim_ids,
@@ -252,6 +257,22 @@ export async function executeCorrespondentManagementTool(
     return JSON.stringify({ success: false, problem: "no such correspondent on this mandate" });
   }
   if (name === "correspondent_report") {
+    if (toolInput.update_id !== undefined) {
+      const u = await getCorrespondentUpdate(id, String(toolInput.update_id));
+      if (!u) return JSON.stringify({ success: false, problem: "no such update from this correspondent" });
+      return JSON.stringify({
+        update: {
+          id: u.id,
+          at: new Date(u.created_at).toISOString(),
+          page_url: correspondentUpdateUrl(id, u.id),
+          title: u.title,
+          summary: u.summary,
+          body: u.body,
+          items: u.items,
+          not_covered: u.not_covered,
+        },
+      });
+    }
     const { updates, total } = await listCorrespondentUpdates(id, {
       limit: Math.min(50, Math.max(1, Number(toolInput.limit ?? 10) || 10)),
     });
@@ -263,7 +284,9 @@ export async function executeCorrespondentManagementTool(
       rows: updates.map((u) => ({
         id: u.id,
         at: new Date(u.created_at).toISOString(),
+        page_url: correspondentUpdateUrl(id, u.id),
         title: u.title,
+        summary: u.summary,
         items: u.items.length,
         not_covered: u.not_covered?.changes_total ?? 0,
         unexamined: u.not_covered?.unexamined ?? "",

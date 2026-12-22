@@ -24,6 +24,7 @@ const { state } = vi.hoisted(() => ({
     events: [] as Array<{ id: string; kind: string; payload: Record<string, unknown>; created_at: Date }>,
     consumed: [] as string[][],
     published: [] as Array<Record<string, unknown>>,
+    earlier: [] as Array<Record<string, unknown>>,
     script: [] as Array<{ name: string; input: Record<string, unknown> }>,
     outputs: [] as string[],
     loop: null as null | { tools: Array<{ name: string }>; briefing: string; system: unknown; model?: string },
@@ -36,6 +37,8 @@ vi.mock("../../../src/db/client.js", () => ({
     if (q.includes("FROM claims WHERE id = ANY") && q.includes("state = 'active'")) {
       return ((params?.[0] as string[]) ?? []).filter((id) => id === CLAIM_A || id === CLAIM_B).map((id) => ({ id }));
     }
+    if (q.includes("AS n FROM correspondent_updates")) return [{ n: state.earlier.length }];
+    if (q.includes("FROM correspondent_updates WHERE correspondent_id")) return state.earlier;
     if (q.includes("FROM claims WHERE id = ANY")) return [{ id: CLAIM_A, text: "Claim A" }];
     return [];
   }),
@@ -147,6 +150,7 @@ beforeEach(() => {
   state.events = [{ id: "e1", kind: "graph_change", payload: {}, created_at: new Date() }];
   state.consumed = [];
   state.published = [];
+  state.earlier = [];
   state.script = [];
   state.outputs = [];
   state.loop = null;
@@ -240,6 +244,23 @@ describe("runCorrespondent", () => {
     expect(state.published[0]).toMatchObject({ changesFrom: "from-cur", changesTo: "to-cur", grantId: GRANT });
     expect(res).toMatchObject({ published: true, updateId: "u-1", cursorTo: "to-cur", eventsConsumed: 1 });
     expect(state.consumed).toEqual([["e1"]]);
+  });
+
+  it("is given the page of the mandate and of each of its updates, to link", async () => {
+    const page = (id: string) => `https://minerval.ai/correspondents/${CORR}/updates/${id}`;
+    state.earlier = [{
+      id: "u-0", title: "X: first look", body: "Where X stands.", items: [], created_at: new Date("2026-11-01T00:00:00Z"),
+      not_covered: { changes: [], changes_total: 0, more_after_window: false, unexamined: "" },
+    }];
+    state.script = [
+      { name: "list_my_updates", input: {} },
+      { name: "publish_update", input: { title: "X: a correction", body: "A correction to the first look.", items: [], unexamined: "" } },
+    ];
+    await runCorrespondent({ correspondentId: CORR });
+    expect(state.loop!.briefing).toContain(`https://minerval.ai/mandates/${GRANT}`);
+    expect(state.loop!.briefing).toContain(page("u-0"));
+    expect(JSON.parse(state.outputs[0]!).updates).toMatchObject([{ id: "u-0", page_url: page("u-0") }]);
+    expect(JSON.parse(state.outputs[1]!)).toMatchObject({ ok: true, page_url: page("u-1") });
   });
 
   it("may publish nothing, and still consumes its inputs and moves its cursor", async () => {

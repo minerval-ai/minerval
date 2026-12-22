@@ -25,6 +25,7 @@
  */
 import { Marked, type Tokens } from "marked";
 import { rawQuery } from "../db/client.js";
+import { loadConfig } from "../config.js";
 import { resolveProvider, unresolvableModelIdMessage } from "../llm/providers/routing.js";
 import {
   decodeChangeCursor,
@@ -940,6 +941,21 @@ export interface CorrespondentUpdateRow {
 /** The columns an update is read with, named, so its label does not ride along. */
 export const UPDATE_COLUMNS =
   "id, correspondent_id, grant_id, title, summary, body, items, not_covered, changes_from, changes_to, created_at";
+
+/** An update's page on the site. */
+export function correspondentUpdateUrl(correspondentId: string, updateId: string): string {
+  return `${loadConfig().publicWebBaseUrl.replace(/\/$/, "")}/correspondents/${correspondentId}/updates/${updateId}`;
+}
+
+/** One of a correspondent's updates, or null when it published no such update. */
+export async function getCorrespondentUpdate(correspondentId: string, updateId: string): Promise<CorrespondentUpdateRow | null> {
+  if (!isUuid(updateId)) return null;
+  const [row] = await rawQuery<CorrespondentUpdateRow>(
+    `SELECT ${UPDATE_COLUMNS} FROM correspondent_updates WHERE id = $1 AND correspondent_id = $2`,
+    [updateId, correspondentId]
+  );
+  return row ?? null;
+}
 
 export async function listCorrespondentUpdates(
   correspondentId: string,

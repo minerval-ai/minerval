@@ -39,13 +39,13 @@ import {
   correspondentAtom,
   correspondentPublic,
   getCorrespondent,
+  getCorrespondentUpdate,
   isUuid,
   listCorrespondentUpdates,
   listCorrespondentsCovering,
   listPlanItems,
   queueCorrespondentEvent,
   renderUpdateText,
-  UPDATE_COLUMNS,
   type CorrespondentUpdateRow,
 } from "../services/correspondent-service.js";
 import { requirePermission } from "../server/require-permission.js";
@@ -431,10 +431,7 @@ export async function correspondentRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request, reply) => {
-      const [u] = await rawQuery<CorrespondentUpdateRow>(
-        `SELECT ${UPDATE_COLUMNS} FROM correspondent_updates WHERE id = $1 AND correspondent_id = $2`,
-        [request.params.update_id, request.params.id]
-      );
+      const u = await getCorrespondentUpdate(request.params.id, request.params.update_id);
       if (!u) return reply.code(404).send(errorBody("NOT_FOUND", "Update not found"));
       return reply.send({ update: updateView(u, await mandateFor(u.grant_id), await judgmentsNow([u])) });
     },
