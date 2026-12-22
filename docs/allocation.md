@@ -1759,7 +1759,10 @@ plan's existing ones; `validatePlanItems` refuses a url that names none).
 The materializer (`ingestsGate` in src/services/action-service.ts) leaves
 such an item `waiting`, placing nothing and holding no money, until every
 ingest it names has been read: it has rows and none is open or running
-(done, or cancelled as unreadable). The item's standing names the unread
+(done, or cancelled as unreadable). A url is waited for whatever focus it
+is read for: a focused ingest of a document already read whole holds the
+pass too, wherever in the plan it is listed, since a plan's new ingests
+open their rows before any pass is placed. The item's standing names the unread
 ingests and the hour it waits until. The standing orders are looked at on
 every scheduler tick, so the pass is placed within minutes of the last
 ingest landing. It waits at most `AFTER_INGESTS_MAX_WAIT_HOURS` (12),

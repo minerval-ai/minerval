@@ -1878,22 +1878,34 @@ export async function materializeGrantPlan(
   // the pace's room covers it: one the pace turns away waits without holding
   // the ones after it (#956). The queue carries the room across the look.
   const orderQueue: { rateRoomMicroUsd: number | null } = { rateRoomMicroUsd: null };
+  const materialize = (item: MaterializablePlanItem, i: number) =>
+    materializePlanItem(item, i, {
+      grantId: g.id,
+      orderQueue,
+      ctx,
+      cursor,
+      active,
+      notActive,
+      ensuredFormalize,
+      attemptOrdinal: attemptItems.get(item.claim_id ?? "")?.indexOf(i) ?? -1,
+      attemptResult: attemptResults.get(item.claim_id ?? "") ?? null,
+    });
+  // Ingests met for the first time open their rows before any pass is
+  // placed: a pass that waits for a URL (after) listed ahead of the ingest
+  // would otherwise see only an earlier reading of it, and not wait.
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]!;
+    if (item.action !== "ingest" || item.ledger) continue;
+    // One that fails is tried again in its place below, which records why.
+    const opened = await materialize(item, i).catch(() => null);
+    if (opened) early.set(i, opened);
+  }
   let started = -1;
   for (let i = 0; i < items.length; i++) {
     const item = items[i]!;
     let ledger: PlanItemLedger;
     try {
-      ledger = (await materializeWithdrawn(item, i, items, g.id)) ?? early.get(i) ?? await materializePlanItem(item, i, {
-        grantId: g.id,
-        orderQueue,
-        ctx,
-        cursor,
-        active,
-        notActive,
-        ensuredFormalize,
-        attemptOrdinal: attemptItems.get(item.claim_id ?? "")?.indexOf(i) ?? -1,
-        attemptResult: attemptResults.get(item.claim_id ?? "") ?? null,
-      });
+      ledger = (await materializeWithdrawn(item, i, items, g.id)) ?? early.get(i) ?? (await materialize(item, i));
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error(`[reconcile] plan item ${i} (${item.action}) of mandate ${g.id} failed: ${msg}`);

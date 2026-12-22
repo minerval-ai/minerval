@@ -167,6 +167,30 @@ describe("a pass can wait for the plan's ingests (after)", () => {
     expect(await placements(grantId)).toBe(1);
   });
 
+  it("waits for a focused ingest of a document already read whole, wherever the plan lists it", async () => {
+    const { grantId } = await mandate();
+    const [before, behind] = [await seedClaim("listed before the ingest"), await seedClaim("listed after the ingest")];
+    const url = URL();
+    const focus = "the order's legal basis";
+    await rawQuery(
+      `INSERT INTO actions (kind, exclusion_group, variant, target_ref, label, cost_est_micro_usd, status)
+       VALUES ('ingest', $1, 'standard', $2, 'Ingest', 1000, 'done')`,
+      [INGEST_GROUP(url), url]
+    );
+    const pass = (claim_id: string) => ({
+      action: "assess", claim_id, variant: "standard", rationale: "should read the second reading", after: [url],
+    });
+    await setPlan(grantId, [pass(before), { action: "ingest", url, focus, rationale: "a second subject" }, pass(behind)]);
+    await materializePlanItems(grantId);
+    expect((await ledgers(grantId)).map((l) => l!.status)).toEqual(["waiting", "open", "waiting"]);
+    expect(await placements(grantId)).toBe(0);
+
+    await rawQuery(`UPDATE actions SET status = 'done' WHERE exclusion_group = $1`, [INGEST_GROUP(url, focus)]);
+    await materializePlanItems(grantId);
+    expect((await ledgers(grantId)).map((l) => l!.status)).toEqual(["open", "done", "open"]);
+    expect(await placements(grantId)).toBe(2);
+  });
+
   it("stops waiting once the most an item waits has passed, and says so", async () => {
     const { grantId } = await mandate();
     const claimId = await seedClaim("Flights resumed by morning");
