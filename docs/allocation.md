@@ -618,8 +618,12 @@ pays for work from its budget or passes it on without paying:
   assess/reassess rows, and the pass goes, unpaid, to the lookout's
   poster with the budget the lookout suggests (`actOnFind`): to the
   mandate's program officers, who decide under the operating policy, or
-  to the node's Steward. A claim already flagged and still waiting is a
-  repeat, not a new flag.
+  to the node's Steward. A flag waits until a pass has read the message
+  that carries it (`node_messages.sender_ref` names the flag;
+  `flagWaitsSql`), whatever the pass concluded. A second flag on the
+  claim meanwhile is a repeat, not a new flag: what it says goes to the
+  Steward and the poster under the first, unless the same words are
+  already waiting.
 - `propose_ingest`: a URL the lookout actually saw opens a candidate
   ingest row on the ledger, optionally scoped to a focus (below, "An
   ingest can be scoped"), and is passed on the same way. There is no

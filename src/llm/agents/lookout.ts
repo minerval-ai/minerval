@@ -132,6 +132,8 @@ import {
 const EVENTS_PER_RUN = 50;
 /** Recent flags shown in the briefing, with the total beside them. */
 const RECENT_FLAGS_SHOWN = 20;
+/** How much of the Steward's answer to a flag the briefing carries; the whole is on the node's record. */
+const FLAG_ANSWER_CHARS = 300;
 /**
  * Queued inputs are shown in full in the briefing up to about this many
  * characters; past it the rest are listed one line each and read_event
@@ -465,7 +467,8 @@ async function runLookoutImpl(input: {
         "it, and why it bears on this claim" +
         (stewardNode ? ". " : "; never name the mandate. ") +
         "commission (kind pass) pays for the pass yourself instead. A claim you already flagged and that is " +
-        "still waiting counts as a repeat, not a new flag.",
+        "still waiting counts as a repeat, not a new flag: what you say is added to the waiting one, unless it is " +
+        "already there word for word.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -608,13 +611,14 @@ async function runLookoutImpl(input: {
               : f.url ?? "";
             const state =
               f.kind === "reassess"
-                ? f.moved
-                  ? "pass ran and moved the assessment"
-                  : f.ran
-                    ? "pass ran, assessment unchanged"
-                    : f.action_status === "open" || f.action_status === "running"
-                      ? "still waiting for its pass"
-                      : "closed without a pass"
+                ? f.waiting
+                  ? "still waiting for its pass"
+                  : (f.moved
+                      ? "pass ran and moved the assessment"
+                      : f.ran
+                        ? "pass ran, verdict unchanged"
+                        : "closed without a pass") +
+                    (f.answer_note ? `; its Steward answered: ${f.answer_note.slice(0, FLAG_ANSWER_CHARS)}${f.answer_note.length > FLAG_ANSWER_CHARS ? "..." : ""}` : "")
                 : f.kind === "ingest" && f.action_status
                   ? f.action_status === "open"
                     ? "ingest waiting on the ledger"

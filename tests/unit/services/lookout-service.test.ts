@@ -261,8 +261,10 @@ describe("flagReassessment", () => {
     expect(raised.detail).toEqual({ action_id: ACTION, suggested_budget_owls: 2 });
     // The flag snapshots the assessment for the precision read.
     const ins = queries.find((x) => x.q.includes("INSERT INTO lookout_flags"))!;
-    // The last parameter is the flag's label: the lookout's run's, public outside any (src/labels.ts).
-    expect(ins.params).toEqual([LOOKOUT, CLAIM, ACTION, expect.any(String), null, null, "supported", 0.8, "as-1", "public"]);
+    // Last, the flag's label and id. The label is the lookout's run's, public outside any (src/labels.ts).
+    expect(ins.params).toEqual([LOOKOUT, CLAIM, ACTION, expect.any(String), null, null, "supported", 0.8, "as-1", "public", expect.any(String)]);
+    // The message that carries it names it, which is how its answer is found.
+    expect(state.enqueued[0]!.sender).toEqual({ kind: "lookout", ref: ins.params[10] });
   });
 
   it("raises the claim without a budget, and with any budget it suggests", async () => {
@@ -277,8 +279,8 @@ describe("flagReassessment", () => {
     expect(state.enqueued).toHaveLength(2);
   });
 
-  it("folds a repeat on a claim whose earlier flag is still waiting, rewriting nothing", async () => {
-    state.openFlag = { id: "flag-0", created_at: new Date("2026-09-01T00:00:00Z"), repeats: 0 };
+  it("only counts a repeat whose words are already waiting", async () => {
+    state.openFlag = { id: "flag-0", created_at: new Date("2026-09-01T00:00:00Z"), already_said: true };
     const res = await flag();
     expect(res).toMatchObject({ ok: true, duplicate: true, flag_id: "flag-0" });
     expect(state.enqueued).toHaveLength(0);

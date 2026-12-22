@@ -288,7 +288,7 @@ describe("runLookout", () => {
       { id: "ev-1", kind: "retraction", payload: { doi: "10.1/x", note: "retracted" }, created_at: new Date("2026-09-10T08:00:00Z") },
     ];
     state.flags = [
-      { kind: "reassess", claim_id: "c-9", claim_text: "Vitamin D prevents colds", url: null, action_status: "open", ran: false, moved: false, repeats: 2, created_at: new Date("2026-09-01T00:00:00Z") },
+      { kind: "reassess", claim_id: "c-9", claim_text: "Vitamin D prevents colds", url: null, action_status: "open", waiting: true, answer: null, answer_note: null, ran: false, moved: false, repeats: 2, created_at: new Date("2026-09-01T00:00:00Z") },
     ];
     const res = await runLookout({ lookoutId: LOOKOUT });
     const b = state.loop!.briefing;

@@ -5377,9 +5377,10 @@ export const mandateEvents = pgTable(
 // pass moved anything — the lookout's precision, read by its Grantmaker
 // when deciding whether to keep paying for it. An `ingest` flag records the
 // URL appended to the mandate's plan; a `note` is a message for the next
-// review pass. A flag stays OPEN while its action is still open or running,
-// and a second flag on the same target is folded into it (no duplicates,
-// no re-flagging the same retraction every heartbeat).
+// review pass. A reassess flag WAITS while a message carrying it is unread in
+// the claim's inbox (node_messages.sender_ref; flagWaitsSql in
+// inbox-service.ts), and an ingest flag while its action is open or
+// running; a second flag on the same target is folded into it meanwhile.
 // ---------------------------------------------------------------------------
 export const lookoutFlags = pgTable(
   "lookout_flags",
@@ -6086,7 +6087,9 @@ export type ConsistencySweep = typeof consistencySweeps.$inferSelect;
 // Like lookout_flags, a flag is a candidate, never a conclusion: it
 // enqueues the primary's Steward, and its expected_gain goes to the General
 // mandate's officers with the flag; whether the pass is commissioned is
-// theirs to decide under the operating policy. The assessment at flag time is
+// theirs to decide under the operating policy. The messages that carry it to
+// the Steward name it (node_messages.sender_ref), so whether it waits and
+// what was answered are read from them. The assessment at flag time is
 // snapshotted so precision ("did the pass move anything?") is a query.
 // ---------------------------------------------------------------------------
 export const consistencyFlags = pgTable(
@@ -9318,7 +9321,8 @@ export const nodeMessages = pgTable(
       onDelete: "set null",
     }),
     // What the sender acted through, when it is not a node: a contribution id,
-    // a mandate id, an audit run id.
+    // a mandate id, an audit run id, or the flag (consistency_flags,
+    // lookout_flags) whose reading the message carries.
     senderRef: text("sender_ref"),
     body: text("body").notNull(),
     paid: boolean("paid").notNull().default(false),
@@ -9343,6 +9347,9 @@ export const nodeMessages = pgTable(
       .on(table.nodeId, table.createdAt)
       .where(sql`read_at IS NULL`),
     index("idx_node_messages_sender").on(table.senderNodeId),
+    index("idx_node_messages_sender_ref")
+      .on(table.senderRef)
+      .where(sql`sender_ref IS NOT NULL`),
     check(
       "node_messages_outcome_check",
       sql`${table.outcome} IS NULL OR ${table.outcome} IN ('changed', 'no_change', 'disagree')`
