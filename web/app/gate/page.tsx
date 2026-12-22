@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArgumentText } from "@/components/ArgumentText";
 import type { ReactNode } from "react";
-import { NeedsPermission, can, viewer } from "@/components/admin/access";
+import { NeedsPermission, canAtAGate, gateViewer } from "@/components/admin/access";
 import { Icon } from "@/components/work/icons";
 import {
   Boundary,
@@ -88,8 +88,12 @@ function titleOf(item: QueueItem): { text: string; serif: boolean; faint?: boole
  * (by its name, or the face it shows here, or not at all where the person
  * may not be told it) and the label it goes to, or outside.
  */
-function crossingOf(item: QueueItem): { from: string | null; to: string } {
-  return { from: item.from ?? null, to: item.to_outside ? "outside" : item.to };
+function crossingOf(item: QueueItem): { from: string | null; to: string; words?: { from?: string; to?: string } } {
+  return {
+    from: item.from ?? null,
+    to: item.to_outside ? "outside" : item.to,
+    ...(item.from_in_words ? { words: { from: item.from_in_words, to: item.to_in_words } } : {}),
+  };
 }
 
 /**
@@ -167,11 +171,19 @@ function mayRestore(item: QueueItem): boolean {
 const STANDING: Record<"consented" | "held" | "waiting", string> = { consented: "consented", held: "holding", waiting: "not decided" };
 
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const who = await viewer();
+  const who = await gateViewer("/gate");
   if (!who) return null;
-  if (!can(who, "consent")) return <NeedsPermission title="Review" permission="consent" />;
+  if (!canAtAGate(who, "consent")) return <NeedsPermission title="Review" permission="consent" />;
   const params = await searchParams;
   const queue = await fetchGateQueue(who.externalId);
+  // The party that stands for a private graph's material is named, to the graph's own administrators, as the graph is.
+  for (const item of queue.items) {
+    if (!item.from_in_words) continue;
+    const said = item.from_in_words.charAt(0).toUpperCase() + item.from_in_words.slice(1);
+    const mine = new Set(item.decide_for.map((p) => p.id));
+    for (const p of item.decide_for) p.name = said;
+    for (const s of item.rests_on) if (mine.has(s.party.id)) s.party.name = said;
+  }
 
   // The parties the person consents for: from their grants, and any the queue names besides.
   const partyMap = new Map<string, { id: string; name: string }>();
@@ -232,7 +244,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
 
   // For the item chosen: its release (who asked, and its acts). The categories a passage can be removed
   // under are those of the policy the item was redacted under, which the queue gives with each item.
-  const release: ReceivedRelease | null = selected ? await fetchRelease(who.externalId, selected.first.release_id).catch(() => null) : null;
+  const release: ReceivedRelease | null = selected && !selected.first.from_in_words ? await fetchRelease(who.externalId, selected.first.release_id).catch(() => null) : null;
   const categories = selected?.first.policy?.categories ?? [];
 
   const tabs = parties.map((p) => ({
@@ -339,7 +351,7 @@ function QueueList({
                 {tone && (tone === "info" ? <span className="w-dot w-review-info" title="Delayed" /> : <Dot tone={tone} title={tone === "bad" ? "The Redactor holds a part" : "The Redactor was least sure of a part"} />)}
               </span>
               <span className="w-review-row-m">
-                <Boundary from={b.from} to={b.to} />
+                <Boundary from={b.from} to={b.to} words={b.words} />
                 <span>{KIND_ONE[e.first.kind_of_thing] ?? capital(e.first.kind_of_thing.replace(/_/g, " "))}</span>
               </span>
               <span className="w-review-row-m">
@@ -598,7 +610,7 @@ function Context({
         <h3>Where it would go</h3>
         <div className="w-review-ctx-r">
           <Link href={`/gates/${first.gate_id}`} title="This gate's settings">
-            <Boundary from={boundary.from} to={boundary.to} />
+            <Boundary from={boundary.from} to={boundary.to} words={boundary.words} />
           </Link>
         </div>
         {setting && (
@@ -607,14 +619,15 @@ function Context({
             <span className="w-spacer">{SETTING_WORDS[setting] ?? setting}</span>
           </div>
         )}
-        <div className="w-review-ctx-r">
+        {/* A private graph's wordings arrive by its gate's own flow, which has no page of its own. */}
+        {!first.from_in_words && <div className="w-review-ctx-r">
           <span className="w-muted">Arrived through</span>
           <Link className="w-spacer" href={`/releases/${first.release_id}`} style={{ textAlign: "right" }}>
             {release
               ? `${release.form === "standing" ? "an ongoing flow" : "a one-time request"}${release.asked_by ? ` from ${release.asked_by}` : ""}, ${shortDay(release.asked_at)}`
               : "its flow"}
           </Link>
-        </div>
+        </div>}
         {first.policy && (
           <div className="w-review-ctx-r">
             <span className="w-muted">Policy</span>

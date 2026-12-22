@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
 import { auth } from "../../../../auth";
 import { accountApiConfigured } from "../../../../lib/account-api";
-import { fetchGraphGate, listMyGraphs } from "../../../../lib/your-graph";
+import { fetchGateQueue } from "../../../../lib/inside-api";
+import { listMyGraphs } from "../../../../lib/your-graph";
 import type { WorkCounts } from "../../../../lib/work-counts";
 
 // What the sidebar of a signed-in person on the public site shows beside
-// "Review" (components/work/GraphShell.tsx): how many wordings wait at the
-// gates of the graphs they administer, on their decision or in their waiting
-// time. Read after the page has drawn, so no page waits on it.
+// "Review" (components/work/GraphShell.tsx): how many items wait on their
+// decision at the gates of the graphs they administer, as Review (/gate)
+// lists them. Read after the page has drawn, so no page waits on it.
 export const dynamic = "force-dynamic";
-
-const WAITS = new Set(["waiting_on_you", "referred_to_you", "waiting_to_go"]);
 
 export async function GET() {
   const session = await auth();
@@ -18,7 +17,8 @@ export async function GET() {
   if (!session?.externalId || !accountApiConfigured()) return NextResponse.json(empty, { status: session?.externalId ? 200 : 401 });
   const externalId = session.externalId;
   const graphs = await listMyGraphs(externalId).catch(() => []);
-  const gates = await Promise.all(graphs.filter((g) => g.you_administer).map((g) => fetchGraphGate(externalId, g.id).catch(() => null)));
-  const review = gates.reduce((n, gate) => n + (gate ? gate.proposals.filter((p) => WAITS.has(p.standing)).length : 0), 0);
+  if (!graphs.some((g) => g.you_administer)) return NextResponse.json(empty);
+  const queue = await fetchGateQueue(externalId).catch(() => null);
+  const review = queue ? new Set(queue.items.map((i) => i.item_id)).size : 0;
   return NextResponse.json({ ...empty, review } satisfies WorkCounts);
 }

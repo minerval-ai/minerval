@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { viewer } from "@/components/admin/access";
+import { gateViewer } from "@/components/admin/access";
 import {
   Banner,
   Boundary,
@@ -18,7 +18,7 @@ import {
   plural,
   shortDay,
 } from "@/components/work/ui";
-import { hoursShort, loadBoundaries, oldestHours, waitingGroups, waitingOn, type BoundaryRow } from "./boundaries";
+import { flowShort, hoursShort, loadBoundaries, oldestHours, waitingGroups, waitingOn, type BoundaryRow } from "./boundaries";
 import "./gates.css";
 
 export const metadata: Metadata = { title: "Boundaries · Minerval" };
@@ -39,7 +39,7 @@ const FILTERS = [
 ] as const;
 
 export default async function BoundariesPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const who = await viewer();
+  const who = await gateViewer("/gates");
   if (!who) return null;
   const { show } = await searchParams;
   const { rows, backlog } = await loadBoundaries(who.externalId);
@@ -66,7 +66,7 @@ export default async function BoundariesPage({ searchParams }: { searchParams: P
         actions={forPeople > 0 && <ButtonLink href="/gate" primary>{`Review ${forPeople}`}</ButtonLink>}
       />
 
-      {rows.some((r) => r.gate) && (
+      {rows.some((r) => r.gate && !r.gate.graph_id) && (
         <Banner>
           Every gate starts with a person approving what the Redactor proposes, so that the people who consent can see its work before
           relying on it. The aim is the Redactor deciding alone: refine each boundary&apos;s policy, try the Redactor on samples, and hand
@@ -193,10 +193,10 @@ function BoundaryLine({ row }: { row: BoundaryRow }) {
     <tr>
       <td>
         <Link href={href} className="w-gates-name" aria-label={`Open ${row.from ?? "a label you do not read"} to ${row.to}`}>
-          <Boundary from={row.from} to={row.to} />
+          <Boundary from={row.from} to={row.to} words={row.words} />
         </Link>
       </td>
-      <td>{gate ? gate.flow === "everything" ? "Everything" : "Asked for" : <span className="w-faint">—</span>}</td>
+      <td>{gate ? flowShort(gate) : <span className="w-faint">—</span>}</td>
       <td>
         {row.backlog ? (
           <span className="w-row" style={{ gap: 6 }}>

@@ -1,18 +1,17 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { fmtDateLong } from "../../../lib/format";
-import type { GraphGate, GraphGrant, GraphLogEntry, GraphProposal, GraphUpkeep, PrivateGraph } from "../../../lib/your-graph";
+import type { GraphGrant, GraphLogEntry, GraphUpkeep, PrivateGraph } from "../../../lib/your-graph";
 import type { MemberView } from "../../../lib/organizations-api";
-import { DecideProposal, GateSetting, GoingOut, PolicyEditor } from "./Gate";
 import { FundUpkeep, PaceUpkeep } from "./Upkeep";
 import { DefineLabel, GrantReading, RemoveGrant } from "./Reading";
 import styles from "../home.module.css";
 
 // The sections of a private graph's pages on the public site
 // (docs/private-graphs.md), each drawn for one graph: who reads it
-// (/home/graph), what waits at its gate (/home/review), how the gate is set
-// and the policy the Redactor works under (/home/boundary), what keeps it
-// assessed (/home/upkeep), and its log and its export (/home/log).
+// (/home/graph), what keeps it assessed (/home/upkeep), and its log and its
+// export (/home/log). Its gate is on the gate's own pages, Review (/gate)
+// and Boundaries (/gates), as a deployment's is.
 
 const EVENT_WORDS: Record<string, string> = {
   graph_made: "Graph made",
@@ -29,8 +28,6 @@ const EVENT_WORDS: Record<string, string> = {
   graph_upkeep_pace_set: "Upkeep pace set",
 };
 
-/** The standings at which a wording waits on a person. */
-const WAITS_ON_A_PERSON = new Set(["waiting_on_you", "referred_to_you", "held"]);
 
 function logLine(e: GraphLogEntry): string {
   const d = e.detail ?? {};
@@ -237,208 +234,5 @@ export function Kept({ graph, upkeep }: { graph: PrivateGraph; upkeep: GraphUpke
         </>
       )}
     </section>
-  );
-}
-
-export function waitingAt(gate: GraphGate): { waiting: GraphProposal[]; going: GraphProposal[]; rest: GraphProposal[] } {
-  return {
-    waiting: gate.proposals.filter((p) => WAITS_ON_A_PERSON.has(p.standing)),
-    going: gate.proposals.filter((p) => p.standing === "waiting_to_go"),
-    rest: gate.proposals.filter((p) => !WAITS_ON_A_PERSON.has(p.standing) && p.standing !== "waiting_to_go"),
-  };
-}
-
-// What leaves the graph. One thing can: the wording of a node made in it,
-// offered through the graph's gate as a proposal. The section says so
-// whether or not the flow is on, since "nothing" is the answer a person
-// who keeps private material here most needs to be able to read.
-export function Boundary({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
-  const there = gate.destination.in_words;
-  const { waiting, going, rest } = waitingAt(gate);
-  const count = (standing: string) => rest.filter((p) => p.standing === standing).length;
-  const tally = Array.from(new Set(rest.map((p) => p.standing))).map((s) => ({ standing: s, words: rest.find((p) => p.standing === s)!.in_words, n: count(s) }));
-  return (
-    <>
-      {(waiting.length > 0 || going.length > 0) && (
-        <p className={styles.callout}>
-          {[
-            waiting.length > 0 ? `${waiting.length} ${waiting.length === 1 ? "wording waits" : "wordings wait"} for ${gate.you_administer ? "your" : "an administrator’s"} decision` : null,
-            going.length > 0 ? `${going.length} ${going.length === 1 ? "is" : "are"} in ${going.length === 1 ? "its" : "their"} waiting time` : null,
-          ]
-            .filter(Boolean)
-            .join(", and ")}
-          . <Link href="/home/review">Open Review</Link>
-        </p>
-      )}
-      <section className={styles.section} id="gate">
-        <div className={styles.sectionHead}>
-          <h2>What leaves this graph</h2>
-          <span className={styles.aside}>{gate.proposes_new_nodes ? `since ${fmtDateLong(gate.proposes_since ?? "")}` : "nothing"}</span>
-        </div>
-        <p className={styles.note}>
-          {gate.proposes_new_nodes
-            ? `The wording of each node made here is offered to ${there} as a proposal, and nothing else leaves: not a document, a passage, a judgment made here, or who added what. A proposal that review there admits becomes a node everyone reads, and the node here becomes that node; it is not taken back afterwards.`
-            : `Nothing. The graph can offer the wording of each node made here to ${there} as a proposal, so that it is assessed for everyone and what is kept here rests on the node everyone reads. Only the wording would go.`}
-        </p>
-        <GateSetting graphId={graph.id} proposes={gate.proposes_new_nodes} mode={gate.mode} waitHours={gate.wait_hours} there={there} mayChange={gate.you_administer} />
-        <dl className={styles.facts}>
-          {gate.acts_as && (
-            <>
-              <dt>Proposes as</dt>
-              <dd>
-                <Link href={`/contributors/${gate.acts_as.contributor_id}`}>{gate.acts_as.name}</Link>, a name that says nothing of whose graph it is
-              </dd>
-            </>
-          )}
-          {gate.proposes_new_nodes && (
-            <>
-              <dt>The Redactor&rsquo;s run</dt>
-              <dd>
-                About {gate.redactor_run_estimate_owls} owls for the wordings of one look, paid from{" "}
-                {graph.owner.kind === "organization" ? `${graph.owner.display_name}’s` : "your"} balance. With too little there, they wait.
-              </dd>
-            </>
-          )}
-        </dl>
-      </section>
-      {gate.boundaries.map((b) => (
-        <section className={styles.section} key={b.label} id={gate.boundaries.length === 1 ? "policy" : `policy-${b.local_name}`}>
-          <div className={styles.sectionHead}>
-            <h2>What the policy protects{gate.boundaries.length > 1 ? `: ${b.local_name}` : ""}</h2>
-            <span className={styles.aside}>
-              {b.policy.starting_text ? "the policy a graph starts with" : `version ${b.policy.version}, saved ${fmtDateLong(b.policy.saved_at)}`}
-            </span>
-          </div>
-          <p className={styles.note}>
-            The Redactor works under this policy: it removes what the policy covers from a wording, or holds the wording
-            back, and asks {gate.you_administer ? "you" : "the graph’s administrators"} where the policy says to.
-          </p>
-          <dl className={styles.policyList}>
-            {b.policy.categories.map((c) => (
-              <div key={c.name}>
-                <dt>{c.name}</dt>
-                <dd>
-                  {c.covers}
-                  {c.examples ? ` ${c.examples}` : ""}
-                </dd>
-              </div>
-            ))}
-            {b.policy.refer_when.length > 0 && (
-              <div>
-                <dt>It asks {gate.you_administer ? "you" : "the graph’s administrators"} when</dt>
-                <dd>
-                  <ul>
-                    {b.policy.refer_when.map((r) => (
-                      <li key={r}>{r}</li>
-                    ))}
-                  </ul>
-                </dd>
-              </div>
-            )}
-          </dl>
-          {gate.you_administer && (
-            <details className={styles.more}>
-              <summary>Change the policy</summary>
-              <PolicyEditor graphId={graph.id} label={b.label} categories={b.policy.categories} referWhen={b.policy.refer_when} />
-            </details>
-          )}
-        </section>
-      ))}
-      {tally.length > 0 && (
-        <section className={styles.section} id="so-far">
-          <div className={styles.sectionHead}>
-            <h2>So far</h2>
-            <span className={styles.aside}>
-              <Link href="/home/review#decided">Each one</Link>
-            </span>
-          </div>
-          <dl className={styles.facts}>
-            {tally.map((t) => (
-              <Fragment key={t.standing}>
-                <dt>{t.n.toLocaleString("en-GB")}</dt>
-                <dd>{t.words}</dd>
-              </Fragment>
-            ))}
-          </dl>
-        </section>
-      )}
-    </>
-  );
-}
-
-// What waits at the graph's gate: the wordings a person is asked about,
-// the ones in their waiting time, and where every earlier one went.
-export function Review({ graph, gate }: { graph: PrivateGraph; gate: GraphGate }) {
-  const there = gate.destination.in_words;
-  const { waiting, going, rest } = waitingAt(gate);
-  return (
-    <>
-      <section className={styles.section} id="waiting">
-        <div className={styles.sectionHead}>
-          <h2>Waiting on {gate.you_administer ? "you" : "the graph’s administrators"}</h2>
-          <span className={styles.aside}>{waiting.length === 0 ? "nothing" : waiting.length}</span>
-        </div>
-        {waiting.length === 0 ? (
-          <p className={styles.note}>
-            {gate.proposes_new_nodes
-              ? "Nothing waits. A wording comes here when the Redactor is unsure or the policy says to ask, and every one does where a person decides each."
-              : `Nothing waits, and nothing is offered to ${there}: this graph's boundary keeps everything here.`}{" "}
-            <Link href="/home/boundary">The boundary</Link>
-          </p>
-        ) : (
-          <>
-            <p className={styles.note}>What is proposed cannot be taken back.</p>
-            <ul className={styles.rows}>
-              {waiting.map((p) => (
-                <li key={p.id}>
-                  <div className={styles.rowMeta}>
-                    <span className={styles.move}>{p.in_words}</span>
-                    <span>{p.node_kind}</span>
-                  </div>
-                  <Link className={styles.rowText} href={`/claims/${p.node_id}`}>
-                    {p.text}
-                  </Link>
-                  {p.reads_at_gate && <span className={styles.asLeft}>As the Redactor left it: {p.reads_at_gate}</span>}
-                  {p.note && <span className={styles.proposalNote}>{p.note}</span>}
-                  {gate.you_administer && <DecideProposal graphId={graph.id} proposalId={p.id} there={there} held={p.standing === "held"} />}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-      {going.length > 0 && (
-        <section className={styles.section} id="going-out">
-          <div className={styles.sectionHead}>
-            <h2>About to be proposed</h2>
-            <span className={styles.aside}>{going.length}</span>
-          </div>
-          <GoingOut graphId={graph.id} going={going} there={there} mayKeep={gate.you_administer} />
-        </section>
-      )}
-      {rest.length > 0 && (
-        <section className={styles.section} id="decided">
-          <div className={styles.sectionHead}>
-            <h2>Decided</h2>
-            <span className={styles.aside}>{rest.length}</span>
-          </div>
-          <ul className={styles.rows}>
-            {rest.slice(0, 100).map((p) => (
-              <li key={p.id}>
-                <div className={styles.rowMeta}>
-                  <span className={styles.move}>{p.in_words}</span>
-                  <span>{p.node_kind}</span>
-                  <span>offered {fmtDateLong(p.offered_at)}</span>
-                  {p.contribution_id && <Link href={`/contributions/${p.contribution_id}`}>the proposal and its review</Link>}
-                </div>
-                <Link className={styles.rowText} href={`/claims/${p.became_node_id ?? p.node_id}`}>
-                  {p.text}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
   );
 }

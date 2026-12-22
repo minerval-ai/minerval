@@ -107,12 +107,25 @@ export function Lbl({ name, title }: { name: string; title?: string }) {
 }
 
 /** A boundary: the label a thing is written at, and the label (or outside) it goes to. */
-export function Boundary({ from, to }: { from: string | null | undefined; to: string }) {
+/**
+ * A boundary by its two sides. `words` names them as a person says them
+ * (a private graph's gate: "your graph", "the public graph") in place of
+ * the labels' own names, which stay as each chip's title.
+ */
+export function Boundary({ from, to, words }: { from: string | null | undefined; to: string; words?: { from?: string | null; to?: string | null } }) {
+  const side = (name: string, said?: string | null) =>
+    said ? (
+      <span className="w-lbl" style={{ ["--w-lbl" as string]: labelColour(name), fontFamily: "inherit" }} title={name}>
+        {said.charAt(0).toUpperCase() + said.slice(1)}
+      </span>
+    ) : (
+      <Lbl name={name} />
+    );
   return (
     <span className="w-row" style={{ gap: 6, flexWrap: "nowrap" }}>
-      {from ? <Lbl name={from} /> : <span className="w-faint">a label you do not read</span>}
+      {from ? side(from, words?.from) : <span className="w-faint">a label you do not read</span>}
       <span className="w-arrow" aria-label="to">→</span>
-      <Lbl name={to} />
+      {side(to, words?.to)}
     </span>
   );
 }

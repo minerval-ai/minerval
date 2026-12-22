@@ -38,7 +38,7 @@ export function AddMaterial({
         </p>
         <p className={styles.doneLinks}>
           {s.contributionId && <Link href={`/contributions/${s.contributionId}`}>The submission and its review</Link>}
-          {s.madeGraph && <Link href="/home/boundary">What leaves your private graph</Link>}
+          {s.madeGraph && <Link href="/gates">What leaves your private graph</Link>}
           <Link href="/home">Add another</Link>
         </p>
       </div>

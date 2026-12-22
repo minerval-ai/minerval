@@ -259,7 +259,8 @@ export async function setGateAction(_previous: FormState, form: FormData): Promi
   try {
     await setGate(user, text(form, "gate_id"), {
       ...(flow ? { flow } : {}),
-      backlog_visible: form.get("backlog_visible") === "on",
+      // A private graph's gate has the flow to set and nothing besides (docs/private-graphs.md).
+      ...(form.has("graph") ? {} : { backlog_visible: form.get("backlog_visible") === "on" }),
       ...(form.has("outside") ? { send_as_released: form.get("send_as_released") === "on" } : {}),
       ...(form.has("keep_current_mandate") ? { keep_current_mandate: mandate || null } : {}),
       ...(form.has("keep_current_owls") && Number.isFinite(owls) && owls >= 0 ? { keep_current_owls: owls } : {}),

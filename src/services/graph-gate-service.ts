@@ -102,6 +102,25 @@ export function destinationInWords(): string {
   return isOpenLabel(baseLabel()) ? "the public graph" : "the graph every member here reads";
 }
 
+/**
+ * A label of a private graph in words, for the person asking: whose graph
+ * it is, and the label's own name where it is not the graph's first. Null
+ * for a label that is not a graph's.
+ */
+export async function graphLabelInWords(label: string, askerId: string): Promise<string | null> {
+  const [row] = await asOwner(() =>
+    rawQuery<{ local_name: string; is_base: boolean; owner_id: string; owner_kind: string; owner_name: string | null }>(
+      `SELECT l.local_name, (g.base_label = l.name) AS is_base, g.owner_id, c.kind AS owner_kind, c.display_name AS owner_name
+         FROM labels l JOIN private_graphs g ON g.id = l.graph_id JOIN contributors c ON c.id = g.owner_id
+        WHERE l.name = $1`,
+      [label]
+    )
+  );
+  if (!row) return null;
+  const whose = row.owner_kind === "person" && row.owner_id === askerId ? "your graph" : `the private graph of ${row.owner_name ?? "its owner"}`;
+  return row.is_base ? whose : `${whose}, at "${row.local_name}"`;
+}
+
 /** The party that stands for the graph's own material at its gate, made the first time it is needed. Called as the owner. */
 async function graphParty(graph: Pick<GraphRow, "id" | "key">): Promise<string> {
   const [row] = await rawQuery<{ id: string }>(

@@ -559,6 +559,8 @@ export async function gatesFor(
   if ((actor.graphs ?? []).length > 0) {
     await (await import("./graph-gate-service.js")).ensureGraphBoundaries(actor.graphs!);
   }
+  // The parties that stand for the person's own graphs: they stand at those graphs' gates and at no other.
+  const graphParties = new Set((actor.graphs ?? []).length > 0 ? await (await import("./graph-gate-service.js")).partiesOfGraphs(actor.graphs!) : []);
   return asOwner(async () => {
     const pairs = await rawQuery<{ boundary_id: string; from_label: string }>(
       `SELECT DISTINCT boundary_id, from_label FROM redaction_policies WHERE side = 'page' ORDER BY from_label, boundary_id`
@@ -587,7 +589,13 @@ export async function gatesFor(
         to: gate.to_outside ? "outside this deployment" : gate.to_label,
         to_outside: gate.to_outside,
         // A private graph's gate (docs/private-graphs.md): which graph, and where it leads in its owner's words.
-        ...(graph !== null ? { graph_id: graph, to_in_words: (await import("./graph-gate-service.js")).destinationInWords() } : {}),
+        ...(graph !== null
+          ? {
+              graph_id: graph,
+              from_in_words: await (await import("./graph-gate-service.js")).graphLabelInWords(p.from_label, actor.id),
+              to_in_words: (await import("./graph-gate-service.js")).destinationInWords(),
+            }
+          : {}),
         flow: gate.flow,
         flow_in_words: graph !== null ? GRAPH_FLOW_WORDS[gate.flow] : FLOW_WORDS[gate.flow],
         backlog_visible_to_the_other_side: gate.backlog_visible,
@@ -595,13 +603,15 @@ export async function gatesFor(
         keeps_the_other_side_current: keepCurrentWords(gate),
         keep_current_mandate: gate.keep_current_mandate,
         ...(gate.to_outside ? {} : { keep_current_owls: gate.keep_current_micro_usd / 1_000_000 }),
-        starting_positions: startingPositions(gate.to_outside),
+        // A private graph's gate carries one kind, the wording of a new node offered as a proposal.
+        starting_positions: graph !== null ? { proposal: startingPositions(false).proposal } : startingPositions(gate.to_outside),
         // How often its people let the Redactor's proposals through as they stood: what tells them a kind can be handed to it.
         agreement: await (await import("./gate-trust-service.js")).gateAgreement(gate.boundary_id),
         settings: settings.map((s) => settingView(s, names, setters)),
         you_may_set: {
           the_gate_as_a_whole: administers,
-          for_parties: actor.consentParties.map((id) => ({ id, name: names.get(id) ?? "" })),
+          // A graph's gate is set as a whole by its administrators: it has no party of its own to set for.
+          for_parties: graph !== null ? [] : actor.consentParties.filter((id) => !graphParties.has(id)).map((id) => ({ id, name: names.get(id) ?? "" })),
         },
       });
     }
