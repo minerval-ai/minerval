@@ -88,6 +88,75 @@ export class HttpStatusError extends Error {
   }
 }
 
+/**
+ * What stopped a fetch that got no response, or lost one partway: by the code
+ * Node, its TLS library or its HTTP client gives, in words an agent or the
+ * public ledger can be shown. `repeats`: the fault is in how the site is set
+ * up, so asking again meets it again.
+ */
+const FETCH_FAULTS: Array<[codes: RegExp, says: string, repeats: boolean]> = [
+  [/^CERT_HAS_EXPIRED$/, "the site's certificate has expired", true],
+  [/^ERR_TLS_CERT_ALTNAME_INVALID$/, "the site's certificate is for another host name", true],
+  [
+    /^(UNABLE_TO_|DEPTH_ZERO_|SELF_SIGNED_|CERT_)/,
+    "the site's certificate could not be verified (a site that leaves out an intermediate certificate fails this way, though browsers open it)",
+    true,
+  ],
+  [/^(EPROTO|ERR_SSL_|ERR_TLS_)/, "no secure connection could be agreed with the site", true],
+  [/^(HPE_|UND_ERR_HEADERS_OVERFLOW$)/, "the site's answer was not valid HTTP", true],
+  [/^(ENOTFOUND|EAI_AGAIN)$/, "the host name did not resolve", false],
+  [/^ECONNREFUSED$/, "the connection was refused", false],
+  [/^(ECONNRESET|EPIPE|UND_ERR_SOCKET)$/, "the connection was closed before the answer was complete", false],
+  [/^(EHOSTUNREACH|ENETUNREACH)$/, "there was no network route to the host", false],
+  [/^(ETIMEDOUT|UND_ERR_(CONNECT|HEADERS|BODY)_TIMEOUT)$/, "the site did not answer in time", false],
+];
+
+/** The first error code in a failure or what caused it (`fetch failed` carries its own on `cause`). */
+function faultCodeOf(err: unknown): string | null {
+  let e = err as { code?: unknown; cause?: unknown } | null | undefined;
+  for (let depth = 0; e && depth < 4; depth++) {
+    // The shape of a code and nothing looser, since it is shown to readers.
+    if (typeof e.code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(e.code)) return e.code;
+    e = e.cause as typeof e;
+  }
+  return null;
+}
+
+/**
+ * A fetch that got no response, or lost its connection before the body was
+ * whole. `fetch` itself says only "fetch failed" (#1823). The message is ours,
+ * with the bare code: the underlying error's own words name the address that
+ * was dialled, which behind a proxy is one of the deployment's, so they stay
+ * on `cause` and are never put in a message.
+ */
+export class FetchFailedError extends Error {
+  readonly code: string | null;
+  /** What happened, in words, with the code: "the site's certificate has expired (CERT_HAS_EXPIRED)". */
+  readonly reason: string;
+  /** Whether the fetcher's own time limit ended it. */
+  readonly timedOut: boolean;
+  /** Whether asking again is expected to meet the same fault. */
+  readonly repeats: boolean;
+  constructor(
+    readonly url: string,
+    cause: unknown
+  ) {
+    const timedOut = (cause as { name?: unknown } | null)?.name === "TimeoutError";
+    const code = timedOut ? null : faultCodeOf(cause);
+    const fault = code === null ? undefined : FETCH_FAULTS.find(([codes]) => codes.test(code));
+    const says = timedOut
+      ? `the site did not finish answering within ${FETCH_TIMEOUT_MS / 1000} seconds`
+      : (fault?.[1] ?? "the connection failed");
+    const reason = code === null ? says : `${says} (${code})`;
+    super(`Failed to fetch ${url}: ${reason}`, { cause });
+    this.name = "FetchFailedError";
+    this.code = code;
+    this.reason = reason;
+    this.timedOut = timedOut;
+    this.repeats = fault?.[2] ?? false;
+  }
+}
+
 function ipv4ToInt(ip: string): number {
   const [a, b, c, d] = ip.split(".").map(Number);
   return ((a! << 24) | (b! << 16) | (c! << 8) | d!) >>> 0;
@@ -224,6 +293,7 @@ export interface PublicBody {
  * replaces the page-sized cap for a caller that knows it is fetching
  * something larger (a paper's source archive, a document read or ingested
  * whole: DOCUMENT_MAX_DOWNLOAD_BYTES); past it, ResponseTooLargeError.
+ * A connection that fails is a FetchFailedError, which says how.
  *
  * Being the one way, it is where the `web_pages` service is held to the
  * label of the run or request fetching (src/provider-labels.ts), and where
@@ -292,6 +362,8 @@ export async function fetchPublicBytes(rawUrl: string, init: PublicFetchInit = {
       headers: {
         "User-Agent": init.userAgent ?? "Minerval/1.0 (Knowledge Graph Indexer)",
       },
+    }).catch((err: unknown) => {
+      throw new FetchFailedError(current, err);
     });
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
@@ -313,7 +385,9 @@ export async function fetchPublicBytes(rawUrl: string, init: PublicFetchInit = {
     const chunks: Uint8Array[] = [];
     let received = 0;
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await reader.read().catch((err: unknown) => {
+        throw new FetchFailedError(current, err);
+      });
       if (done) break;
       received += value.byteLength;
       if (received > maxBytes) {

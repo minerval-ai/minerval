@@ -2450,6 +2450,12 @@ ingest rules and in `propose_ingest`, with its reason; a document over it
 is refused with the same reason and the smaller forms to look for instead
 (an HTML version, a landing page, its parts published separately).
 
+A fetch that gets no response throws `FetchFailedError`, which says what
+stopped it (an expired or unverifiable certificate, a refused or closed
+connection, no answer in time) with the bare error code. `read_page` and an
+ingest's reason on the ledger show that. The underlying error's own text,
+which can name the address dialled, stays on `cause`.
+
 `resolve_identifier` exists because the rule costs research something: an
 agent can no longer write `https://doi.org/` in front of a DOI, or reach
 the next page of results by editing an address. The tool builds the

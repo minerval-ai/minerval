@@ -12,6 +12,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
 import { getCandidate, searchCandidates, type MatchKind } from "../../services/request-matching-service.js";
+import { describeIdShape } from "../seen-ids.js";
 
 export const SEARCH_CANDIDATES_TOOL = "search_candidates";
 export const GET_CANDIDATE_TOOL = "get_candidate";
@@ -79,7 +80,27 @@ export function createCandidateTools(opts: { onShown?: (kind: MatchKind, id: str
         const kind: MatchKind = input.kind === "mandate" ? "mandate" : "account";
         const id = String(input.id ?? "").trim();
         const requestId = typeof input.request_id === "string" && input.request_id.trim() ? input.request_id.trim() : null;
-        const found = id ? await getCandidate(kind, id, requestId).catch(() => null) : null;
+        for (const [field, value] of [["id", id], ["request_id", requestId]] as const) {
+          const wrong = value === null ? null : describeIdShape(value);
+          if (wrong) {
+            return JSON.stringify({
+              error: `${field} ${JSON.stringify(value)} is not a well-formed id: ${wrong}. Copy it exactly from a tool result.`,
+            });
+          }
+        }
+        let found: Awaited<ReturnType<typeof getCandidate>>;
+        try {
+          found = await getCandidate(kind, id, requestId);
+        } catch (err) {
+          // The database's own words name statements and tables: they go to
+          // the log, and the agent is told that the read failed (#1823).
+          console.error(`[${GET_CANDIDATE_TOOL}] reading ${kind} ${id} failed:`, err instanceof Error ? err.message : err);
+          return JSON.stringify({
+            error:
+              `Reading ${kind} ${id} failed because of a fault on the platform's side. This says nothing ` +
+              `about whether the ${kind} exists or can be a candidate.`,
+          });
+        }
         if (!found) return JSON.stringify({ error: `No ${kind} ${id} on this graph that can be read as a candidate.` });
         opts.onShown?.(kind, found.id);
         return JSON.stringify(found);

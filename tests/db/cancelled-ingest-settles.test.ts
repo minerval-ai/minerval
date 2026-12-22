@@ -30,7 +30,7 @@ import { grantEscrowBreakdown } from "../../src/services/regrant-service.js";
 import { createJob } from "../../src/services/job-service.js";
 import { sweepStalledIngests, ingestStallMinutes } from "../../src/workers/recovery-sweep.js";
 import { ingestFailureReason } from "../../src/workers/url-extraction.js";
-import { HttpStatusError } from "../../src/services/url-guard.js";
+import { FetchFailedError, HttpStatusError } from "../../src/services/url-guard.js";
 
 async function ingestRow(status = "running"): Promise<{ id: string; group: string; url: string }> {
   const url = `https://example.org/${randomUUID()}`;
@@ -209,6 +209,17 @@ describe("the reason an ingest failed", () => {
     expect(ingestFailureReason(new Error("prompt is too long: 250000 tokens > 200000 maximum"), url)).toMatch(
       /too long for the Extractor/
     );
+  });
+
+  it("says why a site could not be reached, without the underlying error's words (#1823)", () => {
+    const failed = (code: string, message: string) =>
+      new FetchFailedError(url, new TypeError("fetch failed", { cause: Object.assign(new Error(message), { code }) }));
+    const certificate = ingestFailureReason(failed("CERT_HAS_EXPIRED", "certificate has expired"), url);
+    expect(certificate).toMatch(/certificate has expired.*likely to fail the same way/);
+    expect(certificate).not.toMatch(/platform's side/);
+    const reset = ingestFailureReason(failed("ECONNRESET", "read ECONNRESET 10.0.3.7:3128"), url);
+    expect(reset).toMatch(/closed before the answer was complete.*later may succeed/);
+    expect(reset).not.toMatch(/10\.0\.3\.7/);
   });
 
   it("never repeats an unrecognized error's own text", () => {

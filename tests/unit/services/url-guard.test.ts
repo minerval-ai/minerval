@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   assertPublicHttpUrl,
   DOCUMENT_MAX_DOWNLOAD_BYTES,
+  FetchFailedError,
   fetchPublicBytes,
   fetchPublicUrl,
   HttpStatusError,
@@ -130,6 +131,52 @@ describe("fetchPublicBytes", () => {
     expect(err).toBeInstanceOf(ResponseTooLargeError);
     expect(err).toMatchObject({ url: "http://8.8.8.8/big", maxBytes: 1024 });
     expect(DOCUMENT_MAX_DOWNLOAD_BYTES).toBe(50 * 1024 * 1024);
+  });
+
+  it("says what stopped a connection, and never the address dialled (#1823)", async () => {
+    const failing = (cause: unknown) => vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new TypeError("fetch failed", { cause });
+    }));
+    const caught = () => fetchPublicBytes("http://8.8.8.8/a").catch((e: unknown) => e as FetchFailedError);
+    const fault = (code: string, message: string) => Object.assign(new Error(message), { code });
+
+    failing(fault("CERT_HAS_EXPIRED", "certificate has expired"));
+    expect(await caught()).toMatchObject({
+      message: "Failed to fetch http://8.8.8.8/a: the site's certificate has expired (CERT_HAS_EXPIRED)",
+      code: "CERT_HAS_EXPIRED",
+      repeats: true,
+      timedOut: false,
+    });
+
+    // Behind a proxy the address dialled is the deployment's own.
+    failing(fault("ECONNREFUSED", "connect ECONNREFUSED 10.0.3.7:3128"));
+    const refused = (await caught()) as FetchFailedError;
+    expect(refused).toBeInstanceOf(FetchFailedError);
+    expect(refused).toMatchObject({ reason: "the connection was refused (ECONNREFUSED)", repeats: false });
+    expect(refused.message).not.toMatch(/10\.0\.3\.7|3128/);
+
+    // A failure with no code, or one not shaped like a code, is not quoted.
+    failing(fault("dial 10.0.3.7", "Proxy response (407) from gateway.internal"));
+    expect(await caught()).toMatchObject({ code: null, message: "Failed to fetch http://8.8.8.8/a: the connection failed" });
+  });
+
+  it("names its own time limit, and a connection lost partway through a body (#1823)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    }));
+    expect(await fetchPublicBytes("http://8.8.8.8/slow").catch((e: unknown) => e)).toMatchObject({
+      timedOut: true,
+      reason: "the site did not finish answering within 60 seconds",
+    });
+
+    const cut = new ReadableStream({
+      start: (c) => c.error(new TypeError("terminated", { cause: Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }) })),
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(cut)));
+    expect(await fetchPublicBytes("http://8.8.8.8/cut").catch((e: unknown) => e)).toMatchObject({
+      timedOut: false,
+      reason: "the connection was closed before the answer was complete (UND_ERR_SOCKET)",
+    });
   });
 
   it("is what the text form reads through", async () => {
