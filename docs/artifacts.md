@@ -1,16 +1,17 @@
 # Artifacts: how one enters the graph
 
 An artifact (constitution §II.6) is a node for knowledge not best held as a
-single claim, quantity or question. Four kinds recur and have a suggested
-structure: a list of entries that meet stated criteria; a timeline, a list
+single claim, quantity or question. Five kinds recur and have a
+structure of their own: a list of entries that meet stated criteria; a timeline, a list
 whose entries are dated; a safety case arguing one
-conclusion about one system in one deployment; and a model, an explicit
+conclusion about one system in one deployment; a view, whose content takes
+a form a JSON Schema states, for another program to read; and a model, an explicit
 account of how something works. An artifact of another kind (subtype
 `other`) is a document its Steward keeps. Each has its own Steward, and is
 judged for how far it can be relied on. What a safety case holds is in
 [safety-cases.md](safety-cases.md), and what a model holds in
 [models.md](models.md). This document is about how an artifact comes to
-exist, what an artifact of no kind holds, and who pays for keeping it.
+exist, what a view and an artifact of no kind hold, and who pays for keeping it.
 
 ## It enters as every node does
 
@@ -18,7 +19,7 @@ An artifact proposed from outside the graph's own agents is a suggestion,
 not a write, as a proposed claim is. It is stored as a pending contribution
 (`propose_artifact`), the Contribution Reviewer decides whether to admit
 it, and on acceptance the Matcher decides whether the graph already holds
-the same artifact: for a list, a timeline or a safety case, one with the
+the same artifact: for a list, a timeline, a safety case or a view, one with the
 same specification; for a model or an artifact of no kind, one with the
 same title (constitution §II.6). Only then is one minted
 (`src/services/intake-service.ts`, `src/services/artifact-mint.ts`).
@@ -93,7 +94,7 @@ its title names (§II.6). Its `artifact_specs` row holds the title as its
 the specification columns some were first proposed with are kept as
 history and shown nowhere.
 
-A list's, a timeline's or a safety case's specification is held in words
+A list's, a timeline's, a safety case's or a view's specification is held in words
 (`artifact_specs.statement`): what it is for and what it covers; for a list,
 for example, "Every randomized trial of rent control that reports effects on
 housing supply". The parts of a kind's suggested structure (a
@@ -122,7 +123,7 @@ written, and says where they are not written yet.
 A Grantmaker plans an artifact as it plans a claim the graph does not
 hold: a `propose` item of kind `artifact`, with `artifact_subtype` and the
 specification (a model's or an artifact of no kind's title) in `text`, and
-`artifact_parts` where a list, a timeline or a case has them
+`artifact_parts` where a list, a timeline, a case or a view has them
 (`src/services/grant-service.ts`). Once the mandate is live the item is
 filed as a `propose_artifact` contribution, its review paid from the
 escrow, and items that name its `ref` bind to the artifact it becomes. A
@@ -205,6 +206,55 @@ An artifact of another kind that is a timeline becomes one by the path any
 artifact takes into a kind: its Steward, or the Curator, proposes a timeline
 with `propose_artifact`, and the Curator merges the old artifact into it.
 
+## A view
+
+A view (subtype `view`, #1807) is an artifact another program reads: a site
+that shows part of the graph in a layout of its own. It has a
+specification, which is its identity, and a JSON Schema its content always
+matches. Whoever proposes one normally gives the schema (`parts:
+{"json_schema": …}` on `POST /claims/propose-artifact`), which becomes
+version 1. The Contribution Reviewer reads it with the specification and may
+refuse the view for it. From then on it is the Steward's, who may replace
+it with a reason (constitution §II.6, "Views").
+
+**The schema** is JSON Schema 2020-12 in the keywords
+`src/schemas/view-schema.ts` names, at most 60,000 characters, because the
+Reviewer reads it whole. A keyword outside them is refused by name:
+`pattern` because a regular expression can hold the server for as long as
+its author likes, the others because nothing would check them. One keyword is
+the graph's own: `"x-minerval-node": true`, or a list of node kinds, marks a
+place that holds a node.
+
+**The content** is written with `write_view` (`src/llm/tools/view-tools.ts`),
+whole or by edits at JSON Pointers. What does not match the schema is not
+stored, and the refusal names each path. A node is written
+`{"$node": "<uuid>"}` and stored so; a read fills it in with the node's
+words, address, kind, state and judgment as the graph holds them then
+(`src/services/view-service.ts`). A node merged since is the node it was
+merged into, with `resolved_from`; one retired says so in `state`. Each is a
+`draws_on` edge, so a change in one reaches the Steward and marks the
+view's judgment stale. The Steward judges the view with
+`update_artifact_assessment`, in the fidelity every artifact has.
+
+**A schema that changes makes a new version**, whose content must match it
+in the same write, so a view that has content never stops having it. The
+version it replaces keeps its last content, with its nodes' judgments as
+they stood then.
+
+| Read | Returns |
+| --- | --- |
+| `GET /claims/:claim_id/view?version=n` (MCP `get_view`) | `data`, the content with its nodes filled in, null while `revision` is 0; `schema_version`; `revision` and `written_at`; `fidelity`, `assessed_at` and `stale`; `superseded`, null or when, by which version and why. The current version when none is named |
+| `GET /claims/:claim_id/view/schema?version=n` (MCP `get_view_schema`) | The schema `data` matches, as standard JSON Schema any validator takes: a node's place is described by what fills it |
+| `GET /claims/:claim_id` | Under `view`: the specification, the schema as written, the content, every version, and the judgment |
+
+A program names the version it was built for, and goes on being answered in
+that form. Both reads take the credentials any read does: none on the
+public graph, and in a private graph a key whose holder reads the view's
+label. Such a key does everything its holder may, so a site keeps it on its
+server and never in a page. A view is read by asking: nothing yet tells a
+site that one changed, and a view's content does not yet go through a gate
+with its node.
+
 ## An artifact of another kind
 
 An artifact of subtype `other` is its title and a document: markdown with a page's
@@ -245,4 +295,4 @@ cites a source the graph does not hold is refused
 `artifact_assessments` (the judgments in force), `list_entries` (a list's
 or a timeline's),
 `case_elements`, `case_successions`, `model_relations` and
-`artifact_documents` (skills/sql/SKILL.md).
+`artifact_documents` and `view_versions` (skills/sql/SKILL.md).

@@ -32,3 +32,14 @@
 .figure { margin: 1.2rem 0 1.4rem; text-align: center; }
 .figure img { max-width: 100%; height: auto; background: #fff; border-radius: 4px; padding: 0.5rem; }
 .figure figcaption { font-family: var(--sans); font-size: 0.78rem; color: var(--muted); margin-top: 0.4rem; line-height: 1.45; }
+
+/* A view's content (#1807): names and values, nested as the content nests. */
+.viewFields { margin: 0; }
+.viewFields > div { margin: 0.35rem 0; }
+.viewFields dt { font-size: 0.85rem; opacity: 0.7; }
+.viewFields dd { margin: 0 0 0 1rem; overflow-wrap: anywhere; }
+.viewList { margin: 0; padding-left: 1.4rem; }
+.viewList > li { margin: 0.35rem 0; }
+.viewNone { opacity: 0.6; font-style: italic; }
+.viewJudged { font-size: 0.85rem; opacity: 0.75; }
+.viewJson { max-height: 28rem; overflow: auto; font-size: 0.8rem; }

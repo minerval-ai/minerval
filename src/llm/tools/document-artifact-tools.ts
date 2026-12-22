@@ -112,7 +112,7 @@ function writeDocumentDefinition(noun: "model" | "artifact"): Tool {
   };
 }
 
-const COMMON_JUDGMENT_PROPERTIES = {
+export const COMMON_JUDGMENT_PROPERTIES = {
   assessment: {
     type: "string",
     description: "Reader-facing, shown with the judgment on the page. Link nodes as [[claim:<uuid>|phrase]].",

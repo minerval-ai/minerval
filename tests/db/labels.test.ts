@@ -209,7 +209,7 @@ describe("the labels table", () => {
         "request_work", "requests", "research_runs", "sandbox_calls", "setup_parts",
         "shared_page_analyses",
         "source_events", "source_extractions", "source_interests", "source_relationships", "source_segments",
-        "sources", "stated_views", "steward_slots", "subscriptions", "taggings", "tags",
+        "sources", "stated_views", "steward_slots", "subscriptions", "taggings", "tags", "view_versions",
       ].map((table_name) => ({ table_name, column_default: "minerval_default_label()", is_nullable: "NO", fk: true }))
     );
   });

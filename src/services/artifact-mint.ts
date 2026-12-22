@@ -2,8 +2,8 @@
  * Minting an artifact (constitution §II.6): the node, its specification,
  * and for a safety case that names its conclusion its top claim. That is the
  * preliminary form a node has before its first assessment. Nothing else is
- * written: a model's description, and an artifact of no kind's
- * document, are made by its Steward in its pass. Material a proposer gave
+ * written: a model's description, a view's content, and an artifact of no
+ * kind's document, are made by its Steward in its pass. Material a proposer gave
  * goes to the Steward as a message (sendProposalMaterial), a source it
  * reads.
  *
@@ -26,6 +26,7 @@ import { writeOtherSpec } from "./artifact-document-service.js";
 import { postMessage, type MessageSender } from "./inbox-service.js";
 import { writeModelSpec } from "./model-service.js";
 import { KindError } from "./node-kind.js";
+import { writeViewSpec } from "./view-service.js";
 
 export interface MintArtifactInput {
   /** The node's title: what is listed, or what the case argues of what, in a line. */
@@ -92,6 +93,8 @@ export async function mintArtifact(input: MintArtifactInput): Promise<{ id: stri
         },
         input.createdBy
       );
+    } else if (p.subtype === "view") {
+      await writeViewSpec(tx, id, statement, p.parts?.json_schema ?? null, input.createdBy);
     } else if (p.subtype === "model") {
       // Identified by its title (§II.6): its record's words are the title.
       await writeModelSpec(tx, id, title, input.createdBy);

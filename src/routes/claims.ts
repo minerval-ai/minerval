@@ -26,6 +26,8 @@ import { listRelatedClaims } from "../services/claim-link-service.js";
 import { getQuantityDetail, getThresholdOf } from "../services/quantity-service.js";
 import { getQuestionDetail } from "../services/question-service.js";
 import { conclusionOf, exportCase, getArtifactDetail } from "../services/safety-case-service.js";
+import { VIEW_SCHEMA_WORDS } from "../llm/tools/view-tools.js";
+import { getViewContent, getViewSchema } from "../services/view-service.js";
 import { KindError } from "../services/node-kind.js";
 import { JUDGMENTS_IN_FORCE_DESCRIPTION, nodeVersions, severalInForceNote } from "../services/judgment-version-service.js";
 import { listRequests } from "../services/request-service.js";
@@ -130,7 +132,7 @@ const kindItemProperties = {
   standing: { type: "string", nullable: true },
   // An artifact's fidelity (constitution §II.6); absent on every other kind.
   fidelity: { type: "string", nullable: true },
-  // Which artifact: list, timeline, safety_case, model or other. Absent on every other kind.
+  // Which artifact: list, timeline, safety_case, view, model or other. Absent on every other kind.
   artifact_subtype: { type: "string", nullable: true },
   // A safety case: whether the case establishes its conclusion to its standard
   // (established, not_established). It is not the conclusion's status.
@@ -859,6 +861,10 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               // whether it is stale (constitution §II.6, #1211). Absent on
               // every other kind.
               safety_case: looseObject,
+              // A view's specification, schema, content with each node filled
+              // in, schema versions and judgment (constitution §II.6, #1807).
+              // Absent on every other kind.
+              view: looseObject,
               // A model's specification, description, the nodes it presents, relations
               // to other models and judgment (#488). Absent on every other kind.
               model: looseObject,
@@ -1009,6 +1015,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
           ...(artifact?.list ? { list: artifact.list } : {}),
           ...(artifact?.timeline ? { timeline: artifact.timeline } : {}),
           ...(artifact?.safety_case ? { safety_case: artifact.safety_case } : {}),
+          ...(artifact?.view ? { view: artifact.view } : {}),
           ...(artifact?.model ? { model: artifact.model } : {}),
           ...(artifact?.artifact ? { artifact: artifact.artifact } : {}),
           requests: nodeRequests.items,
@@ -1411,6 +1418,61 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
       },
     }
   );
+
+  // GET /claims/:claim_id/view and /view/schema (#1807): what a program that
+  // shows a view reads. The data and nothing about the page it sits on, and
+  // the schema it matches, each at a named version or the current one. A
+  // program that names the version it was built for goes on being served it
+  // after the view moves to another. The view's own node is read with
+  // GET /claims/:claim_id.
+  const viewVersionQuery = {
+    type: "object",
+    properties: {
+      version: { type: "integer", minimum: 1, description: "A schema version; the current one when omitted." },
+    },
+  };
+  const claimIdParam = { type: "object", properties: { claim_id: { type: "string", format: "uuid" } } };
+  const noSuchView = (requestId: string, version: number | undefined) => ({
+    error: {
+      code: "NOT_FOUND",
+      message:
+        "No view with that id" +
+        (version === undefined ? " that has a schema yet." : ` has a schema version ${version}.`) +
+        " A node of any other kind has none; GET /claims/:claim_id reads a node and says which versions a view has.",
+      request_id: requestId,
+    },
+  });
+  app.get<{ Params: { claim_id: string }; Querystring: { version?: number } }>("/:claim_id/view", {
+    schema: {
+      tags: ["claims"],
+      summary:
+        "Read a view's content: JSON that matches the view's schema, each node in it filled in with its words and judgment, with " +
+        "how far the view can be relied on and whether a later schema has replaced this one",
+      params: claimIdParam,
+      querystring: viewVersionQuery,
+    },
+    handler: async (request, reply) => {
+      const { version } = request.query;
+      const view = await getViewContent(request.params.claim_id, version);
+      return view ?? reply.code(404).send(noSuchView(request.id, version));
+    },
+  });
+  app.get<{ Params: { claim_id: string }; Querystring: { version?: number } }>("/:claim_id/view/schema", {
+    schema: {
+      tags: ["claims"],
+      summary: "Read the JSON Schema (2020-12) that a view's content matches, at the current version or a named one",
+      params: claimIdParam,
+      querystring: viewVersionQuery,
+    },
+    handler: async (request, reply) => {
+      const { version } = request.query;
+      const schema = await getViewSchema(request.params.claim_id, version);
+      if (!schema) return reply.code(404).send(noSuchView(request.id, version));
+      // Sent as text, so that nothing is added to it on the way out: a field
+      // of the graph's own (resolved_from, on a merged id) is not a keyword.
+      return reply.type("application/schema+json; charset=utf-8").send(JSON.stringify(schema));
+    },
+  });
 
   // GET /claims/:claim_id/mira — the MIRA export (#515): the node (a claim,
   // or a question) and the evidence, sources, neighbouring nodes and requests
@@ -2021,10 +2083,10 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
     schema: {
       tags: ["claims"],
       summary:
-        "Propose an artifact: a node for knowledge not best held as a single claim, quantity or question. It is a list, a safety " +
-        "case, a model (a gears-level account of how something works), or an " +
+        "Propose an artifact: a node for knowledge not best held as a single claim, quantity or question. It is a list, a timeline, a " +
+        "safety case, a view (content in a form a JSON Schema states, for another program such as a site to read), a model (a gears-level account of how something works), or an " +
         "artifact of another kind (other). " +
-        "A list, a timeline or a safety case is proposed by its specification, what it is for and what it covers; give the parts of its " +
+        "A list, a timeline, a safety case or a view is proposed by its specification, what it is for and what it covers; give the parts of its " +
         "structure too where you have them, and its Steward writes out the rest. A model or an artifact of no kind is proposed by " +
         "its title alone, and what it says and how far it goes are its Steward's to judge. It may come with " +
         "material for its Steward: your own account of it (material), or the text of one of your user's saved pages (page_id). " +
@@ -2043,27 +2105,29 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             // As a proposed node's wording, at every door (grant-service.ts PROPOSAL_TEXT_MAX_CHARS).
             maxLength: 2000,
             description:
-              "For a list, a timeline or a safety case, its specification: what it is for and what it covers, in words a reader could " +
+              "For a list, a timeline, a safety case or a view, its specification: what it is for and what it covers, in words a reader could " +
               "check a candidate against. For a list, what qualifies an entry; for a timeline, what it is the timeline of, over what " +
               "period, and what counts as an event; for a safety case, the conclusion it argues about which system in which " +
-              "deployment, to whose standard. For a model or an artifact of no kind, its title: it names the artifact and says what " +
+              "deployment, to whose standard; for a view, what reads it and what it covers. For a model or an artifact of no kind, its title: it names the artifact and says what " +
               "tells it from others and no more (§II.6).",
           },
           subtype: {
             type: "string",
             enum: [...ARTIFACT_SUBTYPES],
             description:
-              "Which kind of artifact: list, timeline, safety_case, model, or other (an artifact of another kind, whose Steward keeps a document).",
+              "Which kind of artifact: list, timeline, safety_case, view (content in a form its JSON Schema states, for another program to read), model, or other (an artifact of another kind, whose Steward keeps a document).",
           },
           parts: {
             type: "object",
             additionalProperties: true,
             description:
-              "Optional, for a list, a timeline or a safety case: parts of the kind's suggested structure, where you have them; the Steward writes what you leave out. " +
+              "Optional, for a list, a timeline, a safety case or a view: parts of the kind's suggested structure, where you have them; the Steward writes what you leave out. " +
               "A list: purpose and inclusion together, with exclusion, ordering, entry_description and entry_fields optional. " +
               "A timeline: purpose, span and inclusion together, with exclusion and entry_description optional. " +
               "A safety case: conclusion_claim_id (a claim the graph holds), framework (assurance_2_cae or none), not_covered, and " +
               "system, deployment, standard and standard_of, which come together. " +
+              "A view: json_schema, the form its use needs (§II.6, Views). " +
+              `${VIEW_SCHEMA_WORDS} ` +
               "A model or an artifact of no kind is proposed by its title alone, with no parts: send an account of it as material.",
           },
           material: {
@@ -2149,7 +2213,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             error: {
               code: "INVALID_ARTIFACT",
               message:
-                "Material is for a model or an artifact of no kind. Propose a list or a safety case by its specification and parts.",
+                "Material is for a model or an artifact of no kind. Any other artifact is proposed by its specification and parts.",
             },
           });
         }

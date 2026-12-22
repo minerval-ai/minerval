@@ -75,7 +75,7 @@ export const SQL_VIEWS = [
   "requests",
   "changes",
   // What an artifact holds (#1324): its specification, its judgments, a
-  // case's elements, a model's relations, and documents.
+  // case's elements, a model's relations, documents, and a view's versions.
   "artifacts",
   "artifact_assessments",
   "list_entries",
@@ -83,6 +83,7 @@ export const SQL_VIEWS = [
   "case_successions",
   "model_relations",
   "artifact_documents",
+  "view_versions",
 ] as const;
 
 /**

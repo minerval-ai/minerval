@@ -114,13 +114,15 @@ async function documentEmbedsIn(tx: TxQuery, claimId: string): Promise<string[]>
  * work's own edges are written or removed, as a case's are.
  */
 export async function syncDocumentDrawsOn(tx: TxQuery, claimId: string, createdBy: string): Promise<void> {
+  await keepDrawsOn(tx, claimId, await documentEmbedsIn(tx, claimId), "Presented in the artifact's document.", createdBy);
+}
+
+/** Make an artifact's 'draws_on' edges at this work's label the ones to `presents`, and no others. `why` is each new edge's reason. */
+export async function keepDrawsOn(tx: TxQuery, claimId: string, presents: string[], why: string, createdBy: string): Promise<void> {
   const label = currentLabel();
-  const embedded = await documentEmbedsIn(tx, claimId);
-  const why = new Map<string, string>();
   // An artifact that names itself draws on nothing by it: an edge to itself
   // would wake its own Steward with each pass.
-  for (const id of embedded) if (id !== claimId.toLowerCase()) why.set(id, "Presented in the artifact's document.");
-  const wanted = [...why.keys()];
+  const wanted = [...new Set(presents)].filter((id) => id !== claimId.toLowerCase());
   for (const id of wanted) {
     // sameLabelOnly: the key holds the label, so an edge this conflicts with is this label's own.
     await tx.query(
@@ -131,7 +133,7 @@ export async function syncDocumentDrawsOn(tx: TxQuery, claimId: string, createdB
        ON CONFLICT (parent_claim_id, child_claim_id, relation_type, sensitivity_label, origin) DO UPDATE
          SET reasoning = EXCLUDED.reasoning
        ${sameLabelOnly("claim_relationships")}`,
-      [claimId, id, why.get(id)!, createdBy, label]
+      [claimId, id, why, createdBy, label]
     );
   }
   await tx.query(
@@ -287,6 +289,23 @@ export async function writeOtherSpec(tx: TxQuery, claimId: string, title: string
   );
 }
 
+/** What every artifact's judgment must say, and that it is this graph's to make. */
+export async function requireAssessable(input: {
+  claimId: string;
+  fidelity: ArtifactFidelity;
+  reasoningTrace: string;
+  gaps?: string | null;
+}): Promise<void> {
+  if (!(ARTIFACT_FIDELITIES as readonly string[]).includes(input.fidelity)) {
+    throw new KindError(`Unknown fidelity "${input.fidelity}"; one of ${ARTIFACT_FIDELITIES.join(", ")}.`);
+  }
+  if (!input.reasoningTrace.trim()) throw new KindError("An assessment records its reasoning");
+  if (input.fidelity === "incomplete" && !input.gaps?.trim()) {
+    throw new KindError("An incomplete artifact says what it is missing, in gaps.");
+  }
+  if (await publicGraphJudges(input.claimId)) throw new KindError(publicJudgmentMessage("An assessment of it"));
+}
+
 /**
  * Record a document artifact's judgment as an artifact of no kind has it:
  * the fidelity every artifact has, and the texts. A model's judgment has
@@ -305,14 +324,7 @@ export async function recordOtherAssessment(input: {
   trigger?: string | null;
   triggerContext?: string | null;
 }): Promise<{ id: string }> {
-  if (!(ARTIFACT_FIDELITIES as readonly string[]).includes(input.fidelity)) {
-    throw new KindError(`Unknown fidelity "${input.fidelity}"; one of ${ARTIFACT_FIDELITIES.join(", ")}.`);
-  }
-  if (!input.reasoningTrace.trim()) throw new KindError("An assessment records its reasoning");
-  if (input.fidelity === "incomplete" && !input.gaps?.trim()) {
-    throw new KindError("An incomplete artifact says what it is missing, in gaps.");
-  }
-  if (await publicGraphJudges(input.claimId)) throw new KindError(publicJudgmentMessage("An assessment of it"));
+  await requireAssessable(input);
   return withTransaction(async (tx) => {
     const subtype = await requireDocumentArtifact(tx, input.claimId);
     if (subtype !== "other") throw new KindError("A model's judgment is recorded with update_model_assessment.");

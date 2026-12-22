@@ -1081,7 +1081,7 @@ export async function exportCase(claimId: string): Promise<CaseExport | null> {
 
 /**
  * An artifact's record as a read of its node serves it, under the key of its
- * kind: `list`, `timeline`, `safety_case`, `model`, or `artifact` for an artifact of
+ * kind: `list`, `timeline`, `safety_case`, `view`, `model`, or `artifact` for an artifact of
  * another kind. Exactly one is set on an artifact whose specification this
  * reader reads; none on any other node.
  */
@@ -1089,14 +1089,19 @@ export interface ArtifactDetail {
   list: import("./artifact-service.js").ListDetailView | null;
   timeline: import("./artifact-service.js").TimelineDetailView | null;
   safety_case: CaseDetailView | null;
+  view: import("./view-service.js").ViewDetailView | null;
   model: import("./model-service.js").ModelDetailView | null;
   artifact: import("./artifact-document-service.js").OtherArtifactDetailView | null;
 }
 
 export async function getArtifactDetail(claimId: string): Promise<ArtifactDetail> {
-  const none: ArtifactDetail = { list: null, timeline: null, safety_case: null, model: null, artifact: null };
+  const none: ArtifactDetail = { list: null, timeline: null, safety_case: null, view: null, model: null, artifact: null };
   const subtype = await artifactSubtypeOf(claimId);
   if (subtype === "safety_case") return { ...none, safety_case: await getCaseDetail(claimId) };
+  if (subtype === "view") {
+    const { getViewDetail } = await import("./view-service.js");
+    return { ...none, view: await getViewDetail(claimId) };
+  }
   if (subtype === "model") {
     const { getModelDetail } = await import("./model-service.js");
     return { ...none, model: await getModelDetail(claimId, { pageUrl }) };

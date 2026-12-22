@@ -187,6 +187,14 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
       "the case establishes its conclusion to its standard: report it as a statement about the case, beside the " +
       "conclusion's own assessment, never in its place.",
   },
+  "GET /claims/:claim_id/view": {
+    name: "get_view",
+    note:
+      "For a view only (constitution §II.6); any other node is NOT_FOUND. Each node in `data` carries the graph's own judgment of " +
+      "it, as of this read. `fidelity` says how far the view can be relied on and is no verdict on what it holds. `superseded` is " +
+      "set where a later schema replaced the version read, whose data is then what it said when it was replaced.",
+  },
+  "GET /claims/:claim_id/view/schema": { name: "get_view_schema" },
   "GET /claims/:claim_id/mira": { name: "export_claim_mira" },
   "GET /claims/:claim_id/record": { name: "get_claim_record" },
   "GET /claims/:claim_id/assessments": { name: "get_assessment_history" },
@@ -215,8 +223,9 @@ export const ROUTE_TOOLS: Record<string, RouteTool> = {
     note:
       "An artifact (constitution §II.6) is a node for knowledge not best held as a single claim, quantity or question: a list " +
       "of entries that meet stated criteria, judged for fidelity to them rather than for truth, or a safety case arguing one " +
-      "conclusion about one system in one deployment to a stated standard, a model of how something works, or one of another " +
-      "kind. Propose a list, a timeline or a safety case by its specification, which may be one " +
+      "conclusion about one system in one deployment to a stated standard, a view whose content takes a form a JSON Schema states, for another program to read, a model of how " +
+      "something works, or one of another " +
+      "kind. Propose a list, a timeline, a safety case or a view by its specification, which may be one " +
       "sentence: say what it is for and what it covers clearly enough that a reader could check a candidate against it, whichever " +
       "way it points. Propose a model or one of no kind by its title alone, which names it and says what tells it from others " +
       "and no more (constitution §II.6); what it says and how far it goes are its Steward's to judge. The proposal is reviewed " +

@@ -907,7 +907,7 @@ export async function proposeArtifactIntake(
  */
 export async function proposeArtifact(
   externalId: string,
-  input: { subtype: "list" | "timeline" | "model" | "other"; specification: string; material?: string; label?: string },
+  input: { subtype: "list" | "timeline" | "view" | "model" | "other"; specification: string; parts?: unknown; material?: string; label?: string },
   as: ActAs = "switch"
 ): Promise<{ id: string; review_status: string }> {
   const r = await accountFetch<{ contribution: { id: string; review_status: string } }>("/claims/propose-artifact", {
@@ -916,6 +916,7 @@ export async function proposeArtifact(
     body: {
       subtype: input.subtype,
       specification: input.specification,
+      ...(input.parts !== undefined ? { parts: input.parts } : {}),
       ...(input.material ? { material: input.material } : {}),
       ...(input.label ? { label: input.label } : {}),
     },

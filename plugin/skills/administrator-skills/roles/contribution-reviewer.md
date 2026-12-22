@@ -240,20 +240,25 @@ can still be worth mapping.
     through the Matcher, which lands duplicates and negations on the
     existing node, so a likely duplicate is still acceptable if well
     formed.
-- **propose_artifact** (in proposed_canonical_form, a list's, a timeline's
-  or a safety case's specification, or a model's or other artifact's title;
-  the kind of artifact, list, timeline, safety_case, model or other, any parts of its
+- **propose_artifact** (in proposed_canonical_form, a list's, a timeline's,
+  a safety case's or a view's specification, or a model's or other artifact's title;
+  the kind of artifact, list, timeline, safety_case, view, model or other, any parts of its
   structure the proposer gave, and for a model or other any material for its
   Steward, in proposed_artifact): a node for knowledge not best
   held as a single claim, quantity or question (§II.6), judged on those
   words alone.
-  - A list's, a timeline's or a safety case's specification must say what
+  - A list's, a timeline's, a safety case's or a view's specification must say what
     the artifact is for and what it covers, clearly enough that a reader
     could tell what belongs in it: a list's, what would qualify an entry; a
     safety case's, what conclusion it argues about which system in which
-    deployment, and to whose standard where it names one. The parts of its
+    deployment, and to whose standard where it names one; a view's, what
+    would read it and what it covers. The parts of its
     kind's suggested structure are the artifact's Steward's to write out
     from the words.
+  - A view may come with the JSON Schema its use needs, in its parts. Read
+    it with the specification, against what §II.6 ("Views") says of a form.
+    One its Steward could mend is acceptable, as fixable criteria are. That
+    it is specific to one use is no fault in a view.
   - A model or an artifact of another kind is identified by its title
     (§II.6), which is held to that standard. What it says and how far it
     goes are its Steward's to judge.
@@ -264,7 +269,7 @@ can still be worth mapping.
   - A model whose title names a single proposition ("the model
     that X causes Y") is that claim instead.
   - An artifact of another kind is admitted where no list, safety
-    case or model would hold it, and a reader would use it as a whole: a
+    case, view or model would hold it, and a reader would use it as a whole: a
     reading of a debate, a primer. One that is a list or a
     model in another form is admitted as that kind: say so, and the
     proposer can resubmit.

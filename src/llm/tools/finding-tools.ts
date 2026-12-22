@@ -116,7 +116,7 @@ export function getFindingToolDefinitions(options: { mandate?: boolean } = {}): 
               "assessment is cited by its own id: `assessment.id` in get_claim; " +
               "on a question, a question_assessment, `question.assessment.id`; " +
               "on a quantity, a quantity_estimate, `quantity.assessed.id`; on a " +
-              "list, safety case, model or other artifact, an " +
+              "list, safety case, view, model or other artifact, an " +
               "artifact_assessment, `<kind>.assessment.id`. Such a ref keeps " +
               "pointing at that judgment after a reassessment, which a ref to " +
               "the node does not. An id that does not resolve is dropped and " +

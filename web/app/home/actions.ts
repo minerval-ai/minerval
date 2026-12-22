@@ -72,7 +72,7 @@ async function labelChosen(externalId: string, form: FormData): Promise<{ label:
   return { label: own.base_label, madeGraph };
 }
 
-const ARTIFACT_KINDS = ["other", "model", "list", "timeline"] as const;
+const ARTIFACT_KINDS = ["other", "model", "list", "timeline", "view"] as const;
 
 export interface AskForArtifactState {
   error?: string;
@@ -93,12 +93,20 @@ export async function askForArtifactAction(_previous: AskForArtifactState, form:
   if (!kind) return { error: "Choose what kind of artifact it is." };
   if (!specification) return { error: "Say what the artifact is." };
   if (specification.length > 2000) return { error: "Say what the artifact is in up to 2,000 characters." };
+  const schemaText = kind === "view" ? String(form.get("json_schema") ?? "").trim() : "";
+  let schema: unknown;
+  try {
+    if (schemaText) schema = JSON.parse(schemaText);
+  } catch (err) {
+    return { error: `The form is not JSON: ${err instanceof Error ? err.message : String(err)}` };
+  }
   try {
     const { label, madeGraph } = await labelChosen(session.externalId, form);
     const contribution = await proposeArtifact(session.externalId, {
       subtype: kind,
       specification,
       ...(material && (kind === "model" || kind === "other") ? { material } : {}),
+      ...(schema !== undefined ? { parts: { json_schema: schema } } : {}),
       ...(label ? { label } : {}),
       // The home page is the person's own: what is filed from it is filed as them, as a source is.
     }, "self");

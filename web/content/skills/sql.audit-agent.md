@@ -1,4 +1,4 @@
-# Method skill: Sql (version 20)
+# Method skill: Sql (version 21)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -143,8 +143,8 @@ unknown.
   its summary reads `<from> -> <to> by <who>: <reason>`, with the
   successors that carry on what the node stated, if any
 - `artifacts`: what each artifact is meant to be, one row per artifact
-  node. node_id, subtype (list, timeline, safety_case, model, other), statement
-  (a list's, a timeline's or a safety case's specification; a model's or an
+  node. node_id, subtype (list, timeline, safety_case, view, model, other), statement
+  (a list's, a timeline's, a safety case's or a view's specification; a model's or an
   other artifact's title, which is its identity),
   purpose, inclusion, exclusion, ordering, entry_description, entry_fields
   (a list's parts); span (a timeline's, with purpose, inclusion, exclusion
@@ -190,6 +190,13 @@ unknown.
 - `artifact_documents`: a model's description, or the document an artifact of another kind keeps.
   node_id, body (markdown with page embeds and svg figures, written by the
   artifact's Steward), revision, updated_at
+- `view_versions`: each schema a view has carried, with its content. node_id,
+  version (the highest is the view as it stands), json_schema, reason (why it
+  replaced the version before it), content (jsonb that matches the schema,
+  each node in it as `{"$node":"<uuid>"}`; null until written), revision,
+  content_at, superseded_at, superseded_nodes (the nodes' judgments when it
+  was replaced, by id), created_at. Each node the current content names is
+  also one of the view's `edges` with relation `draws_on`
 
 **What is fast.** Ids, node_id and target_node_id on every view, tags (use
 `= ANY` or `&&`), importance, assessed_at and created_at. Filter on these

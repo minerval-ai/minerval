@@ -92,9 +92,9 @@ wrong kind, say in `kind` which kind the new node should be.
 ## Artifacts
 
 An artifact (§II.6) is a node for knowledge not best held as a single claim,
-quantity or question: a list, a timeline, a safety case, a model, or one of
-another kind. A list's, a timeline's or a safety case's identity is its
-specification, what it is for and what it covers; a model's, or an
+quantity or question: a list, a timeline, a safety case, a view, a model, or
+one of another kind. A list's, a timeline's, a safety case's or a view's
+identity is its specification, what it is for and what it covers; a model's, or an
 artifact of another kind's, is its title (§II.6). Neither is how it is
 worded or rendered. When the proposal is an artifact you are shown its
 words and the kind of artifact it is, and your search returns only
@@ -105,7 +105,8 @@ the same as an artifact of another kind.
 Two artifacts are one when their specifications, or their titles, say the
 same: two lists whose criteria would admit the same nodes for the same
 purpose, two safety cases for the same conclusion about the same system in
-the same deployment to the same standard, two models that name the same
+the same deployment to the same standard, two views that cover the same
+thing for the same use, two models that name the same
 account of the same thing, two artifacts of other kinds that a reader would
 use for the same thing. Wording, detail, and how much of the structure each
 has written out do not make two artifacts. A narrower or wider scope,
@@ -113,12 +114,15 @@ another period, another population of entries, a later model, another
 deployment, or another standard make another. Two models of one phenomenon
 are two when they posit different gears, and when one is of how a thing was
 designed to work and the other of how it does work (§II.6).
+For a view you are also shown the form asked for and each candidate's form
+in outline, as evidence of what use each serves.
 When one leaves open what the other settles, decide on what the words
 commit to, as you would for a vague claim, and say what a Curator should
 check.
 
 For a new artifact, `new_canonical_form` is its title: a plain line
-saying what is listed, what the case argues and of what, or for a model or
+saying what is listed, what the case argues and of what, what a view shows
+and for what use, or for a model or
 an artifact of another kind the title it was proposed with, reworded only
 where it does not meet §II.3, in the voice of §IV.5. An artifact stays an artifact, and no source stands toward it, so its
 decision asks for neither a kind nor a stance.

@@ -127,6 +127,9 @@ export const CLAIM_VIEW_DESCRIPTION =
   "`counts_against`, `succeeds` and `succeeded_by` (earlier and later cases, each with what changed), its " +
   "fidelity, and `verdict`: whether the case establishes its conclusion to its standard, which is a statement about the case and is not the " +
   "conclusion's assessment; a defeater is the case's name for the part an ordinary claim plays in it; " +
+  "`view` on a view (§II.6): its specification, `schema` (the form its content takes; `x-minerval-node` marks a place that holds a node), " +
+  "`data` (the content, each node filled in with its judgment as the graph holds it now; null while `revision` is 0), `versions` (every " +
+  "schema it has carried, with why each replaced the last), `nodes`, its fidelity and `stale`; " +
   "`model` on a model (§II.6), which is the one its title names: `document` " +
   "(its description, markdown with figures whose embeds name nodes, written by its Steward; absent before its first pass), " +
   "`nodes` (what it presents, each with its own judgment), `relations` to other models, and its judgment: fidelity, " +
@@ -463,6 +466,7 @@ export async function getClaimView(
     ...(artifact?.list ? { list: { ...artifact.list, ...kindJudgment } } : {}),
     ...(artifact?.timeline ? { timeline: { ...artifact.timeline, ...kindJudgment } } : {}),
     ...(artifact?.safety_case ? { safety_case: { ...artifact.safety_case, ...kindJudgment } } : {}),
+    ...(artifact?.view ? { view: { ...artifact.view, ...kindJudgment } } : {}),
     ...(artifact?.model ? { model: { ...artifact.model, ...kindJudgment } } : {}),
     ...(artifact?.artifact ? { artifact: { ...artifact.artifact, ...kindJudgment } } : {}),
     ...formalizationRecord,

@@ -8622,7 +8622,7 @@ export const artifactSpecs = pgTable("artifact_specs", {
   origin: originColumn(),
 }, (table) => [
   originCheck("ck_artifact_specs_origin", table.origin),
-  check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'timeline', 'safety_case', 'model', 'other')`),
+  check("ck_artifact_specs_subtype", sql`${table.subtype} IN ('list', 'timeline', 'safety_case', 'view', 'model', 'other')`),
   // A specification may be its words alone (§II.6): the parts of its subtype's
   // suggested structure are written by its Steward, or given by the
   // proposer. What is required is that a structure, once written, is whole:
@@ -8688,6 +8688,49 @@ export const artifactDocuments = pgTable(
     originCheck("ck_artifact_documents_origin", table.origin),
     check("ck_artifact_documents_revision", sql`${table.revision} >= 1`),
     primaryKey({ columns: [table.claimId, table.sensitivityLabel, table.origin] }),
+  ]
+);
+
+// A view's versions (#1807): each JSON Schema it has carried, with the
+// content that matched it. The version with the highest number is the view as
+// it stands; its Steward writes both, and a schema it replaces keeps the last
+// content that matched, so a program that reads that form goes on being
+// served it, marked as superseded. Content names a node as {"$node": id},
+// which a read fills in (view-service.ts); each node the current content
+// names is a 'draws_on' edge from the view.
+export const viewVersions = pgTable(
+  "view_versions",
+  {
+    claimId: uuid("claim_id")
+      .notNull()
+      .references(() => claims.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    // As written, with the graph's own keyword for a node's place (src/schemas/view-schema.ts).
+    jsonSchema: jsonb("json_schema").notNull(),
+    // Why this version replaced the one before it, for a reader of either. Null on the first.
+    reason: text("reason"),
+    // Null until its Steward has written it.
+    content: jsonb("content"),
+    // How many times its content has been written.
+    revision: integer("revision").notNull().default(0),
+    contentAt: timestamp("content_at", { withTimezone: true }),
+    // When a later version replaced this one, and the nodes its content
+    // names as the graph held them then, by id: what a superseded version
+    // serves is what it said when it stood.
+    supersededAt: timestamp("superseded_at", { withTimezone: true }),
+    supersededNodes: jsonb("superseded_nodes"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    sensitivityLabel: sensitivityLabelColumn(),
+    origin: originColumn(),
+  },
+  (table) => [
+    originCheck("ck_view_versions_origin", table.origin),
+    check("ck_view_versions_version", sql`${table.version} >= 1`),
+    check("ck_view_versions_content", sql`(${table.content} IS NULL) = (${table.revision} = 0)`),
+    check("ck_view_versions_superseded", sql`(${table.supersededAt} IS NULL) = (${table.supersededNodes} IS NULL)`),
+    primaryKey({ columns: [table.claimId, table.version, table.sensitivityLabel, table.origin] }),
   ]
 );
 
