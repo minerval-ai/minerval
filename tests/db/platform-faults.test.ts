@@ -57,12 +57,14 @@ import { commissionNodePass, commissionNoteText } from "../../src/services/commi
 import { FAULT_RETRY_BASE_SECONDS } from "../../src/services/deployment-fault.js";
 import {
   CLEAR_QUIET_MINUTES,
+  EMBEDDINGS_PROVIDER,
   clearSettledDeploymentFaults,
   noteDeploymentFault,
   openDeploymentFaults,
   platformFaultBriefing,
   resetDeploymentFaultState,
 } from "../../src/services/deployment-fault-service.js";
+import { generateEmbedding } from "../../src/services/embedding-service.js";
 import { collectMandateEvents, pendingMandateEvents } from "../../src/services/mandate-event-service.js";
 import { queueHealth } from "../../src/services/monitor-service.js";
 import { taggingQueueHealth } from "../../src/services/tag-service.js";
@@ -731,5 +733,38 @@ describe("what the operator is told", () => {
     expect(await clearSettledDeploymentFaults()).toBe(0);
     await rawQuery(`UPDATE deployment_faults SET last_seen_at = now() - interval '61 minutes' WHERE provider = $1`, [provider]);
     expect(await clearSettledDeploymentFaults()).toBe(1);
+  });
+
+  it("a fault on the embedder, whose calls are not metered, closes once it serves and stays open while it refuses", async () => {
+    const outOfCredits = Object.assign(new Error("429 You have no credits remaining."), { status: 429 });
+    await noteDeploymentFault(outOfCredits, { provider: EMBEDDINGS_PROVIDER });
+    const open = async () => (await openDeploymentFaults()).filter((f) => f.provider === EMBEDDINGS_PROVIDER);
+    const quietFor = (minutes: number) =>
+      rawQuery(`UPDATE deployment_faults SET last_seen_at = now() - make_interval(mins => $2) WHERE provider = $1 AND cleared_at IS NULL`, [
+        EMBEDDINGS_PROVIDER,
+        minutes,
+      ]);
+    expect(await open()).toMatchObject([{ reason: "credits_fault" }]);
+    const [report] = await rawQuery<{ body: string }>(`SELECT body FROM agent_reports WHERE title = $1`, [
+      "deployment fault: the OpenAI (embeddings) account is out of credits",
+    ]);
+    expect(report!.body).toContain("Search by meaning does not run");
+
+    // Refused a moment ago: nothing is asked.
+    const embed = vi.mocked(generateEmbedding);
+    embed.mockClear();
+    await clearSettledDeploymentFaults();
+    expect(embed).not.toHaveBeenCalled();
+
+    // Silent past the longest spell, and still empty when asked: open.
+    await quietFor(61);
+    embed.mockRejectedValueOnce(outOfCredits);
+    await clearSettledDeploymentFaults();
+    expect(await open()).toHaveLength(1);
+
+    await quietFor(CLEAR_QUIET_MINUTES + 1);
+    embed.mockResolvedValueOnce([0.1]);
+    await clearSettledDeploymentFaults();
+    expect(await open()).toEqual([]);
   });
 });

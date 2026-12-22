@@ -161,7 +161,8 @@ export function isTransientApiError(err: unknown): boolean {
  *    access the Anthropic API", and 402 billing_error.
  *  - OpenAI (the LLM provider and the embedder): 429 with code
  *    insufficient_quota ("You exceeded your current quota, please check your
- *    plan and billing details"), billing_not_active, billing_hard_limit_reached.
+ *    plan and billing details"), billing_not_active, billing_hard_limit_reached;
+ *    and, on 2026-12-21, a 429 saying the account has no credits remaining.
  *  - OpenRouter: 402, worded by what ran short ("Insufficient credits",
  *    "This request requires more credits, or fewer max_tokens", "This
  *    request's maximum cost exceeds your available credits"). The last two
@@ -178,6 +179,7 @@ const BILLING_TEXT = [
   "billing_not_active",
   "billing_hard_limit",
   "insufficient credits",
+  "no credits",
   "available credits",
   "requires more credits",
   "payment required",

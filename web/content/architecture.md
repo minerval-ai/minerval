@@ -2635,7 +2635,10 @@ and provider (`deployment_faults`), opened with an error line in the log and
 one report on the agents' channel at severity blocking, and shown with the
 rows waiting on it in `GET /monitors` (queue health). It closes when the
 provider has served a call and refused none for ten minutes, and the rows
-that waited are tried at once. The provider's own text is kept for
+that waited are tried at once. The embedder is such a provider
+(`embeddings`): `embedding-service.ts` records its refusals, whoever called,
+and, since its calls are not metered, the tick asks it for one vector once
+the fault has been quiet for the ten minutes. The provider's own text is kept for
 maintainers and is never on a public surface.
 Only genuine logic errors count toward the retry cap, after which the claim
 parks in an error state for inspection. The distinction exists because an
@@ -2774,13 +2777,30 @@ and a `tsvector` column for keyword search. A query runs both recall paths at
 once: a claim is a candidate if it matches the keyword query or falls within
 embedding range. The two signals are deliberately not blended into one score;
 results are ordered by cosine similarity, with keyword rank as a tiebreak, and
-keyword matching serves to widen recall. If embedding generation fails, search
-degrades to keyword-only. Every path serves only active, unmerged claims. This
+keyword matching serves to widen recall. Where the query cannot be embedded, a
+search runs on words alone, matching any of the query's words with nodes that
+have them all first, and its result carries a `note` that says so, why, and
+that few results do not show the graph lacks a node. Every path serves only active, unmerged claims. This
 hybrid search serves the public search API, the MCP `search_claims` tool, and
 the agents' general search tool. The Matcher's candidate retrieval is the
 exception: it uses embedding similarity alone, with a deliberately low floor,
 and widens recall by re-searching under multiple framings rather than by
-keyword rank. The tag vocabulary carries its own embeddings and is searched
+keyword rank. A verdict of "new" needs a search by meaning behind it: a
+deployment fault on the embedder ends the Matcher's run, which fails as it does
+when its own model is refused (`match_claim` answers `unavailable`, an ingest
+waits and is retried), and where the embedder failed in passing on every search
+of a run a "new" is not returned. A match found by keywords stands, and a
+deployment that makes no embeddings for the work (no key, or not cleared for
+its label) goes by keywords. On 2026-12-21 the embedder's account was out of
+credits for over four hours, the Matcher answered "new" from keyword searches,
+and some of the 446 nodes written meanwhile were duplicates.
+
+A claim, tag, finding or request written while the embedder is down has no
+vector. The node embedding backfill (`src/workers/node-embedding-backfill.ts`,
+`sweeps.node_embedding_backfill_per_tick` rows a minute, newest first) gives it
+one, sending each row's words at the row's own label and only where embeddings
+are cleared for that label. A node whose wording changes while the embedder is
+down loses the old wording's vector and gets its new one the same way. The tag vocabulary carries its own embeddings and is searched
 the same way (semantic with a lexical widening on the name), by the tagger
 before it mints and by `/tags?mode=search`; every claim search accepts a
 tag as a filter.

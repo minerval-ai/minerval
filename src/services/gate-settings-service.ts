@@ -252,8 +252,39 @@ export async function modesFor(item: ItemScope, partyIds: readonly string[]): Pr
 export interface GateAuthority {
   id: string;
   holding: string[];
+  /** Administers the deployment: its own labels and the gates between them, and no private graph's. */
   administer: boolean;
   consentParties: readonly string[];
+  /** The private graphs the person administers (docs/private-graphs.md): each one's gates are theirs to set. */
+  graphs?: readonly string[];
+}
+
+/** The private graph a gate belongs to: the graph of the label things come from. Null for a gate between the deployment's own labels. */
+export async function graphOfGate(boundaryId: string): Promise<string | null> {
+  const [row] = await asOwner(() =>
+    rawQuery<{ graph_id: string | null }>(
+      `SELECT l.graph_id FROM redaction_policies p JOIN labels l ON l.name = p.from_label
+        WHERE p.boundary_id = $1 AND p.side = 'page' ORDER BY p.version LIMIT 1`,
+      [boundaryId]
+    )
+  );
+  return row?.graph_id ?? null;
+}
+
+/**
+ * Whether the gate as a whole is this person's to set and to read in full.
+ * A private graph's gate is its administrators' and nobody else's, the
+ * deployment's administrators included; every other gate is the
+ * deployment's administrators'.
+ */
+export async function administersGate(actor: Pick<GateAuthority, "administer" | "graphs">, boundaryId: string): Promise<boolean> {
+  const graph = await graphOfGate(boundaryId);
+  return graph === null ? actor.administer : (actor.graphs ?? []).includes(graph);
+}
+
+/** The parties that stand for a private graph's own material. Called as the owner. */
+async function partiesOfGraph(graphId: string): Promise<string[]> {
+  return (await rawQuery<{ id: string }>(`SELECT id FROM parties WHERE graph_id = $1`, [graphId])).map((r) => r.id);
 }
 
 const settingView = (r: SettingRow, names: Map<string, string>, setters: Map<string, string>) => ({
@@ -301,7 +332,7 @@ export async function setGateMode(input: {
   if ((scope === "boundary") !== !input.scopeRef) {
     throw new GateError("BAD_SCOPE", scope === "boundary" ? "A setting for the whole boundary names nothing narrower." : `Say which ${scope === "under" ? "node" : scope} with scope_ref.`);
   }
-  if (partyId === null ? !input.actor.administer : !input.actor.consentParties.includes(partyId)) {
+  if (partyId === null ? !(await administersGate(input.actor, input.boundaryId)) : !input.actor.consentParties.includes(partyId)) {
     throw new GateError(
       "NOT_YOURS_TO_SET",
       partyId === null
@@ -354,7 +385,7 @@ async function restampWhereOutside(gate: Pick<GateRow, "to_outside">): Promise<v
 export async function endGateSetting(input: { settingId: string; actor: GateAuthority }): Promise<{ changed: boolean }> {
   return asOwner(async () => {
     const [row] = await rawQuery<{ party_id: string | null; ended_at: Date | null; boundary_id: string }>(`SELECT party_id, ended_at, boundary_id FROM gate_settings WHERE id = $1`, [input.settingId]);
-    const mine = row && (row.party_id === null ? input.actor.administer : input.actor.consentParties.includes(row.party_id));
+    const mine = row && (row.party_id === null ? await administersGate(input.actor, row.boundary_id) : input.actor.consentParties.includes(row.party_id));
     if (!row || !mine) throw new GateError("SETTING_NOT_FOUND", "No setting you may change has that id.");
     if (row.ended_at) return { changed: false };
     await rawQuery(`UPDATE gate_settings SET ended_at = now(), ended_by = $2 WHERE id = $1`, [input.settingId, input.actor.id]);
@@ -381,7 +412,7 @@ export async function setGate(input: {
   keepCurrentOwls?: number;
   actor: GateAuthority;
 }): Promise<GateRow> {
-  if (!input.actor.administer) throw new GateError("NOT_YOURS_TO_SET", "What holds for the gate as a whole is an administrator's to set.");
+  if (!(await administersGate(input.actor, input.boundaryId))) throw new GateError("NOT_YOURS_TO_SET", "What holds for the gate as a whole is an administrator's to set.");
   if (input.flow !== undefined && input.flow !== "asked" && input.flow !== "everything") {
     throw new GateError("BAD_FLOW", `What flows is "asked" or "everything".`);
   }
@@ -473,15 +504,20 @@ export async function gatesFor(actor: GateAuthority & { clearance: readonly stri
     const out: Array<Record<string, unknown>> = [];
     for (const p of pairs) {
       const reads = actor.clearance.includes(p.from_label);
-      if (!reads && !actor.administer && actor.consentParties.length === 0) continue;
+      const administers = await administersGate(actor, p.boundary_id);
+      // A private graph's gate is listed to those who read its label, administer the graph or consent for it,
+      // and to nobody else: that it exists is the graph's own. Any other gate is listed to whoever has a say at some gate.
+      const graph = await graphOfGate(p.boundary_id);
+      const consents = graph === null ? actor.consentParties.length > 0 : (await partiesOfGraph(graph)).some((id) => actor.consentParties.includes(id));
+      if (!reads && !administers && !consents) continue;
       const gate = (await gateOf(p.boundary_id))!;
       const settings = (await liveSettings(p.boundary_id)).filter(
-        (s) => reads || actor.administer || s.party_id === null || actor.consentParties.includes(s.party_id)
+        (s) => reads || administers || s.party_id === null || actor.consentParties.includes(s.party_id)
       );
       out.push({
         gate_id: gate.boundary_id,
-        from: reads || actor.administer ? gate.from_label : ((await faceOfGate(gate.boundary_id)) ?? "a label you do not read"),
-        from_named_by: reads || actor.administer ? "its label" : "the face it shows where things arrive",
+        from: reads || administers ? gate.from_label : ((await faceOfGate(gate.boundary_id)) ?? "a label you do not read"),
+        from_named_by: reads || administers ? "its label" : "the face it shows where things arrive",
         to: gate.to_outside ? "outside this deployment" : gate.to_label,
         to_outside: gate.to_outside,
         flow: gate.flow,
@@ -496,7 +532,7 @@ export async function gatesFor(actor: GateAuthority & { clearance: readonly stri
         agreement: await (await import("./gate-trust-service.js")).gateAgreement(gate.boundary_id),
         settings: settings.map((s) => settingView(s, names, setters)),
         you_may_set: {
-          the_gate_as_a_whole: actor.administer,
+          the_gate_as_a_whole: administers,
           for_parties: actor.consentParties.map((id) => ({ id, name: names.get(id) ?? "" })),
         },
       });

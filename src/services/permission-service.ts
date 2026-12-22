@@ -458,7 +458,8 @@ export async function grantPermission(input: GrantInput): Promise<Result<GrantRo
       return fail("INVALID_SCOPE", `The permission to ${PERMISSION_DEFINITIONS[permission].phrase} is granted for one party (party_id), and at no label.`);
     }
     const found = UUID_RE.test(partyId)
-      ? await rawQuery(`SELECT 1 FROM parties WHERE id = $1`, [partyId])
+      ? // A private graph's own party is no party here: who consents for it is who administers the graph.
+        await rawQuery(`SELECT 1 FROM parties WHERE id = $1 AND graph_id IS NULL`, [partyId])
       : [];
     if (found.length === 0) return fail("UNKNOWN_PARTY", "No party has that id.");
   } else if (label || partyId) {

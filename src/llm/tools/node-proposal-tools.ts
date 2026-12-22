@@ -258,7 +258,7 @@ export async function executeNodeProposalTool(
     try {
       embedding = await generateEmbedding(canonical);
     } catch {
-      // Minted without an embedding, as a proposed claim is; retried in the pipeline.
+      // Minted without an embedding, as a proposed claim is; the embedding backfill makes it one.
     }
     const { stewardEnqueueMinImportance, pipelineEpoch, proposedClaimImportancePrior } = loadConfig();
     const effectiveImportance = importance ?? proposedClaimImportancePrior;

@@ -154,7 +154,8 @@ async function settingOf(boundaryId: string): Promise<{ mode: GraphGateMode; wai
 
 async function actorOf(graph: GraphStanding, accountId: string) {
   const party = await graphParty(graph);
-  return { id: accountId, holding: ["graph_administrator"], administer: true, consentParties: [party], clearance: [] as string[], direct: true };
+  // An administrator of this graph and of nothing else: the gate services ask whose gate it is (administersGate).
+  return { id: accountId, holding: ["graph_administrator"], administer: false, graphs: [graph.id], consentParties: [party], clearance: [] as string[], direct: true };
 }
 
 // ---- what its administrators are shown and set ----------------------------------

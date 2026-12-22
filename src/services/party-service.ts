@@ -51,10 +51,14 @@ function constraintOf(err: unknown): string | undefined {
   return e?.constraint ?? e?.cause?.constraint;
 }
 
-/** Every party, the organization itself first, then by name. */
+/**
+ * Every party of the deployment, the organization itself first, then by
+ * name. The party that stands for a private graph at its gate
+ * (services/graph-gate-service.ts) is the graph's and is not among them.
+ */
 export async function listParties(): Promise<PartyView[]> {
   const rows = await rawQuery<PartyRow>(
-    `SELECT id, name, is_own_organization, created_at FROM parties
+    `SELECT id, name, is_own_organization, created_at FROM parties WHERE graph_id IS NULL
       ORDER BY is_own_organization DESC, lower(name)`
   );
   return rows.map(partyView);

@@ -45,6 +45,16 @@ export const CLEAR_QUIET_MINUTES = 10;
 /** A fault nothing has called or refused since closes after this long. */
 export const CLEAR_SILENT_MINUTES = 60;
 
+/**
+ * The embedder's name as a provider (provider-labels.ts). Its calls are not
+ * metered, so llm_usage never says it has served one: the tick asks it
+ * instead (askEmbedder).
+ */
+export const EMBEDDINGS_PROVIDER = "embeddings";
+
+/** A provider in the operator's words: the embedder is OpenAI's account. */
+const providerName = (p: string): string => (p === EMBEDDINGS_PROVIDER ? "OpenAI (embeddings)" : p);
+
 /** At most one write per class and provider this often, per process. */
 const NOTE_INTERVAL_MS = 15_000;
 
@@ -142,10 +152,16 @@ async function reportFault(
     // Paid work is waiting on it and nothing but the operator ends it.
     severity: "blocking",
     surface: `deployment fault (${provider})`,
-    title: REPORT_TITLES[reason](provider),
+    title: REPORT_TITLES[reason](providerName(provider)),
     body:
       `${OPERATOR_ACTION[reason]}\n\n` +
-      `Calls to ${provider} are being refused (${reason}). Nothing is parked or cancelled for it: ` +
+      `Calls to ${providerName(provider)} are being refused (${reason}). ` +
+      (provider === EMBEDDINGS_PROVIDER
+        ? `Search by meaning does not run: claim searches fall back to words and say so, and the Matcher ` +
+          `gives no verdict, so nothing is minted unmatched. Rows written meanwhile have no vector, and ` +
+          `the node embedding backfill gives them one afterwards. `
+        : ``) +
+      `Nothing is parked or cancelled for it: ` +
       `ledger rows whose run it stops stay open and funded, say so (the ledger's waiting_on), and ` +
       `are retried by the platform, 30 seconds to 10 minutes apart, until the provider serves them. ` +
       `Work on other providers is not held up. GET /monitors (queue health, deploymentFaults) shows ` +
@@ -163,22 +179,25 @@ async function reportFault(
 /**
  * Close the faults that are over: the provider has refused nothing for
  * CLEAR_QUIET_MINUTES and has served a metered call since its last refusal
- * (llm_usage, which every provider call is metered into), or has refused
- * nothing for CLEAR_SILENT_MINUTES (a fault whose provider was not named, or
- * one nothing has called since). Rows waiting on a closed class are tried at
- * once. Returns how many closed. Never throws.
+ * (llm_usage, which every model call is metered into; the embedder, whose
+ * calls are not, is asked for one vector), or has refused nothing for
+ * CLEAR_SILENT_MINUTES (a fault whose provider was not named, or one nothing
+ * has called since). Rows waiting on a closed class are tried at once. Returns how many closed. Never throws.
  */
 export async function clearSettledDeploymentFaults(): Promise<number> {
   try {
+    const embedder = await askEmbedder();
     const cleared = await rawQuery<{ reason: string; provider: string; first_seen_at: Date; occurrences: number }>(
       `UPDATE deployment_faults f SET cleared_at = now()
         WHERE f.cleared_at IS NULL
           AND f.last_seen_at < now() - make_interval(mins => $1)
+          AND NOT (f.provider = $3 AND $5)
           AND (f.last_seen_at < now() - make_interval(mins => $2)
+               OR (f.provider = $3 AND $4)
                OR EXISTS (SELECT 1 FROM llm_usage u
                            WHERE u.provider = f.provider AND u.created_at > f.last_seen_at))
         RETURNING f.reason, f.provider, f.first_seen_at, f.occurrences`,
-      [CLEAR_QUIET_MINUTES, CLEAR_SILENT_MINUTES]
+      [CLEAR_QUIET_MINUTES, CLEAR_SILENT_MINUTES, EMBEDDINGS_PROVIDER, embedder === "serves", embedder === "refuses"]
     );
     for (const c of cleared) {
       console.error(
@@ -204,6 +223,32 @@ export async function clearSettledDeploymentFaults(): Promise<number> {
   } catch (e) {
     console.error(`[deployment-fault] could not clear faults: ${e instanceof Error ? e.message : String(e)}`);
     return 0;
+  }
+}
+
+/**
+ * Whether the embedder serves again, asked only while a fault on it is open
+ * and has been quiet for CLEAR_QUIET_MINUTES ("unasked" otherwise, and where
+ * the call failed on something else). A refusal is a sighting of the fault
+ * (embedding-service.ts records it) and keeps it open, so a fault lasts for
+ * as long as the account is empty, whether or not any work is calling.
+ */
+async function askEmbedder(): Promise<"serves" | "refuses" | "unasked"> {
+  const [quiet] = await rawQuery<{ id: string }>(
+    `SELECT id FROM deployment_faults
+      WHERE provider = $1 AND cleared_at IS NULL
+        AND last_seen_at < now() - make_interval(mins => $2)
+      LIMIT 1`,
+    [EMBEDDINGS_PROVIDER, CLEAR_QUIET_MINUTES]
+  );
+  if (!quiet) return "unasked";
+  // Lazy: the embedder records its faults through this module.
+  const { generateEmbedding } = await import("./embedding-service.js");
+  try {
+    await generateEmbedding("Is the embedder serving?");
+    return "serves";
+  } catch (err) {
+    return deploymentFaultOf(err) ? "refuses" : "unasked";
   }
 }
 

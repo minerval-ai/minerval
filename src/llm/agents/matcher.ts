@@ -5,6 +5,12 @@ import { getArtifactMatchingPrompt, getMatcherSystemPromptBlocks, getMatchingPro
 import { createSkillLoadTools } from "../tools/skill-load-tools.js";
 import { generateEmbedding } from "../../services/embedding-service.js";
 import { findSimilarClaims, keywordClaimSearch, searchArtifacts } from "../../services/search-service.js";
+import {
+  PLATFORM_FAULT_LABELS,
+  deploymentFaultOf,
+  faultToolNote,
+  platformFaultOf,
+} from "../../services/deployment-fault.js";
 import { loadConfig } from "../../config.js";
 import { getUsageContext, runBudget, withAgent, withPassBudget, withSkills } from "../usage-context.js";
 import { executeGraphReadTool, getGraphReadToolDefinitions } from "../tools/graph-read-tools.js";
@@ -448,6 +454,7 @@ async function matchClaimImpl(input: {
         maxTokens: 16384,
         maxIterations: opts.maxIterations,
         beforeTurn: () => {
+          if (embedderFault !== null) throw embedderFault;
           const budget = runBudget();
           if (!budget || budget.spentMicroUsd < budget.ceilingMicroUsd) return;
           if (graceTurnUsed) throw new MatcherBudgetSpent();
@@ -524,6 +531,60 @@ async function matchClaimImpl(input: {
   };
 
   /**
+   * Searches by meaning, and what stopped them. "New" is a finding that no
+   * node states the proposition under any wording, and a search on words
+   * alone cannot make it: on 2026-12-21, with the embedder's account out of
+   * credits, the Matcher answered "new" from keywords for over four hours,
+   * said in its reasoning that search by meaning was down, and duplicates
+   * were minted.
+   *
+   *  - A deployment fault (credits, credentials) fails every search in this
+   *    run, so the run ends before its next turn and throws the provider's
+   *    error, as it does when the Matcher's own model is refused. Each caller
+   *    already knows that failure: match_claim answers "unavailable", an
+   *    ingest's ledger row waits and is retried, a review returns to its queue.
+   *  - Any other platform failure may pass by the next search, so the run
+   *    goes on with keywords. A match found that way stands. A verdict of
+   *    "new" stands only if some search by meaning ran.
+   *  - Where the deployment makes no embeddings for this work (no key, or
+   *    not cleared for its label), keywords are the search there is.
+   */
+  let embedderFault: unknown = null;
+  let meaningSearches = 0;
+  let lastEmbedderFailure: unknown = null;
+
+  /** The query's vector; or null, with what to tell the Matcher about the results it gets instead. */
+  const embedQuery = async (query: string, insteadOf: string): Promise<{ embedding: number[] | null; note?: string }> => {
+    try {
+      const embedding = await generateEmbedding(query);
+      meaningSearches++;
+      return { embedding };
+    } catch (err) {
+      const fault = platformFaultOf(err);
+      if (fault === null) {
+        return {
+          embedding: null,
+          note: `Search by meaning is unavailable (${err instanceof Error ? err.message : String(err)}); these results are ${insteadOf}.`,
+        };
+      }
+      if (deploymentFaultOf(err)) embedderFault = err;
+      else lastEmbedderFailure = err;
+      return {
+        embedding: null,
+        note:
+          `Search by meaning did not run because of ${PLATFORM_FAULT_LABELS[fault]}; these results are ${insteadOf}. ` +
+          `Search again: a decision that the node is new is recorded only once a search by meaning has run in ` +
+          `this decision, since a node worded differently is not among keyword results.`,
+      };
+    }
+  };
+
+  /** What a search answers with when it ends the run; the run stops before its next turn. */
+  const stoppedByFault = (): string =>
+    faultToolNote(deploymentFaultOf(embedderFault)!, "Search by meaning") +
+    " This run ends here with no decision: whoever asked for it is told, and asks again once the fault clears.";
+
+  /**
    * One search: by meaning on `query`, and by keywords when given (#725).
    * When the embedding fails, the query falls back to a keyword search, so
    * a search still returns what it can, including nodes minted without an
@@ -553,14 +614,10 @@ async function matchClaimImpl(input: {
     let note: string | undefined;
     if (artifact) {
       try {
-        let embedding: number[] | null = null;
-        try {
-          embedding = await generateEmbedding(query);
-        } catch (err) {
-          note =
-            `Search by meaning is unavailable (${err instanceof Error ? err.message : String(err)}); ` +
-            `these results are a search on the words of your query.`;
-        }
+        const embedded = await embedQuery(query, "a search on the words of your query");
+        const embedding = embedded.embedding;
+        note = embedded.note;
+        if (embedderFault !== null) return stoppedByFault();
         const found = [
           ...(await searchArtifacts({
             subtype: artifact.subtype,
@@ -598,14 +655,10 @@ async function matchClaimImpl(input: {
       return JSON.stringify({ query, ...(keywords ? { keywords } : {}), count: hits.length, results: hits, ...(note ? { note } : {}) });
     }
     try {
-      let embedding: number[] | null = null;
-      try {
-        embedding = await generateEmbedding(query);
-      } catch (err) {
-        note =
-          `Search by meaning is unavailable (${err instanceof Error ? err.message : String(err)}); ` +
-          `these results are a keyword search on your query.`;
-      }
+      const embedded = await embedQuery(query, "a keyword search on your query");
+      const embedding = embedded.embedding;
+      note = embedded.note;
+      if (embedderFault !== null) return stoppedByFault();
       if (embedding) {
         // Retrieval, not decision: keep a low floor so negations and
         // alternate framings that embed far apart still surface (#25).
@@ -647,7 +700,14 @@ async function matchClaimImpl(input: {
     });
   });
 
-  if (finalResult) return finalResult;
+  // Read through a function: TypeScript does not see the assignments made in
+  // the tool calls above.
+  const decided = (): MatchDecision | null => finalResult;
+  const decision = decided();
+  // A fault met on the run's last turn, or beside a submission.
+  if (embedderFault !== null) throw embedderFault;
+  if (decision?.outcome === "new" && meaningSearches === 0 && lastEmbedderFailure !== null) throw lastEmbedderFailure;
+  if (decision) return decision;
 
   // The Matcher never submitted a decision, even after the retry. This is
   // signalled as undecided, not as "new" (#419): a timeout is not a negative

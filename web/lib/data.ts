@@ -223,7 +223,7 @@ export async function loadClaimEvents(
 export async function loadClaims(
   query?: string,
   filters?: ClaimFilters,
-): Promise<{ results: SearchResultItem[]; source: DataSource }> {
+): Promise<{ results: SearchResultItem[]; source: DataSource; wordsOnly?: boolean }> {
   if (!apiConfigured()) {
     if (fixturesOff()) return { results: [], source: "live" };
     return { results: applyFilters(listClaims(), filters), source: "fixture" };
@@ -233,10 +233,10 @@ export async function loadClaims(
   const features = await loadFeatures();
   try {
     // With a query, search by meaning; without one, browse the most recent.
-    const results = query
+    const { results, wordsOnly } = query
       ? await fetchSearch(query, filters)
-      : await fetchList(40, filters);
-    return { results: listWithoutOffFeatures(results, features), source: "live" };
+      : { results: await fetchList(40, filters), wordsOnly: false };
+    return { results: listWithoutOffFeatures(results, features), source: "live", wordsOnly };
   } catch (err) {
     if (fixturesOff(err)) {
       console.error("[minerval] live claim list failed:", err);

@@ -557,12 +557,13 @@ export async function fetchTag(slug: string): Promise<TagSummary | null> {
 export async function fetchSearch(
   query: string,
   filters?: ClaimFilters,
-): Promise<SearchResultItem[]> {
+): Promise<{ results: SearchResultItem[]; wordsOnly: boolean }> {
   const qs = filterParams(filters).toString();
-  const r = await apiGet<{ results: SearchResultItem[]; total: number }>(
+  const r = await apiGet<{ results: SearchResultItem[]; total: number; note?: string }>(
     `/claims/search/${encodeURIComponent(query)}${qs ? `?${qs}` : ""}`,
   );
-  return withListDefaults(r.results);
+  // The API notes a search that could not go by meaning and matched words alone.
+  return { results: withListDefaults(r.results), wordsOnly: Boolean(r.note) };
 }
 
 export async function fetchList(
