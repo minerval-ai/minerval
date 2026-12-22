@@ -619,6 +619,21 @@ describe("what changed since the judgment, where readers already look", () => {
     expect("since_assessed" in byId.get(unjudged)!).toBe(false);
   });
 
+  it("lists a source's nodes for a mandate that did not ingest it, and names a source that is not there", async () => {
+    const c = await seedCase();
+    const { grantId } = await seedGrantWithJob({ funderId: await seedUser("other-funder"), budgetMicroUsd: 10 * OWL });
+    const read = async (source_id: string) =>
+      JSON.parse((await executeManagementTool(grantId, "claims_from_source", { source_id }))!) as {
+        total?: number; claims?: Array<{ claim_id: string }>; error?: string;
+      };
+    const out = await read(c.source);
+    expect(out.claims!.map((r) => r.claim_id)).toContain(c.parent);
+    expect(out.total).toBe(out.claims!.length);
+    const absent = randomUUID();
+    expect(await read(absent)).toEqual({ error: `No source ${absent} exists.` });
+    expect((await read("not-an-id")).error).toMatch(/not a well-formed id/);
+  });
+
   it("opens the Steward's pass, by claim id and text", async () => {
     const c = await seedCase();
     await assess(c.a);
