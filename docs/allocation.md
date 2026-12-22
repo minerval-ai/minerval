@@ -149,7 +149,7 @@ mission would need:
   discovered; each is priced, escrow-bounded, and executes through the
   ledger, a stewarding item as a standing order the mandate commissions
   (below, "A plan item is a standing order"); and **change what the plan
-  has ordered** (amend_plan_items): the tier or budget of a standing
+  has ordered** (amend_plan_items): the tier, budget or `after` of a standing
   order whose pass is not yet running, or its withdrawal, with any budget
   it held returned;
 - **hold a reserve** (set_reserve; "Pace and reserve", below), **add to
@@ -1853,14 +1853,18 @@ review passes and the funder's conversation alike). An item's work has
 *started* once its pass is running. Until then, whether the order is
 waiting for room, blocked, or placed and waiting its turn in the queue,
 and wherever the item sits in the plan, the Grantmaker may give it
-another variant or budget, or withdraw it. A budget the order already
+another variant, budget or `after`, or withdraw it. A budget the order already
 holds is released at once, back to the escrow and the pace's room; an
 amended order is asked for again on its new terms in the same call, and
 a withdrawn item reads `cancelled` with the Grantmaker's note, stays in
 the plan as a record, and is never asked for again. A pass that is
 running or has run is left as it is: money being spent is not taken from
 under a run. A deepen item is several passes, so the rule holds for each:
-a change reaches every pass of the item that has not started. Items are
+a change reaches every pass of the item that has not started, and its
+`after`, which holds the node's pass, changes until that pass has begun.
+An order given an `after` is released and waits from that moment, as a new
+item would; one whose `after` is emptied is placed at once, or keeps its
+place if it was placed already (#1817). Items are
 named by index and node, both checked, and a call is refused whole, with
 each reason, if any of its changes cannot be made. Before this a plan
 was append-only for the review pass, and `adjust_plan` could replace

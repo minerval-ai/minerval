@@ -89,7 +89,7 @@ const RETRY =
   `and at the start of each review pass, and places it as soon as the room is there`;
 
 /** What a Grantmaker can do about an order that is not running yet, said on each one that waits. */
-export const AMEND_HINT = "amend_plan_items changes this item's tier or budget, or withdraws it";
+export const AMEND_HINT = "amend_plan_items changes this item's tier, budget or after, or withdraws it";
 
 /**
  * Said on an order the pace cannot cover: it does not hold the plan.

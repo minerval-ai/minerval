@@ -1553,14 +1553,16 @@ export const AMEND_PLAN_ITEMS: Tool = {
     "Change or withdraw standing orders of your plan (assess, reassess and deepen items) that have not " +
     "started, wherever they sit in the plan. An item's work has started once its pass is running. Until " +
     "then, whether its order is waiting for room, blocked, or already commissioned and waiting its turn " +
-    "in the queue, you can give it another variant (standard or strong), another budget_owls, or " +
-    "withdraw it. A budget the order already holds comes straight back to your escrow and the pace's " +
+    "in the queue, you can give it another variant (standard or strong), another budget_owls or " +
+    "another after (the plan's ingests its pass waits for), or withdraw it. A budget the order already holds comes straight back to your escrow and the pace's " +
     "room. An amended order is asked for again on its new terms in this same call, under the same pace, " +
     "reserve and escrow as any order; a withdrawn item reads cancelled with your note, stays in the plan " +
     "as a record, and orders nothing more. A pass that is running or has run is left as it is: a done " +
     "item is refused, and so is a running assess or reassess item. A deepen item is several passes, so " +
     "the change reaches each pass of it that has not started: its node's pass if that has not begun, " +
-    "and the children it has not ordered or whose passes have not begun. Name each item by its index " +
+    "and the children it has not ordered or whose passes have not begun; its after changes until its " +
+    "node's pass has begun. An item given an after waits from this call, holding no money, as a new " +
+    "item would. Name each item by its index " +
     "(extend_plan's result and grant_overview give it) and its claim_id, which is checked so a plan " +
     "rewritten since you read it is not changed by position. All the changes are checked first and none " +
     "is made if one is refused. The result gives each item's new standing and what came back. This is " +
@@ -1583,6 +1585,13 @@ export const AMEND_PLAN_ITEMS: Tool = {
               description:
                 "The budget of each pass the item commissions, in owls; null for the pass's current " +
                 "estimate on the item's tier. Leave it out to keep what the item has.",
+            },
+            after: {
+              type: ["array", "null"],
+              items: { type: "string" },
+              description:
+                "The urls of the plan's ingest items its pass waits for, in place of the ones it named; " +
+                "an empty list or null for none. Leave it out to keep what the item has.",
             },
             withdraw: { type: "boolean", description: "true to withdraw the item instead of changing it." },
           },

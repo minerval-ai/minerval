@@ -60,6 +60,27 @@ export const AFTER_INGESTS_MAX_WAIT_HOURS = 12;
 /** The most ingest URLs one item may wait for. */
 const AFTER_MAX_URLS = 20;
 
+/** An item's `after` as stored: each url once, trimmed. */
+export const normalizeAfter = (after: readonly unknown[]): string[] => [
+  ...new Set(after.map((u) => String(u).trim()).filter(Boolean)),
+];
+
+/** Why an assess, reassess or deepen item cannot wait for these ingests, or null when it can. */
+export function afterProblem(action: string, after: unknown, ingestUrls: ReadonlySet<string>): string | null {
+  if (!Array.isArray(after) || after.length > AFTER_MAX_URLS) {
+    return `an item's after is a list of at most ${AFTER_MAX_URLS} urls of ingest items in the plan`;
+  }
+  for (const url of after) {
+    if (typeof url !== "string" || !ingestUrls.has(url.trim())) {
+      return (
+        `${action === "assess" ? "an" : "a"} ${action} item's after names ${String(url)}, which is ` +
+        `not the url of an ingest item in this plan: after waits for the plan's own ingests, by their exact url`
+      );
+    }
+  }
+  return null;
+}
+
 /** The longest wording a proposal carries, at every door (contribution-service.ts). */
 export const PROPOSAL_TEXT_MAX_CHARS = 2000;
 
@@ -311,7 +332,8 @@ export const PLAN_KIND_RULES =
   `at most ${AFTER_INGESTS_MAX_WAIT_HOURS} hours from when it could first ` +
   "have been placed, so a stuck extraction cannot hold it forever: past " +
   "that its pass is placed without them, and a reassess item later is the " +
-  "way to weigh them. Leave after off a pass whose node the sources do not " +
+  "way to weigh them. amend_plan_items changes an item's after until its " +
+  "pass is running. Leave after off a pass whose node the sources do not " +
   "bear on, or that should run now regardless. " +
   "ingest: an http(s) url; executes in plan order from your escrow. It " +
   "extracts the document's claims and matches them to the graph, and " +
@@ -609,17 +631,8 @@ export function validatePlanItems(
         return `${item.action === "assess" ? "an" : "a"} ${item.action} item's budget_owls is a number of owls above zero (got: ${String(item.budget_owls)}); omit it for the pass's estimate`;
       }
       if (item.after !== undefined && item.after !== null) {
-        if (!Array.isArray(item.after) || item.after.length > AFTER_MAX_URLS) {
-          return `an item's after is a list of at most ${AFTER_MAX_URLS} urls of ingest items in the plan`;
-        }
-        for (const url of item.after) {
-          if (typeof url !== "string" || !ingestUrls.has(url.trim())) {
-            return (
-              `${item.action === "assess" ? "an" : "a"} ${item.action} item's after names ${String(url)}, which is ` +
-              `not the url of an ingest item in this plan: after waits for the plan's own ingests, by their exact url`
-            );
-          }
-        }
+        const problem = afterProblem(item.action, item.after, ingestUrls);
+        if (problem) return problem;
       }
     } else if (item.after !== undefined && item.after !== null) {
       return `after is for assess, reassess and deepen items: a ${item.action} item does not wait for ingests`;
@@ -764,7 +777,7 @@ export function normalizePlanItems(items: readonly PlanItem[], stamp?: PlanItemS
         ? { budget_owls: Number(it.budget_owls) }
         : {}),
       ...(["assess", "reassess", "deepen"].includes(it.action) && Array.isArray(it.after) && it.after.length > 0
-        ? { after: [...new Set(it.after.map((u) => String(u).trim()).filter(Boolean))] }
+        ? { after: normalizeAfter(it.after) }
         : {}),
       ...(it.is_calibration !== undefined ? { is_calibration: !!it.is_calibration } : {}),
       ...(it.lifetime_cap_owls !== undefined ? { lifetime_cap_owls: Number(it.lifetime_cap_owls) } : {}),

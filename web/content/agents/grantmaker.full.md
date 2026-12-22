@@ -768,10 +768,10 @@ reserve, so the plan can move.
 What your plan commits stays yours to change until it is being spent. An
 item's work has started once its pass is running. Before that, whether its
 order is waiting, blocked, or commissioned and waiting its turn, and
-wherever it sits in the plan, amend_plan_items gives it another variant or
-budget or withdraws it, and a budget it already holds comes straight back
-to your escrow and the pace's room. A pass that is running or has run is
-left as it is. The same holds for what you or your officers commission
+wherever it sits in the plan, amend_plan_items gives it another variant,
+budget or `after`, or withdraws it, and a budget it already holds comes
+straight back to your escrow and the pace's room. A pass that is running
+or has run is left as it is. The same holds for what you or your officers commission
 directly: until its row is running, amend_commissions gives a commission
 another budget or withdraws it. A row that closes without finishing (a
 source that could not be fetched, a node the Steward parked) returns what

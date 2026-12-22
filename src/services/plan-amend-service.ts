@@ -13,13 +13,15 @@
  * an item's work has STARTED once its pass is running. Until then, whether
  * the order is waiting for room, blocked, or placed and waiting its turn in
  * the queue, and wherever the item sits in the plan, its Grantmaker may
- * change its tier or budget or withdraw it. A budget the order already
+ * change its tier, its budget or the ingests it waits for (`after`), or
+ * withdraw it. A budget the order already
  * holds comes straight back to the escrow and the pace's room, and an
  * amended order is asked for again on its new terms in the same call. A
  * pass that is running or has run is left exactly as it is: money being
  * spent is not taken from under a run. A deepen item is several passes, so
  * the rule applies to each: a change reaches every pass of the item that
- * has not started.
+ * has not started; what it waits for is its node's pass's, and changes
+ * until that one has begun.
  *
  * No count bounds any of this. What an amended order may hold is bounded
  * where every order is: by the pace, the reserve and the escrow.
@@ -32,6 +34,7 @@ import {
   type PlanItemLedger,
   type PlanItemOutcome,
 } from "./action-service.js";
+import { afterProblem, normalizeAfter } from "./grant-service.js";
 import { microUsdToOwls } from "./owl.js";
 import { orderTier, releaseStandingOrder } from "./standing-order-service.js";
 
@@ -43,6 +46,8 @@ export interface PlanItemChange {
   variant?: string;
   /** A number of owls per pass, or null for the pass's estimate on the item's tier. */
   budget_owls?: number | null;
+  /** The ingests its pass waits for, in place of those it named; empty or null for none. */
+  after?: string[] | null;
   withdraw?: boolean;
 }
 
@@ -56,6 +61,7 @@ export type AmendResult =
         change: string;
         variant?: string;
         budget_owls?: number | null;
+        after?: string[];
         ledger: PlanItemLedger | null;
       }>;
       /** Budget the changed items held and no longer hold, before any re-placement. */
@@ -69,7 +75,9 @@ const STEWARDING = new Set(["assess", "reassess", "deepen"]);
 const a = (action: string) => `${/^[aeiou]/.test(action) ? "an" : "a"} ${action}`;
 
 /** Why a change to this item is refused, or null when it can be made. */
-function refusal(item: MaterializablePlanItem | undefined, c: PlanItemChange, total: number): string | null {
+function refusal(items: readonly MaterializablePlanItem[], c: PlanItemChange): string | null {
+  const item = items[c.index];
+  const total = items.length;
   const at = `item ${c.index}`;
   if (!item) return `${at}: the plan has ${total} item${total === 1 ? "" : "s"}, numbered from 0; read grant_overview for each item's index`;
   if (!STEWARDING.has(item.action)) {
@@ -101,13 +109,13 @@ function refusal(item: MaterializablePlanItem | undefined, c: PlanItemChange, to
     );
   }
   if (c.withdraw) {
-    if (c.variant !== undefined || c.budget_owls !== undefined) {
-      return `${at}: give withdraw, or a new variant and/or budget_owls, not both`;
+    if (c.variant !== undefined || c.budget_owls !== undefined || c.after !== undefined) {
+      return `${at}: give withdraw, or a new variant, budget_owls and/or after, not both`;
     }
     return null;
   }
-  if (c.variant === undefined && c.budget_owls === undefined) {
-    return `${at}: say what to change: variant, budget_owls, or withdraw: true`;
+  if (c.variant === undefined && c.budget_owls === undefined && c.after === undefined) {
+    return `${at}: say what to change: variant, budget_owls, after, or withdraw: true`;
   }
   if (c.variant !== undefined && !orderTier(c.variant)) {
     return `${at}: variant is standard or strong (got: ${String(c.variant)})`;
@@ -117,6 +125,17 @@ function refusal(item: MaterializablePlanItem | undefined, c: PlanItemChange, to
     !(typeof c.budget_owls === "number" && Number.isFinite(c.budget_owls) && c.budget_owls > 0)
   ) {
     return `${at}: budget_owls is a number of owls above zero, or null for the pass's estimate on the item's tier (got: ${String(c.budget_owls)})`;
+  }
+  if (c.after !== undefined) {
+    if (status === "running" || item.ledger?.ran_at) {
+      return `${at}: the pass on its node ${item.ledger?.ran_at ? "has run" : "is running"}, so there is nothing left for after to hold back`;
+    }
+    const problem = afterProblem(
+      item.action,
+      c.after ?? [],
+      new Set(items.filter((i) => i.action === "ingest" && i.url).map((i) => i.url!.trim()))
+    );
+    if (problem) return `${at}: ${problem}`;
   }
   if (!orderTier(c.variant ?? item.variant)) {
     return `${at} names no variant yet: give one (standard or strong) with this change, since nothing is commissioned on a tier nobody chose`;
@@ -170,8 +189,8 @@ export async function releaseUnstartedOrders(
 }
 
 /**
- * Change the tier or budget of standing orders that have not started, or
- * withdraw them. All of the changes are checked first and none is made if
+ * Change the tier, budget or `after` of standing orders that have not
+ * started, or withdraw them. All of the changes are checked first and none is made if
  * one is refused, so the caller reads one answer. The plan is materialized
  * in the same call: an amended order is placed again on its new terms if
  * the room is there, and each item's standing comes back.
@@ -204,7 +223,7 @@ export async function amendPlanItems(input: {
   }
   const items = grant.plan?.items ?? [];
   const problems = changes
-    .map((c) => refusal(items[c.index], c, items.length))
+    .map((c) => refusal(items, c))
     .filter((p): p is string => Boolean(p));
   if (problems.length > 0) {
     return { ok: false, problem: `nothing was changed. ${problems.join(". ")}.` };
@@ -218,8 +237,12 @@ export async function amendPlanItems(input: {
   for (const c of changes) {
     const item = items[c.index]!;
     const patch: Record<string, unknown> = {};
-    let drop: string[] = [];
+    const drop: string[] = [];
     let change: string;
+    const had = Array.isArray(item.after) ? normalizeAfter(item.after) : [];
+    const after = c.after === undefined ? had : normalizeAfter(c.after ?? []);
+    const afterChanged = !c.withdraw && (after.length !== had.length || after.some((u) => !had.includes(u)));
+    let orderKept = false;
     if (c.withdraw) {
       patch.withdrawn = { at, note };
       change = "withdrawn";
@@ -228,16 +251,27 @@ export async function amendPlanItems(input: {
       const budget = c.budget_owls === undefined ? item.budget_owls : c.budget_owls;
       patch.variant = tier;
       if (typeof budget === "number" && budget > 0) patch.budget_owls = budget;
-      else drop = ["budget_owls"];
+      else drop.push("budget_owls");
+      if (after.length > 0) patch.after = after;
+      else drop.push("after");
       patch.amended = { at, note };
-      const same =
+      const sameTerms =
         tier === orderTier(item.variant) &&
         (Number(item.budget_owls) > 0 ? Number(item.budget_owls) : null) ===
           (typeof budget === "number" && budget > 0 ? budget : null);
+      const same = sameTerms && !afterChanged;
       change = same
-        ? "unchanged: it already has that tier and budget"
+        ? "unchanged: it already has those terms"
         : `now ${tier}, ` +
-          (typeof budget === "number" && budget > 0 ? `${budget} owls a pass` : "at the pass's estimate");
+          (typeof budget === "number" && budget > 0 ? `${budget} owls a pass` : "at the pass's estimate") +
+          (afterChanged
+            ? after.length > 0
+              ? `, after ${after.length} of the plan's ingests`
+              : ", waiting for no ingest"
+            : "");
+      // An order already placed has nothing left to wait for: to name no
+      // ingest leaves it where it is in the queue.
+      orderKept = sameTerms && after.length === 0;
       if (same) {
         said.set(c.index, change);
         continue;
@@ -265,7 +299,15 @@ export async function amendPlanItems(input: {
     // item reads as not yet placed, and the materializer below asks for its
     // order again on the new terms; a withdrawn item's standing is written
     // by the materializer, which is told what came back.
-    const res = await releaseUnstartedOrders(input.grantId, c.index, items);
+    const res = orderKept
+      ? { releasedMicroUsd: 0, ledger: item.ledger }
+      : await releaseUnstartedOrders(input.grantId, c.index, items);
+    if (afterChanged && res.ledger && !res.ledger.order) {
+      // Its wait is counted from now, and a pass someone else has paid for
+      // on the node no longer stands in for the one that is to wait.
+      const { after_wait_from: _w, action_id, exclusion_group, ...rest } = res.ledger;
+      res.ledger = after.length > 0 ? rest : { ...rest, action_id, exclusion_group };
+    }
     returned += res.releasedMicroUsd;
     if (c.withdraw) {
       if (res.releasedMicroUsd > 0) {
@@ -319,7 +361,7 @@ export async function amendPlanItems(input: {
         action: item.action,
         ...(item.claim_id ? { claim_id: item.claim_id } : {}),
         change,
-        ...(item.withdrawn ? {} : { variant: item.variant, budget_owls: item.budget_owls ?? null }),
+        ...(item.withdrawn ? {} : { variant: item.variant, budget_owls: item.budget_owls ?? null, after: item.after ?? [] }),
         ledger: byIndex.get(index)?.ledger ?? item.ledger ?? null,
       };
     }),

@@ -192,8 +192,8 @@ window has no room for waits. A waiting order does not hold the ones
 after it: each look goes through the plan in order and places every order
 the room covers, so earlier items have first claim on it and a large
 order can be passed over while smaller ones after it are placed. Until an
-order's pass is running you can change its tier or budget or withdraw it
-(amend_plan_items), and a budget it holds comes back at once. Your reserve
+order's pass is running you can change its tier, its budget or the ingests
+it waits for, or withdraw it (amend_plan_items), and a budget it holds comes back at once. Your reserve
 (`set_reserve`) is the money only you may commit: a mandate that should
 spend as the work arrives keeps part back for the directions worth
 pursuing once the first results are in, and plan orders and officers'

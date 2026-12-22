@@ -2259,7 +2259,12 @@ async function materializePlanItem(
     let afterFrom: string | undefined;
     if (!ran && !item.ledger?.order && !item.ledger?.action_id && Array.isArray(item.after) && item.after.length > 0) {
       const gate = await ingestsGate(item.after, item.ledger?.after_wait_from);
-      if (gate.wait) return gate.wait;
+      if (gate.wait) {
+        // A deepen item told to wait after its children's passes were ordered
+        // keeps those that had begun on record (plan-amend-service.ts).
+        const { children } = item.ledger ?? {};
+        return children?.length ? { ...gate.wait, children } : gate.wait;
+      }
       afterNote = gate.note;
       afterFrom = gate.from;
     }
