@@ -342,7 +342,10 @@ target's judgment — money moves between mandates; command never does.
 headroom checks add up: **spent** is the allocation shares its runs
 consumed plus whatever its job metered that no share accounts for (a
 ledger run metered to the job is in both and counts once); **held** is
-the unspent part of allocations not yet released; then **regranted**
+the unspent part of allocations not yet released, less what a run still
+going has already spent of its own (each metered call carries its ledger
+row, `llm_usage.action_id`, so a run's spend moves from held to spent as it
+is made and is never in both); then **regranted**
 and the **prize** term (below). Spent, held, regranted and prizes are its
 committed money, and the escrow less committed is what **remains**, so
 the figures add up to the escrow in every report (#849).

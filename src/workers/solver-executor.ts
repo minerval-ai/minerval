@@ -267,6 +267,7 @@ async function serveAttemptAction(
         ...(funder.userId ? { userId: funder.userId } : {}),
         ...(funder.jobId ? { jobId: funder.jobId } : {}),
         claimId: claim.id,
+        actionId: action.id,
       },
       () =>
         withCostMeter(() =>

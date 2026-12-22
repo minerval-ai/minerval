@@ -3783,6 +3783,11 @@ export const llmUsage = pgTable(
     // same reason as jobId/claimId: metering stays a cheap, unconditional
     // insert, and a run row written fire-and-forget may not exist yet.
     runId: uuid("run_id"),
+    // The ledger row whose run made the call: what a run still going has
+    // spent of the money held for it (regrant-service.ts,
+    // runningMeteredSql). Plain uuid, no FK, like jobId. NULL outside a
+    // ledger run and on rows from before the column.
+    actionId: uuid("action_id"),
     requestId: text("request_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -3803,6 +3808,10 @@ export const llmUsage = pgTable(
     // spend, grantEscrowBreakdown) is read from the index alone.
     index("idx_llm_usage_job").on(table.jobId, table.costMicroUsd),
     index("idx_llm_usage_run").on(table.runId),
+    // What a ledger row's run has metered since it started (runningMeteredSql).
+    index("idx_llm_usage_action")
+      .on(table.actionId, table.createdAt)
+      .where(sql`action_id IS NOT NULL`),
   ]
 );
 
@@ -4603,6 +4612,10 @@ export const actions = pgTable(
     faultSince: timestamp("fault_since", { withTimezone: true }),
     faultAttempts: integer("fault_attempts").notNull().default(0),
     retryAfter: timestamp("retry_after", { withTimezone: true }),
+    // When the run now holding the row claimed it (claimAction). A row is
+    // reused for each pass on its group and updated_at moves during a run,
+    // so this is what tells this run's metered calls from an earlier one's.
+    runStartedAt: timestamp("run_started_at", { withTimezone: true }),
     // Why a cancelled row was cancelled, in words its payer can read (a
     // fetch the site refused, a document too long to read), written with
     // the cancel by cancelActionGroup (#1045). Never a provider's or the

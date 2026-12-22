@@ -1765,6 +1765,13 @@
       "when": 1797966690847,
       "tag": "0251_views",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1797974957551,
+      "tag": "0252_running_spend",
+      "breakpoints": true
     }
   ]
 }
