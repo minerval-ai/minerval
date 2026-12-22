@@ -2,8 +2,8 @@ import Link from "next/link";
 import { auth } from "@/auth";
 import { accountApiConfigured } from "@/lib/account-api";
 import { fetchGraphGate, listMyGraphs } from "@/lib/your-graph";
-import { ReleaseView } from "@/app/home/graph/Gate";
-import { ViewStanding } from "@/app/home/graph/sections";
+import { ReleaseView } from "./ViewReleaseForms";
+import { ViewStanding } from "./ViewStanding";
 
 // On the page of a view held in a private graph (docs/private-graphs.md,
 // "A view released to everyone"): whether its graph releases it, where its
@@ -16,7 +16,9 @@ export async function ViewReleaseSection({ viewId, label }: { viewId: string; la
   const externalId = session.externalId;
   const graph = (await listMyGraphs(externalId).catch(() => [])).find((g) => g.labels.some((l) => l.name === label));
   const gate = graph ? await fetchGraphGate(externalId, graph.id).catch(() => null) : null;
-  if (!graph || !gate?.view_mode) return null;
+  // Each label of a graph has a gate of its own, and the view goes through its label's.
+  const mode = gate?.boundaries.find((b) => b.label === label)?.view_mode;
+  if (!graph || !gate || !mode) return null;
   const view = gate.views?.find((v) => v.view_id === viewId) ?? null;
   const there = gate.destination.in_words;
   return (
@@ -39,15 +41,15 @@ export async function ViewReleaseSection({ viewId, label }: { viewId: string; la
             {view?.releasing
               ? "Stopped, no later version is released, and what was released stays where anyone reads it."
               : `${
-                  gate.view_mode === "person"
+                  mode === "person"
                     ? "Each version its Steward has judged is read by the Redactor and then waits for you"
-                    : gate.view_mode === "redactor"
+                    : mode === "redactor"
                       ? "Each version its Steward has judged goes if the Redactor lets it through"
                       : "Each version goes as soon as its Steward has judged it"
                 }. What has been released cannot be taken back.${
-                  gate.view_mode === "open" ? "" : ` A run of the Redactor costs about ${gate.redactor_run_estimate_owls} owls, from the balance of the graph's owner.`
+                  mode === "open" ? "" : ` A run of the Redactor costs about ${gate.redactor_run_estimate_owls} owls, from the balance of the graph's owner.`
                 }`}{" "}
-            <Link href="/home/boundary#views">Who decides</Link>
+            <Link href="/gates">Who decides</Link>
           </p>
           <ReleaseView graphId={graph.id} viewId={viewId} releasing={Boolean(view?.releasing)} />
         </>

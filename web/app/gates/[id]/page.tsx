@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { can, viewer } from "@/components/admin/access";
+import { fetchGraphGate } from "@/lib/your-graph";
+import { can, gateViewer } from "@/components/admin/access";
+import { ViewStanding } from "@/components/artifact/ViewStanding";
 import { WorkForm } from "@/components/work/WorkForm";
 import {
   Banner,
@@ -31,6 +33,7 @@ import { capital } from "@/lib/inside-words";
 import { british } from "@/lib/outside-api";
 import { addRuleAction, endRuleAction, gateSettingsAction, savePolicyVersionAction, tryRedactorAction } from "../actions";
 import {
+  flowShort,
   KIND_SHORT,
   MODES,
   SCOPE_SHORT,
@@ -58,7 +61,7 @@ export const dynamic = "force-dynamic";
 // sees the tabs of what they may see: the backlog only, the policy only, or
 // all of it.
 
-type Tab = "waiting" | "rules" | "policy" | "try" | "settings";
+type Tab = "waiting" | "rules" | "proposed" | "views" | "policy" | "try" | "settings";
 
 export default async function BoundaryPage({
   params,
@@ -73,9 +76,9 @@ export default async function BoundaryPage({
     saved?: string;
   }>;
 }) {
-  const who = await viewer();
-  if (!who) return null;
   const { id } = await params;
+  const who = await gateViewer(`/gates/${id}`);
+  if (!who) return null;
   const sp = await searchParams;
   const { rows, gates, backlog } = await loadBoundaries(who.externalId);
   const row = rows.find((r) => r.id === id);
@@ -85,6 +88,8 @@ export default async function BoundaryPage({
   const available: Tab[] = [
     ...(row.backlog || gate ? (["waiting"] as const) : []),
     ...(gate ? (["rules"] as const) : []),
+    // What a private graph has offered, and where each wording went.
+    ...(gate?.graph_id ? (["proposed", "views"] as const) : []),
     ...(row.policy ? (["policy"] as const) : []),
     // Trying the Redactor runs it at the label the pages are written at, so it is for a gate's authority who reads that label.
     ...(gate && row.policy?.from_label ? (["try"] as const) : []),
@@ -112,11 +117,11 @@ export default async function BoundaryPage({
         crumbs={[{ href: "/gates", label: "Boundaries" }]}
         title={
           <span className="w-gates-title">
-            <Boundary from={row.from} to={row.to} />
+            <Boundary from={row.from} to={row.to} words={row.words} />
           </span>
         }
         sub={[
-          gate ? (gate.flow === "everything" ? "Everything" : "Asked for") : null,
+          gate ? flowShort(gate) : null,
           row.backlog ? `${row.backlog.items_waiting} waiting` : null,
           lines.length > 0 ? `oldest ${hoursShort(oldestHours(lines))}` : null,
           row.policy ? `policy v${row.policy.version}` : null,
@@ -142,22 +147,24 @@ export default async function BoundaryPage({
             key: t,
             href: `${base}?tab=${t}`,
             label:
-              t === "waiting" ? "Waiting" : t === "rules" ? "Rules" : t === "policy" ? `Policy v${row.policy!.version}` : t === "try" ? "Try the Redactor" : "Settings",
-            count: t === "waiting" ? (row.backlog?.items_waiting ?? 0) : t === "rules" ? gate!.settings.length : undefined,
+              t === "waiting" ? "Waiting" : t === "rules" ? "Rules" : t === "proposed" ? "Proposed" : t === "views" ? "Views" : t === "policy" ? `Policy v${row.policy!.version}` : t === "try" ? "Try the Redactor" : "Settings",
+            count: t === "waiting" ? (row.backlog?.items_waiting ?? 0) : t === "rules" ? gate!.settings.length : t === "views" ? (gate!.views_released ?? 0) : undefined,
           }))}
         />
       )}
 
       {tab === "waiting" && <Waiting row={row} note={backlog?.note} />}
       {tab === "rules" && gate && gates && <Rules gate={gate} gates={gates} mandates={mandates} nodes={nodes} />}
+      {tab === "proposed" && gate?.graph_id && <ProposedTab graphId={gate.graph_id} externalId={who.externalId} />}
+      {tab === "views" && gate?.graph_id && gates && <ViewsTab gate={gate} gates={gates} graphId={gate.graph_id} externalId={who.externalId} />}
       {tab === "policy" && (
-        <PolicyTab row={row} administers={can(who, "administer")} externalId={who.externalId} asked={sp.policy} version={sp.version} saved={sp.saved === "1"} />
+        <PolicyTab row={row} administers={gate?.you_may_set.the_gate_as_a_whole ?? can(who, "administer")} externalId={who.externalId} asked={sp.policy} version={sp.version} saved={sp.saved === "1"} />
       )}
-      {tab === "try" && gate && <TryTab row={row} administers={can(who, "administer")} externalId={who.externalId} />}
+      {tab === "try" && gate && <TryTab row={row} administers={gate?.you_may_set.the_gate_as_a_whole ?? can(who, "administer")} externalId={who.externalId} />}
       {tab === "settings" && gate && gates && <Settings gate={gate} gates={gates} mandates={mandates} />}
 
       {drawer && gate && gates && (
-        <Drawer title="Add rule" close={`${base}?tab=rules`}>
+        <Drawer title={gate.graph_id ? "Add rule for wordings" : "Add rule"} close={`${base}?tab=rules`}>
           <RuleForm gate={gate} gates={gates} mandates={mandates} from={row.from} />
         </Drawer>
       )}
@@ -287,6 +294,7 @@ function Rules({ gate, gates, mandates, nodes }: { gate: Gate; gates: Gates; man
     </table>
   );
 
+  if (gate.graph_id) return <GraphRules gate={gate} gates={gates} />;
   return (
     <>
       <TowardTheRedactor gate={gate} gates={gates} />
@@ -364,6 +372,190 @@ function Rules({ gate, gates, mandates, nodes }: { gate: Gate; gates: Gates; man
                       <span className="w-muted">The deployment</span>
                     )}{" "}
                     <span className="w-faint">· {shortDay(s.set_at)}</span>
+                  </td>
+                  <td className="w-act">
+                    {mayEnd(gate, s) && (
+                      <WorkForm action={endRuleAction} submit="End rule" inline danger>
+                        <input type="hidden" name="setting_id" value={s.setting_id} />
+                      </WorkForm>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Section>
+    </>
+  );
+}
+
+/**
+ * What a private graph has offered through its gate: who it proposes as,
+ * what the Redactor's run costs and who pays, and where each wording went
+ * on the other side (docs/private-graphs.md, "What leaves a graph").
+ */
+async function ProposedTab({ graphId, externalId }: { graphId: string; externalId: string }) {
+  const graph = await fetchGraphGate(externalId, graphId).catch(() => null);
+  if (!graph) return <Empty>What this graph has proposed could not be read just now. Try again in a moment.</Empty>;
+  return (
+    <>
+      <Card>
+        <div className="w-gates-kv">
+          <Kv
+            rows={[
+              graph.acts_as && [
+                "Proposes as",
+                <span key="a">
+                  <Link href={`/contributors/${graph.acts_as.contributor_id}`}>{graph.acts_as.name}</Link>, a name that says nothing of whose graph
+                  it is
+                </span>,
+              ],
+              ["The Redactor's run", `About ${graph.redactor_run_estimate_owls} owls for the wordings of one look, paid from the owner's balance. With too little there, they wait.`],
+            ]}
+          />
+        </div>
+      </Card>
+      {graph.proposals.length > 0 && (
+        <Table label="Each wording offered">
+          <thead>
+            <tr>
+              <th>Wording</th>
+              <th>Where it stands</th>
+              <th>Offered</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {graph.proposals.slice(0, 200).map((p) => (
+              <tr key={p.id}>
+                <td style={{ maxWidth: 520 }}>
+                  <Link href={`/claims/${p.became_node_id ?? p.node_id}`}>{p.text}</Link>
+                </td>
+                <td>{p.in_words}</td>
+                <td className="w-faint">{shortDay(p.offered_at)}</td>
+                <td>{p.contribution_id && <Link href={`/contributions/${p.contribution_id}`}>The proposal and its review</Link>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </>
+  );
+}
+
+const VIEW_CHOICES = [
+  ["person", "The Redactor, then you", "Each version waits until you have released it."],
+  ["redactor", "The Redactor", "A version it leaves whole goes. One it removes a passage from or holds stays, until you release it."],
+  ["open", "Nobody", "Each version goes as written once its Steward has judged it, and nothing reads it first."],
+] as const;
+
+/**
+ * The views a private graph releases through this gate, and who decides
+ * whether a version goes (docs/private-graphs.md, "A view released to
+ * everyone"). A release is started and stopped on the view's own page.
+ */
+async function ViewsTab({ gate, gates, graphId, externalId }: { gate: Gate; gates: Gates; graphId: string; externalId: string }) {
+  const graph = await fetchGraphGate(externalId, graphId).catch(() => null);
+  if (!graph) return <Empty>The views this graph releases could not be read just now. Try again in a moment.</Empty>;
+  const views = (graph.views ?? []).filter((v) => v.label === gate.from);
+  const mode = modeOfKind(gate, "view");
+  return (
+    <>
+      <Section title="Views it releases" aside={gate.views_released ? undefined : "none"}>
+        <p className="w-help">
+          A view is released from its own page. Anyone then reads it at an address of its own, as this graph&apos;s assessment and not
+          as {graph.destination.in_words}&apos;s: its title, specification and content, the wording and judgment of each node in it, and what
+          its Steward says of it. It goes whole or not at all, each version in its turn, and cannot be taken back.
+        </p>
+        {views.map((v) => (
+          <Card key={v.view_id} title={<span><Link href={`/claims/${v.view_id}`}>{v.title}</Link></span>}>
+            <ViewStanding graphId={graphId} view={v} mayDecide={graph.you_administer} />
+          </Card>
+        ))}
+      </Section>
+      <Card title="Who decides whether a version goes">
+        {gate.you_may_set.the_gate_as_a_whole ? (
+          <WorkForm action={addRuleAction} submit="Save" primary>
+            <input type="hidden" name="gate_id" value={gate.gate_id} />
+            <input type="hidden" name="kind" value="view" />
+            <input type="hidden" name="scope" value="boundary" />
+            <div className="w-options" key={mode}>
+              {VIEW_CHOICES.map(([value, name, what]) => (
+                <label className="w-option" key={value}>
+                  <input type="radio" name="mode" value={value} defaultChecked={mode === value} />
+                  <span style={{ fontSize: "inherit", color: "inherit" }}>
+                    <b>{name}</b>
+                    <span>{what}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </WorkForm>
+        ) : (
+          <ModePill mode={mode} modes={gates.modes} />
+        )}
+      </Card>
+    </>
+  );
+}
+
+/** Who decides at a private graph's gate, for the graph as a whole: the wording of new nodes here, and views under their own tab. */
+function GraphRules({ gate, gates }: { gate: Gate; gates: Gates }) {
+  const mode = modeOfKind(gate, "proposal");
+  const inForce = [...gate.settings].reverse().find((s) => s.scope === "boundary" && !s.party && (s.kind === "proposal" || s.kind === "*"));
+  const wait = inForce?.delay_hours ?? 0;
+  const to = gate.to_in_words ?? "the other side";
+  return (
+    <>
+      <Card title="Who decides">
+        <div className="w-gates-kv">
+          <Kv
+            rows={[
+              ["Wordings", <ModePill key="m" mode={mode} modes={gates.modes} />],
+              [
+                "In words",
+                mode === "redactor"
+                  ? wait > 0
+                    ? `The Redactor reads each wording under this boundary's policy. What it lets through is proposed to ${to} after ${wait} hours, and until then you can keep it in the graph. What it finds a close call it refers to you.`
+                    : `The Redactor reads each wording under this boundary's policy, and what it lets through is proposed to ${to} as soon as it is ready. What it finds a close call it refers to you.`
+                  : `The Redactor reads each wording under this boundary's policy and proposes; nothing goes to ${to} until a person who administers the graph lets it through on Review.`,
+              ],
+              [
+                "Views",
+                <span className="w-row" style={{ gap: 8 }} key="v">
+                  <ModePill mode={modeOfKind(gate, "view")} modes={gates.modes} />
+                  <Link href={`/gates/${gate.gate_id}?tab=views`}>The views it releases, and who decides</Link>
+                </span>,
+              ],
+            ]}
+          />
+        </div>
+      </Card>
+      <Section title="Rules" aside={gate.settings.length === 0 ? "none: a person decides each wording and each version of a view" : "the newest for each kind is in force"}>
+        {gate.settings.length > 0 && (
+          <Table label="Rules">
+            <thead>
+              <tr>
+                <th style={{ width: 28 }}>#</th>
+                <th>For</th>
+                <th>Mode</th>
+                <th>Wait</th>
+                <th>Set by</th>
+                <th className="w-act" />
+              </tr>
+            </thead>
+            <tbody>
+              {gate.settings.map((s, i) => (
+                <tr key={s.setting_id}>
+                  <td className="w-faint">{i + 1}</td>
+                  <td>{kindName(s.kind, gates.kinds)}</td>
+                  <td>
+                    <ModePill mode={s.mode} modes={gates.modes} />
+                  </td>
+                  <td>{(s.delay_hours ?? 0) > 0 ? `${s.delay_hours}h` : <span className="w-faint">—</span>}</td>
+                  <td>
+                    {s.set_by ?? <span className="w-muted">—</span>} <span className="w-faint">· {shortDay(s.set_at)}</span>
                   </td>
                   <td className="w-act">
                     {mayEnd(gate, s) && (
@@ -507,6 +699,7 @@ function RuleForm({ gate, gates, mandates, from }: { gate: Gate; gates: Gates; m
   const atFrom = mandates.filter((m) => !m.label || m.label === gate.from);
   const whole = gate.you_may_set.the_gate_as_a_whole;
   const only = !whole && gate.you_may_set.for_parties.length === 1 ? gate.you_may_set.for_parties[0] : null;
+  const ofGraph = !!gate.graph_id;
   return (
     <WorkForm
       action={addRuleAction}
@@ -520,7 +713,7 @@ function RuleForm({ gate, gates, mandates, from }: { gate: Gate; gates: Gates; m
     >
       <input type="hidden" name="gate_id" value={gate.gate_id} />
       <div className="w-row w-muted w-small" style={{ marginTop: -6 }}>
-        <Boundary from={from} to={gate.to_outside ? "outside" : gate.to} />
+        <Boundary from={from} to={gate.to_outside ? "outside" : gate.to} words={gate.graph_id ? { from: gate.from_in_words, to: gate.to_in_words } : undefined} />
       </div>
       <fieldset className="w-field" style={{ border: 0, margin: 0, padding: 0 }}>
         <legend
@@ -535,17 +728,36 @@ function RuleForm({ gate, gates, mandates, from }: { gate: Gate; gates: Gates; m
           Mode
         </legend>
         <div className="w-options">
-          {Object.keys(gates.modes).map((mode) => (
+          {Object.keys(gates.modes)
+            // Every wording a private graph offers is read by the Redactor: its gate is not opened.
+            .filter((mode) => !(ofGraph && mode === "open"))
+            .map((mode) => (
             <label className="w-option" key={mode} title={gates.modes[mode]}>
               <input type="radio" name="mode" value={mode} required />
               <span style={{ fontSize: "inherit", color: "inherit" }}>
                 <b>{MODES[mode]?.label ?? capital(mode)}</b>
-                <span>{MODES[mode]?.line ?? gates.modes[mode]}</span>
+                <span>{ofGraph && mode === "person" ? "Redactor proposes, the graph's administrators decide" : (MODES[mode]?.line ?? gates.modes[mode])}</span>
               </span>
             </label>
           ))}
         </div>
       </fieldset>
+      {ofGraph ? (
+        <>
+          {/* A rule added here is for the wording of new nodes, for the graph as a whole; views are set under their own tab. */}
+          <input type="hidden" name="kind" value="proposal" />
+          <input type="hidden" name="scope" value="boundary" />
+          <div className="w-field">
+            <label htmlFor="r-hold">Wait before it is proposed (hours)</label>
+            <input id="r-hold" className="w-input" type="number" name="delay_hours" min="0" max="2160" step="1" placeholder="0" />
+            <span className="w-help">
+              Where the Redactor decides, what it lets through waits this long first, and until then you can keep a wording in your graph. Left
+              empty, it goes as soon as it is ready.
+            </span>
+          </div>
+        </>
+      ) : (
+        <>
       <div className="w-gates-pair">
         <div className="w-field">
           <label htmlFor="r-kind">Applies to</label>
@@ -626,6 +838,8 @@ function RuleForm({ gate, gates, mandates, from }: { gate: Gate; gates: Gates; m
           Hold keeps each item back for a time; batching then sends what is ready together, every so many hours. Left empty, neither.
         </Tip>
       </div>
+        </>
+      )}
       {only && <div className="w-help">You consent for {only.name}: a rule you add is for its material.</div>}
       {gate.to_outside && <Lock>Changes show publicly, with their date, on each mandate your organisation has published</Lock>}
     </WorkForm>
@@ -828,7 +1042,7 @@ async function PolicyTab({
               [
                 "Who saves",
                 <span className="w-row" style={{ gap: 6 }} key="s">
-                  Administrators who read {row.from ? <Lbl name={row.from} /> : "the label it is written at"}
+                  {row.gate?.graph_id ? "The graph's administrators" : <>Administrators who read {row.from ? <Lbl name={row.from} /> : "the label it is written at"}</>}
                 </span>,
               ],
               [
@@ -868,6 +1082,55 @@ async function TryTab({ row, administers, externalId }: { row: BoundaryRow; admi
 
 // ---- settings ------------------------------------------------------------
 
+/** What a private graph's gate has to set as a whole: whether the wording of new nodes is offered at all. */
+function GraphSettings({ gate }: { gate: Gate }) {
+  const to = gate.to_in_words ?? "the other side";
+  if (!gate.you_may_set.the_gate_as_a_whole) {
+    return (
+      <Card title="Settings">
+        <div className="w-gates-kv">
+          <Kv rows={[["Offered", gate.flow_in_words]]} />
+        </div>
+        <div className="w-help" style={{ marginTop: 10 }}>
+          This is set by the graph&apos;s administrators.
+        </div>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <WorkForm action={gateSettingsAction} submit="Save" primary>
+        <input type="hidden" name="gate_id" value={gate.gate_id} />
+        <input type="hidden" name="graph" value="yes" />
+        <fieldset className="w-field" style={{ border: 0, margin: 0, padding: 0 }}>
+          <legend className="w-label" style={{ fontWeight: 500, fontSize: 12.5, marginBottom: 6, padding: 0 }}>
+            What is offered to {to}
+          </legend>
+          <div className="w-options">
+            <label className="w-option">
+              <input type="radio" name="flow" value="everything" defaultChecked={gate.flow === "everything"} />
+              <span style={{ fontSize: "inherit", color: "inherit" }}>
+                <b>The wording of each new node</b>
+                <span>
+                  Each claim, quantity or question made in the graph from now on is offered as a proposal, in its own words and nothing
+                  else: not the document it came from, the passage, or what the graph concluded about it. It goes as the rules here say.
+                </span>
+              </span>
+            </label>
+            <label className="w-option">
+              <input type="radio" name="flow" value="asked" defaultChecked={gate.flow === "asked"} />
+              <span style={{ fontSize: "inherit", color: "inherit" }}>
+                <b>Nothing</b>
+                <span>No wording is offered. What was proposed before stays proposed. A view is released from its own page, whatever is set here.</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+      </WorkForm>
+    </Card>
+  );
+}
+
 function Settings({ gate, gates, mandates }: { gate: Gate; gates: Gates; mandates: MandateListRow[] }) {
   const atFrom = mandates.filter((m) => m.label === gate.from);
   const current = gate.keep_current_mandate;
@@ -895,6 +1158,7 @@ function Settings({ gate, gates, mandates }: { gate: Gate; gates: Gates; mandate
       />
     </div>
   );
+  if (gate.graph_id) return <GraphSettings gate={gate} />;
   if (!gate.you_may_set.the_gate_as_a_whole) {
     return (
       <Card title="Settings">

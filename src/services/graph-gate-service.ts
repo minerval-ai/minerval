@@ -108,6 +108,46 @@ export function destinationInWords(): string {
   return isOpenLabel(baseLabel()) ? "the public graph" : "the graph every member here reads";
 }
 
+/**
+ * A label of a private graph in words, for the person asking: whose graph
+ * it is, and the label's own name where it is not the graph's first. Null
+ * for a label that is not a graph's.
+ */
+export async function graphLabelInWords(label: string, askerId: string): Promise<string | null> {
+  const [row] = await asOwner(() =>
+    rawQuery<{ local_name: string; is_base: boolean; owner_id: string; owner_kind: string; owner_name: string | null }>(
+      `SELECT l.local_name, (g.base_label = l.name) AS is_base, g.owner_id, c.kind AS owner_kind, c.display_name AS owner_name
+         FROM labels l JOIN private_graphs g ON g.id = l.graph_id JOIN contributors c ON c.id = g.owner_id
+        WHERE l.name = $1`,
+      [label]
+    )
+  );
+  if (!row) return null;
+  const whose = row.owner_kind === "person" && row.owner_id === askerId ? "your graph" : `the private graph of ${row.owner_name ?? "its owner"}`;
+  return row.is_base ? whose : `${whose}, at "${row.local_name}"`;
+}
+
+/**
+ * Record in a graph's own log that a setting of its gate was changed or
+ * ended through the gate's routes (docs/the-gate.md), as setGraphGate does
+ * for one changed through the graph's. Nothing for a gate that is not a graph's.
+ */
+export async function logGraphGateSetting(settingId: string, actorId: string): Promise<void> {
+  const { graphOfGate } = await import("./gate-settings-service.js");
+  const [s] = await asOwner(() =>
+    rawQuery<{ boundary_id: string; kind: string; mode: string; delay_hours: number; ended: boolean }>(
+      `SELECT boundary_id, kind, mode, delay_hours, ended_at IS NOT NULL AS ended FROM gate_settings WHERE id = $1`,
+      [settingId]
+    )
+  );
+  const graphId = s ? await graphOfGate(s.boundary_id) : null;
+  if (!s || graphId === null) return;
+  // Ended, the kind is where a gate starts.
+  const mode = s.ended ? "person" : s.mode;
+  const detail = s.kind === "view" ? { view_mode: mode } : { mode, wait_hours: String(s.ended ? 0 : s.delay_hours) };
+  await asOwner(() => rawQuery(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_set', $1, $2::jsonb, $3)`, [actorId, JSON.stringify(detail), graphId]));
+}
+
 /** The party that stands for the graph's own material at its gate, made the first time it is needed. Called as the owner. */
 async function graphParty(graph: Pick<GraphRow, "id" | "key">): Promise<string> {
   const [row] = await rawQuery<{ id: string }>(
@@ -236,7 +276,7 @@ export interface GraphGateView {
   acts_as: { contributor_id: string; name: string } | null;
   /** What the Redactor's run on one item is estimated to cost, in owls, paid from the owner's balance. */
   redactor_run_estimate_owls: number;
-  boundaries: Array<{ label: string; local_name: string; policy: { id: string; version: number; starting_text: boolean; categories: PolicyCategory[]; refer_when: string[]; saved_at: string } }>;
+  boundaries: Array<{ label: string; local_name: string; view_mode: ViewGateMode; policy: { id: string; version: number; starting_text: boolean; categories: PolicyCategory[]; refer_when: string[]; saved_at: string } }>;
   counts: Partial<Record<ProposalStanding, number>>;
   proposals: GraphProposalView[];
   /** How the gate treats a view it releases. */
@@ -312,6 +352,8 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
     const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [graphId]);
     const boundaries = await boundariesOf(graphId);
     const { mode, waitHours } = boundaries[0] ? await settingOf(boundaries[0].policy.boundary_id) : { mode: "person" as GraphGateMode, waitHours: 0 };
+    const viewModes: ViewGateMode[] = [];
+    for (const b of boundaries) viewModes.push(await viewModeOf(b.policy.boundary_id));
     const [actsAs] = graph!.contributor_id
       ? await rawQuery<{ id: string; display_name: string }>(`SELECT id, display_name FROM contributors WHERE id = $1`, [graph!.contributor_id])
       : [];
@@ -339,9 +381,10 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
       wait_hours: waitHours,
       acts_as: actsAs ? { contributor_id: actsAs.id, name: actsAs.display_name } : null,
       redactor_run_estimate_owls: Math.round(estimate / 10_000) / 100,
-      boundaries: boundaries.map((b) => ({
+      boundaries: boundaries.map((b, i) => ({
         label: b.label,
         local_name: b.local_name,
+        view_mode: viewModes[i]!,
         policy: {
           id: b.policy.id,
           version: b.policy.version,
@@ -353,7 +396,7 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
       })),
       counts,
       proposals,
-      view_mode: boundaries[0] ? await viewModeOf(boundaries[0].policy.boundary_id) : "person",
+      view_mode: viewModes[0] ?? "person",
       view_modes: { open: GATE_MODES.open, redactor: GATE_MODES.redactor, person: GATE_MODES.person },
       views: await viewReleasesAt(reads),
     };

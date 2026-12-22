@@ -368,6 +368,8 @@ export interface MyPermissions {
   }>;
   /** The labels the account may read. */
   clearance: string[];
+  /** How many private graphs the person administers. Absent from an API that predates it. */
+  graphs_administered?: number;
   raw_source_labels: string[];
   groups: string[];
   /** The verified email domain this sign-in carried, if any. Absent from an API that predates domain grants. */

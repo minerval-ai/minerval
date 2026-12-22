@@ -6,7 +6,17 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../src/db/client.js", () => ({ rawQuery: vi.fn(async () => []), withTransaction: vi.fn() }));
 
-import { matchesDefect } from "../../../src/llm/agents/request-matcher.js";
+const { script } = vi.hoisted(() => ({ script: { run: async (_opts: any): Promise<void> => {} } }));
+vi.mock("../../../src/llm/client.js", () => ({
+  toolUseLoop: vi.fn(async (opts: unknown) => {
+    await script.run(opts);
+    return { messages: [], finalResult: null };
+  }),
+}));
+vi.mock("../../../src/services/embedding-service.js", () => ({ generateEmbedding: vi.fn(async () => [0.1, 0.2]) }));
+
+import { matchesDefect, runRequestMatcher } from "../../../src/llm/agents/request-matcher.js";
+import { generateEmbedding } from "../../../src/services/embedding-service.js";
 import {
   getRequestMatcherSystemPromptBlocks,
   getRequestMatchingPrompt,
@@ -31,6 +41,37 @@ describe("submit_matches", () => {
     expect(matchesDefect([{ kind: "mandate", id: M, reason: "x" }], shown, { accountId: null, mandateId: M })).toMatch(/whoever filed/);
     expect(matchesDefect([{ kind: "account", id: A, reason: "" }], shown, none)).toMatch(/no reason/);
     expect(matchesDefect([{ kind: "account", id: A, reason: "x".repeat(MATCH_REASON_MAX_CHARS + 1) }], shown, none)).toMatch(/at most/);
+  });
+});
+
+describe("a matching run's searches", () => {
+  const REQUEST = {
+    id: "r1", ask: "Release the records.", why: "They decide it.", satisfiedBy: "The readings.",
+    whoCould: null, addressedTo: null, bearsOnText: null, nodes: [], sources: [],
+  };
+  const down = new Error("the embedder is down");
+  const runWith = async (outcomes: Array<Error | null>) => {
+    const results: string[] = [];
+    script.run = async (opts) => {
+      for (const failure of outcomes) {
+        if (failure) vi.mocked(generateEmbedding).mockRejectedValueOnce(failure);
+        results.push(await opts.executeTool("search_candidates", { query: "meter records" }));
+      }
+      opts.onFinalTool("submit_matches", { matches: [], reasoning: "No one." });
+    };
+    return { decision: await runRequestMatcher({ request: REQUEST, exclude: none, nearby: [], model: "test-model" }), results };
+  };
+
+  it("tell the matcher when one ran on words alone, and the decision whether any ran by meaning", async () => {
+    const failed = await runWith([down, down]);
+    expect(failed.decision).toMatchObject({ submitted: true, meaningSearch: "failed" });
+    expect(JSON.parse(failed.results[0]!).note).toMatch(/Search by meaning did not run/);
+
+    expect((await runWith([down, null])).decision.meaningSearch).toBe("ran");
+    const ran = await runWith([null, down]);
+    expect(ran.decision.meaningSearch).toBe("ran");
+    expect(JSON.parse(ran.results[0]!)).not.toHaveProperty("note");
+    expect((await runWith([])).decision.meaningSearch).toBeNull();
   });
 });
 

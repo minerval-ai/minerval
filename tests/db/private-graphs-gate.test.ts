@@ -351,6 +351,11 @@ describe("a private graph's gate to the public graph", () => {
     expect(listed).toHaveLength(1);
     const gate = listed[0]!;
     expect(gate).toMatchObject({ graph_id: graph, from: label, to: "public", to_in_words: "the public graph", flow: "asked", you_may_set: { the_gate_as_a_whole: true } });
+    // It is named in words to the person asking, carries the two kinds a graph offers, and is set as a whole.
+    expect(gate.from_in_words).toBe("your graph");
+    expect(gate.starting_positions).toEqual({ proposal: "person", view: "person" });
+    expect(gate.views_released).toBe(0);
+    expect(gate.you_may_set.for_parties).toEqual([]);
     expect(gate.flow_in_words).toBe("Nothing is offered to this gate.");
 
     const flowing = await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}`, payload: { flow: "everything" } });
@@ -367,6 +372,12 @@ describe("a private graph's gate to the public graph", () => {
     expect((await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "proposal", mode: "open" } })).json()).toMatchObject({ code: "BAD_MODE" });
     expect((await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "page", mode: "person" } })).json()).toMatchObject({ code: "BAD_SCOPE" });
     await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "proposal", mode: "person" } });
+    // Each change made here is in the graph's own log, as one made through the graph's route is, and so is ending one.
+    const opened = await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "view", mode: "open" } });
+    expect((await as(carol, { method: "DELETE", url: `/gates/settings/${opened.json().setting_id}` })).json()).toEqual({ changed: true });
+    const log = (await as(carol, { url: `/private-graphs/${graph}/log` })).json();
+    const said = (log.entries as any[]).filter((e) => (e.event ?? e.action) === "graph_gate_set").map((e) => e.detail);
+    expect(said.slice(0, 4)).toEqual([{ view_mode: "person" }, { view_mode: "open" }, { mode: "person", wait_hours: "0" }, { mode: "redactor", wait_hours: "6" }]);
 
     // Its policy is saved through the policies' own route, and keeps its guidelines for asking a person when none are given.
     const before = (await gateOf(carol, graph)).boundaries[0].policy;
@@ -392,7 +403,7 @@ describe("a private graph's gate to the public graph", () => {
     const queue = (await as(carol, { url: "/gate/queue" })).json();
     const waiting = (queue.items as Array<Record<string, any>>).filter((i) => i.gate_id === gate.gate_id);
     expect(waiting.length).toBeGreaterThan(0);
-    expect(waiting[0]).toMatchObject({ from: label, to: "public" });
+    expect(waiting[0]).toMatchObject({ from: label, to: "public", from_in_words: "your graph", to_in_words: "the public graph" });
     const part = waiting.find((i) => i.part !== null && i.part !== undefined) ?? waiting[0]!;
     const decided = await as(carol, {
       method: "POST",

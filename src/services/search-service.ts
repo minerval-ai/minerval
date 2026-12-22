@@ -232,18 +232,29 @@ export async function hybridSearch(
  * fault is told by its class; the provider's own text stays in the logs.
  */
 export function wordsOnlyNote(err: unknown): string {
-  const fault = platformFaultOf(err);
+  return (
+    `${meaningSearchDidNotRun(err)} These are the nodes that share words with the query, those with every word first. A node worded ` +
+    `differently is not among them, so few results, or none, do not show that the graph lacks one.`
+  );
+}
+
+/** Whether a query went unembedded because the deployment makes no embeddings for this work, not because of a failure. */
+export function makesNoEmbeddings(err: unknown): boolean {
   const name = err instanceof Error ? err.name : "";
-  const setUp = name === "EmbeddingsNotConfiguredError" || name === "ProviderNotClearedError";
+  return name === "EmbeddingsNotConfiguredError" || name === "ProviderNotClearedError";
+}
+
+/** The sentence that says a search by meaning did not run, and why where that can be said. */
+export function meaningSearchDidNotRun(err: unknown): string {
+  const fault = platformFaultOf(err);
   return (
     `Search by meaning did not run` +
     (fault
       ? ` because of ${PLATFORM_FAULT_LABELS[fault]}`
-      : setUp
+      : makesNoEmbeddings(err)
         ? `: this deployment is set up to make no embeddings for this work`
         : ``) +
-    `. These are the nodes that share words with the query, those with every word first. A node worded ` +
-    `differently is not among them, so few results, or none, do not show that the graph lacks one.`
+    `.`
   );
 }
 
@@ -252,7 +263,7 @@ export function wordsOnlyNote(err: unknown): string {
  * websearch syntax asks for every word, which suits a few chosen terms and
  * finds nothing for a sentence.
  */
-const ANY_WORD_SQL = `replace(plainto_tsquery('english', $1)::text, ' & ', ' | ')::tsquery`;
+export const ANY_WORD_SQL = `replace(plainto_tsquery('english', $1)::text, ' & ', ' | ')::tsquery`;
 
 async function hybridSearchWithEmbedding(
   query: string,

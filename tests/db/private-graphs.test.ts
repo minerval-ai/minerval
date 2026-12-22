@@ -465,6 +465,13 @@ describe("a graph's gate, beside the deployment's own", () => {
       const mine = (own.json().gates as Array<Record<string, any>>).find((g) => g.gate_id === boundary!.boundary_id);
       expect(mine?.from).toBe(aliceGraph.base_label);
       expect(mine?.you_may_set.the_gate_as_a_whole).toBe(true);
+      expect(mine).toMatchObject({ from_in_words: "your graph", to_in_words: expect.any(String) });
+      // The graph's party stands at the graph's gate and at no other: a deployment's own gate does not offer it to set for.
+      const others = (own.json().gates as Array<Record<string, any>>).filter((g) => !g.graph_id);
+      for (const g of others) expect(JSON.stringify(g.you_may_set.for_parties)).not.toContain(party!.id);
+      // What the site reads to show Review to a graph's administrator who holds no grant.
+      expect((await as(alice, { url: "/permissions/mine" })).json().graphs_administered).toBeGreaterThanOrEqual(1);
+      expect((await as(admin, { url: "/permissions/mine" })).json().graphs_administered).toBe(0);
       // Another graph's owner is not.
       expect((await as(bob, { url: "/gates" })).body).not.toContain(boundary!.boundary_id);
 

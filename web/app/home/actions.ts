@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
 import { AccountApiError, proposeArtifact } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
-import { decideGraphProposal, decideView, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, saveGraphGatePolicy, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace, setGraphViewMode, setViewRelease } from "../../lib/your-graph";
+import { decideGraphProposal, decideView, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, setGraphLabelProviders, setGraphUpkeepPace, setViewRelease } from "../../lib/your-graph";
 
 // What the signed-in home does for the person in the server's own session.
 // The API decides what they may do and holds any charge.
@@ -147,28 +147,6 @@ export interface GateState {
   saved?: true;
 }
 
-/** Set whether a graph offers the wording of its new nodes at its gate, and who decides there. */
-export async function setGateAction(_previous: GateState, form: FormData): Promise<GateState> {
-  const session = await auth();
-  if (!session?.externalId) return { error: "You are not signed in." };
-  const mode = form.get("mode") === "redactor" ? "redactor" : "person";
-  // The field is disabled, and so absent, while a person decides each wording: the waiting time then stays as it is.
-  const typed = form.get("wait_hours");
-  const waitHours = typed === null || String(typed).trim() === "" ? undefined : Number(typed);
-  if (waitHours !== undefined && !(Number.isInteger(waitHours) && waitHours >= 0 && waitHours <= 2160)) {
-    return { error: "Give the waiting time as a whole number of hours, from 0 (none) to 2,160 (ninety days)." };
-  }
-  try {
-    await setGraphGate(session.externalId, String(form.get("graph_id") ?? ""), { proposeNewNodes: form.get("propose") === "on", mode, waitHours });
-    revalidatePath("/home", "layout");
-    return { saved: true };
-  } catch (err) {
-    if (err instanceof AccountApiError) return { error: err.message };
-    console.error("[home] setting a graph's gate failed:", err);
-    return { error: "That did not work, and nothing was changed. Try again in a moment." };
-  }
-}
-
 /** Decide one wording waiting at a graph's gate: propose it, or keep it in the graph. */
 export async function decideProposalAction(_previous: GateState, form: FormData): Promise<GateState> {
   const session = await auth();
@@ -191,7 +169,8 @@ async function onView(what: string, act: (externalId: string) => Promise<void>):
   if (!session?.externalId) return { error: "You are not signed in." };
   try {
     await act(session.externalId);
-    revalidatePath("/home", "layout");
+    revalidatePath("/gate");
+    revalidatePath("/gates", "layout");
     revalidatePath("/claims/[id]", "page");
     return { saved: true };
   } catch (err) {
@@ -210,12 +189,6 @@ export async function releaseViewAction(_previous: GateState, form: FormData): P
 /** Release the version of a view that waits at a graph's gate, or hold it. */
 export async function decideViewAction(_previous: GateState, form: FormData): Promise<GateState> {
   return onView("deciding a view at a graph's gate", (who) => decideView(who, said(form, "graph_id"), said(form, "view_id"), said(form, "decision") === "release" ? "release" : "hold"));
-}
-
-/** Say who decides whether a version of a released view goes. */
-export async function setViewModeAction(_previous: GateState, form: FormData): Promise<GateState> {
-  const mode = said(form, "view_mode");
-  return onView("setting a graph's gate for views", (who) => setGraphViewMode(who, said(form, "graph_id"), mode === "open" || mode === "redactor" ? mode : "person"));
 }
 
 const owlsIn = (form: FormData, name: string): number | null => {
@@ -310,31 +283,4 @@ export async function removeGrantAction(_previous: GateState, form: FormData): P
   const graphId = String(form.get("graph_id") ?? "");
   const grantId = String(form.get("grant_id") ?? "");
   return graphAct((me) => removeGraphGrant(me, graphId, grantId), "removing a grant");
-}
-
-/**
- * Save a new version of the policy the Redactor works under at one label's
- * boundary. A row left empty is left out; any other has a name and what it covers.
- */
-export async function savePolicyAction(_previous: GateState, form: FormData): Promise<GateState> {
-  const session = await auth();
-  if (!session?.externalId) return { error: "You are not signed in." };
-  const names = form.getAll("category_name").map((v) => String(v).trim());
-  const covers = form.getAll("category_covers").map((v) => String(v).trim());
-  const examples = form.getAll("category_examples").map((v) => String(v).trim());
-  const categories = names.map((name, i) => ({ name, covers: covers[i] ?? "", examples: examples[i] ?? "" })).filter((c) => c.name || c.covers);
-  if (categories.some((c) => !c.name || !c.covers)) return { error: "Give each thing the policy protects a name and what it covers, or remove it." };
-  const referWhen = String(form.get("refer_when") ?? "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  try {
-    await saveGraphGatePolicy(session.externalId, String(form.get("graph_id") ?? ""), { label: String(form.get("label") ?? ""), categories, referWhen });
-    revalidatePath("/home", "layout");
-    return { saved: true };
-  } catch (err) {
-    if (err instanceof AccountApiError) return { error: err.message };
-    console.error("[home] saving a graph's gate policy failed:", err);
-    return { error: "That did not work, and the policy is as it was. Try again in a moment." };
-  }
 }

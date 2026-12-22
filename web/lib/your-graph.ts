@@ -144,6 +144,8 @@ export interface GraphGate {
   boundaries: Array<{
     label: string;
     local_name: string;
+    /** How this label's gate treats a view the graph releases. Absent from an API older than the release of views. */
+    view_mode?: ViewGateMode;
     policy: { version: number; starting_text: boolean; categories: Array<{ name: string; covers: string; examples: string }>; refer_when: string[]; saved_at: string };
   }>;
   proposals: GraphProposal[];
@@ -175,10 +177,6 @@ export async function saveGraphGatePolicy(
     actingUser: externalId,
     body: { label: policy.label, categories: policy.categories, refer_when: policy.referWhen },
   });
-}
-
-export async function setGraphViewMode(externalId: string, graphId: string, mode: ViewGateMode): Promise<void> {
-  await accountFetch(`/private-graphs/${pathSegment(graphId)}/gate`, { method: "PUT", actingUser: externalId, body: { view_mode: mode } });
 }
 
 /** Start releasing a view of a graph to everyone, or stop. */

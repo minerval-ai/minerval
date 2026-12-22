@@ -212,9 +212,12 @@ export async function offerViews(only?: string): Promise<number> {
   return offered;
 }
 
-/** How many views are being released. Called as the owner. */
-export async function viewsBeingReleased(): Promise<number> {
-  const [row] = await rawQuery<{ n: number }>(`SELECT count(*)::int AS n FROM releases WHERE kind = 'view' AND ended_at IS NULL AND NOT to_outside`);
+/** How many views are being released, at every gate or at one. Called as the owner. */
+export async function viewsBeingReleased(boundaryId?: string): Promise<number> {
+  const [row] = await rawQuery<{ n: number }>(
+    `SELECT count(*)::int AS n FROM releases WHERE kind = 'view' AND ended_at IS NULL AND NOT to_outside AND ($1::text IS NULL OR boundary_id::text = $1)`,
+    [boundaryId ?? null]
+  );
   return row?.n ?? 0;
 }
 

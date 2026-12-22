@@ -1786,11 +1786,15 @@ export async function gateQueue(
     if (known) return known;
     const named = (await administersGate({ administer: actor.administer ?? false, graphs: actor.graphs }, release.boundary_id)) || actor.clearance.includes(release.page_label);
     const face = named ? null : await faceOfGate(release.boundary_id);
+    // A private graph's gate is named in words as well, for the person asking (docs/private-graphs.md).
+    const graphGate = await import("./graph-gate-service.js");
+    const fromInWords = named ? await graphGate.graphLabelInWords(release.page_label, actor.id) : null;
     const crossing = {
       gate_id: release.boundary_id,
       ...(named ? { from: release.page_label, from_named_by: "its label" } : face ? { from: face, from_named_by: "the face it shows where things arrive" } : {}),
       to: release.to_outside ? "outside this deployment" : release.to_label,
       to_outside: release.to_outside,
+      ...(fromInWords ? { from_in_words: fromInWords, to_in_words: graphGate.destinationInWords() } : {}),
     };
     crossings.set(release.boundary_id, crossing);
     return crossing;

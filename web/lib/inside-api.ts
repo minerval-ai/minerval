@@ -242,6 +242,9 @@ export interface QueueItem {
    */
   from?: string;
   from_named_by?: "its label" | "the face it shows where things arrive";
+  /** A private graph's gate: its two sides in words. */
+  from_in_words?: string;
+  to_in_words?: string;
   /** Where it goes: a label, or "outside this deployment". */
   to: string;
   to_outside: boolean;
@@ -353,6 +356,12 @@ export interface Gate {
   from: string;
   to: string;
   to_outside: boolean;
+  /** A private graph's gate (docs/private-graphs.md): the graph, and its two sides in words. */
+  graph_id?: string;
+  from_in_words?: string;
+  to_in_words?: string;
+  /** A private graph's gate: how many views the graph releases through it. */
+  views_released?: number;
   flow: "asked" | "everything";
   flow_in_words: string;
   backlog_visible_to_the_other_side: boolean;

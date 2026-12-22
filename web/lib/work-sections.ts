@@ -13,7 +13,7 @@ import type { MyPermissions } from "./account-api";
 // every read and every act; a page reached by its address says which
 // permission it needs.
 
-export type Mine = Pick<MyPermissions, "permissions" | "clearance" | "label_layers">;
+export type Mine = Pick<MyPermissions, "permissions" | "clearance" | "label_layers" | "graphs_administered">;
 
 /** The icon a sidebar entry carries (components/work/icons.tsx). */
 export type WorkIcon =
@@ -55,7 +55,8 @@ export const WORK_SECTIONS: WorkSection[] = [
       // What waits on the person, from every part of the deployment.
       { href: "/inbox", name: "Inbox", icon: "inbox", signal: "inbox" },
       // The queue of what waits at a gate on the decision of someone who consents for a party.
-      { href: "/gate", name: "Review", icon: "review", signal: "review", shown: (m) => has(m, "consent") },
+      // A private graph's administrators decide at its gate with no grant (docs/private-graphs.md).
+      { href: "/gate", name: "Review", icon: "review", signal: "review", shown: (m) => has(m, "consent") || (m.graphs_administered ?? 0) > 0 },
     ],
   },
   {
