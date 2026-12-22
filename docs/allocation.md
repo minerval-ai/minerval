@@ -430,7 +430,9 @@ A mandate's lookouts are its own agents' to post and change, its
 Grantmaker's and its program officers', and a node's are its own
 Steward's (Part VII: only the owner writes): a Steward is refused another
 node's lookout and every mandate's, and a mandate's agents every node's
-and every other mandate's. A lookout is work the mandate buys, as a
+and every other mandate's. A mandate's `list_lookouts` also names the
+nodes' lookouts that run on its money, drawn through a node's fund
+(`on_nodes`), to read and not to change. A lookout is work the mandate buys, as a
 commission is; posting or changing one changes nothing of the mandate
 itself (its terms, operating policy, budget or plan), which only the
 Grantmaker changes. The money follows the poster: a lookout's budget is
