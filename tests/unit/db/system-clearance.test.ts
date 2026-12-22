@@ -632,6 +632,12 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
       "Nothing. It prints a layout version and two counts.",
     ],
   ],
+  "scripts/refund-audit.ts": [
+    [
+      "The operator audits what closed mandates refunded, at every label: money only.",
+      "Ids of closed mandates, their funders' accounts and regrants, and amounts of money, printed to the operator who runs it. No title, brief, reason or note.",
+    ],
+  ],
   "scripts/backfill-run-work.ts": [
     [
       "Filling in runs' work counts reads and writes runs at every label; it shows nothing to anyone.",
