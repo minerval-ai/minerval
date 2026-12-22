@@ -11,11 +11,9 @@
  * on the request (requests.matches), at the request's label, and read back by
  * the requests view "for" an account or a mandate.
  *
- * Whoever files the request pays for its matching (§VI.3): an agent from its
- * run's budget (matchWithinRun), a person from their owls at the route
- * (routes/requests.ts, through withAgenticCharge). Work that files a request
- * with neither, such as a contribution accepted into one, leaves it
- * unmatched; it is open to anyone either way.
+ * Whoever files the request pays for its matching (§VI.3), from the budget
+ * of the run that files it (matchWithinRun). A request filed outside any
+ * run with a budget is left unmatched; it is open to anyone either way.
  */
 import { rawQuery } from "../db/client.js";
 import { loadConfig } from "../config.js";
@@ -27,7 +25,9 @@ import {
 import { generateEmbedding } from "./embedding-service.js";
 import { memberLabels } from "../labels.js";
 import { GUEST_EXTERNAL_ID_PREFIX } from "./guest-account.js";
-import { capMicroUsd } from "./owl.js";
+import { capMicroUsd, microUsdToOwls } from "./owl.js";
+import { grantEscrowBreakdowns } from "./regrant-service.js";
+import { ANY_WORD_SQL, makesNoEmbeddings, meaningSearchDidNotRun } from "./search-service.js";
 import { CLOSED_REQUEST_STATES } from "../schemas/kinds.js";
 import type { RequestForMatching } from "../llm/prompts/request-matcher.js";
 
@@ -65,14 +65,55 @@ export interface Candidate {
   note: string | null;
   /** A mandate's terms, as its funder approved them. */
   objective?: string | null;
+  /** A mandate's money. */
+  money?: MandateMoney;
   similarity?: number;
+}
+
+/** What a mandate has to pay with, in owls. */
+export interface MandateMoney {
+  budget_owls: number;
+  /** What it could commit to new work now. */
+  uncommitted_owls: number;
+  /** Set aside for work it has commissioned; what that work does not spend comes back. */
+  held_owls: number;
 }
 
 /** Accounts a request may be matched with: people and organizations in good standing, not guests. */
 const ELIGIBLE_ACCOUNT = `c.kind IN ('person', 'organization') AND NOT c.is_suspended
   AND (c.external_id IS NULL OR c.external_id NOT LIKE '${GUEST_EXTERNAL_ID_PREFIX}%')`;
-/** Mandates a request may be matched with: those still running. */
-const ELIGIBLE_MANDATE = `g.status IN ('active', 'planning', 'pending_approval')`;
+/** Mandates that have not ended. One a request may be matched with also has money (mandatesWithMoney). */
+const LIVE_MANDATE = `g.status IN ('active', 'planning', 'pending_approval')`;
+
+/**
+ * The live mandates that have not spent their budget, with their money. The
+ * test is the one that pauses a mandate (mandate-lifecycle-service.ts,
+ * tendMandates): money held by work under way is not spent, since some of it
+ * may come back. It is read from the escrow and not from the job's
+ * `paused_budget`, which is written a tick later and only for an active
+ * mandate; a top-up makes a mandate a candidate again at once.
+ */
+async function mandatesWithMoney(id: string | null = null): Promise<Map<string, MandateMoney>> {
+  const rows = await rawQuery<{ id: string; budget_job_id: string; budget_micro_usd: number | string }>(
+    `SELECT g.id, g.budget_job_id, j.budget_micro_usd
+       FROM grants g JOIN budget_jobs j ON j.id = g.budget_job_id
+      WHERE ${LIVE_MANDATE} AND ($1::uuid IS NULL OR g.id = $1::uuid)`,
+    [id]
+  );
+  const escrows = await grantEscrowBreakdowns(rows.map((r) => ({ id: r.id, budgetJobId: r.budget_job_id })));
+  const out = new Map<string, MandateMoney>();
+  for (const r of rows) {
+    const budget = Number(r.budget_micro_usd);
+    const escrow = escrows.get(r.id)!;
+    if (escrow.committed - escrow.held >= budget) continue;
+    out.set(r.id, {
+      budget_owls: microUsdToOwls(budget),
+      uncommitted_owls: microUsdToOwls(Math.max(0, budget - escrow.committed)),
+      held_owls: microUsdToOwls(escrow.held),
+    });
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Capability notes
@@ -210,12 +251,13 @@ export async function clearCandidateEmbedding(kind: MatchKind, id: string): Prom
 
 /**
  * Give a vector to a bounded batch of eligible candidates that lack one and
- * have something to embed. A row that fails stays pending for the next tick.
+ * have something to embed, a mandate that has spent its budget included, so
+ * that it is found by meaning as soon as it is topped up. A row that fails stays pending for the next tick.
  */
 export async function backfillCandidateEmbeddings(limit: number): Promise<{ pending: number; embedded: number; failed: number }> {
   const rows = await rawQuery<{ kind: MatchKind; id: string }>(
     `(SELECT 'mandate' AS kind, g.id FROM grants g
-       WHERE g.capability_note_embedding IS NULL AND ${ELIGIBLE_MANDATE}
+       WHERE g.capability_note_embedding IS NULL AND ${LIVE_MANDATE}
          AND (g.capability_note IS NOT NULL OR g.mandate->>'title' IS NOT NULL OR g.mandate->>'objective' IS NOT NULL)
        ORDER BY g.created_at LIMIT $1)
      UNION ALL
@@ -285,10 +327,11 @@ export async function requestForMatching(requestId: string): Promise<{ request: 
 
 /**
  * Accounts and mandates whose public work bears on the nodes a request bears
- * on: accepted contributions to them, and mandates scoped to them. Shown to
+ * on: accepted contributions to them, and mandates with money scoped to them. Shown to
  * the matcher unsearched, as retrieval; whether any is well placed is its call.
  */
 export async function nearbyCandidates(requestId: string, exclude: MatchExclusions, limit = 12): Promise<Array<{ kind: MatchKind; id: string; name: string; why: string }>> {
+  const money = await mandatesWithMoney();
   const [accounts, mandates] = await Promise.all([
     rawQuery<{ id: string; name: string; n: number }>(
       `SELECT c.id, c.display_name AS name, count(*)::int AS n
@@ -304,10 +347,10 @@ export async function nearbyCandidates(requestId: string, exclude: MatchExclusio
     rawQuery<{ id: string; name: string }>(
       `SELECT g.id, COALESCE(g.mandate->>'title', 'A mandate') AS name
          FROM request_targets t JOIN grants g ON g.scope_claim_id = t.claim_id
-        WHERE t.request_id = $1 AND ${ELIGIBLE_MANDATE} AND g.id IS DISTINCT FROM $2
+        WHERE t.request_id = $1 AND g.id = ANY($4::uuid[]) AND g.id IS DISTINCT FROM $2
         ORDER BY g.created_at
         LIMIT $3`,
-      [requestId, exclude.mandateId, limit]
+      [requestId, exclude.mandateId, limit, [...money.keys()]]
     ),
   ]);
   return [
@@ -315,55 +358,128 @@ export async function nearbyCandidates(requestId: string, exclude: MatchExclusio
       kind: "account" as const, id: a.id, name: a.name,
       why: `${a.n} accepted contribution${a.n === 1 ? "" : "s"} to these nodes`,
     })),
-    ...mandates.map((m) => ({ kind: "mandate" as const, id: m.id, name: m.name, why: "its scope is one of these nodes" })),
+    ...mandates.map((m) => {
+      const has = money.get(m.id)!;
+      return {
+        kind: "mandate" as const, id: m.id, name: m.name,
+        why: `its scope is one of these nodes; ${has.uncommitted_owls} of its ${has.budget_owls} owls are uncommitted, and ${has.held_owls} are held for work under way`,
+      };
+    }),
   ];
 }
 
+/** Whether a search by meaning ran, failed, or is not made by this deployment. */
+export type MeaningSearch = "ran" | "failed" | "not_made";
+
+export interface CandidateSearch {
+  candidates: Candidate[];
+  meaningSearch: MeaningSearch;
+  /** Set when the search ran on words alone: why, and what that leaves out. */
+  note?: string;
+}
+
 /**
- * Search accounts' and mandates' capability notes by meaning, and mandates'
- * terms by keyword. Retrieval only: the closest are not thereby well placed.
+ * Search accounts and mandates by meaning, with the whole query also matched
+ * as a phrase. Where the query cannot be embedded, search on its words, any
+ * one of them, and say so in `note`. Retrieval only: the closest are not
+ * thereby well placed.
  */
-export async function searchCandidates(query: string, limit = 8): Promise<Candidate[]> {
+export async function searchCandidates(query: string, limit = 8): Promise<CandidateSearch> {
   const q = query.trim();
-  if (!q) return [];
-  let vector: string | null = null;
+  if (!q) return { candidates: [], meaningSearch: "not_made" };
+  const money = await mandatesWithMoney();
+  const withMoney = [...money.keys()];
+  let vector: string;
   try {
     vector = `[${(await generateEmbedding(q)).join(",")}]`;
   } catch (err) {
-    console.warn("[matching] search embedding failed; keyword only:", err instanceof Error ? err.message : String(err));
+    console.warn("[matching] search embedding failed; words only:", err instanceof Error ? err.message : String(err));
+    return {
+      candidates: await candidatesByWords(q, limit, money),
+      meaningSearch: makesNoEmbeddings(err) ? "not_made" : "failed",
+      note:
+        `${meaningSearchDidNotRun(err)} These are the accounts whose capability note, and the mandates whose title, ` +
+        `objective, note or scope keywords, share words with the query, those with every word first. One worded ` +
+        `differently, or known only by its contributions, is not among them, so few results, or none, do not show ` +
+        `that no one here fits.`,
+    };
   }
   const keyword = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
   const [accounts, mandates] = await Promise.all([
-    rawQuery<{ id: string; name: string; note: string | null; similarity: number | null }>(
+    rawQuery<AccountHit>(
       `SELECT c.id, c.display_name AS name, c.capability_note AS note,
-              ${vector ? `1 - (c.capability_note_embedding <=> $1::vector)` : "NULL::float"} AS similarity
+              1 - (c.capability_note_embedding <=> $1::vector) AS similarity
          FROM contributors c
         WHERE ${ELIGIBLE_ACCOUNT}
-          AND (${vector ? "c.capability_note_embedding IS NOT NULL OR " : ""}c.capability_note ILIKE $2)
-        ORDER BY ${vector ? "c.capability_note_embedding <=> $1::vector NULLS LAST," : ""} c.id
+          AND (c.capability_note_embedding IS NOT NULL OR c.capability_note ILIKE $2)
+        ORDER BY c.capability_note_embedding <=> $1::vector NULLS LAST, c.id
         LIMIT $3`,
       [vector, keyword, limit]
     ),
-    rawQuery<{ id: string; name: string; note: string | null; objective: string | null; similarity: number | null }>(
+    rawQuery<MandateHit>(
       `SELECT g.id, COALESCE(g.mandate->>'title', 'A mandate') AS name, g.capability_note AS note,
               g.mandate->>'objective' AS objective,
-              ${vector ? `1 - (g.capability_note_embedding <=> $1::vector)` : "NULL::float"} AS similarity
+              1 - (g.capability_note_embedding <=> $1::vector) AS similarity
          FROM grants g
-        WHERE ${ELIGIBLE_MANDATE}
-          AND (${vector ? "g.capability_note_embedding IS NOT NULL OR " : ""}g.capability_note ILIKE $2
+        WHERE g.id = ANY($4::uuid[])
+          AND (g.capability_note_embedding IS NOT NULL OR g.capability_note ILIKE $2
                OR g.mandate->>'title' ILIKE $2 OR g.mandate->>'objective' ILIKE $2 OR g.scope_query ILIKE $2)
-        ORDER BY ${vector ? "g.capability_note_embedding <=> $1::vector NULLS LAST," : ""} g.created_at
+        ORDER BY g.capability_note_embedding <=> $1::vector NULLS LAST, g.created_at
         LIMIT $3`,
-      [vector, keyword, limit]
+      [vector, keyword, limit, withMoney]
     ),
   ]);
+  return { candidates: candidatesOf(accounts, mandates, money), meaningSearch: "ran" };
+}
+
+interface AccountHit {
+  id: string;
+  name: string;
+  note: string | null;
+  similarity: number | null;
+}
+interface MandateHit extends AccountHit {
+  objective: string | null;
+}
+
+function candidatesOf(accounts: AccountHit[], mandates: MandateHit[], money: Map<string, MandateMoney>): Candidate[] {
   const round = (s: number | null) => (s == null ? undefined : Number(s.toFixed(3)));
   return [
     ...accounts.map((a) => ({ kind: "account" as const, id: a.id, name: a.name, note: a.note, similarity: round(a.similarity) })),
     ...mandates.map((m) => ({
-      kind: "mandate" as const, id: m.id, name: m.name, note: m.note, objective: m.objective, similarity: round(m.similarity),
+      kind: "mandate" as const, id: m.id, name: m.name, note: m.note, objective: m.objective, money: money.get(m.id),
+      similarity: round(m.similarity),
     })),
   ];
+}
+
+/** Candidates whose own text shares any word with the query, those with every word first. */
+async function candidatesByWords(q: string, limit: number, money: Map<string, MandateMoney>): Promise<Candidate[]> {
+  const order = `(t.words @@ plainto_tsquery('english', $1)) DESC, ts_rank(t.words, ${ANY_WORD_SQL}) DESC`;
+  const [accounts, mandates] = await Promise.all([
+    rawQuery<AccountHit>(
+      `SELECT c.id, c.display_name AS name, c.capability_note AS note, NULL::float AS similarity
+         FROM contributors c
+        CROSS JOIN LATERAL (SELECT to_tsvector('english', c.capability_note) AS words) t
+        WHERE ${ELIGIBLE_ACCOUNT} AND t.words @@ ${ANY_WORD_SQL}
+        ORDER BY ${order}, c.id
+        LIMIT $2`,
+      [q, limit]
+    ),
+    rawQuery<MandateHit>(
+      `SELECT g.id, COALESCE(g.mandate->>'title', 'A mandate') AS name, g.capability_note AS note,
+              g.mandate->>'objective' AS objective, NULL::float AS similarity
+         FROM grants g
+        CROSS JOIN LATERAL (
+          SELECT to_tsvector('english', concat_ws(' ', g.mandate->>'title', g.mandate->>'objective', g.capability_note, g.scope_query)) AS words
+        ) t
+        WHERE g.id = ANY($3::uuid[]) AND t.words @@ ${ANY_WORD_SQL}
+        ORDER BY ${order}, g.created_at
+        LIMIT $2`,
+      [q, limit, [...money.keys()]]
+    ),
+  ]);
+  return candidatesOf(accounts, mandates, money);
 }
 
 /**
@@ -400,16 +516,18 @@ export async function getCandidate(kind: MatchKind, id: string, requestId: strin
       work: work.map((w) => `${w.contribution_type} on "${w.text.slice(0, 200)}": ${w.content.replace(/\s+/g, " ").slice(0, 400)}`),
     };
   }
+  const money = (await mandatesWithMoney(id)).get(id);
+  if (!money) return null;
   const [g] = await rawQuery<{ id: string; name: string; note: string | null; objective: string | null; scope_query: string | null; scope: string | null }>(
     `SELECT g.id, COALESCE(g.mandate->>'title', 'A mandate') AS name, g.capability_note AS note,
             g.mandate->>'objective' AS objective, g.scope_query, sc.text AS scope
        FROM grants g LEFT JOIN claims sc ON sc.id = g.scope_claim_id
-      WHERE g.id = $1 AND ${ELIGIBLE_MANDATE}`,
+      WHERE g.id = $1`,
     [id]
   );
   if (!g) return null;
   return {
-    kind, id: g.id, name: g.name, note: g.note, objective: g.objective,
+    kind, id: g.id, name: g.name, note: g.note, objective: g.objective, money,
     work: [
       ...(g.scope ? [`Its scope is the node "${g.scope.slice(0, 300)}" and what lies under it.`] : []),
       ...(g.scope_query ? [`Its scope by keyword: ${g.scope_query}`] : []),
@@ -493,7 +611,7 @@ export type MatchOutcome =
 
 /**
  * Run the request matcher on a request and record what it names. Runs under
- * whatever budget the caller set; matchWithinRun and the route set one.
+ * whatever budget the caller set; matchWithinRun sets one.
  */
 export async function matchRequest(requestId: string, opts: { model?: string } = {}): Promise<MatchOutcome> {
   const loaded = await requestForMatching(requestId);
@@ -512,6 +630,17 @@ export async function matchRequest(requestId: string, opts: { model?: string } =
   });
   if (!decision.submitted) {
     return { ran: false, reason: "The matcher did not record a conclusion within its budget; the request is left unmatched." };
+  }
+  // Words alone cannot show that no one is placed to supply it: matches is
+  // left null, which says no matching run has read it, not empty. A match
+  // found on words stands, since it was read and judged.
+  if (decision.matches.length === 0 && decision.meaningSearch === "failed") {
+    return {
+      ran: false,
+      reason:
+        "Search by meaning did not run while the matcher looked, so its finding no one was not recorded; " +
+        "the request is open to anyone, and unmatched.",
+    };
   }
   await recordMatches(requestId, decision.matches, decision.runId);
   // A mandate named is told in its inbox, where its officers decide whether

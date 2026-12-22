@@ -2,10 +2,13 @@
  * Matching a filed request with who could supply it (issue #1330):
  *  - an account (a person or an organization) and a mandate may each write a
  *    capability note, and a mandate's is its funder's to write;
- *  - every account and mandate is searched by meaning: a mandate by its
+ *  - every account, and every mandate with money, is searched by meaning: a mandate by its
  *    terms and note, an account by its note and the nodes of its accepted
  *    contributions; what changes that text clears its vector, and the
  *    backfill makes it again;
+ *  - a mandate that has spent its budget is no candidate until topped up;
+ *  - a search that could not run by meaning says so and matches any word, and
+ *    a finding of no one that rests on such searches is not recorded;
  *  - a mandate named in a request's matches finds the request in its inbox;
  *  - what the matcher names is written on the request, with each reason, and
  *    read back as the request's matches;
@@ -18,7 +21,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { rawQuery } from "../../src/db/client.js";
-import { seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
+import { seedClaim, seedGrantWithJob, seedLlmUsage, seedUser } from "./helpers.js";
 
 vi.mock("../../src/services/embedding-service.js", () => ({
   generateEmbedding: vi.fn(async (text: string) => {
@@ -32,6 +35,7 @@ const matcher = vi.hoisted(() => ({
   decide: null as null | ((input: { request: { id: string }; exclude: { accountId: string | null; mandateId: string | null } }) => {
     matches: Array<{ kind: "account" | "mandate"; id: string; reason: string }>;
     spend?: number;
+    meaningSearch?: "ran" | "failed" | "not_made";
   }),
 }));
 vi.mock("../../src/llm/agents/request-matcher.js", async () => {
@@ -42,7 +46,7 @@ vi.mock("../../src/llm/agents/request-matcher.js", async () => {
       // Stands in for what the model's calls would cost, on the meter the run is charged to.
       const meter = getUsageContext().meter;
       if (meter && decided.spend) meter.billedMicroUsd += decided.spend;
-      return { matches: decided.matches, reasoning: "Searched the notes.", submitted: true, runId: null };
+      return { matches: decided.matches, reasoning: "Searched the notes.", submitted: true, meaningSearch: decided.meaningSearch ?? "ran", runId: null };
     }),
   };
 });
@@ -51,11 +55,14 @@ import { fileRequest, getRequest, listRequests } from "../../src/services/reques
 import {
   backfillCandidateEmbeddings,
   embedCandidate,
+  getCandidate,
+  nearbyCandidates,
   matchRequest,
   searchCandidates,
   setAccountCapabilityNote,
   setMandateCapabilityNote,
 } from "../../src/services/request-matching-service.js";
+import { generateEmbedding } from "../../src/services/embedding-service.js";
 import { getUsageContext, withPassBudget } from "../../src/llm/usage-context.js";
 
 const BASE = {
@@ -111,7 +118,7 @@ describe("capability notes", () => {
     await setAccountCapabilityNote(keeper, "I keep the plant's meter archive.");
     await setAccountCapabilityNote(suspended, "Meter readings, every month.");
     await rawQuery(`UPDATE contributors SET is_suspended = true WHERE id = $1`, [suspended]);
-    const ids = (await searchCandidates("meter records for the plant", 50)).map((h) => h.id);
+    const ids = (await searchCandidates("meter records for the plant", 50)).candidates.map((h) => h.id);
     expect(ids).toContain(keeper);
     expect(ids).not.toContain(suspended);
   });
@@ -129,10 +136,10 @@ describe("every candidate searchable by meaning", () => {
     expect(await vectorOf("grants", mandate)).toBe(false);
     // Found by its title as a phrase before it has a vector.
     const title = (await rawQuery<{ t: string }>(`SELECT mandate->>'title' AS t FROM grants WHERE id = $1`, [mandate]))[0]!.t;
-    expect((await searchCandidates(title, 50)).map((h) => h.id)).toContain(mandate);
+    expect((await searchCandidates(title, 50)).candidates.map((h) => h.id)).toContain(mandate);
     expect(await embedCandidate("mandate", mandate)).toBe(true);
     // Then by meaning: no word of this query is in its terms.
-    expect((await searchCandidates("meter records", 200)).map((h) => h.id)).toContain(mandate);
+    expect((await searchCandidates("meter records", 200)).candidates.map((h) => h.id)).toContain(mandate);
     await rawQuery(`UPDATE grants SET mandate = mandate || '{"objective": "Something else."}'::jsonb WHERE id = $1`, [mandate]);
     expect(await vectorOf("grants", mandate)).toBe(false);
     await embedCandidate("mandate", mandate);
@@ -152,7 +159,7 @@ describe("every candidate searchable by meaning", () => {
     expect(await embedCandidate("account", person)).toBe(false);
     await contribution("accepted");
     expect(await embedCandidate("account", person)).toBe(true);
-    expect((await searchCandidates("meter records", 500)).map((h) => h.id)).toContain(person);
+    expect((await searchCandidates("meter records", 500)).candidates.map((h) => h.id)).toContain(person);
     const pending = await contribution("pending");
     expect(await vectorOf("contributors", person)).toBe(true);
     await rawQuery(`UPDATE contributions SET review_status = 'accepted' WHERE id = $1`, [pending]);
@@ -182,6 +189,78 @@ describe("every candidate searchable by meaning", () => {
     await setMandateCapabilityNote({ mandateId: mandate, accountId: funder, note: "Pays for audits." });
     const [m] = await rawQuery<{ capability_note: string }>(`SELECT capability_note FROM public_read.mandates WHERE mandate_id = $1`, [mandate]);
     expect(m!.capability_note).toBe("Pays for audits.");
+  });
+});
+
+describe("a mandate's money", () => {
+  it("makes it a candidate until its budget is spent, and again once topped up", async () => {
+    const funder = await seedUser("funder");
+    const node = await seedClaim("plant output");
+    const { grantId, jobId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 5_000_000, grantStatus: "active" });
+    await rawQuery(`UPDATE grants SET mandate = '{"title": "Plant output", "objective": "Meter audits."}'::jsonb, scope_claim_id = $2 WHERE id = $1`, [grantId, node]);
+    await embedCandidate("mandate", grantId);
+    const { id: requestId } = await fileRequest({ ...BASE, claimIds: [node] });
+    const none = { accountId: null, mandateId: null };
+    const found = async () => (await searchCandidates("meter records", 500)).candidates.find((c) => c.id === grantId);
+
+    await seedLlmUsage({ jobId, costMicroUsd: 4_000_000 });
+    const money = { budget_owls: 5, uncommitted_owls: 1, held_owls: 0 };
+    expect((await found())!.money).toEqual(money);
+    expect((await getCandidate("mandate", grantId))!.money).toEqual(money);
+    expect((await nearbyCandidates(requestId, none))[0]).toMatchObject({ id: grantId, why: expect.stringContaining("1 of its 5 owls are uncommitted") });
+
+    // Spent, with the job still marked running, as it is until the next upkeep tick.
+    await seedLlmUsage({ jobId, costMicroUsd: 1_000_000 });
+    expect(await found()).toBeUndefined();
+    expect(await getCandidate("mandate", grantId)).toBeNull();
+    expect(await nearbyCandidates(requestId, none)).toEqual([]);
+
+    await rawQuery(`UPDATE budget_jobs SET budget_micro_usd = 7000000 WHERE id = $1`, [jobId]);
+    expect((await found())!.money).toMatchObject({ budget_owls: 7, uncommitted_owls: 2 });
+  });
+});
+
+describe("a search that cannot run by meaning", () => {
+  it("matches any word, those with every word first, and says what it leaves out", async () => {
+    const funder = await seedUser("funder");
+    const tag = `zq${randomUUID().slice(0, 6).replace(/[^a-z]/g, "x")}`;
+    const some = await seedMandate(funder, `Turbine ${tag}`);
+    const every = await seedMandate(funder, `Gearbox turbine ${tag}`);
+    const keeper = await seedUser("keeper");
+    await setAccountCapabilityNote(keeper, `I hold ${tag} logs.`);
+    vi.mocked(generateEmbedding).mockRejectedValueOnce(new Error("the embedder is down"));
+    const r = await searchCandidates(`gearbox records for ${tag}  turbine`, 50);
+    expect(r.meaningSearch).toBe("failed");
+    expect(r.note).toMatch(/Search by meaning did not run.*do not show that no one here fits/);
+    const ids = r.candidates.map((c) => c.id);
+    expect(ids).toContain(keeper);
+    expect(ids.indexOf(every)).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(every)).toBeLessThan(ids.indexOf(some));
+  });
+
+  it("is told apart from a deployment that makes no embeddings", async () => {
+    const err = Object.assign(new Error("no key"), { name: "EmbeddingsNotConfiguredError" });
+    vi.mocked(generateEmbedding).mockRejectedValueOnce(err);
+    const r = await searchCandidates("meter records", 5);
+    expect(r.meaningSearch).toBe("not_made");
+    expect(r.note).toMatch(/set up to make no embeddings/);
+  });
+
+  it("leaves a request unmatched when it found no one, and records whom it did find", async () => {
+    const node = await seedClaim("plant output");
+    const { id } = await fileRequest({ ...BASE, claimIds: [node] });
+    matcher.decide = () => ({ matches: [], meaningSearch: "failed" });
+    expect(await matchRequest(id)).toMatchObject({ ran: false, reason: expect.stringContaining("Search by meaning did not run") });
+    expect((await getRequest(id))!.matches).toBeNull();
+
+    const keeper = await seedUser("keeper");
+    matcher.decide = () => ({ matches: [{ kind: "account", id: keeper, reason: "Their note says so." }], meaningSearch: "failed" });
+    expect(await matchRequest(id)).toMatchObject({ ran: true });
+
+    const other = await fileRequest({ ...BASE, claimIds: [node] });
+    matcher.decide = () => ({ matches: [], meaningSearch: "not_made" });
+    expect(await matchRequest(other.id)).toMatchObject({ ran: true, matches: [] });
+    expect((await getRequest(other.id))!.matches).toEqual([]);
   });
 });
 
