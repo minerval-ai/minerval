@@ -51,6 +51,7 @@ export function refuse(
 }
 
 const permissionOfGuard = new WeakMap<object, PermissionName>();
+const graphAdministratorGuards = new WeakSet<object>();
 const anyOfGuard = new WeakMap<object, readonly PermissionName[]>();
 
 /**
@@ -76,6 +77,35 @@ export function requirePermission(permission: PermissionName, because?: string):
   };
   permissionOfGuard.set(guard, permission);
   return guard;
+}
+
+/**
+ * The guard of a route that serves a deployment's gates and a private
+ * graph's alike (routes/releases.ts): it passes whoever holds the
+ * permission, and whoever administers a private graph, whose gate is theirs
+ * with no grant (docs/private-graphs.md). The service then answers only for
+ * the gates that are the caller's. On an open graph, where the permission
+ * binds nobody, it passes the administrators of a graph and refuses anyone
+ * else, who has no gate there.
+ */
+export function requirePermissionOrAGraph(permission: PermissionName, administersAGraph: (request: FastifyRequest) => Promise<boolean>): Guard {
+  const guard: Guard = async (request, reply) => {
+    if (membersOnly() && holdsPermission(standingOf(request.auth), permission)) return;
+    if (await administersAGraph(request)) return;
+    if (!membersOnly()) {
+      return refuse(reply, 403, { error: "This is for the administrators of a private graph: you administer none.", code: "NO_GRAPH_OF_YOURS" });
+    }
+    return refuse(reply, 403, { error: permissionRefusal(permission), code: "PERMISSION_REQUIRED", permission });
+  };
+  permissionOfGuard.set(guard, permission);
+  graphAdministratorGuards.add(guard);
+  return guard;
+}
+
+/** Whether a route's preHandlers pass the administrators of a private graph in place of a permission. */
+export function passesGraphAdministrators(preHandler: unknown): boolean {
+  const hooks = preHandler === undefined || preHandler === null ? [] : Array.isArray(preHandler) ? preHandler : [preHandler];
+  return hooks.some((hook) => typeof hook === "function" && graphAdministratorGuards.has(hook));
 }
 
 /**

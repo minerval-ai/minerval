@@ -131,6 +131,30 @@ async function graphContributor(graph: GraphRow): Promise<string> {
   return kept!.contributor_id;
 }
 
+/** The parties that stand for these graphs at their gates, each made where it is first needed. */
+export async function partiesOfGraphs(graphIds: readonly string[]): Promise<string[]> {
+  if (graphIds.length === 0) return [];
+  return asOwner(async () => {
+    const graphs = await rawQuery<Pick<GraphRow, "id" | "key">>(`SELECT id, key FROM private_graphs WHERE id = ANY($1::uuid[])`, [[...graphIds]]);
+    const out: string[] = [];
+    for (const g of graphs) out.push(await graphParty(g));
+    return out;
+  });
+}
+
+/** Make the boundary from each label of these graphs to the base label, where there is none, so that their gates can be listed and set. */
+export async function ensureGraphBoundaries(graphIds: readonly string[]): Promise<void> {
+  await asOwner(async () => {
+    for (const id of graphIds) await boundariesOf(id);
+  });
+}
+
+/** Whether the wording of each new node flows to a graph's gate (private_graphs.proposes_new_nodes). Called as the owner. */
+export async function graphProposesNewNodes(graphId: string): Promise<boolean> {
+  const [row] = await rawQuery<{ proposes_new_nodes: boolean }>(`SELECT proposes_new_nodes FROM private_graphs WHERE id = $1`, [graphId]);
+  return row?.proposes_new_nodes ?? false;
+}
+
 /** The boundary from each label of the graph to the base label, with its policy, made where there is none. Called as the owner. */
 async function boundariesOf(graphId: string): Promise<Array<{ label: string; local_name: string; policy: PolicyView }>> {
   const labels = await rawQuery<{ name: string; local_name: string }>(`SELECT name, local_name FROM labels WHERE graph_id = $1 ORDER BY created_at, name`, [graphId]);

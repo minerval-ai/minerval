@@ -36,7 +36,8 @@ export interface CatalogGroup {
 
 // In order: the first group whose test a tool passes is its group.
 const GROUPS: { key: string; title: string; test: RegExp }[] = [
-  { key: "private_graph", title: "Your private graph", test: /private_graph/ },
+  // A graph's gate is read through the gate's own tools (docs/private-graphs.md, "What leaves a graph").
+  { key: "private_graph", title: "Your private graph", test: /private_graph|^(list_gates|get_gate_backlog|get_gate_queue|list_redaction_policies|get_redaction_policy|try_the_redactor)$/ },
   { key: "check", title: "Checking text", test: /^(match_claim|extract_claims|get_text_analysis|get_page_analysis|get_page_claims)$/ },
   { key: "cite", title: "Citing and exporting", test: /^(cite_claim|export_\w+)$/ },
   { key: "math", title: "Formal statements and prizes", test: /formaliz|lean|attempt|prize|bounty/ },

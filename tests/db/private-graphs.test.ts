@@ -317,13 +317,15 @@ describe("everyone else", () => {
     const log = (await as(admin, { url: "/permissions/log?limit=500" })).body;
     expect(log).not.toContain(aliceGraph.base_label);
     expect(log).not.toContain("graph_made");
-    // The gates page makes every boundary the deployment's labels call for, and none with a graph's.
+    // The gates page makes every boundary the deployment's labels call for, and none with the label of a graph
+    // that is not the asker's to administer.
     expect((await as(admin, { url: "/gates" })).statusCode).toBe(200);
     const boundaries = await system(() =>
       rawQuery<{ n: number }>(
         `SELECT count(*)::int AS n FROM redaction_policies p
-          WHERE p.from_label IN (SELECT name FROM labels WHERE graph_id IS NOT NULL)
-             OR p.to_label IN (SELECT name FROM labels WHERE graph_id IS NOT NULL)`
+          WHERE p.from_label IN (SELECT name FROM labels WHERE graph_id = $1)
+             OR p.to_label IN (SELECT name FROM labels WHERE graph_id = $1)`,
+        [aliceGraph.id]
       )
     );
     expect(boundaries[0]!.n).toBe(0);
@@ -465,6 +467,31 @@ describe("a graph's gate, beside the deployment's own", () => {
       expect(mine?.you_may_set.the_gate_as_a_whole).toBe(true);
       // Another graph's owner is not.
       expect((await as(bob, { url: "/gates" })).body).not.toContain(boundary!.boundary_id);
+
+      // The owner holds no grant here, and sets and saves at the gate through its own routes all the same.
+      const person = await as(alice, { method: "PUT", url: `/gates/${boundary!.boundary_id}/settings`, payload: { kind: "proposal", mode: "person" } });
+      expect(person.statusCode, person.body).toBe(200);
+      expect((await as(alice, { url: "/gate/queue" })).statusCode).toBe(200);
+      const saved = await as(alice, {
+        method: "PUT",
+        url: "/redaction-policies",
+        payload: { from_label: aliceGraph.base_label, to_label: mine!.to, categories: [{ name: "Clients", covers: "The name of a client." }] },
+      });
+      expect(saved.statusCode, saved.body).toBe(201);
+      expect(((await as(alice, { url: "/redaction-policies" })).json().policies as Array<Record<string, any>>).some((p) => p.boundary_id === boundary!.boundary_id)).toBe(true);
+
+      // The graph's policy leads to a label every member reads, and is listed to none of them: not by boundary, not by id.
+      for (const other of [admin, bob]) {
+        expect((await as(other, { url: "/redaction-policies?all=true" })).body).not.toContain(boundary!.boundary_id);
+        expect((await as(other, { url: `/redaction-policies?boundary_id=${boundary!.boundary_id}` })).json().policies).toEqual([]);
+        expect((await as(other, { url: `/redaction-policies/${saved.json().policy_id}` })).statusCode).toBe(404);
+      }
+      // The deployment's administrator may not save it either, and is told what anyone is told of a label that is not there.
+      const theirs = await as(admin, { method: "PUT", url: "/redaction-policies", payload: { from_label: aliceGraph.base_label, to_label: mine!.to, categories: [] } });
+      expect([theirs.statusCode, theirs.json().code], theirs.body).toEqual([404, "UNKNOWN_LABEL"]);
+      // A policy toward anywhere but where the graph's gate leads is refused.
+      const elsewhere = await as(alice, { method: "PUT", url: "/redaction-policies", payload: { from_label: aliceGraph.base_label, outside: true, categories: [] } });
+      expect([elsewhere.statusCode, elsewhere.json().code], elsewhere.body).toEqual([400, "NOT_A_DESTINATION"]);
     }
   });
 });

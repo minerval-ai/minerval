@@ -13,7 +13,7 @@
  */
 import type { FastifyInstance, FastifySchema } from "fastify";
 import type { PermissionName } from "../../permissions.js";
-import { anyPermissionsRequiredBy, permissionsRequiredBy } from "../require-permission.js";
+import { anyPermissionsRequiredBy, passesGraphAdministrators, permissionsRequiredBy } from "../require-permission.js";
 
 export interface CatalogRoute {
   method: string;
@@ -31,6 +31,8 @@ export interface CatalogRoute {
    * (requireAnyPermission). Empty for nearly every route.
    */
   anyPermissions?: PermissionName[][];
+  /** The administrators of a private graph pass in place of the permission (requirePermissionOrAGraph). */
+  graphAdministrators?: boolean;
 }
 
 /** `"GET /claims/:claim_id"`: how the parity table names a route. */
@@ -56,6 +58,7 @@ export async function registerRouteCatalog(app: FastifyInstance): Promise<void> 
         schema: route.schema,
         permissions: permissionsRequiredBy(route.preHandler),
         anyPermissions: anyPermissionsRequiredBy(route.preHandler),
+        graphAdministrators: passesGraphAdministrators(route.preHandler),
       });
     }
   });

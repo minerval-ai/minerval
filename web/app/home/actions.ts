@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "../../auth";
 import { AccountApiError, proposeArtifact } from "../../lib/account-api";
 import { submitSource } from "../../lib/admin-api";
-import { decideGraphProposal, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, PERSONAL_GRAPH_WAIT_HOURS, saveGraphGatePolicy, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
+import { decideGraphProposal, defineGraphLabel, fundGraphUpkeep, grantInGraph, makeOrganizationGraph, removeGraphGrant, listMyGraphs, makeMyGraph, saveGraphGatePolicy, setGraphGate, setGraphLabelProviders, setGraphUpkeepPace } from "../../lib/your-graph";
 
 // What the signed-in home does for the person in the server's own session.
 // The API decides what they may do and holds any charge.
@@ -66,7 +66,7 @@ async function labelChosen(externalId: string, form: FormData): Promise<{ label:
   let own = graphs.find((g) => g.owner.kind === "person" && g.you_administer);
   let madeGraph = false;
   if (!own) {
-    own = await makeMyGraph(externalId, { proposeNewNodes: form.get("propose") === "on", mode: "redactor", waitHours: PERSONAL_GRAPH_WAIT_HOURS });
+    own = await makeMyGraph(externalId, { proposeNewNodes: form.get("propose") === "on", mode: "redactor" });
     madeGraph = true;
   }
   return { label: own.base_label, madeGraph };

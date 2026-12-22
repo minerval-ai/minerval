@@ -50,8 +50,9 @@
  * as the tables' owner. The reads run with the caller's own clearance.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { holdsPermission, standingOf } from "../permissions.js";
-import { requirePermission } from "../server/require-permission.js";
+import { baseLabel } from "../labels.js";
+import { holdsPermission, membersOnly, standingOf } from "../permissions.js";
+import { requirePermission, requirePermissionOrAGraph } from "../server/require-permission.js";
 import { rawQuery } from "../db/client.js";
 import { commissionAction } from "../services/commission-service.js";
 import { owlsToMicroUsd } from "../services/owl.js";
@@ -59,7 +60,9 @@ import { listParties } from "../services/party-service.js";
 import { GATE_ACTS, GATE_KINDS, GATE_MODES, GATE_SCOPES } from "../services/gate-kinds.js";
 import { fundBelow, offerToGate } from "../services/gate-service.js";
 import { makeSelection } from "../services/gate-selection.js";
-import { FLOW_WORDS, GateError, endGateSetting, gatesFor, keepCurrentWords, setGate, setGateMode } from "../services/gate-settings-service.js";
+import { FLOW_WORDS, GRAPH_FLOW_WORDS, GateError, endGateSetting, fromLabelOfGate, gatesFor, graphOfGate, graphOfLabel, keepCurrentWords, labelsOfGraphs, setGate, setGateMode } from "../services/gate-settings-service.js";
+import { GraphGateError, partiesOfGraphs, saveGraphGatePolicy } from "../services/graph-gate-service.js";
+import { graphsOf } from "../services/private-graph-service.js";
 import { BoundaryRefused, destinationProblem, keptReferWhen, policyVersionRecord, readablePolicies, savePolicyVersion } from "../services/redaction-policy.js";
 import {
   HOLD_REASONS,
@@ -110,6 +113,7 @@ const STATUS: Record<string, number> = {
   NOT_YOUR_PARTY: 403,
   NEEDS_DIRECT: 403,
   NOT_YOURS_TO_SET: 403,
+  SESSION_REQUIRED: 403,
   GATE_NOT_FOUND: 404,
   SETTING_NOT_FOUND: 404,
   MANDATE_NOT_FOUND: 404,
@@ -173,9 +177,44 @@ async function offerSelection(request: FastifyRequest<{ Body: OfferBody }>, repl
   }
 }
 
-/** The person acting, with the permissions they hold as the record will show them. */
-async function actorOf(request: FastifyRequest): Promise<GateActor & { administer: boolean }> {
+/** The private graphs the person asking administers (docs/private-graphs.md): theirs with no grant, in both modes. */
+async function graphsAdministered(request: FastifyRequest): Promise<string[]> {
+  const id = request.auth?.userId;
+  return id ? (await graphsOf(id)).filter((g) => g.administers).map((g) => g.id) : [];
+}
+
+/** A signed-in session, as the session guard counts one (server/plugins/auth.ts). */
+function fromASession(request: FastifyRequest): boolean {
+  const auth = request.auth;
+  return auth?.isSession === true || (auth?.method === "dev_bypass" && auth.userId !== null);
+}
+
+/**
+ * Setting a private graph's gate, or deciding at it, takes a signed-in
+ * session of one of the graph's administrators: what has gone through
+ * cannot be recalled, and a leaked key, an access token, or an agent
+ * following text it read must not be able to send it. A deployment's own
+ * gates are unchanged.
+ */
+const SESSION_FOR_A_GRAPH = new GateError(
+  "SESSION_REQUIRED",
+  "A private graph's gate is set, and what waits at it decided, from a signed-in session of one of the graph's administrators."
+);
+
+/**
+ * The person acting, with the permissions they hold as the record will show
+ * them. A graph's administrator acts for the graph's party and reads its
+ * labels at the gate. With `acts`, from anything but a signed-in session,
+ * the graphs are left out, so the services refuse a graph's gate as not
+ * theirs; `refuse` then says why.
+ */
+async function actorOf(request: FastifyRequest, how: "reads" | "acts" = "reads"): Promise<GateActor & { administer: boolean; graphsLeftOut: boolean }> {
   const standing = standingOf(request.auth);
+  const administered = await graphsAdministered(request);
+  const graphsLeftOut = how === "acts" && administered.length > 0 && !fromASession(request);
+  const graphs = graphsLeftOut ? [] : administered;
+  const graphParties = await partiesOfGraphs(graphs);
+  const graphLabels = await labelsOfGraphs(graphs);
   const names = new Map((await listParties()).map((p) => [p.id, p.name]));
   const holding: string[] = [];
   for (const g of standing.grants) {
@@ -186,18 +225,30 @@ async function actorOf(request: FastifyRequest): Promise<GateActor & { administe
     const words = g.permission === "consent" ? `consent for ${names.get(g.partyId ?? "") ?? "a party"}` : g.permission;
     if (!holding.includes(words)) holding.push(words);
   }
+  if (graphs.length > 0) holding.push("graph_administrator");
   return {
     id: request.auth!.userId!,
     holding,
-    clearance: standing.clearance,
-    consentParties: standing.grants.filter((g) => g.permission === "consent" && g.partyId).map((g) => g.partyId!),
+    clearance: [...new Set([...standing.clearance, ...graphLabels])],
+    consentParties: [...standing.grants.filter((g) => g.permission === "consent" && g.partyId).map((g) => g.partyId!), ...graphParties],
     direct: holdsPermission(standing, "direct"),
     administer: holdsPermission(standing, "administer"),
-    graphs: (standing.graphs ?? []).filter((g) => g.administers).map((g) => g.id),
+    graphs,
+    graphsLeftOut,
   };
 }
 
-export async function releaseRoutes(app: FastifyInstance): Promise<void> {
+/**
+ * With `graphGatesOnly`, for an open graph: the gates there are private
+ * graphs' and nothing else (docs/private-graphs.md), so the routes that set,
+ * read and decide at a gate are registered, and the ones that ask for, send
+ * and hold pages between a deployment's labels are not.
+ */
+export async function releaseRoutes(app: FastifyInstance, opts: { graphGatesOnly?: boolean } = {}): Promise<void> {
+  const between = opts.graphGatesOnly ? null : app;
+  const administersAGraph = async (request: FastifyRequest) => (await graphsAdministered(request)).length > 0;
+  // Whoever holds the permission, or administers a private graph: the services answer for the gates that are theirs.
+  const holderOrGraph = (permission: "consent" | "administer") => [app.authenticate, app.requireUser, requirePermissionOrAGraph(permission, administersAGraph)];
   const signedIn = [app.authenticate, app.requireUser];
   // An account that holds the permission, from a session or through a key or token of its own.
   const holder = (permission: "direct" | "consent" | "administer") => [app.authenticate, app.requireUser, requirePermission(permission)];
@@ -207,14 +258,40 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     app.requireUser,
     async (request: FastifyRequest, reply: { code: (n: number) => { send: (b: unknown) => unknown } }) => {
       const standing = standingOf(request.auth);
-      if (!holdsPermission(standing, "administer") && !standing.grants.some((g) => g.permission === "consent")) {
-        return reply.code(403).send({ error: "A gate is set by an administrator, or by someone who consents for a party.", code: "NOT_YOURS_TO_SET" });
+      if (!holdsPermission(standing, "administer") && !standing.grants.some((g) => g.permission === "consent") && !(await administersAGraph(request))) {
+        return reply.code(403).send({
+          error: membersOnly()
+            ? "A gate is set by an administrator, by someone who consents for a party, or, for a private graph's gate, by one of the graph's administrators."
+            : "A gate here is a private graph's, set by one of the graph's administrators.",
+          code: "NOT_YOURS_TO_SET",
+        });
       }
     },
   ];
 
-  const refuse = (reply: { code: (n: number) => { send: (b: unknown) => unknown } }, err: unknown) => {
+  /**
+   * A private graph's policy is read by the people who read the label it is
+   * written at and by the graph's administrators. To anyone else who reads
+   * the label it leads to, which on an open graph is everyone, it is not
+   * listed: its categories say what the graph's owner keeps back, and its
+   * record names who saved it.
+   */
+  const notOthersGraphs = async <P extends { boundary_id: string }>(request: FastifyRequest, policies: P[]): Promise<P[]> => {
+    const actor = policies.length > 0 ? await actorOf(request) : null;
+    const kept: P[] = [];
+    for (const p of policies) {
+      const graph = await graphOfGate(p.boundary_id);
+      if (graph === null || actor!.graphs!.includes(graph) || actor!.clearance.includes((await fromLabelOfGate(p.boundary_id)) ?? "")) kept.push(p);
+    }
+    return kept;
+  };
+
+  const refuse = (reply: { code: (n: number) => { send: (b: unknown) => unknown } }, err: unknown, actor?: { graphsLeftOut: boolean }) => {
     if (err instanceof BoundaryRefused) return reply.code(422).send({ error: err.message, code: err.code });
+    if (err instanceof GraphGateError) return reply.code(err.status).send({ error: err.message, code: err.code });
+    // Refused as not theirs because the graphs they administer were left out of a call that was not from a session.
+    if (actor?.graphsLeftOut && err instanceof GateError && (err.code === "NOT_YOURS_TO_SET" || err.code === "SETTING_NOT_FOUND")) err = SESSION_FOR_A_GRAPH;
+    if (actor?.graphsLeftOut && err instanceof ReleaseError && err.code === "NOT_YOUR_PARTY") err = SESSION_FOR_A_GRAPH;
     if (err instanceof ReleaseError || err instanceof GateError) {
       return reply.code(STATUS[err.code] ?? 400).send({ error: err.message, code: err.code });
     }
@@ -223,7 +300,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
 
   // ---- reading ----
 
-  app.get<{ Querystring: { node_id?: string } }>("/releases", {
+  between?.get<{ Querystring: { node_id?: string } }>("/releases", {
     schema: {
       tags: ["releases"],
       summary: "The releases of pages to readers who do not read their label, as far as you can read them: those released to a label you read, and those asked for at a label you read",
@@ -247,7 +324,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
       }),
   });
 
-  app.get<{ Params: { release_id: string } }>("/releases/:release_id", {
+  between?.get<{ Params: { release_id: string } }>("/releases/:release_id", {
     schema: {
       tags: ["releases"],
       summary: "One release as the readers it is released to see it: each node's state, every version made while it stood, and every act on it",
@@ -269,7 +346,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  app.get<{ Params: { release_id: string; page_id: string } }>("/releases/:release_id/pages/:page_id", {
+  between?.get<{ Params: { release_id: string; page_id: string } }>("/releases/:release_id/pages/:page_id", {
     schema: {
       tags: ["releases"],
       summary: "One page under a release: what is always shown, each released part as written with its removals marked, each held part named, and the check against its fingerprint",
@@ -311,7 +388,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     preHandler: signedIn,
     handler: async (request, reply) =>
       reply.send({
-        policies: (await readablePolicies({ boundaryId: request.query.boundary_id ?? null, all: request.query.all === true })).map((p) => ({
+        policies: (await notOthersGraphs(request, await readablePolicies({ boundaryId: request.query.boundary_id ?? null, all: request.query.all === true }))).map((p) => ({
           policy_id: p.id,
           boundary_id: p.boundary_id,
           version: p.version,
@@ -337,7 +414,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     },
     preHandler: signedIn,
     handler: async (request, reply) => {
-      const policy = await policyVersionRecord(request.params.policy_id);
+      const [policy] = await notOthersGraphs(request, [await policyVersionRecord(request.params.policy_id)].filter((p) => p !== null));
       if (!policy) return reply.code(404).send({ error: "No policy with that id is one you can read.", code: "POLICY_NOT_FOUND" });
       return reply.send({
         policy_id: policy.id,
@@ -357,7 +434,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
 
   // ---- asking ----
 
-  app.post<{ Body: { node_id?: string; mandate_id?: string; page_label: string; to_label?: string | null; outside?: boolean; form?: "once" | "standing"; scope: "node" | "under" | "mandate" | "boundary" } }>(
+  between?.post<{ Body: { node_id?: string; mandate_id?: string; page_label: string; to_label?: string | null; outside?: boolean; form?: "once" | "standing"; scope: "node" | "under" | "mandate" | "boundary" } }>(
     "/releases",
     {
       schema: {
@@ -407,7 +484,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  app.post<{ Params: { release_id: string }; Body: { reason: keyof typeof END_REASONS } }>("/releases/:release_id/end", {
+  between?.post<{ Params: { release_id: string }; Body: { reason: keyof typeof END_REASONS } }>("/releases/:release_id/end", {
     schema: {
       tags: ["releases"],
       summary: "End a standing flow of pages (people who direct the graph)",
@@ -429,7 +506,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  app.post<{ Params: { release_id: string; page_id: string }; Body: { lift?: boolean; reason?: keyof typeof HOLD_REASONS } }>(
+  between?.post<{ Params: { release_id: string; page_id: string }; Body: { lift?: boolean; reason?: keyof typeof HOLD_REASONS } }>(
     "/releases/:release_id/pages/:page_id/hold",
     {
       schema: {
@@ -454,7 +531,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
 
   // ---- paying ----
 
-  app.post<{ Params: { release_id: string; page_id: string }; Body: { owls: number } }>(
+  between?.post<{ Params: { release_id: string; page_id: string }; Body: { owls: number } }>(
     "/releases/:release_id/pages/:page_id/commission",
     {
       schema: {
@@ -507,7 +584,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     },
     preHandler: signedIn,
     handler: async (request, reply) =>
-      reply.send({ gates: await gatesFor(await actorOf(request)), modes: GATE_MODES, kinds: GATE_KINDS, scopes: GATE_SCOPES, flows: FLOW_WORDS, acts: GATE_ACTS }),
+      reply.send({ gates: await gatesFor(await actorOf(request), { graphGatesOnly: opts.graphGatesOnly }), modes: GATE_MODES, kinds: GATE_KINDS, scopes: GATE_SCOPES, flows: FLOW_WORDS, acts: GATE_ACTS }),
   });
 
   app.put<{
@@ -540,10 +617,11 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
         },
       },
     },
-    preHandler: holder("administer"),
+    preHandler: holderOrGraph("administer"),
     handler: async (request, reply) => {
+      const actor = await actorOf(request, "acts");
       try {
-        const actor = await actorOf(request);
+        const ofGraph = (await graphOfGate(request.params.gate_id)) !== null;
         const gate = await setGate({
           boundaryId: request.params.gate_id,
           flow: request.body.flow,
@@ -553,6 +631,8 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
           keepCurrentOwls: request.body.keep_current_owls,
           actor,
         });
+        // A private graph's flow is its own setting (graph-gate-service.ts): no page flows from it.
+        if (ofGraph) return reply.send({ gate_id: gate.boundary_id, flow: gate.flow, flow_in_words: GRAPH_FLOW_WORDS[gate.flow] });
         // "Everything" is a standing flow of every page at the label, set under this administrator's name; "asked" ends it.
         if (request.body.flow === "everything") {
           await askRelease({ pageLabel: gate.from_label, toLabel: gate.to_label, form: "standing", scope: "boundary", actor }).catch((err: unknown) => {
@@ -576,7 +656,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
           keep_current_mandate: gate.keep_current_mandate,
         });
       } catch (err) {
-        return refuse(reply, err);
+        return refuse(reply, err, actor);
       }
     },
   });
@@ -614,6 +694,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     },
     preHandler: authority,
     handler: async (request, reply) => {
+      const actor = await actorOf(request, "acts");
       try {
         const set = await setGateMode({
           boundaryId: request.params.gate_id,
@@ -624,13 +705,13 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
           mode: request.body.mode,
           delayHours: request.body.delay_hours,
           batchHours: request.body.batch_hours,
-          actor: await actorOf(request),
+          actor,
         });
         // A loosened setting lets through what was waiting on it.
         const let_through = set.changed ? await settleWaiting({ boundaryId: request.params.gate_id }) : 0;
         return reply.send({ ...set, let_through_now: let_through });
       } catch (err) {
-        return refuse(reply, err);
+        return refuse(reply, err, actor);
       }
     },
   });
@@ -643,12 +724,13 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     },
     preHandler: authority,
     handler: async (request, reply) => {
+      const actor = await actorOf(request, "acts");
       try {
-        const ended = await endGateSetting({ settingId: request.params.setting_id, actor: await actorOf(request) });
+        const ended = await endGateSetting({ settingId: request.params.setting_id, actor });
         if (ended.changed) await settleWaiting();
         return reply.send(ended);
       } catch (err) {
-        return refuse(reply, err);
+        return refuse(reply, err, actor);
       }
     },
   });
@@ -685,7 +767,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
         "each removed passage with the Redactor's note, and why a part was flagged. `kind` narrows it to one kind of thing.",
       querystring: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 200 }, kind: { type: "string", enum: Object.keys(GATE_KINDS) } } },
     },
-    preHandler: holder("consent"),
+    preHandler: holderOrGraph("consent"),
     handler: async (request, reply) => reply.send(await gateQueue(await actorOf(request), { limit: request.query.limit, kind: request.query.kind })),
   });
 
@@ -744,12 +826,13 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
         },
       },
     },
-    preHandler: holder("consent"),
+    preHandler: holderOrGraph("consent"),
     handler: async (request, reply) => {
+      const actor = await actorOf(request, "acts");
       try {
         return reply.send(
           await decideAtGate({
-            actor: await actorOf(request),
+            actor,
             partyId: request.body.party_id,
             items: request.body.items,
             decision: request.body.decision,
@@ -758,12 +841,12 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
           })
         );
       } catch (err) {
-        return refuse(reply, err);
+        return refuse(reply, err, actor);
       }
     },
   });
 
-  app.get<{ Querystring: { kind?: string; answers?: string } }>("/gate/items", {
+  between?.get<{ Querystring: { kind?: string; answers?: string } }>("/gate/items", {
     schema: {
       tags: ["gate"],
       summary: "What has come through a gate to a label you read, other than nodes' pages: answers, that a request was taken up, mandates, funding",
@@ -776,7 +859,7 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
     handler: async (request, reply) => reply.send({ items: await receivedItems({ kind: request.query.kind, replyRef: request.query.answers }) }),
   });
 
-  app.post<{
+  between?.post<{
     Body: OfferBody;
   }>("/gate/offers", {
     schema: {
@@ -889,10 +972,39 @@ export async function releaseRoutes(app: FastifyInstance): Promise<void> {
           },
         },
       },
-      preHandler: holder("administer"),
+      preHandler: holderOrGraph("administer"),
       handler: async (request, reply) => {
         const outside = request.body.outside === true;
         const to = outside ? null : (request.body.to_label ?? null);
+        // A private graph's own boundary, saved by one of its administrators: it leads where the graph's gate leads.
+        const ofGraph = await graphOfLabel(request.body.from_label);
+        if (ofGraph !== null) {
+          const actor = await actorOf(request, "acts");
+          if (actor.graphsLeftOut) return refuse(reply, SESSION_FOR_A_GRAPH);
+          if (!actor.graphs!.includes(ofGraph)) {
+            return reply.code(404).send({ error: membersOnly() ? "One of those labels is not defined in this deployment." : "No label of yours has that name.", code: "UNKNOWN_LABEL" });
+          }
+          if (outside || (to !== null && to !== baseLabel())) {
+            return reply.code(400).send({ error: `A private graph's gate leads to "${baseLabel()}" and nowhere else.`, code: "NOT_A_DESTINATION" });
+          }
+          try {
+            // Left out, the guidelines for asking a person stay as the version in force has them.
+            const boundary = { from: request.body.from_label, to: baseLabel() };
+            const saved = await saveGraphGatePolicy({
+              graphId: ofGraph,
+              actorId: actor.id,
+              label: request.body.from_label,
+              categories: request.body.categories.map((c) => ({ name: c.name, covers: c.covers, examples: c.examples ?? "" })),
+              referWhen: request.body.refer_when ?? (await keptReferWhen(boundary)),
+            });
+            return reply.code(201).send({ policy_id: saved.id, boundary_id: saved.boundary_id, version: saved.version, hash: saved.hash, text: saved.body });
+          } catch (err) {
+            return refuse(reply, err);
+          }
+        }
+        if (!holdsPermission(standingOf(request.auth), "administer")) {
+          return reply.code(404).send({ error: membersOnly() ? "One of those labels is not defined in this deployment." : "No label of yours has that name.", code: "UNKNOWN_LABEL" });
+        }
         if (!outside && !to) {
           return reply.code(400).send({ error: "Say which boundary the policy is for: to_label, or outside.", code: "NO_DESTINATION" });
         }

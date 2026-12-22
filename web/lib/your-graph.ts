@@ -93,14 +93,6 @@ export async function removeGraphGrant(externalId: string, graphId: string, gran
 
 export type GraphGateMode = "redactor" | "person";
 
-/**
- * How long what the Redactor lets through waits before it is proposed, in a
- * person's own graph made from the site: a day, in which the person can
- * keep a wording they did not mean to make public. They change it on
- * /home/boundary.
- */
-export const PERSONAL_GRAPH_WAIT_HOURS = 24;
-
 /** One wording a graph offered at its gate, and where it stands (the API's GraphProposalView). */
 export interface GraphProposal {
   id: string;
