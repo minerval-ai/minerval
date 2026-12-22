@@ -46,12 +46,8 @@ export async function GraphShell({ externalId, name, children }: { externalId: s
           initials={initialsOf(person)}
           home="/home"
           countsHref="/api/graph/counts"
-          tools={
-            <>
-              <ActingChip />
-              <ThemeToggle />
-            </>
-          }
+          notice={<ActingChip />}
+          tools={<ThemeToggle />}
         />
         <main className="w-main">
           <div className="frame">{children}</div>

@@ -105,7 +105,7 @@ export function ActingChip() {
   if (!acting) return null;
   return (
     <span className="acting-chip" role="status">
-      <span>
+      <span className="acting-chip-name">
         as <Link href={`/account/organizations/${acting.id}`}>{acting.name}</Link>
       </span>
       <BackToSelf label="×" />
@@ -118,9 +118,14 @@ export function ActingChip() {
  * where the person acts as an organization without the permission the form
  * needs, what is missing and who grants it. Nothing is shown to someone acting
  * as themselves. `permission` null marks a form that is always the person's
- * own (filing a prize, the Assistant): it says it goes as them.
+ * own (filing a prize): it says it goes as them.
+ *
+ * The line speaks to the reader about what they are about to do, so that it is
+ * not read as saying who made the page above it. `named` is for a button that
+ * stands on the page with no form around it and says the organization's name
+ * itself: the line is then only what stops the act, or the allowance left.
  */
-export function ActingLine({ permission, ownWhy }: { permission: MemberPermission | null; ownWhy?: string }) {
+export function ActingLine({ permission, ownWhy, named = false }: { permission: MemberPermission | null; ownWhy?: string; named?: boolean }) {
   const acting = useActing();
   const blocked = useActingBlocked(permission);
   if (!acting) return null;
@@ -141,11 +146,14 @@ export function ActingLine({ permission, ownWhy }: { permission: MemberPermissio
   }
   const left =
     permission === "spend" && acting.allowanceLeftMicroUsd !== undefined
-      ? ` Your allowance on its owls has ${(acting.allowanceLeftMicroUsd / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })} owls left.`
+      ? `Your allowance on ${named ? `${acting.name}'s` : "its"} owls has ${(acting.allowanceLeftMicroUsd / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })} owls left.`
       : "";
+  if (named) return left ? <p className="acting-line">{left}</p> : null;
   return (
     <p className="acting-line">
-      Sent as {acting.name}.{left}
+      You are acting as {acting.name}.{" "}
+      {permission === "spend" ? "This will be done in its name, with its owls." : "This will be done in its name."}
+      {left && ` ${left}`}
     </p>
   );
 }

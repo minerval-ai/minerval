@@ -28,6 +28,7 @@ export function Sidebar({
   role,
   initials,
   tools,
+  notice,
   home = "/inbox",
   countsHref = "/api/work/counts",
 }: {
@@ -36,6 +37,8 @@ export function Sidebar({
   role: string;
   initials: string;
   tools: React.ReactNode;
+  /** A line of its own above the person, kept on a narrow screen: who they are acting as, on the public site. */
+  notice?: React.ReactNode;
   /** Where the name at the top leads. */
   home?: string;
   /** The address the counts beside the entries are read from. */
@@ -103,6 +106,7 @@ export function Sidebar({
           ))}
         </div>
       ))}
+      <div className="w-notice">{notice}</div>
       <div className="w-me">
         <Link className="w-me-who" href="/account" title="Your account">
           <span className="w-avatar">{initials}</span>

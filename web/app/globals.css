@@ -248,6 +248,8 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
   font-family: var(--sans); font-size: 0.72rem; font-weight: 600; white-space: nowrap;
   max-width: 14rem; overflow: hidden; text-overflow: ellipsis;
 }
+.acting-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.acting-chip .linklike { flex: none; }
 .acting-chip a, .acting-chip a:visited { color: var(--org-voice); }
 .acting-chip .linklike { color: var(--org-voice); font-size: 0.8rem; padding: 0 0.25rem; text-decoration: none; }
 .acting-line {
