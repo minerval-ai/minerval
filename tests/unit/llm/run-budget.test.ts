@@ -23,7 +23,7 @@ vi.mock("../../../src/llm/budget-tracker.js", () => ({
   recordUsage: vi.fn(),
 }));
 
-import { toolUseLoop } from "../../../src/llm/client.js";
+import { budgetWrapUpNotice, toolUseLoop } from "../../../src/llm/client.js";
 import { MODELS } from "../../../src/llm/models.js";
 import {
   budgetRefusal,
@@ -144,6 +144,16 @@ describe("toolUseLoop with a budget", () => {
     expect(third[0]).toMatch(/^Budget: \$1\.35 of \$1\.00 spent \(100%\)\. Turn 3 of 200/);
     expect(third[1]).toMatch(/^Budget notice: this run has spent its whole budget/);
     expect(third).toHaveLength(2);
+  });
+
+  it("says at the end of the budget what a grant would fund, by what the run has to go on as", () => {
+    const over = (as?: "pass" | "session" | "next_run") => budgetWrapUpNotice(1_000_000, 1_000_000, true, as);
+    expect(over("pass")).toContain("petition for a follow-up (petition_mandate, kind follow_up)");
+    expect(over("session")).toContain("kind more_budget) and end your turn: your session pauses");
+    expect(over("session")).not.toContain("follow_up");
+    expect(over("next_run")).toContain("a grant goes to your next run");
+    expect(over("next_run")).not.toContain("follow_up");
+    expect(budgetWrapUpNotice(1_000_000, 1_000_000, false, "session")).not.toContain("petition");
   });
 
   it("shows only the turn counter when the run has no budget", async () => {

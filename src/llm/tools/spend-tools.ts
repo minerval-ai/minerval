@@ -181,9 +181,12 @@ export function getSpendToolDefinitions(): Tool[] {
             enum: ["more_budget", "follow_up"],
             description:
               "more_budget: add to this run's budget, to spend directly or to " +
-              "commission work you can't afford now. follow_up: fund a fresh pass " +
-              "after this run ends, with your plan as its brief, for work that " +
-              "won't fit in this run.",
+              "commission work you can't afford now. follow_up: fund a fresh Steward pass " +
+              "on this run's node after this run ends, with your plan as its brief, for work that " +
+              "won't fit in this run. A run that is on no node has no such pass: its follow_up is " +
+              "sent as more_budget and the answer comes back to its session. A run with neither a " +
+              "node nor a session (a lookout's) gets what is granted in the budget in its charge, " +
+              "for its next run.",
           },
           owls: { type: "number", description: "How much you are asking for: the amount to add, or the follow-up's whole budget." },
           plan: {
@@ -430,12 +433,16 @@ export async function executeSpendTool(name: string, input: Record<string, unkno
   }
 
   if (name === PETITION_MANDATE) {
-    const kind = input.kind === "follow_up" ? "follow_up" : "more_budget";
+    const askedKind = input.kind === "follow_up" ? "follow_up" : "more_budget";
     const asked = owlsToMicroUsd(Number(input.owls ?? 0));
     const plan = String(input.plan ?? "").trim();
     if (!(asked > 0)) return JSON.stringify({ success: false, message: "owls must be above zero." });
     if (!plan) return JSON.stringify({ success: false, message: "plan is required: it is what the decision rests on." });
     const ctx = getUsageContext();
+    // A follow-up is a Steward pass on the run's node. A run on no node goes
+    // on itself instead: its session resumes with what is granted.
+    const continues = askedKind === "follow_up" && !ctx.claimId;
+    const kind = continues ? "more_budget" : askedKind;
     const funding = ctx.passBudget?.funding;
     const grantId = await routePetition(funding);
     if (!grantId) {
@@ -477,7 +484,7 @@ export async function executeSpendTool(name: string, input: Record<string, unkno
     // shown in its next tool result, or resuming it if it paused
     // (session-service.ts). A run with no session cannot receive it, so it
     // sends the petition without waiting.
-    const wait = Boolean(ctx.session) && (input.wait === undefined ? kind === "more_budget" : input.wait === true);
+    const wait = Boolean(ctx.session) && (continues || (input.wait === undefined ? kind === "more_budget" : input.wait === true));
     const inSession = wait && kind === "more_budget";
     const petitionId = await filePetition({
       grantId,
@@ -502,6 +509,9 @@ export async function executeSpendTool(name: string, input: Record<string, unkno
           success: true,
           petition_id: petitionId,
           message:
+            (continues
+              ? "This run is on no node, so there is no fresh pass to fund: your ask was sent as more budget for this run. "
+              : "") +
             "Sent to the mandate paying for this run. Carry on with what you can do: the decision appears in your " +
             "next tool result, and a grant raises your budget then. If you have nothing else to do until it comes, " +
             "call wait_for_answers. If it still hasn't come, end your turn: your session pauses and resumes with the " +
@@ -513,7 +523,13 @@ export async function executeSpendTool(name: string, input: Record<string, unkno
     return JSON.stringify({
       success: true,
       petition_id: petitionId,
-      message: "Sent. The mandate will decide it; a granted follow-up starts its own pass with your plan as its brief.",
+      message:
+        ctx.claimId
+          ? "Sent. The mandate will decide it; a granted follow-up starts its own pass with your plan as its brief."
+          : ctx.session
+            ? "Sent. The mandate will decide it, and you carry on without the answer: a grant adds to this run only while it is still working."
+            : "Sent. The mandate will decide it. This run has no session for the answer to come back to: what is granted " +
+              "is added to the budget in your charge, for your next run.",
     });
   }
   return null;
