@@ -43,6 +43,11 @@
  * the fault is the deployment's (a provider account out of credits, a
  * rejected key) the drain goes on to whatever else is covered, since the
  * other tier or the other lanes may run on a provider that is healthy.
+ *
+ * A provider's 400 is a genuine error of the one node, until several nodes in
+ * a row have met the same one with no pass served between them. Then it is the
+ * platform's request that is broken, and it is handled as a platform fault
+ * from there on (#1822; request-fault.ts).
  */
 import { rawQuery } from "../db/client.js";
 import { runClaimSteward } from "../llm/agents/claim-steward.js";
@@ -67,8 +72,9 @@ import { commissionFollowUps } from "../services/petition-service.js";
 /** The budget a lane sets on a Steward pass, or none. */
 type PassBudgetInput = { microUsd: number; source: string; funding?: RunFunding } | null;
 import { STEWARD_ERROR_REASON_LABELS, classifyStewardFailure } from "../services/steward-park-reason.js";
-import { isDeploymentFaultReason, type PlatformFaultReason } from "../services/deployment-fault.js";
-import { noteDeploymentFault } from "../services/deployment-fault-service.js";
+import { isDeploymentFaultReason, PlatformFaultStop, type PlatformFaultReason } from "../services/deployment-fault.js";
+import { noteDeploymentFault, noteRequestFault } from "../services/deployment-fault-service.js";
+import { requestFaultSince } from "../services/request-fault.js";
 import {
   MAX_STEWARD_ATTEMPTS,
   STEWARD_LEASE_STALE_MINUTES,
@@ -423,10 +429,15 @@ async function runStewardOnClaim(
     return { status: "processed", claimId: task.id, trigger, ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    // Unreadable is read as the node's own failure, as before.
+    const faultSince = await requestFaultSince(err, task.id).catch(() => null);
     // Whatever the failure, the action returns to open: coverage is
     // unspent, and the next pass (or the recovery sweep) decides again.
     if (action) {
-      await releaseAction(action.id, err).catch(() => {});
+      await releaseAction(
+        action.id,
+        faultSince ? new PlatformFaultStop("request_fault", "the Steward's pass") : err
+      ).catch(() => {});
     }
 
     // Budget tracker (internal circuit breaker) or a transient API/infra failure
@@ -444,7 +455,7 @@ async function runStewardOnClaim(
       );
       return { status: "budget", claimId: task.id };
     }
-    if (isTransientApiError(err)) {
+    if (faultSince || isTransientApiError(err)) {
       await rawQuery(
         `UPDATE ${slot.rel}
             SET steward_state = 'pending', steward_requeued = false,
@@ -453,11 +464,12 @@ async function runStewardOnClaim(
         [task.id]
       );
       console.warn(
-        `[steward] transient failure on claim ${task.id}; requeued (not counted): ${msg}`
+        `[steward] ${faultSince ? "platform request fault" : "transient failure"} on claim ${task.id}; requeued (not counted): ${msg}`
       );
+      if (faultSince) await noteRequestFault(err, faultSince, "the Steward's lane");
       // A pass with no ledger row (the fallback lane) has no row to record
       // the fault from; a no-op for any failure that is not a deployment fault.
-      if (!action) await noteDeploymentFault(err, { surface: "the Steward's fallback lane" });
+      else if (!action) await noteDeploymentFault(err, { surface: "the Steward's fallback lane" });
       return { status: "transient", claimId: task.id, trigger, ok: false, error: msg };
     }
 

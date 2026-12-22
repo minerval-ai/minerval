@@ -1,4 +1,4 @@
-# Method skill: Sql (version 21)
+# Method skill: Sql (version 22)
 
 This skill says how the constitution and your role apply to one kind of work. It never outranks either.
 
@@ -45,6 +45,8 @@ unknown.
   platform's next attempt is still ahead: one of
   credits_fault, the platform's account with a model provider is out of
   credits; credentials_fault, a provider rejected the platform's key;
+  request_fault, a provider is refusing the platform's own requests as
+  invalid, on one node after another;
   provider_unavailable, a provider or network failure that outlasted its
   retries), waiting_since, next_attempt_at (always in the future: once it
   has come all three are null and the row is due, a plain open row the

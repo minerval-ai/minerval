@@ -2969,6 +2969,8 @@ export interface RunnableAction {
   updated_at: Date;
   /** The label of the work that opened the row; the executor runs it at this (src/labels.ts). */
   sensitivity_label: string;
+  /** The row is coming out of a wait on a request fault (nextRunnableAction). */
+  after_request_fault?: boolean;
 }
 
 /**
@@ -2992,6 +2994,12 @@ export function actionBudgetMicroUsd(action: {
  * open actions someone has commissioned, resolve each exclusion group to its
  * winner (most backing, tie → cheapest), then take the winner with the most
  * backing overall. Pure function of commissions; no valuations involved.
+ *
+ * One exception: rows coming out of a wait on a request fault go first, the
+ * longest untried of them first (releaseAction stamps the row it tried and
+ * not the ones that wait with it). By backing, each retry would try the same
+ * node, and if that node's own request were the bad one, the rows waiting
+ * with it would never be tried (#1822, request-fault.ts).
  */
 export async function nextRunnableAction(
   kinds: ActionKind[]
@@ -2999,6 +3007,7 @@ export async function nextRunnableAction(
   const rows = await rawQuery<RunnableAction>(
     `SELECT a.id, a.kind, a.exclusion_group, a.variant, a.claim_id,
             a.target_ref, a.cost_est_micro_usd, a.updated_at, a.sensitivity_label,
+            (a.fault_reason IS NOT DISTINCT FROM 'request_fault') AS after_request_fault,
             ${COVERAGE_SQL} AS coverage_micro_usd,
             ${COMMISSIONED_SQL} AS commissioned
        FROM actions a
@@ -3008,11 +3017,14 @@ export async function nextRunnableAction(
         -- someone set. Money placed without a commission funds nothing.
         AND ${COMMISSIONED_SQL}
         AND ${NOT_WAITING_ON_FAULT_SQL}
-      ORDER BY coverage_micro_usd DESC, a.updated_at ASC
+      ORDER BY after_request_fault DESC,
+               CASE WHEN a.fault_reason = 'request_fault' THEN a.updated_at END ASC,
+               coverage_micro_usd DESC, a.updated_at ASC
       LIMIT 20`,
     [kinds]
   );
   if (rows.length === 0) return null;
+  if (rows[0]!.after_request_fault) return rows[0]!;
   // Resolve groups: one winner per group, most backing then cheapest.
   const byGroup = new Map<string, RunnableAction[]>();
   for (const row of rows) {

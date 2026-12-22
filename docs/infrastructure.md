@@ -833,7 +833,11 @@ Nothing needs requeueing afterwards: rows that waited are retried on their
 own, at most ten minutes apart, an ingest included, and the fault closes
 (`[deployment-fault] CLEARED`) once the provider has served a call and
 refused none for ten minutes. Work on other providers is not held up
-meanwhile. The cheap tier (the Matcher, the tagger, program
+meanwhile. A third class, `request_fault`, titled `deployment fault: <provider>
+refuses every Steward pass as an invalid request`, is fixed by a deploy: the
+report carries the provider's words, and the change to look for is in the
+Steward's tools, prompt, model or settings. It closes once a Steward pass is
+served, and the nodes it had parked go back to the queue by themselves. The cheap tier (the Matcher, the tagger, program
 officers, consistency sweeps) runs on OpenRouter and the Stewards on
 Anthropic, so the two accounts fail separately (docs/architecture.md, "A
 platform fault makes the ledger row wait").

@@ -9,7 +9,8 @@
  * maintainers heard of thirteen hours of it was three reports raised by the
  * agents it had stalled.
  *
- *  - noteDeploymentFault records a failure of one of the two classes. Every
+ *  - noteDeploymentFault records a failure on credits or credentials, and
+ *    noteRequestFault one that request-fault.ts found to be the platform's. Every
  *    failure of a class on a provider collapses onto one open row, so a
  *    fault is one record however many calls it fails. Opening the row logs
  *    an error line and raises ONE report on the agents' channel (#366),
@@ -22,6 +23,10 @@
  *    small ones still pass (the 2026-11-12 fault was exactly that), and a
  *    row that closed on every small success would reopen, and be reported,
  *    on every large failure.
+ *    A request fault closes otherwise: once a Steward pass that started
+ *    after the last refusal is served, since the provider goes on serving
+ *    every other agent throughout. The nodes it parked before it was
+ *    recognised then go back to the queue (#1822).
  *  - openDeploymentFaults is the public reading: class, provider, since
  *    when, how many failures, and how many ledger rows wait on the class.
  *    Never the provider's text.
@@ -31,6 +36,8 @@
  */
 import { rawQuery } from "../db/client.js";
 import { errorProvider } from "../llm/errors.js";
+import { refusalSignature, stewardServedSince } from "./request-fault.js";
+import { returnParksToQueue } from "./steward-lease.js";
 import {
   PLATFORM_FAULT_LABELS,
   deploymentFaultOf,
@@ -69,6 +76,7 @@ export function resetDeploymentFaultState(): void {
 const REPORT_TITLES: Record<DeploymentFaultReason, (provider: string) => string> = {
   credits_fault: (p) => `deployment fault: the ${p} account is out of credits`,
   credentials_fault: (p) => `deployment fault: ${p} rejects the deployment's credentials`,
+  request_fault: (p) => `deployment fault: ${p} refuses every Steward pass as an invalid request`,
 };
 
 const OPERATOR_ACTION: Record<DeploymentFaultReason, string> = {
@@ -77,6 +85,9 @@ const OPERATOR_ACTION: Record<DeploymentFaultReason, string> = {
     "nearly empty account refuses large requests while small ones still pass, so some calls " +
     "succeeding does not mean it is funded.",
   credentials_fault: "Check the provider key this deployment is configured with: it was rejected.",
+  request_fault:
+    "The request the Steward sends is invalid, so no node can be assessed: look at what changed in its " +
+    "tools, prompt, model or settings, and deploy a fix. The provider's words below say what it objects to.",
 };
 
 /**
@@ -90,29 +101,44 @@ export async function noteDeploymentFault(
 ): Promise<DeploymentFaultReason | null> {
   const reason = deploymentFaultOf(err);
   if (!reason) return null;
-  const provider = opts.provider ?? errorProvider(err) ?? "unknown";
+  await recordFault(reason, opts.provider ?? errorProvider(err) ?? "unknown", err, { surface: opts.surface });
+  return reason;
+}
+
+/** Record a refusal that request-fault.ts found to be the platform's, in a streak that began at `since`. */
+export async function noteRequestFault(err: unknown, since: Date, surface: string): Promise<void> {
+  await recordFault("request_fault", errorProvider(err) ?? "unknown", err, { surface, since });
+}
+
+/** One sighting of a fault: onto its open row, or a new one, which is reported. Never throws. */
+async function recordFault(
+  reason: DeploymentFaultReason,
+  provider: string,
+  err: unknown,
+  opts: { surface?: string; since?: Date }
+): Promise<void> {
   const key = `${reason} ${provider}`;
   const now = Date.now();
   const last = lastNoted.get(key);
   if (last && now - last.at < NOTE_INTERVAL_MS) {
     last.pending++;
-    return reason;
+    return;
   }
   const occurrences = 1 + (last?.pending ?? 0);
   lastNoted.set(key, { at: now, pending: 0 });
   const raw = (err instanceof Error ? err.message : String(err ?? "")).slice(0, 1500);
   try {
     const [row] = await rawQuery<{ id: string; opened: boolean; reported_at: Date | null; occurrences: number }>(
-      `INSERT INTO deployment_faults (reason, provider, last_error, occurrences)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO deployment_faults (reason, provider, last_error, occurrences, first_seen_at)
+       VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, now()))
        ON CONFLICT (reason, provider) WHERE cleared_at IS NULL
        DO UPDATE SET last_seen_at = now(),
                      occurrences = deployment_faults.occurrences + EXCLUDED.occurrences,
                      last_error = EXCLUDED.last_error
        RETURNING id, (xmax = 0) AS opened, reported_at, occurrences`,
-      [reason, provider, raw, occurrences]
+      [reason, provider, raw, occurrences, opts.since ?? null]
     );
-    if (!row) return reason;
+    if (!row) return;
     if (row.opened) {
       console.error(
         `[deployment-fault] OPENED ${reason} on ${provider}` +
@@ -127,7 +153,6 @@ export async function noteDeploymentFault(
       `[deployment-fault] could not record ${reason} on ${provider}: ${e instanceof Error ? e.message : String(e)}`
     );
   }
-  return reason;
 }
 
 /** One report per open row; the claim on `reported_at` keeps two tasks from both filing. */
@@ -161,12 +186,17 @@ async function reportFault(
           `gives no verdict, so nothing is minted unmatched. Rows written meanwhile have no vector, and ` +
           `the node embedding backfill gives them one afterwards. `
         : ``) +
-      `Nothing is parked or cancelled for it: ` +
+      (reason === "request_fault" ? `From here nothing is` : `Nothing is`) +
+      ` parked or cancelled for it: ` +
       `ledger rows whose run it stops stay open and funded, say so (the ledger's waiting_on), and ` +
       `are retried by the platform, 30 seconds to 10 minutes apart, until the provider serves them. ` +
       `Work on other providers is not held up. GET /monitors (queue health, deploymentFaults) shows ` +
-      `the fault while it lasts and how many rows wait on it; it closes on its own once the provider ` +
-      `has served a call and refused none for ${CLEAR_QUIET_MINUTES} minutes. One report per fault: ` +
+      `the fault while it lasts and how many rows wait on it; it closes on its own once ` +
+      (reason === "request_fault"
+        ? `a Steward pass is served. The nodes it parked before it was recognised go back to the queue then; ` +
+          `their commissions were returned to their payers, so each needs a new one. `
+        : `the provider has served a call and refused none for ${CLEAR_QUIET_MINUTES} minutes. `) +
+      `One report per fault: ` +
       `further failures raise nothing.` +
       (surface ? `\n\nFirst met by: ${surface}.` : "") +
       // The raw text: this report is service-scoped, which is where it
@@ -182,14 +212,16 @@ async function reportFault(
  * (llm_usage, which every model call is metered into; the embedder, whose
  * calls are not, is asked for one vector), or has refused nothing for
  * CLEAR_SILENT_MINUTES (a fault whose provider was not named, or one nothing
- * has called since). Rows waiting on a closed class are tried at once. Returns how many closed. Never throws.
+ * has called since). A request fault closes only on a Steward pass served
+ * since its last refusal, which also returns the nodes it parked to the queue.
+ * Rows waiting on a closed class are tried at once. Returns how many closed. Never throws.
  */
 export async function clearSettledDeploymentFaults(): Promise<number> {
   try {
     const embedder = await askEmbedder();
-    const cleared = await rawQuery<{ reason: string; provider: string; first_seen_at: Date; occurrences: number }>(
+    const cleared = await rawQuery<ClearedFault>(
       `UPDATE deployment_faults f SET cleared_at = now()
-        WHERE f.cleared_at IS NULL
+        WHERE f.cleared_at IS NULL AND f.reason <> 'request_fault'
           AND f.last_seen_at < now() - make_interval(mins => $1)
           AND NOT (f.provider = $3 AND $5)
           AND (f.last_seen_at < now() - make_interval(mins => $2)
@@ -199,6 +231,7 @@ export async function clearSettledDeploymentFaults(): Promise<number> {
         RETURNING f.reason, f.provider, f.first_seen_at, f.occurrences`,
       [CLEAR_QUIET_MINUTES, CLEAR_SILENT_MINUTES, EMBEDDINGS_PROVIDER, embedder === "serves", embedder === "refuses"]
     );
+    cleared.push(...(await clearServedRequestFaults()));
     for (const c of cleared) {
       console.error(
         `[deployment-fault] CLEARED ${c.reason} on ${c.provider}: open since ` +
@@ -224,6 +257,43 @@ export async function clearSettledDeploymentFaults(): Promise<number> {
     console.error(`[deployment-fault] could not clear faults: ${e instanceof Error ? e.message : String(e)}`);
     return 0;
   }
+}
+
+interface ClearedFault {
+  reason: string;
+  provider: string;
+  first_seen_at: Date;
+  occurrences: number;
+}
+
+/** Close each request fault a Steward pass has been served since, and return the nodes it parked to the queue. */
+async function clearServedRequestFaults(): Promise<ClearedFault[]> {
+  const open = await rawQuery<{ id: string; last_seen_at: Date }>(
+    `SELECT id, last_seen_at FROM deployment_faults WHERE reason = 'request_fault' AND cleared_at IS NULL`
+  );
+  const cleared: ClearedFault[] = [];
+  for (const f of open) {
+    if (!(await stewardServedSince(new Date(f.last_seen_at)))) continue;
+    const [row] = await rawQuery<ClearedFault & { last_error: string | null }>(
+      `UPDATE deployment_faults SET cleared_at = now()
+        WHERE id = $1 AND cleared_at IS NULL
+        RETURNING reason, provider, first_seen_at, occurrences, last_error`,
+      [f.id]
+    );
+    if (!row) continue;
+    cleared.push(row);
+    const signature = refusalSignature(row.last_error ?? "");
+    // A pass is claimed a moment before its run opens, so a park's stamp can
+    // be just earlier than the first failure the run log holds.
+    const returned = await returnParksToQueue({
+      since: new Date(new Date(row.first_seen_at).getTime() - 60_000),
+      error: (text) => refusalSignature(text) === signature,
+    });
+    if (returned > 0) {
+      console.error(`[deployment-fault] ${returned} node(s) parked by ${row.reason} are back in the Steward's queue.`);
+    }
+  }
+  return cleared;
 }
 
 /**
@@ -352,7 +422,10 @@ export async function platformFaultBriefing(grantId: string, since: string | nul
       f.cleared_at
         ? `- Over: ${PLATFORM_FAULT_LABELS[f.reason]}. It lasted from ${minute(f.first_seen_at)} to ` +
             `${minute(f.cleared_at)}; work it held up has been retried or is being retried now.`
-        : `- Open since ${minute(f.first_seen_at)}: ${PLATFORM_FAULT_LABELS[f.reason]}. The operator has been told.`
+        : `- Open since ${minute(f.first_seen_at)}: ${PLATFORM_FAULT_LABELS[f.reason]}. The operator has been told.` +
+            (f.reason === "request_fault"
+              ? ` No Steward pass has run since. A pass commissioned now waits with the rest and runs once this is fixed.`
+              : ``)
     );
   }
   for (const w of waiting) {

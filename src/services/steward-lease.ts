@@ -193,7 +193,9 @@ export function unservedTrigger(
  * Transient failures (API budget/credit/credentials/429/5xx/network) never
  * count. A park is not retried automatically: only a commission (a payer who
  * is told what it buys, commission-service.ts) or a maintainer
- * (scripts/recover-parked-stewards.ts) returns the claim to the queue.
+ * (scripts/recover-parked-stewards.ts) returns the claim to the queue, except
+ * that a park which proves to have been the platform's own request fault is
+ * undone when that fault ends (returnParksToQueue).
  */
 export const MAX_STEWARD_ATTEMPTS = 3;
 
@@ -238,6 +240,36 @@ export function stewardFailureSet(
               steward_error = ${error},
               steward_error_reason = ${reason},
               steward_attempts = steward_attempts + 1`;
+}
+
+/**
+ * Undo the parks made since `since` whose stored error `error` accepts: back
+ * to 'pending' with a clean attempt count, in the nodes' own rows and in
+ * steward_slots. Returns how many. Each runs when its pass is paid for.
+ */
+export async function returnParksToQueue(which: { since: Date; error: (text: string) => boolean }): Promise<number> {
+  let returned = 0;
+  for (const rel of ["claims", "steward_slots"] as const) {
+    const key = rel === "claims" ? "id" : "claim_id";
+    const parked = await rawQuery<{ id: string; label: string; steward_error: string }>(
+      `SELECT ${key} AS id, sensitivity_label AS label, steward_error FROM ${rel}
+        WHERE steward_state = 'error' AND steward_error IS NOT NULL AND stewarded_at >= $1`,
+      [which.since]
+    );
+    for (const p of parked.filter((r) => which.error(r.steward_error))) {
+      // Guarded on the state and the error as read: a node commissioned
+      // (and so un-parked or running) meanwhile is left alone.
+      const rows = await rawQuery<{ id: string }>(
+        `UPDATE ${rel}
+            SET steward_state = 'pending', ${STEWARD_SUCCESS_CLEAR_SET}, updated_at = now()
+          WHERE ${key} = $1 AND sensitivity_label = $2 AND steward_state = 'error' AND steward_error = $3
+          RETURNING ${key} AS id`,
+        [p.id, p.label, p.steward_error]
+      );
+      returned += rows.length;
+    }
+  }
+  return returned;
 }
 
 /** What a successful pass clears: the error, its class and the attempt count. */
