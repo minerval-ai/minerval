@@ -136,8 +136,21 @@ export async function unwall(extraNodes: string[] = []): Promise<void> {
     }
     await rawQuery(`DELETE FROM audit_runs WHERE triggered_by = 'monitor_signal' AND context LIKE '%' || $1 || '%'`, [tag]).catch(() => undefined);
     await rawQuery(`DELETE FROM contributors WHERE id = ANY($1::uuid[])`, [seeded.users]).catch(() => undefined);
-    await rawQuery(`DELETE FROM label_reads WHERE label = ANY($1::text[])`, [LABELS]);
-    await rawQuery(`DELETE FROM labels WHERE name = ANY($1::text[])`, [LABELS]);
+    // A key set to work at one of these labels holds the label in place (api_keys.work_label).
+    await rawQuery(`DELETE FROM api_keys WHERE work_label = ANY($1::text[])`, [LABELS]);
+    // A boundary between one of these labels and a label another file left (`internal`) keeps its page side at
+    // that label, which the passes above leave: listing the gates makes one for every pair of labels there are.
+    const between = `SELECT DISTINCT boundary_id FROM redaction_policies WHERE from_label = ANY($1::text[]) OR to_label = ANY($1::text[])`;
+    await rawQuery(`DELETE FROM gate_settings WHERE boundary_id IN (${between})`, [LABELS]);
+    await rawQuery(`DELETE FROM gates WHERE boundary_id IN (${between})`, [LABELS]);
+    await rawQuery(`DELETE FROM redaction_policies WHERE boundary_id IN (${between})`, [LABELS]);
+    // The labels and what they read go in one statement, so that a label that cannot be removed keeps its reads.
+    // Left without them, r3-c no longer reads r3-a, and the next file to list the gates (gate-settings-service.ts,
+    // ensureEveryBoundary) makes a boundary from r3-a to r3-c that is kept for every file after it.
+    await rawQuery(
+      `WITH gone AS (DELETE FROM label_reads WHERE label = ANY($1::text[])) DELETE FROM labels WHERE name = ANY($1::text[])`,
+      [LABELS]
+    );
   }).catch((err: unknown) => console.warn("[review-3] cleanup:", err instanceof Error ? err.message : err));
 }
 
