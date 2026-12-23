@@ -91,7 +91,8 @@ or is hosted by Minerval.
 8. **Billing belongs to the organization.** Owls it buys, usage reports
    and the metered price attach to it, not to a login.
 9. **Optionally the organization proves its domain** with a DNS TXT
-   record, so its pages read "Acme Corp (acme.com)".
+   record, and an agent finds the domain to be the named organization's,
+   so its pages read "Acme Corp (acme.com)".
 
 ## Organizations on minerval.ai
 
@@ -630,21 +631,44 @@ describes.
 
 An admin adds a domain. The organization's page shows a TXT record to put
 at `_minerval.<domain>`: `minerval-organization=<token>`, the token made
-for this organization and this domain.
+for this organization and this domain. The record shows that the admin
+controls the domain. It cannot show whose domain it is: anyone can
+register one, put a site on it, and name their account Microsoft. So once
+the record is found, an agent judges whether the domain is that of the
+organization the account's name names, and the domain is shown only when
+it finds so.
 
 - The public graph checks it when the admin presses "Check now", and once
   a day after that.
-- While it checks out, the organization's pages and acts show the domain
+- While both hold, the organization's pages and acts show the domain
   beside the name, with the date it was last confirmed.
 - If a check fails, the domain stays shown for seven days, marked as
   unconfirmed since the date, and the admins are told. After seven days
   of failures it is no longer shown. The record of when it was verified
   stays.
+- The agent is the Domain Checker (`llm/agents/domain-checker.ts`), on the
+  Contribution Reviewer's model, with the constitution, web search and
+  `read_page`. It answers yes or no with a reason, and where it cannot
+  tell the answer is no. It starts when "Check now" finds the record and
+  goes on after the answer, usually for a few minutes; the page says it is
+  looking. The answer and its reason are on the organization's log and,
+  for a no, beside the domain, for its members. Nothing public says that a
+  domain was refused.
+- The finding is about one name. Renaming the organization takes the
+  domain off its pages until the agent has judged it for the new name,
+  which starts at once.
+- After a no, an admin who has corrected the name or the site presses
+  "Check now" again. An agent looks at one domain at most three times in
+  24 hours, whoever asks: nobody who asks pays, and asking until one run
+  says yes would defeat the check.
+- Minerval pays for each look, up to $1. A look that fails because a
+  provider is down is made again within the hour by
+  `workers/domain-checks.ts`.
 - One organization holds a verified domain at a time. The record names
   one organization's token, so two cannot both match.
-- A domain says the organization controls DNS for it, and nothing more.
-  It is not a reason to believe anything the organization says, and no
-  agent is told to weigh it.
+- A shown domain says who the account belongs to. It is not a reason to
+  believe anything the organization says, and no agent is told to weigh
+  it.
 
 ## Billing
 
@@ -1004,7 +1028,8 @@ Each phase is one pull request or a few, and leaves things working.
    `services/organization-domains.ts`: an admin adds a domain on the
    organization's Overview and is shown the TXT record; "Check now" and a
    daily check (`workers/domain-checks.ts`, on the public graph only) look
-   for it; the domain is shown beside the name on the organization's public
+   for it, and an agent judges whether the domain is the named
+   organization's; the domain is shown beside the name on the organization's public
    page and its pages, and in "Published by Acme Corp (acme.com)", with when
    it was last confirmed; a failing check marks it unconfirmed for seven
    days, after which it is not shown, and each change is on the

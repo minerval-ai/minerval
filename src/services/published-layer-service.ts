@@ -35,6 +35,7 @@ import { rawQuery } from "../db/client.js";
 import { shapeOfPublishedPage, type PublishedPageShape } from "../published-page/shape.js";
 import { HOSTING_WORDS, currentPackage, type Hosting, type PublishedPagePackage } from "../published-page/verify.js";
 import { getClaimCards, type ClaimCard } from "./claim-card-service.js";
+import { domainShownSql } from "./organization-domains.js";
 import { recordsOf } from "./published-page-service.js";
 
 /** How a node of a layer stands against the public graph. */
@@ -229,8 +230,7 @@ async function publishersOf(accountIds: string[]): Promise<Map<string, Publisher
   }>(
     `SELECT c.id AS account_id, c.display_name AS name, p.hosting, p.declared_interest, p.deployment_id,
             (SELECT d.name FROM deployments d WHERE d.id = p.deployment_id) AS deployment_name,
-            (SELECT od.domain FROM organization_domains od WHERE od.organization_id = c.id AND od.removed_at IS NULL AND od.confirmed_at IS NOT NULL
-                AND (od.failing_since IS NULL OR od.failing_since > now() - interval '7 days')
+            (SELECT od.domain FROM organization_domains od WHERE od.organization_id = c.id AND ${domainShownSql("od")}
               ORDER BY od.failing_since IS NOT NULL, od.confirmed_at DESC LIMIT 1) AS domain
        FROM contributors c
        LEFT JOIN LATERAL (SELECT * FROM publishers x WHERE x.account_id = c.id ORDER BY x.retired_at IS NOT NULL, x.registered_at DESC LIMIT 1) p ON true

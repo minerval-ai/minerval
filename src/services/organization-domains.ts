@@ -4,30 +4,49 @@
  *
  * An admin adds a domain, and is shown a TXT record to put at
  * `_minerval.<domain>`: `minerval-organization=<token>`, the token made for
- * this organization and this domain. The public graph checks it when the
- * admin asks, and once a day after that. While it checks out, the
- * organization's pages show the domain beside its name with when it was last
- * confirmed. After a check fails it stays shown for seven days, marked as
- * unconfirmed since then, and the admins are told on the organization's
- * page and log; after seven days of failures it is not shown. The record of
- * when it was verified stays.
+ * this organization and this domain. Two things are then settled, and the
+ * domain is shown beside the organization's name while both hold:
+ *
+ * - DNS holds the record, so the admin controls the domain. The public graph
+ *   checks when the admin asks, and once a day after that. After a check
+ *   fails the domain stays shown for seven days, marked as unconfirmed since
+ *   then, and the admins are told on the organization's page and log; after
+ *   seven days of failures it is not shown. The record of when it was
+ *   verified stays.
+ * - The domain is that of the organization the account's name names. DNS
+ *   cannot say that: anyone can register a domain, put a site on it, and
+ *   call their account Microsoft. An agent judges it (the Domain Checker,
+ *   llm/agents/domain-checker.ts) once the record is found. Its finding is
+ *   about one name (judged_name), so a renamed organization's domain is not
+ *   shown until it has been judged for the new name.
  *
  * One organization holds a domain at a time: a check that finds the record
  * while another organization's claim to the domain is still shown is refused.
  *
- * A domain says the organization controls DNS for it, and nothing more. It is
- * not a reason to believe anything the organization says, and no agent is
- * told to weigh it.
+ * A shown domain says who the account belongs to. It is not a reason to
+ * believe anything the organization says, and no agent is told to weigh it.
  */
 import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
 import { rawQuery } from "../db/client.js";
+import { withPassBudget } from "../llm/usage-context.js";
 import { OrganizationError, isLiveAdmin, requireMember } from "./organization-service.js";
 
 /** How long a confirmed domain stays shown, as unconfirmed, after its checks start failing. */
 export const DOMAIN_GRACE_DAYS = 7;
 /** How often each domain is checked again. */
 export const DOMAIN_CHECK_EVERY_HOURS = 24;
+/**
+ * How many times in 24 hours an agent looks at one domain, whoever asks. A
+ * count and not a price because nobody who asks pays (Minerval does), and
+ * because asking again until one run says yes would defeat the check. Three
+ * leaves room to correct a name or a site and ask again the same day.
+ */
+export const DOMAIN_LOOKS_PER_DAY = 3;
+/** What one look may spend. Minerval pays, as it does for the DNS checks. */
+const LOOK_BUDGET_MICRO_USD = 1_000_000;
+/** After this long a look that has not ended is taken to have died with its process, and is begun again. */
+const LOOK_STALE_MINUTES = 15;
 const RECORD_PREFIX = "_minerval.";
 const VALUE_PREFIX = "minerval-organization=";
 
@@ -62,23 +81,52 @@ interface DomainRow {
   failing_since: Date | null;
   last_checked_at: Date | null;
   last_error: string | null;
+  judged_name: string | null;
+  judged_theirs: boolean | null;
+  judged_reason: string | null;
+  judging: boolean;
+  /** The organization's name now. */
+  name: string;
 }
 
-const COLUMNS = `id, organization_id, domain, token, added_at, verified_at, confirmed_at, failing_since, last_checked_at, last_error`;
+const COLUMNS = `id, organization_id, domain, token, added_at, verified_at, confirmed_at, failing_since, last_checked_at, last_error,
+  judged_name, judged_theirs, judged_reason,
+  COALESCE(judging_since > now() - interval '${LOOK_STALE_MINUTES} minutes', false) AS judging,
+  (SELECT n.display_name FROM contributors n WHERE n.id = organization_id) AS name`;
+
+/**
+ * Whether a domain is shown, as SQL over an `organization_domains` row
+ * aliased `alias`: not removed, found in DNS and failing for no longer than
+ * the grace period, and found to be the organization's under the name it
+ * has now. Every read of a shown domain uses this.
+ */
+export function domainShownSql(alias: string): string {
+  return `(${alias}.removed_at IS NULL AND ${alias}.confirmed_at IS NOT NULL
+    AND (${alias}.failing_since IS NULL OR ${alias}.failing_since > now() - interval '${DOMAIN_GRACE_DAYS} days')
+    AND ${alias}.judged_theirs
+    AND ${alias}.judged_name = (SELECT n.display_name FROM contributors n WHERE n.id = ${alias}.organization_id))`;
+}
 
 export interface DomainView {
   id: string;
   domain: string;
   /** The record to put in DNS. */
   record: { name: string; type: "TXT"; value: string };
-  /** 'waiting' (never found), 'confirmed', 'unconfirmed' (failing, still shown), or 'lapsed' (failing too long, not shown). */
-  state: "waiting" | "confirmed" | "unconfirmed" | "lapsed";
+  /**
+   * 'waiting' (the record is not found), 'looking' (found, and an agent is to
+   * judge whether the domain is the named organization's), 'not_theirs' (it
+   * did not find so; not shown), 'confirmed', 'unconfirmed' (failing, still
+   * shown), or 'lapsed' (failing too long, not shown).
+   */
+  state: "waiting" | "looking" | "not_theirs" | "confirmed" | "unconfirmed" | "lapsed";
   added_at: string;
   verified_at: string | null;
   confirmed_at: string | null;
   unconfirmed_since: string | null;
   last_checked_at: string | null;
   last_error: string | null;
+  /** The agent's reason, where its finding is about the name the organization has now. */
+  finding: string | null;
   in_words: string;
 }
 
@@ -88,11 +136,17 @@ function graceEnds(row: Pick<DomainRow, "failing_since">): number {
 
 function stateOf(row: DomainRow, now = Date.now()): DomainView["state"] {
   if (!row.confirmed_at) return "waiting";
-  if (!row.failing_since) return "confirmed";
-  return now < graceEnds(row) ? "unconfirmed" : "lapsed";
+  const judged = row.judged_name === row.name && row.judged_theirs !== null;
+  if (judged && row.judged_theirs) return !row.failing_since ? "confirmed" : now < graceEnds(row) ? "unconfirmed" : "lapsed";
+  // Not shown, so the record has to be there before there is anything to judge.
+  if (row.failing_since) return "waiting";
+  return judged && !row.judging ? "not_theirs" : "looking";
 }
 
 const day = (d: Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : "");
+
+const LOOKS_IN_WORDS =
+  `An agent looks at one domain at most ${DOMAIN_LOOKS_PER_DAY} times in 24 hours, since asking again until it said yes would make the check worthless.`;
 
 function view(row: DomainRow): DomainView {
   const state = stateOf(row);
@@ -107,9 +161,16 @@ function view(row: DomainRow): DomainView {
     unconfirmed_since: row.failing_since ? new Date(row.failing_since).toISOString() : null,
     last_checked_at: row.last_checked_at ? new Date(row.last_checked_at).toISOString() : null,
     last_error: row.last_error,
+    finding: row.judged_name === row.name ? row.judged_reason : null,
     in_words:
       state === "waiting"
         ? `Not yet found. Put a TXT record at ${RECORD_PREFIX}${row.domain} saying ${VALUE_PREFIX}${row.token}, then check it.`
+        : state === "looking"
+          ? `The record is found. An agent is to look at whether ${row.domain} is the domain of the organization named "${row.name}", which usually ` +
+            `takes a few minutes, and it is shown once it finds so. ${LOOKS_IN_WORDS}`
+        : state === "not_theirs"
+          ? `Not shown. The record is found, and an agent did not find ${row.domain} to be the domain of the organization named "${row.name}": ` +
+            `${row.judged_reason} If the name or the site has been put right, check it again. ${LOOKS_IN_WORDS}`
         : state === "confirmed"
           ? `Shown beside the organization's name: last confirmed ${day(row.confirmed_at)}.`
           : state === "unconfirmed"
@@ -203,8 +264,19 @@ async function lookUp(r: DomainRow): Promise<{ found: boolean; error: string | n
   };
 }
 
+const heldByAnother = (domain: string, name: string) =>
+  `${domain} is shown for another organization, ${name}, whose record was found there. One organization holds a domain at a time.`;
+
+/** Put a change in what is shown on the organization's log. */
+async function logChange(before: DomainView["state"], after: DomainRow, by: string | null): Promise<void> {
+  const now = stateOf(after);
+  if (now === before) return;
+  const kind = now === "confirmed" ? "domain_confirmed" : now === "unconfirmed" ? "domain_unconfirmed" : now === "lapsed" ? "domain_lapsed" : null;
+  if (kind) await log(after.organization_id, by, kind, { domain: after.domain, ...(after.last_error ? { said: after.last_error } : {}) });
+}
+
 /**
- * Check one domain now, and keep what was found. A found record confirms it,
+ * Check one domain's record now, and keep what was found. A found record confirms it,
  * unless another organization's claim to the same domain is still shown.
  */
 async function check(r: DomainRow, by: string | null): Promise<DomainRow> {
@@ -213,13 +285,12 @@ async function check(r: DomainRow, by: string | null): Promise<DomainRow> {
   if (found) {
     const [other] = await rawQuery<{ name: string }>(
       `SELECT c.display_name AS name FROM organization_domains d JOIN contributors c ON c.id = d.organization_id
-        WHERE d.domain = $1 AND d.organization_id <> $2 AND d.removed_at IS NULL AND d.confirmed_at IS NOT NULL
-          AND (d.failing_since IS NULL OR d.failing_since > now() - ($3 || ' days')::interval)`,
-      [r.domain, r.organization_id, String(DOMAIN_GRACE_DAYS)]
+        WHERE d.domain = $1 AND d.organization_id <> $2 AND ${domainShownSql("d")}`,
+      [r.domain, r.organization_id]
     );
     if (other) {
       found = false;
-      error = `${r.domain} is shown for another organization, ${other.name}, whose record was found there. One organization holds a domain at a time.`;
+      error = heldByAnother(r.domain, other.name);
     }
   }
   const [after] = found
@@ -233,19 +304,142 @@ async function check(r: DomainRow, by: string | null): Promise<DomainRow> {
            last_checked_at = now(), last_error = $2 WHERE id = $1 RETURNING ${COLUMNS}`,
         [r.id, error]
       );
-  const now = stateOf(after!);
-  if (now !== before) {
-    const kind = now === "confirmed" ? "domain_confirmed" : now === "unconfirmed" ? "domain_unconfirmed" : now === "lapsed" ? "domain_lapsed" : null;
-    if (kind) await log(r.organization_id, by, kind, { domain: r.domain, ...(error ? { said: error } : {}) });
-  }
+  await logChange(before, after!, by);
   return after!;
 }
 
-/** An admin asks for a domain to be checked now. */
+/** Whether an agent has looked at this domain as often as it may in a day, whoever asked. */
+async function lookedAtEnough(domain: string): Promise<boolean> {
+  const [{ n } = { n: 0 }] = await rawQuery<{ n: number }>(
+    `SELECT count(*)::int AS n FROM organization_log
+      WHERE kind = 'domain_judged' AND detail->>'domain' = $1 AND created_at > now() - interval '24 hours'`,
+    [domain]
+  );
+  return n >= DOMAIN_LOOKS_PER_DAY;
+}
+
+/** Take a domain for one look, so that no other task begins the same one. Null where one is under way. */
+async function takeForLook(r: DomainRow): Promise<DomainRow | null> {
+  const [taken] = await rawQuery<DomainRow>(
+    `UPDATE organization_domains SET judging_since = now()
+      WHERE id = $1 AND removed_at IS NULL AND confirmed_at IS NOT NULL AND failing_since IS NULL
+        AND (judging_since IS NULL OR judging_since <= now() - interval '${LOOK_STALE_MINUTES} minutes')
+      RETURNING ${COLUMNS}`,
+    [r.id]
+  );
+  return taken ?? null;
+}
+
+/**
+ * Have the Domain Checker judge a domain taken for a look, and keep what it
+ * found, for the name it was asked about. A run that could not be made (a
+ * provider down) leaves the domain to be looked at on a later tick.
+ */
+async function look(r: DomainRow): Promise<void> {
+  try {
+    const { runDomainChecker } = await import("../llm/agents/domain-checker.js");
+    const { value: finding } = await withPassBudget(
+      { microUsd: LOOK_BUDGET_MICRO_USD, source: "Minerval, which pays for checking organizations' domains" },
+      () => runDomainChecker({ name: r.name, domain: r.domain })
+    );
+    // A run that ended without a finding was paid for, so it counts as a look.
+    await log(r.organization_id, null, "domain_judged", {
+      domain: r.domain,
+      name: r.name,
+      theirs: finding?.theirs ?? null,
+      said: finding?.reason ?? "The agent ended without a finding.",
+    });
+    if (!finding) return;
+    const [other] = finding.theirs
+      ? await rawQuery<{ name: string }>(
+          `SELECT c.display_name AS name FROM organization_domains d JOIN contributors c ON c.id = d.organization_id
+            WHERE d.domain = $1 AND d.organization_id <> $2 AND ${domainShownSql("d")}`,
+          [r.domain, r.organization_id]
+        )
+      : [];
+    if (other) {
+      // Another organization's claim came to be shown while the agent looked.
+      await rawQuery(`UPDATE organization_domains SET confirmed_at = NULL, last_error = $2 WHERE id = $1`, [r.id, heldByAnother(r.domain, other.name)]);
+      return;
+    }
+    const [after] = await rawQuery<DomainRow>(
+      `UPDATE organization_domains SET judged_name = $2, judged_theirs = $3, judged_reason = $4, judged_at = now(), judging_since = NULL
+        WHERE id = $1 AND removed_at IS NULL RETURNING ${COLUMNS}`,
+      [r.id, r.name, finding.theirs, finding.reason]
+    );
+    if (after) await logChange("looking", after, null);
+  } finally {
+    await rawQuery(`UPDATE organization_domains SET judging_since = NULL WHERE id = $1`, [r.id]);
+  }
+}
+
+/** Looks begun by a request, which outlive it. */
+const underWay = new Set<Promise<void>>();
+
+function lookInBackground(r: DomainRow): void {
+  const running = look(r)
+    .catch((err) => console.error(`[domains] looking at ${r.domain} failed:`, err))
+    .finally(() => underWay.delete(running));
+  underWay.add(running);
+}
+
+/** Wait for the looks begun by requests: a test's way to see what they found. */
+export async function settleDomainLooks(): Promise<void> {
+  await Promise.all(underWay);
+}
+
+/**
+ * An admin asks for a domain to be checked now: its record at once, and,
+ * where it is found and the domain is not found to be the organization's, a
+ * look by the agent, which goes on after the answer.
+ */
 export async function checkDomain(organizationId: string, domainId: string, by: string): Promise<DomainView> {
   await requireAdmin(organizationId, by);
   if (!isUuid(domainId)) throw new OrganizationError("DOMAIN_NOT_FOUND", "The organization has no such domain.", 404);
-  return view(await check(await row(organizationId, domainId), by));
+  const checked = await check(await row(organizationId, domainId), by);
+  const state = stateOf(checked);
+  if (checked.judging || (state !== "looking" && state !== "not_theirs")) return view(checked);
+  if (await lookedAtEnough(checked.domain)) {
+    throw new OrganizationError("DOMAIN_LOOKED_AT", `The record is found. ${LOOKS_IN_WORDS} Check ${checked.domain} again tomorrow.`, 429);
+  }
+  const taken = await takeForLook(checked);
+  if (!taken) return view(await row(organizationId, domainId));
+  lookInBackground(taken);
+  return view(taken);
+}
+
+/** Domains whose record is found and which no agent has judged under the organization's name as it is now. */
+async function unjudged(organizationId: string | null): Promise<DomainRow[]> {
+  return rawQuery<DomainRow>(
+    `SELECT ${COLUMNS} FROM organization_domains
+      WHERE removed_at IS NULL AND confirmed_at IS NOT NULL AND failing_since IS NULL
+        AND ($1::uuid IS NULL OR organization_id = $1::uuid)
+        AND judged_name IS DISTINCT FROM (SELECT n.display_name FROM contributors n WHERE n.id = organization_id)
+      ORDER BY added_at`,
+    [organizationId]
+  );
+}
+
+/** An organization has been renamed: its domains are looked at again, for the new name. */
+export async function lookAgainAfterRename(organizationId: string): Promise<void> {
+  for (const r of await unjudged(organizationId)) {
+    if (await lookedAtEnough(r.domain)) continue;
+    const taken = await takeForLook(r);
+    if (taken) lookInBackground(taken);
+  }
+}
+
+/** Look at every domain waiting for it, one after another. Answers how many were looked at. */
+export async function lookAtWaitingDomains(): Promise<number> {
+  let looked = 0;
+  for (const r of await unjudged(null)) {
+    if (await lookedAtEnough(r.domain)) continue;
+    const taken = await takeForLook(r);
+    if (!taken) continue;
+    await look(taken).catch((err) => console.error(`[domains] looking at ${r.domain} failed:`, err));
+    looked++;
+  }
+  return looked;
 }
 
 /** The daily check: every domain checked once before that is due again. Answers how many were checked. */
@@ -266,11 +460,10 @@ export async function checkDueDomains(): Promise<number> {
  */
 export async function shownDomain(organizationId: string): Promise<{ domain: string; confirmed_at: string; unconfirmed_since: string | null } | null> {
   const [r] = await rawQuery<{ domain: string; confirmed_at: Date; failing_since: Date | null }>(
-    `SELECT domain, confirmed_at, failing_since FROM organization_domains
-      WHERE organization_id = $1 AND removed_at IS NULL AND confirmed_at IS NOT NULL
-        AND (failing_since IS NULL OR failing_since > now() - ($2 || ' days')::interval)
-      ORDER BY failing_since IS NOT NULL, confirmed_at DESC LIMIT 1`,
-    [organizationId, String(DOMAIN_GRACE_DAYS)]
+    `SELECT od.domain, od.confirmed_at, od.failing_since FROM organization_domains od
+      WHERE od.organization_id = $1 AND ${domainShownSql("od")}
+      ORDER BY od.failing_since IS NOT NULL, od.confirmed_at DESC LIMIT 1`,
+    [organizationId]
   );
   if (!r) return null;
   return {

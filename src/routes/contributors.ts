@@ -97,7 +97,7 @@ export async function contributorRoutes(app: FastifyInstance): Promise<void> {
                 kind: { type: "string" },
                 display_name: { type: "string" },
                 // An organization's verified domain, where one is shown (docs/organizations.md,
-                // "A verified domain"): it says the organization controls DNS for it, and nothing more.
+                // "A verified domain"): the organization controls it, and an agent found it to be theirs.
                 domain: {
                   type: "object",
                   nullable: true,

@@ -60,7 +60,7 @@ async function answer<T>(reply: FastifyReply, fn: () => Promise<T>, status = 200
 }
 
 import { nextFeedBatch, receivedUsageReports, uploadUsageReport } from "../services/organization-carried.js";
-import { addDomain, checkDomain, listDomains, removeDomain, shownDomain } from "../services/organization-domains.js";
+import { addDomain, checkDomain, listDomains, lookAgainAfterRename, removeDomain, shownDomain } from "../services/organization-domains.js";
 import { namesPeople, setNamesPeople } from "../services/named-person.js";
 import { CAPABILITY_NOTE_MAX_CHARS } from "../services/request-matching-service.js";
 
@@ -139,9 +139,10 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
     schema: {
       tags: TAGS,
       summary:
-        "An organization's domains (its members): each with the TXT record to put at _minerval.<domain>, and whether a check found it: " +
-        "waiting, confirmed (shown beside the name), unconfirmed (failing, shown for seven days) or lapsed (not shown). A domain says the " +
-        "organization controls DNS for it, and nothing more",
+        "An organization's domains (its members): each with the TXT record to put at _minerval.<domain>, and where it stands: " +
+        "waiting (the record is not found), looking (found, and an agent is to judge whether the domain is that of the organization the name " +
+        "names), not_theirs (the agent did not find so, with its reason in finding; not shown), confirmed (shown beside the name), unconfirmed " +
+        "(the record is failing, shown for seven days) or lapsed (not shown)",
       params: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
     },
     preHandler: reader,
@@ -162,7 +163,7 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { id: string; domain_id: string } }>("/organizations/:id/domains/:domain_id/check", {
     schema: {
       tags: TAGS,
-      summary: "Check an organization's domain now (its admins, from a signed-in session): look for its TXT record and keep what was found",
+      summary: "Check an organization's domain now (its admins, from a signed-in session): look for its TXT record and, once it is there, have an agent judge whether the domain is the named organization's, which goes on after the answer",
       params: { type: "object", required: ["id", "domain_id"], properties: { id: { type: "string" }, domain_id: { type: "string" } } },
     },
     preHandler: session,
@@ -186,13 +187,18 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{ Params: { id: string }; Body: { name: string } }>("/organizations/:id", {
     schema: {
       tags: TAGS,
-      summary: "Rename an organization (its admins). The name is public; it proves nothing",
+      summary: "Rename an organization (its admins). The name is public; it proves nothing. A verified domain is not shown again until an agent finds it to be the new name's",
       params: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
       body: { type: "object", required: ["name"], properties: { name: { type: "string", minLength: 1 } } },
     },
     preHandler: session,
     handler: (request, reply) =>
-      answer(reply, async () => ({ organization: await renameOrganization({ organizationId: request.params.id, name: request.body.name, by: me(request) }) })),
+      answer(reply, async () => {
+        const organization = await renameOrganization({ organizationId: request.params.id, name: request.body.name, by: me(request) });
+        // The rename stands whatever becomes of this; the hourly tick takes up what it leaves.
+        await lookAgainAfterRename(organization.id).catch((err) => request.log.error(err, "looking at a renamed organization's domains failed"));
+        return { organization };
+      }),
   });
 
   // ---- members ----

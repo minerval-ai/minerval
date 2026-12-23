@@ -76,7 +76,7 @@ export default async function ContributorPage({
           <>
             {c.domain && (
               <span
-                title={`It controls DNS for ${c.domain.domain}, and nothing more: a domain is no reason to believe what it says.${c.domain.unconfirmed_since ? ` Unconfirmed since ${c.domain.unconfirmed_since.slice(0, 10)}.` : ""}`}
+                title={`It controls ${c.domain.domain}, and an agent found the domain to be its own. A domain is no reason to believe what it says.${c.domain.unconfirmed_since ? ` Unconfirmed since ${c.domain.unconfirmed_since.slice(0, 10)}.` : ""}`}
               >
                 {c.domain.domain}
                 {c.domain.unconfirmed_since ? ` (unconfirmed since ${c.domain.unconfirmed_since.slice(0, 10)})` : ` (confirmed ${c.domain.confirmed_at.slice(0, 10)})`}{" "}

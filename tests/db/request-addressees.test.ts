@@ -117,6 +117,12 @@ describe("a request asked of a party outside Minerval", () => {
     // Added but not yet confirmed: still outside.
     expect((await getRequest(id))!.address!.on_minerval).toBe(false);
     await rawQuery(`UPDATE organization_domains SET verified_at = now(), confirmed_at = now() WHERE organization_id = $1`, [org]);
+    // Found in DNS, and not yet found to be this organization's: still outside.
+    expect((await getRequest(id))!.address!.on_minerval).toBe(false);
+    await rawQuery(
+      `UPDATE organization_domains SET judged_theirs = true, judged_name = (SELECT display_name FROM contributors WHERE id = $1) WHERE organization_id = $1`,
+      [org]
+    );
     const linked = await getRequest(id);
     expect(linked!.address).toMatchObject({ kind: "organization", on_minerval: true, account_id: org, linked_by_domain: true });
     expect((await listRequests({ asked: "me", accountId: member })).items.map((x) => x.id)).toContain(id);

@@ -118,6 +118,7 @@ const MODULE_STATE: Record<string, string> = {
   "src/services/public-graph-client.ts:fetchImpl": "The function requests to the public graph go out by: a function, no rows.",
   "src/services/public-graph-connection.ts:rawFetch": "The function connecting goes out by: a function, no rows.",
   "src/services/organization-domains.ts:txtResolver": "The function TXT records are read by: a function, no rows.",
+  "src/services/organization-domains.ts:underWay": "The looks at a domain in flight, kept so that tests can wait for them. Promises of nothing.",
   "src/services/oidc-provider.ts:signing": "The provider's signing key, read once from OIDC_SIGNING_KEY: a key, no rows.",
   "src/server/plugins/auth.ts:signedBodyHash": "The sha-256 of a deployment's signed request body while it is in flight, keyed by the request. A hash, no rows.",
   "src/server/plugins/graph-reach.ts:labelOfRequest": "The label of the key or token each request in flight came with, on an open graph. Request objects and a label's name, no rows.",

@@ -3278,11 +3278,12 @@ export const deploymentConnectRequests = pgTable(
 // A domain an organization's admin added, and whether DNS shows it holds it
 // (docs/organizations.md, "A verified domain"). The admin puts a TXT record
 // at _minerval.<domain>: minerval-organization=<token>. The public graph
-// checks it when asked and once a day. While it checks out the domain is
+// checks it when asked and once a day. Once it is found, an agent judges
+// whether the domain is that of the organization the name names. While both
+// hold (domainShownSql in services/organization-domains.ts) the domain is
 // shown beside the organization's name; after a failure it is shown as
 // unconfirmed for seven days, then not at all. The row stays as the record of
-// when it was verified. A domain says the organization controls its DNS,
-// and nothing more.
+// when it was verified.
 export const organizationDomains = pgTable(
   "organization_domains",
   {
@@ -3303,6 +3304,14 @@ export const organizationDomains = pgTable(
     failingSince: timestamp("failing_since", { withTimezone: true }),
     lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
     lastError: text("last_error"),
+    // What the Domain Checker found, and the organization's name it was asked
+    // about: under any other name the finding does not count.
+    judgedName: text("judged_name"),
+    judgedTheirs: boolean("judged_theirs"),
+    judgedReason: text("judged_reason"),
+    judgedAt: timestamp("judged_at", { withTimezone: true }),
+    // Set while an agent is looking, so that one look runs at a time.
+    judgingSince: timestamp("judging_since", { withTimezone: true }),
     removedAt: timestamp("removed_at", { withTimezone: true }),
   },
   (table) => [
