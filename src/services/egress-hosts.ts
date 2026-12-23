@@ -1,16 +1,14 @@
 /**
  * Host allowlists: where the requests an agent's work sends out may go.
  *
- * Two lists, each the deployment's choice and each on by default where it
- * matters (docs/egress.md):
+ * Two lists, each the deployment's choice (docs/egress.md):
  *
  *  - The fetch list. Every page, document, feed or file an agent's run
  *    fetches goes through one chokepoint (url-guard.ts, fetchPublicBytes),
  *    and where the list is in force each hop of each fetch, redirects
  *    included, must be to a host on it. `fetches.allowlist` is "auto" (the
- *    default: in force where the deployment defines a label of its own
- *    besides `public`, and otherwise for a run at a private graph's
- *    label), "on" or "off".
+ *    default: agents read any host, and a session's container is held to
+ *    the list where private material is held), "on" or "off".
  *  - The eval session list. An eval session's container reaches the open
  *    internet only through the worker's gateway, which acts as its proxy
  *    and opens a tunnel only to a host on the list
@@ -67,19 +65,30 @@ export function fetchHosts(): readonly string[] {
 }
 
 /**
- * Whether the fetch list is in force for the work in progress. "auto" asks
- * what holds private material (label-service.ts, privateMaterialHeld): a
- * deployment that defines a label of its own besides `public` holds every
- * run to the list, and where it defines none, a run at a private graph's
- * label is held and no other is. A run at `public` there has read nothing
- * the list protects: the database returns it `public` rows alone
- * (db/clearance.ts). A process that knows `public` is the only label asks
- * nothing. A failure to ask (no database at all, as when a service is
- * driven alone) is read as the public graph, as the rule on given addresses
- * reads it (given-addresses.ts): where the database cannot be read, nothing
- * private can have been read from it either.
+ * Whether agents' fetches are held to the list: where an administrator has
+ * set `fetches.allowlist` to "on". Under "auto", the starting value, an
+ * agent reads the open web at every label: its work is to find out what is
+ * known, and a lookout's is to notice what changed, and most of that is on
+ * hosts no list names ahead of time.
  */
-export async function fetchListInForce(): Promise<boolean> {
+export function fetchListInForce(): boolean {
+  return loadConfig().fetchAllowlist === "on";
+}
+
+/**
+ * Whether the container of an eval or experiment session is held to the
+ * list (eval-session-executor.ts, experiment-session-executor.ts). "auto"
+ * holds it where the session's work is beside private material
+ * (label-service.ts, privateMaterialHeld): in a deployment that defines a
+ * label of its own besides `public`, and otherwise at a private graph's
+ * label. A container runs code its model wrote, over what it was given of
+ * the graph, and can send any request at all with nothing read by the tool
+ * loop, which is more than an agent's fetch can do. A failure to ask (no
+ * database at all) is read as the public graph, as the rule on given
+ * addresses reads it (given-addresses.ts): where the database cannot be
+ * read, nothing private can have been read from it either.
+ */
+export async function sessionListInForce(): Promise<boolean> {
   const mode = loadConfig().fetchAllowlist;
   if (mode === "on") return true;
   if (mode === "off") return false;
@@ -96,9 +105,8 @@ export async function fetchListInForce(): Promise<boolean> {
 }
 
 /** Whether the list holds for the call in progress: an agent's run, where the list is in force. */
-export async function fetchListApplies(): Promise<boolean> {
-  if (!getUsageContext().agent) return false;
-  return fetchListInForce();
+export function fetchListApplies(): boolean {
+  return !!getUsageContext().agent && fetchListInForce();
 }
 
 /** What an agent reads when a host is refused. */
@@ -122,6 +130,6 @@ export class HostNotListedError extends Error {
 
 /** Refuse a hop to a host off the list, where the list holds for the call in progress. */
 export async function assertHostListed(url: URL): Promise<void> {
-  if (!(await fetchListApplies())) return;
+  if (!fetchListApplies()) return;
   if (!hostOnList(url.hostname, fetchHosts())) throw new HostNotListedError(url.hostname);
 }

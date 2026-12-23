@@ -53,7 +53,7 @@ import { MODELS } from "../../src/llm/models.js";
 import { resetProviderClearanceForTests } from "../../src/llm/provider-clearance.js";
 import { runAtLabel, withAgent } from "../../src/llm/usage-context.js";
 import { createApiKey } from "../../src/services/api-key-service.js";
-import { fetchListInForce } from "../../src/services/egress-hosts.js";
+import { fetchListInForce, sessionListInForce } from "../../src/services/egress-hosts.js";
 import { privateMaterialHeld } from "../../src/services/label-service.js";
 import { freshStoredClearance } from "../../src/services/provider-clearance-service.js";
 import { buildPublishedSets } from "../../src/services/mirror-feed-service.js";
@@ -293,10 +293,11 @@ describe("what a graph's label does not make private", () => {
     expect(published.map((r) => r.row_key)).toEqual([publicClaim]);
   });
 
-  it("holds a run at the graph's label to the list of hosts and tells it its label, and changes nothing for a run at public", async () => {
+  it("holds a session's container at the graph's label to the list of hosts, and no agent's fetch, tells a run there its label, and changes nothing for a run at public", async () => {
     const run = <T>(label: string, fn: () => Promise<T>) => runAtLabel(label, "a test's run", () => withAgent("steward", fn));
-    expect(await run("public", () => fetchListInForce())).toBe(false);
-    expect(await run(base, () => fetchListInForce())).toBe(true);
+    expect(await run("public", sessionListInForce)).toBe(false);
+    expect(await run(base, sessionListInForce)).toBe(true);
+    expect(await run(base, async () => fetchListInForce())).toBe(false);
 
     expect(await firstMessageOf("public")).toBe(before);
     // The graph's label starts with no provider cleared here: `public` needs none stored, so there was nothing to copy.

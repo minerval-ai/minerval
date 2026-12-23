@@ -36,6 +36,8 @@ The public graph's site is https://minerval.ai and its API is https://api.claimg
 
 A model named by family alone ("Opus", "Haiku", "Fable", ...) means the newest of that family: newer models are as a rule better and cheaper. Defaults and pins take the newest unless a written reason says otherwise; check the provider's live model list, not memory.
 
+Before a rule, a limit or a default goes in, work through what it does to the people and agents it falls on in ordinary use: a lookout that has to open a news site, an owner setting up a graph. If it would stop something the product is for, don't make it the default. Put the trade-off to Jackson first, at the top of the PR and not in a table row or a doc, with what breaks and what it protects against. (`fetches.allowlist` kept agents at private labels from opening most of the web, and nobody was told what that cost.)
+
 ## Constraints on agents
 
 Agents, like anyone, need to know their affordances and the constraints they work under.

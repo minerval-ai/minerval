@@ -1833,11 +1833,10 @@ const configSchema = z.object({
   // The hosts an agent's fetches may go to (services/egress-hosts.ts,
   // docs/egress.md). Every page, document, feed or file an agent's run
   // fetches goes through one chokepoint, and where the list is in force each
-  // hop must be to a host on it. "auto" holds it where the deployment holds
-  // material at a label other than public, which is where a planted
-  // instruction has something to send out; on the public graph research
-  // reads the whole web and the list is off. "on" and "off" say so
-  // whatever the deployment holds. Independent of PRIVATE_RUN_FETCHES: that
+  // hop must be to a host on it. "auto": agents read any host, and the
+  // containers of eval and experiment sessions, which run code a model
+  // wrote, are held to the list where private material is held. "on" holds
+  // both and "off" holds neither, whatever the deployment holds. Independent of PRIVATE_RUN_FETCHES: that
   // rule says which addresses a run may use, this one where they may lead.
   fetchAllowlist: z.enum(["auto", "on", "off"]).default("auto"),
   // Whether an account may make a private graph here (docs/private-graphs.md).

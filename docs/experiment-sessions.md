@@ -227,9 +227,9 @@ settings: `experiment_sessions.egress` (`allowlist` unless set) and
 `experiment_sessions.allowed_hosts`, which starts at the package
 registries, Hugging Face (`huggingface.co`, `hf.co`) and GitHub
 (`github.com`, `githubusercontent.com`), where `inspect_evals` tasks fetch
-their datasets. Where the deployment holds its agents' fetches to a list,
-a session reaches that list and its own; where it does not, any public
-host.
+their datasets. A session held to the fetch list (docs/egress.md, "Eval
+sessions' containers", which says where) reaches that list and its own; one
+that is not reaches any public host.
 
 ## The image
 

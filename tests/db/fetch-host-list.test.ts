@@ -1,8 +1,8 @@
 /**
  * The list of hosts an agent's fetches may go to, against a real database
- * (src/services/egress-hosts.ts, docs/egress.md): on by default once the
- * deployment holds material at a label other than public, every hop of a
- * fetch held to it, and the run told the list in its first message.
+ * (src/services/egress-hosts.ts, docs/egress.md): off for agents until an
+ * administrator turns it on, and then every hop of a fetch held to it and
+ * the run told the list in its first message.
  * The rule on addresses is tests/db/given-addresses.test.ts; this file keeps
  * it off, as it starts.
  */
@@ -30,7 +30,7 @@ import { MODELS } from "../../src/llm/models.js";
 import { resetProviderClearanceForTests } from "../../src/llm/provider-clearance.js";
 import { executeReadPage, getReadPageToolDefinition } from "../../src/llm/tools/read-page-tool.js";
 import { runAtLabel, withAgent } from "../../src/llm/usage-context.js";
-import { fetchListInForce } from "../../src/services/egress-hosts.js";
+import { sessionListInForce } from "../../src/services/egress-hosts.js";
 
 const A = "host-list-a";
 const tag = randomUUID().slice(0, 8);
@@ -86,7 +86,7 @@ beforeEach(() => {
   provider.completeWithTools.mockReset();
   resetProviderClearanceForTests();
   config.providerLabels = { anthropic: ["public", A], web_pages: ["public", A] };
-  config.fetchAllowlist = "auto";
+  config.fetchAllowlist = "on";
 });
 
 /** A loop at `label` whose model reads each of `urls` in turn; each tool result, and what the model was first sent. */
@@ -124,8 +124,13 @@ async function reads(label: string, urls: string[]) {
 }
 
 describe("the list of hosts, in a deployment that holds a private label", () => {
-  it("is in force by default", async () => {
-    expect(await fetchListInForce()).toBe(true);
+  it("holds no agent's fetch by default, says nothing of itself, and still holds a session's container", async () => {
+    config.fetchAllowlist = "auto";
+    const { first, results } = await reads(A, [`https://${UNLISTED}/page`]);
+    expect(fetched).toEqual([`https://${UNLISTED}/page`]);
+    expect(results[0]).toContain("Page at");
+    expect(first).not.toContain(HOST_LIST_NOTE_HEADING.trim());
+    expect(await sessionListInForce()).toBe(true);
   });
 
   it("fetches from a listed host, refuses another before anything is sent, and refuses a redirect off the list", async () => {
