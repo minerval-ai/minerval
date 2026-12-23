@@ -364,7 +364,7 @@ Where an agent's fetches may go ([egress.md](egress.md)).
 
 | Name | What it sets | Environment variable |
 |---|---|---|
-| `allowlist` | Whether every page, document, feed or file an agent's run fetches, each redirect included, must be from a host on `allowed_hosts`. `"auto"`, the starting value: where the deployment defines a label of its own besides `public`; on an open graph, only for a run at an account's private graph's label ([private-graphs.md](private-graphs.md)). `"on"` and `"off"` say so whatever it holds. Independent of `private_runs.fetches`, which says which addresses a run may use. | `FETCH_ALLOWLIST` |
+| `allowlist` | Whether every page, document, feed or file an agent's run fetches, each redirect included, must be from a host on `allowed_hosts`. `"auto"`, the starting value: agents' fetches may go to any host, and an eval or experiment session's container is held to the list where it works beside private material. `"on"` holds both, `"off"` neither ([egress.md](egress.md)). Independent of `private_runs.fetches`, which says which addresses a run may use. | `FETCH_ALLOWLIST` |
 | `allowed_hosts` | The hosts, each with every host under it. Left out, a starter list of scholarly, reference and official hosts (`src/egress-lists.ts`); an empty list allows none. | `FETCH_ALLOWED_HOSTS` |
 | `web_tools_off_for` | The agent roles, by their key (`redactor`, `steward`, `audit`, ...), whose runs are offered no web search and no tool that reads the open web ([egress.md](egress.md), "Roles kept off the open web"). Empty, the starting value: every role has them. | `WEB_TOOLS_OFF_FOR` |
 

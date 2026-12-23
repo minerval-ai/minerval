@@ -47,7 +47,7 @@ An API key or an access token reads `public` on an open graph, whoever it belong
 | | Where no graph's label is involved | For work at a graph's label |
 | --- | --- | --- |
 | What a reader is served and a run is told and offered (`labelsBearOnThisWork`, `src/db/clearance.ts`) | As on a graph with one label: no label fields, no label note, the same tools and descriptions | As in a deployment with labels |
-| The fetch list under `FETCH_ALLOWLIST=auto` (docs/egress.md) | Off | On |
+| The fetch list under `FETCH_ALLOWLIST=auto` (docs/egress.md) | Off | Off for agents' fetches; on for the containers of eval and experiment sessions |
 | The mirror feed (docs/mirror.md) | Published. A cut carries rows at `public` whose every parent is published, so a graph's rows are in none | |
 | `RUN_LOG_MODE` (docs/run-log.md) | The administrators' to set, as on any open graph | The deployment's value; nothing more is kept for the graph |
 | The preflight and the gate on agents' work (docs/deployment.md) | Not a private deployment: the gate is open and the checks are information | |

@@ -275,14 +275,8 @@ export interface SettingView {
  * What a setting whose value leaves it to the deployment comes to here.
  * Each case reads the same facts its reader does (named beside it).
  */
-function inForceHere(row: Setting, value: ConfigFileValue | null, holdsPrivate: boolean): SettingView["in_force_here"] {
+function inForceHere(row: Setting, value: ConfigFileValue | null): SettingView["in_force_here"] {
   switch (row.key) {
-    // services/egress-hosts.ts, fetchListInForce.
-    case "fetches.allowlist":
-      if (value !== "auto") return null;
-      return holdsPrivate
-        ? { value: "on", because: "this deployment holds material at a label other than public" }
-        : { value: "off", because: "this deployment holds nothing at a label other than public" };
     // services/trace-service.ts, traceLevel.
     case "run_log.level":
       if (loadConfig().runLogMode === "record") {
@@ -360,7 +354,7 @@ function viewOf(row: Setting, holdsPrivate: boolean): SettingView {
     waiting: waits ? { value: secret ? null : typed(row, now[row.env] ?? defaultText) } : null,
     unopened: Boolean(meta?.unopened) && !by,
     choices: row.choices ? Object.entries(row.choices).map(([word, meaning]) => ({ value: word, meaning })) : null,
-    in_force_here: secret ? null : inForceHere(row, value, holdsPrivate),
+    in_force_here: secret ? null : inForceHere(row, value),
   };
 }
 

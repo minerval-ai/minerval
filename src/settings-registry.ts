@@ -352,9 +352,9 @@ export const SETTINGS: readonly Setting[] = [
   // Where an agent's fetches may go (docs/egress.md).
   live("fetches.allowlist", "FETCH_ALLOWLIST", "text", "fetchAllowlist",
     "Whether an agent's fetches are held to the list of hosts.", { choices: {
-      auto: "On where the deployment defines a label of its own besides public. Where it defines none, on for a run at a private graph's label and off for every other run.",
-      on: "Fetches go only to the hosts on the list.",
-      off: "Fetches may go to any host.",
+      auto: "Agents' fetches may go to any host. An eval or experiment session's container is held to the list where it works beside private material.",
+      on: "Agents' fetches and sessions' containers go only to the hosts on the list.",
+      off: "Agents' fetches and sessions' containers may go to any host.",
     } }),
   live("fetches.allowed_hosts", "FETCH_ALLOWED_HOSTS", "list", "fetchAllowedHosts",
     "The hosts an agent's fetches may go to, each with every host under it, where the list is in force."),
