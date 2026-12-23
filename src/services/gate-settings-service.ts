@@ -33,6 +33,7 @@ import {
   type GateKind,
   type GateMode,
   type GateScope,
+  GRAPH_GATE_KINDS,
   startingMode,
   startingPositions,
 } from "./gate-kinds.js";
@@ -232,7 +233,7 @@ export async function modesFor(item: ItemScope, partyIds: readonly string[]): Pr
       return null;
     };
     const whole = best(covering.filter((c) => c.party_id === null));
-    const toOutside = (await gateOf(item.boundaryId))?.to_outside ?? false;
+    const sort = { toOutside: (await gateOf(item.boundaryId))?.to_outside ?? false, ofGraph: (await graphOfGate(item.boundaryId)) !== null };
     const out = new Map<string, ModeFound>();
     for (const party of new Set(partyIds)) {
       const own = best(covering.filter((c) => c.party_id === party));
@@ -241,7 +242,7 @@ export async function modesFor(item: ItemScope, partyIds: readonly string[]): Pr
         party,
         pick
           ? { mode: pick.mode, settingId: pick.id, scope: pick.scope, setAt: pick.set_at, delayHours: pick.delay_hours, batchHours: pick.batch_hours }
-          : { mode: startingMode(item.kind, toOutside), settingId: null, scope: null, setAt: null, delayHours: 0, batchHours: 0 }
+          : { mode: startingMode(item.kind, sort), settingId: null, scope: null, setAt: null, delayHours: 0, batchHours: 0 }
       );
     }
     return out;
@@ -363,15 +364,16 @@ export async function setGateMode(input: {
         : "A setting for a party's material is set by someone who holds the permission to consent for that party."
     );
   }
-  // Two things cross a private graph's gate: the wording of its new nodes, as proposals (graph-gate-service.ts), and
-  // the views it releases (view-release-service.ts). A setting is for one of those kinds and the whole boundary, and
-  // the Redactor reads every wording proposed.
+  // Three things cross a private graph's gate: the wording of its new nodes, as proposals (graph-gate-service.ts), the
+  // words that go with a payment for work on the other side (public-funding-service.ts), and the views it releases
+  // (view-release-service.ts). A setting is for one of those kinds and the whole boundary, and the Redactor reads
+  // every wording proposed and every word sent with a payment.
   if (ofGraph) {
-    if ((kind !== "proposal" && kind !== "view") || scope !== "boundary" || partyId !== null) {
-      throw new GateError("BAD_SCOPE", `A private graph's gate carries proposals of new nodes and released views: a setting there is for the kind "proposal" or "view" and the whole boundary, and names no party.`);
+    if (!(GRAPH_GATE_KINDS as readonly string[]).includes(kind) || scope !== "boundary" || partyId !== null) {
+      throw new GateError("BAD_SCOPE", `A private graph's gate carries proposals of new nodes, the words that go with its payments, and released views: a setting there is for the kind "proposal", "payment_words" or "view" and the whole boundary, and names no party.`);
     }
-    if (input.mode === "open" && kind === "proposal") {
-      throw new GateError("BAD_MODE", `For proposals a private graph's gate is set to "redactor" or "person": every wording it offers is read by the Redactor before it leaves the graph.`);
+    if (input.mode === "open" && kind !== "view") {
+      throw new GateError("BAD_MODE", `For this kind a private graph's gate is set to "redactor" or "person": every word its agents offer is read by the Redactor before it leaves the graph.`);
     }
   }
   const gate = await gateOf(input.boundaryId);
@@ -613,8 +615,7 @@ export async function gatesFor(
         keeps_the_other_side_current: keepCurrentWords(gate),
         keep_current_mandate: gate.keep_current_mandate,
         ...(gate.to_outside ? {} : { keep_current_owls: gate.keep_current_micro_usd / 1_000_000 }),
-        // A private graph's gate carries two kinds: the wording of a new node, offered as a proposal, and a view it releases.
-        starting_positions: graph !== null ? { proposal: startingPositions(false).proposal, view: startingPositions(false).view } : startingPositions(gate.to_outside),
+        starting_positions: startingPositions({ toOutside: gate.to_outside, ofGraph: graph !== null }),
         // How often its people let the Redactor's proposals through as they stood: what tells them a kind can be handed to it.
         agreement: await (await import("./gate-trust-service.js")).gateAgreement(gate.boundary_id),
         settings: settings.map((s) => settingView(s, names, setters)),

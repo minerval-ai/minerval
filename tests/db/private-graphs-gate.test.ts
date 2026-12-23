@@ -121,10 +121,10 @@ afterAll(async () => {
 });
 
 describe("a private graph's gate to the public graph", () => {
-  it("starts with nothing flowing, a person deciding, and the policy a graph's boundary starts from", async () => {
+  it("starts with nothing flowing, the Redactor deciding, and the policy a graph's boundary starts from", async () => {
     const before = await nodeAt(base, `Made before the flow was on ${tag}.`);
     const gate = await gateOf(alice, graphId);
-    expect(gate).toMatchObject({ proposes_new_nodes: false, mode: "person", destination: { label: "public", in_words: "the public graph" }, you_administer: true });
+    expect(gate).toMatchObject({ proposes_new_nodes: false, mode: "redactor", view_mode: "person", destination: { label: "public", in_words: "the public graph" }, you_administer: true });
     expect(gate.boundaries).toHaveLength(1);
     expect(gate.boundaries[0].policy.categories.map((c: any) => c.name)).toEqual(GRAPH_GATE_CATEGORIES.map((c) => c.name));
     expect(gate.boundaries[0].policy.refer_when.length).toBeGreaterThan(0);
@@ -273,7 +273,7 @@ describe("a private graph's gate to the public graph", () => {
     expect(await itemOf(later)).toBeNull();
     gate = await gateOf(alice, graphId);
     expect(gate.proposes_new_nodes).toBe(false);
-    expect(await graphGateNote(base)).toBe("");
+    expect(await graphGateNote(base)).toBe("This graph's owner has not allowed its mandates to pay for work on the public graph (§VIII.5).");
 
     // The graph's log has each setting, and nobody else's log does.
     const log = await as(alice, { url: `/private-graphs/${graphId}/log` });
@@ -351,9 +351,9 @@ describe("a private graph's gate to the public graph", () => {
     expect(listed).toHaveLength(1);
     const gate = listed[0]!;
     expect(gate).toMatchObject({ graph_id: graph, from: label, to: "public", to_in_words: "the public graph", flow: "asked", you_may_set: { the_gate_as_a_whole: true } });
-    // It is named in words to the person asking, carries the two kinds a graph offers, and is set as a whole.
+    // It is named in words to the person asking, carries the three kinds a graph offers, and is set as a whole.
     expect(gate.from_in_words).toBe("your graph");
-    expect(gate.starting_positions).toEqual({ proposal: "person", view: "person" });
+    expect(gate.starting_positions).toEqual({ proposal: "redactor", payment_words: "redactor", view: "person" });
     expect(gate.views_released).toBe(0);
     expect(gate.you_may_set.for_parties).toEqual([]);
     expect(gate.flow_in_words).toBe("Nothing is offered to this gate.");

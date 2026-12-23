@@ -14,9 +14,11 @@
  *  - Its authorities are the graph's administrators, and no one else's. The
  *    party the graph's own material rests on is the graph's, and its
  *    administrators consent for it.
- *  - Two things flow to it. One is a view its administrators release
- *    (view-release-service.ts). The other, which the rest of this file is
- *    about, is the wording of each node made at one of the graph's labels,
+ *  - Three things flow to it. One is a view its administrators release
+ *    (view-release-service.ts). One is the words that go with a payment for
+ *    work on the other side (public-funding-service.ts). The third, which
+ *    the rest of this file is about, is the wording of each node made at
+ *    one of the graph's labels,
  *    offered as a proposal. It flows only once an
  *    administrator of the graph has turned that on, and for nodes made from
  *    then on. The wordings found on one look are one item, each a part.
@@ -41,8 +43,9 @@ import { currentReadClearance, rawQuery, withTransaction } from "../db/client.js
 import { withSystemClearance } from "../db/clearance.js";
 import { baseLabel, isOpenLabel } from "../labels.js";
 import { runAtLabel } from "../llm/usage-context.js";
-import { GATE_MODES, HOLD_REASONS, REFER_RECOMMENDATIONS, type GateMode, type HoldReason } from "./gate-kinds.js";
+import { GATE_MODES, HOLD_REASONS, REFER_RECOMMENDATIONS, STARTING_MODE_GRAPH, type GateMode, type HoldReason } from "./gate-kinds.js";
 import { requireGraph, type GraphStanding } from "./private-graph-service.js";
+import { followPublicFundings, publicFundingsAt, type PublicFundingView } from "./public-funding-service.js";
 import { offerViews, viewItemAtGate, viewReleasesAt, viewsBeingReleased, type ViewReleaseView } from "./view-release-service.js";
 import { ensureBoundaryPolicy, policyProblems, referWhenProblems, savePolicyVersion, type PolicyCategory, type PolicyView } from "./redaction-policy.js";
 
@@ -52,7 +55,7 @@ const asOwner = <T>(fn: () => Promise<T>): Promise<T> => withSystemClearance(REA
 
 export class GraphGateError extends Error {
   constructor(
-    public code: "BAD_MODE" | "NOT_AT_THE_GATE" | "BAD_DECISION" | "BAD_REASON" | "POLICY_REFUSED" | "VIEW_NOT_FOUND",
+    public code: "BAD_MODE" | "STAKE_NEEDED" | "NOT_AT_THE_GATE" | "BAD_DECISION" | "BAD_REASON" | "POLICY_REFUSED" | "VIEW_NOT_FOUND",
     message: string,
     public status: number = 422
   ) {
@@ -99,9 +102,15 @@ interface GraphRow {
   proposes_new_nodes: boolean;
   proposes_since: Date | null;
   contributor_id: string | null;
+  funds_public_work: boolean;
+  named_as_funder: boolean;
+  funder_stake: string | null;
 }
 
-const GRAPH_COLUMNS = `id, key, owner_id, base_label, proposes_new_nodes, proposes_since, contributor_id`;
+const GRAPH_COLUMNS = `id, key, owner_id, base_label, proposes_new_nodes, proposes_since, contributor_id, funds_public_work, named_as_funder, funder_stake`;
+
+/** How long what an owner declares of its stake may be. It is shown whole beside each thing the graph paid for. */
+export const FUNDER_STAKE_MAX_CHARS = 500;
 
 /** Where a graph's gate leads, in the words its owner is shown. */
 export function destinationInWords(): string {
@@ -143,8 +152,8 @@ export async function logGraphGateSetting(settingId: string, actorId: string): P
   const graphId = s ? await graphOfGate(s.boundary_id) : null;
   if (!s || graphId === null) return;
   // Ended, the kind is where a gate starts.
-  const mode = s.ended ? "person" : s.mode;
-  const detail = s.kind === "view" ? { view_mode: mode } : { mode, wait_hours: String(s.ended ? 0 : s.delay_hours) };
+  const mode = s.ended ? STARTING_MODE_GRAPH[s.kind as keyof typeof STARTING_MODE_GRAPH] : s.mode;
+  const detail: Record<string, string> = s.kind === "view" ? { view_mode: mode } : s.kind === "payment_words" ? { payment_words_mode: mode } : { mode, wait_hours: String(s.ended ? 0 : s.delay_hours) };
   await asOwner(() => rawQuery(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_set', $1, $2::jsonb, $3)`, [actorId, JSON.stringify(detail), graphId]));
 }
 
@@ -210,8 +219,8 @@ async function boundariesOf(graphId: string): Promise<Array<{ label: string; loc
 }
 
 /**
- * How the boundary is set for a wording: the setting its administrators made, or where a gate starts (a person
- * decides as well, with no waiting time).
+ * How the boundary is set for a wording: the setting its administrators made, or where a graph's gate starts
+ * (STARTING_MODE_GRAPH), with no waiting time.
  */
 async function settingOf(boundaryId: string): Promise<{ mode: GraphGateMode; waitHours: number }> {
   const [row] = await rawQuery<{ mode: string; delay_hours: number }>(
@@ -219,7 +228,7 @@ async function settingOf(boundaryId: string): Promise<{ mode: GraphGateMode; wai
       ORDER BY set_at DESC LIMIT 1`,
     [boundaryId]
   );
-  return { mode: row?.mode === "redactor" ? "redactor" : "person", waitHours: row?.delay_hours ?? 0 };
+  return { mode: (row?.mode ?? STARTING_MODE_GRAPH.proposal) as GraphGateMode, waitHours: row?.delay_hours ?? 0 };
 }
 
 /** How the boundary is set for a view: the setting its administrators made, or where a gate starts. */
@@ -228,7 +237,7 @@ async function viewModeOf(boundaryId: string): Promise<ViewGateMode> {
     `SELECT mode FROM gate_settings WHERE boundary_id = $1 AND ended_at IS NULL AND kind = 'view' AND scope = 'boundary' AND party_id IS NULL ORDER BY set_at DESC LIMIT 1`,
     [boundaryId]
   );
-  return row?.mode ?? "person";
+  return row?.mode ?? (STARTING_MODE_GRAPH.view as ViewGateMode);
 }
 
 async function actorOf(graph: GraphStanding, accountId: string) {
@@ -284,6 +293,13 @@ export interface GraphGateView {
   view_modes: Record<ViewGateMode, string>;
   /** Each view being released, or that was, with where its last version stands. */
   views: ViewReleaseView[];
+  /** Whether the graph's mandates may pay for work on the other side, and how the graph is shown there as a funder (constitution §VIII.5). */
+  funds_public_work: boolean;
+  named_as_funder: boolean;
+  /** The stake its owner declared; "" where it declared that it has none, null where it has not been asked. */
+  funder_stake: string | null;
+  /** The newest payments made for work there, at the labels the reader reads. */
+  public_fundings: PublicFundingView[];
 }
 
 interface ProposalRow {
@@ -351,7 +367,7 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
   return asOwner(async () => {
     const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [graphId]);
     const boundaries = await boundariesOf(graphId);
-    const { mode, waitHours } = boundaries[0] ? await settingOf(boundaries[0].policy.boundary_id) : { mode: "person" as GraphGateMode, waitHours: 0 };
+    const { mode, waitHours } = boundaries[0] ? await settingOf(boundaries[0].policy.boundary_id) : { mode: STARTING_MODE_GRAPH.proposal as GraphGateMode, waitHours: 0 };
     const viewModes: ViewGateMode[] = [];
     for (const b of boundaries) viewModes.push(await viewModeOf(b.policy.boundary_id));
     const [actsAs] = graph!.contributor_id
@@ -396,9 +412,13 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
       })),
       counts,
       proposals,
-      view_mode: viewModes[0] ?? "person",
+      view_mode: viewModes[0] ?? (STARTING_MODE_GRAPH.view as ViewGateMode),
       view_modes: { open: GATE_MODES.open, redactor: GATE_MODES.redactor, person: GATE_MODES.person },
       views: await viewReleasesAt(reads),
+      funds_public_work: graph!.funds_public_work,
+      named_as_funder: graph!.named_as_funder,
+      funder_stake: graph!.funder_stake,
+      public_fundings: await publicFundingsAt(graphId, reads),
     };
   });
 }
@@ -411,6 +431,13 @@ export async function graphGate(graphId: string, accountId: string): Promise<Gra
  * is how long what the Redactor lets through waits before it is proposed,
  * counted from when the wording was offered; it applies to items that reach
  * the gate from then on, and a mode or waiting time left out stays as it is.
+ * The two hold for everything the graph's agents offer there: a node's
+ * wording, and the words that go with a payment.
+ *
+ * `fundsPublicWork` is the owner's choice for the graph that its mandates may
+ * pay for work on the other side (constitution §VIII.5), with how the graph
+ * is shown there. It is turned on with a statement of the owner's stake,
+ * empty where there is none: what is shown says what was declared.
  */
 export async function setGraphGate(input: {
   graphId: string;
@@ -420,6 +447,9 @@ export async function setGraphGate(input: {
   waitHours?: number;
   /** How the gate treats a view the graph releases, from then on. */
   viewMode?: string;
+  fundsPublicWork?: boolean;
+  namedAsFunder?: boolean;
+  funderStake?: string;
 }): Promise<{ changed: boolean }> {
   const standing = await requireGraph(input.graphId, input.actorId, "administer");
   if (input.mode !== undefined && !(GRAPH_GATE_MODES as readonly string[]).includes(input.mode)) {
@@ -430,27 +460,43 @@ export async function setGraphGate(input: {
   }
   return asOwner(async () => {
     const [graph] = await rawQuery<GraphRow>(`SELECT ${GRAPH_COLUMNS} FROM private_graphs WHERE id = $1`, [input.graphId]);
+    if (input.fundsPublicWork && input.funderStake === undefined && graph!.funder_stake === null) {
+      throw new GraphGateError("STAKE_NEEDED", "Say what stake you have in what your mandates will pay for there, or give it empty for none. It is shown with everything the graph pays for (constitution §VIII.5).");
+    }
     let changed = false;
     const actor = await actorOf(standing, input.actorId);
     await graphContributor(graph!);
     const boundaries = await boundariesOf(input.graphId);
-    if (input.mode !== undefined || input.waitHours !== undefined) {
+    // Turned on, the words that go with a payment start as the graph's other wordings are set.
+    const both = input.mode !== undefined || input.waitHours !== undefined;
+    if (both || (input.fundsPublicWork && !graph!.funds_public_work)) {
       const { setGateMode } = await import("./gate-settings-service.js");
       for (const b of boundaries) {
         const now = await settingOf(b.policy.boundary_id);
-        const set = await setGateMode({
-          boundaryId: b.policy.boundary_id,
-          kind: "proposal",
-          mode: input.mode ?? now.mode,
-          delayHours: input.waitHours ?? now.waitHours,
-          actor,
-        });
-        changed ||= set.changed;
+        for (const kind of both ? ["proposal", "payment_words"] : ["payment_words"]) {
+          const set = await setGateMode({ boundaryId: b.policy.boundary_id, kind, mode: input.mode ?? now.mode, delayHours: input.waitHours ?? now.waitHours, actor });
+          changed ||= set.changed;
+        }
       }
     }
     if (input.viewMode !== undefined) {
       const { setGateMode } = await import("./gate-settings-service.js");
       for (const b of boundaries) changed = (await setGateMode({ boundaryId: b.policy.boundary_id, kind: "view", mode: input.viewMode, actor })).changed || changed;
+    }
+    const stake = input.funderStake?.trim().slice(0, FUNDER_STAKE_MAX_CHARS);
+    const funding = {
+      ...(input.fundsPublicWork !== undefined && input.fundsPublicWork !== graph!.funds_public_work ? { funds_public_work: String(input.fundsPublicWork) } : {}),
+      ...(input.namedAsFunder !== undefined && input.namedAsFunder !== graph!.named_as_funder ? { named_as_funder: String(input.namedAsFunder) } : {}),
+      ...(stake !== undefined && stake !== graph!.funder_stake ? { funder_stake: stake } : {}),
+    };
+    if (Object.keys(funding).length > 0) {
+      await withTransaction(async (tx) => {
+        await tx.query(
+          `UPDATE private_graphs SET funds_public_work = COALESCE($2, funds_public_work), named_as_funder = COALESCE($3, named_as_funder), funder_stake = COALESCE($4, funder_stake) WHERE id = $1`,
+          [input.graphId, input.fundsPublicWork ?? null, input.namedAsFunder ?? null, stake ?? null]
+        );
+        await tx.query(`INSERT INTO administrative_events (action, actor_id, detail, graph_id) VALUES ('graph_gate_set', $1, $2::jsonb, $3)`, [input.actorId, JSON.stringify(funding), input.graphId]);
+      });
     }
     if (input.proposesNewNodes !== undefined && input.proposesNewNodes !== graph!.proposes_new_nodes) {
       await withTransaction(async (tx) => {
@@ -472,7 +518,7 @@ export async function setGraphGate(input: {
         input.graphId,
       ]);
     }
-    return { changed };
+    return { changed: changed || Object.keys(funding).length > 0 };
   });
 }
 
@@ -532,7 +578,7 @@ export async function decideGraphProposal(input: {
       : [];
     if (!row) throw new GraphGateError("NOT_AT_THE_GATE", "This graph has offered no proposal with that id.", 404);
     const [boundary] = (await boundariesOf(input.graphId)).filter((b) => b.label === row.label);
-    const mode = boundary ? (await settingOf(boundary.policy.boundary_id)).mode : "person";
+    const mode = boundary ? (await settingOf(boundary.policy.boundary_id)).mode : (STARTING_MODE_GRAPH.proposal as GraphGateMode);
     const [before] = await viewsOf([row], mode);
     if (row.state !== "offered" || !row.item_id || before!.standing === "with_the_redactor" || before!.standing === "waiting_for_funds" || before!.standing === "through") {
       throw new GraphGateError("NOT_AT_THE_GATE", `This proposal is not waiting at the gate. ${before!.in_words}`, 409);
@@ -831,7 +877,8 @@ export async function followGraphGates(): Promise<{ offered: number; filed: numb
   return asOwner(async () => {
     const [any] = await rawQuery<{ n: number }>(
       `SELECT (SELECT count(*) FROM private_graphs WHERE proposes_new_nodes)::int
-            + (SELECT count(*) FROM graph_proposals WHERE state IN ('offered', 'proposed'))::int AS n`
+            + (SELECT count(*) FROM graph_proposals WHERE state IN ('offered', 'proposed'))::int
+            + (SELECT count(*) FROM graph_fundings WHERE state IN ('waiting', 'held'))::int AS n`
     );
     if ((any?.n ?? 0) + (await viewsBeingReleased()) === 0) return { offered: 0, filed: 0, settled: 0, views: 0 };
     const views = await offerViews();
@@ -846,7 +893,7 @@ export async function followGraphGates(): Promise<{ offered: number; filed: numb
     let filed = 0;
     const items = await rawQuery<{ item_id: string }>(`SELECT DISTINCT item_id FROM graph_proposals WHERE state = 'offered' AND item_id IS NOT NULL`);
     for (const i of items) filed += await proposalsCameThrough(i.item_id);
-    const settled = await settleGraphProposals();
+    const settled = (await settleGraphProposals()) + (await followPublicFundings());
     return { offered, filed, settled, views };
   });
 }
@@ -855,13 +902,34 @@ export async function followGraphGates(): Promise<{ offered: number; filed: numb
 
 /**
  * The passage of the label note (llm/label-note.ts) for a run at a label of
- * a private graph whose gate offers the wording of new nodes: what happens
- * to a node the run creates, after the run and not as its act, and who
- * decides. "" for any other label and where nothing flows. The setting is
- * named as it is when the run starts.
+ * a private graph: what its gate does with the wording of a node the run
+ * creates, after the run and not as its act, and who decides; the views it
+ * releases; and whether the graph's mandates may pay for work on the other
+ * side. "" for any other label. Each setting is named as it is when the run
+ * starts.
  */
 export async function graphGateNote(label: string): Promise<string> {
   if (label === baseLabel()) return "";
+  return [await wordingNote(label), await viewNote(label), await fundingNote(label)].filter(Boolean).join(" ");
+}
+
+/** What a run at a graph's label is told of paying for work on the other side. */
+async function fundingNote(label: string): Promise<string> {
+  const [g] = await asOwner(() =>
+    rawQuery<{ on: boolean; named: boolean }>(
+      `SELECT g.funds_public_work AS "on", g.named_as_funder AS named FROM labels l JOIN private_graphs g ON g.id = l.graph_id WHERE l.name = $1`,
+      [label]
+    )
+  );
+  if (!g) return "";
+  const there = destinationInWords();
+  return g.on
+    ? `This graph's owner lets its mandates pay for work on ${there} (§VIII.5): fund_public_work does it. The graph is shown there as the funder, ` +
+        `${g.named ? "under its owner's name" : "as a private graph, not by name"}. Words sent with a payment pass this graph's gate first.`
+    : `This graph's owner has not allowed its mandates to pay for work on ${there} (§VIII.5).`;
+}
+
+async function wordingNote(label: string): Promise<string> {
   const [row] = await asOwner(() =>
     rawQuery<{ mode: string | null }>(
       `SELECT (SELECT s.mode || ':' || s.delay_hours
@@ -876,10 +944,9 @@ export async function graphGateNote(label: string): Promise<string> {
       [label, baseLabel()]
     )
   );
-  const views = await viewNote(label);
-  if (!row) return views;
+  if (!row) return "";
   const there = destinationInWords();
-  const [mode, wait] = (row.mode ?? "").split(":");
+  const [mode, wait] = (row.mode ?? STARTING_MODE_GRAPH.proposal).split(":");
   const hours = Number(wait) || 0;
   const who =
     mode === "redactor"
@@ -890,8 +957,7 @@ export async function graphGateNote(label: string): Promise<string> {
     `This graph's gate to ${there} is set so that the wording of each new node is offered there as a ` +
     `proposal. That happens after this run and is not its act: ${who}, and review there decides whether ` +
     `it is admitted. Nothing else of the node is offered. A node you create is worded as §II.3 and §III.1 ` +
-    `ask, whether or not its wording will be offered (§VIII.6).` +
-    (views ? ` ${views}` : "")
+    `ask, whether or not its wording will be offered (§VIII.6).`
   );
 }
 

@@ -60,6 +60,8 @@ export interface GateOffer {
     | { selectionId: string }
     /** A view of a private graph (view-release-service.ts). */
     | { viewId: string }
+    /** A private graph's payment for work on the other side, for the words that go with it (public-funding-service.ts). */
+    | { fundingId: string }
     /** `versionAt`: the version at `fromLabel` whose change is the reason for asking, where there is one. */
     | { nodeId: string; amountMicroUsd: number; versionAt?: string };
   /** The row at `toLabel` that asked, where one did. Toward outside, the public graph's own id for it. */
@@ -89,6 +91,8 @@ const subjectRefOf = (s: GateOffer["subject"]): string =>
                 ? s.selectionId
               : "viewId" in s
                 ? s.viewId
+              : "fundingId" in s
+                ? s.fundingId
                 : s.nodeId;
 const replyRefOf = (r: GateOffer["replyTo"]): string | null =>
   !r ? null : "requestId" in r ? r.requestId : "grantId" in r ? r.grantId : r.messageId;
@@ -345,6 +349,11 @@ async function compose(offer: GateOffer): Promise<Composed | null> {
   if (offer.kind === "view") {
     const { composeView } = await import("./view-release-service.js");
     const composed = await composeView((offer.subject as { viewId: string }).viewId);
+    return composed && { at: composed.at, header: header(composed.header), parts: composed.parts };
+  }
+  if (offer.kind === "payment_words") {
+    const { composePaymentWords } = await import("./public-funding-service.js");
+    const composed = await composePaymentWords((offer.subject as { fundingId: string }).fundingId);
     return composed && { at: composed.at, header: header(composed.header), parts: composed.parts };
   }
   if (offer.kind === "proposal" && "graphBatchId" in offer.subject) {

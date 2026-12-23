@@ -21,6 +21,7 @@ import { toolUseLoop } from "../client.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { currentLabel, getUsageContext, runBudget, runWithUsageContext, withAgent, withPassBudget, withSkills } from "../usage-context.js";
+import { FUND_PUBLIC_WORK, fundPublicWorkForMandate, getFundPublicWorkToolDefinitions } from "../tools/fund-public-work.js";
 import { commissionKinds, evalSessionSentence, experimentSessionSentence, sessionKindsDescription } from "../tools/spend-tools.js";
 import { commissionEvalSession } from "../../services/eval-session-service.js";
 import { commissionExperimentSession } from "../../services/experiment-session-service.js";
@@ -341,7 +342,7 @@ export function getOfficerToolDefinitions(role: Role): Tool[] {
   // The lookout tools (lookout-tools.ts), on the mandate's own lookouts,
   // whose raises the officers work: posting, changing and reading them, as
   // the Grantmaker does.
-  const base = [DECIDE_PETITIONS, commissionForMandate(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), getFeedItemsToolDefinition(), getSessionFilesToolDefinition(), ...getLookoutToolDefinitions(), ...costing];
+  const base = [DECIDE_PETITIONS, commissionForMandate(), ...getFundPublicWorkToolDefinitions(), HOLD, DECLINE, LOG_NOTE, ...getGraphReadToolDefinitions(), getSqlToolDefinition(), getFeedItemsToolDefinition(), getSessionFilesToolDefinition(), ...getLookoutToolDefinitions(), ...costing];
   return role === "officer" ? [...base, ESCALATE] : [...base, WRITE_OPERATING_POLICY];
 }
 
@@ -1272,6 +1273,25 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
     return JSON.stringify({ success: results.some((r) => r.ok), results });
   }
 
+  if (name === FUND_PUBLIC_WORK) {
+    const budget = owlsToMicroUsd(Number(input.owls ?? 0));
+    if (ctx.role === "officer" && budget > ctx.limitMicroUsd) {
+      return JSON.stringify({ success: false, message: `More than your limit of ${owls(ctx.limitMicroUsd)} owls in one decision. Escalate it.` });
+    }
+    const { result, text } = await fundPublicWorkForMandate(ctx.grant.id, ctx.decidedBy === "officer" ? "program_officer" : "grantmaker", input);
+    if (result?.ok) {
+      const target = [input.node_id, input.mandate_id, result.state === "placed" ? result.ref : null].find((t) => typeof t === "string" && t);
+      await logDecision(ctx, {
+        itemKind: "commission",
+        decision: result.state === "placed" ? "paid for work on the public graph" : "offered to pay for work on the public graph, its words at the gate",
+        target: (target as string | undefined) ?? result.fundingId,
+        owls: budget,
+        reason: String(input.reason ?? ""),
+      });
+    }
+    return text;
+  }
+
   if (name === "decline") {
     const item = ctx.labels.get(String(input.item ?? ""))?.item;
     if (!item) return JSON.stringify({ success: false, message: "Not an item in your brief." });
@@ -1640,6 +1660,7 @@ export function getMandateOperationsToolDefinitions(opts: { chat: boolean }): To
   return [
     WRITE_OPERATING_POLICY,
     commissionForMandate(),
+    ...getFundPublicWorkToolDefinitions(),
     DECIDE_PETITIONS,
     HOLD,
     DECLINE,
@@ -1778,7 +1799,7 @@ export async function executeMandateOperationsTool(
     });
     return JSON.stringify(res.ok ? { success: true, changes: res.changes } : { success: false, problem: res.problem });
   }
-  if (!["write_operating_policy", "commission", "decide_petitions", "decline", "hold"].includes(name)) return null;
+  if (!["write_operating_policy", "commission", "decide_petitions", "decline", "hold", FUND_PUBLIC_WORK].includes(name)) return null;
   const grant = await loadGrant(grantId);
   if (!grant) return JSON.stringify({ success: false, message: "No such mandate." });
   // What the officers escalated, by id, for decide_petitions, decline and a

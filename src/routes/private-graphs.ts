@@ -71,6 +71,7 @@ import {
 } from "../services/private-graph-service.js";
 
 import {
+  FUNDER_STAKE_MAX_CHARS,
   GRAPH_GATE_MODES,
   GraphGateError,
   VIEW_GATE_MODES,
@@ -90,6 +91,28 @@ const GRAPH_PARAMS = { type: "object", required: ["graph_id"], properties: { gra
 const LABEL_NAME = { type: "string", minLength: 1, maxLength: 63 } as const;
 // The bounds of a gate setting's standing delay (gate-settings-service.ts, setGateMode): whole hours, at most ninety days.
 const WAIT_HOURS = { type: "integer", minimum: 0, maximum: 2160 } as const;
+
+/** The owner's choice about paying for work on the graph everyone here reads (constitution §VIII.5), on the two routes that take it. */
+const FUNDING_FIELDS = {
+  funds_public_work: {
+    type: "boolean",
+    description:
+      "Whether the graph's mandates, and the runs they pay for, may pay for work on the graph everyone here reads, without asking each time: a pass on a node there, " +
+      "money behind a mandate there, or a new mandate. Which nodes and mandates they pay for is then public. Turned on, it needs funder_stake.",
+  },
+  named_as_funder: { type: "boolean", description: "Whether the graph is shown there as the funder under its owner's name. False, or never set: it is shown as a private graph." },
+  funder_stake: {
+    type: "string",
+    maxLength: FUNDER_STAKE_MAX_CHARS,
+    description: "What stake the owner has in the answers its mandates pay for, shown there whether or not the graph is named. Empty: none.",
+  },
+} as const;
+interface FundingBody {
+  funds_public_work?: boolean;
+  named_as_funder?: boolean;
+  funder_stake?: string;
+}
+const fundingOf = (b: FundingBody) => ({ fundsPublicWork: b.funds_public_work, namedAsFunder: b.named_as_funder, funderStake: b.funder_stake });
 
 function refused(reply: FastifyReply, err: unknown): FastifyReply {
   if (err instanceof PrivateGraphError || err instanceof GraphGateError) return reply.code(err.status).send({ error: err.message, code: err.code });
@@ -114,7 +137,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       reply.send({ graphs: await listGraphs(request.auth!.userId!, standingOf(request.auth).clearance) }),
   });
 
-  app.post<{ Body: { owner_id?: string; propose_new_nodes?: boolean; gate_mode?: string; gate_wait_hours?: number } }>("/private-graphs", {
+  app.post<{ Body: { owner_id?: string; propose_new_nodes?: boolean; gate_mode?: string; gate_wait_hours?: number } & FundingBody }>("/private-graphs", {
     schema: {
       tags: ["private graphs"],
       summary: "Make your private graph, or that of an organization you are an admin of (from a signed-in session)",
@@ -133,8 +156,9 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
               "Set the graph's gate as it is made (PUT /private-graphs/:graph_id/gate): true offers the wording of each node made in the graph " +
               "to the graph everyone here reads, as a proposal. Left out, nothing is offered until an administrator of the graph turns it on.",
           },
-          gate_mode: { type: "string", enum: [...GRAPH_GATE_MODES], description: "With propose_new_nodes: how the gate treats a wording. Left out: a person decides as well." },
-          gate_wait_hours: { ...WAIT_HOURS, description: "With gate_mode `redactor`: how many hours what the Redactor lets through waits before it is proposed. Left out: none." },
+          gate_mode: { type: "string", enum: [...GRAPH_GATE_MODES], description: "How the gate treats what the graph's agents offer there: a node's wording, and the words that go with a payment. Left out: the Redactor decides, and refers to you what it is unsure of." },
+          gate_wait_hours: { ...WAIT_HOURS, description: "With gate_mode `redactor`: how many hours what the Redactor lets through waits before it goes. Left out: none." },
+          ...FUNDING_FIELDS,
         },
       },
     },
@@ -142,9 +166,12 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     handler: async (request, reply) => {
       const actorId = request.auth!.userId!;
       try {
+        if (request.body?.funds_public_work && request.body.funder_stake === undefined) {
+          throw new GraphGateError("STAKE_NEEDED", "With funds_public_work, give funder_stake: what stake you have in what your mandates will pay for there, or empty for none.");
+        }
         const made = await createGraph({ ownerId: request.body?.owner_id ?? actorId, actorId });
-        if (request.body?.propose_new_nodes !== undefined || request.body?.gate_mode !== undefined || request.body?.gate_wait_hours !== undefined) {
-          await setGraphGate({ graphId: made.id, actorId, proposesNewNodes: request.body.propose_new_nodes, mode: request.body.gate_mode, waitHours: request.body.gate_wait_hours });
+        if (request.body?.propose_new_nodes !== undefined || request.body?.gate_mode !== undefined || request.body?.gate_wait_hours !== undefined || request.body?.funds_public_work !== undefined || request.body?.named_as_funder !== undefined || request.body?.funder_stake !== undefined) {
+          await setGraphGate({ graphId: made.id, actorId, proposesNewNodes: request.body.propose_new_nodes, mode: request.body.gate_mode, waitHours: request.body.gate_wait_hours, ...fundingOf(request.body) });
         }
         return reply.code(201).send({ graph: await getGraph(made.id, actorId, [made.base_label]) });
       } catch (err) {
@@ -399,9 +426,11 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       tags: ["private graphs"],
       summary: "A private graph's gate to the graph everyone here reads: how it is set, its policy, and where each proposal stands",
       description:
-        "What leaves a private graph passes its gate (docs/private-graphs.md, \"What leaves a graph\"). Two things do. `views` lists each view " +
+        "What leaves a private graph passes its gate (docs/private-graphs.md, \"What leaves a graph\"). Three things do. `views` lists each view " +
         "the graph releases to everyone here, with where its last version stands and the address it is read at; `view_mode` says how the gate " +
-        "treats one. The other flows to it where an " +
+        "treats one. `public_fundings` lists the newest payments the graph's mandates made for work on the graph everyone here reads, with where each " +
+        "stands; one with words of its own (a brief, or a new mandate's terms) waits at the gate until they are through. `funds_public_work` says " +
+        "whether they may, and `named_as_funder` and `funder_stake` how the graph is shown there. The third flows to the gate where an " +
         "administrator of the graph has turned that on (`proposes_new_nodes`): the wording of each node made in the graph from " +
         "`proposes_since` on, and nothing else of the node. The Redactor works on it under the policy of the boundary (`boundaries`, one for " +
         "each label of the graph), and `mode` says whether what the Redactor lets through goes, or waits for an administrator as well. " +
@@ -424,23 +453,25 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  app.put<{ Params: { graph_id: string }; Body: { propose_new_nodes?: boolean; mode?: string; wait_hours?: number; view_mode?: string } }>("/private-graphs/:graph_id/gate", {
+  app.put<{ Params: { graph_id: string }; Body: { propose_new_nodes?: boolean; mode?: string; wait_hours?: number; view_mode?: string } & FundingBody }>("/private-graphs/:graph_id/gate", {
     schema: {
       tags: ["private graphs"],
       summary: "Set what flows to a private graph's gate and how the gate treats it (its administrators, from a signed-in session)",
       description:
         "`propose_new_nodes` true offers the wording of each node made in the graph from now on; what the graph already holds is not " +
-        "offered. False offers nothing more, and what is at the gate or through it stays where it is. `mode` is `redactor` (what the " +
+        "offered. False offers nothing more, and what is at the gate or through it stays where it is. `funds_public_work` true lets the graph's " +
+        "mandates pay for work on the graph everyone here reads (constitution §VIII.5), and `named_as_funder` and `funder_stake` say how the graph " +
+        "is shown there. `mode`, for the wording of a node and the words that go with a payment, is `redactor` (what the " +
         "Redactor lets through goes) or `person` (it waits for an administrator of the graph as well), and applies to what has not gone through. " +
-        "`wait_hours` is how long what the Redactor lets through waits before it is proposed, counted from when the wording was offered; 0 is " +
-        "no wait. It applies to wordings that reach the gate from then on. `view_mode` is how the gate treats a view the graph releases " +
+        "`wait_hours` is how long what the Redactor lets through waits before it goes, counted from when it was offered; 0 is " +
+        "no wait. It applies to what reaches the gate from then on. `view_mode` is how the gate treats a view the graph releases " +
         "(PUT /private-graphs/:graph_id/gate/views/:view_id): `open` (each version goes as written, and no Redactor runs), `redactor` or " +
         "`person`. What is left out stays as it is.",
       params: GRAPH_PARAMS,
       body: {
         type: "object",
         additionalProperties: false,
-        properties: { propose_new_nodes: { type: "boolean" }, mode: { type: "string", enum: [...GRAPH_GATE_MODES] }, wait_hours: WAIT_HOURS, view_mode: { type: "string", enum: [...VIEW_GATE_MODES] } },
+        properties: { propose_new_nodes: { type: "boolean" }, mode: { type: "string", enum: [...GRAPH_GATE_MODES] }, wait_hours: WAIT_HOURS, view_mode: { type: "string", enum: [...VIEW_GATE_MODES] }, ...FUNDING_FIELDS },
       },
     },
     preHandler: session,
@@ -454,6 +485,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
           mode: request.body.mode,
           waitHours: request.body.wait_hours,
           viewMode: request.body.view_mode,
+          ...fundingOf(request.body),
         });
         return reply.send({ changed: set.changed, gate: await graphGate(request.params.graph_id, actorId) });
       } catch (err) {

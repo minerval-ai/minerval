@@ -126,6 +126,17 @@ export function WhoReads({
           </span>
         </label>
       )}
+      {options.length === 0 && mayMakeGraph && where === "only-you" && (
+        <label className={styles.nested}>
+          <input type="checkbox" name="fund" defaultChecked />
+          <span>
+            <b>Let your graph pay for work on the public graph</b> Once you put owls in your graph, it can spend them
+            on assessments of the public claims yours rest on. Which claims it paid for is public. Readers see that a private
+            graph paid, and not whose. On Boundaries you can turn this off, or have your name shown.
+            <input type="text" className={styles.stake} name="stake" maxLength={500} placeholder="Any stake you have in those answers, shown with them" aria-label="Any stake you have in those answers" />
+          </span>
+        </label>
+      )}
     </fieldset>
   );
 }

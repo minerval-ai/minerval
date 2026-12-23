@@ -186,6 +186,14 @@ export const privateGraphs = pgTable(
     // that a proposal drawn from private material does not carry its
     // owner's name. Made the first time the gate is set.
     contributorId: uuid("contributor_id").references((): AnyPgColumn => contributors.id),
+    // Whether the graph's mandates may pay for work on the graph its host
+    // serves (constitution §VIII.5), and how the graph is shown there as a
+    // funder: under its owner's name or as a private graph, with the stake
+    // its owner declared shown either way. A null stake is one nobody was
+    // asked about.
+    fundsPublicWork: boolean("funds_public_work").notNull().default(false),
+    namedAsFunder: boolean("named_as_funder").notNull().default(false),
+    funderStake: text("funder_stake"),
   },
   (table) => [
     // One graph for an account.
@@ -10493,7 +10501,7 @@ export const releases = pgTable(
     check("ck_releases_destination", sql`(${table.toLabel} IS NULL) = ${table.toOutside}`),
     check("ck_releases_form", sql`${table.form} IN ('once', 'standing')`),
     check("ck_releases_scope", sql`${table.scope} IN ('node', 'under', 'mandate', 'boundary', 'item')`),
-    check("ck_releases_kind", sql`${table.kind} IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view')`),
+    check("ck_releases_kind", sql`${table.kind} IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view', 'payment_words')`),
     check(
       "ck_releases_subject",
       sql`CASE WHEN ${table.scope} IN ('node', 'under') THEN ${table.nodeId} IS NOT NULL AND ${table.kind} = 'page'
@@ -10854,6 +10862,50 @@ export const graphProposals = pgTable(
   ]
 );
 
+// A payment from a private graph for work on the graph its host serves
+// (constitution §VIII.5; services/public-funding-service.ts), as the graph
+// keeps it, at the label of the mandate or run that made it. With words of
+// its own (a brief, or the terms of a new mandate) it waits at the gate
+// first (`item_id`), and nothing is held for it until it is placed.
+export const graphFundings = pgTable(
+  "graph_fundings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    graphId: uuid("graph_id")
+      .notNull()
+      .references((): AnyPgColumn => privateGraphs.id),
+    // The mandate that pays, or that pays for the run that did.
+    grantId: uuid("grant_id"),
+    // 'node': a pass on a node. 'mandate': money behind a mandate there.
+    // 'new_mandate': a mandate started there.
+    kind: text("kind").notNull(),
+    nodeId: uuid("node_id"),
+    toGrantId: uuid("to_grant_id"),
+    amountMicroUsd: bigint("amount_micro_usd", { mode: "number" }).notNull(),
+    tier: text("tier"),
+    // The words that go with it.
+    brief: text("brief"),
+    title: text("title"),
+    objective: text("objective"),
+    // Why it was paid for, which stays in the graph.
+    reason: text("reason"),
+    agent: text("agent"),
+    itemId: uuid("item_id"),
+    state: text("state").notNull().default("waiting"),
+    // Why it was not placed, or what the gate did with its words.
+    note: text("note"),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    index("idx_graph_fundings_graph").on(table.graphId, table.madeAt),
+    index("idx_graph_fundings_grant").on(table.grantId),
+    check("ck_graph_fundings_kind", sql`${table.kind} IN ('node', 'mandate', 'new_mandate')`),
+    check("ck_graph_fundings_state", sql`${table.state} IN ('waiting', 'held', 'placed', 'not_placed')`),
+  ]
+);
+
 // A selection of rows offered to a gate to go down as themselves (#1363;
 // docs/the-gate.md, "A selection"). It names nodes; each goes with its
 // wording, its arguments, the edges among the selected nodes and to nodes
@@ -11087,7 +11139,7 @@ export const gateSettings = pgTable(
     index("idx_gate_settings_boundary").on(table.boundaryId),
     check("ck_gate_settings_mode", sql`${table.mode} IN ('open', 'redactor', 'person')`),
     check("ck_gate_settings_scope", sql`${table.scope} IN ('boundary', 'mandate', 'under', 'request') AND ((${table.scope} = 'boundary') = (${table.scopeRef} IS NULL))`),
-    check("ck_gate_settings_kind", sql`${table.kind} IN ('*', 'page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view')`),
+    check("ck_gate_settings_kind", sql`${table.kind} IN ('*', 'page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view', 'payment_words')`),
     check("ck_gate_settings_delay", sql`${table.delayHours} >= 0 AND ${table.batchHours} >= 0`),
   ]
 );

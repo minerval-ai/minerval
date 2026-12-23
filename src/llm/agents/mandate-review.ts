@@ -88,7 +88,8 @@ import {
   materializeLivePlan,
   materializePlanItems,
 } from "../../services/action-service.js";
-import { getMandateOperationsToolDefinitions } from "./program-officer.js";
+import { executeMandateOperationsTool, getMandateOperationsToolDefinitions } from "./program-officer.js";
+import { FUND_PUBLIC_WORK } from "../tools/fund-public-work.js";
 import { reflectionSections } from "../../services/mandate-reflection-service.js";
 import { platformFaultBriefing } from "../../services/deployment-fault-service.js";
 import { grantmakerShareNote } from "../../services/claim-mandate-service.js";
@@ -770,7 +771,11 @@ async function runMandateReviewImpl(input: {
       };
     }
     const [today] = await rawQuery<{ moved: number }>(
-      `SELECT COALESCE(SUM(amount_micro_usd), 0)::bigint AS moved
+      // What was moved today, and what waits at a private graph's gate to be (public-funding-service.ts).
+      `SELECT (COALESCE(SUM(amount_micro_usd), 0)
+               + COALESCE((SELECT SUM(f.amount_micro_usd) FROM graph_fundings f
+                            WHERE f.grant_id = $1 AND f.kind <> 'node' AND f.state IN ('waiting', 'held')
+                              AND f.made_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'), 0))::bigint AS moved
          FROM minerval_whole.regrant_money
         WHERE from_grant_id = $1
           AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
@@ -1023,6 +1028,17 @@ async function runMandateReviewImpl(input: {
         });
         if (res.ok) recordMove(owls);
         return JSON.stringify(res);
+      }
+      if (name === FUND_PUBLIC_WORK && !toolInput.node_id) {
+        // Money behind a mandate on the public graph, or for a new one, is a
+        // money move like a regrant here, under the same cap. A pass is a
+        // commission, bounded by the pace.
+        const owls = Number(toolInput.owls ?? 0);
+        const cap = await checkMoveCap(owls);
+        if (!cap.allowed) return JSON.stringify({ success: false, code: "MOVE_CAP", message: cap.problem });
+        const out = await executeMandateOperationsTool(grant.id, name, toolInput, { chat: false });
+        if (out && JSON.parse(out).success) recordMove(owls);
+        return out ?? JSON.stringify({ success: false, message: "No such mandate." });
       }
       if (name === "pipeline_report") {
         const { getMandatePipeline } = await import(

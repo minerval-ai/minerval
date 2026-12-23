@@ -48,9 +48,9 @@ export async function listMyGraphs(externalId: string): Promise<PrivateGraph[]> 
  * `proposeNewNodes`, its gate is set in the same request so that the
  * wording of each node made in it is offered to the public graph.
  */
-export async function makeMyGraph(externalId: string, gate?: { proposeNewNodes: boolean; mode?: GraphGateMode; waitHours?: number }): Promise<PrivateGraph> {
+export async function makeMyGraph(externalId: string, gate?: { proposeNewNodes: boolean; mode?: GraphGateMode; waitHours?: number; fundsPublicWork?: { stake: string } }): Promise<PrivateGraph> {
   const body = gate
-    ? { propose_new_nodes: gate.proposeNewNodes, ...(gate.mode ? { gate_mode: gate.mode } : {}), ...(gate.waitHours !== undefined ? { gate_wait_hours: gate.waitHours } : {}) }
+    ? { propose_new_nodes: gate.proposeNewNodes, ...(gate.mode ? { gate_mode: gate.mode } : {}), ...(gate.waitHours !== undefined ? { gate_wait_hours: gate.waitHours } : {}), ...(gate.fundsPublicWork ? { funds_public_work: true, funder_stake: gate.fundsPublicWork.stake } : {}) }
     : {};
   return (await accountFetch<{ graph: PrivateGraph }>("/private-graphs", { method: "POST", actingUser: externalId, body })).graph;
 }
@@ -152,6 +152,35 @@ export interface GraphGate {
   /** Absent from an API older than the release of views. */
   view_mode?: ViewGateMode;
   views?: ViewRelease[];
+  /** What the graph's mandates pay for on the other side. Absent from an API older than that. */
+  funds_public_work?: boolean;
+  named_as_funder?: boolean;
+  /** Null where the owner has not been asked, "" where it declared none. */
+  funder_stake?: string | null;
+  public_fundings?: PublicFunding[];
+}
+
+/** A payment from a private graph for work on the graph everyone reads. */
+export interface PublicFunding {
+  id: string;
+  kind: "node" | "mandate" | "new_mandate";
+  node_id: string | null;
+  mandate_id: string | null;
+  title: string | null;
+  owls: number;
+  state: "waiting" | "held" | "placed" | "not_placed";
+  note: string | null;
+  reason: string | null;
+  paid_by_mandate: string | null;
+  made_at: string;
+}
+
+export async function setGraphFunding(externalId: string, graphId: string, set: { funds: boolean; named: boolean; stake: string }): Promise<void> {
+  await accountFetch(`/private-graphs/${pathSegment(graphId)}/gate`, {
+    method: "PUT",
+    actingUser: externalId,
+    body: { funds_public_work: set.funds, named_as_funder: set.named, funder_stake: set.stake },
+  });
 }
 
 export async function fetchGraphGate(externalId: string, graphId: string): Promise<GraphGate> {

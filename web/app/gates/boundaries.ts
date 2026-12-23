@@ -121,6 +121,7 @@ export const KIND_SHORT: Record<string, string> = {
   statement: "A statement of spend",
   report: "An agent's report",
   proposal: "A proposed wording",
+  payment_words: "Words sent with a payment",
   view: "A released view",
 };
 

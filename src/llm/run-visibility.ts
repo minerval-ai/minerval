@@ -219,6 +219,7 @@ export const TOOL_READS: Readonly<Record<string, Classification>> = {
   flag_inconsistency: { reads: "public", why: "confirms the run's own write" },
   flag_issue: { reads: "public", why: "confirms the run's own write; reputation and suspension state are public" },
   flag_reassessment: { reads: "public", why: "lookout records, public on the mandate's lookout route" },
+  fund_public_work: { reads: "public", why: "confirms the run's own write, at the run's label; the output carries nothing beyond the run's input and the id of what was paid for" },
   fund_node: { reads: "public", why: "confirms the mandate's own write: the owls moved and the node's fund left, public on GET /claims/:claim_id/fund" },
   fund_request: { reads: "public", why: "confirms the run's own funding; a request's ledger is public on GET /requests/:id" },
   decline_asked_request: { reads: "public", why: "confirms the run's own decision on a request asked of its mandate; it returns the id of the request at its own label and fixed words" },

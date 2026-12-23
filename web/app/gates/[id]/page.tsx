@@ -31,7 +31,7 @@ import { fetchClaimTexts } from "@/lib/api";
 import { fetchPolicy, fetchPolicyVersions, type Gate, type Gates, type GateSetting, type PolicyFull, type PolicySummary } from "@/lib/inside-api";
 import { capital } from "@/lib/inside-words";
 import { british } from "@/lib/outside-api";
-import { addRuleAction, endRuleAction, gateSettingsAction, savePolicyVersionAction, tryRedactorAction } from "../actions";
+import { addRuleAction, endRuleAction, gateSettingsAction, graphFundingAction, savePolicyVersionAction, tryRedactorAction } from "../actions";
 import {
   flowShort,
   KIND_SHORT,
@@ -61,7 +61,7 @@ export const dynamic = "force-dynamic";
 // sees the tabs of what they may see: the backlog only, the policy only, or
 // all of it.
 
-type Tab = "waiting" | "rules" | "proposed" | "views" | "policy" | "try" | "settings";
+type Tab = "waiting" | "rules" | "proposed" | "payments" | "views" | "policy" | "try" | "settings";
 
 export default async function BoundaryPage({
   params,
@@ -89,7 +89,7 @@ export default async function BoundaryPage({
     ...(row.backlog || gate ? (["waiting"] as const) : []),
     ...(gate ? (["rules"] as const) : []),
     // What a private graph has offered, and where each wording went.
-    ...(gate?.graph_id ? (["proposed", "views"] as const) : []),
+    ...(gate?.graph_id ? (["proposed", "payments", "views"] as const) : []),
     ...(row.policy ? (["policy"] as const) : []),
     // Trying the Redactor runs it at the label the pages are written at, so it is for a gate's authority who reads that label.
     ...(gate && row.policy?.from_label ? (["try"] as const) : []),
@@ -147,7 +147,7 @@ export default async function BoundaryPage({
             key: t,
             href: `${base}?tab=${t}`,
             label:
-              t === "waiting" ? "Waiting" : t === "rules" ? "Rules" : t === "proposed" ? "Proposed" : t === "views" ? "Views" : t === "policy" ? `Policy v${row.policy!.version}` : t === "try" ? "Try the Redactor" : "Settings",
+              t === "waiting" ? "Waiting" : t === "rules" ? "Rules" : t === "proposed" ? "Proposed" : t === "payments" ? "Payments" : t === "views" ? "Views" : t === "policy" ? `Policy v${row.policy!.version}` : t === "try" ? "Try the Redactor" : "Settings",
             count: t === "waiting" ? (row.backlog?.items_waiting ?? 0) : t === "rules" ? gate!.settings.length : t === "views" ? (gate!.views_released ?? 0) : undefined,
           }))}
         />
@@ -156,6 +156,7 @@ export default async function BoundaryPage({
       {tab === "waiting" && <Waiting row={row} note={backlog?.note} />}
       {tab === "rules" && gate && gates && <Rules gate={gate} gates={gates} mandates={mandates} nodes={nodes} />}
       {tab === "proposed" && gate?.graph_id && <ProposedTab graphId={gate.graph_id} externalId={who.externalId} />}
+      {tab === "payments" && gate?.graph_id && gates && <PaymentsTab gate={gate} gates={gates} graphId={gate.graph_id} externalId={who.externalId} />}
       {tab === "views" && gate?.graph_id && gates && <ViewsTab gate={gate} gates={gates} graphId={gate.graph_id} externalId={who.externalId} />}
       {tab === "policy" && (
         <PolicyTab row={row} administers={gate?.you_may_set.the_gate_as_a_whole ?? can(who, "administer")} externalId={who.externalId} asked={sp.policy} version={sp.version} saved={sp.saved === "1"} />
@@ -164,7 +165,7 @@ export default async function BoundaryPage({
       {tab === "settings" && gate && gates && <Settings gate={gate} gates={gates} mandates={mandates} />}
 
       {drawer && gate && gates && (
-        <Drawer title={gate.graph_id ? "Add rule for wordings" : "Add rule"} close={`${base}?tab=rules`}>
+        <Drawer title="Add rule" close={`${base}?tab=rules`}>
           <RuleForm gate={gate} gates={gates} mandates={mandates} from={row.from} />
         </Drawer>
       )}
@@ -444,6 +445,107 @@ async function ProposedTab({ graphId, externalId }: { graphId: string; externalI
   );
 }
 
+/** Where a payment stands, as its line says it. */
+const PAYMENT_STANDS: Record<string, string> = { waiting: "Its words are at the gate", held: "Held at the gate", placed: "Paid", not_placed: "Not paid" };
+
+/**
+ * What a private graph's mandates pay for on the other side: whether they
+ * may, how the graph is shown there, and each payment with where it stands
+ * (docs/private-graphs.md, "Paying for work on the public graph").
+ */
+async function PaymentsTab({ gate, gates, graphId, externalId }: { gate: Gate; gates: Gates; graphId: string; externalId: string }) {
+  const graph = await fetchGraphGate(externalId, graphId).catch(() => null);
+  if (!graph) return <Empty>What this graph pays for could not be read just now. Try again in a moment.</Empty>;
+  const there = graph.destination.in_words;
+  const payments = graph.public_fundings ?? [];
+  return (
+    <>
+      <Card title={`Paying for work on ${there}`}>
+        <p className="w-help">
+          Your graph&apos;s mandates can pay for assessments of nodes on {there}, put money behind mandates there, and start new ones. The work
+          is done there and everyone reads its result. Which nodes and mandates your graph paid for is public. Why it did stays here.
+        </p>
+        {graph.you_administer ? (
+          <WorkForm action={graphFundingAction} submit="Save" primary>
+            <input type="hidden" name="graph_id" value={graphId} />
+            <div className="w-options">
+              <label className="w-option">
+                <input type="checkbox" name="funds" defaultChecked={graph.funds_public_work} />
+                <span style={{ fontSize: "inherit", color: "inherit" }}>
+                  <b>Let this graph&apos;s mandates pay for work there</b>
+                  <span>They decide what to pay for, within their own budgets, without asking you each time.</span>
+                </span>
+              </label>
+              <label className="w-option">
+                <input type="checkbox" name="named" defaultChecked={graph.named_as_funder} />
+                <span style={{ fontSize: "inherit", color: "inherit" }}>
+                  <b>Show whose graph it is</b>
+                  <span>Left unticked, readers there see that a private graph paid, and not whose.</span>
+                </span>
+              </label>
+            </div>
+            <div className="w-field">
+              <label htmlFor="g-stake">Your stake in the answers</label>
+              <textarea id="g-stake" className="w-input" name="stake" rows={2} maxLength={500} defaultValue={graph.funder_stake ?? ""} />
+              <span className="w-help">
+                Any interest you have in how these questions come out, such as a product the answers bear on. It is shown with what your graph
+                pays for, whether or not you are named. Left empty, none is shown.
+              </span>
+            </div>
+          </WorkForm>
+        ) : (
+          <div className="w-gates-kv">
+            <Kv
+              rows={[
+                ["Allowed", graph.funds_public_work ? "Yes" : "No"],
+                ["Shown there", graph.named_as_funder ? "Under its owner's name" : "As a private graph"],
+                ["Stake", graph.funder_stake || "None declared"],
+              ]}
+            />
+          </div>
+        )}
+        <div className="w-help" style={{ marginTop: 10 }}>
+          A brief, or a new mandate&apos;s title and objective, passes this gate before anything is paid.{" "}
+          <ModePill mode={modeOfKind(gate, "payment_words")} modes={gates.modes} />{" "}
+          <Link href={`/gates/${gate.gate_id}?tab=rules`}>Who decides</Link>
+        </div>
+      </Card>
+      {payments.length > 0 && (
+        <Table label="Each payment">
+          <thead>
+            <tr>
+              <th>For</th>
+              <th className="w-num">Owls</th>
+              <th>Where it stands</th>
+              <th>Why</th>
+              <th>Made</th>
+            </tr>
+          </thead>
+          <tbody>
+            {payments.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  {p.kind === "node" ? (
+                    <Link href={`/claims/${p.node_id}`}>An assessment of a node</Link>
+                  ) : p.mandate_id ? (
+                    <Link href={`/mandates/${p.mandate_id}`}>{p.title ?? "A mandate"}</Link>
+                  ) : (
+                    p.title ?? "A mandate"
+                  )}
+                </td>
+                <td className="w-num">{p.owls}</td>
+                <td title={p.note ?? undefined}>{PAYMENT_STANDS[p.state] ?? p.state}</td>
+                <td style={{ maxWidth: 360 }}>{p.reason}</td>
+                <td className="w-faint">{shortDay(p.made_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </>
+  );
+}
+
 const VIEW_CHOICES = [
   ["person", "The Redactor, then you", "Each version waits until you have released it."],
   ["redactor", "The Redactor", "A version it leaves whole goes. One it removes a passage from or holds stays, until you release it."],
@@ -522,6 +624,13 @@ function GraphRules({ gate, gates }: { gate: Gate; gates: Gates }) {
                   : `The Redactor reads each wording under this boundary's policy and proposes; nothing goes to ${to} until a person who administers the graph lets it through on Review.`,
               ],
               [
+                "Payments",
+                <span className="w-row" style={{ gap: 8 }} key="p">
+                  <ModePill mode={modeOfKind(gate, "payment_words")} modes={gates.modes} />
+                  <Link href={`/gates/${gate.gate_id}?tab=payments`}>The words sent with them, and what it pays for</Link>
+                </span>,
+              ],
+              [
                 "Views",
                 <span className="w-row" style={{ gap: 8 }} key="v">
                   <ModePill mode={modeOfKind(gate, "view")} modes={gates.modes} />
@@ -532,7 +641,7 @@ function GraphRules({ gate, gates }: { gate: Gate; gates: Gates }) {
           />
         </div>
       </Card>
-      <Section title="Rules" aside={gate.settings.length === 0 ? "none: a person decides each wording and each version of a view" : "the newest for each kind is in force"}>
+      <Section title="Rules" aside={gate.settings.length === 0 ? "none: the Redactor decides each wording and the words sent with a payment, and a person each version of a view" : "the newest for each kind is in force"}>
         {gate.settings.length > 0 && (
           <Table label="Rules">
             <thead>
@@ -744,14 +853,20 @@ function RuleForm({ gate, gates, mandates, from }: { gate: Gate; gates: Gates; m
       </fieldset>
       {ofGraph ? (
         <>
-          {/* A rule added here is for the wording of new nodes, for the graph as a whole; views are set under their own tab. */}
-          <input type="hidden" name="kind" value="proposal" />
+          {/* A rule added here is for the graph as a whole; views are set under their own tab. */}
+          <div className="w-field">
+            <label htmlFor="r-graph-kind">Applies to</label>
+            <select id="r-graph-kind" className="w-select" name="kind" defaultValue="proposal">
+              <option value="proposal">The wording of new nodes</option>
+              <option value="payment_words">The words sent with a payment</option>
+            </select>
+          </div>
           <input type="hidden" name="scope" value="boundary" />
           <div className="w-field">
-            <label htmlFor="r-hold">Wait before it is proposed (hours)</label>
+            <label htmlFor="r-hold">Wait before it goes (hours)</label>
             <input id="r-hold" className="w-input" type="number" name="delay_hours" min="0" max="2160" step="1" placeholder="0" />
             <span className="w-help">
-              Where the Redactor decides, what it lets through waits this long first, and until then you can keep a wording in your graph. Left
+              Where the Redactor decides, what it lets through waits this long first, and until then you can keep it in your graph. Left
               empty, it goes as soon as it is ready.
             </span>
           </div>

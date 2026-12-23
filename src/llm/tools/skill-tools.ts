@@ -182,6 +182,7 @@ const AGENT_INLINE_TOOL_NAMES = [
   "amend_commissions",
   "regrant",
   "fund_node",
+  "fund_public_work",
   "spawn_mandate",
   "extend_plan",
   "update_workspace",

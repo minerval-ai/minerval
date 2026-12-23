@@ -711,6 +711,11 @@ async function arrive(pageId: string, release: ReleaseRow): Promise<void> {
     await (await import("./graph-gate-service.js")).proposalsCameThrough(pageId);
     return;
   }
+  // The words of a private graph's payment: the payment is placed when all of them are through (public-funding-service.ts).
+  if (release.kind === "payment_words") {
+    await (await import("./public-funding-service.js")).paymentWordsCameThrough(pageId);
+    return;
+  }
   // A private graph's view is read at its own address, from the rows just written (view-release-service.ts).
   if (release.kind === "view") return;
   if (release.kind !== "page") return arriveItem(pageId, release);

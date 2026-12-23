@@ -18,7 +18,7 @@
 import { rawQuery } from "../db/client.js";
 import { withSystemClearance } from "../db/clearance.js";
 import { GATE_KINDS, type GateKind, type GateMode, startingMode } from "./gate-kinds.js";
-import { gateOf, liveSettings } from "./gate-settings-service.js";
+import { gateOf, graphOfGate, liveSettings } from "./gate-settings-service.js";
 
 const REASON =
   "How often a gate's people approved the Redactor's proposals as they stood is counted from acts on the destination side and removals at the page's label, which may share no label. Counts only.";
@@ -104,13 +104,13 @@ export async function gateAgreement(boundaryId: string): Promise<GateAgreement> 
  * position. Narrower settings and a party's own are counted beside it.
  */
 export async function modesAtGate(boundaryId: string): Promise<{ modes: Record<GateKind, GateMode>; narrower_settings: number }> {
-  const gate = await gateOf(boundaryId);
+  const sort = { toOutside: (await gateOf(boundaryId))?.to_outside ?? false, ofGraph: (await graphOfGate(boundaryId)) !== null };
   const settings = await liveSettings(boundaryId);
   const whole = settings.filter((s) => s.scope === "boundary" && s.party_id === null);
   const modes = {} as Record<GateKind, GateMode>;
   for (const kind of Object.keys(GATE_KINDS) as GateKind[]) {
     const own = [...whole].reverse().find((s) => s.kind === kind) ?? [...whole].reverse().find((s) => s.kind === "*");
-    modes[kind] = own ? own.mode : startingMode(kind, gate?.to_outside ?? false);
+    modes[kind] = own ? own.mode : startingMode(kind, sort);
   }
   return { modes, narrower_settings: settings.length - whole.length };
 }

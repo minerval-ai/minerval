@@ -247,6 +247,12 @@ proposals are ones they approve as they stand ("Toward the Redactor's
 decision", below). Nothing written at a label leaves it unread by a person
 until someone has chosen that it should.
 
+A private graph's gate to the public graph (docs/private-graphs.md) starts
+from the Redactor deciding, for what its agents offer there: a new node's
+wording, and the words that go with a payment (`STARTING_MODE_GRAPH`).
+Neither flows until an administrator of the graph turns it on. A view starts
+with a person.
+
 Two kinds start open, because they carry no text from the label. The bare
 fact that a request was taken up tells the asker not to pay for the same
 work twice. A statement of what was spent is figures in fixed words about
