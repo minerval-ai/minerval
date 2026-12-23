@@ -10,7 +10,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { currentLabel, getUsageContext } from "../usage-context.js";
-import { FUND_PUBLIC_WORK, fundPublicWorkFromRun, getFundPublicWorkToolDefinitions } from "./fund-public-work.js";
+import { payForPublicPass, NOT_A_PUBLIC_PASS } from "./public-payments.js";
 import { debitRunBudget, noPayerMessage, runBudgetLeft, runPayer } from "../run-funding.js";
 import { commissionNodePass, commissionNoteText } from "../../services/commission-service.js";
 import { filePetition, routePetition, takeInboxLease, releaseInboxLease } from "../../services/petition-service.js";
@@ -39,7 +39,6 @@ export const PETITION_MANDATE = "petition_mandate";
 
 export function getSpendToolDefinitions(): Tool[] {
   return [
-    ...getFundPublicWorkToolDefinitions(),
     {
       name: COMMISSION,
       description:
@@ -349,7 +348,9 @@ export function sessionKindsDescription(): string {
 }
 
 export async function executeSpendTool(name: string, input: Record<string, unknown>): Promise<string | null> {
-  if (name === FUND_PUBLIC_WORK) return fundPublicWorkFromRun(input);
+  if (name === COMMISSION && input.public === true) {
+    return input.kind === "pass" ? payForPublicPass(input) : JSON.stringify({ success: false, message: NOT_A_PUBLIC_PASS });
+  }
   if (name === COMMISSION && input.kind === "research") return commissionResearchTool(input);
   if (name === COMMISSION && input.kind === "eval_session") return commissionEvalSessionTool(input);
   if (name === COMMISSION && input.kind === "experiment_session") return commissionExperimentSessionTool(input);

@@ -364,16 +364,15 @@ export async function setGateMode(input: {
         : "A setting for a party's material is set by someone who holds the permission to consent for that party."
     );
   }
-  // Three things cross a private graph's gate: the wording of its new nodes, as proposals (graph-gate-service.ts), the
-  // words that go with a payment for work on the other side (public-funding-service.ts), and the views it releases
-  // (view-release-service.ts). A setting is for one of those kinds and the whole boundary, and the Redactor reads
-  // every wording proposed and every word sent with a payment.
+  // Two things cross a private graph's gate: what its agents send in acting on the other side (graph-acts.ts), and the
+  // views it releases (view-release-service.ts). A setting is for one of those kinds and the whole boundary, and the
+  // Redactor reads every word its agents send.
   if (ofGraph) {
     if (!(GRAPH_GATE_KINDS as readonly string[]).includes(kind) || scope !== "boundary" || partyId !== null) {
-      throw new GateError("BAD_SCOPE", `A private graph's gate carries proposals of new nodes, the words that go with its payments, and released views: a setting there is for the kind "proposal", "payment_words" or "view" and the whole boundary, and names no party.`);
+      throw new GateError("BAD_SCOPE", `A private graph's gate carries what its agents send and the views it releases: a setting there is for the kind "proposal" or "view" and the whole boundary, and names no party.`);
     }
     if (input.mode === "open" && kind !== "view") {
-      throw new GateError("BAD_MODE", `For this kind a private graph's gate is set to "redactor" or "person": every word its agents offer is read by the Redactor before it leaves the graph.`);
+      throw new GateError("BAD_MODE", `For this kind a private graph's gate is set to "redactor" or "person": every word its agents send is read by the Redactor before it leaves the graph.`);
     }
   }
   const gate = await gateOf(input.boundaryId);
@@ -456,15 +455,8 @@ export async function setGate(input: {
   if (!gate) throw new GateError("GATE_NOT_FOUND", "No gate has that id.");
   const graph = await graphOfGate(input.boundaryId);
   if (graph !== null) {
-    // A graph's gate has one thing to set as a whole: whether the wording of each new node flows to it.
-    if (input.backlogVisible !== undefined || input.sendAsReleased !== undefined || input.keepCurrentMandate !== undefined || input.keepCurrentOwls !== undefined) {
-      throw new GateError("BAD_FLOW", `For a private graph's gate, what is set as a whole is what flows ("everything": the wording of each new node; "asked": nothing).`);
-    }
-    if (input.flow !== undefined) {
-      const { setGraphGate } = await import("./graph-gate-service.js");
-      await setGraphGate({ graphId: graph, actorId: input.actor.id, proposesNewNodes: input.flow === "everything" });
-    }
-    return { ...gate, flow: (await flowOfGraph(graph)) };
+    // What a graph's agents do on the other side is the graph's own setting, on its own route.
+    throw new GateError("BAD_FLOW", `Nothing is set for a private graph's gate as a whole here. Whether its agents act on the other side is the graph's own setting (PUT /private-graphs/:graph_id/gate, acts_in_public).`);
   }
   if (input.keepCurrentMandate && !gate.to_outside) {
     const [grant] = await asOwner(() => rawQuery(`SELECT 1 FROM grants WHERE id = $1 AND sensitivity_label = $2`, [input.keepCurrentMandate, gate.from_label]));
@@ -540,23 +532,13 @@ export async function ensureEveryBoundary(): Promise<void> {
   });
 }
 
-/** What flows to a private graph's gate, in a gate's own two words. */
-async function flowOfGraph(graphId: string): Promise<"asked" | "everything"> {
-  const { graphProposesNewNodes } = await import("./graph-gate-service.js");
-  return (await asOwner(() => graphProposesNewNodes(graphId))) ? "everything" : "asked";
-}
-
-/** What flows to a private graph's gate, said for that gate. */
-export const GRAPH_FLOW_WORDS = {
-  asked: "Nothing is offered to this gate.",
-  everything: "The wording of each node made in the graph from now on is offered to this gate as a proposal. Nothing else of the node is offered.",
-} as const;
-
-/** What is offered to a private graph's gate: its flow, and the views its administrators release through it. */
-function graphFlowWords(flow: keyof typeof GRAPH_FLOW_WORDS, views: number): string {
-  if (views === 0) return GRAPH_FLOW_WORDS[flow];
-  const released = `${views === 1 ? "One view of the graph is" : `${views} views of the graph are`} released through this gate, each version offered to it.`;
-  return flow === "asked" ? released : `${GRAPH_FLOW_WORDS[flow]} ${released}`;
+/** What goes to a private graph's gate, in words: what its agents send, and the views its administrators release through it. */
+function graphFlowWords(actsInPublic: boolean, views: number): string {
+  const acts = actsInPublic
+    ? "What the graph's agents send to the other side by their own judgment comes to this gate: nodes they propose, contributions, and the words that go with payments."
+    : "The graph's agents send nothing to the other side.";
+  if (views === 0) return acts;
+  return `${acts} ${views === 1 ? "One view of the graph is" : `${views} views of the graph are`} released through this gate, each version offered to it.`;
 }
 
 export async function gatesFor(
@@ -588,7 +570,7 @@ export async function gatesFor(
       const consents = graph === null ? actor.consentParties.length > 0 : (await partiesOfGraph(graph)).some((id) => actor.consentParties.includes(id));
       if (!reads && !administers && !consents) continue;
       const gate = (await gateOf(p.boundary_id))!;
-      if (graph !== null) gate.flow = await flowOfGraph(graph);
+      const actsInPublic = graph !== null && (await (await import("./graph-gate-service.js")).graphActsInPublic(graph));
       const views = graph !== null ? await (await import("./view-release-service.js")).viewsBeingReleased(p.boundary_id) : 0;
       const settings = (await liveSettings(p.boundary_id)).filter(
         (s) => reads || administers || s.party_id === null || actor.consentParties.includes(s.party_id)
@@ -608,8 +590,8 @@ export async function gatesFor(
             }
           : {}),
         flow: gate.flow,
-        ...(graph !== null ? { views_released: views } : {}),
-        flow_in_words: graph !== null ? graphFlowWords(gate.flow, views) : FLOW_WORDS[gate.flow],
+        ...(graph !== null ? { acts_in_public: actsInPublic, views_released: views } : {}),
+        flow_in_words: graph !== null ? graphFlowWords(actsInPublic, views) : FLOW_WORDS[gate.flow],
         backlog_visible_to_the_other_side: gate.backlog_visible,
         ...(gate.to_outside ? { send_as_released: gate.send_as_released } : {}),
         keeps_the_other_side_current: keepCurrentWords(gate),

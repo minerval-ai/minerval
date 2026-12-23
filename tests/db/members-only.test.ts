@@ -1073,7 +1073,7 @@ describe("release a page to readers who do not read its label, over HTTP", () =>
       expect(record.nodes[0]).toMatchObject({ state: "held", text: null });
       const pageId = record.nodes[0].versions[0].page_id as string;
       expect((await as(reader, { url: `/releases/${releaseId}/pages/${pageId}` })).json()).toMatchObject({ state: "held", verification: null });
-      expect((await as(reader, { url: "/redaction-policies" })).json().policies).toHaveLength(1);
+      expect((await as(reader, { url: `/redaction-policies?boundary_id=${gateId}` })).json().policies).toHaveLength(1);
 
       // The Redactor, at the page's label.
       const at = <T>(agent: string, fn: () => Promise<T>) => runAtLabel("restricted", "a test's run", () => withAgent(agent, fn));

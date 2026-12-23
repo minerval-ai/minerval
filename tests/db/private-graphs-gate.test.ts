@@ -51,6 +51,7 @@ import { resetProviderClearanceForTests } from "../../src/llm/provider-clearance
 import { runAtLabel, withAgent } from "../../src/llm/usage-context.js";
 import { executeRedactorTool } from "../../src/llm/tools/redactor-tools.js";
 import { followGraphGates } from "../../src/services/graph-gate-service.js";
+import { offerOwnNodes } from "../../src/services/public-contribution-service.js";
 import { BoundaryRefused, GRAPH_GATE_CATEGORIES, savePolicyVersion } from "../../src/services/redaction-policy.js";
 import { creditOwls, OWL } from "./helpers.js";
 
@@ -84,6 +85,8 @@ async function nodeAt(label: string, text: string): Promise<string> {
   return row!.id;
 }
 
+/** An agent at the label proposes these nodes to the public graph. */
+const offer = async (label: string, nodeIds: string[]) => runAtLabel(label, "a run", () => withAgent("steward", () => offerOwnNodes(nodeIds)));
 const redactor = async (label: string, item: string, name: string, input: Record<string, unknown> = {}) =>
   JSON.parse(await runAtLabel(label, "a redactor's run", () => withAgent("redactor", () => executeRedactorTool(name, input, { pageId: item })))) as Record<string, any>;
 
@@ -109,7 +112,7 @@ beforeAll(async () => {
   app = await buildApp();
   alice = await signIn("gate-alice");
   bob = await signIn("gate-bob");
-  const made = await as(alice, { method: "POST", url: "/private-graphs", payload: {} });
+  const made = await as(alice, { method: "POST", url: "/private-graphs", payload: { acts_in_public: false } });
   expect(made.statusCode, made.body).toBe(201);
   graphId = made.json().graph.id;
   base = made.json().graph.labels[0].name;
@@ -121,25 +124,25 @@ afterAll(async () => {
 });
 
 describe("a private graph's gate to the public graph", () => {
-  it("starts with nothing flowing, the Redactor deciding, and the policy a graph's boundary starts from", async () => {
-    const before = await nodeAt(base, `Made before the flow was on ${tag}.`);
+  it("starts with the Redactor deciding and the policy a graph's boundary starts from, and sends nothing its owner has not allowed", async () => {
+    const before = await nodeAt(base, `Made before its agents could act there ${tag}.`);
     const gate = await gateOf(alice, graphId);
-    expect(gate).toMatchObject({ proposes_new_nodes: false, mode: "redactor", view_mode: "person", destination: { label: "public", in_words: "the public graph" }, you_administer: true });
+    expect(gate).toMatchObject({ acts_in_public: false, mode: "redactor", view_mode: "person", destination: { label: "public", in_words: "the public graph" }, you_administer: true });
     expect(gate.boundaries).toHaveLength(1);
     expect(gate.boundaries[0].policy.categories.map((c: any) => c.name)).toEqual(GRAPH_GATE_CATEGORIES.map((c) => c.name));
     expect(gate.boundaries[0].policy.refer_when.length).toBeGreaterThan(0);
+    expect(await offer(base, [before])).toMatchObject({ ok: false, message: expect.stringMatching(/owner has set it/) });
     expect(await followGraphGates()).toMatchObject({ offered: 0 });
     expect(await itemOf(before)).toBeNull();
 
     // Another person is shown none of it, and sets none of it.
     expect((await as(bob, { url: `/private-graphs/${graphId}/gate` })).statusCode).toBe(404);
-    expect((await as(bob, { method: "PUT", url: `/private-graphs/${graphId}/gate`, payload: { propose_new_nodes: true } })).statusCode).toBe(404);
+    expect((await as(bob, { method: "PUT", url: `/private-graphs/${graphId}/gate`, payload: { acts_in_public: true } })).statusCode).toBe(404);
 
-    // Turned on, it offers what is made from then on, and not what the graph already held.
-    const set = await as(alice, { method: "PUT", url: `/private-graphs/${graphId}/gate`, payload: { propose_new_nodes: true, mode: "redactor" } });
+    // Allowed, its agents propose what they judge worth proposing, and nothing goes by itself.
+    const set = await as(alice, { method: "PUT", url: `/private-graphs/${graphId}/gate`, payload: { acts_in_public: true, mode: "redactor" } });
     expect(set.statusCode, set.body).toBe(200);
-    expect(set.json().gate).toMatchObject({ proposes_new_nodes: true, mode: "redactor" });
-    expect(set.json().gate.acts_as.name).toMatch(/^A private graph \([0-9a-f]{8}\)$/);
+    expect(set.json().gate).toMatchObject({ acts_in_public: true, mode: "redactor" });
     expect(await followGraphGates()).toMatchObject({ offered: 0 });
     expect(await itemOf(before)).toBeNull();
   });
@@ -154,11 +157,13 @@ describe("a private graph's gate to the public graph", () => {
   let held: string;
   let referred: string;
 
-  it("offers the wordings of one look as one item, and waits for funds until the owner's balance covers the Redactor's run", async () => {
+  it("puts the nodes offered since the last look as one item, and waits for funds until the owner's balance covers the Redactor's run", async () => {
     plain = await nodeAt(base, `Reservoir levels in the region fell in 2022 ${tag}.`);
     removed = await nodeAt(base, `The supplier Acme Hydro missed its 2022 delivery ${tag}.`);
     held = await nodeAt(base, `Our team decided to renew the contract ${tag}.`);
     referred = await nodeAt(base, `The regional utility raised prices in 2023 ${tag}.`);
+    expect(await offer(base, [plain, removed, held, referred])).toMatchObject({ ok: true });
+    expect(await offer(base, [plain])).toMatchObject({ ok: false, message: expect.stringMatching(/offered there already/) });
     expect(await followGraphGates()).toMatchObject({ offered: 4 });
     const item = await itemOf(plain);
     expect(item).toBeTruthy();
@@ -230,10 +235,10 @@ describe("a private graph's gate to the public graph", () => {
   it("an admitted proposal's node is the graph's node from then on, and one not admitted stays in the graph", async () => {
     const [toAdmit] = await system(() => rawQuery<{ contribution_id: string }>(`SELECT contribution_id FROM graph_proposals WHERE node_id = $1`, [plain]));
     const [toRefuse] = await system(() => rawQuery<{ contribution_id: string }>(`SELECT contribution_id FROM graph_proposals WHERE node_id = $1`, [referred]));
-    // Review at `public`: the first proposal became a node in the same words, the second was not admitted.
-    const became = await nodeAt("public", `Reservoir levels in the region fell in 2022 ${tag}.`);
+    // Review at `public`: the first was matched to a node that says the same in other words, the second was not admitted.
+    const became = await nodeAt("public", `In 2022 the region's reservoirs were lower than the year before ${tag}.`);
     await system(async () => {
-      await rawQuery(`UPDATE contributions SET review_status = 'accepted', claim_id = $2 WHERE id = $1`, [toAdmit!.contribution_id, became]);
+      await rawQuery(`UPDATE contributions SET review_status = 'accepted', claim_id = $2, admitted_stance = 'affirms' WHERE id = $1`, [toAdmit!.contribution_id, became]);
       await rawQuery(`UPDATE contributions SET review_status = 'rejected' WHERE id = $1`, [toRefuse!.contribution_id]);
     });
     expect(await followGraphGates()).toMatchObject({ settled: 2 });
@@ -248,10 +253,21 @@ describe("a private graph's gate to the public graph", () => {
     expect(kept).toMatchObject({ state: "active" });
   });
 
-  it("set to a person, nothing goes until the owner has decided it, and turned off, nothing more is offered", async () => {
+  it("leaves the two apart where review found that the public node says the opposite", async () => {
+    const [toMatch] = await system(() => rawQuery<{ contribution_id: string }>(`SELECT contribution_id FROM graph_proposals WHERE node_id = $1`, [held]));
+    const opposite = await nodeAt("public", `Our team decided not to renew the contract ${tag}.`);
+    await system(() => rawQuery(`UPDATE contributions SET review_status = 'accepted', claim_id = $2, admitted_stance = 'denies' WHERE id = $1`, [toMatch!.contribution_id, opposite]));
+    await followGraphGates();
+    const [mine] = await system(() => rawQuery<{ state: string }>(`SELECT state FROM claims WHERE id = $1`, [held]));
+    expect(mine).toMatchObject({ state: "active" });
+    expect(proposalOf(await gateOf(alice, graphId), held)).toMatchObject({ became_node_id: opposite });
+  });
+
+  it("set to a person, nothing goes until the owner has decided it, and turned off, nothing more is sent", async () => {
     const set = await as(alice, { method: "PUT", url: `/private-graphs/${graphId}/gate`, payload: { mode: "person" } });
-    expect(set.json().gate).toMatchObject({ mode: "person", proposes_new_nodes: true });
+    expect(set.json().gate).toMatchObject({ mode: "person", acts_in_public: true });
     const node = await nodeAt(base, `Groundwater recharge slowed after 2020 ${tag}.`);
+    await offer(base, [node]);
     await followGraphGates();
     const item = (await itemOf(node))!;
     expect((await redactor(base, item, "finish_redaction", { least_sure: [] })).success).toBe(true);
@@ -264,16 +280,17 @@ describe("a private graph's gate to the public graph", () => {
 
     // A run in the graph is told how the gate is set, and one at `public` is told nothing of it.
     const { graphGateNote } = await import("../../src/services/graph-gate-service.js");
-    expect(await graphGateNote(base)).toMatch(/offered there as a\s+proposal.*the Redactor proposes whether the wording goes and this graph's administrators decide/s);
+    expect(await graphGateNote(base)).toMatch(/You may act on the public graph by your own judgment, as §VIII\.6 describes.*wait at this graph's gate for its administrators/s);
     expect(await graphGateNote("public")).toBe("");
 
-    await as(alice, { method: "PUT", url: `/private-graphs/${graphId}/gate`, payload: { propose_new_nodes: false } });
-    const later = await nodeAt(base, `Made after the flow was turned off ${tag}.`);
+    await as(alice, { method: "PUT", url: `/private-graphs/${graphId}/gate`, payload: { acts_in_public: false } });
+    const later = await nodeAt(base, `Made after it was turned off ${tag}.`);
+    expect(await offer(base, [later])).toMatchObject({ ok: false });
     expect(await followGraphGates()).toMatchObject({ offered: 0 });
     expect(await itemOf(later)).toBeNull();
     gate = await gateOf(alice, graphId);
-    expect(gate.proposes_new_nodes).toBe(false);
-    expect(await graphGateNote(base)).toBe("This graph's owner has not allowed its mandates to pay for work on the public graph (§VIII.5).");
+    expect(gate.acts_in_public).toBe(false);
+    expect(await graphGateNote(base)).toBe("This graph's owner has set it so that its agents do not act on the public graph (§VIII.6).");
 
     // The graph's log has each setting, and nobody else's log does.
     const log = await as(alice, { url: `/private-graphs/${graphId}/log` });
@@ -282,7 +299,7 @@ describe("a private graph's gate to the public graph", () => {
 
   it("with a waiting time, what the Redactor lets through waits, the owner keeps one, and the rest goes when the time is over", async () => {
     const carol = await signIn("gate-carol");
-    const made = await as(carol, { method: "POST", url: "/private-graphs", payload: { propose_new_nodes: true, gate_mode: "redactor", gate_wait_hours: 24 } });
+    const made = await as(carol, { method: "POST", url: "/private-graphs", payload: { gate_mode: "redactor", gate_wait_hours: 24 } });
     expect(made.statusCode, made.body).toBe(201);
     const graph = made.json().graph.id as string;
     const label = made.json().graph.labels[0].name as string;
@@ -291,6 +308,7 @@ describe("a private graph's gate to the public graph", () => {
 
     const goes = await nodeAt(label, `Snowpack in the basin was below average in 2021 ${tag}.`);
     const kept = await nodeAt(label, `The basin's largest reservoir is named after my grandfather ${tag}.`);
+    await offer(label, [goes, kept]);
     await followGraphGates();
     const item = (await itemOf(goes))!;
     expect(await itemOf(kept)).toBe(item);
@@ -333,7 +351,7 @@ describe("a private graph's gate to the public graph", () => {
     const again = await as(carol, { method: "PUT", url: `/private-graphs/${graph}/gate`, payload: { wait_hours: 6 } });
     expect(again.json().gate).toMatchObject({ mode: "redactor", wait_hours: 6 });
     const { graphGateNote } = await import("../../src/services/graph-gate-service.js");
-    expect(await graphGateNote(label)).toMatch(/the Redactor decides whether the wording goes, what it lets through waits 6 hours first/);
+    expect(await graphGateNote(label)).toMatch(/the Redactor decides; what it lets through waits 6 hours/);
     const person = await as(carol, { method: "PUT", url: `/private-graphs/${graph}/gate`, payload: { mode: "person" } });
     expect(person.json().gate).toMatchObject({ mode: "person", wait_hours: 6 });
     expect((await as(carol, { method: "PUT", url: `/private-graphs/${graph}/gate`, payload: { wait_hours: 5000 } })).statusCode).toBe(400);
@@ -350,20 +368,17 @@ describe("a private graph's gate to the public graph", () => {
     const listed = (await as(carol, { url: "/gates" })).json().gates as Array<Record<string, any>>;
     expect(listed).toHaveLength(1);
     const gate = listed[0]!;
-    expect(gate).toMatchObject({ graph_id: graph, from: label, to: "public", to_in_words: "the public graph", flow: "asked", you_may_set: { the_gate_as_a_whole: true } });
-    // It is named in words to the person asking, carries the three kinds a graph offers, and is set as a whole.
+    expect(gate).toMatchObject({ graph_id: graph, from: label, to: "public", to_in_words: "the public graph", acts_in_public: true, you_may_set: { the_gate_as_a_whole: true } });
+    // It is named in words to the person asking, carries the two kinds that cross it, and is set as a whole.
     expect(gate.from_in_words).toBe("your graph");
-    expect(gate.starting_positions).toEqual({ proposal: "redactor", payment_words: "redactor", view: "person" });
+    expect(gate.starting_positions).toEqual({ proposal: "redactor", view: "person" });
     expect(gate.views_released).toBe(0);
     expect(gate.you_may_set.for_parties).toEqual([]);
-    expect(gate.flow_in_words).toBe("Nothing is offered to this gate.");
+    expect(gate.flow_in_words).toMatch(/What the graph's agents send to the other side by their own judgment/);
 
-    const flowing = await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}`, payload: { flow: "everything" } });
-    expect(flowing.statusCode, flowing.body).toBe(200);
-    expect(flowing.json()).toMatchObject({ flow: "everything" });
-    expect((await gateOf(carol, graph)).proposes_new_nodes).toBe(true);
     // What a deployment's gate has besides is not a graph's to set.
     expect((await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}`, payload: { backlog_visible: true } })).json()).toMatchObject({ code: "BAD_FLOW" });
+    expect((await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}`, payload: { flow: "everything" } })).json()).toMatchObject({ code: "BAD_FLOW" });
 
     // Its setting is for proposals and the whole boundary; the Redactor reads every one.
     const set = await as(carol, { method: "PUT", url: `/gates/${gate.gate_id}/settings`, payload: { kind: "proposal", mode: "redactor", delay_hours: 6 } });
@@ -396,6 +411,7 @@ describe("a private graph's gate to the public graph", () => {
 
     // What waits on her is in the gate's queue, and she decides it there.
     const node = await nodeAt(label, `Coastal erosion doubled along the north shore ${tag}.`);
+    await offer(label, [node]);
     await creditOwls(carol.id, 50 * OWL);
     await followGraphGates();
     const item = (await itemOf(node))!;
@@ -450,11 +466,9 @@ describe("a private graph's gate to the public graph", () => {
     expect((await withKey({ method: "PUT", url: "/redaction-policies", payload: { from_label: base, to_label: "public", categories: [] } })).json()).toMatchObject({ code: "SESSION_REQUIRED" });
   });
 
-  it("a graph can be made with the flow on and the gate set, in one request", async () => {
-    const made = await as(bob, { method: "POST", url: "/private-graphs", payload: { propose_new_nodes: true, gate_mode: "redactor" } });
+  it("a graph is made with its agents acting there, unless the request says otherwise", async () => {
+    const made = await as(bob, { method: "POST", url: "/private-graphs", payload: {} });
     expect(made.statusCode, made.body).toBe(201);
-    const gate = await gateOf(bob, made.json().graph.id);
-    expect(gate).toMatchObject({ proposes_new_nodes: true, mode: "redactor", wait_hours: 0 });
-    expect(gate.proposes_since).toBeTruthy();
+    expect(await gateOf(bob, made.json().graph.id)).toMatchObject({ acts_in_public: true, named_in_public: false, declared_stake: null, mode: "redactor", wait_hours: 0 });
   });
 });

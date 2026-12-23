@@ -173,7 +173,7 @@ describe("where a gate starts", () => {
 
   it("is a person's decision after the Redactor for every kind that carries text, and open for the bare fact that a request was taken up and for a statement of the payer's own money", () =>
     asShipped(async () => {
-      expect(STARTING_MODE).toEqual({ page: "person", answer: "person", taken_up: "open", funding: "person", mandate: "person", message: "person", petition: "person", statement: "open", report: "person", proposal: "person", selection: "person", view: "person", payment_words: "person" });
+      expect(STARTING_MODE).toEqual({ page: "person", answer: "person", taken_up: "open", funding: "person", mandate: "person", message: "person", petition: "person", statement: "open", report: "person", proposal: "person", selection: "person", view: "person" });
       const inside = (await ensureBoundaryPolicy({ from: FINANCE, to: COMPANY })).boundary_id;
       expect((await fresh(inside, "page")).get(id.org!)).toMatchObject({ mode: "person", settingId: null });
       expect((await fresh(inside, "taken_up")).get(id.org!)).toMatchObject({ mode: "open", settingId: null });

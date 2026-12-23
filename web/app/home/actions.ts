@@ -66,11 +66,7 @@ async function labelChosen(externalId: string, form: FormData): Promise<{ label:
   let own = graphs.find((g) => g.owner.kind === "person" && g.you_administer);
   let madeGraph = false;
   if (!own) {
-    own = await makeMyGraph(externalId, { 
-      proposeNewNodes: form.get("propose") === "on",
-      mode: "redactor",
-      ...(form.get("fund") === "on" ? { fundsPublicWork: { stake: String(form.get("stake") ?? "").trim() } } : {}),
-    });
+    own = await makeMyGraph(externalId, { actsInPublic: form.get("acts") === "on", stake: String(form.get("stake") ?? "").trim() });
     madeGraph = true;
   }
   return { label: own.base_label, madeGraph };

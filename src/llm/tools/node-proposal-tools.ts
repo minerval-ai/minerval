@@ -47,6 +47,7 @@
  *   ingestion sends each proposal through the Matcher with the source's
  *   instance attached (§II.7), and a node minted here would carry none.
  */
+import { noteMinted } from "../minted-nodes.js";
 import type Anthropic from "@anthropic-ai/sdk";
 import { loadConfig } from "../../config.js";
 import { rawQuery, withTransaction } from "../../db/client.js";
@@ -307,6 +308,7 @@ export async function executeNodeProposalTool(
       }
       return row!;
     });
+    noteMinted(created.id);
     if (!gated) await enqueueClaimPipeline({ claimId: created.id, jobId: "steward" });
     // A near-miss the Matcher could not rule out goes to the Curator (#738),
     // as for a node minted at ingestion. Lazy, as propose_artifact's is.

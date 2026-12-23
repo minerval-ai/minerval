@@ -60,8 +60,10 @@ export interface GateOffer {
     | { selectionId: string }
     /** A view of a private graph (view-release-service.ts). */
     | { viewId: string }
-    /** A private graph's payment for work on the other side, for the words that go with it (public-funding-service.ts). */
+    /** A private graph's payment for work on the other side (public-funding-service.ts). */
     | { fundingId: string }
+    /** A private graph's contribution to the other side (public-contribution-service.ts). */
+    | { graphContributionId: string }
     /** `versionAt`: the version at `fromLabel` whose change is the reason for asking, where there is one. */
     | { nodeId: string; amountMicroUsd: number; versionAt?: string };
   /** The row at `toLabel` that asked, where one did. Toward outside, the public graph's own id for it. */
@@ -93,6 +95,8 @@ const subjectRefOf = (s: GateOffer["subject"]): string =>
                 ? s.viewId
               : "fundingId" in s
                 ? s.fundingId
+              : "graphContributionId" in s
+                ? s.graphContributionId
                 : s.nodeId;
 const replyRefOf = (r: GateOffer["replyTo"]): string | null =>
   !r ? null : "requestId" in r ? r.requestId : "grantId" in r ? r.grantId : r.messageId;
@@ -351,13 +355,15 @@ async function compose(offer: GateOffer): Promise<Composed | null> {
     const composed = await composeView((offer.subject as { viewId: string }).viewId);
     return composed && { at: composed.at, header: header(composed.header), parts: composed.parts };
   }
-  if (offer.kind === "payment_words") {
-    const { composePaymentWords } = await import("./public-funding-service.js");
-    const composed = await composePaymentWords((offer.subject as { fundingId: string }).fundingId);
-    return composed && { at: composed.at, header: header(composed.header), parts: composed.parts };
+  if (offer.kind === "proposal" && ("fundingId" in offer.subject || "graphContributionId" in offer.subject)) {
+    const composed =
+      "fundingId" in offer.subject
+        ? await (await import("./public-funding-service.js")).composePayment(offer.subject.fundingId)
+        : await (await import("./public-contribution-service.js")).composeContribution(offer.subject.graphContributionId);
+    return composed && { at: composed.at, header: header({ what: "what an agent of a private graph sends to the public graph", ...composed.header }), parts: composed.parts };
   }
   if (offer.kind === "proposal" && "graphBatchId" in offer.subject) {
-    // The wordings of the nodes a private graph made since its last look, each a part of one item. Nothing else of
+    // The wordings of the nodes a private graph's agents offered since its last look, each a part of one item. Nothing else of
     // a node is in it: not the document it was drawn from, the passage, or any note made when it was created.
     const rows = await rawQuery<{ id: string; node_kind: string; text: string; offered_at: Date }>(
       `SELECT id, node_kind, text, offered_at FROM graph_proposals WHERE batch_id = $1 ORDER BY offered_at, id`,

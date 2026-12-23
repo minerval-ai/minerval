@@ -1,24 +1,25 @@
 /**
  * A private graph paying for work on the graph its host serves
- * (constitution §VIII.5; docs/private-graphs.md, "Paying for work on the
- * public graph").
+ * (constitution §VIII.5; docs/private-graphs.md, "Acting on the public
+ * graph").
  *
- * A mandate in a private graph kept beside the public graph may commission a
- * pass on a public node, put money behind a public mandate, or start one,
- * once the graph's owner has said that its mandates may
- * (private_graphs.funds_public_work). The work is done there, by a run that
+ * An agent of a private graph kept beside the public graph may commission a
+ * pass on a public node from the budget it works under, and a mandate's
+ * Grantmaker may put money behind a public mandate or start one, unless the
+ * graph's owner has said otherwise (graph-acts.ts). The tools are the ones
+ * that do the same at home: commission, regrant and spawn_mandate, with
+ * `public` set (llm/public-acts.ts). The work is done there, by a run that
  * reads what that label reads and is told that somebody pays and not who.
  *
- * Two things can cross, and they cross differently:
- *
- *  - The payment. The owner allowed it for the graph, so none is decided one
- *    by one: a payment with no words of its own is placed at once. What the
- *    other side is told is a sentence in this file.
- *  - Words sent with it: a brief, or the title and objective of a new
- *    mandate. They were written at the graph's label, so they pass its gate
- *    as the kind `payment_words` (docs/the-gate.md), and the payment is
- *    placed when they are through as written. Nothing is held for a payment
- *    that waits, so its mandate may have spent the money by then.
+ * A payment with no words of its own is placed at once; what the other side
+ * is told is a sentence in this file. Words sent with it, a brief or the
+ * title and objective of a new mandate, were written at the graph's label,
+ * so they pass its gate first (docs/the-gate.md), and the payment is placed
+ * when they are through as written. Where the graph's owner has a person
+ * decide at the gate, a payment with no words waits for them too. One for a
+ * node of the graph that is proposed there waits until review admits it.
+ * Nothing is held for a payment that waits, so its mandate may have spent
+ * the money by then.
  *
  * Money crosses labels as it does everywhere (ask-above-service.ts): a
  * payer's escrow is the sum of its allocations and regrants wherever they
@@ -33,12 +34,15 @@
 import { rawQuery } from "../db/client.js";
 import { withSystemClearance } from "../db/clearance.js";
 import { baseLabel } from "../labels.js";
-import { currentLabel, runAtLabel, runWithUsageContext } from "../llm/usage-context.js";
+import { currentLabel, getUsageContext, runAtLabel } from "../llm/usage-context.js";
 import type { CommissionPayer, CommissionTier } from "./commission-service.js";
+import { gateModeAt, graphOfLabel, isPrivateGraphLabel, itemOutcome, mandateBehind, NOT_ALLOWED, onTheOtherSide, tellTheAsker } from "./graph-acts.js";
 import { microUsdToOwls } from "./owl.js";
 
+export { isPrivateGraphLabel };
+
 const REASON =
-  "A private graph's payment for work on the graph its host serves reads the paying mandate at its own label and writes the commission or the regrant at the other, and no label reads both for writing. The graph's owner has allowed its mandates to pay there.";
+  "A private graph's payment for work on the graph its host serves reads the paying mandate at its own label and writes the commission or the regrant at the other, and no label reads both for writing. The graph's owner has allowed its agents to act there.";
 const asOwner = <T>(fn: () => Promise<T>): Promise<T> => withSystemClearance(REASON, fn);
 
 /** What a mandate started on the public graph by a private one records as where it came from (grants.mandate.origin). */
@@ -51,9 +55,6 @@ export const FUNDED_BY_A_GRAPH_NO_BRIEF = `${FUNDED_BY_A_GRAPH} It sends no brie
 const PUBLIC_REASON = "Paid for by a mandate in a private graph.";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** A private graph's label: its key, then `0` or a random part (private-graph-service.ts). */
-const GRAPH_LABEL = /^g[0-9a-f]{10}-[0-9a-f]+$/;
-export const isPrivateGraphLabel = (label: string): boolean => GRAPH_LABEL.test(label);
 
 /** Bounds on what a new mandate's terms may be, so that the Redactor reads them whole in one run. */
 export const FUNDED_TITLE_MAX = 200;
@@ -67,14 +68,16 @@ export type PublicWorkTarget =
 export type FundPublicResult =
   | { ok: true; fundingId: string; state: "placed"; owls: number; note: string; ref: string | null }
   | { ok: true; fundingId: string; state: "waiting"; owls: number; note: string }
-  | { ok: false; code: "NOT_A_PRIVATE_GRAPH" | "NOT_ALLOWED" | "BAD_AMOUNT" | "BAD_WORDS" | "NOT_FOUND" | "PAYER" | "NOT_PLACED"; message: string };
+  | { ok: false; code: "NOT_A_PRIVATE_GRAPH" | "NOT_ALLOWED" | "BAD_AMOUNT" | "BAD_WORDS" | "NOT_FOUND" | "NOT_PROPOSED" | "PAYER" | "NOT_PLACED"; message: string };
 
 interface FundingRow {
   id: string;
   graph_id: string;
   grant_id: string | null;
+  from_node_id: string | null;
   kind: "node" | "mandate" | "new_mandate";
   node_id: string | null;
+  pending_node_id: string | null;
   to_grant_id: string | null;
   amount: string;
   tier: string | null;
@@ -87,54 +90,12 @@ interface FundingRow {
   note: string | null;
   label: string;
 }
-const COLUMNS = `id, graph_id, grant_id, kind, node_id, to_grant_id, amount_micro_usd AS amount, tier, brief, title, objective, agent, item_id, state, note, sensitivity_label AS label`;
-
-interface FunderRow {
-  id: string;
-  funds_public_work: boolean;
-  named: boolean;
-  stake: string | null;
-  owner_name: string | null;
-}
-
-/** The private graph of a label, as a funder. Called as the owner. */
-async function funderAt(label: string): Promise<FunderRow | null> {
-  const [row] = await rawQuery<FunderRow>(
-    `SELECT g.id, g.funds_public_work, g.named_as_funder AS named, g.funder_stake AS stake, c.display_name AS owner_name
-       FROM labels l JOIN private_graphs g ON g.id = l.graph_id JOIN contributors c ON c.id = g.owner_id WHERE l.name = $1`,
-    [label]
-  );
-  return row ?? null;
-}
-
-/** Do `fn` on the other side, as work of that label and not of the run or mandate that pays. */
-function onTheOtherSide<T>(why: string, fn: () => Promise<T>): Promise<T> {
-  return runAtLabel(baseLabel(), why, () =>
-    runWithUsageContext(
-      { agent: undefined, runId: null, trace: undefined, session: undefined, passBudget: undefined, meter: undefined, claimId: null, requestId: null, jobId: null },
-      () => asOwner(fn)
-    )
-  );
-}
-
-/** The mandate whose money pays for a run, where one does. */
-async function mandateBehind(payer: CommissionPayer): Promise<string | null> {
-  if (payer.kind === "grant") return payer.grantId;
-  if (payer.kind !== "run") return null;
-  const [row] = await rawQuery<{ grant_id: string | null }>(
-    `SELECT al.grant_id FROM minerval_whole.allocation_money al JOIN actions a ON a.id = $1
-      WHERE al.exclusion_group = a.exclusion_group AND (al.action_id IS NULL OR al.action_id = a.id)
-        AND al.released_at IS NULL AND al.grant_id IS NOT NULL
-      GROUP BY al.grant_id ORDER BY SUM(al.amount_micro_usd) DESC LIMIT 1`,
-    [payer.actionId]
-  );
-  return row?.grant_id ?? null;
-}
+const COLUMNS = `id, graph_id, grant_id, from_node_id, kind, node_id, pending_node_id, to_grant_id, amount_micro_usd AS amount, tier, brief, title, objective, agent, item_id, state, note, sensitivity_label AS label`;
 
 /**
  * Pay for work on the graph everyone reads, from the label of the work in
- * progress, which is a private graph's. With words of its own the payment
- * waits at the gate; without, it is placed now.
+ * progress, which is a private graph's. A payment that has something to
+ * wait for (the header says what) waits; any other is placed now.
  */
 export async function fundPublicWork(input: {
   payer: CommissionPayer;
@@ -148,15 +109,9 @@ export async function fundPublicWork(input: {
   const amount = Math.round(input.budgetMicroUsd);
   if (!(amount > 0)) return { ok: false, code: "BAD_AMOUNT", message: "owls must be above zero." };
   const here = currentLabel();
-  const funder = await asOwner(() => funderAt(here));
+  const funder = await graphOfLabel(here);
   if (!funder) return { ok: false, code: "NOT_A_PRIVATE_GRAPH", message: "This label is not a private graph's." };
-  if (!funder.funds_public_work) {
-    return {
-      ok: false,
-      code: "NOT_ALLOWED",
-      message: "This graph's owner has not allowed its mandates to pay for work on the public graph (constitution §VIII.5). Its administrators set that on the graph's gate.",
-    };
-  }
+  if (!funder.acts_in_public) return { ok: false, code: "NOT_ALLOWED", message: NOT_ALLOWED };
   const { target } = input;
   const mandateId = await mandateBehind(input.payer);
   if (target.kind !== "node" && input.payer.kind !== "grant") {
@@ -171,13 +126,49 @@ export async function fundPublicWork(input: {
     return { ok: false, code: "BAD_WORDS", message: `A title is at most ${FUNDED_TITLE_MAX} characters, and a brief or an objective at most ${FUNDED_WORDS_MAX}.` };
   }
   const words = brief !== null || target.kind === "new_mandate";
-  // Words go through the gate after this run has ended, and its budget with it. The mandate that paid for the run pays then.
-  if (words && !mandateId) {
-    return { ok: false, code: "PAYER", message: "No mandate pays for this run, so there is nobody to pay once the brief has been through the gate. Without a brief the pass is placed now." };
+
+  // A node of this graph that is proposed there is paid for once it is admitted, as the node it became.
+  let nodeId = target.kind === "node" ? target.nodeId : null;
+  let pendingNodeId: string | null = null;
+  if (nodeId !== null && UUID.test(nodeId)) {
+    const [own] = await asOwner(() =>
+      rawQuery<{ state: string | null; public_node_id: string | null }>(
+        `SELECT p.state, p.public_node_id FROM claims c LEFT JOIN graph_proposals p ON p.node_id = c.id AND p.state IN ('offered', 'proposed', 'admitted')
+          WHERE c.id = $1 AND c.sensitivity_label = $2`,
+        [nodeId, here]
+      )
+    );
+    if (own && !own.state) {
+      return {
+        ok: false,
+        code: "NOT_PROPOSED",
+        message:
+          "That node is this graph's own and the public graph does not hold it. Propose it there first (submit_contribution with public, its " +
+          "kind's propose type and this claim_id), then pay: the payment waits until it is admitted.",
+      };
+    }
+    if (own?.public_node_id) nodeId = own.public_node_id;
+    else if (own) {
+      pendingNodeId = nodeId;
+      nodeId = null;
+    }
+  }
+  const { mode } = await gateModeAt(here);
+  const waits = words || pendingNodeId !== null || mode === "person";
+  // What waits is placed after this run has ended, and its budget with it. The mandate that paid for the run pays then.
+  if (waits && !mandateId) {
+    return {
+      ok: false,
+      code: "PAYER",
+      message:
+        "No mandate pays for this run, so there is nobody to pay once the payment has waited " +
+        `(${pendingNodeId ? "for the node to be admitted" : words ? "for its words to pass the gate" : "for a person to decide at the gate"}).` +
+        (words && !pendingNodeId && mode !== "person" ? " Without a brief the pass is placed now." : ""),
+    };
   }
 
   // The thing to pay for must be the other side's own.
-  const id = target.kind === "node" ? target.nodeId : target.kind === "mandate" ? target.mandateId : null;
+  const id = target.kind === "node" ? nodeId : target.kind === "mandate" ? target.mandateId : null;
   if (id !== null) {
     const [found] = UUID.test(id)
       ? await asOwner(() => rawQuery<{ id: string }>(target.kind === "node" ? `SELECT id FROM claims WHERE id = $1 AND sensitivity_label = $2` : `SELECT id FROM grants WHERE id = $1 AND sensitivity_label = $2`, [id, baseLabel()]))
@@ -186,19 +177,19 @@ export async function fundPublicWork(input: {
       return {
         ok: false,
         code: "NOT_FOUND",
-        message: target.kind === "node" ? "The public graph holds no node with that id. A node of this graph is commissioned here." : "The public graph has no mandate with that id.",
+        message: target.kind === "node" ? "The public graph holds no node with that id." : "The public graph has no mandate with that id.",
       };
     }
   }
 
   const [row] = await rawQuery<FundingRow>(
-    `INSERT INTO graph_fundings (graph_id, grant_id, kind, node_id, to_grant_id, amount_micro_usd, tier, brief, title, objective, reason, agent, sensitivity_label)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING ${COLUMNS}`,
+    `INSERT INTO graph_fundings (graph_id, grant_id, kind, node_id, to_grant_id, amount_micro_usd, tier, brief, title, objective, reason, agent, sensitivity_label, pending_node_id, from_node_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING ${COLUMNS}`,
     [
       funder.id,
       mandateId,
       target.kind,
-      target.kind === "node" ? target.nodeId : null,
+      nodeId,
       target.kind === "mandate" ? target.mandateId : null,
       amount,
       target.kind === "node" ? target.tier ?? "standard" : null,
@@ -208,41 +199,80 @@ export async function fundPublicWork(input: {
       input.reason?.trim() || null,
       input.agent,
       here,
+      pendingNodeId,
+      getUsageContext().claimId ?? null,
     ]
   );
   const funding = row!;
-  if (!words) {
+  if (!waits) {
     const placed = await place(funding, input.payer);
     return placed.ok
       ? { ok: true, fundingId: funding.id, state: "placed", owls: microUsdToOwls(amount), note: placed.note, ref: placed.ref }
       : { ok: false, code: "NOT_PLACED", message: placed.message };
   }
 
-  const { offerToGate } = await import("./gate-service.js");
-  const item = await offerToGate({
-    kind: "payment_words",
-    fromLabel: here,
-    toLabel: baseLabel(),
-    subject: { fundingId: funding.id },
-    payer: { grantId: mandateId! },
-  }).catch((err: unknown) => {
-    console.error(`[public-funding] the words of payment ${funding.id} were not offered: ${err instanceof Error ? err.message : String(err)}`);
-    return null;
-  });
-  if (!item) {
-    await settle(funding.id, "not_placed", "Its words could not be offered at the gate.");
-    return { ok: false, code: "NOT_PLACED", message: "The words could not be offered at this graph's gate, and nothing was paid." };
+  if (pendingNodeId) {
+    return {
+      ok: true,
+      fundingId: funding.id,
+      state: "waiting",
+      owls: microUsdToOwls(amount),
+      note:
+        "The node is proposed there and not yet admitted. Once it is, the payment goes on" +
+        `${words ? ", its brief through this graph's gate first" : ""}; if it is not admitted, nothing is paid. You are told which. Nothing is held for it meanwhile.`,
+    };
   }
-  await rawQuery(`UPDATE graph_fundings SET item_id = $2 WHERE id = $1`, [funding.id, item.item_id]);
+  if (!(await offer(funding))) {
+    await settle(funding.id, "not_placed", "It could not be offered at the gate.");
+    return { ok: false, code: "NOT_PLACED", message: "It could not be offered at this graph's gate, and nothing was paid." };
+  }
   return {
     ok: true,
     fundingId: funding.id,
     state: "waiting",
     owls: microUsdToOwls(amount),
     note:
-      "Its words are at this graph's gate. When they are through as written the payment is placed; if a passage is removed or they are held it is not. " +
-      "The mandate is told which in its inbox. Nothing is held for it meanwhile.",
+      (words
+        ? "Its words are at this graph's gate. When they are through as written the payment is placed; if a passage is removed or they are held it is not. "
+        : "A person decides at this graph's gate what goes to the public graph. The payment is placed when they let it through. ") +
+      "You are told which. Nothing is held for it meanwhile.",
   };
+}
+
+/** Put a payment to the gate: its words, or, where a person decides there, the bare fact of it. */
+async function offer(f: FundingRow): Promise<boolean> {
+  const { offerToGate } = await import("./gate-service.js");
+  const item = await offerToGate({ kind: "proposal", fromLabel: f.label, toLabel: baseLabel(), subject: { fundingId: f.id }, payer: { grantId: f.grant_id! } }).catch((err: unknown) => {
+    console.error(`[public-funding] payment ${f.id} was not offered at the gate: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  });
+  if (!item) return false;
+  await asOwner(() => rawQuery(`UPDATE graph_fundings SET item_id = $2 WHERE id = $1`, [f.id, item.item_id]));
+  return true;
+}
+
+/**
+ * Payments for a node of the graph that waited for the public graph to
+ * admit it: `publicId` is the node it became, null where it became none.
+ */
+export async function pendingNodeSettled(nodeId: string, publicId: string | null): Promise<void> {
+  const waiting = await asOwner(() => rawQuery<FundingRow>(`SELECT ${COLUMNS} FROM graph_fundings WHERE pending_node_id = $1 AND node_id IS NULL AND state = 'waiting' AND item_id IS NULL`, [nodeId]));
+  for (const f of waiting) {
+    if (publicId === null) {
+      await settle(f.id, "not_placed", "The node was not taken on the public graph, so nothing was paid.");
+      await tell(f.id);
+      continue;
+    }
+    await asOwner(() => rawQuery(`UPDATE graph_fundings SET node_id = $2 WHERE id = $1`, [f.id, publicId]));
+    const ready = { ...f, node_id: publicId };
+    if (f.brief || (await gateModeAt(f.label)).mode === "person") {
+      if (await offer(ready)) continue;
+      await settle(f.id, "not_placed", "It could not be offered at the gate.");
+    } else {
+      await place(ready, { kind: "grant", grantId: f.grant_id! });
+    }
+    await tell(f.id);
+  }
 }
 
 /** Record where a payment stands now, at its own label. */
@@ -295,7 +325,7 @@ async function placeThere(funding: FundingRow, payer: CommissionPayer): Promise<
     const res = await createRegrant({ fromGrantId: payer.grantId, toGrantId: funding.to_grant_id!, owls: microUsdToOwls(amount) });
     return res.ok ? { ok: true, ref: res.toGrantId, note: "The money is in that mandate's budget." } : { ok: false, message: res.message };
   }
-  const funder = await funderAt(funding.label);
+  const funder = await graphOfLabel(funding.label);
   const res = await spawnFundedMandate({
     fromGrantId: payer.grantId,
     title: funding.title!,
@@ -311,22 +341,39 @@ async function placeThere(funding: FundingRow, payer: CommissionPayer): Promise<
 // ---- through the gate -----------------------------------------------------------
 
 /** What becomes of a payment's words once they are through, in the item's header where the Redactor and both sides read it. */
-export const PAYMENT_WORDS_ARRIVE: Record<"node" | "new_mandate", string> = {
+export const PAYMENT_ARRIVES: Record<"node" | "new_mandate" | "bare", string> = {
   node:
     "This is the brief of a pass a private graph pays for on one node of the public graph. Through as written, it is read by the " +
     "Steward of that node there, and by anyone who reads the node's messages. With a passage removed, the pass is not paid for.",
   new_mandate:
     "These are the title and objective of a mandate a private graph starts and pays for on the public graph. Through as written, they are " +
     "that mandate's terms, which anyone reads. With a passage removed, the mandate is not started.",
+  bare:
+    "This is a payment a private graph makes for work on the public graph, with no words of its own. Let through, it is placed, and " +
+    "readers there are shown that a private graph paid.",
 };
 
-/** The parts of a payment's words, for the gate (gate-service.ts, compose). Run at the graph's label. */
-export async function composePaymentWords(fundingId: string): Promise<{ at: Date; header: Record<string, unknown>; parts: Array<{ kind: string; text: string }> } | null> {
+/** A payment in a sentence of this deployment's own, for the person who decides whether it goes. */
+async function inOneSentence(f: FundingRow): Promise<string> {
+  const amount = microUsdToOwls(Number(f.amount));
+  if (f.kind === "node") {
+    const [node] = await rawQuery<{ text: string }>(`SELECT text FROM claims WHERE id = $1`, [f.node_id]);
+    return `${amount} owls for a pass on the public node ${f.node_id}, "${node?.text ?? ""}"`;
+  }
+  const [m] = await rawQuery<{ title: string }>(`SELECT COALESCE(mandate->>'title', name) AS title FROM grants WHERE id = $1`, [f.to_grant_id]);
+  return `${amount} owls for the public mandate ${f.to_grant_id}, "${m?.title ?? ""}"`;
+}
+
+/** The parts of a payment, for the gate (gate-service.ts, compose). Run at the graph's label. */
+export async function composePayment(fundingId: string): Promise<{ at: Date; header: Record<string, unknown>; parts: Array<{ kind: string; text: string }> } | null> {
   const [f] = await rawQuery<FundingRow & { made_at: Date }>(`SELECT ${COLUMNS}, made_at FROM graph_fundings WHERE id = $1`, [fundingId]);
-  if (!f || (!f.brief && !f.objective)) return null;
+  if (!f) return null;
+  if (!f.brief && !f.objective) {
+    return { at: f.made_at, header: { arrives: PAYMENT_ARRIVES.bare }, parts: [{ kind: "payment", text: await inOneSentence(f) }] };
+  }
   return {
     at: f.made_at,
-    header: { arrives: PAYMENT_WORDS_ARRIVE[f.kind === "node" ? "node" : "new_mandate"] },
+    header: { arrives: PAYMENT_ARRIVES[f.kind === "node" ? "node" : "new_mandate"] },
     parts: f.brief
       ? [{ kind: "payment_brief", text: f.brief }]
       : [
@@ -337,71 +384,46 @@ export async function composePaymentWords(fundingId: string): Promise<{ at: Date
 }
 
 /**
- * An item of payment words has something new released: where every part is
- * through as written the payment is placed, and where a passage was removed
- * it is not. Called when the item arrives, and on the scheduler's look.
+ * An item at the gate has something new released: where it is a payment's
+ * and every part is through as written the payment is placed, and where a
+ * passage was removed it is not. False where nothing was settled. Called
+ * when the item arrives, and on the scheduler's look.
  */
-export async function paymentWordsCameThrough(itemId: string): Promise<boolean> {
-  const funding = await asOwner(async () => {
-    const [f] = await rawQuery<FundingRow>(`SELECT ${COLUMNS} FROM graph_fundings WHERE item_id = $1 AND state IN ('waiting', 'held')`, [itemId]);
-    if (!f) return null;
-    const parts = await rawQuery<{ released_at: Date | null; marks: unknown[] | null; text: string | null; original: string }>(
-      `SELECT rc.released_at, rc.marks, rc.text, rp.original FROM release_parts rp LEFT JOIN received_parts rc ON rc.id = rp.id WHERE rp.page_id = $1`,
-      [itemId]
-    );
-    if (parts.length === 0 || parts.some((p) => !p.released_at)) return null;
-    return { ...f, whole: parts.every((p) => (p.marks ?? []).length === 0 && p.text === p.original) };
-  });
+export async function paymentCameThrough(itemId: string): Promise<boolean> {
+  const [funding] = await asOwner(() => rawQuery<FundingRow>(`SELECT ${COLUMNS} FROM graph_fundings WHERE item_id = $1 AND state IN ('waiting', 'held')`, [itemId]));
   if (!funding) return false;
+  const outcome = await asOwner(() => itemOutcome(itemId));
+  if (outcome === "held" && funding.state !== "held") {
+    await settle(funding.id, "held", "It is held at the gate. It is placed if the hold is lifted.");
+    await tell(funding.id);
+  }
+  if (outcome === "held" || outcome === "waiting") return false;
   // Two looks at once place it once.
   const [mine] = await asOwner(() => rawQuery<{ id: string }>(`UPDATE graph_fundings SET state = 'not_placed', note = 'Being placed.' WHERE id = $1 AND state IN ('waiting', 'held') RETURNING id`, [funding.id]));
   if (!mine) return false;
-  if (!funding.whole) {
-    await settle(funding.id, "not_placed", "A passage of its words was removed at the gate, so it was not placed and nothing was paid.");
-  } else {
-    await place(funding, { kind: "grant", grantId: funding.grant_id! });
-  }
-  await tellTheMandate(funding.id);
+  if (outcome === "cut") await settle(funding.id, "not_placed", "A passage of its words was removed at the gate, so it was not placed and nothing was paid.");
+  else await place(funding, { kind: "grant", grantId: funding.grant_id! });
+  await tell(funding.id);
   return true;
 }
 
 const PAID_FOR = { node: "a pass on a node", mandate: "a mandate", new_mandate: "a new mandate" } as const;
 
-/** Tell the mandate that pays what became of a payment that waited at the gate, at the mandate's own label. */
-async function tellTheMandate(fundingId: string): Promise<void> {
+/** Tell the mandate that pays, and the Steward that asked, what became of a payment that waited. */
+async function tell(fundingId: string): Promise<void> {
   const [f] = await asOwner(() => rawQuery<FundingRow>(`SELECT ${COLUMNS} FROM graph_fundings WHERE id = $1`, [fundingId]));
-  if (!f?.grant_id) return;
-  await runAtLabel(f.label, `what became of payment ${fundingId}`, async () => {
-    const { raiseToMandate } = await import("./mandate-inbox-service.js");
-    await raiseToMandate({
-      grantId: f.grant_id!,
-      kind: "notice",
-      targetNodeId: f.node_id,
-      targetRef: f.to_grant_id,
-      source: "this graph's gate",
-      summary: `Your payment of ${microUsdToOwls(Number(f.amount))} owls for ${PAID_FOR[f.kind]} on the public graph${f.title ? `, "${f.title}",` : ""} ${f.state === "placed" ? "was placed" : f.state === "held" ? "is held at the gate" : "was not placed"}. ${f.note ?? ""}`.trim(),
-      detail: { funding_id: f.id },
-    });
-  }).catch((err: unknown) => console.error(`[public-funding] could not tell the mandate of payment ${fundingId}: ${err instanceof Error ? err.message : String(err)}`));
+  if (!f) return;
+  const summary = `${f.from_node_id ? "The" : "Your"} payment of ${microUsdToOwls(Number(f.amount))} owls for ${PAID_FOR[f.kind]} on the public graph${f.title ? `, "${f.title}",` : ""} ${f.state === "placed" ? "was placed" : f.state === "held" ? "is held at the gate" : "was not placed"}. ${f.note ?? ""}`.trim();
+  const about = { label: f.label, summary, targetNodeId: f.node_id ?? f.pending_node_id, targetRef: f.to_grant_id };
+  await tellTheAsker({ ...about, grantId: f.grant_id, nodeId: null });
+  if (f.from_node_id) await tellTheAsker({ ...about, grantId: null, nodeId: f.from_node_id });
 }
 
 /** The scheduler's look at the payments that wait at a gate: place what came through, and say once of each that is held. */
 export async function followPublicFundings(): Promise<number> {
-  const waiting = await asOwner(() => rawQuery<{ id: string; item_id: string; state: string }>(`SELECT id, item_id, state FROM graph_fundings WHERE state IN ('waiting', 'held') AND item_id IS NOT NULL`));
-  if (waiting.length === 0) return 0;
-  const { itemStanding, partStandings } = await import("./release-gate-service.js");
+  const waiting = await asOwner(() => rawQuery<{ item_id: string }>(`SELECT item_id FROM graph_fundings WHERE state IN ('waiting', 'held') AND item_id IS NOT NULL`));
   let settled = 0;
-  for (const f of waiting) {
-    if (await paymentWordsCameThrough(f.item_id)) {
-      settled++;
-      continue;
-    }
-    if (f.state === "held") continue;
-    const held = await asOwner(async () => (await itemStanding(f.item_id)).held !== null || (await partStandings([f.item_id])).some((p) => p.held !== null));
-    if (!held) continue;
-    await settle(f.id, "held", "Its words are held at the gate. It is placed if the hold is lifted.");
-    await tellTheMandate(f.id);
-  }
+  for (const f of waiting) if (await paymentCameThrough(f.item_id)) settled++;
   return settled;
 }
 
@@ -428,7 +450,7 @@ const shownAs = (f: { named: boolean; stake: string | null; owner_name: string |
 export async function privateFunderOfJob(jobId: string): Promise<PrivateFunder | null> {
   const [row] = await asOwner(() =>
     rawQuery<{ named: boolean; stake: string | null; owner_name: string | null }>(
-      `SELECT pg.named_as_funder AS named, pg.funder_stake AS stake, c.display_name AS owner_name
+      `SELECT pg.named_in_public AS named, pg.declared_stake AS stake, c.display_name AS owner_name
          FROM grants g JOIN labels l ON l.name = g.sensitivity_label JOIN private_graphs pg ON pg.id = l.graph_id JOIN contributors c ON c.id = pg.owner_id
         WHERE g.budget_job_id = $1`,
       [jobId]
@@ -441,11 +463,11 @@ export async function privateFunderOfJob(jobId: string): Promise<PrivateFunder |
 export async function privateBackersOf(grantId: string, seen: readonly string[]): Promise<Array<PrivateFunder & { micro_usd: number }>> {
   const rows = await asOwner(() =>
     rawQuery<{ named: boolean; stake: string | null; owner_name: string | null; amount: string }>(
-      `SELECT pg.named_as_funder AS named, pg.funder_stake AS stake, c.display_name AS owner_name, SUM(r.amount_micro_usd)::bigint AS amount
+      `SELECT pg.named_in_public AS named, pg.declared_stake AS stake, c.display_name AS owner_name, SUM(r.amount_micro_usd)::bigint AS amount
          FROM minerval_whole.regrant_money r JOIN grants g ON g.id = r.from_grant_id JOIN grants t ON t.id = r.to_grant_id
          JOIN labels l ON l.name = g.sensitivity_label JOIN private_graphs pg ON pg.id = l.graph_id JOIN contributors c ON c.id = pg.owner_id
         WHERE r.to_grant_id = $1 AND t.sensitivity_label = $2 AND g.id <> ALL($3::uuid[])
-        GROUP BY pg.id, pg.named_as_funder, pg.funder_stake, c.display_name`,
+        GROUP BY pg.id, pg.named_in_public, pg.declared_stake, c.display_name`,
       [grantId, baseLabel(), [...seen]]
     )
   );
@@ -503,6 +525,7 @@ export async function petitionAPrivateGraph(input: {
 export interface PublicFundingView {
   id: string;
   kind: FundingRow["kind"];
+  /** The public node, or the graph's own where it is proposed there and not yet admitted. */
   node_id: string | null;
   mandate_id: string | null;
   title: string | null;
@@ -523,7 +546,7 @@ export async function publicFundingsAt(graphId: string, labels: readonly string[
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
-    node_id: r.node_id,
+    node_id: r.node_id ?? r.pending_node_id,
     mandate_id: r.to_grant_id,
     title: r.title,
     owls: microUsdToOwls(Number(r.amount)),

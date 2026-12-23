@@ -140,8 +140,7 @@ export const KIND_PLURALS: Record<string, string> = {
   petition: "Petitions",
   statement: "Statements",
   report: "Reports",
-  proposal: "Proposals",
-  payment_words: "Words sent with payments",
+  proposal: "Sent by agents",
   view: "Views",
 };
 
@@ -155,8 +154,7 @@ export const KIND_ONE: Record<string, string> = {
   petition: "Petition",
   statement: "Statement",
   report: "Report",
-  proposal: "Proposal",
-  payment_words: "Words sent with a payment",
+  proposal: "Sent by an agent",
   view: "View",
 };
 

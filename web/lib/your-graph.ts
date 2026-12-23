@@ -44,18 +44,15 @@ export async function listMyGraphs(externalId: string): Promise<PrivateGraph[]> 
 }
 
 /**
- * Make the person's own private graph, with its base label. With
- * `proposeNewNodes`, its gate is set in the same request so that the
- * wording of each node made in it is offered to the public graph.
+ * Make the person's own private graph, with its base label. Its agents act
+ * on the public graph by their own judgment unless `actsInPublic` is false.
  */
-export async function makeMyGraph(externalId: string, gate?: { proposeNewNodes: boolean; mode?: GraphGateMode; waitHours?: number; fundsPublicWork?: { stake: string } }): Promise<PrivateGraph> {
-  const body = gate
-    ? { propose_new_nodes: gate.proposeNewNodes, ...(gate.mode ? { gate_mode: gate.mode } : {}), ...(gate.waitHours !== undefined ? { gate_wait_hours: gate.waitHours } : {}), ...(gate.fundsPublicWork ? { funds_public_work: true, funder_stake: gate.fundsPublicWork.stake } : {}) }
-    : {};
+export async function makeMyGraph(externalId: string, set?: { actsInPublic: boolean; stake?: string }): Promise<PrivateGraph> {
+  const body = set ? { acts_in_public: set.actsInPublic, ...(set.stake ? { declared_stake: set.stake } : {}) } : {};
   return (await accountFetch<{ graph: PrivateGraph }>("/private-graphs", { method: "POST", actingUser: externalId, body })).graph;
 }
 
-/** Make an organization's private graph, as one of its admins signed in as themselves. Nothing is offered at its gate until its admins say so. */
+/** Make an organization's private graph, as one of its admins signed in as themselves. Its agents act on the public graph by their own judgment until its admins say otherwise. */
 export async function makeOrganizationGraph(externalId: string, organizationId: string): Promise<PrivateGraph> {
   return (await accountFetch<{ graph: PrivateGraph }>("/private-graphs", { method: "POST", actingUser: externalId, body: { owner_id: organizationId } })).graph;
 }
@@ -135,8 +132,11 @@ export interface GraphGate {
   graph_id: string;
   you_administer: boolean;
   destination: { label: string; in_words: string };
-  proposes_new_nodes: boolean;
-  proposes_since: string | null;
+  /** Whether the graph's agents act there by their own judgment, and how the graph is shown there. */
+  acts_in_public: boolean;
+  named_in_public: boolean;
+  /** Null or empty where its owner declared none. */
+  declared_stake: string | null;
   mode: GraphGateMode;
   wait_hours: number;
   acts_as: { contributor_id: string; name: string } | null;
@@ -152,12 +152,22 @@ export interface GraphGate {
   /** Absent from an API older than the release of views. */
   view_mode?: ViewGateMode;
   views?: ViewRelease[];
-  /** What the graph's mandates pay for on the other side. Absent from an API older than that. */
-  funds_public_work?: boolean;
-  named_as_funder?: boolean;
-  /** Null where the owner has not been asked, "" where it declared none. */
-  funder_stake?: string | null;
+  /** What the graph's agents paid for and contributed there. Absent from an API older than that. */
   public_fundings?: PublicFunding[];
+  public_contributions?: PublicContribution[];
+}
+
+/** A contribution an agent of a private graph made on the graph everyone reads. */
+export interface PublicContribution {
+  id: string;
+  contribution_type: string;
+  node_id: string | null;
+  text: string;
+  state: "offered" | "filed" | "accepted" | "rejected" | "not_filed";
+  note: string | null;
+  contribution_id: string | null;
+  became_node_id: string | null;
+  made_at: string;
 }
 
 /** A payment from a private graph for work on the graph everyone reads. */
@@ -175,24 +185,16 @@ export interface PublicFunding {
   made_at: string;
 }
 
-export async function setGraphFunding(externalId: string, graphId: string, set: { funds: boolean; named: boolean; stake: string }): Promise<void> {
+export async function setGraphActing(externalId: string, graphId: string, set: { acts: boolean; named: boolean; stake: string }): Promise<void> {
   await accountFetch(`/private-graphs/${pathSegment(graphId)}/gate`, {
     method: "PUT",
     actingUser: externalId,
-    body: { funds_public_work: set.funds, named_as_funder: set.named, funder_stake: set.stake },
+    body: { acts_in_public: set.acts, named_in_public: set.named, declared_stake: set.stake },
   });
 }
 
 export async function fetchGraphGate(externalId: string, graphId: string): Promise<GraphGate> {
   return (await accountFetch<{ gate: GraphGate }>(`/private-graphs/${pathSegment(graphId)}/gate`, { actingUser: externalId })).gate;
-}
-
-export async function setGraphGate(externalId: string, graphId: string, set: { proposeNewNodes: boolean; mode: GraphGateMode; waitHours?: number }): Promise<void> {
-  await accountFetch(`/private-graphs/${pathSegment(graphId)}/gate`, {
-    method: "PUT",
-    actingUser: externalId,
-    body: { propose_new_nodes: set.proposeNewNodes, mode: set.mode, ...(set.waitHours !== undefined ? { wait_hours: set.waitHours } : {}) },
-  });
 }
 
 /** Save a new version of the policy at the boundary from one label of a graph. */

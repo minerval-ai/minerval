@@ -1790,8 +1790,8 @@
     {
       "idx": 255,
       "version": "7",
-      "when": 1797996955859,
-      "tag": "0255_private_graph_funding",
+      "when": 1798068510709,
+      "tag": "0255_acts_in_public",
       "breakpoints": true
     }
   ]

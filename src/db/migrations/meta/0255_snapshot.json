@@ -1,5 +1,5 @@
 {
-  "id": "d6855d17-7f06-4b3e-81b4-27d4f28ec78f",
+  "id": "6aecc3dd-8aca-42f3-be64-fa7a4d2d45cb",
   "prevId": "8d19da5a-fda0-4631-9fdd-a2d4051924c9",
   "version": "7",
   "dialect": "postgresql",
@@ -12222,6 +12222,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "admitted_stance": {
+          "name": "admitted_stance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "source_id": {
           "name": "source_id",
           "type": "uuid",
@@ -18206,7 +18212,7 @@
         },
         "ck_gate_settings_kind": {
           "name": "ck_gate_settings_kind",
-          "value": "\"gate_settings\".\"kind\" IN ('*', 'page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view', 'payment_words')"
+          "value": "\"gate_settings\".\"kind\" IN ('*', 'page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view')"
         },
         "ck_gate_settings_delay": {
           "name": "ck_gate_settings_delay",
@@ -19007,6 +19013,188 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.graph_contributions": {
+      "name": "graph_contributions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "graph_id": {
+          "name": "graph_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contribution_type": {
+          "name": "contribution_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input": {
+          "name": "input",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grant_id": {
+          "name": "grant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_node_id": {
+          "name": "from_node_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent": {
+          "name": "agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'offered'"
+        },
+        "contribution_id": {
+          "name": "contribution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "public_node_id": {
+          "name": "public_node_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "made_at": {
+          "name": "made_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "settled_at": {
+          "name": "settled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sensitivity_label": {
+          "name": "sensitivity_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "minerval_default_label()"
+        }
+      },
+      "indexes": {
+        "idx_graph_contributions_graph": {
+          "name": "idx_graph_contributions_graph",
+          "columns": [
+            {
+              "expression": "graph_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "made_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_graph_contributions_item": {
+          "name": "idx_graph_contributions_item",
+          "columns": [
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "graph_contributions_graph_id_private_graphs_id_fk": {
+          "name": "graph_contributions_graph_id_private_graphs_id_fk",
+          "tableFrom": "graph_contributions",
+          "tableTo": "private_graphs",
+          "columnsFrom": [
+            "graph_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "graph_contributions_sensitivity_label_labels_name_fk": {
+          "name": "graph_contributions_sensitivity_label_labels_name_fk",
+          "tableFrom": "graph_contributions",
+          "tableTo": "labels",
+          "columnsFrom": [
+            "sensitivity_label"
+          ],
+          "columnsTo": [
+            "name"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_graph_contributions_state": {
+          "name": "ck_graph_contributions_state",
+          "value": "\"graph_contributions\".\"state\" IN ('offered', 'filed', 'accepted', 'rejected', 'not_filed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.graph_fundings": {
       "name": "graph_fundings",
       "schema": "",
@@ -19030,6 +19218,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "from_node_id": {
+          "name": "from_node_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -19038,6 +19232,12 @@
         },
         "node_id": {
           "name": "node_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pending_node_id": {
+          "name": "pending_node_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -19396,6 +19596,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "grant_id": {
+          "name": "grant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_node_id": {
+          "name": "from_node_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "offered_at": {
           "name": "offered_at",
           "type": "timestamp with time zone",
@@ -19435,6 +19653,7 @@
             }
           ],
           "isUnique": true,
+          "where": "\"graph_proposals\".\"state\" IN ('offered', 'proposed', 'admitted')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -28202,22 +28421,22 @@
           "primaryKey": false,
           "notNull": false
         },
-        "funds_public_work": {
-          "name": "funds_public_work",
+        "acts_in_public": {
+          "name": "acts_in_public",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": false
         },
-        "named_as_funder": {
-          "name": "named_as_funder",
+        "named_in_public": {
+          "name": "named_in_public",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": false
         },
-        "funder_stake": {
-          "name": "funder_stake",
+        "declared_stake": {
+          "name": "declared_stake",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -33531,7 +33750,7 @@
         },
         "ck_releases_kind": {
           "name": "ck_releases_kind",
-          "value": "\"releases\".\"kind\" IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view', 'payment_words')"
+          "value": "\"releases\".\"kind\" IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view')"
         },
         "ck_releases_subject": {
           "name": "ck_releases_subject",

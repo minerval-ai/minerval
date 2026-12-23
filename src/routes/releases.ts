@@ -60,7 +60,7 @@ import { listParties } from "../services/party-service.js";
 import { GATE_ACTS, GATE_KINDS, GATE_MODES, GATE_SCOPES } from "../services/gate-kinds.js";
 import { fundBelow, offerToGate } from "../services/gate-service.js";
 import { makeSelection } from "../services/gate-selection.js";
-import { FLOW_WORDS, GRAPH_FLOW_WORDS, GateError, endGateSetting, fromLabelOfGate, gatesFor, graphOfGate, graphOfLabel, keepCurrentWords, labelsOfGraphs, setGate, setGateMode } from "../services/gate-settings-service.js";
+import { FLOW_WORDS, GateError, endGateSetting, fromLabelOfGate, gatesFor, graphOfGate, graphOfLabel, keepCurrentWords, labelsOfGraphs, setGate, setGateMode } from "../services/gate-settings-service.js";
 import { GraphGateError, logGraphGateSetting, partiesOfGraphs, saveGraphGatePolicy } from "../services/graph-gate-service.js";
 import { graphsOf } from "../services/private-graph-service.js";
 import { BoundaryRefused, destinationProblem, keptReferWhen, policyVersionRecord, readablePolicies, savePolicyVersion } from "../services/redaction-policy.js";
@@ -621,7 +621,6 @@ export async function releaseRoutes(app: FastifyInstance, opts: { graphGatesOnly
     handler: async (request, reply) => {
       const actor = await actorOf(request, "acts");
       try {
-        const ofGraph = (await graphOfGate(request.params.gate_id)) !== null;
         const gate = await setGate({
           boundaryId: request.params.gate_id,
           flow: request.body.flow,
@@ -631,8 +630,6 @@ export async function releaseRoutes(app: FastifyInstance, opts: { graphGatesOnly
           keepCurrentOwls: request.body.keep_current_owls,
           actor,
         });
-        // A private graph's flow is its own setting (graph-gate-service.ts): no page flows from it.
-        if (ofGraph) return reply.send({ gate_id: gate.boundary_id, flow: gate.flow, flow_in_words: GRAPH_FLOW_WORDS[gate.flow] });
         // "Everything" is a standing flow of every page at the label, set under this administrator's name; "asked" ends it.
         if (request.body.flow === "everything") {
           await askRelease({ pageLabel: gate.from_label, toLabel: gate.to_label, form: "standing", scope: "boundary", actor }).catch((err: unknown) => {

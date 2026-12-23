@@ -248,10 +248,8 @@ decision", below). Nothing written at a label leaves it unread by a person
 until someone has chosen that it should.
 
 A private graph's gate to the public graph (docs/private-graphs.md) starts
-from the Redactor deciding, for what its agents offer there: a new node's
-wording, and the words that go with a payment (`STARTING_MODE_GRAPH`).
-Neither flows until an administrator of the graph turns it on. A view starts
-with a person.
+from the Redactor deciding, for the words its agents send there in acting on
+the public graph (`STARTING_MODE_GRAPH`). A view starts with a person.
 
 Two kinds start open, because they carry no text from the label. The bare
 fact that a request was taken up tells the asker not to pay for the same
@@ -530,7 +528,7 @@ the time comes.
 
 ## A private graph's gate
 
-A private graph (docs/private-graphs.md, "What leaves a graph") has this gate at the boundary from each of its labels to the label every account reads. The differences are few. The party at the gate is the graph, and the people who consent for it are the graph's administrators, not the deployment's. Two kinds flow: a `proposal`, whose parts are the wordings of new nodes, and a `view`, which goes whole or not at all: it is released only with no passage removed and no part held. The boundary starts from a policy written for a graph. Where no mandate pays, the Redactor's run is paid from the owner's balance. The routes in this document serve it as the graph's, in a members-only deployment and on an open graph, where they are mounted for graphs' gates alone: the person who administers the graph is its authority with no grant, the deployment's administrators are neither shown it nor able to set it (`administersGate`), and its policy is listed only to the graph's people. An act at it takes a signed-in session. docs/private-graphs.md, "What leaves a graph", says what each route does for a graph.
+A private graph (docs/private-graphs.md, "Acting on the public graph") has this gate at the boundary from each of its labels to the label every account reads. The differences are few. The party at the gate is the graph, and the people who consent for it are the graph's administrators, not the deployment's. Two kinds cross it: a `proposal`, which is anything its agents send there (nodes they propose, a contribution, the words of a payment), and a `view`, which goes whole or not at all: it is released only with no passage removed and no part held. The boundary starts from a policy written for a graph. Where no mandate pays, the Redactor's run is paid from the owner's balance. The routes in this document serve it as the graph's, in a members-only deployment and on an open graph, where they are mounted for graphs' gates alone: the person who administers the graph is its authority with no grant, the deployment's administrators are neither shown it nor able to set it (`administersGate`), and its policy is listed only to the graph's people. An act at it takes a signed-in session. docs/private-graphs.md, "Acting on the public graph", says what each route does for a graph.
 
 Review and Boundaries are the same pages for it, in a members-only deployment and on an open graph's site, where they are shown to a graph's administrators: the gate is named there in words, and a boundary's page shows the settings a graph's gate has (docs/private-graphs.md, "Review, boundaries, upkeep, the log").
 

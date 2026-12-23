@@ -4,6 +4,7 @@
  * These let the steward update assessments, modify canonical forms,
  * add decomposition edges, log decisions, and notify dependent stewards.
  */
+import { noteMinted } from "../minted-nodes.js";
 import { CUT_RULE } from "../../services/quote-elision.js";
 import { recordedQuoteProblem } from "../../services/source-map-service.js";
 import { refusalForCaller } from "../../db/clearance.js";
@@ -3193,6 +3194,8 @@ export async function executeStewardTool(
           return created!;
         });
 
+        noteMinted(newClaim.id);
+
         // The new claim is created already embedded (above), so it is a valid,
         // dedup-able stub even if it is never processed. When NOT gated, we onboard
         // it so its own Steward structures + assesses it, like any other claim.
@@ -3421,6 +3424,7 @@ export async function executeStewardTool(
           }
           return { parent: created!, edgeId: edge.id };
         });
+        noteMinted(parent.id);
 
         // Provenance in the audit trail: the graph's shape above this node
         // came from a Steward's judgment, not from a source, and the record

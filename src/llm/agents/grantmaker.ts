@@ -1473,6 +1473,10 @@ export async function executeManagementTool(
     return executeFundNode(grantId, toolInput);
   }
   if (name === "regrant") {
+    if (toolInput.public === true) {
+      const { payAPublicMandate } = await import("../tools/public-payments.js");
+      return payAPublicMandate(grantId, "regrant", toolInput);
+    }
     const { createRegrant } = await import(
       "../../services/regrant-service.js"
     );
@@ -1485,6 +1489,10 @@ export async function executeManagementTool(
     return JSON.stringify(res);
   }
   if (name === "spawn_mandate") {
+    if (toolInput.public === true) {
+      const { payAPublicMandate } = await import("../tools/public-payments.js");
+      return payAPublicMandate(grantId, "spawn_mandate", toolInput);
+    }
     const { spawnFundedMandate } = await import(
       "../../services/regrant-service.js"
     );

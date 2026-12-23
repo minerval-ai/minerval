@@ -415,8 +415,20 @@ const SYSTEM_CALLERS: Record<string, SystemCall[]> = {
   ],
   "src/services/public-funding-service.ts": [
     [
-      "A private graph's payment for work on the graph its host serves reads the paying mandate at its own label and writes the commission or the regrant at the other, and no label reads both for writing. The graph's owner has allowed its mandates to pay there.",
+      "A private graph's payment for work on the graph its host serves reads the paying mandate at its own label and writes the commission or the regrant at the other, and no label reads both for writing. The graph's owner has allowed its agents to act there.",
       "At the graph's label: the payment with its reason and where it stands, and the notice to the mandate that pays, written inside runAtLabel at that label. At the label everyone reads: a commission, a regrant or a mandate, whose words are fixed sentences of this file, or a brief or a new mandate's terms the gate let through whole and as written; its money row names the paying mandate by id, as every payer is named. What a reader there is shown of the funder is the owner's choice for the graph: its name or that it is a private graph, and the stake it declared.",
+    ],
+  ],
+  "src/services/graph-acts.ts": [
+    [
+      "What an agent of a private graph does on the graph its host serves is kept at its own label and done at the other, and no label writes both. The graph's owner has allowed its agents to act there.",
+      "At the graph's label: the graph's own settings, how its gate is set, and the notice of what became of an act, written inside runAtLabel at that label. At the label everyone reads: the contributor made for the graph, whose name gives a handle and nothing of the graph, and whatever the two services below do through onTheOtherSide, each of which says what it writes there.",
+    ],
+  ],
+  "src/services/public-contribution-service.ts": [
+    [
+      "A private graph's contribution to the graph its host serves is kept at its own label and filed at the other, and no label writes both. The graph's owner has allowed its agents to act there.",
+      "At the graph's label: the contribution as its agent wrote it, where it stands, and the notice of what review made of it, written inside runAtLabel at that label. At the label everyone reads: a contribution by the graph's contributor, whose name gives a handle and nothing of the graph, carrying words the gate let through whole and as written, checked against what that label reads.",
     ],
   ],
   "src/services/view-release-service.ts": [

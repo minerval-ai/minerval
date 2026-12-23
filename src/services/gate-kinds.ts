@@ -27,7 +27,6 @@ export const GATE_KINDS = {
   proposal: "the words a node is proposed to the public graph in",
   selection: "a selection of nodes, to arrive as themselves",
   view: "a private graph's view, for anyone to read",
-  payment_words: "the words that go with a private graph's payment for work on the other side",
 } as const;
 export type GateKind = keyof typeof GATE_KINDS;
 export const isGateKind = (k: unknown): k is GateKind => typeof k === "string" && k in GATE_KINDS;
@@ -87,8 +86,6 @@ export const STARTING_MODE: Record<GateKind, GateMode> = {
   selection: "person",
   // A view goes to everyone, with the judgments of nodes only its graph holds.
   view: "person",
-  // A brief, or the terms of a mandate, written at the label by an agent of the graph.
-  payment_words: "person",
 };
 
 /**
@@ -99,20 +96,19 @@ export const STARTING_MODE: Record<GateKind, GateMode> = {
 export const STARTING_MODE_OUTSIDE: Record<GateKind, GateMode> = { ...STARTING_MODE, taken_up: "person" };
 
 /** The kinds that cross the gate of a private graph kept in another graph's database (docs/private-graphs.md). */
-export const GRAPH_GATE_KINDS = ["proposal", "payment_words", "view"] as const satisfies readonly GateKind[];
+export const GRAPH_GATE_KINDS = ["proposal", "view"] as const satisfies readonly GateKind[];
 
 /**
  * Where a private graph's gate to the graph its host serves starts
- * (constitution §VIII.6): the Redactor decides what the graph's agents
- * offer there, a node's wording or the words that go with a payment, and
- * refers to the graph's administrators what it is unsure of. Either flows
- * only where an administrator of the graph has said that it may. A view
+ * (constitution §VIII.6): the Redactor decides what the words are that the
+ * graph's agents send in acting there, all of them of the kind `proposal`:
+ * a node's wording, a contribution, the words that go with a payment. It
+ * refers to the graph's administrators what it is unsure of. A view
  * starts with a person: it carries the judgments of nodes only the graph
  * holds, whole, and each is started by a person's own act.
  */
 export const STARTING_MODE_GRAPH: Record<(typeof GRAPH_GATE_KINDS)[number], GateMode> = {
   proposal: "redactor",
-  payment_words: "redactor",
   view: "person",
 };
 
@@ -224,5 +220,8 @@ export const ITEM_PART_WORDS: Record<string, [one: string, several: string]> = {
   view_gaps: ["what the view is known to lack", "what views are known to lack"],
   payment_brief: ["the brief of a pass paid for on the other side", "briefs of passes paid for on the other side"],
   payment_title: ["the title of a mandate started on the other side", "titles of mandates started on the other side"],
+  payment: ["a payment for work on the other side", "payments for work on the other side"],
+  contribution: ["a passage of a contribution to the other side", "passages of contributions to the other side"],
+  evidence_address: ["the address of a piece of evidence", "addresses of pieces of evidence"],
   payment_objective: ["the objective of a mandate started on the other side", "objectives of mandates started on the other side"],
 };

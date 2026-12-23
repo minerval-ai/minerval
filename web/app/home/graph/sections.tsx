@@ -43,7 +43,9 @@ function logLine(e: GraphLogEntry): string {
   if (e.event === "granted" || e.event === "removed") return d.account ?? "";
   if (e.event === "graph_gate_set") {
     return [
-      d.proposes_new_nodes === "true" ? "new nodes' wording is offered" : d.proposes_new_nodes === "false" ? "nothing is offered" : null,
+      d.acts_in_public === "true" ? "its agents act on the public graph" : d.acts_in_public === "false" ? "its agents do not act on the public graph" : null,
+      d.named_in_public === "true" ? "shown there by its owner's name" : d.named_in_public === "false" ? "shown there as a private graph" : null,
+      d.declared_stake !== undefined ? (d.declared_stake ? `stake declared: ${d.declared_stake}` : "no stake declared") : null,
       d.mode === "redactor" ? "the Redactor decides" : d.mode === "person" ? "a person decides as well" : null,
       d.view_mode === "open"
         ? "views go as written"
