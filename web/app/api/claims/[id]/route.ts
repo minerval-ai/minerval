@@ -9,7 +9,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const { detail, source } = await loadClaim(id);
+  const { detail, source, failed } = await loadClaim(id);
+  if (failed) {
+    return NextResponse.json({ error: "the graph could not be read" }, { status: 503 });
+  }
   if (!detail) {
     return NextResponse.json({ error: "claim not found" }, { status: 404 });
   }

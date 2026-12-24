@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { loadClaim, loadFeatures } from "@/lib/data";
 import { mergedRedirectPath } from "@/lib/merged";
 import { GraphView } from "@/components/graph/GraphView";
+import { GraphUnread } from "@/components/GraphUnread";
 import { PageHead } from "@/components/PageHead";
 
 // The claim map (issue #79): /claims/:id/map is a sibling VIEW of /claims/:id,
@@ -31,7 +32,8 @@ export default async function ClaimMapPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { detail, source } = await loadClaim(id);
+  const { detail, source, failed } = await loadClaim(id);
+  if (failed) return <GraphUnread />;
   // A merged claim's map address leads to its survivor's (#884).
   const survivorPath = mergedRedirectPath(detail, id, "/map");
   if (survivorPath) redirect(survivorPath);

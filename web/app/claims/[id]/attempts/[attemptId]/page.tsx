@@ -5,6 +5,7 @@ import { loadAttempt, loadClaim, loadFeatures } from "@/lib/data";
 import { featureOn } from "@/lib/features";
 import { formatUsd, fmtDate } from "@/lib/format";
 import { ATTEMPT_VARIANT_LABEL, attemptOutcomeLabel } from "@/lib/prizes";
+import { GraphUnread } from "@/components/GraphUnread";
 import { PageHead } from "@/components/PageHead";
 
 // One house attempt (docs/mathematics.md §7.7): the report (the informal
@@ -37,10 +38,11 @@ export default async function AttemptPage({
   // A proof attempt belongs to mathematics. Where that is off the attempt
   // routes do not exist, so the page is not found before anything is read.
   if (!featureOn(await loadFeatures(), "mathematics")) notFound();
-  const [{ detail, source }, { attempt }] = await Promise.all([
+  const [{ detail, source, failed }, { attempt }] = await Promise.all([
     loadClaim(id),
     loadAttempt(id, attemptId),
   ]);
+  if (failed) return <GraphUnread />;
 
   if (!detail || !attempt) {
     return (
