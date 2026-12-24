@@ -318,12 +318,12 @@ describe("everyone else", () => {
     expect(log).not.toContain(aliceGraph.base_label);
     expect(log).not.toContain("graph_made");
     // The gates page makes every boundary the deployment's labels call for, and none with the label of a graph
-    // that is not the asker's to administer.
+    // that is not the asker's to administer. The graph's one boundary, to the public graph, was made with it.
     expect((await as(admin, { url: "/gates" })).statusCode).toBe(200);
     const boundaries = await system(() =>
       rawQuery<{ n: number }>(
         `SELECT count(*)::int AS n FROM redaction_policies p
-          WHERE p.from_label IN (SELECT name FROM labels WHERE graph_id = $1)
+          WHERE (p.from_label IN (SELECT name FROM labels WHERE graph_id = $1) AND p.to_label <> 'public')
              OR p.to_label IN (SELECT name FROM labels WHERE graph_id = $1)`,
         [aliceGraph.id]
       )
@@ -425,8 +425,8 @@ describe("the database", () => {
 
 describe("a graph's gate, beside the deployment's own", () => {
   it("is its administrators' to set and to read, and no part of it is the deployment's administrators'", async () => {
-    // Alice turns her gate on, which makes its boundary, its policy and the party that stands for the graph.
-    const set = await as(alice, { method: "PUT", url: `/private-graphs/${aliceGraph.id}/gate`, payload: { propose_new_nodes: true, mode: "person" } });
+    // Alice sets her gate, which makes its boundary, its policy and the party that stands for the graph.
+    const set = await as(alice, { method: "PUT", url: `/private-graphs/${aliceGraph.id}/gate`, payload: { acts_in_public: true, mode: "person" } });
     expect(set.statusCode, set.body).toBe(200);
     const [boundary] = await system(() =>
       rawQuery<{ boundary_id: string }>(`SELECT DISTINCT boundary_id FROM redaction_policies WHERE from_label = $1`, [aliceGraph.base_label])

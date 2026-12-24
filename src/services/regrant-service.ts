@@ -180,10 +180,13 @@ export async function grantEscrowBreakdowns(
 }
 
 export interface RegrantEdge {
-  grant_id: string;
+  /** Null for a mandate in a private graph, which is shown as its owner chose and never by its id or title (constitution §VIII.5). */
+  grant_id: string | null;
   title: string;
   owls: number;
   note: string | null;
+  /** The stake a private graph's owner declared, where one funds this mandate and declared one. */
+  stake?: string;
 }
 
 /** The mandates funding this one, and the ones it funds — for dashboards. */
@@ -221,8 +224,14 @@ export async function regrantEdges(grantId: string): Promise<{
     owls: microUsdToOwls(Number(r.amount)),
     note: r.note,
   });
+  // A reader of a private graph's mandate sees it as any other; everyone sees that a private graph is behind this one.
+  const { privateBackersOf } = await import("./public-funding-service.js");
+  const unseen = await privateBackersOf(grantId, rows.filter((r) => r.direction === "in").map((r) => r.grant_id));
   return {
-    fundedBy: rows.filter((r) => r.direction === "in").map(edge),
+    fundedBy: [
+      ...rows.filter((r) => r.direction === "in").map(edge),
+      ...unseen.map((b): RegrantEdge => ({ grant_id: null, title: b.shown_as, owls: microUsdToOwls(b.micro_usd), note: null, ...(b.stake ? { stake: b.stake } : {}) })),
+    ],
     fundsOut: rows.filter((r) => r.direction === "out").map(edge),
   };
 }
@@ -374,6 +383,8 @@ export async function spawnFundedMandate(input: {
   note?: string;
   /** Where the mandate came from, when that changes how it starts (grants.mandate.origin). */
   origin?: string;
+  /** How its funder is shown and whether it is directed in public, where that is not as its source mandate's (public-funding-service.ts). */
+  shownAs?: { funderNamed: boolean; funderStake: string | null; directedInPublic: boolean };
 }): Promise<SpawnMandateResult> {
   const [source] = await rawQuery<{
     id: string;
@@ -409,7 +420,9 @@ export async function spawnFundedMandate(input: {
     notes: input.note ?? null,
     ...(input.origin ? { origin: input.origin } : {}),
     // Its money is the source mandate's, so its funder disclosure is too.
-    ...(source.mandate?.funder_named !== undefined
+    ...(input.shownAs
+      ? { funder_named: input.shownAs.funderNamed, funder_stake: input.shownAs.funderStake }
+      : source.mandate?.funder_named !== undefined
       ? { funder_named: source.mandate.funder_named, funder_stake: source.mandate.funder_stake ?? null }
       : {}),
   };
@@ -421,7 +434,7 @@ export async function spawnFundedMandate(input: {
        (funder_user_id, budget_job_id, name, policy, status, mandate, sensitivity_label, directed_in_public)
      VALUES ($1, $2, $3, 'agent', 'planning', $4::jsonb, $5, $6)
      RETURNING id`,
-    [source.funder_user_id, job!.id, input.title, JSON.stringify(mandate), currentLabel(), source.directed_in_public]
+    [source.funder_user_id, job!.id, input.title, JSON.stringify(mandate), currentLabel(), input.shownAs?.directedInPublic ?? source.directed_in_public]
   );
   const regranted = await createRegrant({
     fromGrantId: source.id,

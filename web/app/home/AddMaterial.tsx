@@ -117,12 +117,13 @@ export function WhoReads({
       )}
       {options.length === 0 && mayMakeGraph && where === "only-you" && (
         <label className={styles.nested}>
-          <input type="checkbox" name="propose" defaultChecked />
+          <input type="checkbox" name="acts" defaultChecked />
           <span>
-            <b>Offer what it says about the world to the public graph</b> Only the wording of each claim,
-            question or quantity read from it is offered, as a proposal: not the document or anything else in
-            your graph. A Redactor keeps back wording about your own affairs, and asks you where it is unsure.
-            What it lets through goes as soon as it is ready, and what is admitted there stays public. On Boundaries you can have it wait some hours first, or decide each one yourself.
+            <b>Let its agents act on the public graph</b> They judge what is worth doing there for your questions: proposing
+            public claims your pages rest on, bringing evidence, and paying for assessments from the owls you put in. A
+            Redactor checks what they write before it goes, and asks you where it is unsure. What they work on there is public,
+            shown as a private graph&rsquo;s and not as yours. On Boundaries you can turn this off, or decide each one yourself.
+            <input type="text" className={styles.stake} name="stake" maxLength={500} placeholder="Any stake you have in those answers, shown with what it pays for" aria-label="Any stake you have in those answers" />
           </span>
         </label>
       )}

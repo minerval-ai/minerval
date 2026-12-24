@@ -392,6 +392,11 @@ it, and what the pass does not spend stops counting when it ends. Where
 the mandate's escrow or pace cannot pay, the pass is opened for that
 label's own funders with the same words, and the item records which.
 
+A mandate in a private graph pays for work at the public label more
+directly, with `public` on the tools that pay
+([private-graphs.md](private-graphs.md), "Acting on the public graph"): the payment goes at once, and only words sent with it pass the
+gate.
+
 ### The public graph
 
 Owls inside a deployment and public owls do not convert. A mandate an

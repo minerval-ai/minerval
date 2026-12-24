@@ -689,6 +689,7 @@ export function ClaimView({
           ) : (
             assessment.funding.label
           )}
+          {assessment.funding.stake && <>, whose owner declares a stake: {assessment.funding.stake.replace(/\.$/, "")}</>}
           . Funding buys scheduling, never a verdict.{" "}
           <Link href="/docs/constitution#vi3-allocating-attention-and-paid-attention">How funding works →</Link>
         </p>

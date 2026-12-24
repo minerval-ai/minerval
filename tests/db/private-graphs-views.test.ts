@@ -375,7 +375,7 @@ describe("releasing a view through the graph's gate", () => {
     expect(await mineAtGate()).toMatchObject({ standing: "waiting_on_you", serving: { revision: 2 } });
     // The gate's own routes, which Review and Boundaries read, show it to its administrator as a view.
     const gate = ((await as(alice, { url: "/gates" })).json().gates as any[]).find((g) => g.graph_id === graphId && g.from === base);
-    expect(gate).toMatchObject({ views_released: 1, starting_positions: { proposal: "person", view: "person" }, flow_in_words: expect.stringContaining("One view of the graph is released") });
+    expect(gate).toMatchObject({ views_released: 1, starting_positions: { proposal: "redactor", view: "person" }, flow_in_words: expect.stringContaining("One view of the graph is released") });
     const queued = ((await as(alice, { url: "/gate/queue" })).json().items as any[]).filter((i) => i.gate_id === gate.gate_id);
     expect(queued.length).toBeGreaterThan(1);
     expect(queued[0]).toMatchObject({ kind_of_thing: "view", from_in_words: "your graph", title_as_it_would_be_released: expect.any(String) });

@@ -149,7 +149,13 @@ the runs that direct its money. Contributions and their reviews are public
 record. Before your user tells the Grantmaker anything, or puts it in a
 mandate, a source, or a contribution, make sure they know it will be
 public; what they would keep private stays with you, or goes to a private
-graph their organization runs. Conversations begun before this rule stay
+graph of theirs or their organization's. A mandate in a private graph
+kept on minerval.ai acts on the public graph too, unless the graph's
+owner has said otherwise: its agents pay for work on public nodes,
+propose nodes and contribute. What they did there is public, as a private
+graph's, with any stake the owner declares; the mandate's conversations
+and reasons stay in that graph.
+Conversations begun before this rule stay
 private to their funder.
 
 ## Spend

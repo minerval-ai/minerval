@@ -360,6 +360,8 @@ export interface Gate {
   graph_id?: string;
   from_in_words?: string;
   to_in_words?: string;
+  /** A private graph's gate: whether its agents act on the other side by their own judgment. */
+  acts_in_public?: boolean;
   /** A private graph's gate: how many views the graph releases through it. */
   views_released?: number;
   flow: "asked" | "everything";

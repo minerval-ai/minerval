@@ -44,6 +44,7 @@ vi.mock("../../../src/config.js", () => ({
   loadConfig: () => ({ correspondentModel: "claude-sonnet-5-5", monitorMaterialCredenceDelta: 0.1, publicWebBaseUrl: "https://minerval.ai", elicitApiKey: "", pangramApiKey: "" }),
 }));
 vi.mock("../../../src/llm/usage-context.js", () => ({
+  currentLabel: () => "public",
   runBudget: () => null,
   budgetRefusal: () => null,
   withAgent: (_a: string, fn: () => unknown) => fn(),

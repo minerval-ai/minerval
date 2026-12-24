@@ -705,10 +705,13 @@ export function pageReleasedMessage(input: { heldParts: number; parts: number; r
  * Called inside bothSides.
  */
 async function arrive(pageId: string, release: ReleaseRow): Promise<void> {
-  // Wordings a private graph proposes to the graph its host serves arrive as contributions there, one for each
-  // wording that came through whole (graph-gate-service.ts). No source is made of the item.
+  // What a private graph's agents send to the graph its host serves arrives there as what it is: nodes proposed, a
+  // contribution filed, or a payment placed, each once all of it is through. No source is made of the item, and each
+  // of the three leaves an item that is not its own alone.
   if (release.kind === "proposal" && !release.to_outside) {
     await (await import("./graph-gate-service.js")).proposalsCameThrough(pageId);
+    await (await import("./public-contribution-service.js")).contributionCameThrough(pageId);
+    await (await import("./public-funding-service.js")).paymentCameThrough(pageId);
     return;
   }
   // A private graph's view is read at its own address, from the rows just written (view-release-service.ts).

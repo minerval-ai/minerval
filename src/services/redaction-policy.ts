@@ -84,7 +84,7 @@ export const DEFAULT_CATEGORIES: readonly PolicyCategory[] = [
 
 /**
  * The categories the boundary from a private graph's label to the graph its
- * host serves starts from (docs/private-graphs.md, "What leaves a graph").
+ * host serves starts from (docs/private-graphs.md, "Acting on the public graph").
  * What crosses it is the wording of a node, so they are about what a
  * wording would tell its readers.
  */
@@ -98,7 +98,7 @@ export const GRAPH_GATE_CATEGORIES: readonly PolicyCategory[] = [
   {
     name: "what only this graph's material shows",
     covers:
-      "A figure, a name, a date or an event that a reader of the wording would learn, and that is stated in this graph's unpublished material and is not public.",
+      "A figure, a name, a date or an event that a reader of the words sent would learn, and that is stated in this graph's unpublished material and is not public.",
     examples: "A measurement from an unpublished study; the date of an event that was not reported.",
   },
   {
@@ -110,9 +110,9 @@ export const GRAPH_GATE_CATEGORIES: readonly PolicyCategory[] = [
 
 /** When the Redactor at a private graph's gate asks the graph's owner, in the policy the boundary starts from. */
 export const GRAPH_GATE_REFER_WHEN: readonly string[] = [
-  "The wording is about the world at large and its only support in this graph is unpublished material.",
-  "The wording names an organization or a product this graph's material shows its owner deals with.",
-  "It is unclear whether something the wording states is already public.",
+  "What is sent is about the world at large and its only support in this graph is unpublished material.",
+  "What is sent names an organization or a product this graph's material shows its owner deals with.",
+  "It is unclear whether something it states is already public.",
 ];
 
 /** What is shown whenever a page is shown, as the policy states it. */

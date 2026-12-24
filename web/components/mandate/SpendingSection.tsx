@@ -271,10 +271,10 @@ export function SpendingSection({
             </div>
           ))}
           {mandate.funded_by_mandates.map((m) => (
-            <div className="acct-line" key={m.grant_id}>
+            <div className="acct-line" key={m.grant_id ?? m.title}>
               <span>
-                <Link href={`/mandates/${m.grant_id}`}>{m.title}</Link>
-                <span className="acct-detail">mandate</span>
+                {m.grant_id ? <Link href={`/mandates/${m.grant_id}`}>{m.title}</Link> : m.title}
+                <span className="acct-detail">{m.grant_id ? "mandate" : m.stake ? `declares a stake: ${m.stake}` : "private graph"}</span>
               </span>
               <span className="acct-num">{owls(m.owls)}</span>
             </div>
