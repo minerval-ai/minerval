@@ -143,6 +143,10 @@ function logLine(e: LogEntry, names: Map<string, string>, deployments: Map<strin
       return `revoked sign-in with minerval.ai for ${String(d.name)}`;
     case "domain_added":
       return `added the domain ${String(d.domain)}`;
+    case "domain_judged":
+      return d.theirs === true
+        ? `an agent found ${String(d.domain)} to be the domain of the organization named "${String(d.name)}": ${String(d.said)}`
+        : `an agent did not find ${String(d.domain)} to be the domain of the organization named "${String(d.name)}": ${String(d.said)}`;
     case "domain_confirmed":
       return `the domain ${String(d.domain)} was confirmed`;
     case "domain_unconfirmed":
@@ -1020,6 +1024,8 @@ function ConnectByHand({ organizationId }: { organizationId: string }) {
 
 const DOMAIN_STATE: Record<DomainView["state"], string> = {
   waiting: "not yet found",
+  looking: "being looked at",
+  not_theirs: "not shown",
   confirmed: "shown",
   unconfirmed: "shown as unconfirmed",
   lapsed: "not shown",
@@ -1032,7 +1038,7 @@ function Domains({ domains, admin, organizationId }: { domains: DomainView[]; ad
     <section className="acct-section">
       <div className="acct-head">
         <h2>Domain</h2>
-        <span className="acct-note">Shown beside its name: it controls DNS for the domain, and nothing more</span>
+        <span className="acct-note">Shown beside its name once it controls the domain and an agent finds the domain is its own</span>
       </div>
       {domains.map((d) => (
         <div key={d.id} className="acct-job">
@@ -1043,7 +1049,7 @@ function Domains({ domains, admin, organizationId }: { domains: DomainView[]; ad
             </div>
             <span className="acct-status">{DOMAIN_STATE[d.state]}</span>
           </div>
-          {d.state !== "confirmed" && (
+          {d.state !== "confirmed" && d.state !== "looking" && d.state !== "not_theirs" && (
             <p className="acct-note">
               TXT record at <code>{d.record.name}</code>: <code>{d.record.value}</code>
               {d.last_error ? ` · last check: ${d.last_error}` : ""}
@@ -1070,8 +1076,9 @@ function Domains({ domains, admin, organizationId }: { domains: DomainView[]; ad
             Domain
             <input name="domain" required placeholder="acme.com" autoComplete="off" />
             <small>
-              You are shown a TXT record to put in its DNS. Once a check finds it, the domain is shown beside the organization&rsquo;s name
-              and checked again daily. One organization holds a domain at a time.
+              You are shown a TXT record to put in its DNS. Once a check finds it, an agent looks at whether the domain is that of the organization
+              the name names. If it is, the domain is shown beside the name and its record is checked again daily. Renaming the organization has the
+              agent look again. One organization holds a domain at a time.
             </small>
           </label>
         </ActionForm>

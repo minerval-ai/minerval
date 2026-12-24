@@ -288,7 +288,7 @@ still fix it. A machine setting always applies at a restart.
 | `models.extractor` | `EXTRACTOR_MODEL` | administrators | live | `claude-sonnet-5-6` | The Extractor: reads a document and states its claims in the graph's words. |
 | `models.matcher` | `MATCHER_MODEL` | administrators | live | `openai/gpt-6-luna` | The Matcher: decides whether a claim is already in the graph. |
 | `models.tagger` | `TAGGER_MODEL` | administrators | live | `openai/gpt-6-luna` | The tagger: says what each node is about. |
-| `models.contribution_reviewer` | `GOVERNANCE_MODEL` | administrators | live | `claude-sonnet-5-6` | The Contribution Reviewer. |
+| `models.contribution_reviewer` | `GOVERNANCE_MODEL` | administrators | live | `claude-sonnet-5-6` | The Contribution Reviewer, and the Domain Checker, which judges whether a domain is the named organization's. |
 | `models.audit` | `AUDIT_MODEL` | administrators | live | `claude-sonnet-5-6` | The Audit Agent. |
 | `models.arbitration` | `ARBITRATION_MODEL` | administrators | live | `claude-sonnet-5-6` | Arbitration of an appeal: few runs, each one final. |
 | `models.grantmaker` | `GRANTMAKER_MODEL` | administrators | live | `claude-opus-5-6` | The Grantmaker: designs mandates and decides what they fund. |

@@ -20,6 +20,7 @@ import { getContributionReviewerSystemPromptBlocks } from "./contribution-review
 import { getCorrespondentSystemPromptBlocks } from "./correspondent.js";
 import { getCuratorSystemPromptBlocks } from "./curator.js";
 import { getDisputeArbitratorSystemPromptBlocks } from "./dispute-arbitrator.js";
+import { getDomainCheckerSystemPromptBlocks } from "./domain-checker.js";
 import { getExtractorSystemPromptBlocks } from "./extractor.js";
 import { getGrantmakerSystemPromptBlocks } from "./grantmaker.js";
 import { getLookoutSystemPromptBlocks } from "./lookout.js";
@@ -59,6 +60,7 @@ export const KNOWN_ROLES: readonly KnownRole[] = [
   { name: "researcher", sourcePath: "src/llm/prompts/researcher.ts", blocks: () => getResearcherSystemPromptBlocks({ includeConstitution: true }) },
   { name: "researcher", sourcePath: "src/llm/prompts/researcher.ts", blocks: () => getResearcherSystemPromptBlocks({ includeConstitution: false }) },
   { name: "request-matcher", sourcePath: "src/llm/prompts/request-matcher.ts", blocks: getRequestMatcherSystemPromptBlocks },
+  { name: "domain-checker", sourcePath: "src/llm/prompts/domain-checker.ts", blocks: getDomainCheckerSystemPromptBlocks },
   { name: "tagger", sourcePath: "src/llm/prompts/tagger.ts", blocks: () => [getTaggerSystemPrompt()] },
   // Not an administrator: the agent that works for a user (#646). Its
   // prompt is published like the rest.

@@ -1736,7 +1736,7 @@ export interface ContributorProfile {
     /** "person" or "organization" (docs/organizations.md). Absent from an API older than organizations. */
     kind?: string;
     display_name: string;
-    /** An organization's verified domain, where one is shown: it controls DNS for it, and nothing more. */
+    /** An organization's verified domain, where one is shown: it controls the domain, and an agent found it to be its own. */
     domain?: { domain: string; confirmed_at: string; unconfirmed_since: string | null } | null;
     avatar_url: string | null;
     /** What the account says it holds or can do that a request might need; absent from an older API. */
