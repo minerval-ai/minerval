@@ -48,7 +48,9 @@ function applyFilters(items: SearchResultItem[], filters?: ClaimFilters): Search
 
 // Single seam the pages call. When MINERVAL_API_URL is configured we serve live
 // data; otherwise we fall back to the design fixtures, so the UI is always
-// viewable. Live errors degrade to fixtures rather than crashing the page.
+// viewable. Live errors degrade to a fixture where one has the address asked
+// for, and otherwise to nothing, marked `failed` where the API could not
+// answer: a page must not call a node missing because the API was down.
 //
 // A members-only deployment (lib/members.ts) never shows a fixture. The
 // fixtures are the public site's demo content, and inside a private
@@ -66,6 +68,15 @@ function fixturesOff(err?: unknown): boolean {
   return membersOnly() || refusedByMembersOnly(err);
 }
 
+// Whether the read failed, as opposed to being answered with a refusal or
+// "no such thing": the API was unreachable, too busy, or broke. The loaders
+// below pass it on as `failed`, present only when true.
+function readFailed(err: unknown): { failed?: true } {
+  const status = (err as { status?: unknown } | null)?.status;
+  const answered = typeof status === "number" && status < 500 && status !== 429;
+  return answered ? {} : { failed: true };
+}
+
 // Which features this deployment has on (lib/features.ts). Every page that
 // shows something belonging to a feature asks here first. Memoized for the
 // length of one render, so a page, its metadata and its sections ask once
@@ -79,7 +90,7 @@ export const loadFeatures = cache(fetchFeatures);
 // deployment does not have.
 export const loadClaim = cache(async (
   id: string,
-): Promise<{ detail: ClaimDetail | null; source: DataSource }> => {
+): Promise<{ detail: ClaimDetail | null; source: DataSource; failed?: true }> => {
   if (!apiConfigured()) {
     return fixturesOff() ? { detail: null, source: "live" } : { detail: getClaim(id), source: "fixture" };
   }
@@ -87,13 +98,10 @@ export const loadClaim = cache(async (
   try {
     return { detail: claimWithoutOffFeatures(await fetchClaimDetail(id), features), source: "live" };
   } catch (err) {
-    if (fixturesOff(err)) {
-      console.error("[minerval] live claim fetch failed:", err);
-      return { detail: null, source: "live" };
-    }
-    console.error("[minerval] live claim fetch failed, using fixture:", err);
-    const fixture = getClaim(id);
-    return { detail: fixture && claimWithoutOffFeatures(fixture, features), source: "fixture" };
+    console.error("[minerval] live claim fetch failed:", err);
+    const fixture = fixturesOff(err) ? null : getClaim(id);
+    if (!fixture) return { detail: null, source: "live", ...readFailed(err) };
+    return { detail: claimWithoutOffFeatures(fixture, features), source: "fixture" };
   }
 });
 
@@ -329,19 +337,17 @@ export async function loadDeploymentFront(): Promise<DeploymentFront> {
 // like the claim page does.
 export async function loadSourcePage(
   id: string,
-): Promise<{ page: SourcePage | null; source: DataSource }> {
+): Promise<{ page: SourcePage | null; source: DataSource; failed?: true }> {
   if (!apiConfigured()) {
     return fixturesOff() ? { page: null, source: "live" } : { page: getSourcePageFixture(id), source: "fixture" };
   }
   try {
     return { page: await fetchSourcePage(id), source: "live" };
   } catch (err) {
-    if (fixturesOff(err)) {
-      console.error("[minerval] live source fetch failed:", err);
-      return { page: null, source: "live" };
-    }
-    console.error("[minerval] live source fetch failed, using fixture:", err);
-    return { page: getSourcePageFixture(id), source: "fixture" };
+    console.error("[minerval] live source fetch failed:", err);
+    const fixture = fixturesOff(err) ? null : getSourcePageFixture(id);
+    if (!fixture) return { page: null, source: "live", ...readFailed(err) };
+    return { page: fixture, source: "fixture" };
   }
 }
 
@@ -349,19 +355,17 @@ export async function loadSourcePage(
 // configured or the live fetch fails.
 export async function loadArgument(
   id: string,
-): Promise<{ page: ArgumentPage | null; source: DataSource }> {
+): Promise<{ page: ArgumentPage | null; source: DataSource; failed?: true }> {
   if (!apiConfigured()) {
     return fixturesOff() ? { page: null, source: "live" } : { page: getArgumentPageFixture(id), source: "fixture" };
   }
   try {
     return { page: await fetchArgumentPage(id), source: "live" };
   } catch (err) {
-    if (fixturesOff(err)) {
-      console.error("[minerval] live argument fetch failed:", err);
-      return { page: null, source: "live" };
-    }
-    console.error("[minerval] live argument fetch failed, using fixture:", err);
-    return { page: getArgumentPageFixture(id), source: "fixture" };
+    console.error("[minerval] live argument fetch failed:", err);
+    const fixture = fixturesOff(err) ? null : getArgumentPageFixture(id);
+    if (!fixture) return { page: null, source: "live", ...readFailed(err) };
+    return { page: fixture, source: "fixture" };
   }
 }
 

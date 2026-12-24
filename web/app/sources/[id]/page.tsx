@@ -3,6 +3,7 @@ import Link from "next/link";
 import { loadSourcePage } from "@/lib/data";
 import { SOURCE_FIXTURE_IDS } from "@/lib/fixtures-source";
 import { SourceView } from "@/components/source/SourceView";
+import { GraphUnread } from "@/components/GraphUnread";
 import { PageHead } from "@/components/PageHead";
 
 export async function generateMetadata({
@@ -22,7 +23,8 @@ export async function generateMetadata({
 
 export default async function SourcePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { page, source } = await loadSourcePage(id);
+  const { page, source, failed } = await loadSourcePage(id);
+  if (failed) return <GraphUnread />;
   if (!page) {
     // Plain language either way, as on the claim page (#195); the offline
     // preview names its sample sources instead.

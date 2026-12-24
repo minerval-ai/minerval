@@ -6,6 +6,7 @@ import { featureOn } from "@/lib/features";
 import { formatOwls, fmtDateLong } from "@/lib/format";
 import { resolutionPhrase } from "@/lib/prizes";
 import { PrizeClaimForm } from "@/components/claim/PrizeClaimForm";
+import { GraphUnread } from "@/components/GraphUnread";
 import { PageHead } from "@/components/PageHead";
 
 // The claim-prize flow (docs/mathematics.md §8.4): the form for one claim's
@@ -37,7 +38,8 @@ export default async function PrizeClaimPage({
   // The form files against the prize routes, which do not exist where
   // prizes are off; the page is not found there, before the claim is read.
   if (!featureOn(await loadFeatures(), "prizes")) notFound();
-  const { detail, source } = await loadClaim(id);
+  const { detail, source, failed } = await loadClaim(id);
+  if (failed) return <GraphUnread />;
 
   if (!detail) {
     return (

@@ -6,6 +6,7 @@ import { mergedRedirectPath } from "@/lib/merged";
 import { buildClaimTextMap } from "@/lib/claim-links";
 import { ClaimTimeline, summarizeEvents } from "@/components/claim/ClaimTimeline";
 import styles from "@/components/claim/timeline.module.css";
+import { GraphUnread } from "@/components/GraphUnread";
 import { PageHead } from "@/components/PageHead";
 
 // The claim history (issue #175): /claims/:id/history is a sibling VIEW of
@@ -35,14 +36,26 @@ export default async function ClaimHistoryPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [{ detail, source }, { events }] = await Promise.all([
+  const [{ detail, source, failed }, { events }] = await Promise.all([
     loadClaim(id),
     loadClaimEvents(id),
   ]);
+  if (failed) return <GraphUnread />;
   // A merged claim's history address leads to its survivor's (#884).
   const survivorPath = mergedRedirectPath(detail, id, "/history");
   if (survivorPath) redirect(survivorPath);
 
+  if (!detail && source === "live") {
+    return (
+      <div className="col">
+        <PageHead back={{ href: "/graph", label: "the graph" }} title="Claim not found." />
+        <p style={{ color: "var(--muted)" }}>
+          There is no claim at this address. The link may be mistyped or out of date.
+        </p>
+        <p><Link href="/graph">→ search the graph</Link></p>
+      </div>
+    );
+  }
   if (!detail) {
     return (
       <div className="col">

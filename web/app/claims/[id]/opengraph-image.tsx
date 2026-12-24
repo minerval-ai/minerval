@@ -12,7 +12,8 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { detail } = await loadClaim(id);
+  const { detail, failed } = await loadClaim(id);
+  if (failed) return missingCard("Claim", "The graph could not be read.");
   if (!detail) return missingCard("Claim", "Claim not found.");
   return claimCard(claimPreview(detail));
 }
