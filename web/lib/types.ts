@@ -203,6 +203,8 @@ export interface Assessment {
     type: "grant" | "user_order" | "job";
     label: string;
     mandate?: { id: string; title: string };
+    /** A stake the owner of the private graph that paid declared (§VIII.5). */
+    stake?: string;
   } | null;
 }
 

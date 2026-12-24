@@ -264,6 +264,8 @@ export const assessmentSchema = {
       properties: {
         type: { type: "string" },
         label: { type: "string" },
+        mandate: { type: "object", nullable: true, properties: { id: { type: "string" }, title: { type: "string" } } },
+        stake: { type: "string", description: "A stake in the answer that the owner of the private graph that paid declared (constitution §VIII.5)." },
       },
     },
   },
@@ -1041,6 +1043,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               type: funding.type,
               label: funding.label,
               ...(funding.mandate ? { mandate: funding.mandate } : {}),
+              ...(funding.stake ? { stake: funding.stake } : {}),
             };
           }
         }

@@ -32,6 +32,8 @@ import { describe, expect, it } from "vitest";
  */
 const MAY_NAME_PUBLIC: Record<string, string> = {
   "src/labels.ts": "Defines PUBLIC_LABEL and the names of the layers, which answer it until a deployment is split.",
+  "src/llm/public-acts.ts":
+    "Names a tool's input called public, which says an act is on the public graph, and no label.",
   "src/db/schema.ts":
     "Declares the checks that name the public graph's label: it reads nothing, no stored choice narrows its provider clearance, and the layer public_graph is `public`. Also a column named public on setup_parts.",
   "src/db/clearance.ts":

@@ -176,16 +176,24 @@ export const privateGraphs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
-    // What flows to the graph's gate to the graph its host serves
-    // (docs/private-graphs.md, "What leaves a graph"): the wording of each
-    // node made at one of its labels from `proposes_since` on, offered as a
-    // proposal. Off until one of the graph's administrators turns it on.
+    // Read by nothing since 0255, and kept because the release before it
+    // reads them while a deployment changes over.
     proposesNewNodes: boolean("proposes_new_nodes").notNull().default(false),
     proposesSince: timestamp("proposes_since", { withTimezone: true }),
     // The contributor the graph acts as on the graph its host serves, so
     // that a proposal drawn from private material does not carry its
     // owner's name. Made the first time the gate is set.
     contributorId: uuid("contributor_id").references((): AnyPgColumn => contributors.id),
+    // Whether the graph's agents act on the graph its host serves by their
+    // own judgment (constitution §VIII.6): a new graph's do, and an owner
+    // may say otherwise. False on the row alone, so that a graph made before
+    // its owner could be told of it starts without. Then how the graph is
+    // shown there: under its owner's name or as a private graph, with the
+    // stake its owner declared shown either way. A null stake is one its
+    // owner has said nothing about.
+    actsInPublic: boolean("acts_in_public").notNull().default(false),
+    namedInPublic: boolean("named_in_public").notNull().default(false),
+    declaredStake: text("declared_stake"),
   },
   (table) => [
     // One graph for an account.
@@ -6575,6 +6583,9 @@ export const contributions = pgTable(
     // words ride in proposed_canonical_form, as a proposed node's wording
     // does. Null for every other type.
     proposedArtifact: jsonb("proposed_artifact"),
+    // Which side of the node an admitted proposal's words fall on, as the
+    // Matcher found (matcher.ts, MatchedInstanceStance). Null until then.
+    admittedStance: text("admitted_stance"),
     // 'propose_source' intake (#157): the stored document awaiting review. A
     // source row is inert until extraction runs — it appears in no read path
     // except through claim instances — so storing the submission verbatim
@@ -10825,9 +10836,11 @@ export const receivedParts = pgTable(
 // serves as a proposal (#1535; docs/private-graphs.md, "What leaves a
 // graph"). The row is at the node's label. `item_id` is the item at the
 // gate it is a part of (release_pages.id): one item carries the wordings
-// found on one look. `state`: 'offered' while it is at the gate, 'proposed'
-// once it is through and filed as a contribution, then 'admitted' with the
-// node it became or 'not_admitted'.
+// found on one look, and is null until that look. `state`: 'offered' until
+// it is through, 'proposed' once it is filed as a contribution, then
+// 'admitted' with the node it became or 'not_admitted'. `grant_id` is the
+// mandate that pays for its review, and `from_node_id` the node whose
+// Steward offered it, who is told what became of it.
 export const graphProposals = pgTable(
   "graph_proposals",
   {
@@ -10849,17 +10862,109 @@ export const graphProposals = pgTable(
     // The contribution it was filed as, and the node that became.
     contributionId: uuid("contribution_id"),
     publicNodeId: uuid("public_node_id"),
+    grantId: uuid("grant_id"),
+    fromNodeId: uuid("from_node_id"),
+    // Why it was not proposed, where it was not.
+    note: text("note"),
     offeredAt: timestamp("offered_at", { withTimezone: true }).notNull().defaultNow(),
     proposedAt: timestamp("proposed_at", { withTimezone: true }),
     settledAt: timestamp("settled_at", { withTimezone: true }),
     sensitivityLabel: sensitivityLabelColumn(),
   },
   (table) => [
-    // A node is offered once.
-    uniqueIndex("uq_graph_proposals_node").on(table.nodeId),
+    // A node is offered once at a time, and again only where it was not taken.
+    uniqueIndex("uq_graph_proposals_node").on(table.nodeId).where(sql`${table.state} IN ('offered', 'proposed', 'admitted')`),
     index("idx_graph_proposals_batch").on(table.batchId),
     index("idx_graph_proposals_contribution").on(table.contributionId),
     check("ck_graph_proposals_state", sql`${table.state} IN ('offered', 'proposed', 'admitted', 'not_admitted', 'not_proposed')`),
+  ]
+);
+
+// A payment from a private graph for work on the graph its host serves
+// (constitution §VIII.5; services/public-funding-service.ts), as the graph
+// keeps it, at the label of the mandate or run that made it. With words of
+// its own (a brief, or the terms of a new mandate), or where a person
+// decides at the gate, it waits there first (`item_id`), and nothing is held
+// for it until it is placed. One for a node of the graph that is proposed
+// and not yet admitted (`pending_node_id`) waits for that first.
+export const graphFundings = pgTable(
+  "graph_fundings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    graphId: uuid("graph_id")
+      .notNull()
+      .references((): AnyPgColumn => privateGraphs.id),
+    // The mandate that pays, or that pays for the run that did.
+    grantId: uuid("grant_id"),
+    // The node whose Steward made it, who is told what became of it.
+    fromNodeId: uuid("from_node_id"),
+    // 'node': a pass on a node. 'mandate': money behind a mandate there.
+    // 'new_mandate': a mandate started there.
+    kind: text("kind").notNull(),
+    nodeId: uuid("node_id"),
+    pendingNodeId: uuid("pending_node_id"),
+    toGrantId: uuid("to_grant_id"),
+    amountMicroUsd: bigint("amount_micro_usd", { mode: "number" }).notNull(),
+    tier: text("tier"),
+    // The words that go with it.
+    brief: text("brief"),
+    title: text("title"),
+    objective: text("objective"),
+    // Why it was paid for, which stays in the graph.
+    reason: text("reason"),
+    agent: text("agent"),
+    itemId: uuid("item_id"),
+    state: text("state").notNull().default("waiting"),
+    // Why it was not placed, or what the gate did with its words.
+    note: text("note"),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    index("idx_graph_fundings_graph").on(table.graphId, table.madeAt),
+    index("idx_graph_fundings_grant").on(table.grantId),
+    check("ck_graph_fundings_kind", sql`${table.kind} IN ('node', 'mandate', 'new_mandate')`),
+    check("ck_graph_fundings_state", sql`${table.state} IN ('waiting', 'held', 'placed', 'not_placed')`),
+  ]
+);
+
+// A contribution an agent of a private graph makes on the graph its host
+// serves (constitution §VIII.6; services/public-contribution-service.ts),
+// as the graph keeps it, at the label of the run that made it. `input` is
+// what was submitted; its words go through the graph's gate (`item_id`), and
+// once they are through as written it is filed there as a contribution like
+// any other.
+export const graphContributions = pgTable(
+  "graph_contributions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    graphId: uuid("graph_id")
+      .notNull()
+      .references((): AnyPgColumn => privateGraphs.id),
+    contributionType: text("contribution_type").notNull(),
+    // The public node it bears on, where it bears on one.
+    nodeId: uuid("node_id"),
+    input: jsonb("input").notNull(),
+    // The mandate that pays for its review.
+    grantId: uuid("grant_id"),
+    // The node whose Steward made it, who is told what became of it.
+    fromNodeId: uuid("from_node_id"),
+    agent: text("agent"),
+    itemId: uuid("item_id"),
+    state: text("state").notNull().default("offered"),
+    contributionId: uuid("contribution_id"),
+    // The node a proposal became, or was found to be.
+    publicNodeId: uuid("public_node_id"),
+    note: text("note"),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    sensitivityLabel: sensitivityLabelColumn(),
+  },
+  (table) => [
+    index("idx_graph_contributions_graph").on(table.graphId, table.madeAt),
+    index("idx_graph_contributions_item").on(table.itemId),
+    check("ck_graph_contributions_state", sql`${table.state} IN ('offered', 'filed', 'accepted', 'rejected', 'not_filed')`),
   ]
 );
 

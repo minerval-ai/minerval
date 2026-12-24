@@ -344,7 +344,7 @@ async function materializeProposedClaim(contribution: {
   if (match.is_match && match.matched_claim_id) {
     await db
       .update(contributions)
-      .set({ claimId: match.matched_claim_id })
+      .set({ claimId: match.matched_claim_id, admittedStance: match.instance_stance })
       .where(eq(contributions.id, contribution.id));
 
     // The claim exists: tell its Steward the proposal landed here, in case
@@ -413,7 +413,7 @@ async function materializeProposedClaim(contribution: {
 
   await db
     .update(contributions)
-    .set({ claimId: claim!.id })
+    .set({ claimId: claim!.id, admittedStance: match.instance_stance })
     .where(eq(contributions.id, contribution.id));
 
   // The proposal was paid for: the new claim's first Steward pass runs on

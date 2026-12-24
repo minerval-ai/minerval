@@ -1269,7 +1269,8 @@ export interface MandateDetailView extends MandateSummaryView {
     conversation_id: string;
     funded_at: string;
   } | null;
-  funded_by_mandates: MandateRegrantEdge[];
+  /** grant_id is null for a private graph, which is shown as its owner chose; `stake` is what that owner declared (§VIII.5). */
+  funded_by_mandates: Array<Omit<MandateRegrantEdge, "grant_id"> & { grant_id: string | null; stake?: string }>;
   regrants_out: MandateRegrantEdge[];
   last_review: { at: string; note: string } | null;
   // The standing watches the mandate funds (docs/allocation.md, "Lookouts").

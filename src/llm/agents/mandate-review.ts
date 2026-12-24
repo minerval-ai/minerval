@@ -89,6 +89,7 @@ import {
   materializePlanItems,
 } from "../../services/action-service.js";
 import { getMandateOperationsToolDefinitions } from "./program-officer.js";
+import { payAPublicMandate } from "../tools/public-payments.js";
 import { reflectionSections } from "../../services/mandate-reflection-service.js";
 import { platformFaultBriefing } from "../../services/deployment-fault-service.js";
 import { grantmakerShareNote } from "../../services/claim-mandate-service.js";
@@ -770,7 +771,11 @@ async function runMandateReviewImpl(input: {
       };
     }
     const [today] = await rawQuery<{ moved: number }>(
-      `SELECT COALESCE(SUM(amount_micro_usd), 0)::bigint AS moved
+      // What was moved today, and what waits at a private graph's gate to be (public-funding-service.ts).
+      `SELECT (COALESCE(SUM(amount_micro_usd), 0)
+               + COALESCE((SELECT SUM(f.amount_micro_usd) FROM graph_fundings f
+                            WHERE f.grant_id = $1 AND f.kind <> 'node' AND f.state IN ('waiting', 'held')
+                              AND f.made_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'), 0))::bigint AS moved
          FROM minerval_whole.regrant_money
         WHERE from_grant_id = $1
           AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
@@ -957,6 +962,11 @@ async function runMandateReviewImpl(input: {
         if (!cap.allowed) {
           return JSON.stringify({ ok: false, code: "MOVE_CAP", problem: cap.problem });
         }
+        if (toolInput.public === true) {
+          const out = await payAPublicMandate(grant.id, "regrant", toolInput);
+          if (JSON.parse(out).ok) recordMove(owls);
+          return out;
+        }
         if (typeof toolInput.to_asked_request_id === "string" && toolInput.to_asked_request_id.trim()) {
           const { addToAsk } = await import("../../services/ask-above-service.js");
           const res = await addToAsk({
@@ -994,6 +1004,11 @@ async function runMandateReviewImpl(input: {
         const cap = await checkMoveCap(owls);
         if (!cap.allowed) {
           return JSON.stringify({ ok: false, code: "MOVE_CAP", problem: cap.problem });
+        }
+        if (toolInput.public === true) {
+          const out = await payAPublicMandate(grant.id, "spawn_mandate", toolInput);
+          if (JSON.parse(out).ok) recordMove(owls);
+          return out;
         }
         if (typeof toolInput.ask_of === "string" && toolInput.ask_of.trim()) {
           const { askAbove } = await import("../../services/ask-above-service.js");

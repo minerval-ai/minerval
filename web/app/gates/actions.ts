@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "../../auth";
 import type { FormState } from "../../components/admin/ActionForm";
 import { AccountApiError } from "../../lib/account-api";
+import { setGraphActing } from "../../lib/your-graph";
 import { savePolicy, tryTheRedactor, type PolicyCategory, type RedactorTrial } from "../../lib/inside-api";
 import { endGateSettingAction, setGateAction, setGateModeAction } from "../releases/actions";
 
@@ -42,6 +43,25 @@ export async function gateSettingsAction(previous: FormState, form: FormData): P
   const said = await setGateAction(previous, form);
   refresh();
   return said;
+}
+
+/** Whether a private graph's agents act on the other side by their own judgment, and how the graph is shown there. */
+export async function graphActingAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const user = (await auth())?.externalId ?? null;
+  if (!user) return { error: "You are not signed in." };
+  try {
+    await setGraphActing(user, String(form.get("graph_id") ?? ""), {
+      acts: form.get("acts") === "on",
+      named: form.get("named") === "on",
+      stake: String(form.get("stake") ?? "").trim(),
+    });
+  } catch (err) {
+    if (err instanceof AccountApiError) return { error: err.message };
+    console.error("[gates] setting how a graph acts failed:", err);
+    return { error: "That did not work, and nothing was changed. Try again in a moment." };
+  }
+  refresh();
+  return { notice: "Saved." };
 }
 
 export interface PolicyFormState extends FormState {

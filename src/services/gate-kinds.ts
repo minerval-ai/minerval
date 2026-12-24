@@ -95,13 +95,36 @@ export const STARTING_MODE: Record<GateKind, GateMode> = {
  */
 export const STARTING_MODE_OUTSIDE: Record<GateKind, GateMode> = { ...STARTING_MODE, taken_up: "person" };
 
-/** Where a gate starts for a kind, until its authorities set otherwise. */
-export const startingMode = (kind: GateKind, toOutside: boolean): GateMode =>
-  (toOutside ? STARTING_MODE_OUTSIDE : STARTING_MODE)[kind];
+/** The kinds that cross the gate of a private graph kept in another graph's database (docs/private-graphs.md). */
+export const GRAPH_GATE_KINDS = ["proposal", "view"] as const satisfies readonly GateKind[];
 
-/** Every kind's starting position at a gate. */
-export const startingPositions = (toOutside: boolean): Record<GateKind, GateMode> =>
-  toOutside ? STARTING_MODE_OUTSIDE : STARTING_MODE;
+/**
+ * Where a private graph's gate to the graph its host serves starts
+ * (constitution §VIII.6): the Redactor decides what the words are that the
+ * graph's agents send in acting there, all of them of the kind `proposal`:
+ * a node's wording, a contribution, the words that go with a payment. It
+ * refers to the graph's administrators what it is unsure of. A view
+ * starts with a person: it carries the judgments of nodes only the graph
+ * holds, whole, and each is started by a person's own act.
+ */
+export const STARTING_MODE_GRAPH: Record<(typeof GRAPH_GATE_KINDS)[number], GateMode> = {
+  proposal: "redactor",
+  view: "person",
+};
+
+/** What says where a gate starts: whether it leads outside the deployment, and whether it is a private graph's. */
+export interface GateSort {
+  toOutside: boolean;
+  ofGraph: boolean;
+}
+
+/** Where a gate starts for a kind, until its authorities set otherwise. */
+export const startingMode = (kind: GateKind, gate: GateSort): GateMode =>
+  (gate.ofGraph ? (STARTING_MODE_GRAPH as Partial<Record<GateKind, GateMode>>)[kind] : undefined) ?? (gate.toOutside ? STARTING_MODE_OUTSIDE : STARTING_MODE)[kind];
+
+/** The starting position of every kind that crosses a gate. */
+export const startingPositions = (gate: GateSort): Partial<Record<GateKind, GateMode>> =>
+  gate.ofGraph ? STARTING_MODE_GRAPH : gate.toOutside ? STARTING_MODE_OUTSIDE : STARTING_MODE;
 
 /** What a setting can be narrowed to. A narrower scope is taken before a wider one. */
 export const GATE_SCOPES = {
@@ -195,4 +218,10 @@ export const ITEM_PART_WORDS: Record<string, [one: string, several: string]> = {
   view_node: ["a node the view shows, with this graph's judgment of it", "nodes the view shows, with this graph's judgments of them"],
   view_judgment: ["the judgment of the view", "judgments of views"],
   view_gaps: ["what the view is known to lack", "what views are known to lack"],
+  payment_brief: ["the brief of a pass paid for on the other side", "briefs of passes paid for on the other side"],
+  payment_title: ["the title of a mandate started on the other side", "titles of mandates started on the other side"],
+  payment: ["a payment for work on the other side", "payments for work on the other side"],
+  contribution: ["a passage of a contribution to the other side", "passages of contributions to the other side"],
+  evidence_address: ["the address of a piece of evidence", "addresses of pieces of evidence"],
+  payment_objective: ["the objective of a mandate started on the other side", "objectives of mandates started on the other side"],
 };

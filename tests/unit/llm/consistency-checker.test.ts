@@ -37,6 +37,7 @@ vi.mock("../../../src/config.js", () => ({
   loadConfig: () => ({ consistencyModel: "openai/gpt-6-luna" }),
 }));
 vi.mock("../../../src/llm/usage-context.js", () => ({
+  currentLabel: () => "public",
   budgetRefusal: () => null,
   withAgent: (_a: string, fn: () => unknown) => fn(),
   runWithUsageContext: (_c: unknown, fn: () => unknown) => fn(),
