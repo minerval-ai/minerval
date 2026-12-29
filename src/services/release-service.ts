@@ -1365,7 +1365,7 @@ export async function payForGateWork(pageId: string, actionId: string): Promise<
   }
   if (!paid) {
     // A private graph's gate is its owner's, who set what flows to it: where no mandate pays, the owner's own
-    // balance does (docs/private-graphs.md, "What leaves a graph").
+    // balance does (docs/private-graphs.md, "Acting on the public graph").
     const [owner] = await bothSides(() =>
       rawQuery<{ owner_id: string }>(`SELECT g.owner_id FROM labels l JOIN private_graphs g ON g.id = l.graph_id WHERE l.name = $1`, [release.page_label])
     );
