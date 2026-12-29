@@ -24,6 +24,8 @@ export interface BoundaryRow {
   from: string | null;
   /** The destination label, or "outside". */
   to: string;
+  /** A private graph's gate: its two sides in words. */
+  words?: { from?: string | null; to?: string | null };
   outside: boolean;
   gate: Gate | null;
   backlog: GateBacklog["gates"][number] | null;
@@ -32,6 +34,16 @@ export interface BoundaryRow {
 }
 
 const OUTSIDE = "outside this deployment";
+
+/** What flows to a gate, in two or three words. A private graph's gate carries what its agents send and the views it releases. */
+export function flowShort(gate: Gate): string {
+  if (gate.graph_id) {
+    const n = gate.views_released ?? 0;
+    const views = n === 0 ? null : n === 1 ? "1 view" : `${n} views`;
+    return [gate.acts_in_public ? "What its agents send" : null, views].filter(Boolean).join(", ") || "Nothing";
+  }
+  return gate.flow === "everything" ? "Everything" : "Asked for";
+}
 
 export async function loadBoundaries(externalId: string): Promise<{
   rows: BoundaryRow[];
@@ -68,6 +80,7 @@ export async function loadBoundaries(externalId: string): Promise<{
     r.from = namedBy === undefined || namedBy === "its label" ? g.from : null;
     r.outside = g.to_outside;
     r.to = g.to_outside ? "outside" : g.to;
+    if (g.graph_id) r.words = { from: g.from_in_words, to: g.to_in_words };
   }
   for (const b of backlog?.gates ?? []) {
     const r = row(b.gate_id);
@@ -107,7 +120,8 @@ export const KIND_SHORT: Record<string, string> = {
   petition: "A run's petition",
   statement: "A statement of spend",
   report: "An agent's report",
-  proposal: "A proposed wording",
+  proposal: "Something an agent sends",
+  view: "A released view",
 };
 
 export function kindName(kind: string, kinds?: Record<string, string>): string {

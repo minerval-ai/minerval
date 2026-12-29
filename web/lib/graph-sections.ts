@@ -11,14 +11,14 @@ import type { WorkSection } from "./work-sections";
 // pages. The pages of a graph are listed once they belong to one; each page
 // still says what it needs when it is reached by its address.
 
-export function graphSections(mine: { belongsToAGraph: boolean }): WorkSection[] {
+export function graphSections(mine: { belongsToAGraph: boolean; administersAGraph: boolean }): WorkSection[] {
   const sections: WorkSection[] = [
     {
       name: null,
       pages: [
         { href: "/home", name: "Your graph", icon: "inbox" },
-        // What waits at the graph's gate on its administrators, and what is about to be proposed.
-        ...(mine.belongsToAGraph ? [{ href: "/home/review", name: "Review", icon: "review" as const, signal: "review" as const }] : []),
+        // What waits at the graph's gate on its administrators: the gate's own page, as in a deployment (lib/work-sections.ts).
+        ...(mine.administersAGraph ? [{ href: "/gate", name: "Review", icon: "review" as const, signal: "review" as const }] : []),
       ],
     },
     {
@@ -34,12 +34,9 @@ export function graphSections(mine: { belongsToAGraph: boolean }): WorkSection[]
     },
   ];
   if (mine.belongsToAGraph) {
+    // What leaves the graph: its gate to the public graph, and the policy the Redactor works under. Its administrators' page.
+    if (mine.administersAGraph) sections.push({ name: "Sharing", pages: [{ href: "/gates", name: "Boundaries", icon: "boundaries" }] });
     sections.push(
-      {
-        // What leaves the graph: its gate to the public graph, and the policy the Redactor works under.
-        name: "Sharing",
-        pages: [{ href: "/home/boundary", name: "Boundaries", icon: "boundaries" }],
-      },
       {
         // Named as a deployment's sidebar names them (lib/work-sections.ts), so a graph is found the same way in both.
         name: "Admin",

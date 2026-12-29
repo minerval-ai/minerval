@@ -10,6 +10,7 @@ import { mergedFromParam, mergedRedirectPath } from "@/lib/merged";
 import { claimPreview, describePreview, truncateText } from "@/lib/preview";
 import { ClaimMargins } from "@/components/claim/ClaimMargins";
 import { MergedFromNote } from "@/components/claim/MergedFromNote";
+import { GraphUnread } from "@/components/GraphUnread";
 import { PageHead } from "@/components/PageHead";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +26,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const { detail } = await loadClaim(id);
+  const { detail, failed } = await loadClaim(id);
+  if (failed) return { title: "The graph could not be read · Minerval" };
   if (!detail) return { title: "Claim not found · Minerval" };
   const preview = claimPreview(detail);
   const description = describePreview(preview);
@@ -52,7 +54,8 @@ export default async function ClaimPage({
   }>;
 }) {
   const { id } = await params;
-  const { detail, source } = await loadClaim(id);
+  const { detail, source, failed } = await loadClaim(id);
+  if (failed) return <GraphUnread />;
   // A claim that was merged into another keeps its address (#884): the
   // reader lands on the survivor's page, which says where they came from.
   const survivorPath = mergedRedirectPath(detail, id);

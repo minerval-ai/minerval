@@ -487,6 +487,26 @@ name, is the person's act, as it would be from the site. How far it reaches
 is set when it is made. A person who wants an agent kept to one label's
 material makes its key or token at that label.
 
+**Read-only keys.** A person may make a key that only reads (`POST
+/api-keys` with `read_only`), or that reads one view and nothing else
+(`view_id`; [artifacts.md](artifacts.md), "A view"), so that a site or a
+script holds no more than it uses. `src/server/read-only-key.ts` decides, by
+the route, wherever a request is given its identity:
+
+- A read-only key makes any GET its person may, at its label, and the two
+  POSTs that read (`/events/poll`, and `/mcp`, where it is offered the tools
+  that only read). Everything else is refused with `403 KEY_READ_ONLY`,
+  `POST /sql` included, since a query past the daily allowance is charged. A
+  route added later that writes is refused with nothing listed for it.
+- A key made for a view reads `GET /claims/:claim_id/view` and
+  `/view/schema` for that view, and polls `view.changed` for it. Everything
+  else is refused with `403 KEY_READS_ONE_VIEW`. It is made only for a view
+  that its label reads (`404 VIEW_NOT_FOUND`).
+
+What a key may do is fixed when it is made. The account page offers both,
+and a view's page links to the form with that view chosen
+(`/account?key_for=<view>#keys`).
+
 The Assistant in one conversation is the deployment's own agent and is held
 to the conversation's label. Every request it makes reads what that label
 reads, within what its user may read, files what it starts new there with no
@@ -1857,7 +1877,8 @@ what is still held in escrow by running work, the metered cost of the last
   `GET /orders`: the cap less what the settlement returned).
 - **Usage**: cost by day and by agent, drawn (cost observability).
 - **API keys**: create/name/revoke (plaintext shown exactly once), each key
-  with its calls and cost in the window.
+  with its calls and cost in the window, and whether it only reads or reads
+  one view.
 - **Contributions**: recent decisions and standing, including owls earned.
 
 `/signin` lists whichever providers are configured.

@@ -1,5 +1,20 @@
 # Working notes for Claude
 
+## What Minerval is
+
+It is a mechanism for building and managing common knowledge, for the public and for individuals and organizations. It is for making what is knowable known and legible.
+
+The parts are one system that serves that. Nodes state what can be asked and answered, and link to each other so that a reader can follow what an answer turns on. Agents with judgment assess them, decide what is worth doing next and pay for it from mandates, which is how people direct attention without buying answers. The public graph holds what everyone can know in common; a private graph does the same work for a person or an organization, is full of links to the public graph, and pays for and contributes to work there. Labels and gates govern what crosses between them.
+
+Before building anything, check the design against the whole:
+
+- What becomes known, or more legible, and to whom? If you cannot say, stop.
+- Is it a judgment? Then an agent makes it, with the tools it already has, and an owner can say how far it may go or put a person in the loop (§VII.1). A setting that fires on every node is a rule where a judgment belongs.
+- Follow one real case from end to end, a private claim page with its links or a mandate spending its budget, and see whether the design helps the agent and the reader there.
+- When a rule, a limit or an existing mechanism makes the result absurd, say so and change it. Do not design around it.
+
+## Notes
+
 The constitution (`admin_constitution.md`) is the best source for understanding how Minerval works and what it is about. It is often appropriate to read it, preferably in whole, before design work, and especially before writing a prompt.
 
 Constitutional avoidance. Every agent reads the constitution before its role prompt. Before writing or changing a prompt, a tool description or a constitution passage, read the whole constitution, not the section that seems relevant. In the prompt, don't restate or reinterpret what the constitution says: cite the section, and write only what the role needs beyond it (its job, its tools, how its work is recorded). A paraphrase drifts from the text and the agent then reads two rules. Most of all, don't put a reading into the prompt the constitution does not give; a narrower or looser version of a principle, stated with confidence, is worse than none.
@@ -35,6 +50,8 @@ Call a model only through `src/llm/client.ts`, from inside a run that `withAgent
 The public graph's site is https://minerval.ai and its API is https://api.claimgraph.io.
 
 A model named by family alone ("Opus", "Haiku", "Fable", ...) means the newest of that family: newer models are as a rule better and cheaper. Defaults and pins take the newest unless a written reason says otherwise; check the provider's live model list, not memory.
+
+Before a rule, a limit or a default goes in, work through what it does to the people and agents it falls on in ordinary use: a lookout that has to open a news site, an owner setting up a graph. If it would stop something the product is for, don't make it the default. Put the trade-off to Jackson first, at the top of the PR and not in a table row or a doc, with what breaks and what it protects against. (`fetches.allowlist` kept agents at private labels from opening most of the web, and nobody was told what that cost.)
 
 ## Constraints on agents
 

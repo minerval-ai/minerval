@@ -61,6 +61,13 @@ export interface ApiStackProps extends cdk.StackProps {
   mirrorPublish?: boolean;
 }
 
+/**
+ * API tasks always running. Two, so that one busy task does not take the
+ * site down: scaling out on CPU takes about five minutes, longer than most
+ * bursts last.
+ */
+const API_MIN_TASKS = 2;
+
 export class ApiStack extends cdk.Stack {
   public readonly albDnsName: string;
 
@@ -73,9 +80,12 @@ export class ApiStack extends cdk.Stack {
       containerInsightsV2: ecs.ContainerInsights.ENHANCED,
     } as ecs.ClusterProps);
 
+    // One CPU, because each task answers requests and works the agent queues
+    // in one Node process (src/index.ts, startWork): at half a CPU a burst
+    // held it at 100% and requests waited minutes (2026-12-23 and -24).
     const taskDef = new ecs.FargateTaskDefinition(this, "ApiTaskDef", {
-      cpu: 512,
-      memoryLimitMiB: 1024,
+      cpu: 1024,
+      memoryLimitMiB: 2048,
     });
 
     // IAM permissions
@@ -268,7 +278,10 @@ export class ApiStack extends cdk.Stack {
     const service = new ecs.FargateService(this, "ApiService", {
       cluster,
       taskDefinition: taskDef,
-      desiredCount: 1,
+      // Each deploy sets the count back to this, so it matches minCapacity.
+      desiredCount: API_MIN_TASKS,
+      // A deploy starts the new tasks before it stops the old ones.
+      minHealthyPercent: 100,
       assignPublicIp: true,
       securityGroups: [props.apiSg],
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
@@ -429,7 +442,7 @@ export class ApiStack extends cdk.Stack {
 
     // Auto-scaling
     const scaling = service.autoScaleTaskCount({
-      minCapacity: 1,
+      minCapacity: API_MIN_TASKS,
       maxCapacity: 4,
     });
 
