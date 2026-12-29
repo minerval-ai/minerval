@@ -53,6 +53,7 @@ import { ENDPOINT_ID_PREFIX, endpointProviderName, resolveProvider, speaksMessag
 import { withRunDate } from "./run-date.js";
 import { featuresOffNote, withLeadingNote } from "./features-off-note.js";
 import { unclearedServicesNote, withoutUnclearedTools } from "./uncleared-services-note.js";
+import { withPublicActs } from "./public-acts.js";
 import { webToolsOffNote, withoutWebToolsOffHere } from "./web-tools-off.js";
 import { assertProviderCleared, freshenProviderClearance } from "./provider-clearance.js";
 import {
@@ -782,7 +783,10 @@ export async function toolUseLoop(options: {
   // A role an administrator kept off the open web is offered none of its
   // tools, and told so in the brief (web-tools-off.ts).
   const webOff = withoutWebToolsOffHere(withoutUnclearedTools(options.tools));
-  const addressRule = await underAddressRule(webOff.tools, options.executeTool);
+  // At a private graph's label, the tools that pay, contribute or make a node
+  // can act on the public graph (public-acts.ts).
+  const acts = await withPublicActs(webOff.tools, options.executeTool);
+  const addressRule = await underAddressRule(acts.tools, acts.executeTool);
   options = {
     ...options,
     system: withRunDate(options.system),
@@ -1174,7 +1178,8 @@ export async function longRunToolLoop(options: {
   // Held to given addresses where the run reads material that is not
   // public, as in toolUseLoop (address-rule.ts).
   const webOffLong = withoutWebToolsOffHere(withoutUnclearedTools(options.tools));
-  const addressRule = await underAddressRule(webOffLong.tools, options.executeTool);
+  const actsLong = await withPublicActs(webOffLong.tools, options.executeTool);
+  const addressRule = await underAddressRule(actsLong.tools, actsLong.executeTool);
   options = {
     ...options,
     system: withRunDate(options.system),

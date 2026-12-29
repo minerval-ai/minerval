@@ -36,7 +36,7 @@ export interface CatalogGroup {
 
 // In order: the first group whose test a tool passes is its group.
 const GROUPS: { key: string; title: string; test: RegExp }[] = [
-  // A graph's gate is read through the gate's own tools (docs/private-graphs.md, "What leaves a graph").
+  // A graph's gate is read through the gate's own tools (docs/private-graphs.md, "Acting on the public graph").
   { key: "private_graph", title: "Your private graph", test: /private_graph|^(list_gates|get_gate_backlog|get_gate_queue|list_redaction_policies|get_redaction_policy|try_the_redactor)$/ },
   { key: "check", title: "Checking text", test: /^(match_claim|extract_claims|get_text_analysis|get_page_analysis|get_page_claims)$/ },
   { key: "cite", title: "Citing and exporting", test: /^(cite_claim|export_\w+)$/ },
@@ -44,7 +44,7 @@ const GROUPS: { key: string; title: string; test: RegExp }[] = [
   {
     key: "read",
     title: "Reading the graph",
-    test: /^(search_claims|get_claim|get_claim_card|get_claim_cards|get_view|get_view_schema|list_claims|get_decomposition|get_dependents|get_argument|list_tags|get_tag|get_graph_tags|get_graph_tag|get_graph_layout|get_graph_edges|get_claim_provenance|get_judgment_inputs|get_assessment_history|get_assessment_trajectory|get_claim_events|get_claim_record|get_node_lookouts|get_lookout_feed_items)$/,
+    test: /^(search_claims|get_claim|get_claim_card|get_claim_cards|get_view|get_view_schema|get_released_view|get_released_view_schema|list_claims|get_decomposition|get_dependents|get_argument|list_tags|get_tag|get_graph_tags|get_graph_tag|get_graph_layout|get_graph_edges|get_claim_provenance|get_judgment_inputs|get_assessment_history|get_assessment_trajectory|get_claim_events|get_claim_record|get_node_lookouts|get_lookout_feed_items)$/,
   },
   { key: "follow", title: "Following change", test: /^(list_graph_changes|list_findings|get_finding|list_event_types|poll_events|subscribe_events|list_event_subscriptions|unsubscribe_events|reset_following_feed_address|list_email_follows|set_email_follow_cadence|stop_email_follow)$|correspondent|common_note/ },
   { key: "papers", title: "Papers and the retraction record", test: /^(check_doi|recent_retractions|read_arxiv_source)$/ },

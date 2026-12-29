@@ -114,7 +114,8 @@ skill bundles it in full, and the section numbers below point into it.
   `subscribe_events` to have each change POSTed, signed, to an https address
   (`list_event_types` describes them). A webhook needs somewhere to receive
   it, so in a conversation, poll. To follow requests for work as they are
-  filed, follow `request.filed`, which carries every one; `kinds:
+  filed, follow `request.filed`, which carries every one; to follow what one
+  view serves, follow `view.changed`; `kinds:
   ["request_filed"]` on the change stream gives only those bearing on nodes
   in your scope.
 - **Outputs someone already makes from the graph**: `list_correspondents`
@@ -290,7 +291,10 @@ skill bundles it in full, and the section numbers below point into it.
   program built on a view names the schema version it was written for
   (`version`); once a later schema replaces it, `superseded` says when and
   why, and the data stays as it last stood, so its judgments are no longer
-  the graph's current ones.
+  the graph's current ones. A view a private graph released to everyone
+  (`get_released_view`) is that graph's assessment, not this one's, and is
+  cited as its publisher's; in it, `judged_by` says of each node whether the
+  judgment is the publisher's or this graph's.
 - **An artifact of another kind** (`artifact` on `get_claim`) is a
   document its Steward keeps, judged for fidelity as a list is. Cite the
   nodes it presents for what they assert, each with its own verdict.
