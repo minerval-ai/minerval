@@ -67,14 +67,19 @@ describe("an entry on the list", () => {
 });
 
 describe("whether the list is in force", () => {
-  it("is, under auto, exactly where reads are held to labels", async () => {
-    expect(await (await withSettings({}, true)).hosts.fetchListInForce()).toBe(true);
-    expect(await (await withSettings({}, false)).hosts.fetchListInForce()).toBe(false);
+  it("is off for agents under auto, whatever the deployment holds, and holds sessions' containers where reads are held to labels", async () => {
+    for (const held of [true, false]) {
+      const { hosts } = await withSettings({}, held);
+      expect(hosts.fetchListInForce()).toBe(false);
+      expect(await hosts.sessionListInForce()).toBe(held);
+    }
   });
 
   it("is on and off as set, whatever the deployment holds", async () => {
     expect(await (await withSettings({ FETCH_ALLOWLIST: "on" }, false)).hosts.fetchListInForce()).toBe(true);
+    expect(await (await withSettings({ FETCH_ALLOWLIST: "on" }, false)).hosts.sessionListInForce()).toBe(true);
     expect(await (await withSettings({ FETCH_ALLOWLIST: "off" }, true)).hosts.fetchListInForce()).toBe(false);
+    expect(await (await withSettings({ FETCH_ALLOWLIST: "off" }, true)).hosts.sessionListInForce()).toBe(false);
   });
 
   it("holds an agent's run and not a person's own request", async () => {

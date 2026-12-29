@@ -30,7 +30,7 @@ import {
 } from "../prompts/request-matcher.js";
 import { createCandidateTools } from "../tools/candidate-tools.js";
 import { getSqlToolDefinition, executeSqlTool } from "../tools/sql-tools.js";
-import { type MatchExclusions, type MatchKind } from "../../services/request-matching-service.js";
+import { type MatchExclusions, type MatchKind, type MeaningSearch } from "../../services/request-matching-service.js";
 
 export const REQUEST_MATCHER_AGENT = "request-matcher";
 export const SUBMIT_TOOL = "submit_matches";
@@ -40,6 +40,12 @@ export interface MatchingDecision {
   reasoning: string;
   /** false when the loop ended without a submit. */
   submitted: boolean;
+  /**
+   * Whether the run's searches ran by meaning: "ran" when any did, "failed"
+   * when one was tried and none did, "not_made" when the deployment makes no
+   * embeddings, null when it did not search.
+   */
+  meaningSearch: MeaningSearch | null;
   runId: string | null;
 }
 
@@ -53,7 +59,9 @@ const TOOLS: Tool[] = [
     name: SUBMIT_TOOL,
     description:
       "Record whom you judge well placed to supply what this request asks for, once, and finish. An empty " +
-      "list records that you found no one. Each reason is shown to the candidate and on the request, at most " +
+      "list records that you found no one; when a search by meaning failed in this run and none ran, it is not " +
+      "recorded, since words alone cannot show that, and the request is left unmatched. Each " +
+      "reason is shown to the candidate and on the request, at most " +
       `${MATCH_REASON_MAX_CHARS} characters. A submission naming whoever filed the request, a candidate twice, ` +
       "an id that neither the task, search_candidates nor get_candidate showed, or an over-long reason is " +
       "refused with what to fix.",
@@ -106,7 +114,14 @@ async function run(input: Parameters<typeof runRequestMatcher>[0]): Promise<Matc
   const runId = getUsageContext().runId ?? null;
   const reportTools = createReportTools({ model });
   const shown = new Set(input.nearby.map((c) => `${c.kind}:${c.id}`));
-  const candidateTools = createCandidateTools({ onShown: (kind, id) => shown.add(`${kind}:${id}`) });
+  let meaningSearch: MeaningSearch | null = null;
+  const candidateTools = createCandidateTools({
+    onShown: (kind, id) => shown.add(`${kind}:${id}`),
+    onSearched: (how) => {
+      if (how === "ran" || (how === "failed" && meaningSearch !== "ran")) meaningSearch = how;
+      else meaningSearch ??= how;
+    },
+  });
   let decision: MatchingDecision | null = null;
 
   // Every id a tool returned is an account or mandate a request can be
@@ -140,7 +155,7 @@ async function run(input: Parameters<typeof runRequestMatcher>[0]): Promise<Matc
         if (problem) {
           return JSON.stringify({ success: false, message: `Matches not recorded: ${problem}. Fix it and call ${SUBMIT_TOOL} again.` });
         }
-        decision = { matches: parseMatches(toolInput), reasoning: String(toolInput.reasoning ?? ""), submitted: true, runId };
+        decision = { matches: parseMatches(toolInput), reasoning: String(toolInput.reasoning ?? ""), submitted: true, meaningSearch, runId };
         return JSON.stringify({ success: true });
       }
       return `Error: Unknown tool: ${name}`;
@@ -149,12 +164,12 @@ async function run(input: Parameters<typeof runRequestMatcher>[0]): Promise<Matc
     // the run; a refused one goes to executeTool, which says what to fix.
     onFinalTool: (name, toolInput) => {
       if (name !== SUBMIT_TOOL || defect(toolInput)) return null;
-      decision = { matches: parseMatches(toolInput), reasoning: String(toolInput.reasoning ?? ""), submitted: true, runId };
+      decision = { matches: parseMatches(toolInput), reasoning: String(toolInput.reasoning ?? ""), submitted: true, meaningSearch, runId };
       return decision;
     },
   });
 
-  return decision ?? { matches: [], reasoning: "", submitted: false, runId };
+  return decision ?? { matches: [], reasoning: "", submitted: false, meaningSearch, runId };
 }
 
 /**

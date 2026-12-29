@@ -3,7 +3,7 @@
  */
 import { PublicGraphNodeError, publicContributionRefusal } from "./mirrored-node-service.js";
 import { eq, sql, desc, inArray } from "drizzle-orm";
-import { getDb, rawQuery, withTransaction } from "../db/client.js";
+import { getDb, rawQuery, withTransaction, type TxQuery } from "../db/client.js";
 import { loadConfig } from "../config.js";
 import { enqueueContribution } from "./queue-service.js";
 import { currentLabel } from "../llm/usage-context.js";
@@ -339,6 +339,170 @@ export const GRANTMAKER_CONTRIBUTION_TYPES = [
   ...NODE_PROPOSAL_TYPES,
 ] as const;
 
+/** A contribution checked and ready to file, as whoever files it submitted it. */
+export interface PreparedContribution {
+  type: string;
+  content: string;
+  /** The node it bears on; null for a proposed node and a request that names none. */
+  claimId: string | null;
+  /** The wording proposed, for a proposed node or a better wording. */
+  proposedText: string | null;
+  urls: string[];
+  mergeTarget: string | null;
+  argumentId: string | null;
+  mergeTargetArgumentId: string | null;
+  proposedArtifact: ProposedArtifact | null;
+}
+
+/** Check a contribution of one of GRANTMAKER_CONTRIBUTION_TYPES against the graph the label in progress reads. */
+export async function prepareContribution(input: Record<string, unknown>): Promise<{ ok: true; prepared: PreparedContribution } | { ok: false; message: string }> {
+  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const type = text(input.contribution_type);
+  const content = text(input.content);
+  const claimId = text(input.claim_id);
+  const proposed = text(input.proposed_text);
+  if (!(GRANTMAKER_CONTRIBUTION_TYPES as readonly string[]).includes(type)) {
+    return { ok: false, message: `contribution_type must be one of ${GRANTMAKER_CONTRIBUTION_TYPES.join(", ")}.` };
+  }
+  if (content.length < 40) {
+    return { ok: false, message: "content must say what you found and what it rests on, or why the question needs asking." };
+  }
+  const intake = (NODE_PROPOSAL_TYPES as readonly string[]).includes(type);
+  // A request may bear on several nodes, sources, or something the graph
+  // does not hold yet (Part VII, #724): with no node named, content says
+  // what it bears on and the review settles it.
+  const unanchoredRequest = type === "propose_request" && !claimId;
+  // An artifact is proposed by its specification (§II.6): the words in
+  // proposed_text, and which kind of artifact in artifact_subtype, with any
+  // parts of its structure in artifact_parts.
+  let proposedArtifact: ProposedArtifact | null = null;
+  if (intake) {
+    if (!proposed) return { ok: false, message: `${type} needs proposed_text: the wording you propose.` };
+    if (proposed.length > 2000) {
+      return { ok: false, message: "proposed_text is too long: a node's wording or an artifact's specification, not an essay." };
+    }
+    if (type === "propose_artifact") {
+      const parsed = proposedArtifactSchema.safeParse({
+        subtype: input.artifact_subtype,
+        ...(input.artifact_parts != null ? { parts: input.artifact_parts } : {}),
+      });
+      if (!parsed.success) {
+        return {
+          ok: false,
+          message:
+            `propose_artifact needs artifact_subtype (${ARTIFACT_SUBTYPES.join(" or ")}), and artifact_parts, where given, ` +
+            `in that kind's shape: ${parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ")}`,
+        };
+      }
+      proposedArtifact = parsed.data;
+    }
+  } else if (!unanchoredRequest) {
+    const [node] = await rawQuery<{ id: string }>(`SELECT id FROM claims WHERE id::text = $1 AND state = 'active'`, [claimId]);
+    if (!node) {
+      const merged = await mergedAliasRefusal(claimId);
+      return {
+        ok: false,
+        message: merged?.message ?? `No active node ${claimId || "(none given)"}; ${type} is about an existing node.`,
+      };
+    }
+  }
+  const structural = await checkStructuralProposal(type, claimId, input);
+  if (!structural.ok) return { ok: false, message: structural.message };
+  const argumentTarget = await checkArgumentTarget({
+    type,
+    claimId: claimId || null,
+    argumentId: text(input.argument_id),
+    mergeTargetArgumentId: text(input.merge_target_argument_id),
+    mergeTargetClaimId: text(input.merge_target_claim_id),
+  });
+  if (!argumentTarget.ok) return { ok: false, message: argumentTarget.message };
+  const urls = Array.isArray(input.evidence_urls)
+    ? input.evidence_urls.map((u) => String(u).trim()).filter((u) => /^https?:\/\//i.test(u)).slice(0, 20)
+    : [];
+  return {
+    ok: true,
+    prepared: {
+      type,
+      content: content.slice(0, 10_000),
+      claimId: intake || unanchoredRequest ? null : claimId,
+      proposedText: intake ? proposed : structural.proposedText,
+      urls,
+      mergeTarget: structural.mergeTarget,
+      argumentId: argumentTarget.argumentId,
+      mergeTargetArgumentId: argumentTarget.mergeTargetArgumentId,
+      proposedArtifact,
+    },
+  };
+}
+
+/** File a checked contribution at the label in progress, in the caller's transaction. */
+export async function insertPreparedContribution(
+  tx: TxQuery,
+  c: PreparedContribution,
+  by: { contributorId: string; grantId?: string | null; fundedByJobId?: string | null; assessOnAccept?: boolean }
+): Promise<string> {
+  const [row] = await tx.query<{ id: string }>(
+    `INSERT INTO contributions
+       (claim_id, contributor_id, contribution_type, content, proposed_canonical_form,
+        evidence_urls, grant_id, funded_by_job_id, merge_target_claim_id, argument_id, merge_target_argument_id,
+        sensitivity_label, proposed_artifact, assess_on_accept)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14) RETURNING id`,
+    [
+      c.claimId,
+      by.contributorId,
+      c.type,
+      c.content,
+      c.proposedText,
+      c.urls,
+      by.grantId ?? null,
+      by.fundedByJobId ?? null,
+      c.mergeTarget,
+      c.argumentId,
+      c.mergeTargetArgumentId,
+      currentLabel(),
+      c.proposedArtifact ? JSON.stringify(c.proposedArtifact) : null,
+      by.assessOnAccept ?? true,
+    ]
+  );
+  return row!.id;
+}
+
+/**
+ * Whether a live mandate's uncommitted escrow covers one more review, with
+ * the mandate's row locked, so that two submissions cannot both reserve its
+ * last dollars. Reviews not yet run are not metered yet: the estimate is
+ * reserved for each, those the mandate filed itself and those filed for it
+ * on the graph its host serves (public-contribution-service.ts).
+ */
+export async function reserveReview(
+  tx: TxQuery,
+  grantId: string,
+  estimate: number
+): Promise<{ ok: true; funderUserId: string; jobId: string; left: number } | { ok: false; message: string }> {
+  const [grant] = await tx.query<{ funder_user_id: string; status: string; budget_job_id: string; budget: string }>(
+    `SELECT g.funder_user_id, g.status, g.budget_job_id, j.budget_micro_usd AS budget
+       FROM grants g JOIN budget_jobs j ON j.id = g.budget_job_id
+      WHERE g.id = $1 FOR UPDATE OF g`,
+    [grantId]
+  );
+  if (!grant) return { ok: false, message: "The mandate does not exist." };
+  if (grant.status !== "active") {
+    return { ok: false, message: `The mandate is ${grant.status}; contributions are paid from a live mandate's escrow.` };
+  }
+  const committed = await grantCommittedMicroUsd({ id: grantId, budgetJobId: grant.budget_job_id }, tx);
+  const [pending] = await tx.query<{ n: number }>(
+    `SELECT COUNT(*)::int AS n FROM contributions
+      WHERE (grant_id = $1 OR (grant_id IS NULL AND funded_by_job_id = $2)) AND research_run_id IS NULL
+        AND review_status = 'pending' AND review_cost_micro_usd IS NULL`,
+    [grantId, grant.budget_job_id]
+  );
+  const left = Number(grant.budget) - committed - Number(pending?.n ?? 0) * estimate;
+  if (left < estimate) {
+    return { ok: false, message: `The mandate's uncommitted escrow (${usdText(Math.max(0, left))}) does not cover a review (about ${usdText(estimate)}).` };
+  }
+  return { ok: true, funderUserId: grant.funder_user_id, jobId: grant.budget_job_id, left: left - estimate };
+}
+
 /**
  * A contribution a live mandate's Grantmaker submits (constitution §VI.3: a
  * mandate's agents write nothing to the graph directly, and like anyone may
@@ -354,124 +518,15 @@ export async function submitGrantContribution(input: {
   grantId: string;
   input: Record<string, unknown>;
 }): Promise<{ success: boolean; message: string; contribution_id?: string }> {
-  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-  const type = text(input.input.contribution_type);
-  const content = text(input.input.content);
-  const claimId = text(input.input.claim_id);
-  const proposed = text(input.input.proposed_text);
-  if (!(GRANTMAKER_CONTRIBUTION_TYPES as readonly string[]).includes(type)) {
-    return { success: false, message: `contribution_type must be one of ${GRANTMAKER_CONTRIBUTION_TYPES.join(", ")}.` };
-  }
-  if (content.length < 40) {
-    return { success: false, message: "content must say what you found and what it rests on, or why the question needs asking." };
-  }
-  const intake = (NODE_PROPOSAL_TYPES as readonly string[]).includes(type);
-  // A request may bear on several nodes, sources, or something the graph
-  // does not hold yet (Part VII, #724): with no node named, content says
-  // what it bears on and the review settles it.
-  const unanchoredRequest = type === "propose_request" && !claimId;
-  // An artifact is proposed by its specification (§II.6): the words in
-  // proposed_text, and which kind of artifact in artifact_subtype, with any
-  // parts of its structure in artifact_parts.
-  let proposedArtifact: ProposedArtifact | null = null;
-  if (intake) {
-    if (!proposed) return { success: false, message: `${type} needs proposed_text: the wording you propose.` };
-    if (proposed.length > 2000) {
-      return { success: false, message: "proposed_text is too long: a node's wording or an artifact's specification, not an essay." };
-    }
-    if (type === "propose_artifact") {
-      const parsed = proposedArtifactSchema.safeParse({
-        subtype: input.input.artifact_subtype,
-        ...(input.input.artifact_parts != null ? { parts: input.input.artifact_parts } : {}),
-      });
-      if (!parsed.success) {
-        return {
-          success: false,
-          message:
-            `propose_artifact needs artifact_subtype (${ARTIFACT_SUBTYPES.join(" or ")}), and artifact_parts, where given, ` +
-            `in that kind's shape: ${parsed.error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ")}`,
-        };
-      }
-      proposedArtifact = parsed.data;
-    }
-  } else if (!unanchoredRequest) {
-    const [node] = await rawQuery<{ id: string }>(`SELECT id FROM claims WHERE id::text = $1 AND state = 'active'`, [claimId]);
-    if (!node) {
-      const merged = await mergedAliasRefusal(claimId);
-      return {
-        success: false,
-        message: merged?.message ?? `No active node ${claimId || "(none given)"}; ${type} is about an existing node.`,
-      };
-    }
-  }
-  const structural = await checkStructuralProposal(type, claimId, input.input);
-  if (!structural.ok) return { success: false, message: structural.message };
-  const argumentTarget = await checkArgumentTarget({
-    type,
-    claimId: claimId || null,
-    argumentId: text(input.input.argument_id),
-    mergeTargetArgumentId: text(input.input.merge_target_argument_id),
-    mergeTargetClaimId: text(input.input.merge_target_claim_id),
-  });
-  if (!argumentTarget.ok) return { success: false, message: argumentTarget.message };
-  const urls = Array.isArray(input.input.evidence_urls)
-    ? input.input.evidence_urls.map((u) => String(u).trim()).filter((u) => /^https?:\/\//i.test(u)).slice(0, 20)
-    : [];
+  const checked = await prepareContribution(input.input);
+  if (!checked.ok) return { success: false, message: checked.message };
   const estimate = await reviewCostEstimateMicroUsd();
 
   const outcome = await withTransaction(async (tx) => {
-    // The grant row is the lock: two submissions cannot both reserve the
-    // escrow's last dollars.
-    const [grant] = await tx.query<{ funder_user_id: string; status: string; budget_job_id: string; budget: string }>(
-      `SELECT g.funder_user_id, g.status, g.budget_job_id, j.budget_micro_usd AS budget
-         FROM grants g JOIN budget_jobs j ON j.id = g.budget_job_id
-        WHERE g.id = $1 FOR UPDATE OF g`,
-      [input.grantId]
-    );
-    if (!grant) return { success: false as const, message: "The mandate does not exist." };
-    if (grant.status !== "active") {
-      return { success: false as const, message: `The mandate is ${grant.status}; contributions are paid from a live mandate's escrow.` };
-    }
-    const committed = await grantCommittedMicroUsd({ id: input.grantId, budgetJobId: grant.budget_job_id }, tx);
-    // Reviews not yet run are not metered yet: reserve the estimate for each.
-    const [pending] = await tx.query<{ n: number }>(
-      `SELECT COUNT(*)::int AS n FROM contributions
-        WHERE grant_id = $1 AND research_run_id IS NULL
-          AND review_status = 'pending' AND review_cost_micro_usd IS NULL`,
-      [input.grantId]
-    );
-    const left = Number(grant.budget) - committed - Number(pending?.n ?? 0) * estimate;
-    if (left < estimate) {
-      return {
-        success: false as const,
-        message:
-          `The mandate's uncommitted escrow (${usdText(Math.max(0, left))}) does not cover a review ` +
-          `(about ${usdText(estimate)}).`,
-      };
-    }
-    const [row] = await tx.query<{ id: string }>(
-      `INSERT INTO contributions
-         (claim_id, contributor_id, contribution_type, content, proposed_canonical_form,
-          evidence_urls, grant_id, funded_by_job_id, merge_target_claim_id, argument_id, merge_target_argument_id,
-          sensitivity_label, proposed_artifact)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb) RETURNING id`,
-      [
-        intake || unanchoredRequest ? null : claimId,
-        grant.funder_user_id,
-        type,
-        content.slice(0, 10_000),
-        intake ? proposed : structural.proposedText,
-        urls,
-        input.grantId,
-        grant.budget_job_id,
-        structural.mergeTarget,
-        argumentTarget.argumentId,
-        argumentTarget.mergeTargetArgumentId,
-        currentLabel(),
-        proposedArtifact ? JSON.stringify(proposedArtifact) : null,
-      ]
-    );
-    return { success: true as const, id: row!.id, left: left - estimate };
+    const paid = await reserveReview(tx, input.grantId, estimate);
+    if (!paid.ok) return { success: false as const, message: paid.message };
+    const id = await insertPreparedContribution(tx, checked.prepared, { contributorId: paid.funderUserId, grantId: input.grantId, fundedByJobId: paid.jobId });
+    return { success: true as const, id, left: paid.left };
   });
   if (!outcome.success) return outcome;
   await enqueueContribution({ contributionId: outcome.id });

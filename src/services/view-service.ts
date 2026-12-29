@@ -94,6 +94,11 @@ async function subtypeOf(query: Query, claimId: string): Promise<ArtifactSubtype
   return row?.subtype ?? null;
 }
 
+/** Whether a node the reader reads is a view. */
+export async function isView(claimId: string): Promise<boolean> {
+  return (await subtypeOf(rawQuery, claimId)) === "view";
+}
+
 async function requireView(tx: TxQuery, claimId: string): Promise<void> {
   await requireKind(tx, claimId, "artifact");
   if ((await subtypeOf(tx.query, claimId)) !== "view") throw new KindError(`Node ${claimId} is not a view.`);
@@ -103,7 +108,7 @@ async function requireView(tx: TxQuery, claimId: string): Promise<void> {
  * The nodes named, by the id each was named with, as the graph holds them
  * now. A node merged since is the one it was merged into, and says so.
  */
-async function loadNodes(query: Query, ids: string[]): Promise<Map<string, ViewNode>> {
+export async function loadNodes(query: Query, ids: string[]): Promise<Map<string, ViewNode>> {
   if (ids.length === 0) return new Map();
   const { rows, survivors } = await readNodes(query, ids);
   const out = new Map<string, ViewNode>();
@@ -258,7 +263,7 @@ export async function writeView(input: {
   if (hasContent && hasEdits) throw new KindError("Give the whole content, or edits to it as it stands, and not both.");
   const given = input.schema == null ? null : parseViewSchema(input.schema);
   if (!given && !hasContent && !hasEdits) throw new KindError("Give a schema, content, or edits to the content.");
-  return withTransaction(async (tx) => {
+  const written = await withTransaction(async (tx) => {
     await requireView(tx, input.claimId);
     await refuseBelow(tx, "view_versions", input.claimId, "this view's content");
     const label = currentLabel();
@@ -330,12 +335,20 @@ export async function writeView(input: {
     }
     return { version, revision, nodes, superseded: changes && current ? current.version : null };
   });
+  await tellFollowers(input.claimId);
+  return written;
+}
+
+/** Whoever follows the view by webhook has news (docs/events.md). */
+async function tellFollowers(claimId: string): Promise<void> {
+  const { wakeWebhooksOnView } = await import("./event-webhook-service.js");
+  await wakeWebhooksOnView(claimId);
 }
 
 /** Record a view's judgment: the fidelity every artifact has, and the texts. */
 export async function recordViewAssessment(input: Parameters<typeof insertArtifactAssessment>[1]): Promise<{ id: string }> {
   await requireAssessable(input);
-  return withTransaction(async (tx) => {
+  const recorded = await withTransaction(async (tx) => {
     await requireView(tx, input.claimId);
     const current = await versionOf(tx.query, input.claimId);
     if (!(current && current.revision > 0) && input.fidelity !== "ill_specified") {
@@ -343,6 +356,8 @@ export async function recordViewAssessment(input: Parameters<typeof insertArtifa
     }
     return insertArtifactAssessment(tx, input, {});
   });
+  await tellFollowers(input.claimId);
+  return recorded;
 }
 
 // ---------------------------------------------------------------------------
@@ -503,9 +518,17 @@ export async function getViewContent(claimId: string, version?: number): Promise
   };
 }
 
+/** The current version as its Steward wrote it, its nodes by id: what a release of the view is made from. Null where there is none. */
+export async function getViewSource(claimId: string): Promise<{ version: number; schema: JsonObject; reason: string | null; created_at: Date; content: Json; revision: number; written_at: Date | null } | null> {
+  const row = (await isView(claimId)) ? await versionOf(rawQuery, claimId) : null;
+  return row
+    ? { version: row.version, schema: row.json_schema, reason: row.reason, created_at: row.created_at, content: row.content, revision: row.revision, written_at: row.revision > 0 ? row.content_at : null }
+    : null;
+}
+
 /** The schema `data` matches at a version, as standard JSON Schema. Null where there is no such version. */
 export async function getViewSchema(claimId: string, version?: number): Promise<JsonObject | null> {
-  if ((await subtypeOf(rawQuery, claimId)) !== "view") return null;
+  if (!(await isView(claimId))) return null;
   const row = await versionOf(rawQuery, claimId, version);
   return row ? servedSchema(row.json_schema) : null;
 }
