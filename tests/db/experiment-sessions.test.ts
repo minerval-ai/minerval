@@ -8,7 +8,7 @@
  * its transcript) is kept, the report filed as a source on
  * the claim it bears on with its pre-registration.
  */
-import { fetchListInForce } from "../../src/services/egress-hosts.js";
+import { sessionListInForce } from "../../src/services/egress-hosts.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
@@ -183,7 +183,7 @@ describe("experiment sessions", () => {
       // other tests have made.
       egress: {
         mode: "allowlist",
-        hosts: (await fetchListInForce()) ? expect.arrayContaining(["huggingface.co"]) : "any",
+        hosts: (await sessionListInForce()) ? expect.arrayContaining(["huggingface.co"]) : "any",
       },
     });
     expect(seen.held).toMatchObject({ status: 403, body: { error: { message: expect.stringContaining("preregister tool") } } });

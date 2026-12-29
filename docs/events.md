@@ -24,6 +24,7 @@ Defined once, in `src/services/event-types.ts`.
 |---|---|---|---|
 | `graph.change` | One entry of the change stream ([allocation.md](allocation.md), "The change stream") | The stream's own filters: `under`, `tags`, `kinds`, `min_credence_delta`, `material_only` | The stream's entry: ids, kind, sizes, a line of text, `page_url` |
 | `correspondent.update` | A Correspondent published an update | `correspondent_id` | The update's id, title, item count, and where to read it |
+| `view.changed` | What a view serves changed ([artifacts.md](artifacts.md), "A view") | `view_id` | What changed (`content`, `schema`, `judgment`, `node` or `state`), the schema version and revision or the node it was, `view_url`, `page_url` |
 | `request.filed` | A request was filed, whatever it bears on | None | The request's id, what it asks, the nodes and sources it bears on, what it bears on that the graph does not hold, who it is asked of if anyone, its price if set, and `page_url` |
 
 The change stream is keyed by node: a request bearing on nodes is a
@@ -31,6 +32,11 @@ The change stream is keyed by node: a request bearing on nodes is a
 only on a source, or on something the graph does not hold yet, is in no
 entry of it. `request.filed` carries every filing, so a client following
 requests misses none.
+
+`view.changed` is read from the rows that hold a view's content, schema and
+judgment and the judgments of the nodes the content presents
+(`src/services/view-change-service.ts`), so it says when to read the view
+again: two writes between two polls are one event, the later.
 
 An event is ids and a summary, never a whole node or an update's body. The
 reader opens what matters with the reads it already has (`get_claim`,
@@ -144,7 +150,8 @@ receiver's own words, so it cannot be used to read what an address answers.
 **How a subscription is woken.** It is a subscriber on the router that
 serves the graph's own agents ([allocation.md](allocation.md), "Events and
 subscriptions"), of kind `webhook`. An event on the log that matches marks
-it; a Correspondent publishing marks its followers directly. The delivery
+it; a view's Steward writing or judging it, and a Correspondent publishing,
+marks its followers directly. The delivery
 tick, on the engine's tick, then reads the event type from the
 subscription's cursor and sends what it finds. The log is only the signal:
 the content is the same read a poll makes. A sweep every quarter hour reads
@@ -253,6 +260,8 @@ administrator's.
 - `tests/db/event-webhooks.test.ts`: subscribing, the challenge, delivery
   through the router, retries, giving up, suspension, rotation, expiry, a
   revoked key, a Correspondent's update.
+- `tests/db/view-changes.test.ts`: each kind of change to what a view
+  serves, by poll and by webhook.
 - `tests/db/event-webhooks-labels.test.ts`: nothing but what anyone may
   read is sent.
 - `tests/db/event-webhooks-split.test.ts`: on a split members-only
