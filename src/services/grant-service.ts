@@ -1014,6 +1014,8 @@ export async function getFundingLabelForJob(
   type: "grant" | "user_order" | "job";
   label: string;
   mandate?: { id: string; title: string };
+  /** The stake a private graph's owner declared in the answer, where a mandate there paid (constitution §VIII.5). */
+  stake?: string;
 } | null> {
   const [grant] = await rawQuery<{ id: string; title: string; public: boolean }>(
     `SELECT id, COALESCE(mandate->>'title', name) AS title,
@@ -1040,7 +1042,10 @@ export async function getFundingLabelForJob(
     [jobId]
   );
   if (job) return { type: "job", label: `a funded ${job.kind.replace(/_/g, " ")} job` };
-  return null;
+  // A job this reader cannot read. Where a private graph paid, it is shown as its owner chose.
+  const { privateFunderOfJob } = await import("./public-funding-service.js");
+  const funder = await privateFunderOfJob(jobId);
+  return funder && { type: "grant", label: `a mandate in ${funder.shown_as}`, ...(funder.stake ? { stake: funder.stake } : {}) };
 }
 
 /**

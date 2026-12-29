@@ -84,9 +84,9 @@ function sentence(s: string): string {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ purchase?: string; return?: string; history?: string; hp?: string }>;
+  searchParams: Promise<{ purchase?: string; return?: string; history?: string; hp?: string; key_for?: string }>;
 }) {
-  const { purchase, return: back, history, hp } = await searchParams;
+  const { purchase, return: back, history, hp, key_for: keyFor } = await searchParams;
   const historyPage = Number.isInteger(Number(hp)) && Number(hp) > 1 ? Number(hp) : 1;
   // Sent here to buy owls for something (a decomposition the balance could
   // not cover): checkout brings the reader back there. Same-site paths only.
@@ -226,6 +226,11 @@ export default async function AccountPage({
       ...recent.map((r) => r.claim_id),
     ].filter((id): id is string => typeof id === "string")
   );
+  // The view a key is to be made for, where the person came from its page.
+  const keyView =
+    keyFor && /^[0-9a-f-]{36}$/i.test(keyFor)
+      ? { id: keyFor, title: (await fetchClaimTexts([keyFor])).get(keyFor) ?? "a view" }
+      : null;
   const grantByJob = new Map(grants.map((g) => [g.budget_job_id, g]));
   const jobNames = new Map<string, JobName>(
     jobs.map((j) => {
@@ -669,13 +674,15 @@ export default async function AccountPage({
             Keys authenticate requests to the Minerval API as you (header <code>x-api-key</code>).
             Create one for each surface
             {extensionOn && <>, a CLI or the browser extension,</>} so that each can be revoked on
-            its own.
+            its own. A key that only reads changes nothing and spends nothing. For a site that shows one view,
+            make its key from the view&rsquo;s page.
           </p>
           <div className={myLabels?.must_choose || graphLabels.length > 0 ? "acct-side acct-side-wide" : "acct-side"}>
             <KeyCreator
               extension={extensionOn}
               labels={myLabels}
               graphLabels={graphLabels}
+              view={keyView}
               organizations={orgs
                 .filter((o) => o.role === "admin" || (o.permissions ?? []).length > 0)
                 .map((o) => ({ id: o.id, name: o.name }))}
@@ -705,6 +712,17 @@ export default async function AccountPage({
                       {k.name}
                       {k.acting_for && (
                         <span className="acct-detail">acts as {orgs.find((o) => o.id === k.acting_for)?.name ?? "an organization"}</span>
+                      )}
+                      {k.read_only && (
+                        <span className="acct-detail">
+                          {k.view_id ? (
+                            <>
+                              reads <Link href={`/claims/${k.view_id}`}>one view</Link>
+                            </>
+                          ) : (
+                            "only reads"
+                          )}
+                        </span>
                       )}
                     </td>
                     {keyLabels && <td>{k.label ? <code>{k.label}</code> : null}</td>}

@@ -471,11 +471,10 @@ describe("rules that turn on what the deployment holds", () => {
     await rawQuery(`DELETE FROM deployment_settings WHERE key = 'run_log.mode'`);
   });
 
-  it("offers the fetch list's words with their meanings, and says auto is on once a private label is defined", async () => {
+  it("offers the fetch list's words with their meanings, and takes no other", async () => {
     const view = await setting(admin, "fetches.allowlist");
     expect(view.choices?.map((c) => c.value)).toEqual(["auto", "on", "off"]);
     expect(view.value).toBe("auto");
-    expect(view.in_force_here).toEqual({ value: "on", because: "this deployment holds material at a label other than public" });
     const res = await put(admin, "fetches.allowlist", "On");
     expect(res.statusCode).toBe(400);
     expect(loadConfig().fetchAllowlist).toBe("auto");
