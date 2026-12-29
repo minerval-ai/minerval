@@ -130,6 +130,29 @@ describe("on the public graph", () => {
     expect(offline.detail).not.toBeNull();
   });
 
+  it("says a read failed, rather than that nothing is there, when no fixture has the address", async () => {
+    const { data } = await load(undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const outages: Array<[string, () => void]> = [
+      ["500", () => fetchMock.mockResolvedValue(answer(500, {}))],
+      ["503", () => fetchMock.mockResolvedValue(answer(503, {}))],
+      ["429", () => fetchMock.mockResolvedValue(answer(429, {}))],
+      ["unreachable", () => fetchMock.mockRejectedValue(new TypeError("fetch failed"))],
+    ];
+    for (const [name, set] of outages) {
+      set();
+      expect(await data.loadClaim(ID), name).toEqual({ detail: null, source: "live", failed: true });
+      expect(await data.loadSourcePage(ID), name).toEqual({ page: null, source: "live", failed: true });
+      expect(await data.loadArgument(ID), name).toEqual({ page: null, source: "live", failed: true });
+    }
+    for (const status of [400, 404]) {
+      fetchMock.mockResolvedValue(answer(status, {}));
+      expect(await data.loadClaim(ID), String(status)).toEqual({ detail: null, source: "live" });
+      expect(await data.loadSourcePage(ID), String(status)).toEqual({ page: null, source: "live" });
+      expect(await data.loadArgument(ID), String(status)).toEqual({ page: null, source: "live" });
+    }
+  });
+
   it("but never for a read the API refused as members-only, whatever this app was told", async () => {
     const { data } = await load(undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -226,7 +249,9 @@ describe("in a members-only deployment", () => {
     for (const status of [401, 403, 404, 500]) {
       const { data } = await load("members");
       fetchMock.mockResolvedValue(answer(status, { error: "no" }));
-      expect(await data.loadClaim("inflation-2022"), String(status)).toEqual({ detail: null, source: "live" });
+      expect(await data.loadClaim("inflation-2022"), String(status)).toEqual({
+        detail: null, source: "live", ...(status === 500 ? { failed: true } : {}),
+      });
       expect((await data.loadClaims()).results, String(status)).toEqual([]);
       expect((await data.loadSourcePage("anything")).page, String(status)).toBeNull();
       expect((await data.loadArgument("anything")).page, String(status)).toBeNull();

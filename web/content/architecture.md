@@ -603,7 +603,17 @@ change, and one when a contribution of the account's is accepted
 (migration 0241). The backfill (`src/workers/candidate-embedding-backfill.ts`)
 gives one to every row that lacks it, `sweeps.candidate_embedding_backfill_per_tick`
 every five minutes; until then a candidate is found by the whole query as a
-phrase in its note or a mandate's terms. `search_candidates` and
+phrase in its note or a mandate's terms. When the query itself cannot be
+embedded, the search returns the candidates whose note or terms share any of
+its words, and its result carries a `note` that says so and why.
+
+A mandate is a candidate while it has not ended and has not spent its budget,
+by the test that pauses one (`tendMandates`): money held for work under way
+is not spent. The test reads the escrow each time, so a mandate that is
+topped up is a candidate again at once. Each mandate is shown with its
+budget, what of it is uncommitted and what is held.
+
+`search_candidates` and
 `get_candidate` (`src/llm/tools/candidate-tools.ts`) are offered to every
 agent that has the report tools, all but the Solver, whose tools are its
 instruments. `query_sql` reads `accounts` (the people and organizations a
@@ -621,10 +631,13 @@ to the nodes the request bears on and the mandates scoped to them, searches
 the request, each with a reason of at most 400 characters. Retrieval finds
 candidates and never decides (§VII.4). Whoever filed the request is never
 named (`submit_matches` refuses it), nor a suspended or guest account, nor a
-mandate that has ended. What it names is written on the request (`requests.matches`,
+mandate that has ended or spent its budget. What it names is written on the request (`requests.matches`,
 `matched_at`, `matched_run_id`), so the matches keep the request's label,
 and each request's read carries `matches` with names: null until a matching
-run has read it, empty when it named no one. A mandate named finds the
+run has read it, empty when it named no one. When a search by meaning failed
+in the run and none ran, a finding of no one is not recorded: `matches` stays
+null, and the filing run is told why. A match found on words alone is
+recorded. A mandate named finds the
 request in its inbox (`raiseMatchedRequest`,
 `src/services/maintenance-funding.ts`), with the matcher's reason, beside the
 General mandate's item for the same ledger row; its program officers decide
