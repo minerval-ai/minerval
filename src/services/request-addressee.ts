@@ -34,7 +34,7 @@
 import { rawQuery, type TxQuery } from "../db/client.js";
 import { currentLabel } from "../llm/usage-context.js";
 import { CLOSED_REQUEST_STATES } from "../schemas/kinds.js";
-import { normalizeDomain } from "./organization-domains.js";
+import { domainShownSql, normalizeDomain } from "./organization-domains.js";
 
 export class AddresseeError extends Error {
   constructor(
@@ -97,15 +97,13 @@ export function normalizeAddresseeIdentifier(raw: string | null | undefined): st
  * The account a request is asked of, as SQL over a `requests` row aliased
  * `alias`: the account or organization named, else the organization that
  * holds the domain it is addressed by, once one shows it (the test
- * publisher pages use: confirmed, not removed, and failing for no longer
- * than the grace period). Null where it is asked of nobody here.
+ * publisher pages use, domainShownSql). Null where it is asked of nobody here.
  */
 export function addresseeAccountSql(alias = "r"): string {
   return `COALESCE(${alias}.addressee_account_id, (
     SELECT od.organization_id FROM organization_domains od
      WHERE ${alias}.addressee_identifier = 'domain:' || od.domain
-       AND od.removed_at IS NULL AND od.confirmed_at IS NOT NULL
-       AND (od.failing_since IS NULL OR od.failing_since > now() - interval '7 days')
+       AND ${domainShownSql("od")}
      ORDER BY od.confirmed_at LIMIT 1))`;
 }
 

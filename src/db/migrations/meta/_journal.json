@@ -1797,8 +1797,15 @@
     {
       "idx": 256,
       "version": "7",
-      "when": 1798567352061,
-      "tag": "0256_running_spend",
+      "when": 1798075207736,
+      "tag": "0256_domain_judgment",
+      "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1798567663550,
+      "tag": "0257_running_spend",
       "breakpoints": true
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "id": "6a133e21-3c9c-45d0-8d05-a0bd5c2b87fc",
+  "id": "1b5cc2c3-ec8b-490d-b1da-1164dee7800d",
   "prevId": "6aecc3dd-8aca-42f3-be64-fa7a4d2d45cb",
   "version": "7",
   "dialect": "postgresql",
@@ -721,12 +721,6 @@
         },
         "retry_after": {
           "name": "retry_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "run_started_at": {
-          "name": "run_started_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -21772,12 +21766,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "action_id": {
-          "name": "action_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "request_id": {
           "name": "request_id",
           "type": "text",
@@ -21904,28 +21892,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_llm_usage_action": {
-          "name": "idx_llm_usage_action",
-          "columns": [
-            {
-              "expression": "action_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "action_id IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -25615,6 +25581,36 @@
         "last_error": {
           "name": "last_error",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "judged_name": {
+          "name": "judged_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "judged_theirs": {
+          "name": "judged_theirs",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "judged_reason": {
+          "name": "judged_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "judged_at": {
+          "name": "judged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "judging_since": {
+          "name": "judging_since",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

@@ -57,6 +57,7 @@ import {
 } from "../published-page/verify.js";
 import { createContribution } from "./contribution-service.js";
 import { keyIdOf, parsePublicKey } from "./mirror-batch.js";
+import { domainShownSql } from "./organization-domains.js";
 import { getPromptSet } from "./prompt-set.js";
 import { enqueueContribution, enqueueSteward } from "./queue-service.js";
 
@@ -96,8 +97,7 @@ interface PublisherRow {
 
 const PUBLISHER_COLUMNS = `p.id, p.account_id, p.key_id, p.public_key, p.hosting, p.declared_interest, p.registered_at, p.retired_at, c.display_name AS name,
   p.deployment_id, (SELECT d.name FROM deployments d WHERE d.id = p.deployment_id) AS deployment_name, p.continues_key_id,
-  (SELECT od.domain FROM organization_domains od WHERE od.organization_id = p.account_id AND od.removed_at IS NULL AND od.confirmed_at IS NOT NULL
-      AND (od.failing_since IS NULL OR od.failing_since > now() - interval '7 days')
+  (SELECT od.domain FROM organization_domains od WHERE od.organization_id = p.account_id AND ${domainShownSql("od")}
     ORDER BY od.failing_since IS NOT NULL, od.confirmed_at DESC LIMIT 1) AS domain`;
 
 /** The longest statement of interest a registration carries. A backstop: it is a sentence or two shown on a public page. */
@@ -1251,7 +1251,7 @@ export async function publisherRecord(accountId: string): Promise<Record<string,
   return {
     account_id: accountId,
     name: registrations[0]!.name,
-    // A verified domain says the organization controls DNS for it, and nothing more.
+    // Shown only where the organization controls it and it was found to be theirs (organization-domains.ts).
     domain: registrations[0]!.domain,
     registrations: registrations.map((r) => ({
       key_id: r.key_id,
