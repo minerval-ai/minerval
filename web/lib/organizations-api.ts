@@ -374,13 +374,14 @@ export interface DomainView {
   id: string;
   domain: string;
   record: { name: string; type: "TXT"; value: string };
-  state: "waiting" | "confirmed" | "unconfirmed" | "lapsed";
+  state: "waiting" | "looking" | "not_theirs" | "confirmed" | "unconfirmed" | "lapsed";
   added_at: string;
   verified_at: string | null;
   confirmed_at: string | null;
   unconfirmed_since: string | null;
   last_checked_at: string | null;
   last_error: string | null;
+  finding: string | null;
   in_words: string;
 }
 
