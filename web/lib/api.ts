@@ -121,6 +121,7 @@ function pathSegment(id: string): string {
 }
 
 import type { PublishedPageSummary, PublishedPageView } from "./published";
+import type { ReleasedView } from "./types";
 import type { LayerDifferences, LayerNode, NodeAtLayer, PublishedLayer, PublishedLayerSummary } from "./published-layers";
 import type { ListedTool } from "./tool-catalog";
 import type { GraphEdges, GraphLayout, GraphTags, GraphTagView } from "./graph";
@@ -1082,6 +1083,17 @@ export async function fetchPublishedLayerNodes(
 // One published page in the shape of a node's page, with its record.
 export async function fetchPublishedPage(id: string, pkg?: number): Promise<PublishedPageView> {
   return apiGet<PublishedPageView>(`/published-pages/${pathSegment(id)}${pkg ? `?package=${pkg}` : ""}`);
+}
+
+// A view a private graph released (docs/private-graphs.md, "A view released to everyone").
+// Null where there is none with that id, or none at that schema version.
+export async function fetchReleasedView(id: string, version?: number): Promise<ReleasedView | null> {
+  try {
+    return await apiGet<ReleasedView>(`/released-views/${pathSegment(id)}${version ? `?version=${version}` : ""}`);
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 400)) return null;
+    throw err;
+  }
 }
 
 // One package exactly as signed, with the publisher's key as the graph holds it.

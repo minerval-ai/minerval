@@ -117,7 +117,7 @@ describe("with public the only label", () => {
       await publicOnly(tx);
       return catalog(tx);
     });
-    expect(now.labelled.length).toBe(163);
+    expect(now.labelled.length).toBe(165);
     expect(now.secured).toEqual([]);
     expect(now.policies).toEqual({});
     expect(now.judgmentGuards).toEqual([]);
@@ -219,13 +219,13 @@ describe("defining a second label", () => {
       return { during, after: await catalog(tx) };
     });
     expect(during.secured).toEqual(during.labelled);
-    expect(during.policies).toEqual({ label_clearance: 163, label_own_insert: 163, label_sql_read: 163 });
+    expect(during.policies).toEqual({ label_clearance: 165, label_own_insert: 165, label_sql_read: 165 });
     expect(during.judgmentGuards).toEqual(["argument_evaluations", "artifact_assessments", "assessments", "quantity_estimates", "question_assessments"]);
     expect(during.collisionGuards).toBeGreaterThan(30);
     // Every labelled table keeps a row's label as it was written.
-    expect(during.labelFixedGuards).toBe(163);
+    expect(during.labelFixedGuards).toBe(165);
     // And lets a cleared connection change or delete one only at its own label.
-    expect(during.ownLabelGuards).toBe(163);
+    expect(during.ownLabelGuards).toBe(165);
     expect(after.secured).toEqual([]);
     expect(after.policies).toEqual({});
     expect(after.judgmentGuards).toEqual([]);
