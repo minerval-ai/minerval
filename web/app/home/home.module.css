@@ -82,6 +82,7 @@ fieldset.where b, .providers b { font-weight: 600; color: var(--ink); margin-rig
 
 /* A choice that belongs to the one above it. */
 fieldset.where label.nested { margin: 0.2rem 0 0.2rem 1.4rem; padding: 0.5rem 0.7rem; border-left: 2px solid var(--rule); background: var(--paper-sunk); }
+fieldset.where input.stake { display: block; width: 100%; margin-top: 0.4rem; padding: 0.35rem 0.5rem; font: inherit; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); }
 
 /* What leaves a graph: the gate's setting and the wordings at it. */
 .gate { display: grid; gap: 0.7rem; max-width: 40rem; margin-top: 0.9rem; font-family: var(--sans); font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft); }

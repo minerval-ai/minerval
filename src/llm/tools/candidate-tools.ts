@@ -11,7 +11,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 type Tool = Anthropic.Tool;
-import { getCandidate, searchCandidates, type MatchKind } from "../../services/request-matching-service.js";
+import { getCandidate, searchCandidates, type MatchKind, type MeaningSearch } from "../../services/request-matching-service.js";
 
 export const SEARCH_CANDIDATES_TOOL = "search_candidates";
 export const GET_CANDIDATE_TOOL = "get_candidate";
@@ -27,7 +27,10 @@ export const CANDIDATE_TOOL_DEFINITIONS: Tool[] = [
       "of its most recent accepted contributions. The whole query is also matched as a phrase in notes and in " +
       "mandates' titles, objectives and scope keywords, which finds a candidate whose vector is not yet made " +
       "(a new mandate, a note just changed). Returns up to `limit` accounts and up to `limit` mandates, " +
-      "closest first, each with its id, name, note and similarity.",
+      "closest first, each with its id, name, note and similarity, and for a mandate its money in owls: its " +
+      "budget, what of it is uncommitted, and what is held for work under way, some of which may come back. A " +
+      "mandate that has ended or spent its budget is not returned. When the query could not be searched by " +
+      "meaning, the results are those that share any of its words, and `note` says so and why.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -40,9 +43,10 @@ export const CANDIDATE_TOOL_DEFINITIONS: Tool[] = [
   {
     name: GET_CANDIDATE_TOOL,
     description:
-      "One account or mandate in full: its capability note; for a mandate, its objective and scope; for an " +
+      "One account or mandate in full: its capability note; for a mandate, its objective, scope and money; for an " +
       "account, up to five of its accepted contributions with the node each is on: those to the nodes " +
-      "`request_id`'s request bears on when given, else its most recent.",
+      "`request_id`'s request bears on when given, else its most recent. A mandate that has ended or spent its " +
+      "budget is not returned.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -61,8 +65,13 @@ export interface CandidateTools {
   execute(name: string, input: Record<string, unknown>): Promise<string | null>;
 }
 
-/** `onShown` hears every candidate a call returned, for a caller that records only what it was shown. */
-export function createCandidateTools(opts: { onShown?: (kind: MatchKind, id: string) => void } = {}): CandidateTools {
+/**
+ * `onShown` hears every candidate a call returned, for a caller that records
+ * only what it was shown; `onSearched` hears whether each search ran by meaning.
+ */
+export function createCandidateTools(
+  opts: { onShown?: (kind: MatchKind, id: string) => void; onSearched?: (how: MeaningSearch) => void } = {}
+): CandidateTools {
   return {
     definitions: CANDIDATE_TOOL_DEFINITIONS,
     async execute(name, input) {
@@ -71,16 +80,23 @@ export function createCandidateTools(opts: { onShown?: (kind: MatchKind, id: str
         if (!query) return JSON.stringify({ error: `${SEARCH_CANDIDATES_TOOL} requires a query` });
         const asked = Number(input.limit);
         const limit = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), 20) : 8;
-        const hits = await searchCandidates(query, limit);
+        const { candidates: hits, meaningSearch, note } = await searchCandidates(query, limit);
+        opts.onSearched?.(meaningSearch);
         for (const h of hits) opts.onShown?.(h.kind, h.id);
-        return JSON.stringify({ query, count: hits.length, candidates: hits });
+        return JSON.stringify({ query, count: hits.length, ...(note ? { note } : {}), candidates: hits });
       }
       if (name === GET_CANDIDATE_TOOL) {
         const kind: MatchKind = input.kind === "mandate" ? "mandate" : "account";
         const id = String(input.id ?? "").trim();
         const requestId = typeof input.request_id === "string" && input.request_id.trim() ? input.request_id.trim() : null;
         const found = id ? await getCandidate(kind, id, requestId).catch(() => null) : null;
-        if (!found) return JSON.stringify({ error: `No ${kind} ${id} on this graph that can be read as a candidate.` });
+        if (!found) {
+          return JSON.stringify({
+            error:
+              `No ${kind} ${id} on this graph that can be read as a candidate` +
+              (kind === "mandate" ? `: there is none, or it has ended or spent its budget.` : `.`),
+          });
+        }
         opts.onShown?.(kind, found.id);
         return JSON.stringify(found);
       }

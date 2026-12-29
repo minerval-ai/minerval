@@ -3,11 +3,13 @@
  * (docs/events.md).
  *
  * An event type is a name, the arguments that narrow it, and the payload
- * each occurrence carries. There are three, and each is a window on reads
+ * each occurrence carries. There are four, and each is a window on reads
  * the graph already serves: `graph.change` is the change stream
  * (graph-change-service.ts), entry for entry and cursor for cursor;
  * `correspondent.update` is a Correspondent publishing
- * (correspondent-service.ts); and `request.filed` is a request being filed
+ * (correspondent-service.ts); `view.changed` is what a
+ * program that shows a view is served having changed
+ * (view-change-service.ts); and `request.filed` is a request being filed
  * (request-service.ts), whatever it bears on. The change stream is keyed by
  * node, so a request bearing only on a source, or on something the graph
  * does not hold yet, is in no entry of it; this carries every one. Payloads are ids and summaries, never a whole
@@ -34,8 +36,10 @@ import {
   runGraphChanges,
   toMicroIso,
 } from "./graph-change-service.js";
+import { VIEW_CHANGES, viewChangesAfter } from "./view-change-service.js";
+import { isView } from "./view-service.js";
 
-export const EVENT_NAMES = ["graph.change", "correspondent.update", "request.filed"] as const;
+export const EVENT_NAMES = ["graph.change", "correspondent.update", "request.filed", "view.changed"] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
 export type DeliveryMode = "poll" | "webhook";
@@ -181,6 +185,34 @@ export function eventTypes(modes: DeliveryMode[] = ["poll", "webhook"]): EventTy
         },
       },
     },
+    {
+      name: "view.changed",
+      description:
+        "What get_view serves for one view changed. `change` says how: " +
+        Object.entries(VIEW_CHANGES).map(([k, words]) => `${k} (${words.charAt(0).toLowerCase()}${words.slice(1, -1)})`).join("; ") +
+        ". Each event is ids and versions, not the content; read that with get_view. Several writes between two reads are " +
+        "one event, the latest.",
+      delivery: modes,
+      inputSchema: {
+        type: "object",
+        properties: { view_id: { type: "string", format: "uuid", description: "The view to follow: its node id" } },
+        required: ["view_id"],
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: "object",
+        properties: {
+          view_id: { type: "string" },
+          change: { type: "string", enum: Object.keys(VIEW_CHANGES) },
+          schema_version: { type: ["integer", "null"], description: "On schema and content: the version" },
+          revision: { type: ["integer", "null"], description: "On content: how many times that version's content has been written" },
+          fidelity: { type: ["string", "null"], description: "On judgment: the fidelity recorded" },
+          node_id: { type: ["string", "null"], description: "On node: which node" },
+          view_url: { type: "string", description: "Where the content is read, at the current version" },
+          page_url: { type: "string" },
+        },
+      },
+    },
   ];
 }
 
@@ -209,6 +241,12 @@ export function validateArguments(
     const extra = Object.keys(args)[0];
     if (extra) return bad(`request.filed takes no arguments, not "${extra}".`);
     return { ok: true, name: eventName, arguments: {} };
+  }
+  if (eventName === "view.changed") {
+    const extra = Object.keys(args).find((k) => k !== "view_id");
+    if (extra) return bad(`view.changed takes view_id only, not "${extra}".`);
+    if (typeof args.view_id !== "string" || !UUID_RE.test(args.view_id)) return bad("view.changed needs view_id, a view's node id.");
+    return { ok: true, name: eventName, arguments: { view_id: args.view_id.toLowerCase() } };
   }
   if (eventName === "correspondent.update") {
     const extra = Object.keys(args).find((k) => k !== "correspondent_id");
@@ -282,6 +320,9 @@ export async function pollEvents(input: PollInput): Promise<{ ok: true; page: Ev
     const c = await getCorrespondent(String(checked.arguments.correspondent_id));
     if (!c) return { ok: false, code: "INVALID_PARAMS", message: "correspondent_id names no Correspondent." };
   }
+  if (checked.name === "view.changed" && !(await isView(String(checked.arguments.view_id)))) {
+    return { ok: false, code: "INVALID_PARAMS", message: "view_id names no view that you read." };
+  }
   if (input.cursor == null) {
     return { ok: true, page: { events: [], cursor: cursorNow(), truncated: false, hasMore: false } };
   }
@@ -300,7 +341,9 @@ export async function pollEvents(input: PollInput): Promise<{ ok: true; page: Ev
       ? await graphChangePage(checked.arguments, cursor, limit)
       : checked.name === "request.filed"
         ? await requestFiledPage(cursor, limit)
-        : await correspondentUpdatePage(String(checked.arguments.correspondent_id), cursor, limit);
+        : checked.name === "view.changed"
+          ? await viewChangedPage(String(checked.arguments.view_id), cursor, limit)
+          : await correspondentUpdatePage(String(checked.arguments.correspondent_id), cursor, limit);
   if (!page.ok) return page;
   return { ok: true, page: { ...page.page, truncated } };
 }
@@ -351,6 +394,19 @@ async function correspondentUpdatePage(correspondentId: string, cursor: string, 
       feed_url: `${api}/correspondents/${correspondentId}/feed`,
     },
     cursor: encodeChangeCursor(u.at, u.id),
+  }));
+  return { ok: true, page: { events, cursor: events.at(-1)?.cursor ?? cursor, hasMore: rows.length > limit } };
+}
+
+async function viewChangedPage(viewId: string, cursor: string, limit: number): Promise<PageResult> {
+  const rows = await viewChangesAfter(viewId, decodeChangeCursor(cursor)!, limit + 1);
+  const api = loadConfig().publicApiBaseUrl.replace(/\/$/, "");
+  const events = rows.slice(0, limit).map(({ id, at, ...change }) => ({
+    eventId: id,
+    name: "view.changed" as const,
+    timestamp: at,
+    data: { view_id: viewId, ...change, view_url: `${api}/claims/${viewId}/view`, page_url: `${webBase()}/claims/${viewId}` },
+    cursor: encodeChangeCursor(at, id),
   }));
   return { ok: true, page: { events, cursor: events.at(-1)?.cursor ?? cursor, hasMore: rows.length > limit } };
 }

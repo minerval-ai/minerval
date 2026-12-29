@@ -3,6 +3,7 @@ import Link from "next/link";
 import { loadArgument } from "@/lib/data";
 import { ARGUMENT_FIXTURE_IDS } from "@/lib/fixtures-argument";
 import { ArgumentView } from "@/components/argument/ArgumentView";
+import { GraphUnread } from "@/components/GraphUnread";
 import { PageHead } from "@/components/PageHead";
 
 export async function generateMetadata({
@@ -24,7 +25,8 @@ export async function generateMetadata({
 // logs point at arguments here, as they point at claims at /claims/:id.
 export default async function ArgumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { page, source } = await loadArgument(id);
+  const { page, source, failed } = await loadArgument(id);
+  if (failed) return <GraphUnread />;
   if (!page) {
     return (
       <div className="col">
