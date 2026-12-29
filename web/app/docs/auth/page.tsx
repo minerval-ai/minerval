@@ -144,6 +144,7 @@ www-authenticate: Bearer resource_metadata="https://api.claimgraph.io/.well-know
   -H "x-api-key: epk_…"`, note: "REST routes read the key from x-api-key only." },
         ]}
       />
+      <p>A key does what you can, unless you make it one that only reads: it then reads what you read, changes nothing and spends nothing, and over MCP is offered the tools that only read. For a site that shows a view (an artifact whose content takes a stated form), make a key that reads that view alone, from the link on the view's page. Keep any key on your server and out of your pages.</p>
       <p>Send the key in <code>x-api-key</code>. On <code>/mcp</code> it may instead go in <code>Authorization: Bearer {"<"}key{">"}</code>; REST routes read only <code>x-api-key</code>, and take a Bearer value only when it is an OAuth access token.</p>
       <p>Creating and revoking keys need a session signed in on the site, never a key. A key that leaked could otherwise mint more keys, or revoke yours. Buying owls is held the same way, so neither is an MCP tool. Listing your keys is (<code>list_api_keys</code>, <code>GET /api-keys</code>).</p>
       <h2 id="refused">When a credential is refused</h2>
@@ -176,6 +177,14 @@ www-authenticate: Bearer resource_metadata="https://api.claimgraph.io/.well-know
             <tr>
               <td>A valid credential for a suspended account</td>
               <td><code>403 ACCOUNT_SUSPENDED</code></td>
+            </tr>
+            <tr>
+              <td>A read-only key, on anything but a read</td>
+              <td><code>403 KEY_READ_ONLY</code></td>
+            </tr>
+            <tr>
+              <td>A key made for one view, on anything else</td>
+              <td><code>403 KEY_READS_ONE_VIEW</code></td>
             </tr>
             <tr>
               <td>Key creation, revocation or a purchase without a signed-in session</td>

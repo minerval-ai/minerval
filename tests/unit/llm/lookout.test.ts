@@ -85,6 +85,7 @@ vi.mock("../../../src/config.js", () => ({
   loadConfig: () => ({ lookoutModel: "openai/gpt-6-luna" }),
 }));
 vi.mock("../../../src/llm/usage-context.js", () => ({
+  currentLabel: () => "public",
   runBudget: () => null,
   budgetRefusal: () => null,
   withAgent: (_a: string, fn: () => unknown) => fn(),

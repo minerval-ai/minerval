@@ -196,15 +196,12 @@ plain HTTP request by forwarding it to port 80, of a host the session may
 reach that resolves to public addresses. Anything else is refused with the
 reason.
 
-A session may reach what the deployment's own agents may fetch from, so
-that the copy of Minerval it runs reads sources as the deployment does,
-and the package registries (`sessionHosts` in
+Which hosts a session may reach (`sessionHosts` in
 `src/workers/eval-session-executor.ts`):
 
-- where the deployment holds its agents' fetches to a list
-  (`fetches.allowlist`, in force by default where it holds material at a
-  label other than `public`; [egress.md](egress.md)), the hosts on that list
-  and on `EVAL_SESSION_ALLOWED_HOSTS` (the npm and Python registries unless
+- where it is held to the fetch list (`fetches.allowlist`: by default,
+  where it works beside private material; [egress.md](egress.md)), the
+  hosts on that list and on `EVAL_SESSION_ALLOWED_HOSTS` (the npm and Python registries unless
   more are listed);
 - where it does not, as on the public graph, any public host.
 

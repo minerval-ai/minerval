@@ -51,7 +51,7 @@ import {
 import type { SessionLauncher } from "../services/session-launcher.js";
 import { RequestDeltas, startGateway, type Gateway } from "../services/session-gateway.js";
 import { storedModelPrices } from "../services/model-price-service.js";
-import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
+import { fetchHosts, sessionListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
 import { getOrCreateSource } from "../services/source-service.js";
@@ -230,12 +230,12 @@ async function deliver(session: ExperimentSessionRow): Promise<void> {
 
 /**
  * Where a session's container may reach through the gateway: as for eval
- * sessions, the deployment's own fetch list where it holds its agents to one,
- * with the session's own list (experiment_sessions.allowed_hosts); any public
- * host where it does not. Asked at each request.
+ * sessions, the fetch list with the session's own
+ * (experiment_sessions.allowed_hosts) where a session is held to one
+ * (egress-hosts.ts, sessionListInForce); any public host where it is not. Asked at each request.
  */
 export async function experimentSessionHosts(): Promise<readonly string[] | "any"> {
-  if (!(await fetchListInForce())) return "any";
+  if (!(await sessionListInForce())) return "any";
   return [...new Set([...loadConfig().experimentSessionAllowedHosts, ...fetchHosts()])];
 }
 
