@@ -61,7 +61,7 @@ export interface Audit {
 
 async function auditOne(
   tx: TxQuery,
-  g: { id: string; status: string; job_id: string; user_id: string; budget: string; completed_at: Date | null }
+  g: { id: string; status: string; job_id: string; user_id: string; budget: string; completed_at: string | null }
 ): Promise<AuditRow> {
   const money = await grantEscrowBreakdown({ id: g.id, budgetJobId: g.job_id }, tx);
   const [usage] = await tx.query<{ at_close: string; after_close: string }>(
@@ -132,9 +132,10 @@ export async function auditRefunds(): Promise<Audit> {
         job_id: string;
         user_id: string;
         budget: string;
-        completed_at: Date | null;
+        /** As Postgres writes it: a Date drops the microseconds, and spend in the close's own millisecond would read as after it. */
+        completed_at: string | null;
       }>(
-        `SELECT g.id, g.status, j.id AS job_id, j.user_id, j.budget_micro_usd::bigint AS budget, j.completed_at
+        `SELECT g.id, g.status, j.id AS job_id, j.user_id, j.budget_micro_usd::bigint AS budget, j.completed_at::text AS completed_at
            FROM grants g JOIN budget_jobs j ON j.id = g.budget_job_id
           WHERE g.status IN ('completed', 'cancelled')
           ORDER BY j.completed_at NULLS FIRST, g.id`
