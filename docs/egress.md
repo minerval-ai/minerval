@@ -6,8 +6,8 @@ it has read to a host the planter runs: in an address it fetches, or, where
 the agent runs code, in any request at all. A deployment can hold its
 agents to a list of hosts it trusts. There are three lists, one for the
 agents' fetches, one for eval sessions' containers and one for experiment
-sessions' containers. Each is on by default where it matters, and each can
-be turned off.
+sessions' containers. The first is an administrator's to turn on; the other
+two are on by default where the sessions work beside private material.
 
 The code: `src/services/egress-hosts.ts` (matching, when the fetch list is
 in force, the refusal), `src/egress-lists.ts` (the lists a deployment
@@ -38,7 +38,7 @@ names the host and says what the run can do instead.
 
 | Setting | | Environment variable |
 |---|---|---|
-| `fetches.allowlist` | `"auto"`, the starting value: in force where the deployment defines a label of its own besides `public`; where it defines none, in force for a run at an account's private graph's label ([private-graphs.md](private-graphs.md)) and for no other run, and off on the public graph, where research reads the whole web and has nothing private to send. `"on"` and `"off"` say so whatever the deployment holds. | `FETCH_ALLOWLIST` |
+| `fetches.allowlist` | `"auto"`, the starting value: agents' fetches may go to any host, at every label, and a session's container (below) is held to the list where it works beside private material. `"on"`: both are held to it, whatever the deployment holds. `"off"`: neither is. | `FETCH_ALLOWLIST` |
 | `fetches.allowed_hosts` | The list. Left unset, the starter list: scholarly resolvers and indexes, preprint servers, the large publishers (a DOI redirects to its publisher), reference works, the Internet Archive, and official statistics and publications. Set to nothing, no host. | `FETCH_ALLOWED_HOSTS` |
 
 Both are the administrators' to change on the Settings page, and both
@@ -55,6 +55,17 @@ identifier tool resolves to.
 **What a run is told.** A run held to the list that has a tool taking an
 address is told, in its first message, that the list exists, why, what it
 costs, and which hosts are on it.
+
+**What it costs, and why it is off to start with.** Most of what an agent
+goes out for is on hosts nobody listed ahead of time: a company's own
+announcement, a news report, a blog, the feed a lookout is asked to follow.
+Under the starter list a lookout at a private graph's label can search for
+these and open none of them. With the list off, an instruction planted in
+something a run reads can ask it to fetch an address with private text
+written into it, to a host the planter runs. `private_runs.fetches` =
+`"given"` (below) narrows that way out and leaves the web readable. A
+deployment whose material calls for more turns the list on and adds the
+hosts its work needs.
 
 **Beside the rule on addresses.** `private_runs.fetches` = `"given"`
 ([architecture.md](architecture.md), "The addresses a tool takes") says
@@ -106,19 +117,21 @@ alone would not be enough: the container's network is what is held
 | `eval_sessions.allowed_hosts` | Hosts a session may reach besides those the deployment's agents may fetch from. Starts at the npm and Python package registries: the checkout, the model calls and the graph come through the gateway itself. | `EVAL_SESSION_ALLOWED_HOSTS` |
 | `fetches.proxy_checks_addresses` | Set on the machine where every fetch goes through a proxy that resolves each host and refuses a non-public address, so a fetch leaves the name to it. The runner sets it in a session's copy of Minerval, whose network resolves no outside name. Off, the starting value. | `FETCH_PROXY_CHECKS_ADDRESSES` |
 
-A session may reach what the deployment's own agents may fetch from, so the
-copy of Minerval it runs reads sources as the deployment does: where the
-fetch list is in force, the hosts on it and on `eval_sessions.allowed_hosts`;
-where it is not, as on the public graph, any public host.
+A session held to the list reaches the hosts on it and on
+`eval_sessions.allowed_hosts`. It is held where `fetches.allowlist` is
+`"on"`, and under `"auto"` where the session works beside private material:
+in a deployment that defines a label of its own besides `public`, and on an
+open graph at a private graph's label. Elsewhere, as at `public` on the
+public graph, it reaches any public host. The agents in the copy of Minerval
+it runs are then held to the list too, and told so.
 
 Held to the list, a session that cannot be confined does not run: the
 launcher refuses to start a container it can see would reach more than the
 gateway, and the container's own probe catches what the launcher cannot
 see. Either way it is given nothing first.
 
-**What it does not close.** Where the deployment's agents may fetch from any
-public host, so may the session's container, and code the session writes
-can send what the container holds (its checkout, and what it read from the
+**What it does not close.** Where a session may reach any public host, code it
+writes can send what the container holds (its checkout, and what it read from the
 graph at its label) to any public host. That is the deployment's own
 choice for its agents, where it holds nothing but public material, and the
 session is held to it. A listed registry accepts uploads from anyone

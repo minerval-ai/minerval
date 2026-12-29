@@ -9,7 +9,7 @@
  * claim's inbox; and a session a dead worker left running is closed as
  * orphaned with its container stopped.
  */
-import { fetchListInForce } from "../../src/services/egress-hosts.js";
+import { sessionListInForce } from "../../src/services/egress-hosts.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
 import type { AddressInfo } from "node:net";
@@ -188,12 +188,12 @@ describe("eval sessions", () => {
       brief: BRIEF,
       claims: [{ id: claim }],
       graph: { mcp_path: "/mcp" },
-      // The deployment's own fetch list where it holds its agents to one, any
+      // The fetch list where the session is held to it, any
       // host where it does not; which, here, depends on the labels the
       // database's other tests have made.
       egress: {
         mode: "allowlist",
-        hosts: (await fetchListInForce()) ? expect.arrayContaining(["registry.npmjs.org"]) : "any",
+        hosts: (await sessionListInForce()) ? expect.arrayContaining(["registry.npmjs.org"]) : "any",
       },
     });
     expect(read).toContain("the matcher joins paraphrases");

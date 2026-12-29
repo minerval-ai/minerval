@@ -22,6 +22,7 @@ const HANDED_TO_THE_REDACTOR: Record<GateKind, GateMode> = {
   report: "person",
   proposal: "redactor",
   selection: "redactor",
+  view: "person",
 };
 
 export function startGatesWithTheRedactor(): () => void {
