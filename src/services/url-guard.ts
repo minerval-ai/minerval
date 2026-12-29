@@ -11,18 +11,22 @@
  *  - the hostname must resolve, and EVERY resolved address must be
  *    public — loopback, RFC1918, link-local (incl. the metadata range),
  *    CGNAT, unspecified, multicast/broadcast, and their IPv6 kin
- *    (::1, ::, fc00::/7, fe80::/10, v4-mapped) are all refused;
+ *    (::1, ::, fc00::/7, fe80::/10, and the forms that carry an IPv4
+ *    address) are all refused;
+ *  - the same check runs again on the addresses the connection itself is
+ *    given, as it opens, so a name that answers differently the second
+ *    time (DNS rebinding) reaches nothing;
  *  - redirects are followed manually (bounded), re-validating every hop,
  *    so a public URL cannot bounce the fetcher into the VPC.
  *
- * Residual risk, accepted and documented: DNS rebinding (a hostname that
- * re-resolves between our check and the socket connect). Closing that
- * fully requires pinning the connection to the validated IP (a custom
- * undici dispatcher); revisit if ingest ever handles genuinely hostile
- * sources at scale.
+ * Where fetches leave through a proxy, the proxy opens the connection and
+ * resolves the name itself, so only the first check runs here. Whether the
+ * proxy refuses a non-public address is a fact about the proxy
+ * (FETCH_PROXY_CHECKS_ADDRESSES).
  */
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
+import { Agent } from "undici";
 import { bodyToText } from "./document-text.js";
 import { assertProviderCleared } from "../llm/provider-clearance.js";
 import { addressForRun } from "./given-addresses.js";
@@ -116,28 +120,50 @@ function isPrivateV4(ip: string): boolean {
   return PRIVATE_V4.some(([base, bits]) => inCidr4(n, base, bits));
 }
 
+/**
+ * An IPv6 address as its eight 16-bit groups, however it is written: the
+ * same address has many spellings, and a range is only decidable on the
+ * number. Null when it is not one.
+ */
+function ipv6Groups(ip: string): number[] | null {
+  let text = ip.toLowerCase().replace(/%.*$/, "");
+  if (isIP(text) !== 6) return null;
+  const dotted = text.match(/^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(2).map(Number) as [number, number, number, number];
+    text = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail] = text.split("::") as [string, string | undefined];
+  const groups = (part: string) => (part === "" ? [] : part.split(":").map((g) => parseInt(g, 16)));
+  const left = groups(head);
+  if (tail === undefined) return left;
+  const right = groups(tail);
+  return [...left, ...new Array<number>(8 - left.length - right.length).fill(0), ...right];
+}
+
 /** Whether an address is one a server-side fetch must not reach: loopback, private, link-local and their kin. */
 export function isPrivateIp(ip: string): boolean {
   if (isIP(ip) === 4) return isPrivateV4(ip);
-  const lower = ip.toLowerCase();
-  // v4-mapped / v4-translated IPv6 — judge the embedded v4. The URL
-  // parser may hand us either the dotted form (::ffff:127.0.0.1) or the
-  // normalized hex form (::ffff:7f00:1); decode both.
-  const v4 = lower.match(/(?:^|:)(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/);
-  if (v4) return isPrivateV4(v4[1]!);
-  const v4hex = lower.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-  if (v4hex) {
-    const hi = parseInt(v4hex[1]!, 16);
-    const lo = parseInt(v4hex[2]!, 16);
-    return isPrivateV4(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`);
+  const g = ipv6Groups(ip);
+  if (!g) return true; // not an address this can judge
+  const v4At = (i: number) => isPrivateV4(`${g[i]! >> 8}.${g[i]! & 0xff}.${g[i + 1]! >> 8}.${g[i + 1]! & 0xff}`);
+  const zeros = (from: number, to: number) => g.slice(from, to).every((x) => x === 0);
+
+  // Forms that carry an IPv4 address: judged by the one they carry.
+  if (zeros(0, 6)) return v4At(6); // ::a.b.c.d, and with it :: and ::1 (0.0.0.0/8)
+  if (zeros(0, 5) && g[5] === 0xffff) return v4At(6); // ::ffff:a.b.c.d, v4-mapped
+  if (zeros(0, 4) && g[4] === 0xffff && g[5] === 0) return v4At(6); // ::ffff:0:a.b.c.d, v4-translated
+  if (g[0] === 0x64 && g[1] === 0xff9b) {
+    // 64:ff9b::/96 is NAT64's public prefix; 64:ff9b:1::/48 is a network's own.
+    return zeros(2, 6) ? v4At(6) : true;
   }
-  if (lower === "::" || lower === "::1") return true;
-  if (lower.startsWith("fe8") || lower.startsWith("fe9") ||
-      lower.startsWith("fea") || lower.startsWith("feb")) {
-    return true; // fe80::/10 link-local
-  }
-  if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // fc00::/7 ULA
-  if (lower.startsWith("ff")) return true; // multicast
+  if (g[0] === 0x2002) return v4At(1); // 6to4
+  if (g[0] === 0x2001 && g[1] === 0) return true; // Teredo, whose IPv4 address is obscured
+
+  if ((g[0]! & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((g[0]! & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local, deprecated
+  if ((g[0]! & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+  if ((g[0]! & 0xff00) === 0xff00) return true; // multicast
   return false;
 }
 
@@ -151,7 +177,12 @@ export function isPrivateIp(ip: string): boolean {
  * host is not one NO_PROXY sends direct.
  */
 export function sentThroughCheckingProxy(url: URL, env: NodeJS.ProcessEnv = process.env): boolean {
-  if (!loadConfig().fetchProxyChecksAddresses || env.NODE_USE_ENV_PROXY !== "1") return false;
+  return loadConfig().fetchProxyChecksAddresses && sentThroughProxy(url, env);
+}
+
+/** Whether Node sends this fetch through the proxy its environment names, which then opens the connection. */
+function sentThroughProxy(url: URL, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_USE_ENV_PROXY !== "1") return false;
   const proxy = url.protocol === "https:" ? (env.HTTPS_PROXY ?? env.https_proxy) : (env.HTTP_PROXY ?? env.http_proxy);
   if (!proxy) return false;
   const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
@@ -189,7 +220,13 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
     return url;
   }
   if (sentThroughCheckingProxy(url)) return url;
-  let addresses: Array<{ address: string }>;
+  await publicAddressesOf(host);
+  return url;
+}
+
+/** A host's addresses, resolved now. Throws UnsafeUrlError when it has none, or when any of them is not public. */
+async function publicAddressesOf(host: string): Promise<Array<{ address: string; family: number }>> {
+  let addresses: Array<{ address: string; family: number }>;
   try {
     addresses = await lookup(host, { all: true, verbatim: true });
   } catch {
@@ -205,7 +242,41 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
       );
     }
   }
-  return url;
+  return addresses;
+}
+
+/**
+ * The resolver a connection is opened with: the addresses it hands over are
+ * the ones just checked, and the socket connects to one of those. An address
+ * written out in the URL is not looked up, and assertPublicHttpUrl has
+ * checked it.
+ */
+const lookupPublic: LookupFunction = (host, options, callback) => {
+  publicAddressesOf(host).then(
+    (addresses) => {
+      const family = options.family === 4 || options.family === "IPv4" ? 4 : options.family === 6 || options.family === "IPv6" ? 6 : 0;
+      const usable = family === 0 ? addresses : addresses.filter((a) => a.family === family);
+      const first = usable[0];
+      if (!first) callback(new UnsafeUrlError(`Hostname does not resolve: ${host}`), "", 0);
+      else if (options.all) callback(null, usable);
+      else callback(null, first.address, first.family);
+    },
+    (err: Error) => callback(err, "", 0)
+  );
+};
+
+const publicOnly = new Agent({ connect: { lookup: lookupPublic } });
+
+/** fetch, on a connection that opens only to a public address (unless a proxy opens it). */
+async function fetchPublicHop(url: URL, init: RequestInit): Promise<Response> {
+  if (sentThroughProxy(url)) return fetch(url, init);
+  try {
+    return await fetch(url, { ...init, dispatcher: publicOnly } as unknown as RequestInit);
+  } catch (err) {
+    // fetch reports whatever stopped a connection as "fetch failed", with the reason as its cause.
+    if (err instanceof Error && err.cause instanceof UnsafeUrlError) throw err.cause;
+    throw err;
+  }
 }
 
 /** A fetched body as it arrived: its bytes, what the server called it, and where it came from. */
@@ -286,7 +357,7 @@ export async function fetchPublicBytes(rawUrl: string, init: PublicFetchInit = {
     // It is asked before the host is resolved: a lookup sends the name out.
     if (URL.canParse(current)) await assertHostListed(new URL(current));
     const url = await assertPublicHttpUrl(current);
-    const response = await fetch(url, {
+    const response = await fetchPublicHop(url, {
       redirect: "manual",
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       headers: {

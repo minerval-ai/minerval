@@ -23,7 +23,7 @@ import {
   getJobContributions,
   getJobContributorCounts,
 } from "./budget-job-service.js";
-import { grantEscrowBreakdown, grantEscrowBreakdowns, type GrantEscrowBreakdown } from "./regrant-service.js";
+import { grantEscrowBreakdown, grantEscrowBreakdowns, type GrantEscrowBreakdown, type RegrantEdge } from "./regrant-service.js";
 import { serializeAttemptSummary, type AttemptRow } from "./attempt-service.js";
 import { LIVE_BOUNTY_STATUSES } from "./bounty-service.js";
 import type { AttemptSummary } from "./claim-extras-types.js";
@@ -142,7 +142,8 @@ function actionMix(plan: GrantRow["plan"]): Record<string, number> {
  * (owl-creation-service.ts, deploymentOwnAccountId). A funder who
  * chose not to be named is "an anonymous funder", or "a reader" for a
  * decomposition (one reader buying depth on one claim) and for a passage
- * submitted with assess_text; their stake, if
+ * submitted with assess_text, or "a private graph" for a mandate one started
+ * here (public-funding-service.ts); their stake, if
  * they declared one, is shown either way. A mandate funded before funders
  * were asked shows its funder's display name, as it always did.
  */
@@ -164,7 +165,9 @@ export function funderDisclosure(row: {
       ? row.manager_name
       : m?.origin === "deep_decomposition" || m?.origin === "assess_text"
         ? "a reader"
-        : "an anonymous funder";
+        : m?.origin === "private_graph"
+          ? "a private graph"
+          : "an anonymous funder";
   const stake = m?.funder_stake?.trim() || null;
   return { shown_as, named, declared, stake };
 }
@@ -640,18 +643,8 @@ export interface MandateDetail extends MandateSummary {
   /** The public approval behind a platform-funded mandate (#529); null otherwise. */
   platform_approval: PlatformApproval | null;
   /** Peer mandates whose regrants fund this one, and the ones it funds. */
-  funded_by_mandates: Array<{
-    grant_id: string;
-    title: string;
-    owls: number;
-    note: string | null;
-  }>;
-  regrants_out: Array<{
-    grant_id: string;
-    title: string;
-    owls: number;
-    note: string | null;
-  }>;
+  funded_by_mandates: RegrantEdge[];
+  regrants_out: RegrantEdge[];
   /** The Grantmaker's latest autonomous review of this mandate. */
   last_review: { at: string; note: string } | null;
   /**
