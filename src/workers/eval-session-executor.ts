@@ -42,7 +42,7 @@ import { embedTexts } from "../services/embedding-service.js";
 import { evalServices } from "../services/eval-services.js";
 import { deploymentMigrations, exportGraphData } from "../services/eval-data.js";
 import { storedModelPrices } from "../services/model-price-service.js";
-import { fetchHosts, fetchListInForce } from "../services/egress-hosts.js";
+import { fetchHosts, sessionListInForce } from "../services/egress-hosts.js";
 import { postMessage } from "../services/inbox-service.js";
 import { raiseToMandate } from "../services/mandate-inbox-service.js";
 import { getOrCreateSource } from "../services/source-service.js";
@@ -378,7 +378,7 @@ export const evalSessionKind: SessionKind<EvalSessionRow> = {
             commissioner: session.requested_by === "person" ? session.requested_by_user : null,
           },
           egress: egressMode === "allowlist" ? { mode: egressMode, hosts: await sessionHosts() } : { mode: egressMode },
-          ...relayedProviders(),
+          ...relayedProviders({ held: egressMode === "allowlist" && (await sessionListInForce()) }),
           // The prices the deployment meters at, so the copy's own spend lines
           // and cost rows are priced as the deployment's (model-price-service.ts).
           model_prices: await storedModelPrices().catch(() => null),
@@ -532,18 +532,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
 
 /**
  * Where a session's container may reach through the gateway
- * (docs/eval-sessions.md, "Its network"): the hosts the deployment's own
- * agents may fetch from, so that the copy of Minerval the session runs reads
- * what the deployment would, and the session's own list
- * (eval_sessions.allowed_hosts, the package registries to start with).
- * Where the deployment holds its agents' fetches to a list (fetches.allowlist,
- * in force by default where it holds material at a label other than
- * `public`), that list and the session's; where it does not, any public
- * host, as its agents may. Asked at each request, so a change is in force at
+ * (docs/eval-sessions.md, "Its network").
+ * Where a session is held to a list (egress-hosts.ts, sessionListInForce: by
+ * default, where private material is held), the fetch list and the session's
+ * own; where it is not, any public host. Asked at each request, so a change is in force at
  * once.
  */
 export async function sessionHosts(): Promise<readonly string[] | "any"> {
-  if (!(await fetchListInForce())) return "any";
+  if (!(await sessionListInForce())) return "any";
   return [...new Set([...loadConfig().evalSessionAllowedHosts, ...fetchHosts()])];
 }
 
@@ -582,10 +578,12 @@ const COPIED_MACHINE_SETTINGS = new Set([
  *              deployment runs; a setting left unset takes the checkout's
  *              default, as it would on the deployment running that commit.
  *              No secret is among them, and no fact about the deployment's
- *              machine.
+ *              machine. In a session held to the fetch list, the copy's list
+ *              is on, so that its agents are told of the hosts the gateway
+ *              admits and not left to meet its refusals.
  *   models     The model each role runs on, set or default, for the brief.
  */
-export function relayedProviders(): {
+export function relayedProviders(session: { held: boolean } = { held: false }): {
   providers: {
     openai: boolean;
     openrouter: boolean;
@@ -609,6 +607,7 @@ export function relayedProviders(): {
       if (typeof value === "string" && value) models[row.env] = value;
     }
   }
+  if (session.held) settings.FETCH_ALLOWLIST = "on";
   return {
     providers: {
       openai: Boolean(config.openaiApiKey),

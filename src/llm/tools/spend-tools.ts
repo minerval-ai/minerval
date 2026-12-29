@@ -10,6 +10,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { currentLabel, getUsageContext } from "../usage-context.js";
+import { payForPublicPass, NOT_A_PUBLIC_PASS } from "./public-payments.js";
 import { debitRunBudget, noPayerMessage, runBudgetLeft, runPayer } from "../run-funding.js";
 import { commissionNodePass, commissionNoteText } from "../../services/commission-service.js";
 import { filePetition, routePetition, takeInboxLease, releaseInboxLease } from "../../services/petition-service.js";
@@ -347,6 +348,9 @@ export function sessionKindsDescription(): string {
 }
 
 export async function executeSpendTool(name: string, input: Record<string, unknown>): Promise<string | null> {
+  if (name === COMMISSION && input.public === true) {
+    return input.kind === "pass" ? payForPublicPass(input) : JSON.stringify({ success: false, message: NOT_A_PUBLIC_PASS });
+  }
   if (name === COMMISSION && input.kind === "research") return commissionResearchTool(input);
   if (name === COMMISSION && input.kind === "eval_session") return commissionEvalSessionTool(input);
   if (name === COMMISSION && input.kind === "experiment_session") return commissionExperimentSessionTool(input);
@@ -472,6 +476,21 @@ export async function executeSpendTool(name: string, input: Record<string, unkno
         .then((handoff) => handoff.offerPetitionBelow(petitionId, { grantId, label: payerAt.label }, currentLabel()))
         .catch((err: unknown) => console.error(`[gate] could not offer petition ${petitionId}: ${err instanceof Error ? err.message : String(err)}`));
       return JSON.stringify({ success: true, petition_id: petitionId, message: PETITION_BELOW_MESSAGE });
+    }
+    if (!payerAt) {
+      // The payer is at a label this one does not read. A private graph that pays for public work (§VIII.5) reads this
+      // label, so the asking goes up to it freely; it could answer only through its gate, so no answer is waited for.
+      const { petitionAPrivateGraph, PETITION_TO_A_GRAPH_MESSAGE } = await import("../../services/public-funding-service.js");
+      const sent = await petitionAPrivateGraph({
+        grantId,
+        askedMicroUsd: asked,
+        plan,
+        why: input.why ? String(input.why) : null,
+        ifRefused: input.if_refused ? String(input.if_refused) : null,
+        doneSoFar: input.done_so_far ? String(input.done_so_far) : null,
+        nodeId: ctx.claimId ?? null,
+      });
+      if (sent) return JSON.stringify({ success: true, message: PETITION_TO_A_GRAPH_MESSAGE });
     }
     // A petition never blocks: the decision returns into the asking session,
     // shown in its next tool result, or resuming it if it paused
