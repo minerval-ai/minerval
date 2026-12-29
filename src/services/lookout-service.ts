@@ -29,6 +29,7 @@
  * Importance and assessments it cannot reach.
  */
 import { rawQuery } from "../db/client.js";
+import { ALLOCATION_MONEY } from "../db/money.js";
 import { resolveProvider, unresolvableModelIdMessage } from "../llm/providers/routing.js";
 import { ensureAssessActions, ASSESS_GROUP, INGEST_GROUP } from "./action-service.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
@@ -1244,7 +1245,7 @@ export async function nodeLookoutsPaidBy(grantId: string): Promise<PaidNodeLooko
        JOIN LATERAL (
          SELECT COALESCE(SUM(al.spent_micro_usd) FILTER (WHERE al.exclusion_group = 'lookout:' || l.id::text), 0)::text AS spent,
                 COALESCE(SUM(al.amount_micro_usd - al.spent_micro_usd) FILTER (WHERE al.released_at IS NULL), 0)::text AS unspent
-           FROM action_allocations al
+           FROM ${ALLOCATION_MONEY} al
           WHERE al.grant_id = $1
             AND al.exclusion_group IN ('lookout:' || l.id::text, 'lookout-budget:' || l.id::text)
        ) paid ON paid.spent::bigint > 0 OR paid.unspent::bigint > 0
