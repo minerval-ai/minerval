@@ -24,6 +24,12 @@
  *     policy at the boundary from one of its labels.
  *   POST   /private-graphs/:graph_id/gate/decisions: propose or keep one
  *     proposal that is waiting at the gate.
+ *   PUT    /private-graphs/:graph_id/gate/views/:view_id: start releasing a
+ *     view of it to everyone here, or stop.
+ *   POST   /private-graphs/:graph_id/gate/views/:view_id/decisions: release
+ *     or hold the version of it that is waiting at the gate.
+ *   GET    /released-views/:id and /released-views/:id/schema: a view so
+ *     released, for anyone, and the schema its content matches.
  *   GET    /private-graphs/:graph_id/upkeep: the mandate that keeps the
  *     graph assessed: what is in it, its pace, its lookouts.
  *   POST   /private-graphs/:graph_id/upkeep/fund: put owls from the owner's
@@ -65,14 +71,19 @@ import {
 } from "../services/private-graph-service.js";
 
 import {
+  STAKE_MAX_CHARS,
   GRAPH_GATE_MODES,
   GraphGateError,
+  VIEW_GATE_MODES,
   decideGraphProposal,
+  decideView,
+  setViewRelease,
   graphGate,
   saveGraphGatePolicy,
   setGraphGate,
 } from "../services/graph-gate-service.js";
 import { HOLD_REASONS } from "../services/gate-kinds.js";
+import { getReleasedView, getReleasedViewSchema } from "../services/view-release-service.js";
 import { GraphUpkeepError, fundGraphUpkeep, graphUpkeep, setGraphUpkeepPace } from "../services/graph-upkeep-service.js";
 
 const UUID = { type: "string", format: "uuid" } as const;
@@ -80,6 +91,29 @@ const GRAPH_PARAMS = { type: "object", required: ["graph_id"], properties: { gra
 const LABEL_NAME = { type: "string", minLength: 1, maxLength: 63 } as const;
 // The bounds of a gate setting's standing delay (gate-settings-service.ts, setGateMode): whole hours, at most ninety days.
 const WAIT_HOURS = { type: "integer", minimum: 0, maximum: 2160 } as const;
+
+/** How far the graph's agents act on the graph everyone here reads (constitution §VIII.6), on the two routes that take it. */
+const ACTING_FIELDS = {
+  acts_in_public: {
+    type: "boolean",
+    description:
+      "Whether the graph's agents act on the graph everyone here reads by their own judgment, without asking each time: pay from their mandates for work on nodes and " +
+      "mandates there, propose nodes, bring evidence and sources, raise challenges and file requests. The words they send pass the graph's gate. What the graph " +
+      "attends to there is then public, under the name named_in_public says.",
+  },
+  named_in_public: { type: "boolean", description: "Whether the graph is shown there under its owner's name beside what it pays for. False, or never set: it is shown as a private graph." },
+  declared_stake: {
+    type: "string",
+    maxLength: STAKE_MAX_CHARS,
+    description: "What stake the owner has in the answers its mandates pay for, shown there beside each payment whether or not the graph is named. Empty: none declared.",
+  },
+} as const;
+interface ActingBody {
+  acts_in_public?: boolean;
+  named_in_public?: boolean;
+  declared_stake?: string;
+}
+const actingOf = (b: ActingBody | undefined) => ({ actsInPublic: b?.acts_in_public, namedInPublic: b?.named_in_public, declaredStake: b?.declared_stake });
 
 function refused(reply: FastifyReply, err: unknown): FastifyReply {
   if (err instanceof PrivateGraphError || err instanceof GraphGateError) return reply.code(err.status).send({ error: err.message, code: err.code });
@@ -104,27 +138,23 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       reply.send({ graphs: await listGraphs(request.auth!.userId!, standingOf(request.auth).clearance) }),
   });
 
-  app.post<{ Body: { owner_id?: string; propose_new_nodes?: boolean; gate_mode?: string; gate_wait_hours?: number } }>("/private-graphs", {
+  app.post<{ Body: { owner_id?: string; gate_mode?: string; gate_wait_hours?: number } & ActingBody }>("/private-graphs", {
     schema: {
       tags: ["private graphs"],
       summary: "Make your private graph, or that of an organization you are an admin of (from a signed-in session)",
       description:
         "An account has one private graph. It is made with its base label: the label its work is done at when " +
         "none is named. The person whose graph it is reads every label of it; each member of an organization " +
-        "reads its graph's base label, and its admins define further labels and grant reading at them.",
+        "reads its graph's base label, and its admins define further labels and grant reading at them. Its agents act on the graph " +
+        "everyone here reads by their own judgment unless `acts_in_public` is false.",
       body: {
         type: "object",
         additionalProperties: false,
         properties: {
           owner_id: { ...UUID, description: "An organization you are an admin of. Omit for your own account." },
-          propose_new_nodes: {
-            type: "boolean",
-            description:
-              "Set the graph's gate as it is made (PUT /private-graphs/:graph_id/gate): true offers the wording of each node made in the graph " +
-              "to the graph everyone here reads, as a proposal. Left out, nothing is offered until an administrator of the graph turns it on.",
-          },
-          gate_mode: { type: "string", enum: [...GRAPH_GATE_MODES], description: "With propose_new_nodes: how the gate treats a wording. Left out: a person decides as well." },
-          gate_wait_hours: { ...WAIT_HOURS, description: "With gate_mode `redactor`: how many hours what the Redactor lets through waits before it is proposed. Left out: none." },
+          gate_mode: { type: "string", enum: [...GRAPH_GATE_MODES], description: "How the gate treats the words the graph's agents send there. Left out: the Redactor decides, and refers to you what it is unsure of." },
+          gate_wait_hours: { ...WAIT_HOURS, description: "With gate_mode `redactor`: how many hours what the Redactor lets through waits before it goes. Left out: none." },
+          ...ACTING_FIELDS,
         },
       },
     },
@@ -133,9 +163,8 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       const actorId = request.auth!.userId!;
       try {
         const made = await createGraph({ ownerId: request.body?.owner_id ?? actorId, actorId });
-        if (request.body?.propose_new_nodes !== undefined || request.body?.gate_mode !== undefined || request.body?.gate_wait_hours !== undefined) {
-          await setGraphGate({ graphId: made.id, actorId, proposesNewNodes: request.body.propose_new_nodes, mode: request.body.gate_mode, waitHours: request.body.gate_wait_hours });
-        }
+        const acting = actingOf(request.body);
+        await setGraphGate({ graphId: made.id, actorId, mode: request.body?.gate_mode, waitHours: request.body?.gate_wait_hours, ...acting, actsInPublic: acting.actsInPublic ?? true });
         return reply.code(201).send({ graph: await getGraph(made.id, actorId, [made.base_label]) });
       } catch (err) {
         return refused(reply, err);
@@ -389,17 +418,17 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       tags: ["private graphs"],
       summary: "A private graph's gate to the graph everyone here reads: how it is set, its policy, and where each proposal stands",
       description:
-        "What leaves a private graph passes its gate (docs/private-graphs.md, \"What leaves a graph\"). One thing flows to it, where an " +
-        "administrator of the graph has turned that on (`proposes_new_nodes`): the wording of each node made in the graph from " +
-        "`proposes_since` on, and nothing else of the node. The Redactor works on it under the policy of the boundary (`boundaries`, one for " +
-        "each label of the graph), and `mode` says whether what the Redactor lets through goes, or waits for an administrator as well. " +
-        "Where the Redactor decides, what it lets through waits `wait_hours` from when it was offered before it is proposed; such a " +
-        "proposal stands at `waiting_to_go` with the time in `goes_at`, and an administrator may keep it in the graph until then. A " +
-        "wording that comes through as written is filed as a proposed node, a contribution reviewed like any other, by the contributor " +
-        "`acts_as` names and not in the owner's name. Each of `proposals` gives the wording, the node it is of, where it stands " +
+        "What leaves a private graph passes its gate (docs/private-graphs.md, \"Acting on the public graph\"). `acts_in_public` says whether the graph's agents act there by their own judgment, and " +
+        "`named_in_public` and `declared_stake` how the graph is shown there. `public_fundings`, `public_contributions` and `proposals` list the newest of what " +
+        "they did, with where each stands: payments for work there, contributions, and nodes of the graph proposed there. The Redactor works on the words of " +
+        "each under the policy of the boundary (`boundaries`, one for each label of the graph), and `mode` says whether what the Redactor lets through goes, " +
+        "or waits for an administrator as well, as each payment then does. Where the Redactor decides, what it lets through waits `wait_hours` from when it was " +
+        "offered; until then an administrator may keep it in the graph. What comes through as written is filed there and reviewed like anyone's, by the " +
+        "contributor `acts_as` names and not in the owner's name. Each of `proposals` gives the wording, the node it is of, where it stands " +
         "(`standing`, `in_words`), the Redactor's note where it held or referred it, and, once admitted, the node it became " +
-        "(`became_node_id`), which the graph's node is from then on. `redactor_run_estimate_owls` is what one Redactor's run is estimated " +
-        "to cost, paid from the owner's balance. A member of an organization's graph is shown the proposals at the labels they read.",
+        "(`became_node_id`), which the graph's node is from then on. `views` lists each view the graph releases to everyone here, with where its last version " +
+        "stands and the address it is read at; `view_mode` says how the gate treats one. `redactor_run_estimate_owls` is what one Redactor's run is estimated " +
+        "to cost, paid by the mandate behind what was sent, or from the owner's balance where none is. A member of an organization's graph is shown what is at the labels they read.",
       params: GRAPH_PARAMS,
     },
     preHandler: signedIn,
@@ -412,21 +441,24 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     },
   });
 
-  app.put<{ Params: { graph_id: string }; Body: { propose_new_nodes?: boolean; mode?: string; wait_hours?: number } }>("/private-graphs/:graph_id/gate", {
+  app.put<{ Params: { graph_id: string }; Body: { mode?: string; wait_hours?: number; view_mode?: string } & ActingBody }>("/private-graphs/:graph_id/gate", {
     schema: {
       tags: ["private graphs"],
-      summary: "Set what flows to a private graph's gate and how the gate treats it (its administrators, from a signed-in session)",
+      summary: "Set whether a private graph's agents act on the graph everyone here reads, and how its gate treats what they send (its administrators, from a signed-in session)",
       description:
-        "`propose_new_nodes` true offers the wording of each node made in the graph from now on; what the graph already holds is not " +
-        "offered. False offers nothing more, and what is at the gate or through it stays where it is. `mode` is `redactor` (what the " +
-        "Redactor lets through goes) or `person` (it waits for an administrator of the graph as well), and applies to what has not gone through. " +
-        "`wait_hours` is how long what the Redactor lets through waits before it is proposed, counted from when the wording was offered; 0 is " +
-        "no wait. It applies to wordings that reach the gate from then on. What is left out stays as it is.",
+        "`acts_in_public` true lets the graph's agents act there by their own judgment (constitution §VIII.6); false sends and pays for nothing more, and what " +
+        "is at the gate already stays for its administrators to decide. `named_in_public` and `declared_stake` say how the graph " +
+        "is shown there. `mode`, for the words the graph's agents send, is `redactor` (what the " +
+        "Redactor lets through goes) or `person` (it waits for an administrator of the graph as well, as does each payment), and applies to what has not gone through. " +
+        "`wait_hours` is how long what the Redactor lets through waits before it goes, counted from when it was offered; 0 is " +
+        "no wait. It applies to what reaches the gate from then on. `view_mode` is how the gate treats a view the graph releases " +
+        "(PUT /private-graphs/:graph_id/gate/views/:view_id): `open` (each version goes as written, and no Redactor runs), `redactor` or " +
+        "`person`. What is left out stays as it is.",
       params: GRAPH_PARAMS,
       body: {
         type: "object",
         additionalProperties: false,
-        properties: { propose_new_nodes: { type: "boolean" }, mode: { type: "string", enum: [...GRAPH_GATE_MODES] }, wait_hours: WAIT_HOURS },
+        properties: { mode: { type: "string", enum: [...GRAPH_GATE_MODES] }, wait_hours: WAIT_HOURS, view_mode: { type: "string", enum: [...VIEW_GATE_MODES] }, ...ACTING_FIELDS },
       },
     },
     preHandler: session,
@@ -436,9 +468,10 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
         const set = await setGraphGate({
           graphId: request.params.graph_id,
           actorId,
-          proposesNewNodes: request.body.propose_new_nodes,
           mode: request.body.mode,
           waitHours: request.body.wait_hours,
+          viewMode: request.body.view_mode,
+          ...actingOf(request.body),
         });
         return reply.send({ changed: set.changed, gate: await graphGate(request.params.graph_id, actorId) });
       } catch (err) {
@@ -530,6 +563,89 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       } catch (err) {
         return refused(reply, err);
       }
+    },
+  });
+
+  const VIEW_PARAMS = { type: "object", required: ["graph_id", "view_id"], properties: { graph_id: UUID, view_id: UUID } } as const;
+  app.put<{ Params: { graph_id: string; view_id: string }; Body: { releasing: boolean } }>("/private-graphs/:graph_id/gate/views/:view_id", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Start releasing a view of a private graph to everyone here, or stop (its administrators, from a signed-in session)",
+      description:
+        "Started, the version of the view that stands, once its Steward has judged it, and each later one is offered at the graph's gate, " +
+        "under the policy of the boundary and as `view_mode` is set (PUT /private-graphs/:graph_id/gate). A version that comes through is read " +
+        "by anyone at `api_url` and `page_url`, as this graph's own assessment. It goes whole or not at all: one from which a passage is " +
+        "removed, or of which a part is held, is not released. A node everyone here already reads is shown as their graph holds it at each " +
+        "read; a node only this graph holds goes with the view, in its words and with this graph's judgment, and without its id. Every version " +
+        "offered is in the record readers are shown. Stopped, no later version is released; what was released stays, and cannot be taken back.",
+      params: VIEW_PARAMS,
+      body: { type: "object", required: ["releasing"], additionalProperties: false, properties: { releasing: { type: "boolean" } } },
+    },
+    preHandler: session,
+    handler: async (request, reply) => {
+      try {
+        return reply.send(await setViewRelease({ graphId: request.params.graph_id, viewId: request.params.view_id, actorId: request.auth!.userId!, releasing: request.body.releasing }));
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  app.post<{ Params: { graph_id: string; view_id: string }; Body: { decision: string; reason?: string } }>("/private-graphs/:graph_id/gate/views/:view_id/decisions", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Release or hold the version of a view that is waiting at a private graph's gate (its administrators, from a signed-in session)",
+      description:
+        "`release` lets it go as its Steward wrote it: each passage the Redactor removed is put back and each hold lifted, since a view goes " +
+        "whole or not at all. It cannot be taken back. `hold` keeps that version in the graph; a later version is offered in its turn.",
+      params: VIEW_PARAMS,
+      body: {
+        type: "object",
+        required: ["decision"],
+        additionalProperties: false,
+        properties: { decision: { type: "string", enum: ["release", "hold"] }, reason: { type: "string", enum: Object.keys(HOLD_REASONS) } },
+      },
+    },
+    preHandler: session,
+    handler: async (request, reply) => {
+      try {
+        return reply.send({
+          view: await decideView({ graphId: request.params.graph_id, viewId: request.params.view_id, actorId: request.auth!.userId!, decision: request.body.decision, reason: request.body.reason }),
+        });
+      } catch (err) {
+        return refused(reply, err);
+      }
+    },
+  });
+
+  const RELEASED = {
+    params: { type: "object", required: ["id"], properties: { id: UUID } },
+    querystring: { type: "object", properties: { version: { type: "integer", minimum: 1, description: "A schema version that was released; the last released when omitted." } } },
+  } as const;
+  const noReleasedView = (reply: FastifyReply, id: string) =>
+    reply.code(404).send({
+      error: { code: "NOT_FOUND", message: "No released view with that id, or none released at that schema version. GET /released-views/:id without a version says what has been.", request_id: id },
+    });
+  app.get<{ Params: { id: string }; Querystring: { version?: number } }>("/released-views/:id", {
+    schema: {
+      tags: ["private graphs"],
+      summary: "Read a view that a private graph released: its content as JSON, whose assessment it is, and the record of its release",
+      description:
+        "The view is the assessment of the private graph `publisher` names, and not of the graph everyone here reads. `data` matches the schema " +
+        "at GET /released-views/:id/schema for the same version. Each node in it says whose judgment it carries: `judged_by` `publisher` is the " +
+        "private graph's as it stood when the version was released, and `here` is this graph's as it is now. `history` holds every version " +
+        "offered at the publisher's gate, those not released included, with who let it go (`let_go_by`: a person, the Redactor, or the gate's setting where it was open) and what else was done to it there (`acts`). `data` is null while " +
+        "no version has been released. Needs no credential.",
+      ...RELEASED,
+    },
+    handler: async (request, reply) => (await getReleasedView(request.params.id, request.query.version)) ?? noReleasedView(reply, request.id),
+  });
+  app.get<{ Params: { id: string }; Querystring: { version?: number } }>("/released-views/:id/schema", {
+    schema: { tags: ["private graphs"], summary: "Read the JSON Schema (2020-12) that a released view's `data` matches, for the last version released or a named one", ...RELEASED },
+    handler: async (request, reply) => {
+      const schema = await getReleasedViewSchema(request.params.id, request.query.version);
+      // As text, so that nothing is added to it on the way out.
+      return schema ? reply.type("application/schema+json; charset=utf-8").send(JSON.stringify(schema)) : noReleasedView(reply, request.id);
     },
   });
 

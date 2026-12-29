@@ -130,3 +130,11 @@ details.w-review-part-n > .w-code { margin-top: 8px; max-height: 280px; overflow
 .w-review-part.w-held { margin-left: 18px; background: var(--w-sunk); border-style: dashed; }
 .w-review-part.w-held .w-review-part-b { color: var(--w-muted); }
 .w-review-part.w-held .w-review-part-h input { cursor: not-allowed; }
+
+/* a view's schema, content and nodes: JSON, kept as written */
+.w-review-json {
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

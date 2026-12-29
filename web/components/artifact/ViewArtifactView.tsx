@@ -12,6 +12,8 @@ import { Contribute } from "@/components/claim/Contribute";
 import { CiteClaim } from "@/components/claim/CiteClaim";
 import { PageHead } from "@/components/PageHead";
 import { FidelityBadge } from "@/components/list/FidelityBadge";
+import { ViewValue } from "./ViewValue";
+import { ViewReleaseSection } from "./ViewReleaseSection";
 import listStyles from "@/components/list/list.module.css";
 import styles from "./artifact.module.css";
 import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
@@ -25,60 +27,6 @@ import { ArtifactProvenance } from "@/components/artifact/ArtifactProvenance";
 function fmtDate(iso: string) {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? "–" : d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
-}
-
-/** A node as a view's content holds it, once filled in (GET /claims/:id/view). */
-interface FilledNode {
-  id: string;
-  text: string | null;
-  state: string;
-  status: string | null;
-  standing: string | null;
-  fidelity: string | null;
-}
-function filledNode(v: object): FilledNode | null {
-  return "id" in v && "resolved_from" in v && "text" in v && "url" in v ? (v as unknown as FilledNode) : null;
-}
-
-/** A view's content, set out as nested lists: the page does not know what a value is for, so it shows its name and it. */
-function Value({ value }: { value: unknown }) {
-  if (value === null || value === undefined) return <span className={styles.viewNone}>none</span>;
-  if (typeof value !== "object") return <>{String(value)}</>;
-  if (Array.isArray(value)) {
-    if (value.length === 0) return <span className={styles.viewNone}>none</span>;
-    return (
-      <ol className={styles.viewList}>
-        {value.map((v, i) => (
-          <li key={i}>
-            <Value value={v} />
-          </li>
-        ))}
-      </ol>
-    );
-  }
-  const node = filledNode(value);
-  if (node) {
-    const judged = node.status ?? node.standing ?? node.fidelity;
-    return (
-      <>
-        <a href={`/claims/${node.id}`}>{node.text ?? "A node this page cannot show"}</a>
-        {judged && <span className={styles.viewJudged}> {judged.replace(/_/g, " ")}</span>}
-        {node.state !== "active" && <span className={styles.viewJudged}> ({node.state.replace(/_/g, " ")})</span>}
-      </>
-    );
-  }
-  return (
-    <dl className={styles.viewFields}>
-      {Object.entries(value).map(([k, v]) => (
-        <div key={k}>
-          <dt>{k.replace(/_/g, " ")}</dt>
-          <dd>
-            <Value value={v} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
 }
 
 /**
@@ -109,8 +57,8 @@ async function Reading({ claimId, art }: { claimId: string; art: ViewArtifactDet
           <p>
             Each node&rsquo;s judgment is the graph&rsquo;s at the moment of reading. Both addresses name schema version{" "}
             {art.schema_version}: if the view moves to another schema, they go on returning this one, with its last content, marked as
-            superseded. Where the graph or the view is private, a request carries an{" "}
-            <Link href="/account">API key</Link> of someone who reads the view.
+            superseded. Where the graph or the view is private, a request carries an API key of someone who reads the view:{" "}
+            <Link href={`/account?key_for=${claimId}#keys`}>make a key that reads this view and nothing else</Link>.
           </p>
         </>
       )}
@@ -186,7 +134,7 @@ export function ViewArtifactView({ detail, fixture = false }: { detail: ClaimDet
       <section id="content" aria-label="The content">
         {art.revision > 0 ? (
           <>
-            <Value value={art.data} />
+            <ViewValue value={art.data} />
             <p className={styles.revision}>
               Schema version {art.schema_version} · revision {art.revision} · {fmtDate(art.written_at ?? "")}
             </p>
@@ -197,6 +145,7 @@ export function ViewArtifactView({ detail, fixture = false }: { detail: ClaimDet
       </section>
 
       {art.schema_version !== null && <Reading claimId={claim.id} art={art} />}
+      {!fixture && <ViewReleaseSection viewId={claim.id} label={(claim as { label?: string }).label} />}
 
       <section id="assessment">
         <h2>Assessment</h2>
