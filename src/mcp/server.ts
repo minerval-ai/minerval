@@ -99,6 +99,7 @@ import { memberStanding } from "../services/organization-service.js";
 import { permissionsNote } from "../llm/permissions-note.js";
 import { deploymentNote, skillTextHere } from "../llm/deployment-note.js";
 import { membersOnly } from "../permissions.js";
+import { READ_ONLY_KEY_NOTE, readOnlyOffersTool } from "../server/read-only-key.js";
 import { enforcementLastKnown } from "../db/clearance.js";
 import { REQUEST_LABELS } from "../server/request-labels.js";
 import { decideOpenLabel, decideRequestLabel } from "../server/plugins/request-label.js";
@@ -479,6 +480,7 @@ function withPermissions(instructions: string, ctx: McpRequestContext): string {
       : "",
     // On an open graph only a key or a connection made at a private graph's label carries one.
     !membersOnly() && ctx.auth.credentialLabel ? graphConnectionNote(ctx.auth.credentialLabel.label) : "",
+    ctx.auth.readOnly ? READ_ONLY_KEY_NOTE : "",
   ].filter((note) => note.length > 0);
   return notes.length > 0 ? `${instructions}\n\n${notes.join("\n\n")}` : instructions;
 }
@@ -529,6 +531,17 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         return run(...a);
       };
       return register(...args.slice(0, -1), checked);
+    };
+  }
+
+  // A read-only key is offered the tools that read. The hand-written ones
+  // reach their services directly, so for them this is the check; a tool
+  // built from a route is checked again when its call arrives there.
+  if (ctx.auth.readOnly) {
+    const register = server.registerTool.bind(server) as (...args: unknown[]) => unknown;
+    (server as unknown as { registerTool: (...args: unknown[]) => unknown }).registerTool = (...args: unknown[]) => {
+      const { annotations } = args[1] as { annotations?: { readOnlyHint?: boolean } };
+      return readOnlyOffersTool(String(args[0]), annotations) ? register(...args) : undefined;
     };
   }
 
