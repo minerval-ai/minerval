@@ -21,6 +21,8 @@ import { toolUseLoop } from "../client.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { currentLabel, getUsageContext, runBudget, runWithUsageContext, withAgent, withPassBudget, withSkills } from "../usage-context.js";
+import { NOT_A_PUBLIC_PASS } from "../tools/public-payments.js";
+import { fundPublicWork } from "../../services/public-funding-service.js";
 import { commissionKinds, evalSessionSentence, experimentSessionSentence, sessionKindsDescription } from "../tools/spend-tools.js";
 import { commissionEvalSession } from "../../services/eval-session-service.js";
 import { commissionExperimentSession } from "../../services/experiment-session-service.js";
@@ -1101,6 +1103,33 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
       const budget = owlsToMicroUsd(Number(e.budget_owls ?? 0));
       if (ctx.role === "officer" && budget > ctx.limitMicroUsd) {
         results.push({ target, ok: false, message: `More than your limit of ${owls(ctx.limitMicroUsd)} owls in one decision. Escalate it.` });
+        continue;
+      }
+      if (e.public === true) {
+        // Done on the public graph and paid from here (public-funding-service.ts).
+        const kind = String(e.kind ?? "pass");
+        if (kind !== "pass" || e.action_id) {
+          results.push({ target, ok: false, message: NOT_A_PUBLIC_PASS });
+          continue;
+        }
+        const res = await fundPublicWork({
+          payer: { kind: "grant", grantId: ctx.grant.id },
+          target: { kind: "node", nodeId: target, tier: e.tier === "strong" ? "strong" : "standard", brief: String(e.brief ?? "") },
+          budgetMicroUsd: budget,
+          reason: String(e.reason ?? ""),
+          agent: ctx.decidedBy === "officer" ? "program_officer" : "grantmaker",
+        });
+        if (res.ok) {
+          await markHandled(ctx, e.item ? ctx.labels.get(String(e.item))?.item : undefined);
+          await logDecision(ctx, {
+            itemKind: "commission",
+            decision: res.state === "placed" ? "paid for work on the public graph" : "offered to pay for work on the public graph",
+            target,
+            owls: budget,
+            reason: String(e.reason ?? ""),
+          });
+        }
+        results.push({ target, ok: res.ok, message: res.ok ? res.note : res.message });
         continue;
       }
       if (e.kind === "eval_session") {

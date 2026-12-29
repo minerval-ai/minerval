@@ -1,0 +1,4 @@
+ALTER TABLE "gate_settings" DROP CONSTRAINT "ck_gate_settings_kind";--> statement-breakpoint
+ALTER TABLE "releases" DROP CONSTRAINT "ck_releases_kind";--> statement-breakpoint
+ALTER TABLE "gate_settings" ADD CONSTRAINT "ck_gate_settings_kind" CHECK ("gate_settings"."kind" IN ('*', 'page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view'));--> statement-breakpoint
+ALTER TABLE "releases" ADD CONSTRAINT "ck_releases_kind" CHECK ("releases"."kind" IN ('page', 'answer', 'taken_up', 'funding', 'mandate', 'message', 'petition', 'statement', 'report', 'proposal', 'selection', 'view'));
