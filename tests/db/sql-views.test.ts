@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import pg from "pg";
 import { rawQuery } from "../../src/db/client.js";
 import { loadConfig } from "../../src/config.js";
 import {
@@ -223,10 +224,18 @@ describe("read-only SQL", () => {
       [`priced:${run}:`]
     );
     await rawQuery(`ANALYZE actions`);
-    const cost = async (where: string) =>
-      (await runReadOnlyQuery(`SELECT count(*) FROM ledger WHERE ${where}`, [], { audience: "agent" })).plan_cost!;
+    // Asked of the planner on the role's own connection: a query's result
+    // gives no plan cost on a database that has a second label, which another
+    // file on this worker may have defined.
+    const client = new pg.Client({ connectionString: loadConfig().sqlAgentDatabaseUrl });
+    await client.connect();
+    const cost = async (where: string): Promise<number> => {
+      const plan = await client.query(`EXPLAIN (FORMAT JSON) SELECT count(*) FROM public_read.ledger WHERE ${where}`);
+      return plan.rows[0]["QUERY PLAN"][0].Plan["Total Cost"];
+    };
     const without = await cost("status = 'open'");
     expect((await cost("status = 'open' AND commissioned")) - without).toBeLessThan(3000);
+    await client.end();
     await rawQuery(`DELETE FROM actions WHERE exclusion_group LIKE $1`, [`priced:${run}:%`]);
   });
 
