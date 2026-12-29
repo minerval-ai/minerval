@@ -161,6 +161,8 @@ export const COPIED: readonly string[] = [
   "grant_conversations",
   "grant_sources",
   "grants",
+  "graph_contributions",
+  "graph_fundings",
   "graph_positions",
   "graph_proposals",
   "inbound_contributions",
