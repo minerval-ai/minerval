@@ -53,6 +53,17 @@
     "skills": []
   },
   {
+    "key": "domain-checker",
+    "name": "Domain Checker",
+    "stage": 3,
+    "group": "governance",
+    "tagline": "Judges whether a domain an organization's admin controls is the domain of the organization its account is named for, so that nobody can register a domain, put a site on it, and be shown as someone else. It says yes or no with a reason, and writes nothing to the graph.",
+    "invokedWhen": "An organization's DNS record is found for a domain it added, or an organization with a found domain is renamed. Minerval pays for the run.",
+    "model": "Claude Sonnet 5.6",
+    "hasConstitution": true,
+    "skills": []
+  },
+  {
     "key": "contribution-reviewer",
     "name": "Contribution Reviewer",
     "stage": 3,
