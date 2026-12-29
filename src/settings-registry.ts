@@ -144,7 +144,7 @@ export const SETTINGS: readonly Setting[] = [
   model("extractor", "EXTRACTOR_MODEL", "extractorModel", "The Extractor: reads a document and states its claims in the graph's words."),
   model("matcher", "MATCHER_MODEL", "matcherModel", "The Matcher: decides whether a claim is already in the graph."),
   model("tagger", "TAGGER_MODEL", "taggerModel", "The tagger: says what each node is about."),
-  model("contribution_reviewer", "GOVERNANCE_MODEL", "governanceModel", "The Contribution Reviewer."),
+  model("contribution_reviewer", "GOVERNANCE_MODEL", "governanceModel", "The Contribution Reviewer, and the Domain Checker, which judges whether a domain is the named organization's."),
   model("audit", "AUDIT_MODEL", "auditModel", "The Audit Agent."),
   model("arbitration", "ARBITRATION_MODEL", "arbitrationModel", "Arbitration of an appeal: few runs, each one final."),
   model("grantmaker", "GRANTMAKER_MODEL", "grantmakerModel", "The Grantmaker: designs mandates and decides what they fund."),
