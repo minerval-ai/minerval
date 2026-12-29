@@ -21,6 +21,8 @@ import { toolUseLoop } from "../client.js";
 import { rawQuery } from "../../db/client.js";
 import { loadConfig } from "../../config.js";
 import { currentLabel, getUsageContext, runBudget, runWithUsageContext, withAgent, withPassBudget, withSkills } from "../usage-context.js";
+import { NOT_A_PUBLIC_PASS } from "../tools/public-payments.js";
+import { fundPublicWork } from "../../services/public-funding-service.js";
 import { commissionKinds, evalSessionSentence, experimentSessionSentence, sessionKindsDescription } from "../tools/spend-tools.js";
 import { commissionEvalSession } from "../../services/eval-session-service.js";
 import { commissionExperimentSession } from "../../services/experiment-session-service.js";
@@ -1217,6 +1219,33 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
             (named?.petition ? "`item` takes an inbox item, and that is a petition, which decide_petitions answers." : NOT_FOUND) +
             " Nothing was commissioned.",
         });
+        continue;
+      }
+      if (e.public === true) {
+        // Done on the public graph and paid from here (public-funding-service.ts).
+        const kind = String(e.kind ?? "pass");
+        if (kind !== "pass" || e.action_id) {
+          results.push({ target, ok: false, message: NOT_A_PUBLIC_PASS });
+          continue;
+        }
+        const res = await fundPublicWork({
+          payer: { kind: "grant", grantId: ctx.grant.id },
+          target: { kind: "node", nodeId: target, tier: e.tier === "strong" ? "strong" : "standard", brief: String(e.brief ?? "") },
+          budgetMicroUsd: budget,
+          reason: String(e.reason ?? ""),
+          agent: ctx.decidedBy === "officer" ? "program_officer" : "grantmaker",
+        });
+        if (res.ok) {
+          await markHandled(ctx, item);
+          await logDecision(ctx, {
+            itemKind: "commission",
+            decision: res.state === "placed" ? "paid for work on the public graph" : "offered to pay for work on the public graph",
+            target,
+            owls: budget,
+            reason: String(e.reason ?? ""),
+          });
+        }
+        results.push({ target, ok: res.ok, message: res.ok ? res.note : res.message });
         continue;
       }
       if (e.kind === "eval_session") {

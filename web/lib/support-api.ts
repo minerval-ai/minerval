@@ -101,6 +101,8 @@ export interface SupportCredentials {
     name: string;
     key_prefix: string;
     scope: string;
+    read_only?: boolean;
+    view_id?: string | null;
     created_at: string;
     last_used_at: string | null;
     revoked_at: string | null;

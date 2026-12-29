@@ -7,6 +7,7 @@ import { loadConfig } from "../config.js";
 import { featureOn } from "../features.js";
 import { registerSwagger } from "./plugins/swagger.js";
 import { registerCors } from "./plugins/cors.js";
+import { registerReadOnlyKeys } from "./read-only-key.js";
 import { registerAuth } from "./plugins/auth.js";
 import { organizationRoutes } from "../routes/organizations.js";
 import { deploymentRoutes } from "../routes/deployments.js";
@@ -128,6 +129,8 @@ export async function buildApp() {
   // graph (docs/private-graphs.md). In a members-only deployment, and until
   // a graph exists, this registers or does nothing.
   await registerGraphReach(app);
+  // A key made for one view polls for that view alone (server/read-only-key.ts).
+  registerReadOnlyKeys(app);
   // `fields=` on GET routes. Before the catalog, so the catalog (and the MCP
   // tools built from it) records each GET route with `fields` in its schema.
   await registerPartialResponse(app);
