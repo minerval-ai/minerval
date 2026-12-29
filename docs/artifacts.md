@@ -250,10 +250,17 @@ they stood then.
 A program names the version it was built for, and goes on being answered in
 that form. Both reads take the credentials any read does: none on the
 public graph, and in a private graph a key whose holder reads the view's
-label. Such a key does everything its holder may, so a site keeps it on its
-server and never in a page. A view is read by asking: nothing yet tells a
-site that one changed, and a view's content does not yet go through a gate
-with its node.
+label. A key can be made that reads one view and nothing else
+([accounts.md](accounts.md), "Read-only keys"); whoever holds it reads the
+view, so a site keeps it on its server and never in a page. The event type
+`view.changed` ([events.md](events.md)) says when a view's content, schema or
+judgment changed, or a node in it did: by poll with that same key, and for a
+view anyone may read by webhook too.
+
+A view held in a private graph can be released to everyone through the
+graph's gate, and is then read with no key at an address of its own, as that
+graph's assessment ([private-graphs.md](private-graphs.md), "A view released
+to everyone").
 
 ## An artifact of another kind
 

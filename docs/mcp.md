@@ -60,6 +60,10 @@ clients discover the whole flow on their own.
 - `x-api-key: <key>` header, or
 - `Authorization: Bearer <key>`.
 
+A read-only key ([accounts.md](accounts.md), "Read-only keys") is offered
+the tools marked `readOnlyHint` and `poll_events`, and its instructions say
+so (`READ_ONLY_KEY_NOTE`). A key made for one view is refused at `/mcp`.
+
 In local development with no `API_KEYS` configured, requests fall back to the
 dev-bypass identity like the REST API.
 
