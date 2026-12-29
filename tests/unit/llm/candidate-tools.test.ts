@@ -41,7 +41,7 @@ describe("get_candidate", () => {
 
   it("says when there is no such candidate, and returns one there is", async () => {
     getCandidate.mockResolvedValueOnce(null);
-    expect((await read({ kind: "mandate", id: ID })).error).toBe(`No mandate ${ID} on this graph that can be read as a candidate.`);
+    expect((await read({ kind: "mandate", id: ID })).error).toBe(`No mandate ${ID} on this graph that can be read as a candidate: there is none, or it has ended or spent its budget.`);
     getCandidate.mockResolvedValueOnce({ kind: "mandate", id: ID, name: "M", note: null, work: [] });
     expect(await read({ kind: "mandate", id: ID, request_id: " " })).toMatchObject({ id: ID, name: "M" });
     expect(getCandidate).toHaveBeenLastCalledWith("mandate", ID, null);
