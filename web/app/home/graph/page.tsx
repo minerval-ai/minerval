@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 // providers and outside services are sent its text. An administrator defines a
 // label, grants and removes reading and changes the providers here; an admin
 // of an organization with no graph makes its graph. What leaves a graph is
-// on /home/boundary and /home/review, its upkeep on /home/upkeep, its log and
+// on /gates and /gate, its upkeep on /home/upkeep, its log and
 // export on /home/log. Pairing two labels afterwards is done through the API.
 
 export default async function PrivateGraphPage() {

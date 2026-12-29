@@ -85,6 +85,8 @@ import {
   memberStanding,
 } from "../../services/organization-service.js";
 
+import { readOnlyRefusal, refuseReadOnly, type ReadOnly } from "../read-only-key.js";
+
 export type AuthMethod = "api_key" | "env_key" | "oauth" | "dev_bypass" | "deployment";
 
 /**
@@ -177,6 +179,12 @@ export interface RequestAuth {
    * name a label and names none, it works at this one.
    */
   credentialLabel?: CredentialLabel;
+  /**
+   * Set when the request came with a read-only API key
+   * (server/read-only-key.ts): it reads, or reads one view, and nothing
+   * else. A tool call over MCP carries it, and is held to it as it arrives.
+   */
+  readOnly?: ReadOnly;
   /**
    * Set when a signed-in person acts as an organization
    * (x-acting-organization; docs/organizations.md, "Acting as the
@@ -418,6 +426,8 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
         if (!dispatched) {
           return reply.code(401).send({ error: "Invalid or missing API key" });
         }
+        const refused = dispatched.readOnly && readOnlyRefusal(dispatched.readOnly, routeKeyOf(request), request.params);
+        if (refused) return refuseReadOnly(reply, refused);
         // A tool call made as an organization is checked here as the request
         // the person would make themselves: they are a member now, and hold
         // what this route needs (docs/organizations.md, "Acting as the
@@ -598,6 +608,9 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
               code: "KEY_SCOPE_PLATFORM_GRANTMAKING",
             });
           }
+          const readOnly: ReadOnly | null = resolved.key.readOnly ? { viewId: resolved.key.viewId } : null;
+          const refused = readOnly && readOnlyRefusal(readOnly, routeKeyOf(request), request.params);
+          if (refused) return refuseReadOnly(reply, refused);
           auth = {
             method: "api_key",
             userId: resolved.user.id,
@@ -608,6 +621,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
             ...(membersOnly(config) || !isOpenLabel(resolved.key.workLabel)
               ? { credentialLabel: { label: resolved.key.workLabel, of: "API key" as const } }
               : {}),
+            ...(readOnly ? { readOnly } : {}),
           };
           if (resolved.key.actingFor) {
             const acted = await asCredentialFor(auth, resolved.key.actingFor, routeKeyOf(request), request.method);

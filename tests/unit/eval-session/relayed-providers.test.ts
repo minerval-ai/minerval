@@ -56,4 +56,11 @@ describe("relayedProviders", () => {
     for (const k of ["DATABASE_URL", "PORT", "EVAL_SESSION_EGRESS", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) expect(settings).not.toHaveProperty(k);
     expect(JSON.stringify(settings)).not.toMatch(/secret|or-key|owner:pw/);
   });
+
+  it("turns the copy's fetch list on where the session is held to it, so its agents are told", () => {
+    vi.stubEnv("FETCH_ALLOWLIST", "auto");
+    noteStoredSettings({});
+    expect(relayedProviders().settings.FETCH_ALLOWLIST).toBe("auto");
+    expect(relayedProviders({ held: true }).settings.FETCH_ALLOWLIST).toBe("on");
+  });
 });
