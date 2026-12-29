@@ -112,7 +112,7 @@ export default async function YourGraphPage() {
   const privately = [...view.connections.api_keys, ...view.connections.apps].some((c) => !readByAnyone(c.label));
   const mcp = `${PUBLIC_API_BASE}/mcp`;
   // What each graph the person administers is about to propose: the wordings in their waiting time, which they can
-  // still keep. A gate that cannot be read just now shows nothing here, and /home/review says so.
+  // still keep. A gate that cannot be read just now shows nothing here, and Review says so.
   const externalId = session.externalId;
   const goingOut = (
     await Promise.all(
@@ -215,7 +215,7 @@ export default async function YourGraphPage() {
           <div className={styles.sectionHead}>
             <h2>About to be proposed</h2>
             <span className={styles.aside}>
-              <Link href="/home/review">Review</Link> · <Link href="/home/boundary">The boundary, and the waiting time</Link>
+              <Link href="/gate">Review</Link> · <Link href="/gates">The boundary, and the waiting time</Link>
             </span>
           </div>
           {goingOut.map((g) => (
@@ -342,7 +342,7 @@ export default async function YourGraphPage() {
             <h2>{view.graphs.length > 1 ? "Your private graphs" : "Your private graph"}</h2>
             {view.graphs.length > 0 && (
               <span className={styles.aside}>
-                <Link href="/home/graph">Who reads it, and who is sent its text</Link> · <Link href="/home/boundary">What leaves it</Link>
+                <Link href="/home/graph">Who reads it, and who is sent its text</Link> · <Link href="/gates">What leaves it</Link>
               </span>
             )}
           </div>

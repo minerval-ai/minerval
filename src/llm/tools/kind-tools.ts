@@ -20,6 +20,7 @@
  * model's call into a service call and a refusal into a message the agent
  * can act on. `executeKindTool` returns null for a name it does not own.
  */
+import { noteMinted } from "../minted-nodes.js";
 import type { MatchOutcome } from "../../services/request-matching-service.js";
 import { CUT_RULE } from "../../services/quote-elision.js";
 import { recordedQuoteProblem } from "../../services/source-map-service.js";
@@ -851,6 +852,7 @@ async function mintNode(input: {
     }
     return created!.id;
   });
+  noteMinted(id);
   if (!gated) await enqueueClaimPipeline({ claimId: id, jobId: "steward" });
   return id;
 }
