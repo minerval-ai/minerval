@@ -966,15 +966,17 @@ async function runRole(grant: GrantRow, role: Role): Promise<{ ran: boolean }> {
   }
   await completeAction(actionId, billed, { meteredJobId: grant.budget_job_id });
 
-  // A waiting run is owed an answer: what the officer left undecided goes to
-  // the Grantmaker now, into its session (the officer's brief says so).
+  // A waiting run is owed an answer: what the officer was shown and left
+  // undecided goes to the Grantmaker now, into its session (the officer's
+  // brief says so). One filed while it sat was in no brief: it is the next
+  // sitting's (workMandateInbox).
   if (role === "officer") {
     const left = await rawQuery<{ id: string; kind: string; requester_node_id: string | null }>(
       `UPDATE petitions SET status = 'escalated',
               reason = COALESCE(reason, 'The officer did not decide it; a run is waiting.')
-        WHERE grant_id = $1 AND status = 'pending' AND waiting AND sensitivity_label = $2
+        WHERE id = ANY($1::uuid[]) AND status = 'pending' AND waiting
         RETURNING id, kind, requester_node_id`,
-      [grant.id, currentLabel()]
+      [petitions.map((p) => p.id)]
     );
     const { recordEvent } = await import("../../services/event-service.js");
     for (const p of left) {
@@ -992,7 +994,9 @@ async function runRole(grant: GrantRow, role: Role): Promise<{ ran: boolean }> {
 }
 
 /**
- * One sitting on a mandate's inbox, by its program officer. What the officer
+ * A sitting on a mandate's inbox, by its program officer, and another for
+ * each time a petition with a run waiting was filed while one was held: its
+ * own petitioner found the lease taken and holds none. What the officer
  * escalates reaches the Grantmaker in its own session, as an event it is
  * subscribed to (mandate-review.ts), not in a sitting of its own.
  *
@@ -1015,7 +1019,13 @@ export async function workMandateInbox(grantId: string): Promise<void> {
   );
   await runAtMandateLabel(grant.id, async () => {
     const waiting = await inboxWaiting(grantId);
-    if (waiting.officer > 0) await runRole(grant, "officer");
+    if (waiting.officer === 0) return;
+    // A sitting leaves none of the petitions it was shown pending with a run
+    // waiting, so each further one is for petitions no officer has read.
+    let { ran } = await runRole(grant, "officer");
+    while (ran && (await petitionsFor(grant.id, "officer")).some((p) => p.waiting)) {
+      ({ ran } = await runRole(grant, "officer"));
+    }
   });
 }
 

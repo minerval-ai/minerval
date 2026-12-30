@@ -1986,8 +1986,10 @@ mandate's inbox lease (`grants.officer_lease_until`), pauses
 together, and runs a program officer (src/llm/agents/program-officer.ts).
 What the officer escalates goes into the Grantmaker's session ("The
 Grantmaker's session", above); a petition with a run waiting that the
-officer neither decides nor holds is escalated when the sitting ends, so
-the run is not left without an answer.
+officer was shown and neither decides nor holds is escalated when the
+sitting ends, so the run is not left without an answer. One filed while the
+sitting was held was not in its brief: another sitting is held for it at
+once, under the same lease.
 
 **Never blocking.** A petition never blocks the run that asks. Every agent
 that spends (the Stewards, the Curator, the Consistency Checker, the Audit
