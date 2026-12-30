@@ -29,6 +29,7 @@ const { state } = vi.hoisted(() => ({
     listed: [] as Array<Record<string, unknown>>,
     curation: [] as Array<Record<string, unknown>>,
     openFlags: [] as Array<Record<string, unknown>>,
+    answeredFlags: [] as Array<Record<string, unknown>>,
     listing: null as null | Array<Record<string, unknown>>,
   },
 }));
@@ -85,6 +86,9 @@ vi.mock("../../../src/services/consistency-service.js", () => ({
   TRACE_EXCERPT_CHARS: 5_000,
   OPEN_FLAG_RATIONALE_CHARS: 200,
   openFlagsInScope: vi.fn(async () => state.openFlags),
+  ANSWERED_FLAG_CHARS: 300,
+  ANSWERED_FLAGS_SHOWN: 50,
+  answeredFlagsInScope: vi.fn(async () => state.answeredFlags),
   compareAssessments: vi.fn(async () => ({ claims: [], relations: [], unknown: [] })),
   checkFlagInput: vi.fn(async (input: { primaryClaimId: string; claimIds: string[] }) =>
     input.primaryClaimId.length === 36
@@ -155,6 +159,7 @@ beforeEach(() => {
   state.listed = [];
   state.curation = [];
   state.openFlags = [];
+  state.answeredFlags = [];
   state.listing = null;
 });
 
@@ -187,6 +192,28 @@ describe("runConsistencyChecker", () => {
     }];
     await runConsistencyChecker(base);
     expect(state.loop!.briefing).toContain(`${PRIMARY} (stale_premise, flagged 2026-10-01, 1 repeat(s))`);
+  });
+
+  it("gives the checker the answers that kept a judgment, in the briefing and beside the nodes it compares (#1818)", async () => {
+    const other = "99999999-9999-4999-8999-999999999999";
+    const flag = {
+      flag_id: "f1", primary_claim_id: PRIMARY, kind: "stale_premise", claim_ids: [PRIMARY, other],
+      rationale: "It leans on the old reading.", flagged_at: "2026-10-01T00:00:00.000Z",
+      answers: [{ outcome: "no_change", note: "n".repeat(400), answered_at: "2026-10-02T00:00:00.000Z" }],
+    };
+    state.answeredFlags = [flag];
+    const { compareAssessments } = await import("../../../src/services/consistency-service.js");
+    vi.mocked(compareAssessments).mockResolvedValue({ claims: [{ claim_id: PRIMARY }], relations: [], unknown: [] } as never);
+    state.script = [{ name: "compare_assessments", input: { claim_ids: [PRIMARY] } }];
+    await runConsistencyChecker(base);
+    expect(state.loop!.briefing).toContain(`${PRIMARY} (stale_premise, flagged 2026-10-01, with ${other}): It leans on the old reading.`);
+    expect(state.loop!.briefing).toContain(`Its Steward made no change: ${"n".repeat(300)}...`);
+    expect(JSON.parse(state.outputs[0]!).answered_flags).toEqual([flag]);
+    // A dry run measures what a fresh sweep would raise, and is told of no flag.
+    state.outputs.length = 0;
+    await runConsistencyChecker({ ...base, sweepId: null, dryRun: true });
+    expect(state.loop!.briefing).not.toContain("Its Steward made no change");
+    expect(JSON.parse(state.outputs[0]!)).not.toHaveProperty("answered_flags");
   });
 
   it("states its limits and marks a listing field it cut (#753)", async () => {

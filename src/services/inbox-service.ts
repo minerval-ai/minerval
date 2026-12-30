@@ -85,6 +85,26 @@ export function defaultSenderFor(trigger: string): MessageSender {
 }
 
 /**
+ * SQL condition: flag row `f` (consistency_flags, lookout_flags) still waits
+ * for a pass, because a message that carries it is unread in the inbox of a
+ * node that is still active. The message names its flag in sender_ref.
+ *
+ * This is what a pass does to a flag: it marks the messages it was shown
+ * read when it finishes, whether or not it recorded a new assessment. The
+ * node's ledger row does not say (one row is reused and reopened for any
+ * later work), and neither does its assessment (a pass that answers "no
+ * change" leaves it, and one that began before the flag arrived replaces it
+ * without having read the flag).
+ */
+export const flagWaitsSql = (f: string) =>
+  `EXISTS (SELECT 1 FROM node_messages fm JOIN claims fc ON fc.id = fm.node_id AND fc.state = 'active'
+            WHERE fm.sender_ref = ${f}.id::text AND fm.read_at IS NULL)`;
+
+/** SQL condition: a pass has read flag row `f`. A flag raised again since can be both read and waiting. */
+export const flagReadSql = (f: string) =>
+  `EXISTS (SELECT 1 FROM node_messages fm WHERE fm.sender_ref = ${f}.id::text AND fm.read_at IS NOT NULL)`;
+
+/**
  * How much message text one brief carries in full. Past it, the oldest
  * messages are listed without their text and read_message reads them, so a
  * flood of messages never pushes the newest out of view.

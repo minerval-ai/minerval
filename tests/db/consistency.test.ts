@@ -15,11 +15,13 @@ process.env.CONSISTENCY_MIN_TAG_CLAIMS = "3";
 import { rawQuery } from "../../src/db/client.js";
 import { seedClaim as seedPendingClaim, seedGrantWithJob, seedUser } from "./helpers.js";
 import {
+  answeredFlagsInScope,
   consistencyPrecision,
   duePartitions,
   finishSweep,
   flagInconsistency,
   listPartitions,
+  openFlagsInScope,
   partitionClaims,
   startSweep,
   sweepYieldByVariant,
@@ -72,6 +74,16 @@ async function tag(tagId: string, claimIds: string[]): Promise<void> {
       [tagId, id]
     );
   }
+}
+
+/** What a pass does to its inbox when it finishes: each message it was shown answered and read, and its row done. */
+async function passReads(claimId: string, outcome: "changed" | "no_change" | "disagree", note: string, before = new Date()): Promise<void> {
+  await rawQuery(
+    `UPDATE node_messages SET outcome = $2, outcome_note = $3, answered_at = now(), read_at = now()
+      WHERE node_id = $1 AND read_at IS NULL AND created_at <= $4`,
+    [claimId, outcome, note, before]
+  );
+  await rawQuery(`UPDATE actions SET status = 'done' WHERE exclusion_group = $1`, [ASSESS_GROUP(claimId)]);
 }
 
 describe("consistency flags (#330)", () => {
@@ -175,12 +187,62 @@ describe("consistency flags (#330)", () => {
     });
     // The pass lands: a new assessment, the row done.
     await assess(a, { status: "inconclusive", marginalYield: 0.1 });
-    await rawQuery(`UPDATE actions SET status = 'done' WHERE exclusion_group = $1`, [ASSESS_GROUP(a)]);
+    await passReads(a, "changed", "Weighed the neighbor's evidence.");
     const again = await flagInconsistency({
       sweepId: null, kind: "stale_premise", primaryClaimId: a, claimIds: [b],
       rationale: "Its new verdict still rests on the neighbor's old reading.", expectedGain: 0.5,
     });
     expect(again.ok && !again.duplicate).toBe(true);
+  });
+
+  it("takes a flag as answered once a pass has read it, though the assessment did not change and the row is open again", async () => {
+    const a = await seedClaim("flagged");
+    const b = await seedClaim("neighbor");
+    for (const id of [a, b]) await assess(id, { status: "supported", when: new Date(Date.now() - 60_000) });
+    const input = {
+      sweepId: null, kind: "reasoning_conflict", primaryClaimId: a, claimIds: [b],
+      rationale: "These two assessments read the same trial in incompatible ways.", expectedGain: 0.5,
+    };
+    const first = await flagInconsistency(input);
+    if (!first.ok) throw new Error(first.problem);
+    const scope = { claimIds: [a, b] };
+    expect((await openFlagsInScope(scope)).map((f) => f.flag_id)).toEqual([first.flag_id]);
+    expect(await answeredFlagsInScope(scope)).toEqual([]);
+
+    await passReads(a, "no_change", "The two read different endpoints, and the reasoning says so.");
+    // Later work reopens the node's one ledger row.
+    await rawQuery(`UPDATE actions SET status = 'open' WHERE exclusion_group = $1`, [ASSESS_GROUP(a)]);
+    expect(await openFlagsInScope(scope)).toEqual([]);
+    expect((await partitionClaims(scope)).claims.find((c) => c.claim_id === a)!.flag_open).toBe(false);
+    const [answered] = await answeredFlagsInScope(scope);
+    expect(answered).toMatchObject({ flag_id: first.flag_id, claim_ids: [a, b], rationale: input.rationale });
+    expect(answered!.answers).toMatchObject([{ outcome: "no_change", note: "The two read different endpoints, and the reasoning says so." }]);
+    // It is the primary's answer: the neighbor alone has none.
+    expect(await answeredFlagsInScope({ claimIds: [b] })).toEqual([]);
+
+    // The answer stands until something it was about is judged again.
+    await assess(b, { status: "doubtful" });
+    expect(await answeredFlagsInScope(scope)).toEqual([]);
+
+    const again = await flagInconsistency(input);
+    expect(again.ok && !again.duplicate).toBe(true);
+  });
+
+  it("keeps a flag open that arrived while a pass was running, though that pass replaced the assessment (#1224)", async () => {
+    const a = await seedClaim("flagged");
+    const b = await seedClaim("neighbor");
+    for (const id of [a, b]) await assess(id, { status: "supported" });
+    const passBegan = new Date();
+    const res = await flagInconsistency({
+      sweepId: null, kind: "stale_premise", primaryClaimId: a, claimIds: [b],
+      rationale: "The primary still rests on the neighbor's old reading.", expectedGain: 0.5,
+    });
+    if (!res.ok) throw new Error(res.problem);
+    // The pass, shown nothing of the flag, records its judgment and ends.
+    await assess(a, { status: "inconclusive" });
+    await passReads(a, "changed", "Reassessed.", passBegan);
+    expect((await openFlagsInScope({ claimIds: [a] })).map((f) => f.flag_id)).toEqual([res.flag_id]);
+    expect((await partitionClaims({ claimIds: [a] })).claims[0]!.flag_open).toBe(true);
   });
 
   it("refuses what it cannot act on: no other claim, an unassessed primary, an unknown kind", async () => {

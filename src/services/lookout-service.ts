@@ -28,12 +28,14 @@
  * raises to whoever posted it with the budget it suggests, and a note.
  * Importance and assessments it cannot reach.
  */
+import { randomUUID } from "node:crypto";
 import { rawQuery } from "../db/client.js";
 import { ALLOCATION_MONEY } from "../db/money.js";
 import { resolveProvider, unresolvableModelIdMessage } from "../llm/providers/routing.js";
 import { ensureAssessActions, ASSESS_GROUP, INGEST_GROUP } from "./action-service.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
 import { enqueueSteward } from "./queue-service.js";
+import { flagReadSql, flagWaitsSql } from "./inbox-service.js";
 import { assertPublicHttpUrl, UnsafeUrlError } from "./url-guard.js";
 import { ingestCoverage, INGEST_ON_CONFLICT_SQL, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
 import { estimateLedgerKindCostMicroUsd } from "./cost-estimate-service.js";
@@ -669,10 +671,12 @@ async function actOnFindForSteward(input: {
  * assess/reassess rows), and it is raised to whoever posted the lookout
  * (actOnFind): the mandate's program officers, or the node's Steward.
  *
- * Folding: a second flag on the same claim while the earlier one's action
- * is still open or running is a repeat, not a new flag, and rewrites
- * nothing (a lookout that keeps seeing the same retraction every heartbeat
- * must not keep bumping the value).
+ * Folding: a second flag on the same claim while the earlier one still waits
+ * for a pass to read it (flagWaitsSql) is a repeat, not a new flag. A repeat
+ * that says something new reaches the Steward and the poster as the first
+ * did, under the same flag; one whose words are already waiting is only
+ * counted, so a lookout that sees the same retraction every heartbeat adds
+ * nothing.
  */
 export async function flagReassessment(input: {
   lookoutId: string;
@@ -697,30 +701,36 @@ export async function flagReassessment(input: {
   if (!claim || claim.state !== "active") {
     return { ok: false, code: "CLAIM", problem: "No active claim with that id" };
   }
-  const [open] = await rawQuery<{ id: string; created_at: Date; repeats: number }>(
-    `SELECT f.id, f.created_at, f.repeats
+  const [open] = await rawQuery<{ id: string; created_at: Date; already_said: boolean }>(
+    `SELECT f.id, f.created_at,
+            EXISTS (SELECT 1 FROM node_messages m
+                     WHERE m.sender_ref = f.id::text AND m.read_at IS NULL
+                       AND strpos(m.body, $3) > 0) AS already_said
        FROM lookout_flags f
-       LEFT JOIN actions a ON a.id = f.action_id
       WHERE f.lookout_id = $1 AND f.kind = 'reassess' AND f.claim_id = $2
-        AND (a.status IN ('open', 'running') OR (f.action_id IS NULL AND f.created_at > now() - interval '7 days'))
+        AND ${flagWaitsSql("f")}
       ORDER BY f.created_at DESC LIMIT 1`,
-    [input.lookoutId, input.claimId]
+    [input.lookoutId, input.claimId, rationale]
   );
   if (open) {
     await rawQuery(
       `UPDATE lookout_flags SET repeats = repeats + 1, updated_at = now() WHERE id = $1`,
       [open.id]
     );
-    return {
-      ok: true,
-      flag_id: open.id,
-      duplicate: true,
-      note:
-        `Already flagged on ${open.created_at.toISOString().slice(0, 10)} and still ` +
-        `waiting for its pass; counted as a repeat, nothing rewritten. Note it in ` +
-        `your workspace so you stop re-raising it.`,
-    };
+    if (open.already_said) {
+      return {
+        ok: true,
+        flag_id: open.id,
+        duplicate: true,
+        note:
+          `Already flagged on ${open.created_at.toISOString().slice(0, 10)} in the same words and still ` +
+          `waiting for its pass; counted as a repeat, nothing added. Note it in ` +
+          `your workspace so you stop re-raising it.`,
+      };
+    }
   }
+  // Named before it is written, so the message that carries it can say which it is.
+  const flagId = open?.id ?? randomUUID();
 
   const [current] = await rawQuery<{ id: string; status: string; claim_credence: number | null }>(
     `SELECT id, status, claim_credence FROM assessments_in_force
@@ -741,6 +751,7 @@ export async function flagReassessment(input: {
         ? `The lookout you posted on this node reports a development bearing on it and asks for a fresh look: ${rationale}`
         : `A lookout posted by the Steward of node ${poster?.node_id ?? "(unknown)"} reports a development ` +
           `bearing on this claim and asks for a fresh look: ${rationale}`,
+    sender: { kind: "lookout", ref: flagId },
   });
   await ensureAssessActions(input.claimId);
   const [standard] = await rawQuery<{ id: string }>(
@@ -760,11 +771,21 @@ export async function flagReassessment(input: {
         budgetMicroUsd: Math.max(0, Math.round(input.budgetMicroUsd || 0)),
       })
     : { commissioned: false, note: "The ledger row isn't open; recorded as a candidate only." };
+  if (open) {
+    return {
+      ok: true,
+      flag_id: open.id,
+      duplicate: true,
+      note:
+        `Already flagged on ${open.created_at.toISOString().slice(0, 10)} and still waiting for its pass; ` +
+        `your reading was added to that flag, not raised as a new one. ${acted.note}`,
+    };
+  }
   const [flag] = await rawQuery<{ id: string }>(
     `INSERT INTO lookout_flags
        (lookout_id, kind, claim_id, action_id, rationale, urgency, value_written,
-        status_at_flag, credence_at_flag, assessment_id_at_flag, sensitivity_label)
-     VALUES ($1, 'reassess', $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        status_at_flag, credence_at_flag, assessment_id_at_flag, sensitivity_label, id)
+     VALUES ($1, 'reassess', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING id`,
     [
       input.lookoutId,
@@ -777,6 +798,7 @@ export async function flagReassessment(input: {
       current?.claim_credence ?? null,
       current?.id ?? null,
       currentLabel(),
+      flagId,
     ]
   );
   return {
@@ -1031,7 +1053,12 @@ export interface LookoutFlagRow {
   /** The claim's current assessment, for the moved/unchanged read. */
   status_now: string | null;
   credence_now: number | null;
-  /** True when a new assessment landed after the flag. */
+  /** True while a message carrying the flag is unread (reassess flags). */
+  waiting: boolean;
+  /** What the Steward last answered, when a pass has: changed, no_change, disagree. */
+  answer: string | null;
+  answer_note: string | null;
+  /** True when a pass has read the flag, or a new assessment landed after it. */
   ran: boolean;
   /** True when that assessment changed status, or credence by > 0.1. */
   moved: boolean;
@@ -1044,8 +1071,11 @@ const FLAG_SELECT = `
          f.action_id, a.status AS action_status, f.rationale, f.urgency,
          f.value_written, f.status_at_flag, f.credence_at_flag,
          cur.status AS status_now, cur.claim_credence AS credence_now,
-         (f.kind = 'reassess' AND cur.id IS NOT NULL
-            AND cur.id IS DISTINCT FROM f.assessment_id_at_flag) AS ran,
+         (f.kind = 'reassess' AND ${flagWaitsSql("f")}) AS waiting,
+         said.outcome AS answer, said.outcome_note AS answer_note,
+         (f.kind = 'reassess'
+            AND ((cur.id IS NOT NULL AND cur.id IS DISTINCT FROM f.assessment_id_at_flag)
+                 OR ${flagReadSql("f")})) AS ran,
          (f.kind = 'reassess' AND cur.id IS NOT NULL
             AND cur.id IS DISTINCT FROM f.assessment_id_at_flag
             AND (cur.status IS DISTINCT FROM f.status_at_flag
@@ -1054,7 +1084,10 @@ const FLAG_SELECT = `
     FROM lookout_flags f
     LEFT JOIN claims c ON c.id = f.claim_id
     LEFT JOIN actions a ON a.id = f.action_id
-    LEFT JOIN assessments_in_force cur ON cur.claim_id = f.claim_id`;
+    LEFT JOIN assessments_in_force cur ON cur.claim_id = f.claim_id
+    LEFT JOIN LATERAL (SELECT m.outcome, m.outcome_note FROM node_messages m
+                        WHERE m.sender_ref = f.id::text AND m.outcome IS NOT NULL
+                        ORDER BY m.answered_at DESC LIMIT 1) said ON f.kind = 'reassess'`;
 
 export async function listLookoutFlags(
   lookoutId: string,

@@ -83,6 +83,9 @@ vi.mock("../../../src/services/consistency-service.js", () => ({
   TRACE_EXCERPT_CHARS: 5_000,
   OPEN_FLAG_RATIONALE_CHARS: 200,
   openFlagsInScope: vi.fn(async () => []),
+  ANSWERED_FLAG_CHARS: 300,
+  ANSWERED_FLAGS_SHOWN: 50,
+  answeredFlagsInScope: vi.fn(async () => []),
   compareAssessments: vi.fn(async () => ({ claims: [], relations: [], unknown: [] })),
   checkFlagInput: vi.fn(),
   partitionClaims: vi.fn(async () => ({

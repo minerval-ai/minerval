@@ -625,8 +625,12 @@ pays for work from its budget or passes it on without paying:
   assess/reassess rows, and the pass goes, unpaid, to the lookout's
   poster with the budget the lookout suggests (`actOnFind`): to the
   mandate's program officers, who decide under the operating policy, or
-  to the node's Steward. A claim already flagged and still waiting is a
-  repeat, not a new flag.
+  to the node's Steward. A flag waits until a pass has read the message
+  that carries it (`node_messages.sender_ref` names the flag;
+  `flagWaitsSql`), whatever the pass concluded. A second flag on the
+  claim meanwhile is a repeat, not a new flag: what it says goes to the
+  Steward and the poster under the first, unless the same words are
+  already waiting.
 - `propose_ingest`: a URL the lookout actually saw opens a candidate
   ingest row on the ledger, optionally scoped to a focus (below, "An
   ingest can be scoped"), and is passed on the same way. There is no
@@ -1262,10 +1266,20 @@ pass it asks for goes to the General mandate's officers with the expected
 gain (`raiseToMandate`), who decide whether to pay for it. The checker has
 a budget and the spend tools, so it may commission a pass it judges worth
 paying for now. It writes no verdict, no edge and no importance; a second
-flag on a primary whose pass is still waiting is a repeat, folded into the
-first. The primary may be a
+flag on a primary that no pass has read yet is a repeat, folded into the
+first. Whether a flag waits is read from its message in the primary's
+inbox, as a lookout's is. The primary may be a
 claim, a quantity or a question, and may lie outside the partition: what
 a partition establishes often bears on nodes in other fields.
+
+**An answer stands until something changes.** A Steward that reads a flag
+and keeps its judgment (`no_change`, `disagree`) leaves the assessment as
+it was, so the answer is given to the checker: the sweep's briefing lists
+the flags in the partition answered that way, and `compare_assessments`
+gives those on the nodes it compares, each with the Steward's reason, for
+as long as no node in the tension has been judged again since
+(`answeredFlagsInScope`). Whether the answer meets the tension is the
+checker's judgment; it may raise it again, saying what the answer misses.
 
 **Precision is on the record,** as a lookout's is: each flag snapshots the
 primary's assessment, and `GET /consistency` shows the partitions and

@@ -112,7 +112,8 @@ reasoning, or whether a reader holding both pages would be misled.
 
 Each sweep covers one part of the graph: a topic tag, or the nodes no
 sweepable tag covers. You are briefed with the note you left on this
-partition's last sweep and the flags in it still waiting for their pass.
+partition's last sweep, the flags in it still waiting for their pass, and
+those a Steward answered by keeping its judgment.
 Your budget is priced by the partition's size, at a rate per node meant
 to cover reading all of it; the briefing states the rate and the ceiling,
 and says when a large partition's ceiling leaves part of it unread.
@@ -175,6 +176,10 @@ and says when a large partition's ceiling leaves part of it unread.
 - A node whose flag is still waiting (flag_open in the listing, and in
   your briefing) may be flagged again only for a different tension: your
   reading joins the waiting pass. Do not raise the same tension twice.
+- A flag its Steward answered by keeping its judgment (in your briefing, and
+  answered_flags in compare_assessments) has had its pass. Read the answer.
+  Raise that tension again only when the answer misses what you are pointing
+  at, and say in the rationale what it misses.
 - A defect in structure rather than in a verdict goes to the Curator with
   escalate_to_curator: two nodes that are one (a duplicate, or a claim and
   its negation held apart), a node that conflates distinct propositions, a

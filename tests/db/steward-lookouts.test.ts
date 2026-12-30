@@ -41,6 +41,7 @@ import {
   flagReassessment,
   fundLookoutRuns,
   getLookout,
+  listLookoutFlags,
   lookoutRunCostMicroUsd,
 } from "../../src/services/lookout-service.js";
 import { LOOKOUT_BUDGET_GROUP, lookoutBudgetState } from "../../src/services/lookout-budget-service.js";
@@ -464,6 +465,66 @@ describe("a node's lookout", () => {
     const listed = await s.call("list_lookouts", {});
     expect(JSON.stringify(listed)).not.toContain(theirs);
     expect(JSON.stringify(listed)).not.toContain(mandates);
+  });
+});
+
+describe("a reassess flag and the pass that reads it (#1812)", () => {
+  async function mandateLookout() {
+    const node = await seedClaim("flagged");
+    const { grantId } = await seedGrantWithJob({ funderId: await seedUser("flag funder"), budgetMicroUsd: 10 * OWL });
+    const [l] = await rawQuery<{ id: string }>(
+      `INSERT INTO lookouts (grant_id, title, brief, created_by) VALUES ($1, 'Trial watch', $2, 'dbtest') RETURNING id`,
+      [grantId, BRIEF]
+    );
+    const flag = async (rationale: string) => {
+      const r = await flagReassessment({ lookoutId: l!.id, grantId, claimId: node, rationale, budgetMicroUsd: 0 });
+      if (!r.ok) throw new Error(r.problem);
+      return r;
+    };
+    const unread = () =>
+      rawQuery<{ body: string }>(
+        `SELECT body FROM node_messages WHERE node_id = $1 AND trigger = 'lookout_flag' AND read_at IS NULL ORDER BY created_at`,
+        [node]
+      );
+    return { node, grantId, lookoutId: l!.id, flag, unread };
+  }
+
+  it("raises a new flag after a pass answered the last one, whether or not the row is open again", async () => {
+    const m = await mandateLookout();
+    const first = await m.flag("The journal retracted the first trial.");
+    await rawQuery(
+      `UPDATE node_messages SET read_at = now(), answered_at = now(), outcome = 'no_change', outcome_note = 'It was never relied on.'
+        WHERE node_id = $1`,
+      [m.node]
+    );
+    // The row is reopened by other work on the node, and the node was not assessed anew.
+    await rawQuery(`UPDATE actions SET status = 'open' WHERE exclusion_group = $1`, [ASSESS_GROUP(m.node)]);
+    const [seen] = await listLookoutFlags(m.lookoutId);
+    expect(seen).toMatchObject({ waiting: false, ran: true, moved: false, answer: "no_change", answer_note: "It was never relied on." });
+
+    const second = await m.flag("A replication of the second trial failed.");
+    expect(second.duplicate).toBe(false);
+    expect(second.flag_id).not.toBe(first.flag_id);
+    const waiting = await m.unread();
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]!.body).toContain("replication of the second trial failed");
+  });
+
+  it("adds what a repeat says to the waiting flag, for the Steward and the mandate, unless the words are already there", async () => {
+    const m = await mandateLookout();
+    const first = await m.flag("The journal retracted the first trial.");
+    const second = await m.flag("A replication of the second trial failed.");
+    const third = await m.flag("The journal retracted the first trial.");
+    expect([second, third].map((r) => [r.duplicate, r.flag_id])).toEqual([[true, first.flag_id], [true, first.flag_id]]);
+    expect((await m.unread()).map((x) => x.body.split(": ").pop())).toEqual([
+      "The journal retracted the first trial.",
+      "A replication of the second trial failed.",
+    ]);
+    const inbox = await rawQuery<{ summary: string }>(`SELECT summary FROM mandate_inbox WHERE grant_id = $1`, [m.grantId]);
+    expect(inbox.map((i) => i.summary)).toEqual(["The journal retracted the first trial.\nA replication of the second trial failed."]);
+    const flags = await listLookoutFlags(m.lookoutId);
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toMatchObject({ repeats: 2, waiting: true, ran: false, answer: null });
   });
 });
 
