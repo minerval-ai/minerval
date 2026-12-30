@@ -1804,8 +1804,15 @@
     {
       "idx": 257,
       "version": "7",
-      "when": 1798567663550,
-      "tag": "0257_running_spend",
+      "when": 1798567663489,
+      "tag": "0257_ledger_commissioned",
+      "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1798665402634,
+      "tag": "0258_running_spend",
       "breakpoints": true
     }
   ]

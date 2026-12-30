@@ -72,15 +72,27 @@ export function urlOfIngestGroup(group: string): string {
  * whether to read the document again. A finished ingest stays finished,
  * except that a done one reopens when asked to read again
  * (ingestReadsAgain in action-service.ts): its reading is on record but does not cover the
- * document.
+ * document. A cancelled one stays cancelled here: a feed or a lookout that
+ * meets a dead address again does not retry it.
  */
-export const INGEST_ON_CONFLICT_SQL = `ON CONFLICT (exclusion_group, variant) DO UPDATE
+export const INGEST_ON_CONFLICT_SQL = ingestOnConflictSql(["done"]);
+
+/**
+ * The same clause for a mandate's plan item, whose $6 also reopens a
+ * cancelled ingest: planning the address again is its Grantmaker's decision
+ * to try it again, made with the reason the last attempt failed in view.
+ */
+export const PLAN_INGEST_ON_CONFLICT_SQL = ingestOnConflictSql(["done", "cancelled"]);
+
+function ingestOnConflictSql(reopens: readonly ("done" | "cancelled")[]): string {
+  return `ON CONFLICT (exclusion_group, variant) DO UPDATE
        SET status = 'open',
            cost_est_micro_usd = EXCLUDED.cost_est_micro_usd,
            label = EXCLUDED.label,
            target_ref = EXCLUDED.target_ref,
            updated_at = now()
-     WHERE $6::boolean AND actions.status = 'done'`;
+     WHERE $6::boolean AND actions.status IN (${reopens.map((s) => `'${s}'`).join(", ")})`;
+}
 
 /** Record the focus behind a scoped ingest group, for the executor to read. */
 export async function recordIngestFocus(group: string, url: string, focus: string): Promise<void> {

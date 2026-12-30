@@ -331,7 +331,9 @@ export const PLAN_KIND_RULES =
   "on record covers the document (one left proposals undecided, the " +
   "Extractor reported a problem with the document, or, at an arXiv abs " +
   "address, the abstract page was read rather than the paper): then the " +
-  "item reads it again, once. " +
+  "item reads it again, once. An item for a URL whose ingest was cancelled " +
+  "runs it again, once, and its standing gives the reason the last attempt " +
+  "was cancelled. " +
   "formalize and attempt_proof: mathematical claims; the mathematics " +
   "skill says when each becomes work. " +
   "sweep: a partition, the slug of a topic tag carrying enough live " +

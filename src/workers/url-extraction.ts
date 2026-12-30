@@ -51,6 +51,7 @@ import { refreshSourceFactsOnce } from "../services/source-facts-service.js";
 import { arxivAbstractKey, arxivFullTextAddresses } from "../services/paper-files.js";
 import { addressForRun, fetchRuleApplies } from "../services/given-addresses.js";
 import { parseArxivIdStrict } from "../services/identifiers.js";
+import { htmlToText } from "../services/html-text.js";
 import { segmentSourceOnce } from "../services/source-segment-service.js";
 import { normalizeFocus, recordExtraction, type UndecidedProposal } from "../services/ingest-focus-service.js";
 import { recordArgumentPassages } from "../services/argument-passage-service.js";
@@ -156,6 +157,9 @@ export async function handleUrlExtraction(
   // extraction spent is still known when it fails: the ledger row's
   // commission pays for it and returns the rest (#1045).
   const meter = { billedMicroUsd: 0 };
+  // Likewise how long the document it was reading is, for the reason a
+  // document too long to read gives.
+  const reading: Reading = { chars: null };
   let billedMicroUsd: number;
   try {
     await runAtLabel(job?.sensitivityLabel, `job ${message.jobId}`, () =>
@@ -170,7 +174,7 @@ export async function handleUrlExtraction(
         },
         () =>
           withProgressListener(hold.heartbeat, () =>
-            runWithUsageContext({ meter }, () => processUrlExtraction(message, hold))
+            runWithUsageContext({ meter }, () => processUrlExtraction(message, hold, reading))
           )
       )
     );
@@ -227,7 +231,7 @@ export async function handleUrlExtraction(
     // Cancelling retires the group; the plan cursor skips cancelled items.
     // The row says why, what the attempt spent is paid from its commission,
     // and the rest goes back to its payers (#1045).
-    await cancelIngestAction(group, ingestFailureReason(err, message.url), meter.billedMicroUsd, message.meterJobId);
+    await cancelIngestAction(group, ingestFailureReason(err, message.url, reading.chars), meter.billedMicroUsd, message.meterJobId);
     throw err;
   }
   // Escrow-funded ingestions were never cap-charged; nothing to settle.
@@ -380,9 +384,15 @@ async function settleSourceIngestCharge(
   }
 }
 
+/** What the extraction is reading: the length of its text, once it is known. */
+interface Reading {
+  chars: number | null;
+}
+
 async function processUrlExtraction(
   message: UrlExtractionMessage,
-  hold: JobHold
+  hold: JobHold,
+  reading: Reading
 ): Promise<void> {
   const db = getDb();
 
@@ -446,6 +456,22 @@ async function processUrlExtraction(
     // page to read. A failure loses the facts, never the extraction.
     await refreshSourceFactsOnce(source.id, { newText: fetchedNow });
 
+    // The Extractor reads the document as its text, the same text the source
+    // page shows, read_page returns and a quotation is checked against
+    // (html-text.ts). What is stored stays the page as fetched. A page's
+    // scripts, styles and embedded state can be many times the length of
+    // its words: read with them, ordinary articles were refused as too long
+    // and the rest cost several times over (#1821). A page with no text
+    // outside its markup is handed over as it is.
+    const text = htmlToText(content) || content;
+    reading.chars = text.length;
+    // The text leaves out the page's head, where its date often is.
+    const [dated] = await rawQuery<{ published_date: string | null }>(
+      `SELECT published_date FROM sources WHERE id = $1`,
+      [source.id]
+    );
+    const about = [source.title, dated?.published_date ? `published ${dated.published_date}` : null].filter(Boolean);
+
     // Extract claims
     // No claim cap: how many reusable propositions a document turns on is a
     // property of the document. The extractor's own claim bar decides what
@@ -456,13 +482,13 @@ async function processUrlExtraction(
     let documentProblem: DocumentProblem | null = null;
     let documentKind: SourceKind | null = null;
     const extracted = await extractClaims({
-      content,
+      content: text,
       // The prompt's noun for what is being read: the source's kind where
       // one is recorded, else the prompt's own default ("document").
       ...(GENERIC_SOURCE_KINDS.has(source.sourceType)
         ? {}
         : { sourceType: source.sourceType.replace(/_/g, " ") }),
-      additionalContext: source.title,
+      additionalContext: about.join(", "),
       ...(focus ? { focus } : {}),
       onDocumentProblem: (p) => {
         documentProblem = p;
@@ -1008,7 +1034,7 @@ async function fetchFirstOf(urls: string[]): Promise<{ text: string; from: strin
  * this does not recognize says only that it was the platform's, and the
  * job's record keeps the error for maintainers.
  */
-export function ingestFailureReason(err: unknown, url: string): string {
+export function ingestFailureReason(err: unknown, url: string, readableChars: number | null = null): string {
   if (err instanceof HttpStatusError) {
     const { status } = err;
     if (status === 401 || status === 403 || status === 451) {
@@ -1035,15 +1061,36 @@ export function ingestFailureReason(err: unknown, url: string): string {
   // Already the platform's words, naming the address it was refused at.
   if (message.includes(`over ${DOCUMENT_MAX_DOWNLOAD_MB} MB and was not ingested`)) return message;
   if (/prompt is too long|maximum context length|context window/i.test(message)) {
+    const size = [
+      readableChars ? `its text is ${readableChars.toLocaleString("en-US")} characters` : null,
+      tokenLimitOf(message),
+    ].filter(Boolean);
     return (
-      `the document at ${url} is too long for the Extractor to read in one pass. Its parts, ingested ` +
-      `separately, or a focused ingest of the part that matters, can be read instead.`
+      `the document at ${url} is too long for the Extractor to read in one pass` +
+      (size.length > 0 ? ` (${size.join("; ")})` : "") +
+      `. Its parts, where they are published separately, can be ingested instead. A focus does not help: ` +
+      `a focused ingest reads the whole document too.`
     );
   }
   return (
     `the extraction of ${url} failed on the platform's side, not because of anything about the source; ` +
     `the error is kept on the extraction job for the platform's maintainers. Planning it again may succeed.`
   );
+}
+
+/**
+ * What a model's refusal of an over-long request says of its size, in the
+ * platform's words: the two numbers and nothing else of the provider's text.
+ * Null when it gives none.
+ */
+function tokenLimitOf(message: string): string | null {
+  const over = /(\d[\d,]*) tokens? > (\d[\d,]*)/.exec(message);
+  const limit = over?.[2] ?? /maximum context length (?:is|of) (\d[\d,]*)/i.exec(message)?.[1];
+  if (!limit) return null;
+  const n = (s: string) => Number(s.replace(/,/g, "")).toLocaleString("en-US");
+  return over
+    ? `the reading came to ${n(over[1]!)} tokens, and the model reads at most ${n(limit)}`
+    : `the model reads at most ${n(limit)} tokens`;
 }
 
 /** Why an ingest of a document over the limit failed, and what to ingest instead. */

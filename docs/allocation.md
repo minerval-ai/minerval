@@ -438,7 +438,9 @@ A mandate's lookouts are its own agents' to post and change, its
 Grantmaker's and its program officers', and a node's are its own
 Steward's (Part VII: only the owner writes): a Steward is refused another
 node's lookout and every mandate's, and a mandate's agents every node's
-and every other mandate's. A lookout is work the mandate buys, as a
+and every other mandate's. A mandate's `list_lookouts` also names the
+nodes' lookouts that run on its money, drawn through a node's fund
+(`on_nodes`), to read and not to change. A lookout is work the mandate buys, as a
 commission is; posting or changing one changes nothing of the mandate
 itself (its terms, operating policy, budget or plan), which only the
 Grantmaker changes. The money follows the poster: a lookout's budget is
@@ -1006,7 +1008,11 @@ mechanism lists every change in the window that no item cites, by change id
 or by its node; the correspondent cannot leave one out silently. It adds
 the other half in `unexamined`: what in scope it has not looked at. A
 window is capped at 500 changes; past that the update says more followed,
-and the next one starts there.
+and the next one starts there. The window is read when the run starts,
+and again when a paused run resumes. A change that lands on a node while the run works (a reassessment it asked
+for) can still be cited, by its id, on an item for that node: it is then
+accounted for, and left out of the next window. One the update does not cite
+is the next update's to account for.
 
 **It keeps track.** A correspondent keeps its own records across runs. Its
 **workspace** (`update_workspace`) holds its notes and any standing
@@ -2066,7 +2072,11 @@ system puts in front of it (`raiseToMandate`, src/services/
 mandate-inbox-service.ts: a fresh curation, audit or request, a consistency
 flag), notices (a regranted mandate's amended objective), and notes from
 its funder. A repeat of an item still waiting on the same ledger row is
-folded into the earlier one. An officer runs on the cheap tier
+folded into the earlier one. A commission by an officer or the Grantmaker
+marks handled every open item of the mandate that asks for the same work,
+named or not (`closeItemsAnsweredBy`), and its result names them; an item
+still open says when its work is paid for, running or done since it was
+raised, whoever paid (`itemWorkState`, #1813). An officer runs on the cheap tier
 (`PROGRAM_OFFICER_MODEL`) and reads one brief (`buildBrief`):
 
 - where the mandate's money stands (the pace sentence, from outside the
@@ -2474,7 +2484,12 @@ Design principles, in force in the implementation:
   `propose_ingest`, or a plan item the materializer meets for the first
   time) reopens its done ledger row and reads the document again
   (`ingestReadsAgain`); a plan item asks once, since from then on its
-  standing is the row's.
+  standing is the row's. A plan item also reopens, once, an ingest that was
+  cancelled, whatever the reason (a site that was down, a fault of the
+  platform's, a page since repaired): the reason was on the ledger, and
+  planning the address again is the Grantmaker's judgment that it is worth
+  another try. A lookout's or a feed's ask does not reopen one, so a dead
+  address in a feed is not tried again at every look.
 - **Every plan item becomes a ledger row or says why it cannot.** The
   plan-to-ledger materializer (`reconcileActions` in
   `src/services/action-service.ts`, on the allocation sweep and again in

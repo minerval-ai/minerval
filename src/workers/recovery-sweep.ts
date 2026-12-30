@@ -221,7 +221,8 @@ export async function sweepStalledIngests(): Promise<IngestSweepStats> {
       const [prior] = await rawQuery<{ n: number }>(
         `SELECT count(*)::int AS n FROM jobs
           WHERE action_id = $1 AND status = 'failed'
-            AND COALESCE(result->>'abandoned', '') = 'true'`,
+            AND COALESCE(result->>'abandoned', '') = 'true'
+            AND result->>'given_up' IS NULL`,
         [row.action_id]
       );
       if (Number(prior?.n ?? 0) >= MAX_INGEST_REAPS) {
@@ -248,6 +249,13 @@ export async function sweepStalledIngests(): Promise<IngestSweepStats> {
             `The extraction stopped making progress ${MAX_INGEST_REAPS} times and was given up on; ` +
               `the platform does not submit it again.`,
           ]
+        );
+        // These tries are used up. A plan that asks for the ingest again
+        // (ingestReadsAgain) starts a new count.
+        await rawQuery(
+          `UPDATE jobs SET result = result || '{"given_up": true}'
+            WHERE action_id = $1 AND status = 'failed' AND result->>'abandoned' = 'true'`,
+          [row.action_id]
         );
         cancelled++;
         continue;

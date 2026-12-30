@@ -466,3 +466,40 @@ describe("a node's lookout", () => {
     expect(JSON.stringify(listed)).not.toContain(mandates);
   });
 });
+
+describe("a node's lookout that runs on a mandate's money", () => {
+  it("is listed for the mandate that pays, with what it paid, and stays its Steward's to change", async () => {
+    const s = await stewardPass("grant");
+    await s.keep(2);
+    const { lookout_id: id } = await s.call("post_lookout", { title: "Trial watch", brief: BRIEF, budget_owls: 2, budget_guidance: "Retractions only." });
+    const asMandate = async (grantId: string, name: string, input: Record<string, unknown> = {}) =>
+      JSON.parse((await executeLookoutTool(name, input, { poster: { kind: "mandate", grantId }, createdBy: "officer" }))!);
+
+    const before = await asMandate(s.grantId!, "list_lookouts");
+    expect(before).toMatchObject({ lookouts: 0, rows: [] });
+    expect(before.on_nodes).toMatchObject([
+      {
+        id, title: "Trial watch", brief: BRIEF, status: "active", node_id: s.node,
+        budget: { held_owls: 2, guidance: "Retractions only." }, fund_owls: 0,
+        from_this_mandate: { spent_on_runs_owls: 0, unspent_owls: 2 },
+      },
+    ]);
+
+    // One run, metered at half an owl; the rest goes back to the budget.
+    await openDueAgentRuns();
+    await fundLookoutRuns();
+    const run = (await lookoutRun(id))!;
+    expect((await asMandate(s.grantId!, "list_lookouts")).on_nodes[0].from_this_mandate).toEqual({ spent_on_runs_owls: 0, unspent_owls: 2 });
+    await rawQuery(`UPDATE actions SET status = 'running' WHERE id = $1`, [run.id]);
+    await completeAction(run.id, OWL / 2);
+    expect((await asMandate(s.grantId!, "list_lookouts")).on_nodes[0].from_this_mandate).toEqual({ spent_on_runs_owls: 0.5, unspent_owls: 1.5 });
+
+    // Read, not changed; and no other mandate is shown it, nor the node told who pays.
+    expect(await asMandate(s.grantId!, "update_lookout", { lookout_id: id, status: "retired" })).toMatchObject({ success: false, code: "NOT_FOUND" });
+    const { grantId: other } = await seedGrantWithJob({ funderId: s.user, budgetMicroUsd: 5 * OWL });
+    expect(await asMandate(other, "list_lookouts")).toEqual({ lookouts: 0, rows: [] });
+    const own = await s.call("list_lookouts", {});
+    expect(own.rows).toHaveLength(1);
+    expect(JSON.stringify(own)).not.toContain(s.grantId!);
+  });
+});

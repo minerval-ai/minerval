@@ -28,7 +28,7 @@ import { mirroredRefusalForAgent } from "../../services/mirrored-node-service.js
 import { KindError } from "../../services/node-kind.js";
 import { ARTIFACT_FIDELITIES, type ArtifactFidelity, type LeftOut } from "../../schemas/kinds.js";
 import { getUsageContext } from "../usage-context.js";
-import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
+import { MARGINAL_YIELD_DESCRIPTION, TRACE_IS_READER_FACING } from "./judgment-fields.js";
 
 type Tool = Anthropic.Tool;
 
@@ -182,7 +182,7 @@ export function getListToolDefinitions(k: ListLike = "list"): Tool[] {
               `Reader-facing, shown with the ${k}'s judgment on its page: how faithful the ${k} is and what a reader ` +
               "should know before relying on it. Link nodes as [[claim:<uuid>|phrase]].",
           },
-          reasoning_trace: { type: "string", description: "The audit record: how you searched, what you checked each entry against, what you left out and why." },
+          reasoning_trace: { type: "string", description: `How you searched, what you checked each entry against, what you left out and why. ${TRACE_IS_READER_FACING}` },
           gaps: { type: "string", description: "What you know is missing: qualifying entries not yet on the list, searches you could not make. Required when incomplete." },
           entry_order: {
             type: "array",

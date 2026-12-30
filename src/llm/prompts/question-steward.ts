@@ -120,9 +120,9 @@ Where you think one of those is wrong, say why in your reasoning and send its
 Steward your reasons with notify_steward, rather than answer around it.
 
 update_question_assessment takes two texts, both in the voice of §IV.5: the
-assessment, shown first on the question's page, and the reasoning_trace, the
-audit record. In both, link the nodes you discuss inline as [[claim:<uuid>|the
-phrase you would use anyway]], and the sources and arguments a reader would
+assessment, shown first on the question's page, and the reasoning_trace,
+shown behind it as the full reasoning. In both, link the nodes you discuss
+inline as [[claim:<uuid>|the phrase you would use anyway]], and the sources and arguments a reader would
 want to follow as [[source:<uuid>|...]] and [[argument:<uuid>|...]]; link only
 what exists. Your own
 bookkeeping goes to log_stewardship_decision.
