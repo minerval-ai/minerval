@@ -22,12 +22,17 @@
  *    operator's to fix.
  *  - credentials_fault: the provider rejected the deployment's key (#846).
  *    The operator's to fix.
+ *  - request_fault: the provider refuses every Steward pass because the
+ *    request the platform sends is invalid (#1822). One such refusal is the
+ *    work's own; it is this when it meets node after node with no pass
+ *    served between them (request-fault.ts). A fix in the code or its
+ *    settings ends it.
  *  - provider_unavailable: any other transient failure once the client's own
  *    retries are spent (rate limit, overload, 5xx, network). Usually clears
  *    on its own.
  *
- * The first two are deployment faults: they are recorded and reported to
- * maintainers (deployment-fault-service.ts). All three make a ledger row
+ * The first three are deployment faults: they are recorded and reported to
+ * maintainers (deployment-fault-service.ts). All four make a ledger row
  * wait: its attempt is not counted against the work, the row stays open and
  * funded, and it carries the class, since when, and when the platform tries
  * it next (action-service.ts, releaseAction). The funded rows of the same
@@ -43,11 +48,16 @@ import {
   LlmBudgetExceededError,
 } from "../llm/errors.js";
 
-export const PLATFORM_FAULT_REASONS = ["credits_fault", "credentials_fault", "provider_unavailable"] as const;
+export const PLATFORM_FAULT_REASONS = [
+  "credits_fault",
+  "credentials_fault",
+  "request_fault",
+  "provider_unavailable",
+] as const;
 export type PlatformFaultReason = (typeof PLATFORM_FAULT_REASONS)[number];
 
-/** The two classes an operator must act on. */
-export const DEPLOYMENT_FAULT_REASONS = ["credits_fault", "credentials_fault"] as const;
+/** The classes an operator must act on. */
+export const DEPLOYMENT_FAULT_REASONS = ["credits_fault", "credentials_fault", "request_fault"] as const;
 export type DeploymentFaultReason = (typeof DEPLOYMENT_FAULT_REASONS)[number];
 
 /** One short phrase per class, safe to publish. Reads after "because of" or "waiting on". */
@@ -56,6 +66,8 @@ export const PLATFORM_FAULT_LABELS: Record<PlatformFaultReason, string> = {
     "a deployment fault: the platform's account with a model provider is out of credits (the operator's to fix, not the work's)",
   credentials_fault:
     "a deployment fault: a model provider rejected the platform's credentials (the operator's to fix, not the work's)",
+  request_fault:
+    "a deployment fault: a model provider is refusing the platform's own requests as invalid, on one node after another (the operator's to fix, not the work's)",
   provider_unavailable:
     "a provider or network failure on the platform's side that outlasted its retries (not the work's fault)",
 };
@@ -68,7 +80,11 @@ export function isDeploymentFaultReason(v: unknown): v is DeploymentFaultReason 
   return typeof v === "string" && (DEPLOYMENT_FAULT_REASONS as readonly string[]).includes(v);
 }
 
-/** The deployment fault behind a failure, or null when it is something else. */
+/**
+ * The deployment fault one failure shows by itself, or null. A request fault
+ * is never found here: it takes the failures of several nodes
+ * (request-fault.ts), and reaches a lane as a PlatformFaultStop.
+ */
 export function deploymentFaultOf(err: unknown): DeploymentFaultReason | null {
   if (isProviderBillingError(err)) return "credits_fault";
   if (isProviderCredentialsError(err)) return "credentials_fault";
@@ -81,7 +97,8 @@ export function deploymentFaultOf(err: unknown): DeploymentFaultReason | null {
  * record_arbitration_decision): the run ends there, with nothing recorded,
  * and the worker that claimed the work reads the fault from this as it would
  * from the provider's own error, so the attempt is not counted against the
- * work (contribution-pipeline.ts, arbitration-pipeline.ts).
+ * work (contribution-pipeline.ts, arbitration-pipeline.ts). The Steward's lane
+ * also hands it to releaseAction for a request fault (steward-pipeline.ts).
  */
 export class PlatformFaultStop extends Error {
   constructor(public readonly reason: PlatformFaultReason, what: string) {
@@ -217,7 +234,7 @@ export function faultWaitSentence(w: FaultWait): string {
 export const FAULT_WAIT_DESCRIPTION =
   "An open row that carries `waiting_on` is not merely queued: the platform tried it and a platform " +
   "fault stopped the attempt (`waiting_on` is one of credits_fault, credentials_fault, " +
-  "provider_unavailable; `waiting_since` and `next_attempt_at` say since when and when it is tried " +
+  "request_fault, provider_unavailable; `waiting_since` and `next_attempt_at` say since when and when it is tried " +
   "next; all three are empty again once that time has come and the row is due). Nothing about the " +
   "work failed and no attempt is charged. The platform retries it on its own " +
   "until it runs; its budget stays held for it meanwhile, counted against the mandate's pace from when " +

@@ -2586,13 +2586,13 @@ a circuit breaker that stops after a run of consecutive transient failures.
 Either way, healthy claims are never poisoned.
 
 A platform fault makes the ledger row wait, and the row says so (#971,
-`services/deployment-fault.ts`). The fault has one of three public classes:
+`services/deployment-fault.ts`). The fault has one of four public classes:
 `credits_fault` (the provider refused the call because the deployment's
 account with it cannot pay: a 402, Anthropic's "credit balance is too low",
 OpenAI's `insufficient_quota`), `credentials_fault` (the provider rejected
-the deployment's key) and `provider_unavailable` (any other transient
-failure that outlasted the client's retries). The first two are deployment
-faults, the operator's to fix. A row whose run a platform fault stops goes
+the deployment's key), `request_fault` (below) and `provider_unavailable`
+(any other transient failure that outlasted the client's retries). The first
+three are deployment faults, the operator's to fix. A row whose run a platform fault stops goes
 back to open, uncounted and still funded, with the class, since when, and
 when it is tried next (`actions.fault_reason`, `fault_since`, `retry_after`;
 `waiting_on`, `waiting_since` and `next_attempt_at` in the public ledger
@@ -2614,6 +2614,28 @@ on it was the most-backed runnable engine row, and it was picked, refused
 and handed back every few minutes for thirteen hours; each refusal ended the
 drain and paused every slot, and the Steward lane, whose provider was
 healthy, ran nothing until deploys restarted the process.
+
+A request fault is the platform sending every Steward pass in a form the
+provider refuses (#1822, `services/request-fault.ts`). One HTTP 400, 404 or
+422 is the node's own failure and counts against it. It is the platform's
+when three different nodes have met the same refusal, ids and numbers aside,
+since the last pass a provider served, read from the run log. Refusals about
+what a node holds (its size, a content filter, a file that cannot be read)
+never count, so one node, or several large ones, cannot open it. From then on
+the pass that failed and the rows of its kind and tier wait as for any
+platform fault. When a wait ends, the row longest untried goes first, not the
+one with the most backing, so a node whose own request is bad cannot keep the
+others from being tried. The first pass served ends the streak and the waits. The housekeeping tick then
+closes the fault and returns to the queue, with a clean attempt count, the
+nodes that same refusal parked before it was recognised (the first two, as a
+rule). Their commissions were returned to their payers when they parked, so
+each needs a new one. From 16 to 18 December 2026 every Steward request named
+two tools twice, and the nodes were tried three times each and parked one by
+one until it was fixed. A paid assessment order that meets the refusal is
+refunded and failed, as on any genuine error, and a deep-decomposition job
+still parks the nodes it meets, which the same tick returns to the queue.
+With `TRACE_LEVEL=off` there is no run log to read, and a refused node parks
+as it would on an error of its own.
 
 Work a deployment fault stops is never failed for good. An ingest is not
 cancelled: its row waits and the engine executor submits the source again
@@ -2648,8 +2670,9 @@ Maintainers are told once. Each deployment fault is one open row per class
 and provider (`deployment_faults`), opened with an error line in the log and
 one report on the agents' channel at severity blocking, and shown with the
 rows waiting on it in `GET /monitors` (queue health). It closes when the
-provider has served a call and refused none for ten minutes, and the rows
-that waited are tried at once. The embedder is such a provider
+provider has served a call and refused none for ten minutes (a request fault
+closes on a served Steward pass, since the provider goes on serving every
+other agent), and the rows that waited are tried at once. The embedder is such a provider
 (`embeddings`): `embedding-service.ts` records its refusals, whoever called,
 and, since its calls are not metered, the tick asks it for one vector once
 the fault has been quiet for the ten minutes. The provider's own text is kept for
@@ -2662,7 +2685,7 @@ rejected credentials (#846). A model refusal parks on the first failure: it
 follows the claim and the model, the provider's fallback chain has already
 been tried, and two more passes buy the same refusal.
 
-A park is not retried on its own (#846). The error is stored twice: its raw
+A park is not retried on its own (#846), unless it was a request fault's (above). The error is stored twice: its raw
 text (`claims.steward_error`), for logs and the service-scoped report, and a
 fixed class beside it (`steward_error_reason`: `credentials_fault`,
 `model_refusal`, `database_fault`, `tool_failure`, `provider_error`,

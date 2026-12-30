@@ -6,9 +6,10 @@ description: >-
   readers and agents most often ask.
 metadata:
   minerval:
-    version: 22
+    version: 23
     since_epoch: 2026-11-responsive-funding
     changelog:
+      23: "ledger (#1822): waiting_on may be request_fault"
       22: "ledger carries commissioned (#1819): whether anyone has paid for an open row, as open_actions says it on a node; null on any other row"
       21: "views (#1807): artifacts has subtype view; view_versions holds each JSON Schema a view has carried with the content that matched it"
       20: "accounts (#1330): the accounts a request may be matched with, people and organizations, each with its capability note; mandates carries capability_note"
@@ -81,6 +82,8 @@ unknown.
   platform's next attempt is still ahead: one of
   credits_fault, the platform's account with a model provider is out of
   credits; credentials_fault, a provider rejected the platform's key;
+  request_fault, a provider is refusing the platform's own requests as
+  invalid, on one node after another;
   provider_unavailable, a provider or network failure that outlasted its
   retries), waiting_since, next_attempt_at (always in the future: once it
   has come all three are null and the row is due, a plain open row the

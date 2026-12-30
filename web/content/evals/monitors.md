@@ -413,7 +413,8 @@ unrun.
 It also carries `deploymentFaults`: the deployment faults open now (#971),
 each a provider refusing calls because the deployment's account with it is
 out of credits (`credits_fault`) or its key is rejected
-(`credentials_fault`), with the provider, since when, how many calls it has
+(`credentials_fault`), or refusing one Steward pass after another because the
+request the platform sends is invalid (`request_fault`, #1822), with the provider, since when, how many calls it has
 failed, and how many ledger rows wait on that class. An empty list is the
 healthy reading; anything in it is the operator's to fix, and paid work is
 waiting until they do. `waitingOnFault` counts the open ledger rows a
@@ -434,7 +435,8 @@ process-wide limit on unattributed calls), since when, when it tries a
 claim next, and how many attempts in a row a fault has stopped
 (`services/tagging-lane.ts`). Null is the healthy reading. A fault is filed on the agents' channel once,
 at severity blocking, when it opens (`noteDeploymentFault`), and closes
-here when the provider has served a call and refused none for ten minutes.
+here when the provider has served a call and refused none for ten minutes
+(a `request_fault`, when a Steward pass begun since its last refusal is served).
 The provider's own text is in the log line and the service-scoped report
 only.
 

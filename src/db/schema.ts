@@ -4619,7 +4619,7 @@ export const actions = pgTable(
     sensitivityLabel: sensitivityLabelColumn(),
     // The wait of a row whose last attempt a platform fault stopped (#971;
     // services/deployment-fault.ts): the fault's public class
-    // (credits_fault | credentials_fault | provider_unavailable), when the
+    // (credits_fault | credentials_fault | request_fault | provider_unavailable), when the
     // row first failed on it, how many attempts it has stopped in a row,
     // and when the executors may pick the row again. Set by releaseAction,
     // cleared when the row leaves open/running (trigger
@@ -4673,7 +4673,7 @@ export const deploymentFaults = pgTable(
   "deployment_faults",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    // credits_fault | credentials_fault
+    // credits_fault | credentials_fault | request_fault
     reason: text("reason").notNull(),
     // anthropic | openai | openrouter | endpoint:<name> | embeddings | unknown
     provider: text("provider").notNull(),
