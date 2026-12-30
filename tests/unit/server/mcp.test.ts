@@ -464,7 +464,7 @@ describe("MCP endpoint auth", () => {
 
   it("accepts an OAuth access token and resolves the consenting user", async () => {
     mocks.resolveAccessToken.mockResolvedValue({
-      token: { id: "tok-1", userId: "contrib-1", scope: "mcp" },
+      token: { id: "tok-1", userId: "contrib-1", scope: "mcp", mayActFor: [] },
       user: {
         id: "contrib-1",
         externalId: "github:42",

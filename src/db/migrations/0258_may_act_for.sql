@@ -1,0 +1,2 @@
+ALTER TABLE "oauth_authorization_requests" ADD COLUMN "may_act_for" uuid[] DEFAULT '{}'::uuid[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "oauth_tokens" ADD COLUMN "may_act_for" uuid[] DEFAULT '{}'::uuid[] NOT NULL;

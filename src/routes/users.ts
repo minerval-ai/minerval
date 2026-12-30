@@ -17,6 +17,7 @@ import { listOpenPrizeClaimsFor } from "../services/prize-account-service.js";
 import { trustLevelFor } from "../services/reputation-service.js";
 import { membersOnly, standingOf } from "../permissions.js";
 import { yourGraph } from "../services/your-graph-service.js";
+import { graphReaderOf } from "../services/private-graph-service.js";
 import {
   GUEST_EXTERNAL_ID_PREFIX,
   carryGuestToAccount,
@@ -237,6 +238,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       reply.send(
         await yourGraph({
           accountId: request.auth!.userId!,
+          graphsReadAs: graphReaderOf(request.auth!),
           clearance: standingOf(request.auth).clearance,
           since: request.query.since ? new Date(request.query.since) : undefined,
         })

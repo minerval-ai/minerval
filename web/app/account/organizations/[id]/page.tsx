@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { graphHref } from "@/lib/graph";
+import { listMyGraphs } from "@/lib/your-graph";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "../../../../auth";
 import { AccountApiError, fetchAccount, type GrantView, type OwlLedgerEntry, type OwlPack } from "../../../../lib/account-api";
@@ -223,6 +225,7 @@ export default async function OrganizationPage({
   const credentials = tab === "members" ? await listOrganizationCredentials(me, id).catch(() => [] as CredentialRow[]) : [];
   const signInClients = tab === "members" ? await listSignInClients(me, id).catch(() => [] as SignInClient[]) : [];
   const domains = tab === "overview" ? await listDomains(me, id).catch(() => [] as DomainView[]) : [];
+  const graph = tab === "overview" ? (await listMyGraphs(me).catch(() => [])).find((g) => g.owner.id === id) : undefined;
   const received = tab === "billing" && admin ? await listReceivedReports(me, id).catch(() => [] as ReceivedReport[]) : [];
 
   const live = deployments.filter((d) => !d.retired_at);
@@ -249,6 +252,12 @@ export default async function OrganizationPage({
       />
 
       <ActingAsBox org={org} mayAct={mayAct} actingHere={actingHere} admin={admin} />
+
+      {graph && (
+        <p className="acct-prose acct-measure">
+          <Link href={graphHref(graph.base_label)}>{org.name}&rsquo;s private graph</Link>: what it holds, read only by its members.
+        </p>
+      )}
 
       <nav className="acct-nav" aria-label="Organization">
         {tabs.map((t) => (
@@ -662,7 +671,7 @@ function MemberLine({
                 <li key={`${c.kind}:${c.id}`}>
                   {c.kind === "api_key" ? "API key" : "MCP client"} <b>{c.name}</b>
                   <span className="acct-detail">
-                    acts as the organization · made {dateish(c.made_at)} · {c.last_used_at ? `last used ${dateish(c.last_used_at)}` : "never used"}
+                    {c.on_named_calls ? "their own, and may act as the organization when asked to" : "acts as the organization"} · made {dateish(c.made_at)} · {c.last_used_at ? `last used ${dateish(c.last_used_at)}` : "never used"}
                   </span>
                   {(admin || self) && (
                     <ActionForm action={revokeCredentialAction} submit="revoke" inline danger>

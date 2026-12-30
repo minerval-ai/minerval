@@ -5,6 +5,8 @@ import { ThemeToggle } from "../ThemeToggle";
 import { ActingAsProvider, ActingChip } from "../account/ActingAs";
 import { accountApiConfigured } from "../../lib/account-api";
 import { graphSections } from "../../lib/graph-sections";
+import { graphHref } from "../../lib/graph";
+import { graphName } from "../../lib/graph-names";
 import { listMyGraphs } from "../../lib/your-graph";
 import { initialsOf } from "./Shell";
 import { Sidebar } from "./Sidebar";
@@ -22,7 +24,11 @@ import { Sidebar } from "./Sidebar";
 
 export async function GraphShell({ externalId, name, children }: { externalId: string; name: string | null; children: ReactNode }) {
   const graphs = accountApiConfigured() ? await listMyGraphs(externalId).catch(() => []) : [];
-  const sections = graphSections({ belongsToAGraph: graphs.length > 0, administersAGraph: graphs.some((g) => g.you_administer) }).map((s) => ({
+  const sections = graphSections({
+    belongsToAGraph: graphs.length > 0,
+    administersAGraph: graphs.some((g) => g.you_administer),
+    graphs: graphs.map((g) => ({ name: graphName(g), href: graphHref(g.base_label) })),
+  }).map((s) => ({
     name: s.name,
     pages: s.pages.map(({ href, name: page, icon, also, signal }) => ({ href, name: page, icon, also, signal })),
   }));

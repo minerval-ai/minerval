@@ -43,7 +43,8 @@ import {
   listCallerSkills,
   MCP_INSTRUCTIONS,
 } from "./caller-skills.js";
-import type { RequestAuth } from "../server/plugins/auth.js";
+import { ACTING_AS, ACTING_AS_DESCRIPTION, actingAsNote, type ActableOrganization } from "./acting-as.js";
+import { howRequestActs, type RequestAuth } from "../server/plugins/auth.js";
 import {
   checkAgenticQuota,
   withAgenticCharge,
@@ -94,15 +95,16 @@ import {
   REPORT_BODY_MAX_CHARS,
   REPORT_TITLE_MAX_CHARS,
 } from "../services/report-service.js";
-import { nativeToolRoute, organizationRefusal, registerRouteTools, withheldRouteTools } from "./route-tools.js";
-import { memberStanding } from "../services/organization-service.js";
+import { nativeToolRoute, organizationRefusal, registerRouteTools, routeOfTool, withheldRouteTools } from "./route-tools.js";
+import { logActedAs, memberStanding } from "../services/organization-service.js";
 import { permissionsNote } from "../llm/permissions-note.js";
 import { deploymentNote, skillTextHere } from "../llm/deployment-note.js";
 import { membersOnly } from "../permissions.js";
 import { READ_ONLY_KEY_NOTE, readOnlyOffersTool } from "../server/read-only-key.js";
 import { enforcementLastKnown } from "../db/clearance.js";
 import { REQUEST_LABELS } from "../server/request-labels.js";
-import { decideOpenLabel, decideRequestLabel } from "../server/plugins/request-label.js";
+import { isOpenLabel } from "../labels.js";
+import { OPEN_LABEL_FIELD, decideOpenLabel, decideRequestLabel } from "../server/plugins/request-label.js";
 import { normalizePageUrl, pageUrlHash } from "../services/page-url.js";
 import { getRecordedPage } from "../services/recorded-page-service.js";
 import { getSharedAnalysis } from "../services/shared-analysis-service.js";
@@ -150,6 +152,8 @@ export interface McpRequestContext {
   requestId: string;
   /** The app whose REST routes become route tools; omitted, there are none. */
   app?: FastifyInstance;
+  /** The organizations a call may name in `acting_as`, where the request asks what the tools are (acting-as.ts). */
+  organizations?: readonly ActableOrganization[];
 }
 
 // ---- helpers ----------------------------------------------------------------
@@ -481,8 +485,15 @@ function withPermissions(instructions: string, ctx: McpRequestContext): string {
     // On an open graph only a key or a connection made at a private graph's label carries one.
     !membersOnly() && ctx.auth.credentialLabel ? graphConnectionNote(ctx.auth.credentialLabel.label) : "",
     ctx.auth.readOnly ? READ_ONLY_KEY_NOTE : "",
+    actingAsNote(ctx.organizations ?? []),
   ].filter((note) => note.length > 0);
   return notes.length > 0 ? `${instructions}\n\n${notes.join("\n\n")}` : instructions;
+}
+
+/** Whether a call names a label to file at. */
+function namesALabel(input: object): boolean {
+  const { label } = input as { label?: unknown };
+  return typeof label === "string" && label !== "";
 }
 
 export function buildMcpServer(ctx: McpRequestContext): McpServer {
@@ -499,6 +510,10 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
     { instructions: withPermissions(MCP_INSTRUCTIONS, ctx) }
   );
 
+  // A row looked up before a write has its label: read as the call's reads are.
+  const asRead = <T>(fn: () => Promise<T>): Promise<T> =>
+    ctx.auth.namedOnCall && ctx.auth.standing ? runWithUsageContext({ clearance: ctx.auth.standing.clearance }, fn) : fn();
+
   // A credential acting as an organization is offered only the tools the
   // person may use as it (docs/organizations.md, "Acting as the
   // organization"; route-tools.ts organizationRefusal). The hand-written
@@ -513,7 +528,10 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
     (server as unknown as { registerTool: (...args: unknown[]) => unknown }).registerTool = (...args: unknown[]) => {
       const name = String(args[0]);
       const tool = { routeKey: nativeToolRoute(name), name };
-      if (organizationRefusal(auth, tool)) return undefined;
+      // A connection made for the organization is not offered the tool. One
+      // whose call named it was, and is answered with why it may not.
+      if (!auth.namedOnCall && organizationRefusal(auth, tool)) return undefined;
+      const reads = (args[1] as { annotations?: { readOnlyHint?: boolean } }).annotations?.readOnlyHint === true;
       const run = args[args.length - 1] as (...a: unknown[]) => Promise<CallToolResult>;
       const checked = async (...a: unknown[]): Promise<CallToolResult> => {
         const now = auth.userId && auth.actingMember ? await memberStanding(auth.userId, auth.actingMember.accountId) : null;
@@ -528,9 +546,56 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
               : refusal.reason
           );
         }
-        return run(...a);
+        // A call that named the organization reads its private graph beside
+        // the public one, as a page read by a person acting as it does. What
+        // writes is given its label by its route's rule.
+        if (reads && auth.standing && auth.namedOnCall) {
+          return runWithUsageContext({ clearance: auth.standing.clearance }, () => run(...a));
+        }
+        const result = await run(...a);
+        // A write through a route is logged there, as the request it makes
+        // (server/plugins/auth.ts). One made here directly is logged here,
+        // under the route it stands for.
+        if (!reads && tool.routeKey && !tool.routeKey.startsWith("GET ") && auth.userId && auth.actingMember) {
+          const [method, route] = tool.routeKey.split(" ") as [string, string];
+          await logActedAs({
+            organizationId: auth.userId,
+            actorId: auth.actingMember.accountId,
+            method,
+            route,
+            status: result.isError ? 400 : 200,
+            how: howRequestActs(auth),
+            ...(auth.apiKeyId ? { apiKeyId: auth.apiKeyId } : {}),
+          }).catch((err) => console.error("[mcp] could not record an act made for an organization:", err));
+        }
+        return result;
       };
       return register(...args.slice(0, -1), checked);
+    };
+  }
+
+  // Where the connection's calls may name an organization, every tool that
+  // can be used as one of them takes `acting_as`. It is taken off a call
+  // before the tool sees it (routes/mcp.ts), so this only describes it.
+  if (ctx.organizations?.length) {
+    const organizations = ctx.organizations;
+    const register = server.registerTool.bind(server) as (...args: unknown[]) => unknown;
+    (server as unknown as { registerTool: (...args: unknown[]) => unknown }).registerTool = (...args: unknown[]) => {
+      const name = String(args[0]);
+      const routeKey = nativeToolRoute(name) ?? routeOfTool(name);
+      const offered = organizations.some(
+        (o) =>
+          !organizationRefusal(
+            { ...ctx.auth, userId: o.id, actingMember: { accountId: ctx.auth.userId!, externalId: null }, actingStanding: o.standing },
+            { routeKey, name }
+          )
+      );
+      if (!offered) return register(...args);
+      const config = args[1] as { inputSchema?: z.ZodRawShape | z.ZodObject };
+      const field = { [ACTING_AS]: z.string().optional().describe(ACTING_AS_DESCRIPTION) };
+      const inputSchema =
+        config.inputSchema instanceof z.ZodObject ? config.inputSchema.extend(field) : { ...(config.inputSchema ?? {}), ...field };
+      return register(name, { ...config, inputSchema }, ...args.slice(2));
     };
   }
 
@@ -1046,6 +1111,9 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
               "never (false), or when your balance covers it (left out). Confirm with your user before " +
               "spending their owls."
           ),
+        ...(ctx.auth.mayActFor?.length || ctx.auth.namedOnCall
+          ? { label: z.string().max(63).optional().describe(OPEN_LABEL_FIELD.description) }
+          : {}),
       },
     },
     async (input) => {
@@ -1065,7 +1133,7 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
         return errorResult("VALIDATION_ERROR", CLAIM_ID_REQUIRED_MESSAGE);
       }
       if (input.claim_id) {
-        const claim = await getClaimById(input.claim_id);
+        const claim = await asRead(() => getClaimById(input.claim_id!));
         if (!claim) return errorResult("NOT_FOUND", "Claim not found");
       }
       // The label the contribution is filed at, by the rule of the route
@@ -1073,9 +1141,10 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
       // or a new request's at the label the connection was made at. The
       // rest runs at that label, as the route's handler does. Decided in a
       // members-only deployment, and on an open graph for a connection made
-      // at a private graph's label, as for the route.
+      // at a private graph's label or a call made as an organization, as for
+      // the route.
       let at: string | undefined;
-      if (membersOnly() || ctx.auth.credentialLabel) {
+      if (membersOnly() || ctx.auth.credentialLabel || ctx.auth.namedOnCall || namesALabel(input)) {
         const decided = await (membersOnly() ? decideRequestLabel : decideOpenLabel)(REQUEST_LABELS["POST /contributions"]!, {
           auth: ctx.auth,
           params: {},
@@ -1197,7 +1266,9 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
           ...(passMessage ? { assess_on_accept: taken.charged, message: passMessage } : {}),
         });
       };
-      return at === undefined ? contribute() : runWithUsageContext({ label: at }, contribute);
+      if (at === undefined || (ctx.auth.namedOnCall && isOpenLabel(at))) return contribute();
+      const clearance = ctx.auth.namedOnCall ? ctx.auth.standing?.clearance : undefined;
+      return runWithUsageContext({ label: at, ...(clearance ? { clearance } : {}) }, contribute);
     }
   );
 

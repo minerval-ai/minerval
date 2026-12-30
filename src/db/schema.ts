@@ -6447,6 +6447,10 @@ export const oauthAuthorizationRequests = pgTable(
     // The organization the person approving chose for the client to act as,
     // or null for themselves (docs/organizations.md, "Other credentials").
     actingFor: uuid("acting_for").references(() => contributors.id, { onDelete: "cascade" }),
+    // For a client that acts as the person: the organizations they also let
+    // it act as, on the calls that name one (docs/organizations.md, "Naming
+    // an organization on a call").
+    mayActFor: uuid("may_act_for").array().notNull().default(sql`'{}'::uuid[]`),
     // The consent window: an unapproved request dies after this.
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     // The minted code's own (shorter) lifetime.
@@ -6486,6 +6490,10 @@ export const oauthTokens = pgTable(
     // The organization the grant acts as, carried through each refresh, or
     // null for the person's own.
     actingFor: uuid("acting_for").references(() => contributors.id, { onDelete: "cascade" }),
+    // The organizations a call made with a person's own grant may name to be
+    // made as, carried through each refresh. Each call is checked against the
+    // person's standing there then; an admin there takes its organization out.
+    mayActFor: uuid("may_act_for").array().notNull().default(sql`'{}'::uuid[]`),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })

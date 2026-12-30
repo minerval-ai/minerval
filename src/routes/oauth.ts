@@ -23,6 +23,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { loadConfig } from "../config.js";
 import { deploymentHoldsLabels } from "../db/client.js";
+import { isOpenLabel } from "../labels.js";
 import { membersOnly } from "../permissions.js";
 import { LABEL_FIELD, OPEN_CREDENTIAL_LABEL_FIELD, chooseLabel, chooseOpenCredentialLabel } from "../server/plugins/request-label.js";
 import { graphsMayBeMade } from "../services/private-graph-service.js";
@@ -44,6 +45,8 @@ import {
 import { mayMakeCredentialFor } from "./api-keys.js";
 
 const SCOPES_SUPPORTED = ["mcp"];
+
+const ORGANIZATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Redirect URIs must be https, except loopback hosts for local development
 // (RFC 8252 §7.3).
@@ -493,7 +496,7 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
       // approval with no body is taken as it always was.
       ...(membersOnly() ? { body: { type: "object", properties: { label: LABEL_FIELD } } } : {}),
       ...(!membersOnly() && graphsMayBeMade()
-        ? { description: `The body may carry \`acting_for\` and \`label\`. label: ${OPEN_CREDENTIAL_LABEL_FIELD.description}` }
+        ? { description: `The body may carry \`acting_for\`, \`may_act_for\` and \`label\`. label: ${OPEN_CREDENTIAL_LABEL_FIELD.description}` }
         : {}),
     },
     preHandler: [app.authenticate, app.requireSession, app.requireUser],
@@ -523,16 +526,37 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
       // may act for (docs/organizations.md, "Other credentials").
       const named = membersOnly() ? undefined : (request.body as { acting_for?: unknown } | null | undefined)?.acting_for;
       const actingFor = typeof named === "string" && named !== "" ? named : undefined;
-      if (actingFor && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(actingFor)) {
+      if (actingFor && !ORGANIZATION_ID.test(actingFor)) {
         return reply.code(400).send({ error: "acting_for is an organization's id.", code: "BAD_ACTING_FOR" });
       }
       const refused = actingFor ? await mayMakeCredentialFor(actingFor, request.auth!.userId!) : null;
       if (refused) return reply.code(403).send(refused);
+      // Or have it act as themselves, and as organizations they tick on the
+      // calls that name one ("Naming an organization on a call"). That is a
+      // choice about a connection of the person's own to the public graph:
+      // one made for an organization, or at a private graph's label, is held
+      // to that for everything it does.
+      const also = membersOnly() ? undefined : (request.body as { may_act_for?: unknown } | null | undefined)?.may_act_for;
+      if (also !== undefined && (!Array.isArray(also) || also.length > 100 || !also.every((id) => typeof id === "string" && ORGANIZATION_ID.test(id)))) {
+        return reply.code(400).send({ error: "may_act_for is a list of organizations' ids.", code: "BAD_MAY_ACT_FOR" });
+      }
+      const mayActFor = [...new Set((also as string[] | undefined) ?? [])];
+      if (mayActFor.length > 0 && (actingFor || (workLabel !== undefined && !isOpenLabel(workLabel)))) {
+        return reply.code(400).send({
+          error: "may_act_for goes with a connection that acts as you on the public graph, not with acting_for or a private graph's label.",
+          code: "BAD_MAY_ACT_FOR",
+        });
+      }
+      for (const id of mayActFor) {
+        const cannot = await mayMakeCredentialFor(id, request.auth!.userId!);
+        if (cannot) return reply.code(403).send(cannot);
+      }
       const outcome = await approveAuthorizationRequest({
         requestId: request_id,
         userId: request.auth!.userId!,
         ...(workLabel !== undefined ? { workLabel } : {}),
         ...(actingFor ? { actingFor } : {}),
+        ...(mayActFor.length > 0 ? { mayActFor } : {}),
       });
       if (!outcome) {
         return reply.code(410).send({

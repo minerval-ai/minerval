@@ -194,6 +194,18 @@ export interface RequestAuth {
    */
   actingMember?: { accountId: string; externalId: string | null };
   /**
+   * For an MCP client acting as its person: the organizations the person let
+   * it act as on the calls that name one (`acting_as`; mcp/acting-as.ts).
+   */
+  mayActFor?: readonly string[];
+  /**
+   * Set on one tool call an MCP client made as an organization by naming it.
+   * The call reads and files as a signed-in person's request does: a read
+   * reads the organization's private graph beside the public one, and a
+   * write is public unless it names a label (plugins/graph-reach.ts).
+   */
+  namedOnCall?: true;
+  /**
    * For a credential made to act as an organization (the Assistant in a
    * conversation started as it): the person's role and permissions there
    * when the credential was opened, and the organization's name, which say
@@ -322,7 +334,7 @@ const MCP_TRANSPORT = new Set(["POST /mcp", "GET /mcp", "DELETE /mcp"]);
  * acting as it, under their standing there as it is now. A refusal where
  * they no longer may, or may not do this.
  */
-async function asCredentialFor(
+export async function asCredentialFor(
   auth: RequestAuth,
   actingFor: string,
   route: string,
@@ -579,6 +591,8 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
           const acted = await asCredentialFor(auth, resolved.token.actingFor, routeKeyOf(request), request.method);
           if ("status" in acted) return reply.code(acted.status).send(acted.body);
           auth = acted.auth;
+        } else if (resolved.token.mayActFor.length > 0) {
+          auth.mayActFor = resolved.token.mayActFor;
         }
       } else if (presented) {
         // 1. DB-backed key

@@ -212,6 +212,11 @@ export async function approveAuthorizationRequest(input: {
    * they may act for it.
    */
   actingFor?: string | null;
+  /**
+   * The organizations a client that acts as the person may also act as, on
+   * the calls that name one. The caller has checked they may act for each.
+   */
+  mayActFor?: readonly string[];
 }): Promise<ConsentOutcome | null> {
   return asOwner(async () => {
     const db = getDb();
@@ -225,6 +230,7 @@ export async function approveAuthorizationRequest(input: {
         codeExpiresAt: new Date(Date.now() + CODE_TTL_MS),
         ...(input.workLabel !== undefined ? { workLabel: input.workLabel } : {}),
         ...(input.actingFor ? { actingFor: input.actingFor } : {}),
+        ...(input.mayActFor?.length ? { mayActFor: [...input.mayActFor] } : {}),
       })
       .where(
         and(
@@ -286,6 +292,8 @@ async function issueTokenPair(
     workLabel?: string | null;
     /** The organization the grant acts as, or null for the person's own. */
     actingFor?: string | null;
+    /** The organizations a call may name to be made as. */
+    mayActFor?: string[];
   },
   db: TxQuery["db"] = getDb()
 ): Promise<IssuedTokens> {
@@ -297,6 +305,7 @@ async function issueTokenPair(
   const label = {
     ...(input.workLabel ? { workLabel: input.workLabel } : {}),
     ...(input.actingFor ? { actingFor: input.actingFor } : {}),
+    ...(input.mayActFor?.length ? { mayActFor: input.mayActFor } : {}),
   };
   await db.insert(oauthTokens).values([
     {
@@ -392,6 +401,7 @@ export async function exchangeAuthorizationCode(input: {
       scope: row.scope,
       workLabel: row.workLabel,
       actingFor: row.actingFor,
+      mayActFor: row.mayActFor,
     });
   });
 }
@@ -437,7 +447,8 @@ export async function refreshAccessToken(input: {
         .update(oauthTokens)
         .set({ revokedAt: new Date() })
         .where(and(eq(oauthTokens.id, row.id), isNull(oauthTokens.revokedAt)))
-        .returning({ id: oauthTokens.id });
+        // Read as the claim finds it, so an organization an admin took out meanwhile is not carried on.
+        .returning({ id: oauthTokens.id, mayActFor: oauthTokens.mayActFor });
       if (!claimed) return null;
       return issueTokenPair(
         {
@@ -447,6 +458,7 @@ export async function refreshAccessToken(input: {
           scope: row.scope,
           workLabel: row.workLabel,
           actingFor: row.actingFor,
+          mayActFor: claimed.mayActFor,
         },
         tx.db
       );

@@ -129,6 +129,7 @@ export function TagGraph({
   focus,
   at: atLabel = null,
   atColour,
+  atName,
 }: {
   view: GraphTagView;
   limit: number;
@@ -136,7 +137,10 @@ export function TagGraph({
   /** The label read at, or null. */
   at?: string | null;
   atColour?: string;
+  /** What the label is called, where its name says nothing. */
+  atName?: string;
 }) {
+  const called = atLabel && (atName ?? atLabel);
   const tagHref = (slug: string, extra: Record<string, string | number | undefined> = {}) =>
     graphTagHref(slug, { ...extra, at: atLabel ?? undefined });
   const labelInk = atColour ?? "var(--ink)";
@@ -152,7 +156,7 @@ export function TagGraph({
     <div className={styles.shell}>
       <div className={styles.stage}>
         <div className={styles.legendWrap}>
-          <Legend inline at={atLabel} atColour={atColour} />
+          <Legend inline at={called} atColour={atColour} />
         </div>
         <svg
           className={styles.svg}
@@ -230,7 +234,7 @@ export function TagGraph({
                     >
                       <span className={styles.cardText}>{truncate(n.text, 160)}</span>
                       <span className={styles.cardMeta}>
-                        {n.kind} · {verdictWords(n, atLabel)}
+                        {n.kind} · {verdictWords(n, called)}
                         {n.work && <span className={styles.acting}> · ◌ work under way</span>}
                         {n.edges_out > 0 && <> · {n.edges_out} to other topics</>}
                       </span>
@@ -251,7 +255,7 @@ export function TagGraph({
                         stroke={differs ? `var(--st-${statusToken(beneath ?? null)})` : labelInk}
                         strokeWidth={differs ? 3 : 1.4}
                       >
-                        <title>{verdictWords(n, atLabel)}</title>
+                        <title>{verdictWords(n, called)}</title>
                       </circle>
                     )}
                     {n.layer === "own" ? (
@@ -304,7 +308,7 @@ export function TagGraph({
         </p>
         {atLabel && (
           <p className={styles.facts}>
-            Read at {atLabel}: {(view.own ?? 0).toLocaleString()} of its own;{" "}
+            Read at {called}: {(view.own ?? 0).toLocaleString()} of its own;{" "}
             {view.nodes.filter((n) => n.layer === "judged").length.toLocaleString()} below that it also judges, among
             those shown. <Link href={graphTagHref(view.tag.slug, { limit, focus })}>Read at everything you read</Link>
           </p>
