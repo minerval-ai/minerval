@@ -16,7 +16,9 @@ import { withPublicPermissions } from "../services/supporter-grants.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { loadConfig } from "../config.js";
+import { actableOrganizations, describesTools, resolveNamedCall } from "../mcp/acting-as.js";
 import { buildMcpServer } from "../mcp/server.js";
+import { runForOrganization } from "../server/plugins/organization-spending.js";
 import { isOAuthAccessToken } from "../services/oauth-service.js";
 
 // Hosted MCP clients commonly authenticate with a Bearer token; when it's an
@@ -64,12 +66,16 @@ export async function mcpRoutes(app: FastifyInstance): Promise<void> {
       preHandler: [bearerToApiKey, app.authenticate],
     },
     async (request, reply) => {
+      // A tool call may name an organization to be made as (mcp/acting-as.ts).
+      const call = await resolveNamedCall(request.auth!, request.body);
+      if (!call.ok) return reply.send({ jsonrpc: "2.0", id: call.id, result: call.result });
       const server = buildMcpServer({
         // On the public graph, whether the caller supports accounts decides
         // whether the support tools are offered (mcp/route-tools.ts).
-        auth: await withPublicPermissions(request.auth!),
+        auth: await withPublicPermissions(call.auth),
         requestId: request.id,
         app,
+        ...(describesTools(call.body) ? { organizations: await actableOrganizations(call.auth) } : {}),
       });
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined, // stateless
@@ -85,7 +91,9 @@ export async function mcpRoutes(app: FastifyInstance): Promise<void> {
       });
 
       await server.connect(transport);
-      await transport.handleRequest(request.raw, reply.raw, request.body);
+      const handle = () => transport.handleRequest(request.raw, reply.raw, call.body);
+      // The route itself is already wrapped so for a connection made for an organization.
+      await (call.auth.namedOnCall ? runForOrganization(call.auth, undefined, handle) : handle());
     }
   );
 

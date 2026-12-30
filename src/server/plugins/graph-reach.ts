@@ -35,7 +35,13 @@
  *    the rest of the request, as the members-only hook enters a member's.
  *    A person acting as an organization reads what they read as themselves.
  *
- * For a session the clearance is entered for reads only (GET and HEAD). A
+ * One tool call an MCP client made as an organization by naming it
+ * (mcp/acting-as.ts) arrives with its standing resolved: what its person
+ * reads in that organization's graph. It is treated as a session's request
+ * is from there.
+ *
+ * For a session the clearance is entered for reads only (GET and HEAD, and
+ * the few reads sent as POST, which write nothing: READS_SENT_AS_POST). A
  * session's request that writes is given its label by its route
  * (plugins/request-label.ts, decideOpenLabel), and until it has one it
  * reads `public` alone, so that nothing read from a graph is written where
@@ -46,15 +52,23 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { deploymentHoldsLabels } from "../../db/client.js";
 import { isOpenLabel } from "../../labels.js";
 import { runWithUsageContext } from "../../llm/usage-context.js";
-import { membersOnly } from "../../permissions.js";
+import { membersOnly, type Standing } from "../../permissions.js";
 import { bearerToApiKey } from "../../routes/mcp.js";
 import { labelsReadableFrom, resolveStanding } from "../../services/permission-service.js";
-import { graphsOfLabels } from "../../services/private-graph-service.js";
+import { graphsOfLabels, labelsOfGraphOwnedBy } from "../../services/private-graph-service.js";
 import { markAuthenticated, presentsCredentials, type RequestAuth } from "./auth.js";
 import { LABEL_MESSAGES } from "./request-label.js";
 
 /** The label a credential's request works at, entered with its clearance. */
 const labelOfRequest = new WeakMap<FastifyRequest, string>();
+
+/** Reads sent as POST for the size of what they are asked. They run at the reader's clearance and write nothing. */
+const READS_SENT_AS_POST = new Set(["/sql", "/events/poll"]);
+
+function onlyReads(request: FastifyRequest): boolean {
+  if (request.method === "GET" || request.method === "HEAD") return true;
+  return request.method === "POST" && READS_SENT_AS_POST.has((request.routeOptions.url ?? "").replace(/\/$/, ""));
+}
 
 /** What the person reads in private graphs: their standing with only the grants made in one. */
 async function standingInGraphs(auth: RequestAuth) {
@@ -66,6 +80,23 @@ async function standingInGraphs(auth: RequestAuth) {
   // nobody a member of an open graph, where there are none.
   const inGraph = await graphsOfLabels(resolved.grants.flatMap((g) => (g.label ? [g.label] : [])));
   return { ...resolved, member: false, grants: resolved.grants.filter((g) => g.label && inGraph.has(g.label)) };
+}
+
+/**
+ * What a call made as an organization reads (mcp/acting-as.ts): the public
+ * graph, and the labels of that organization's private graph its person
+ * reads. Not the person's other graphs, which the call did not name.
+ */
+export async function standingAsOrganization(auth: RequestAuth): Promise<Standing> {
+  const standing = await standingInGraphs(auth);
+  const theirs = new Set(await labelsOfGraphOwnedBy(auth.userId!));
+  const within = (labels: readonly string[]) => labels.filter((l) => isOpenLabel(l) || theirs.has(l));
+  return {
+    ...standing,
+    clearance: within(standing.clearance),
+    rawSourceLabels: within(standing.rawSourceLabels),
+    grants: standing.grants.filter((g) => g.label && theirs.has(g.label)),
+  };
 }
 
 /**
@@ -149,7 +180,7 @@ export async function registerGraphReach(app: FastifyInstance): Promise<void> {
     if (!standing) return done();
     const label = labelOfRequest.get(request);
     if (label !== undefined) return runWithUsageContext({ clearance: standing.clearance, label }, done);
-    if (request.method !== "GET" && request.method !== "HEAD") return done();
+    if (!onlyReads(request)) return done();
     runWithUsageContext({ clearance: standing.clearance }, done);
   };
   app.addHook("onRequest", enterClearance);

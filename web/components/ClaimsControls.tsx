@@ -72,7 +72,7 @@ function Segmented<T extends string>({
 }
 
 export function ClaimsControls({
-  path = "/graph", at = null, filters = true, q, assessed, imp, prizes = false, prizeFilter = true, type, tag, kind, labels = [], label, resultCount, suggest = true,
+  path = "/graph", at = null, filters = true, q, assessed, imp, prizes = false, prizeFilter = true, type, tag, kind, labels = [], label, resultCount, suggest = true, defaultAssessed = DEFAULT_ASSESSED,
 }: {
   /** The page the search is on. */
   path?: string;
@@ -107,6 +107,8 @@ export function ClaimsControls({
   // Whether the placeholder suggests one of public Minerval's claims. False in
   // a members-only deployment, which holds none of them (#1092).
   suggest?: boolean;
+  // What "Showing" is where the address does not say: a private graph's page lists what it holds, assessed or not.
+  defaultAssessed?: AssessedFilter;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(q);
@@ -130,7 +132,7 @@ export function ClaimsControls({
     const nl = next.label === undefined ? label : next.label;
     const p = new URLSearchParams();
     if (nq) p.set("q", nq);
-    if (na !== DEFAULT_ASSESSED) p.set("assessed", na);
+    if (na !== defaultAssessed) p.set("assessed", na);
     if (ni !== DEFAULT_IMP) p.set("imp", ni);
     if (np) p.set("prizes", "1");
     if (nt) p.set("type", nt);
@@ -143,7 +145,7 @@ export function ClaimsControls({
   }
 
   const isDefault =
-    assessed === DEFAULT_ASSESSED && imp === DEFAULT_IMP && !q && !prizes && !type && !tag && !kind && !label;
+    assessed === defaultAssessed && imp === DEFAULT_IMP && !q && !prizes && !type && !tag && !kind && !label;
   const countNoun = COUNT_NOUN[kind ?? "all"];
   const typeMeta = type ? claimTypeMeta(type) : null;
 

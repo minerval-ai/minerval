@@ -91,7 +91,7 @@ export function labelColour(name: string, layers?: LabelLayers): string {
 }
 
 /** A label, in its colour. "outside" (the public graph) is drawn as a dashed square. */
-export function Lbl({ name, title }: { name: string; title?: string }) {
+export function Lbl({ name, title, word }: { name: string; title?: string; /** What it is called, where its name says nothing. */ word?: string }) {
   if (name === "outside") {
     return (
       <span className="w-lbl w-out" title={title ?? "Outside this deployment: the public graph"}>
@@ -101,7 +101,7 @@ export function Lbl({ name, title }: { name: string; title?: string }) {
   }
   return (
     <span className="w-lbl" style={{ ["--w-lbl" as string]: labelColour(name) }} title={title}>
-      {name}
+      {word ?? name}
     </span>
   );
 }

@@ -136,15 +136,18 @@ function addition(r: AdditionRow): YourGraphAddition {
 
 export async function yourGraph(input: {
   accountId: string;
+  /** Whose belonging the graphs are listed by, where the account is an organization a member acts as (graphReaderOf). */
+  graphsReadAs?: { accountId: string; ownedBy?: string };
   clearance: readonly string[];
   /** Changes after this time; thirty days back when absent. */
   since?: Date;
 }): Promise<YourGraph> {
   const { accountId } = input;
+  const reader = input.graphsReadAs ?? { accountId };
   const since = input.since ?? new Date(Date.now() - 30 * 86_400_000);
 
   const [views, counts, recent, material, followed, keys, apps] = await Promise.all([
-    listGraphs(accountId, input.clearance),
+    listGraphs(reader.accountId, input.clearance, reader.ownedBy),
     rawQuery<{ contribution_type: string; pending: boolean; n: number }>(
       `SELECT contribution_type, (review_status = 'pending') AS pending, count(*)::int AS n
          FROM contributions WHERE contributor_id = $1 GROUP BY 1, 2`,
@@ -217,12 +220,12 @@ export async function yourGraph(input: {
   const { graphUpkeep } = await import("./graph-upkeep-service.js");
   const kept = new Map<string, YourGraphGraph["kept"]>();
   for (const g of views) {
-    const u = await graphUpkeep(g.id, accountId).catch(() => null);
+    const u = await graphUpkeep(g.id, reader.accountId).catch(() => null);
     kept.set(g.id, !u || u.not_offered ? null : !u.mandate ? "not_started" : u.mandate.state === "running" && u.mandate.left_owls > 0 ? "running" : "out_of_money");
   }
 
   return {
-    may_make_graph: graphsMayBeMade() && !views.some((g) => g.owner.id === accountId),
+    may_make_graph: graphsMayBeMade() && !reader.ownedBy && !views.some((g) => g.owner.id === accountId),
     graphs: views.map((g) => ({
       id: g.id,
       owner: g.owner,

@@ -12,10 +12,13 @@ export function ReadingAt({
   labels,
   at,
   colours,
+  names = {},
 }: {
   labels: GraphLabel[];
   at: string | null;
   colours: Record<string, string>;
+  /** What a private graph's label is called; a label not here is called its own name. Its graph's page opens on the list, so its link asks for the map. */
+  names?: Record<string, string>;
 }) {
   return (
     <nav className={styles.readingAt} aria-label="Reading at">
@@ -26,12 +29,12 @@ export function ReadingAt({
       {labels.map((l) => (
         <Link
           key={l.name}
-          href={graphHref(l.name)}
+          href={names[l.name] ? `${graphHref(l.name)}&view=map` : graphHref(l.name)}
           className={at === l.name ? styles.readingAtOn : undefined}
           aria-current={at === l.name ? "page" : undefined}
         >
           <span className={styles.labelSquare} style={{ background: colours[l.name] }} aria-hidden />
-          {l.name}
+          {names[l.name] ?? l.name}
           <span className={styles.railCount}>{l.nodes.toLocaleString()}</span>
         </Link>
       ))}

@@ -269,9 +269,43 @@ that conversation:
   continuing it acts as the organization, and switching away does not
   carry it over.
 
-**Other credentials.** An MCP client or an API key is made for one
-identity, chosen when it is approved or made: yourself, or an
-organization you may act for. One made for an organization acts as you
+**Naming an organization on a call.** An MCP client that acts as you can
+also act as your organizations, a call at a time. Where you approve it
+(`/oauth/consent`) the page lists the organizations you may act for, each
+ticked, and the ones left ticked are kept with its tokens
+(`oauth_tokens.may_act_for`; `may_act_for` on `POST
+/oauth/requests/:request_id/approve`). From then on:
+
+- Every tool that may be used as one of them takes `acting_as`, the
+  organization's id or name, and the client is told the organizations,
+  what you may do as each, the allowance left and their private graphs'
+  labels when it connects (`actingAsNote`, `src/mcp/acting-as.ts`).
+- The name holds for that call alone, because a client keeps one token
+  for all of its person's conversations: a switch thrown in one would
+  change who the others act as, and whose owls they spend.
+- The call is then what a request from the site is while the switch is
+  on: your standing there is read at that moment, each route checks its
+  permission, the organization's owls pay within your allowance, and its
+  log names you and the client.
+- A read reads the organization's private graph beside the public one,
+  as far as you read it, and no other private graph. What a call files is
+  public unless it names a `label` of that graph or is about a row already
+  at one (docs/private-graphs.md, "A key or a connection at a label").
+- An organization the client was not approved for, or that you may no
+  longer act for, is refused with `CANNOT_ACT_AS`, and nothing is done as
+  you in its place. A call that names one is sent on its own, not in a
+  batch.
+- The organization's Members tab lists the client under you. Revoking it
+  there, or your leaving, takes that organization from it and leaves the
+  rest of your connection working.
+
+A client gains an organization by being connected again and approved with
+it ticked.
+
+**Other credentials.** An API key is made for one identity, chosen when it
+is made: yourself, or an organization you may act for. An MCP client can
+be too, by choosing the organization alone where it is approved. One made
+for an organization acts as you
 acting as it, so every request is checked against your membership and
 grants as they stand then; leaving the organization or losing a grant
 closes it at once. The organization's admins see every live one on the
@@ -300,7 +334,7 @@ its tabs fell back to unstyled links.) They sit at
 | Tab | What | Who |
 | --- | --- | --- |
 | Overview | Name, domain, balance, what you may do as it with "Act as …", its deployments with their state, recent activity | members |
-| Members | Members, roles, each one's permissions and allowance, the credentials made for the organization by each; invitations; a drawer to change any of it | members read; admins change |
+| Members | Members, roles, each one's permissions and allowance, the credentials made for the organization by each, and the MCP clients of theirs that may act as it; invitations; a drawer to change any of it | members read; admins change |
 | Deployments | Each deployment: name, address (a link to open it), hosting, when last seen, grants and allowance, what it has spent, its recent writes; connecting by hand; feed files for a deployment the network does not join ("The mirror", below); the old keys still live after a conversion. With no deployment, how to run one, and asking Minerval to host one | members read; admins change |
 | Activity | Everything done in the organization's name, newest first: on minerval.ai by whom and how, through a deployment by which, each linking to the mandate, node or request | members |
 | Billing | Owls bought, the ledger, usage reports received per deployment, and uploading a report carried out by hand | admins |

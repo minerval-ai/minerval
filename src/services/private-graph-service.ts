@@ -142,6 +142,16 @@ export async function graphsOfLabels(labels: readonly string[]): Promise<Map<str
   return new Map(rows.map((r) => [r.name, r.graph_id]));
 }
 
+/** Every label of the private graph an account owns, its base label first; none where it has no graph. */
+export async function labelsOfGraphOwnedBy(ownerId: string): Promise<string[]> {
+  const rows = await rawQuery<{ name: string }>(
+    `SELECT l.name FROM private_graphs g JOIN labels l ON l.graph_id = g.id
+      WHERE g.owner_id = $1 ORDER BY (l.name = g.base_label) DESC, l.name`,
+    [ownerId]
+  );
+  return rows.map((r) => r.name);
+}
+
 /**
  * The graph, as the account stands to it. Refused as not found for an
  * account that does not belong to it, and, with `administer`, as not theirs
@@ -241,10 +251,29 @@ async function viewOf(graph: GraphStanding, clearance: readonly string[]): Promi
 }
 
 /** The private graphs the account belongs to, each with the labels of it the account reads. */
-export async function listGraphs(accountId: string, clearance: readonly string[]): Promise<GraphView[]> {
+export async function listGraphs(accountId: string, clearance: readonly string[], ownedBy?: string): Promise<GraphView[]> {
   const out: GraphView[] = [];
-  for (const g of await graphsOf(accountId)) out.push(await viewOf(g, clearance));
+  for (const g of await graphsOf(accountId)) if (!ownedBy || g.owner_id === ownedBy) out.push(await viewOf(g, clearance));
   return out;
+}
+
+/**
+ * Whose belonging decides what a request sees of private graphs. A request
+ * made as an organization carries the organization's id, which belongs to no
+ * graph: the member acting for it does, and the request is about that
+ * organization's graph alone (`ownedBy`), not their own or another's.
+ */
+export function graphReaderOf(auth: { userId: string | null; actingMember?: { accountId: string } }): { accountId: string; ownedBy?: string } {
+  return auth.actingMember ? { accountId: auth.actingMember.accountId, ownedBy: auth.userId! } : { accountId: auth.userId! };
+}
+
+/** The account a request reads one graph as; not found where it is made as an organization the graph is not of. */
+export async function readerOfGraph(auth: { userId: string | null; actingMember?: { accountId: string } }, graphId: string): Promise<string> {
+  const { accountId, ownedBy } = graphReaderOf(auth);
+  if (ownedBy && (await requireGraph(graphId, accountId)).owner_id !== ownedBy) {
+    throw new PrivateGraphError("NOT_FOUND", "The organization you are acting as has no private graph with that id.", 404);
+  }
+  return accountId;
 }
 
 export async function getGraph(graphId: string, accountId: string, clearance: readonly string[]): Promise<GraphView> {

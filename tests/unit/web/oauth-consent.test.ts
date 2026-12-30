@@ -27,7 +27,7 @@ vi.mock("../../../web/lib/account-api", async () => {
   );
   return {
     ...actual,
-    approveOAuthRequest: (externalId: string, requestId: string, opts: { actingFor?: string; label?: string } = {}) =>
+    approveOAuthRequest: (externalId: string, requestId: string, opts: { actingFor?: string; mayActFor?: string[]; label?: string } = {}) =>
       mocks.accountFetch(externalId, requestId, opts),
   };
 });
@@ -68,6 +68,22 @@ describe("approving a connector", () => {
     mocks.accountFetch.mockResolvedValue("https://claude.ai/callback?code=x");
     await redirectOf(approveConsentAction(form({ request_id: REQUEST })));
     expect(mocks.accountFetch).toHaveBeenCalledWith("ext-1", REQUEST, { actingFor: undefined, label: undefined });
+  });
+
+  it("passes the organizations ticked under the person, and none for a client made for one organization or in one graph", async () => {
+    mocks.accountFetch.mockResolvedValue("https://claude.ai/callback?code=x");
+    const ticked = (fields: Record<string, string>) => {
+      const f = form({ request_id: REQUEST, ...fields });
+      f.append("may_act_for", "org-1");
+      f.append("may_act_for", "org-2");
+      return f;
+    };
+    await redirectOf(approveConsentAction(ticked({ acting_for: "" })));
+    expect(mocks.accountFetch).toHaveBeenLastCalledWith("ext-1", REQUEST, { actingFor: undefined, mayActFor: ["org-1", "org-2"], label: undefined });
+    await redirectOf(approveConsentAction(ticked({ acting_for: "org-1" })));
+    expect(mocks.accountFetch).toHaveBeenLastCalledWith("ext-1", REQUEST, { actingFor: "org-1", mayActFor: undefined, label: undefined });
+    await redirectOf(approveConsentAction(ticked({ label: "g1-0" })));
+    expect(mocks.accountFetch).toHaveBeenLastCalledWith("ext-1", REQUEST, { actingFor: undefined, mayActFor: undefined, label: "g1-0" });
   });
 
   it("says a label is wanted when the API refuses for want of one", async () => {

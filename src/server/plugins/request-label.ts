@@ -75,7 +75,8 @@ export const OPEN_LABEL_FIELD = {
   type: "string",
   description:
     "Optional. Left out, this is public, as everything filed here is by default. A person signed in on " +
-    "the site may name a label of a private graph they belong to (GET /private-graphs lists them): " +
+    "the site, or an MCP call made as an organization (`acting_as`), may name a label of a private graph they belong to, " +
+    "for that call the organization's (GET /private-graphs lists them): " +
     "what is filed is then read only by those who read that label, and the work on it is done there.",
 } as const;
 
@@ -84,7 +85,8 @@ export const OPEN_WORK_LABEL_FIELD = {
   type: "string",
   description:
     "Optional. The label the work is done at. Left out, it is the node's own label. A person signed in on " +
-    "the site may name a label of a private graph they belong to that reads the node's label (GET " +
+    "the site, or an MCP call made as an organization (`acting_as`), may name a label of a private graph they belong to, " +
+    "for that call the organization's, that reads the node's label (GET " +
     "/private-graphs lists them), to have the node worked on there: what that work writes is read only " +
     "at the label named, and the node's own judgment stays as it is.",
 } as const;
@@ -142,7 +144,7 @@ export const LABEL_MESSAGES = {
     `on the site, or with a key or a connection made at "${rowLabel}".`,
   notYours: (named: string, choices: readonly string[]) =>
     `The request named the label "${named}". Here a request files at "${PUBLIC_LABEL}", or, from a session ` +
-    `signed in on the site, at a label of a private graph the person belongs to` +
+    `signed in on the site or an MCP call made as an organization (acting_as), at a label of a private graph the person belongs to` +
     (choices.length > 0 ? `: ${quoted(choices)}.` : `. GET /private-graphs lists them, and this request reads none.`) +
     ` Leave "label" out to file at "${PUBLIC_LABEL}".`,
   unknownOnOneLabel: (named: string) =>
@@ -359,7 +361,8 @@ export async function decideRequestLabel(
  * names nothing and is about nothing private gets no label and runs as it
  * always has. A label is given in two cases, both only to a session signed
  * in on the site whose person reads a private graph's label
- * (plugins/graph-reach.ts put their standing on the request):
+ * (plugins/graph-reach.ts put their standing on the request), or to an MCP
+ * call made as an organization, which carries the same (mcp/acting-as.ts):
  *
  *  - the request starts something new and names one of those labels;
  *  - the request is about a row already at one of them, or names one of

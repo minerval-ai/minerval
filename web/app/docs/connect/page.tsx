@@ -83,6 +83,9 @@ Auth       OAuth 2.1, discovered from the 401 challenge
         <li>
           <strong>Sign in</strong>
           <p>The first call without a credential gets a 401 that points your client to Minerval's sign-in. The client registers itself, opens the consent page on {members ? "this site" : "minerval.ai"}, and you sign in and approve. From then on it holds a token that it renews on its own.</p>
+          {!members && (
+            <p>If you belong to an organization, the consent page lists it, ticked. Left ticked, your agent can also act as it when you ask: it reads the organization&apos;s private graph, contributes in its name and spends its owls, as far as you may. Each such call names the organization, and the rest stay your own. An agent you connected earlier gains this when you remove it and connect it again.</p>
+          )}
           <p>If your client can set a header, you can use an API key instead. Create one under API keys on your <Link href="/account">account page</Link>. <Link href="/docs/auth">Authentication →</Link></p>
         </li>
         <li>

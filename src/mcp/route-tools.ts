@@ -40,7 +40,7 @@ import type { RequestAuth } from "../server/plugins/auth.js";
 import { routeKey, type CatalogRoute } from "../server/plugins/route-catalog.js";
 import { dispatchToRoute } from "./dispatch.js";
 import { REQUEST_LABELS, takesChosenLabel } from "../server/request-labels.js";
-import { LABEL_FIELD, WORK_LABEL_FIELD } from "../server/plugins/request-label.js";
+import { LABEL_FIELD, OPEN_LABEL_FIELD, OPEN_WORK_LABEL_FIELD, WORK_LABEL_FIELD } from "../server/plugins/request-label.js";
 import { membersOnly as deploymentIsMembersOnly } from "../permissions.js";
 import {
   bindsInBothModes,
@@ -1263,6 +1263,8 @@ interface RouteInput {
 const inputCache = new WeakMap<CatalogRoute, RouteInput>();
 const labelledInputCache = new WeakMap<CatalogRoute, RouteInput>();
 
+type LabelInput = typeof LABEL_FIELD | typeof WORK_LABEL_FIELD | typeof OPEN_LABEL_FIELD | typeof OPEN_WORK_LABEL_FIELD;
+
 /**
  * The `label` input a route's tool takes in a members-only deployment, or
  * null. The catalog recorded each route before plugins/request-label.ts
@@ -1271,11 +1273,14 @@ const labelledInputCache = new WeakMap<CatalogRoute, RouteInput>();
  * at a label that reads the node's. A tool that acts on something already
  * there takes no label: what it writes carries that thing's.
  */
-export function labelInputFor(route: CatalogRoute): typeof LABEL_FIELD | typeof WORK_LABEL_FIELD | null {
-  if (!deploymentIsMembersOnly()) return null;
+export function labelInputFor(route: CatalogRoute, namesOrganizations = false): LabelInput | null {
+  const open = !deploymentIsMembersOnly();
+  // On an open graph, for a connection whose calls may be made as an
+  // organization: such a call may file in that organization's graph.
+  if (open && !namesOrganizations) return null;
   const rule = REQUEST_LABELS[routeKey(route.method, route.url)];
-  if (takesChosenLabel(rule)) return LABEL_FIELD;
-  if (rule?.rule === "from" && rule.orReader) return WORK_LABEL_FIELD;
+  if (takesChosenLabel(rule)) return open ? OPEN_LABEL_FIELD : LABEL_FIELD;
+  if (rule?.rule === "from" && rule.orReader) return open ? OPEN_WORK_LABEL_FIELD : WORK_LABEL_FIELD;
   return null;
 }
 
@@ -1289,7 +1294,7 @@ export function urlParams(url: string): string[] {
  * properties merged, with each name remembered by where it goes back. The
  * three never share a name on an exposed route (the parity test checks).
  */
-export function routeInput(route: CatalogRoute, label: typeof LABEL_FIELD | typeof WORK_LABEL_FIELD | null = null): RouteInput {
+export function routeInput(route: CatalogRoute, label: LabelInput | null = null): RouteInput {
   const cache = label ? labelledInputCache : inputCache;
   const cached = cache.get(route);
   if (cached) return cached;
@@ -1464,6 +1469,11 @@ export function organizationRefusal(
   return { permission: needs, reason: `This needs ${needs}.` };
 }
 
+/** The route a route tool is, by its name; undefined for a native tool. */
+export function routeOfTool(name: string): string | undefined {
+  return Object.entries(ROUTE_TOOLS).find(([, tool]) => tool.name === name)?.[0];
+}
+
 /** The route a native tool stands for, where it stands for one (NATIVE_TOOL_ROUTES). */
 export function nativeToolRoute(name: string): string | undefined {
   const writes = Object.entries(NATIVE_TOOL_ROUTES).find(([key, names]) => !key.startsWith("GET ") && names.includes(name));
@@ -1530,8 +1540,9 @@ export function registerRouteTools(
     if (missingPermission(route, auth)) continue;
     // On an open graph every gate is a private graph's, and an act at one takes a signed-in session.
     if (tool.sessionAtAGraphGate && !membersOnly()) continue;
-    if (organizationRefusal(auth, { routeKey: key, name: tool.name })) continue;
-    const input = routeInput(route, labelInputFor(route));
+    // A call that named the organization is answered with why it may not, where it may not (server.ts).
+    if (!auth.namedOnCall && organizationRefusal(auth, { routeKey: key, name: tool.name })) continue;
+    const input = routeInput(route, labelInputFor(route, Boolean(auth.namedOnCall || auth.mayActFor?.length)));
 
     server.registerTool(
       tool.name,

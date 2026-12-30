@@ -231,7 +231,7 @@ export async function loadClaimEvents(
 export async function loadClaims(
   query?: string,
   filters?: ClaimFilters,
-): Promise<{ results: SearchResultItem[]; source: DataSource; wordsOnly?: boolean }> {
+): Promise<{ results: SearchResultItem[]; source: DataSource; wordsOnly?: boolean; failed?: boolean }> {
   if (!apiConfigured()) {
     if (fixturesOff()) return { results: [], source: "live" };
     return { results: applyFilters(listClaims(), filters), source: "fixture" };
@@ -248,7 +248,7 @@ export async function loadClaims(
   } catch (err) {
     if (fixturesOff(err)) {
       console.error("[minerval] live claim list failed:", err);
-      return { results: [], source: "live" };
+      return { results: [], source: "live", failed: true };
     }
     console.error("[minerval] live claim list failed, using fixture:", err);
     return {

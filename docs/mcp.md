@@ -102,7 +102,13 @@ On an open graph that hosts private graphs, an approval may name a label of
 a private graph the person reads, and the connector then works at that
 label for everything it does (docs/private-graphs.md, "A key or a
 connection at a label"). With nothing named it is a connection to the
-public graph, as before.
+public graph.
+
+An approval on an open graph may also carry the person's organizations
+(`may_act_for`). The tools an organization may use then take `acting_as`,
+and a call that names one is made as it, reading its private graph beside
+the public one (docs/organizations.md, "Naming an organization on a call";
+`src/mcp/acting-as.ts`).
 
 ### Connecting from Claude Code
 

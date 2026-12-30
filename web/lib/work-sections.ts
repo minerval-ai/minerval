@@ -163,7 +163,13 @@ const under = (path: string, href: string) =>
 export function pageOf(
   sections: Array<{ pages: Array<{ href: string; also?: string[] }> }>,
   path: string,
+  /** The label the page is read at (?at=): an entry for a graph read at its label is marked over the page it is a reading of. */
+  at?: string | null,
 ): string | null {
+  if (at) {
+    const read = `${path}?${new URLSearchParams({ at }).toString()}`;
+    if (sections.some((s) => s.pages.some((p) => p.href === read))) return read;
+  }
   let best: { href: string; length: number } | null = null;
   for (const s of sections)
     for (const p of s.pages)
