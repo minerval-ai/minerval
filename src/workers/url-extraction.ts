@@ -42,6 +42,7 @@ import { settleMeteredCharge } from "../services/owl-ledger-service.js";
 import {
   DOCUMENT_MAX_DOWNLOAD_BYTES,
   DOCUMENT_MAX_DOWNLOAD_MB,
+  FetchFailedError,
   HttpStatusError,
   ResponseTooLargeError,
   UnsafeUrlError,
@@ -1026,6 +1027,16 @@ export function ingestFailureReason(err: unknown, url: string): string {
       );
     }
     return `the site answered the fetch of ${url} with HTTP ${status}, so there was nothing to read.`;
+  }
+  if (err instanceof FetchFailedError) {
+    return (
+      `the platform could not read ${url}: ${err.reason}. ` +
+      (err.repeats
+        ? `Planning it again is likely to fail the same way. An archived copy, or another publication of the ` +
+          `same text, can be ingested instead.`
+        : `Planning it again later may succeed; if it does not, an archived copy, or another publication of ` +
+          `the same text, can be ingested instead.`)
+    );
   }
   if (err instanceof UnsafeUrlError) {
     return `${url} is not an address the platform fetches (${err.message}).`;

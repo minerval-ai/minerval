@@ -21,7 +21,8 @@ const { state } = vi.hoisted(() => ({
 vi.mock("../../../src/db/client.js", () => ({ rawQuery: vi.fn(async () => []) }));
 vi.mock("../../../src/services/url-guard.js", async (importOriginal) => ({
   // The error classes and the document cap are the real ones, so a refusal is classified as the fetcher throws it.
-  ...(({ HttpStatusError, UnsafeUrlError, ResponseTooLargeError, DOCUMENT_MAX_DOWNLOAD_BYTES, DOCUMENT_MAX_DOWNLOAD_MB }) => ({
+  ...(({ FetchFailedError, HttpStatusError, UnsafeUrlError, ResponseTooLargeError, DOCUMENT_MAX_DOWNLOAD_BYTES, DOCUMENT_MAX_DOWNLOAD_MB }) => ({
+    FetchFailedError,
     HttpStatusError,
     UnsafeUrlError,
     ResponseTooLargeError,
@@ -52,7 +53,7 @@ vi.mock("../../../src/services/url-guard.js", async (importOriginal) => ({
   }),
 }));
 
-import { HttpStatusError, UnsafeUrlError } from "../../../src/services/url-guard.js";
+import { FetchFailedError, HttpStatusError, UnsafeUrlError } from "../../../src/services/url-guard.js";
 import {
   checkDoi,
   extractDois,
@@ -270,7 +271,7 @@ describe("Crossref retries", () => {
     const { fetchPublicUrl } = await import("../../../src/services/url-guard.js");
     vi.mocked(fetchPublicUrl)
       .mockImplementationOnce(failWith(new HttpStatusError("https://api.crossref.org/works", 503, null)))
-      .mockImplementationOnce(failWith(new TypeError("fetch failed")))
+      .mockImplementationOnce(failWith(new FetchFailedError("https://api.crossref.org/works", new TypeError("fetch failed"))))
       .mockImplementationOnce(succeed);
     const page = await settle(recentRetractionsPage({ since }));
     expect(state.fetched).toHaveLength(3);
@@ -311,7 +312,10 @@ describe("Crossref retries", () => {
 
   it("does not retry a refusal that will not change, a timeout, or a 404", async () => {
     const { fetchPublicUrl } = await import("../../../src/services/url-guard.js");
-    const timeout = Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    const timeout = new FetchFailedError(
+      "https://api.crossref.org/works",
+      new DOMException("The operation was aborted due to timeout", "TimeoutError")
+    );
     const cases: Array<[unknown, boolean]> = [
       [new UnsafeUrlError("Hostname does not resolve: api.crossref.org"), false],
       [Object.assign(new Error("web_pages is not cleared"), { name: "ProviderNotClearedError" }), false],
@@ -544,6 +548,20 @@ describe("htmlToText / readPage", () => {
     expect(problem).toMatch(/memory of the server every agent runs on, which no budget bounds/);
     expect(problem).toMatch(/an ingest of this URL fails at the same limit/);
     expect(problem).toMatch(/HTML version/);
+  });
+
+  it("says why a page could not be reached (#1823)", async () => {
+    const { fetchPublicBytes } = await import("../../../src/services/url-guard.js");
+    vi.mocked(fetchPublicBytes).mockRejectedValueOnce(
+      new FetchFailedError(
+        "https://records.example/minutes",
+        new TypeError("fetch failed", { cause: Object.assign(new Error("x"), { code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" }) })
+      )
+    );
+    expect(await readPage("https://records.example/minutes")).toMatchObject({
+      ok: false,
+      problem: expect.stringMatching(/certificate could not be verified.*UNABLE_TO_VERIFY_LEAF_SIGNATURE/),
+    });
   });
 
   it("returns a problem rather than throwing on an unfetchable page", async () => {

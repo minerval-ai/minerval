@@ -27,6 +27,7 @@ import {
   ResponseTooLargeError,
   fetchPublicBytes,
   fetchPublicUrl,
+  FetchFailedError,
   HttpStatusError,
   type PublicBody,
 } from "./url-guard.js";
@@ -182,12 +183,11 @@ function retryAfterMs(header: string | null): number | null {
  */
 function isTransient(err: unknown): boolean {
   if (err instanceof HttpStatusError) return err.status === 408 || err.status === 429 || err.status >= 500;
-  // fetch() reports a network failure (refused, reset, DNS mid-flight) as a TypeError.
-  return err instanceof TypeError;
+  return err instanceof FetchFailedError && !err.repeats;
 }
 
 function isTimeout(err: unknown): boolean {
-  return err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+  return err instanceof FetchFailedError && err.timedOut;
 }
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
