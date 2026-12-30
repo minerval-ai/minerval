@@ -50,6 +50,8 @@ import {
   holdPetition,
   latestHold,
   decidePetition,
+  escalatePetition,
+  getPetition,
   inboxWaiting,
   type DecisionKind,
   PETITION_COLUMNS,
@@ -224,7 +226,8 @@ const HOLD: Tool = {
     "never a ground of refusal. The asking run is told at once, without being woken, that its answer will come " +
     "later and why. Where a run waits on the petition, the hold must end before that run's session stops " +
     "waiting; the brief gives that latest time for each petition. The hold is recorded as a decision, with " +
-    "your criteria.",
+    "your criteria. The result gives the id of what was held. By it, a held petition or item can be decided, " +
+    "commissioned, declined or escalated before the hold ends, or held again, which replaces the hold.",
   input_schema: {
     type: "object" as const,
     properties: {
@@ -259,13 +262,14 @@ const ESCALATE: Tool = {
   description:
     "Send a petition or an item to the Grantmaker with what you found and why " +
     "you can't settle it: the operating policy is silent or ambiguous, the " +
-    "decision is beyond your limit, or it bears on the mandate's direction. A " +
+    "decision is beyond your limit, or it bears on the mandate's direction. " +
+    "Escalating a petition an officer refused takes the refusal back. A " +
     "petition with a run waiting goes to the Grantmaker at once; other items " +
     "wait for its next sitting.",
   input_schema: {
     type: "object" as const,
     properties: {
-      item: { type: "string", description: "A petition (p1, …) or an item (i1, …)." },
+      item: { type: "string", description: "The petition or item: its label from your brief (p1, i1, …) or its id." },
       note: { type: "string", description: "What you found, and why it needs the Grantmaker." },
     },
     required: ["item", "note"],
@@ -414,6 +418,9 @@ interface InboxItem {
   contestation: number | null;
   /** The runs a hold named (until_runs), kept when the item comes back. */
   hold_refs?: string[] | null;
+  escalated_at?: string | null;
+  handled_at?: string | null;
+  handled_by?: string | null;
 }
 
 const owls = (micro: number | string | null | undefined) => microUsdToOwls(Number(micro ?? 0));
@@ -450,11 +457,15 @@ async function petitionsFor(grantId: string, role: Role): Promise<PetitionRow[]>
   );
 }
 
+const itemSelect = () =>
+  `SELECT i.id, i.kind, i.target_node_id, i.target_ref, i.source, i.summary, i.detail,
+            i.created_at, i.escalated_at, i.escalation_note, i.hold_refs, i.handled_at, i.handled_by,
+            c.text AS node_text, ${importanceSql("c")} AS importance, ${contestationSql("c")} AS contestation
+       FROM mandate_inbox i LEFT JOIN claims c ON c.id = i.target_node_id`;
+
 async function itemsFor(grantId: string, role: Role): Promise<InboxItem[]> {
   return rawQuery<InboxItem>(
-    `SELECT i.id, i.kind, i.target_node_id, i.target_ref, i.source, i.summary, i.detail,
-            i.created_at, i.escalation_note, i.hold_refs, c.text AS node_text, ${importanceSql("c")} AS importance, ${contestationSql("c")} AS contestation
-       FROM mandate_inbox i LEFT JOIN claims c ON c.id = i.target_node_id
+    `${itemSelect()}
       WHERE i.grant_id = $1 AND i.handled_at IS NULL AND i.held_until IS NULL
         AND (i.escalated_at IS ${role === "officer" ? "NULL" : "NOT NULL"})
         AND i.sensitivity_label = $2
@@ -774,6 +785,21 @@ async function buildBrief(
               WHERE it->'ledger'->>'status' = 'waiting')::int AS orders`,
     [grant.id, items.length]
   );
+  // What is held on the nodes in front of this sitting, by id: what is here
+  // may settle what a hold was waiting for (#1816). Only the officers' own.
+  const heldHere = await rawQuery<{ id: string; what: string; node: string; until: string; reason: string | null }>(
+    `SELECT id, kind || ' petition' AS what, requester_node_id AS node, held_until::text AS until, hold_reason AS reason
+       FROM petitions
+      WHERE grant_id = $1 AND status = 'held' AND decided_by = 'officer' AND sensitivity_label = $3
+        AND requester_node_id = ANY($2::uuid[])
+     UNION ALL
+     SELECT id, kind || ' item', target_node_id, held_until::text, hold_reason
+       FROM mandate_inbox
+      WHERE grant_id = $1 AND handled_at IS NULL AND held_until IS NOT NULL AND escalated_at IS NULL
+        AND sensitivity_label = $3 AND target_node_id = ANY($2::uuid[])
+      ORDER BY until`,
+    [grant.id, targets, currentLabel()]
+  );
   const openWork = await rawQuery<{ id: string; kind: string; claim_id: string; text: string; importance: number | null; est: number }>(
     `SELECT DISTINCT ON (a.claim_id) a.id, a.kind, a.claim_id, left(c.text, 80) AS text, ${importanceSql("c")} AS importance,
             a.cost_est_micro_usd AS est
@@ -841,6 +867,14 @@ async function buildBrief(
         : "(none yet)"),
     ...(petitionText.length ? [`## Petitions\n\n${petitionText.join("\n\n")}`] : []),
     ...(itemText.length ? [`## Items\n\n${itemText.join("\n\n")}`] : []),
+    ...(heldHere.length
+      ? [
+          `## Held, on the nodes in front of you\n\nEach comes back when its hold ends, and can be decided before then by its id.\n\n` +
+            heldHere
+              .map((h) => `- ${h.id} · ${h.what} on ${h.node} · held until ${new Date(h.until).toISOString().slice(0, 16).replace("T", " ")} UTC to learn: ${h.reason ?? ""}`)
+              .join("\n"),
+        ]
+      : []),
     role === "officer"
       ? "Act on every item: commission, decide, hold, decline, escalate, or log why you are leaving it. " +
         "Record petition decisions with decide_petitions first, because runs are waiting on them. A petition " +
@@ -1083,6 +1117,37 @@ async function markAnswered(
   return note;
 }
 
+const NOT_FOUND = "No petition or inbox item of this mandate has that label or id.";
+
+/**
+ * The petition or item a tool call names: by its label in the brief, or by
+ * id, any of the mandate's at this run's label, whether or not the brief
+ * listed it (held, escalated during a sitting, or past what one brief
+ * reads). Read afresh, so a call acts on it as it stands now (#1816).
+ */
+async function findAsk(ctx: ToolCtx, ref: unknown): Promise<{ petition?: PetitionRow; item?: InboxItem } | null> {
+  const named = String(ref ?? "").trim();
+  const entry = ctx.labels.get(named);
+  const id = entry?.petition?.id ?? entry?.item?.id ?? named;
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null;
+  const [mine] = await rawQuery<{ id: string }>(
+    `SELECT id FROM petitions WHERE id = $1 AND grant_id = $2 AND sensitivity_label = $3`,
+    [id, ctx.grant.id, currentLabel()]
+  );
+  const petition = mine ? await getPetition(mine.id) : null;
+  if (petition) return { petition };
+  const [item] = await rawQuery<InboxItem>(
+    `${itemSelect()} WHERE i.id = $1 AND i.grant_id = $2 AND i.sensitivity_label = $3`,
+    [id, ctx.grant.id, currentLabel()]
+  );
+  return item ? { item } : null;
+}
+
+const alreadyHandled = (item: InboxItem) =>
+  item.handled_at
+    ? `That item was already handled (${new Date(item.handled_at).toISOString().slice(0, 16).replace("T", " ")} UTC, by the ${item.handled_by ?? "mandate"}); nothing was changed.`
+    : null;
+
 export async function executeOfficerTool(name: string, input: Record<string, unknown>, ctx: ToolCtx): Promise<string> {
   const graph = await executeGraphReadTool(name, input);
   if (graph !== null) return graph;
@@ -1103,9 +1168,9 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
     const results: Array<{ petition: string; ok: boolean; message: string }> = [];
     for (const d of Array.isArray(input.decisions) ? (input.decisions as Array<Record<string, unknown>>) : []) {
       const label = String(d.petition ?? "");
-      const p = ctx.labels.get(label)?.petition;
+      const p = (await findAsk(ctx, label))?.petition;
       if (!p) {
-        results.push({ petition: label, ok: false, message: "Not a petition in your brief." });
+        results.push({ petition: label, ok: false, message: "No petition to this mandate has that label or id." });
         continue;
       }
       const decision = String(d.decision ?? "") as DecisionKind;
@@ -1144,6 +1209,18 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
         results.push({ target, ok: false, message: `More than your limit of ${owls(ctx.limitMicroUsd)} owls in one decision. Escalate it.` });
         continue;
       }
+      const named = e.item ? await findAsk(ctx, e.item) : null;
+      const item = named?.item;
+      if (e.item && !item) {
+        results.push({
+          target,
+          ok: false,
+          message:
+            (named?.petition ? "`item` takes an inbox item, and that is a petition, which decide_petitions answers." : NOT_FOUND) +
+            " Nothing was commissioned.",
+        });
+        continue;
+      }
       if (e.public === true) {
         // Done on the public graph and paid from here (public-funding-service.ts).
         const kind = String(e.kind ?? "pass");
@@ -1159,7 +1236,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           agent: ctx.decidedBy === "officer" ? "program_officer" : "grantmaker",
         });
         if (res.ok) {
-          await markHandled(ctx, e.item ? ctx.labels.get(String(e.item))?.item : undefined);
+          await markHandled(ctx, item);
           await logDecision(ctx, {
             itemKind: "commission",
             decision: res.state === "placed" ? "paid for work on the public graph" : "offered to pay for work on the public graph",
@@ -1185,7 +1262,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           claimIds: target ? [target] : [],
         });
         if (r.ok) {
-          await markHandled(ctx, e.item ? ctx.labels.get(String(e.item))?.item : undefined);
+          await markHandled(ctx, item);
           await logDecision(ctx, { itemKind: "commission", decision: "commissioned an eval session", target: r.sessionId, owls: budget, reason: String(e.reason ?? ""), actionId: r.actionId });
           results.push({
             target: `eval session ${r.sessionId}`,
@@ -1213,7 +1290,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           claimIds: target ? [target] : [],
         });
         if (r.ok) {
-          await markHandled(ctx, e.item ? ctx.labels.get(String(e.item))?.item : undefined);
+          await markHandled(ctx, item);
           await logDecision(ctx, { itemKind: "commission", decision: "commissioned an experiment session", target: r.sessionId, owls: budget, reason: String(e.reason ?? ""), actionId: r.actionId });
           results.push({
             target: `experiment session ${r.sessionId}`,
@@ -1253,7 +1330,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           contributionBudgetMicroUsd: owlsToMicroUsd(Number(e.contribution_budget_owls ?? 0)),
         });
         if (r.ok) {
-          await markHandled(ctx, e.item ? ctx.labels.get(String(e.item))?.item : undefined);
+          await markHandled(ctx, item);
           await logDecision(ctx, { itemKind: "commission", decision: "commissioned research", target: r.runId, owls: budget, reason: String(e.reason ?? ""), actionId: r.actionId });
           results.push({
             target: `research ${r.runId}`,
@@ -1280,7 +1357,6 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
           // A Steward pass named by its row reaches the node as one named by target does.
           message: { trigger: "mandate_plan", sender: { kind: "mandate" } },
         });
-        const item = e.item ? ctx.labels.get(String(e.item))?.item : undefined;
         if (r.ok) {
           const answered = await markAnswered(ctx, { item, actionId, nodeId: r.nodeId, bought: r.status === "commissioned" });
           await logDecision(ctx, {
@@ -1314,7 +1390,6 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
         commissionedBy: ctx.decidedBy === "officer" ? "program_officer" : "grantmaker",
         message: { trigger: "mandate_plan", sender: { kind: "mandate" } },
       }).catch((err) => ({ ok: false as const, code: "NOT_FOUND" as const, message: err instanceof Error ? err.message : String(err) }));
-      const item = e.item ? ctx.labels.get(String(e.item))?.item : undefined;
       if (res.ok) {
         const answered = await markAnswered(ctx, { item, actionId: res.actionId, nodeId: target, bought: res.status === "commissioned" });
         await logDecision(ctx, {
@@ -1343,16 +1418,26 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
   }
 
   if (name === "decline") {
-    const item = ctx.labels.get(String(input.item ?? ""))?.item;
-    if (!item) return JSON.stringify({ success: false, message: "Not an item in your brief." });
+    const named = await findAsk(ctx, input.item);
+    const item = named?.item;
+    if (!item) {
+      return JSON.stringify({
+        success: false,
+        message: named?.petition ? "That is a petition; refuse it with decide_petitions." : NOT_FOUND,
+      });
+    }
+    const handled = alreadyHandled(item);
+    if (handled) return JSON.stringify({ success: false, message: handled });
     await markHandled(ctx, item);
     await logDecision(ctx, { itemKind: "decline", decision: "declined", target: item.target_node_id ?? item.target_ref, reason: String(input.reason ?? "") });
     return JSON.stringify({ success: true, message: "Declined and recorded." });
   }
 
   if (name === "hold") {
-    const entry = ctx.labels.get(String(input.item ?? ""));
-    if (!entry) return JSON.stringify({ success: false, message: "Not a petition or item in your brief." });
+    const entry = await findAsk(ctx, input.item);
+    if (!entry) return JSON.stringify({ success: false, message: NOT_FOUND });
+    const handled = entry.item ? alreadyHandled(entry.item) : null;
+    if (handled) return JSON.stringify({ success: false, message: handled });
     const until =
       input.until !== undefined
         ? new Date(String(input.until))
@@ -1364,7 +1449,7 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
     const criteria = String(input.criteria ?? "");
     if (entry.petition) {
       const r = await holdPetition({ petitionId: entry.petition.id, until, refs, criteria, decidedBy: ctx.decidedBy });
-      return JSON.stringify({ success: r.ok, message: r.message });
+      return JSON.stringify({ success: r.ok, message: r.message, ...(r.ok ? { id: entry.petition.id } : {}) });
     }
     if (!criteria.trim()) return JSON.stringify({ success: false, message: "criteria is required." });
     await rawQuery(
@@ -1372,18 +1457,25 @@ export async function executeOfficerTool(name: string, input: Record<string, unk
       [entry.item!.id, until.toISOString(), JSON.stringify(refs), criteria.trim()]
     );
     await logDecision(ctx, { itemKind: "hold", decision: "held", target: entry.item!.target_node_id ?? entry.item!.target_ref, reason: criteria });
-    return JSON.stringify({ success: true, message: `Held until ${until.toISOString().slice(0, 16).replace("T", " ")} UTC${refs.length ? " or until the named runs settle" : ""}.` });
+    return JSON.stringify({ success: true, id: entry.item!.id, message: `Held until ${until.toISOString().slice(0, 16).replace("T", " ")} UTC${refs.length ? " or until the named runs settle" : ""}.` });
   }
 
   if (name === "escalate" && ctx.role === "officer") {
-    const entry = ctx.labels.get(String(input.item ?? ""));
+    const entry = await findAsk(ctx, input.item);
     const note = String(input.note ?? "").trim();
-    if (!entry) return JSON.stringify({ success: false, message: "Not a petition or item in your brief." });
+    if (!entry) return JSON.stringify({ success: false, message: NOT_FOUND });
     if (!note) return JSON.stringify({ success: false, message: "note is required." });
     if (entry.petition) {
-      await rawQuery(`UPDATE petitions SET status = 'escalated', reason = $2 WHERE id = $1 AND status = 'pending'`, [entry.petition.id, note]);
+      const sent = await escalatePetition(entry.petition.id, note);
+      if (!sent.ok) return JSON.stringify({ success: false, message: sent.message });
+      // As it stands now: a refusal taken back has no run waiting on it.
+      entry.petition = (await getPetition(entry.petition.id)) ?? entry.petition;
     } else if (entry.item) {
-      await rawQuery(`UPDATE mandate_inbox SET escalated_at = now(), escalation_note = $2 WHERE id = $1`, [entry.item.id, note]);
+      const handled = alreadyHandled(entry.item);
+      if (handled) return JSON.stringify({ success: false, message: handled });
+      if (entry.item.escalated_at) return JSON.stringify({ success: false, message: "That item is already with the Grantmaker; nothing was sent." });
+      // A held item is the Grantmaker's to decide now, not when the hold ends.
+      await rawQuery(`UPDATE mandate_inbox SET escalated_at = now(), escalation_note = $2, held_until = NULL WHERE id = $1`, [entry.item.id, note]);
     }
     await logDecision(ctx, { itemKind: "escalation", decision: "escalated", target: entry.petition?.requester_node_id ?? entry.item?.target_node_id ?? null, reason: note });
     const { recordEvent } = await import("../../services/event-service.js");
@@ -1851,13 +1943,11 @@ export async function executeMandateOperationsTool(
   if (!["write_operating_policy", "commission", "decide_petitions", "decline", "hold"].includes(name)) return null;
   const grant = await loadGrant(grantId);
   if (!grant) return JSON.stringify({ success: false, message: "No such mandate." });
-  // What the officers escalated, by id, for decide_petitions, decline and a
-  // commission that answers an item.
-  const { labels } = await escalationDigest(grantId);
   return executeOfficerTool(name, input, {
     grant,
     role: "grantmaker",
-    labels,
+    // Its digest names petitions and items by id, which findAsk resolves.
+    labels: new Map(),
     limitMicroUsd: Number.MAX_SAFE_INTEGER,
     decidedBy: "grantmaker",
   });

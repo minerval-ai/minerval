@@ -31,7 +31,10 @@ import type { RunFunding } from "../llm/usage-context.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
 
 export type PetitionKind = "more_budget" | "follow_up";
-export type PetitionStatus = "pending" | "escalated" | "granted" | "refused" | "follow_up";
+export type PetitionStatus = "pending" | "held" | "escalated" | "granted" | "refused" | "follow_up";
+
+/** The statuses of a petition nobody has decided: a held one can still be decided, held anew or escalated (#1816). */
+export const UNDECIDED: readonly PetitionStatus[] = ["pending", "held", "escalated"];
 
 export interface ChainLink {
   action_id: string;
@@ -222,7 +225,7 @@ export async function holdPetition(input: {
 }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
   const p = await getPetition(input.petitionId);
   if (!p) return { ok: false, message: "No such petition." };
-  if (p.status !== "pending" && p.status !== "escalated") return { ok: false, message: `That petition is ${p.status}.` };
+  if (!UNDECIDED.includes(p.status)) return { ok: false, message: `That petition was already decided (${p.status}).` };
   const criteria = input.criteria.trim();
   if (!criteria) return { ok: false, message: "criteria is required: what the hold waits to learn, for the asker and the record." };
   const latest = await latestHold(p);
@@ -313,6 +316,35 @@ export async function getPetition(id: string): Promise<PetitionRow | null> {
   return row ?? null;
 }
 
+/**
+ * Send a petition to the Grantmaker with an officer's note. One an officer
+ * refused is reopened: no money moved, and the officer sending it on is
+ * taking the refusal back (#1288). Its run was told of the refusal and went
+ * on, so nothing waits on it any more; a grant then funds what a grant to an
+ * ended run does. One that was granted, or that the Grantmaker refused,
+ * stays as decided, and the caller is told.
+ */
+export async function escalatePetition(id: string, note: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const [sent] = await rawQuery<{ id: string }>(
+    `UPDATE petitions
+        SET waiting = waiting AND status <> 'refused',
+            status = 'escalated', reason = $2, decided_by = NULL, decided_at = NULL
+      WHERE id = $1 AND (status IN ('pending', 'held') OR (status = 'refused' AND decided_by = 'officer'))
+      RETURNING id`,
+    [id, note]
+  );
+  if (sent) return { ok: true };
+  const p = await getPetition(id);
+  if (!p) return { ok: false, message: "No such petition." };
+  return {
+    ok: false,
+    message:
+      p.status === "escalated"
+        ? "That petition is already with the Grantmaker; nothing was sent."
+        : `That petition was already decided (${p.status}, by the ${p.decided_by === "grantmaker" ? "Grantmaker" : "officer"}); nothing was sent.`,
+  };
+}
+
 export type DecisionKind = "grant" | "refuse" | "follow_up";
 
 /**
@@ -331,7 +363,7 @@ export async function decidePetition(input: {
 }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
   const p = await getPetition(input.petitionId);
   if (!p) return { ok: false, message: "No such petition." };
-  if (p.status !== "pending" && p.status !== "escalated") {
+  if (!UNDECIDED.includes(p.status)) {
     return { ok: false, message: `That petition was already decided (${p.status}).` };
   }
   const reason = input.reason.trim();

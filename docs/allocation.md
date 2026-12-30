@@ -2099,7 +2099,12 @@ the policy does not settle goes to the Grantmaker's session, where it is
 decided on the strong tier and, where the policy did not settle it, the
 policy is changed so the next one is settled. Research is commissioned by
 the Grantmaker only, since its report returns into a session an officer's
-sitting does not have.
+sitting does not have. A petition or item is named by its label in the brief or
+by its id, held and escalated ones included (`findAsk`, #1816); the brief
+lists by id what is held on the nodes in front of it. Escalating a petition
+an officer refused reopens it for the Grantmaker (`escalatePetition`,
+#1288); one that was granted, or that the Grantmaker refused, stays as
+decided and the officer is told.
 
 A sitting is commissioned from the mandate on its own row
 (`officer:<grant>` at `OFFICER_RUN_BUDGET_OWLS`, 1), so deciding counts
