@@ -2063,7 +2063,11 @@ system puts in front of it (`raiseToMandate`, src/services/
 mandate-inbox-service.ts: a fresh curation, audit or request, a consistency
 flag), notices (a regranted mandate's amended objective), and notes from
 its funder. A repeat of an item still waiting on the same ledger row is
-folded into the earlier one. An officer runs on the cheap tier
+folded into the earlier one. A commission by an officer or the Grantmaker
+marks handled every open item of the mandate that asks for the same work,
+named or not (`closeItemsAnsweredBy`), and its result names them; an item
+still open says when its work is paid for, running or done since it was
+raised, whoever paid (`itemWorkState`, #1813). An officer runs on the cheap tier
 (`PROGRAM_OFFICER_MODEL`) and reads one brief (`buildBrief`):
 
 - where the mandate's money stands (the pace sentence, from outside the
