@@ -38,7 +38,7 @@ vi.mock("../../src/services/embedding-service.js", () => ({
 }));
 
 import { rawQuery } from "../../src/db/client.js";
-import { materializePlanItems, type PlanItemLedger } from "../../src/services/action-service.js";
+import { mandateWorkInFlight, materializePlanItems, type PlanItemLedger } from "../../src/services/action-service.js";
 import { applyAcceptanceEffects } from "../../src/services/contribution-acceptance.js";
 import { submitGrantContribution } from "../../src/services/contribution-service.js";
 import { normalizePlanItems, validatePlanItems, type PlanItem } from "../../src/services/grant-service.js";
@@ -114,6 +114,62 @@ beforeEach(() => {
   fake.matchTo = null;
   fake.kind = null;
   fake.canonical = null;
+});
+
+describe("a proposal is work its mandate has in flight", () => {
+  const items = (): PlanItem[] => [
+    { action: "propose", kind: "claim", text: `Rent control lowers new construction (${Math.random()}).`, ref: "n", rationale: WHY },
+    { action: "assess", claim_ref: "n", variant: "standard", rationale: "the claim itself" },
+  ];
+
+  it("while it is under review, and then until the item on its node is placed", async () => {
+    const { grantId } = await seedMandate(items());
+    await materializePlanItems(grantId);
+    expect(await mandateWorkInFlight(grantId)).toBe(2);
+    const [c] = await contributionsOf(grantId);
+    await rawQuery(`UPDATE contributions SET review_status = 'escalated' WHERE id = $1`, [c!.id]);
+    expect(await mandateWorkInFlight(grantId)).toBe(2);
+
+    // Accepted, and not looked at since: the pass on the node is still to be placed.
+    await review(c!.id, "accept");
+    expect(await mandateWorkInFlight(grantId)).toBe(1);
+    // Placed: the pass itself is what is in flight.
+    await materializePlanItems(grantId);
+    expect((await plan(grantId)).items[1]!.ledger).toMatchObject({ status: "open" });
+    expect((await plan(grantId)).items[1]!.ledger).not.toHaveProperty("awaits_review");
+    expect(await mandateWorkInFlight(grantId)).toBe(1);
+  });
+
+  it("and is settled by a rejection", async () => {
+    const { grantId } = await seedMandate(items());
+    await materializePlanItems(grantId);
+    const [c] = await contributionsOf(grantId);
+    await review(c!.id, "reject");
+    await materializePlanItems(grantId);
+    expect(await mandateWorkInFlight(grantId)).toBe(0);
+  });
+
+  it("but an item on its node that waits only for room is not", async () => {
+    const { grantId } = await seedMandate(items(), { budgetOwls: 500 });
+    await materializePlanItems(grantId);
+    const [c] = await contributionsOf(grantId);
+    await review(c!.id, "accept");
+    // No room now: another mandate row holds nearly all of the escrow.
+    await rawQuery(
+      `INSERT INTO action_allocations (exclusion_group, grant_id, amount_micro_usd, commissioned_by)
+       VALUES ($1, $2, $3, 'grantmaker')`,
+      [`elsewhere:${grantId}`, grantId, 499.99 * OWL]
+    );
+    await materializePlanItems(grantId);
+    expect((await plan(grantId)).items[1]!.ledger).toMatchObject({ status: "waiting" });
+    expect(await mandateWorkInFlight(grantId)).toBe(0);
+  });
+
+  it("and nothing is in flight before the mandate is live, when nothing is filed", async () => {
+    const { grantId } = await seedMandate(items(), { status: "pending_approval" });
+    await materializePlanItems(grantId);
+    expect(await mandateWorkInFlight(grantId)).toBe(0);
+  });
 });
 
 describe("a plan around a node the graph does not hold (#656)", () => {

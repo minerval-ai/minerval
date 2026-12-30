@@ -29,7 +29,7 @@ import { AFTER_INGESTS_MAX_WAIT_HOURS } from "../../src/services/grant-service.j
 import { createSubscription } from "../../src/services/subscription-service.js";
 import { routeEvents } from "../../src/services/subscription-router.js";
 import { resetAllocationPolicyCache } from "../../src/services/allocation-policy-service.js";
-import { OWL, seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
+import { OWL, seedAction, seedAllocation, seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
 
 interface Item {
   action: string;
@@ -188,6 +188,23 @@ describe("a pass can wait for the plan's ingests (after)", () => {
     expect(assess!.status).toBe("open");
     expect(assess!.reason).toContain("placed without waiting longer");
     expect(await placements(grantId)).toBe(1);
+  });
+});
+
+describe("what counts as the mandate's work in flight", () => {
+  it("a row holding its money, and not one its money was spent on and that has reopened since (#1225)", async () => {
+    const { grantId } = await mandate();
+    const claimId = await seedClaim("A row reopened after the mandate's pass on it");
+    const group = `assess:${claimId}`;
+    const pass = await seedAction({ group, claimId, costMicroUsd: OWL, kind: "reassess" });
+    const allocation = await seedAllocation({ group, actionId: pass, claimId, grantId, amountMicroUsd: OWL });
+    expect(await mandateWorkInFlight(grantId)).toBe(1);
+    await rawQuery(`UPDATE actions SET status = 'running' WHERE id = $1`, [pass]);
+    expect(await mandateWorkInFlight(grantId)).toBe(1);
+    // Spent in full and never released, on a row open again for whoever pays next.
+    await rawQuery(`UPDATE action_allocations SET spent_micro_usd = amount_micro_usd WHERE id = $1`, [allocation]);
+    await rawQuery(`UPDATE actions SET status = 'open' WHERE id = $1`, [pass]);
+    expect(await mandateWorkInFlight(grantId)).toBe(0);
   });
 });
 

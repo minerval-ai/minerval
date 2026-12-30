@@ -227,8 +227,8 @@ the conversation intact until something it asked to be told of arrives
   flight, its session gets one more subscription (`firstWaveSubscription`
   in src/llm/agents/mandate-review.ts): a `work_settled` condition that
   wakes it once, when nothing the mandate commissioned is waiting to run
-  or running and no plan item waits for its ingests
-  (`mandateWorkInFlight`). One wake for the wave rather than a
+  or running and no plan item waits for its ingests or for a proposal's
+  review (`mandateWorkInFlight`). One wake for the wave rather than a
   `run_settled` delivery per run: each wake is a paid sitting that
   re-reads the conversation, and run-by-run outcomes are already in the
   mandate's inbox, which the next sitting reads. The FAA mandate of
@@ -2314,8 +2314,12 @@ a node's inbox, a lookout, or an outside account's webhook
 - **money**: once the mandate has committed a given amount since the
   subscription was made;
 - **work settled**: once nothing the mandate commissioned is waiting to
-  run or running and no plan item waits for its ingests
-  (`mandateWorkInFlight`), for one wake when a whole wave has landed.
+  run or running and no plan item waits for its ingests or for a
+  proposal's review (`mandateWorkInFlight`), for one wake when a whole
+  wave has landed. A proposal under review counts, and so does an item for
+  the node it becomes, until that item is placed. A row is the mandate's
+  work while money of the mandate's is left on it; an item waiting for
+  room in the pace or the escrow is not counted.
 
 Delivery is `wake` (the default) or `queue`, and `once` ends a
 subscription at its first delivery; a check-in and a threshold always end

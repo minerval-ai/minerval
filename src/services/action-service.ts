@@ -1064,10 +1064,13 @@ export async function openFirstSittings(): Promise<number> {
 
 /**
  * How much of the work a mandate set going has not settled: rows waiting to
- * run or running that hold an unreleased allocation of the mandate's (its
+ * run or running that hold money of the mandate's with some of it left (its
  * standing orders, its own and its officers' and lookouts' commissions),
- * open or running ingest rows its plan names, and plan items waiting for
- * their ingests (`after`). The mandate's own upkeep (its Grantmaker's
+ * open or running ingest rows its plan names, plan items waiting for their
+ * ingests (`after`), its proposals under review, and the items waiting for
+ * the nodes those become, until each is placed. An allocation spent in full
+ * pays for nothing more, so a row reopened since is not work the mandate set
+ * going (#1225). The mandate's own upkeep (its Grantmaker's
  * sittings, its lookouts' and Correspondents' runs) is not counted: it is
  * not work the mandate is waiting on. What a `work_settled` subscription
  * waits to see reach zero (subscription-router.ts).
@@ -1080,6 +1083,7 @@ export async function mandateWorkInFlight(grantId: string): Promise<number> {
            AND a.kind NOT IN ('grant_planning', 'mandate_review', 'lookout_run', 'correspondent_run', 'resume')
            AND EXISTS (SELECT 1 FROM minerval_whole.allocation_money al
                         WHERE al.grant_id = $1 AND al.released_at IS NULL
+                          AND al.spent_micro_usd < al.amount_micro_usd
                           AND al.exclusion_group = a.exclusion_group
                           AND (al.action_id IS NULL OR al.action_id = a.id)))
        + (SELECT count(*) FROM actions a
@@ -1094,6 +1098,16 @@ export async function mandateWorkInFlight(grantId: string): Promise<number> {
              -- order that then waits for room is not work set going).
              AND (it->'ledger'->>'after_wait_from')::timestamptz
                    > now() - make_interval(hours => ${AFTER_INGESTS_MAX_WAIT_HOURS}))
+       + (SELECT count(*) FROM grants g, jsonb_array_elements(COALESCE(g.plan->'items', '[]'::jsonb)) it
+           WHERE g.id = $1 AND it->'ledger'->>'status' = 'waiting'
+             AND it->'ledger' ? 'awaits_review'
+             -- A decided proposal is settled when it is decided, though its
+             -- item is read again only at the next look. An item on the node
+             -- it became counts until that look places it.
+             AND (it->>'action' <> 'propose'
+                  OR EXISTS (SELECT 1 FROM contributions c
+                              WHERE c.id::text = it->>'contribution_id'
+                                AND c.review_status IN ('pending', 'escalated'))))
      )::int AS n`,
     [grantId]
   );
@@ -1466,6 +1480,13 @@ export interface PlanItemLedger {
    * (AFTER_INGESTS_MAX_WAIT_HOURS).
    */
   after_wait_from?: string;
+  /**
+   * On a propose item whose proposal is under review, and on each item that
+   * waits for the node it becomes: the wait is on that review, and so on
+   * work the mandate set going (mandateWorkInFlight), where another waiting
+   * item may be waiting for room.
+   */
+  awaits_review?: true;
 }
 
 /** The plan item shape the materializer reads (a loose PlanItem). */
@@ -2005,6 +2026,7 @@ function sameLedger(a: PlanItemLedger | undefined, b: PlanItemLedger): boolean {
     (a.reason ?? null) === (b.reason ?? null) &&
     (a.action_id ?? null) === (b.action_id ?? null) &&
     (a.exclusion_group ?? null) === (b.exclusion_group ?? null) &&
+    (a.awaits_review ?? false) === (b.awaits_review ?? false) &&
     JSON.stringify(a.order ?? null) === JSON.stringify(b.order ?? null) &&
     JSON.stringify(a.children ?? null) === JSON.stringify(b.children ?? null) &&
     JSON.stringify(a.children_waiting ?? null) === JSON.stringify(b.children_waiting ?? null)
@@ -2764,11 +2786,14 @@ async function materializeProposeItem(
     };
   }
   return {
-    ledger: waiting(
-      c.review_status === "escalated"
-        ? `contribution ${contributionId} was escalated to the Dispute Arbitrator, who decides it`
-        : `contribution ${contributionId} awaits the Contribution Reviewer; its review is paid from the escrow`
-    ),
+    ledger: {
+      ...waiting(
+        c.review_status === "escalated"
+          ? `contribution ${contributionId} was escalated to the Dispute Arbitrator, who decides it`
+          : `contribution ${contributionId} awaits the Contribution Reviewer; its review is paid from the escrow`
+      ),
+      awaits_review: true,
+    },
     claimId: null,
   };
 }
@@ -2820,10 +2845,10 @@ async function materializeProposals(
     } else if (proposal.ledger.status === "blocked") {
       early.set(i, blocked(`the proposal "${item.claim_ref}" this item is for did not become a node: ${proposal.ledger.reason}`));
     } else {
-      early.set(
-        i,
-        waiting(`the proposal "${item.claim_ref}" this item is for is not a node yet; the item takes the node's id when it is accepted`)
-      );
+      early.set(i, {
+        ...waiting(`the proposal "${item.claim_ref}" this item is for is not a node yet; the item takes the node's id when it is accepted`),
+        ...(proposal.ledger.awaits_review ? { awaits_review: true as const } : {}),
+      });
     }
   }
   // A mandate scoped to a proposal is scoped to the node it became.
