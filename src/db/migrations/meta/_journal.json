@@ -1800,6 +1800,13 @@
       "when": 1798075207736,
       "tag": "0256_domain_judgment",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1798567663489,
+      "tag": "0257_ledger_commissioned",
+      "breakpoints": true
     }
   ]
 }
