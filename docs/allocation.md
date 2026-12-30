@@ -2475,7 +2475,12 @@ Design principles, in force in the implementation:
   `propose_ingest`, or a plan item the materializer meets for the first
   time) reopens its done ledger row and reads the document again
   (`ingestReadsAgain`); a plan item asks once, since from then on its
-  standing is the row's.
+  standing is the row's. A plan item also reopens, once, an ingest that was
+  cancelled, whatever the reason (a site that was down, a fault of the
+  platform's, a page since repaired): the reason was on the ledger, and
+  planning the address again is the Grantmaker's judgment that it is worth
+  another try. A lookout's or a feed's ask does not reopen one, so a dead
+  address in a feed is not tried again at every look.
 - **Every plan item becomes a ledger row or says why it cannot.** The
   plan-to-ledger materializer (`reconcileActions` in
   `src/services/action-service.ts`, on the allocation sweep and again in

@@ -127,7 +127,12 @@ describe("cancelling an ingest", () => {
       name: "plan",
       status: "active",
       policy: "agent",
-      plan: { items: [{ action: "ingest", url: ingest.url }] },
+      // The item as it was stored when it opened the row.
+      plan: {
+        items: [
+          { action: "ingest", url: ingest.url, ledger: { status: "open", action_id: ingest.id, exclusion_group: ingest.group } },
+        ],
+      },
       plan_cursor: 0,
     });
     expect(outcomes[0]!.ledger).toMatchObject({

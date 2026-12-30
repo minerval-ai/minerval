@@ -54,7 +54,8 @@ vi.mock("../../src/services/url-guard.js", async (importOriginal) => ({
   },
 }));
 
-import { materializePlanItems } from "../../src/services/action-service.js";
+import { fundGrantSelfActions } from "../../src/services/allocation-service.js";
+import { cancelActionGroup, materializePlanItems } from "../../src/services/action-service.js";
 import {
   ingestCoverage,
   ingestGroup,
@@ -314,6 +315,50 @@ describe("plan items that read again", () => {
     expect(second!.ledger).toMatchObject({ status: "done", action_id: row!.id });
     const [third] = await materializePlanItems(grantId);
     expect(third!.ledger).toMatchObject({ status: "done" });
+  });
+
+  it("a new item for a cancelled ingest runs it again, once, and says why the last attempt failed (#1817)", async () => {
+    const funder = await seedUser("replan");
+    const { grantId } = await seedGrantWithJob({ funderId: funder, budgetMicroUsd: 50_000_000 });
+    const url = `https://example.org/${randomUUID()}`;
+    const item = (rationale: string) => ({ action: "ingest", url, focus: FOCUS, rationale });
+    const addItem = (i: unknown) =>
+      rawQuery(
+        `UPDATE grants SET plan = jsonb_build_object('items', COALESCE(plan->'items', '[]'::jsonb) || $2::jsonb) WHERE id = $1`,
+        [grantId, JSON.stringify([i])]
+      );
+    await addItem(item("the essay"));
+    const [first] = await materializePlanItems(grantId);
+    const group = first!.ledger.exclusion_group!;
+    const reason = "the site did not serve it (HTTP 503)";
+    await cancelActionGroup(group, reason);
+
+    // The item that asked keeps the row's standing: it does not retry itself.
+    const [failed] = await materializePlanItems(grantId);
+    expect(failed!.ledger).toMatchObject({ status: "cancelled", action_id: first!.ledger.action_id, reason });
+
+    // The failed attempt left the source's row and part of its claims, with
+    // no reading on record.
+    await seedSource(url, "the text");
+    await addItem(item("the site is back"));
+    const again = await materializePlanItems(grantId);
+    expect(again[1]!.ledger).toMatchObject({ status: "open", action_id: first!.ledger.action_id });
+    expect(again[1]!.ledger.reason).toContain(reason);
+    // The mandate pays for it as for any ingest its plan opens.
+    await fundGrantSelfActions();
+    const [held] = await rawQuery<{ n: number }>(
+      `SELECT count(*)::int AS n FROM action_allocations
+        WHERE exclusion_group = $1 AND grant_id = $2 AND released_at IS NULL AND amount_micro_usd > spent_micro_usd`,
+      [group, grantId]
+    );
+    expect(held!.n).toBe(1);
+
+    // It failed again: the second item has had its try too.
+    await cancelActionGroup(group, "it is still down");
+    for (let look = 0; look < 2; look++) {
+      const out = await materializePlanItems(grantId);
+      expect(out[1]!.ledger).toMatchObject({ status: "cancelled", reason: "it is still down" });
+    }
   });
 
   it("an item for a document read in full reads done", async () => {
