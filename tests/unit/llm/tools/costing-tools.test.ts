@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../../../src/db/client.js", () => ({ rawQuery: mocks.rawQuery }));
 vi.mock("../../../../src/config.js", () => ({
-  loadConfig: () => ({ owlCostMicroUsd: 1_000_000, stewardModel: "claude-opus-5-5", stewardStrongModel: "" }),
+  loadConfig: () => ({ owlCostMicroUsd: 1_000_000, stewardModel: "claude-opus-5-5", stewardStrongModel: "", capCorrespondentRunOwls: 5 }),
 }));
 vi.mock("../../../../src/llm/pricing.js", () => ({
   hasExplicitRates: (m: string) => m === "claude-opus-5-5",
@@ -80,6 +80,9 @@ describe("cost_sheet", () => {
     expect(line("attempt_proof", "max")).toMatchObject({ runs_last_30_days: 0, budget_usd: 150 });
     expect(line("formalize", "standard")).toMatchObject({ budget_usd: 8 });
     expect(line("request", "scope")).toMatchObject({ budget_usd: 0.6 });
+    // A Correspondent's run is funded at its cap, and the line says so.
+    expect(line("correspondent_run", "standard")).toMatchObject({ budget_usd: 5 });
+    expect(line("correspondent_run", "standard")).not.toHaveProperty("note");
     // No budget is stated for a review pass; the line says to price it from the steps.
     expect(line("mandate_review", "standard")).toMatchObject({ budget_usd: null });
     expect(line("mandate_review", "standard").note).toMatch(/from the steps/);
