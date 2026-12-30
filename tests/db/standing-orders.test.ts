@@ -9,6 +9,7 @@
  * until its pass is running, and a deepen item orders only the children
  * that carry no judgment.
  */
+import { randomUUID } from "node:crypto";
 import { describe, it, expect, beforeAll } from "vitest";
 import { rawQuery } from "../../src/db/client.js";
 import {
@@ -550,6 +551,93 @@ describe("what the first day of standing orders showed (#956)", () => {
     expect(Number((await orders(m.grantId, y))[0]!.amount)).toBe(5 * OWL);
     expect(await committedWithinMicroUsd(m.grantId, 24)).toBe(6 * OWL);
     expect((await grantEscrowBreakdown({ id: m.grantId, budgetJobId: m.jobId })).held).toBe(6 * OWL);
+  });
+
+  it("an order's after can be added, replaced and cleared until its pass is running (#1817)", async () => {
+    const m = await mandate({ budget: 50 * OWL });
+    const [one, two] = [`https://example.org/${randomUUID()}`, `https://example.org/${randomUUID()}`];
+    const x = await seedClaim("should read the sources");
+    const y = await seedClaim("named the wrong source");
+    await setPlan(m.grantId, [
+      { action: "ingest", url: one, rationale: "a source" },
+      { action: "ingest", url: two, rationale: "another" },
+      { action: "assess", claim_id: x, rationale: "x", budget_owls: 2 },
+      {
+        action: "assess", claim_id: y, rationale: "y", after: [one],
+        ledger: { status: "waiting", after_wait_from: new Date(Date.now() - 5 * 3_600_000).toISOString() } as PlanItemLedger,
+      },
+    ]);
+    await materializePlanItems(m.grantId);
+    expect(await orders(m.grantId, x)).toHaveLength(1);
+    expect(await orders(m.grantId, y)).toHaveLength(0);
+
+    // Refused whole: a url the plan does not ingest.
+    const bad = await amend(m.grantId, [{ index: 2, claim_id: x, after: ["https://example.org/elsewhere"] }]);
+    expect(bad.success).toBe(false);
+    expect(bad.problem).toMatch(/not the url of an ingest item in this plan/);
+    expect(await orders(m.grantId, x)).toHaveLength(1);
+
+    // Added to a placed order: its money comes back and it waits. Replaced on
+    // a waiting one: it waits for the new one, from now.
+    const began = Date.now();
+    const res = await amend(m.grantId, [
+      { index: 2, claim_id: x, after: [one, two] },
+      { index: 3, claim_id: y, after: [two] },
+    ]);
+    expect(res).toMatchObject({ success: true, returned_owls: 2 });
+    expect(res.items[0]).toMatchObject({ after: [one, two], budget_owls: 2, variant: "standard", ledger: { status: "waiting" } });
+    expect(res.items[0].ledger.reason).toContain(one);
+    expect(res.items[1].ledger.reason).toContain(two);
+    expect(res.items[1].ledger.reason).not.toContain(one);
+    expect(new Date(res.items[1].ledger.after_wait_from).getTime()).toBeGreaterThanOrEqual(began - 1000);
+    expect(await orders(m.grantId, x)).toHaveLength(0);
+
+    // Read, or cleared: placed.
+    await rawQuery(`UPDATE actions SET status = 'done' WHERE target_ref = $1`, [one]);
+    await rawQuery(`UPDATE actions SET status = 'running' WHERE target_ref = $1`, [two]);
+    const cleared = await amend(m.grantId, [{ index: 3, claim_id: y, after: [] }]);
+    expect(cleared.items[0]).toMatchObject({ after: [], ledger: { status: "open" } });
+    expect((await items(m.grantId))[3]).not.toHaveProperty("after");
+    const [placed] = await orders(m.grantId, y);
+    expect(await orders(m.grantId, x)).toHaveLength(0);
+    // Asked again, nothing changes and the order keeps its place.
+    const same = await amend(m.grantId, [{ index: 3, claim_id: y, after: null }]);
+    expect(same.items[0].change).toMatch(/unchanged/);
+    expect((await orders(m.grantId, y))[0]!.id).toBe(placed!.id);
+
+    // Once its pass runs it is left alone.
+    await rawQuery(`UPDATE actions SET status = 'running' WHERE id = $1`, [placed!.action_id]);
+    await materializePlanItems(m.grantId);
+    const late = await amend(m.grantId, [{ index: 3, claim_id: y, after: [two] }]);
+    expect(late).toMatchObject({ success: false });
+    expect(late.problem).toMatch(/its pass is running/);
+  });
+
+  it("a deepen item told to wait gives back its passes, and takes no after once its node's pass has run", async () => {
+    const m = await mandate({ budget: 50 * OWL });
+    const url = `https://example.org/${randomUUID()}`;
+    const parent = await seedClaim("deepen, to wait");
+    const kid = await child(parent, "its stub", "deferred");
+    await setPlan(m.grantId, [
+      { action: "ingest", url, rationale: "a source" },
+      { action: "deepen", claim_id: parent, rationale: "d", budget_owls: 1 },
+    ]);
+    await materializePlanItems(m.grantId);
+    expect(await orders(m.grantId, kid)).toHaveLength(1);
+    const res = await amend(m.grantId, [{ index: 1, claim_id: parent, after: [url] }]);
+    expect(res).toMatchObject({ success: true, returned_owls: 2 });
+    expect(res.items[0].ledger.status).toBe("waiting");
+    expect(await orders(m.grantId, parent)).toHaveLength(0);
+    expect(await orders(m.grantId, kid)).toHaveLength(0);
+
+    const [, stored] = await items(m.grantId);
+    await setPlan(m.grantId, [
+      { action: "ingest", url, rationale: "a source" },
+      { ...stored!, after: undefined, ledger: { status: "waiting", ran_at: new Date().toISOString() } as PlanItemLedger },
+    ]);
+    const late = await amend(m.grantId, [{ index: 1, claim_id: parent, after: [url] }]);
+    expect(late.success).toBe(false);
+    expect(late.problem).toMatch(/has run/);
   });
 
   it("a waiting order before a started item, and a placed one, can be withdrawn; the money comes back and neither is asked for again", async () => {
