@@ -21,6 +21,7 @@ import {
   type YourGraphAddition,
   type YourGraphView,
 } from "../../lib/your-graph-words";
+import { graphHref } from "@/lib/graph";
 import { PageHead } from "@/components/PageHead";
 import { graphLabelOptions } from "@/components/account/GraphLabelChoice";
 import { AddMaterial } from "./AddMaterial";
@@ -65,7 +66,8 @@ function AdditionRow({ a, view }: { a: YourGraphAddition; view: YourGraphView })
   );
 }
 
-export default async function YourGraphPage() {
+export default async function YourGraphPage({ searchParams }: { searchParams: Promise<{ for?: string }> }) {
+  const { for: addTo } = await searchParams;
   const session = await auth();
   if (!session?.externalId) redirect(`/signin?callbackUrl=${encodeURIComponent("/home")}`);
 
@@ -293,7 +295,14 @@ export default async function YourGraphPage() {
               ))}
             </ul>
           )}
-          <AddMaterial options={options} mayMakeGraph={view.may_make_graph} cost={cost} />
+          {/* A private graph's page sends a person here to add to it, with the choice made (?for=). */}
+          <AddMaterial
+            key={addTo ?? ""}
+            options={options}
+            mayMakeGraph={view.may_make_graph}
+            cost={cost}
+            startAt={options.some((o) => o.name === addTo) ? addTo : ""}
+          />
         </section>
 
         <section className={styles.section} id="artifacts">
@@ -326,7 +335,7 @@ export default async function YourGraphPage() {
           Any agent that speaks MCP (Claude, Claude Code, Cursor, your own) can work on the graph as you: read it, cite
           it, propose, contribute and fund. It connects to one address and you approve it in the browser.
           {options.length > 0 &&
-            " When you approve it you choose where it works: on the public graph, or inside a private graph of yours, where what it adds stays."}
+            " When you approve it you choose whether it may also act as an organization of yours, and so read its private graph, or works inside one private graph, where what it adds stays."}
           {privately && " One of yours is connected inside a private graph."}
         </p>
         <code className={styles.code}>{`claude mcp add --transport http minerval ${mcp}`}</code>
@@ -359,7 +368,9 @@ export default async function YourGraphPage() {
               {view.graphs.flatMap((g) =>
                 g.labels.map((l) => (
                   <div key={l.name} style={{ display: "contents" }}>
-                    <dt>{labelWord(l.name, view)}</dt>
+                    <dt>
+                      <Link href={graphHref(l.name)}>{labelWord(l.name, view)}</Link>
+                    </dt>
                     <dd>
                       {l.nodes.toLocaleString("en-GB")} {l.nodes === 1 ? "node" : "nodes"},{" "}
                       {l.sources.toLocaleString("en-GB")} {l.sources === 1 ? "source" : "sources"}

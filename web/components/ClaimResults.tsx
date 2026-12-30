@@ -98,11 +98,14 @@ function Verdict({ c, href }: { c: SearchResultItem; href: string }) {
 export function ClaimResults({
   claims,
   showLabels,
+  labelNames,
   prizesOn,
 }: {
   claims: SearchResultItem[];
   /** Whether each row names the label it is filed at: where there is more than one, and the list is not narrowed to one. */
   showLabels: boolean;
+  /** On the public site, what each label of the reader's private graphs is called: a row at one says so, and any other is public. */
+  labelNames?: Record<string, string>;
   prizesOn: boolean;
 }) {
   return (
@@ -133,7 +136,8 @@ export function ClaimResults({
                 </Term>
               )}
               {c.state !== "active" && <span className="tag">{c.state.replace(/_/g, " ")}</span>}
-              {showLabels && c.label && <Lbl name={c.label} />}
+              {showLabels && c.label && !labelNames && <Lbl name={c.label} />}
+              {showLabels && c.label && labelNames?.[c.label] && <Lbl name={c.label} word={labelNames[c.label]} title="Read only inside this private graph" />}
               {c.prize_micro_usd != null && <PrizeChip micro={c.prize_micro_usd} linkTo={href} />}
               {c.checked && <MachineChecked kind={c.checked} size="sm" linkTo={href} rules={prizesOn} />}
               <Importance value={c.importance} linkTo={href} />

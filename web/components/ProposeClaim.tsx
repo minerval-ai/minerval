@@ -32,9 +32,12 @@ type SubmitState =
 export function ProposeClaim({
   searchQuery,
   labels,
+  into,
 }: {
   searchQuery?: string;
   labels?: MyLabels | null;
+  /** The private graph whose page this is on: what is proposed here is filed there, and says so. */
+  into?: { label: string; name: string };
 }) {
   const [open, setOpen] = useState(false);
   const session = useViewerSession();
@@ -111,7 +114,7 @@ export function ProposeClaim({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           claim: data.get("claim"),
-          ...(data.get("label") ? { label: data.get("label") } : {}),
+          ...(into ? { label: into.label } : data.get("label") ? { label: data.get("label") } : {}),
           // The box is ticked by default: a proposal is assessed once accepted.
           ...(data.get("assess") ? {} : { assess: false }),
         }),
@@ -158,6 +161,7 @@ export function ProposeClaim({
         graph is missing a claim or a question entirely, propose it below. A
         proposal is reviewed on its wording; accepted proposals are matched
         against the graph before they enter it.
+        {into && ` What you propose here is filed in ${into.name}, and read only there.`}
       </p>
 
       {!open && (
@@ -201,7 +205,7 @@ export function ProposeClaim({
               <a href={`/claims/${outcome.becameClaimId}`}>open its page</a>
               . The review is on{" "}
               <a href={`/contributions/${status.contributionId}`}>
-                its public record
+                {into ? "its record" : "its public record"}
               </a>
               .
             </p>
@@ -211,7 +215,7 @@ export function ProposeClaim({
               {outcome.reviewStatus.replace(/_/g, " ")}). The decision and its
               reasoning are on{" "}
               <a href={`/contributions/${status.contributionId}`}>
-                its public record
+                {into ? "its record" : "its public record"}
               </a>
               .
             </p>
@@ -224,7 +228,7 @@ export function ProposeClaim({
               <>
                 The decision and its reasoning will appear on{" "}
                 <a href={`/contributions/${status.contributionId}`}>
-                  its public record
+                  {into ? "its record" : "its public record"}
                 </a>
                 , and the outcome is tracked in{" "}
                 <a href="/account">your account</a>.
@@ -257,7 +261,8 @@ export function ProposeClaim({
             defaultValue={initialText}
             required
           />
-          {labels && (
+          {into && <p className="contribute-hint">Filed in {into.name}, and read only there.</p>}
+          {labels && !into && (
             <LabelChoice
               mine={labels}
               what="Who may read the proposed node and everything the agents record on it. It is chosen now and the node keeps it."

@@ -961,15 +961,18 @@ export async function fetchOAuthRequest(
  * Approve as the signed-in user; returns the client redirect URL. On a
  * members-only deployment that holds more than one label, `label` names the
  * one the client's tokens work at, and the API refuses an approval without it
- * (LABEL_REQUIRED). `actingFor` is for the public graph.
+ * (LABEL_REQUIRED). `actingFor` is for the public graph, and so is `mayActFor`:
+ * the organizations a client that acts as the person may act as on the calls
+ * that name one.
  */
 export async function approveOAuthRequest(
   externalId: string,
   requestId: string,
-  { actingFor, label }: { actingFor?: string; label?: string } = {}
+  { actingFor, mayActFor, label }: { actingFor?: string; mayActFor?: string[]; label?: string } = {}
 ): Promise<string> {
   const body = {
     ...(actingFor ? { acting_for: actingFor } : {}),
+    ...(mayActFor?.length ? { may_act_for: mayActFor } : {}),
     ...(label ? { label } : {}),
   };
   const r = await accountFetch<{ redirect_to: string }>(

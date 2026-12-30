@@ -2,6 +2,8 @@
 // a private graph (docs/private-graphs.md, "On an open graph"): the public
 // graph, which is what is chosen when nothing is, or a label of a graph of
 // theirs. A person with no graph is asked nothing.
+import { graphLabelName } from "../../lib/graph-names";
+
 export interface GraphLabelOption {
   name: string;
   /** What the person reads it as: "Only you", "Acme", "Acme · finance". */
@@ -14,12 +16,7 @@ export function graphLabelOptions(
     labels: Array<{ name: string; local_name: string; is_base: boolean }>;
   }>
 ): GraphLabelOption[] {
-  return graphs.flatMap((g) =>
-    g.labels.map((l) => {
-      const whose = g.owner.kind === "organization" ? g.owner.display_name : "Only you";
-      return { name: l.name, word: l.is_base ? whose : `${whose} · ${l.local_name}` };
-    })
-  );
+  return graphs.flatMap((g) => g.labels.map((l) => ({ name: l.name, word: graphLabelName(g, l) })));
 }
 
 export function GraphLabelChoice({

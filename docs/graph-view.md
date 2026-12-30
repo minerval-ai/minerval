@@ -85,6 +85,10 @@ claim keeps its own page at `/claims/:id`.
 
 ## Reading at a label
 
+On the public site, `?at=` a label of a private graph opens that graph's own
+page, a list first (docs/private-graphs.md, "Seeing a graph"); its map is as
+below.
+
 Inside a deployment with more than one label, a bar over the map, "Reading
 at", lists the labels holding nodes the reader reads, each with its count,
 and "everything you read". Choosing a label adds `?at=<label>` to the page,

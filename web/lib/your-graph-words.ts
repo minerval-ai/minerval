@@ -1,5 +1,6 @@
 // The words of the signed-in home (app/home/page.tsx), kept apart from the
 // page so they can be tested without a server.
+import { graphLabelName } from "./graph-names";
 import { isOpenLabel } from "./label-layers";
 
 export interface YourGraphChange {
@@ -134,9 +135,7 @@ export function labelWord(label: string, view: Pick<YourGraphView, "graphs">): s
   if (readByAnyone(label)) return "Public graph";
   for (const g of view.graphs) {
     const found = g.labels.find((l) => l.name === label);
-    if (!found) continue;
-    const whose = g.owner.kind === "organization" ? g.owner.display_name : "Only you";
-    return found.is_base ? whose : `${whose} · ${found.local_name}`;
+    if (found) return graphLabelName(g, found);
   }
   return "Private";
 }

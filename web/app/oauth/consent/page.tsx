@@ -143,21 +143,41 @@ export default async function ConsentPage({
           <GraphLabelChoice
             options={graphLabels}
             legend="Connect it to"
-            publicNote="it reads and writes the public graph for you, and nothing of a private graph"
+            publicNote={
+              actable.length > 0
+                ? "it reads and writes the public graph for you, and reads no private graph but those of the organizations you tick below"
+                : "it reads and writes the public graph for you, and nothing of a private graph"
+            }
             privateNote="it reads this and the public graph, files what it adds here, and writes nothing to the public graph"
           />
           {actable.length > 0 && (
-            // An organization the person may act for: the client then acts as
-            // it, under their permissions there (docs/organizations.md,
-            // "Other credentials").
+            // The organizations the person may act for (docs/organizations.md,
+            // "Naming an organization on a call" and "Other credentials"): the
+            // client acts as the person and, on the calls that name one, as
+            // it; or it is made for one of them and acts as nothing else.
             <fieldset className="consent-acting">
               <legend>Connect it to act as</legend>
               <label>
-                <input type="radio" name="acting_for" value="" defaultChecked /> you
+                <input type="radio" name="acting_for" value="" defaultChecked />
+                <span>
+                  you, and also, when you ask it to, as{" "}
+                  <small className="acct-detail">
+                    where ticked, it can read that organization&rsquo;s private graph, act publicly in its name and spend its owls, each as
+                    far as you may there; an admin of it can see this connection and end that. It applies where the application is
+                    connected to the public graph.
+                  </small>
+                </span>
               </label>
+              <div className="consent-also">
+                {actable.map((o) => (
+                  <label key={o.id}>
+                    <input type="checkbox" name="may_act_for" value={o.id} defaultChecked /> {o.name}
+                  </label>
+                ))}
+              </div>
               {actable.map((o) => (
                 <label key={o.id}>
-                  <input type="radio" name="acting_for" value={o.id} /> {o.name}, with what you may do as it
+                  <input type="radio" name="acting_for" value={o.id} /> {o.name} alone, with what you may do as it
                 </label>
               ))}
             </fieldset>

@@ -11,7 +11,16 @@ import type { WorkSection } from "./work-sections";
 // pages. The pages of a graph are listed once they belong to one; each page
 // still says what it needs when it is reached by its address.
 
-export function graphSections(mine: { belongsToAGraph: boolean; administersAGraph: boolean }): WorkSection[] {
+//
+// Each private graph is an entry of its own, under its owner's name, so that
+// a person finds their organization's graph without knowing its label.
+
+export function graphSections(mine: {
+  belongsToAGraph: boolean;
+  administersAGraph: boolean;
+  /** The private graphs the person belongs to: what each is called, and the address it is read at. */
+  graphs?: Array<{ name: string; href: string }>;
+}): WorkSection[] {
   const sections: WorkSection[] = [
     {
       name: null,
@@ -33,6 +42,12 @@ export function graphSections(mine: { belongsToAGraph: boolean; administersAGrap
       ],
     },
   ];
+  if (mine.graphs?.length) {
+    sections.splice(1, 0, {
+      name: mine.graphs.length > 1 ? "Private graphs" : "Private graph",
+      pages: mine.graphs.map((g) => ({ href: g.href, name: g.name, icon: "labels" as const })),
+    });
+  }
   if (mine.belongsToAGraph) {
     // What leaves the graph: its gate to the public graph, and the policy the Redactor works under. Its administrators' page.
     if (mine.administersAGraph) sections.push({ name: "Sharing", pages: [{ href: "/gates", name: "Boundaries", icon: "boundaries" }] });

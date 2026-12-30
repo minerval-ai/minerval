@@ -869,6 +869,12 @@ export interface OrganizationCredentialView {
   account_id: string;
   made_at: string;
   last_used_at: string | null;
+  /**
+   * True for a client that acts as its person and may act as this
+   * organization on the calls that name it. Revoking it here takes this
+   * organization out of what it may do and leaves the rest of it working.
+   */
+  on_named_calls: boolean;
 }
 
 /** The live credentials made to act as an organization (its members read them). */
@@ -879,11 +885,12 @@ export async function listOrganizationCredentials(organizationId: string, reader
       WHERE acting_for = $1 AND revoked_at IS NULL ORDER BY created_at DESC`,
     [organizationId]
   );
-  const grants = await rawQuery<{ grant_id: string; client_name: string; user_id: string; made_at: Date; last_used_at: Date | null }>(
+  const grants = await rawQuery<{ grant_id: string; client_name: string; user_id: string; made_at: Date; last_used_at: Date | null; on_named_calls: boolean }>(
     `SELECT t.grant_id, max(c.name) AS client_name, max(t.user_id::text)::uuid AS user_id,
+            bool_and(t.acting_for IS NULL) AS on_named_calls,
             min(t.created_at) AS made_at, max(t.last_used_at) AS last_used_at
        FROM oauth_tokens t JOIN oauth_clients c ON c.id = t.client_id
-      WHERE t.acting_for = $1
+      WHERE t.acting_for = $1 OR $1 = ANY (t.may_act_for)
       GROUP BY t.grant_id
      HAVING bool_or(t.revoked_at IS NULL AND t.expires_at > now())
       ORDER BY min(t.created_at) DESC`,
@@ -897,6 +904,7 @@ export async function listOrganizationCredentials(organizationId: string, reader
       account_id: k.user_id,
       made_at: new Date(k.created_at).toISOString(),
       last_used_at: k.last_used_at ? new Date(k.last_used_at).toISOString() : null,
+      on_named_calls: false,
     })),
     ...grants.map((g) => ({
       kind: "mcp_client" as const,
@@ -905,6 +913,7 @@ export async function listOrganizationCredentials(organizationId: string, reader
       account_id: g.user_id,
       made_at: new Date(g.made_at).toISOString(),
       last_used_at: g.last_used_at ? new Date(g.last_used_at).toISOString() : null,
+      on_named_calls: g.on_named_calls,
     })),
   ];
 }
@@ -918,12 +927,20 @@ async function revokeCredentialsOf(tx: TxQuery, organizationId: string, accountI
     `UPDATE oauth_tokens SET revoked_at = now() WHERE acting_for = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING id`,
     [organizationId, accountId]
   );
-  return keys.length + tokens.length;
+  // Their own clients keep working for them, and no longer as this organization.
+  const named = await tx.query(
+    `UPDATE oauth_tokens SET may_act_for = array_remove(may_act_for, $1::uuid)
+      WHERE $1::uuid = ANY (may_act_for) AND user_id = $2 AND revoked_at IS NULL RETURNING id`,
+    [organizationId, accountId]
+  );
+  return keys.length + tokens.length + named.length;
 }
 
 /**
  * Revoke a credential made to act as the organization: an admin's act, or
- * its own maker's. It stops working at its next request.
+ * its own maker's. It stops working at its next request. A client that acts
+ * as its person and may act as the organization on named calls only loses
+ * that: it is the person's own connection and goes on as theirs.
  */
 export async function revokeOrganizationCredential(input: {
   organizationId: string;
@@ -938,13 +955,20 @@ export async function revokeOrganizationCredential(input: {
     if (!isUuid(input.id)) throw new OrganizationError("CREDENTIAL_NOT_FOUND", "No live credential of this organization has that id.", 404);
     const table = input.kind === "api_key" ? "api_keys" : "oauth_tokens";
     const idColumn = input.kind === "api_key" ? "id" : "grant_id";
+    const madeFor = input.kind === "api_key" ? "acting_for = $2" : "(acting_for = $2 OR $2 = ANY (may_act_for))";
     const [owner] = await tx.query<{ user_id: string }>(
-      `SELECT user_id FROM ${table} WHERE ${idColumn} = $1 AND acting_for = $2 AND revoked_at IS NULL LIMIT 1`,
+      `SELECT user_id FROM ${table} WHERE ${idColumn} = $1 AND ${madeFor} AND revoked_at IS NULL LIMIT 1`,
       [input.id, org.id]
     );
     if (!owner) throw new OrganizationError("CREDENTIAL_NOT_FOUND", "No live credential of this organization has that id.", 404);
     if (byRole !== "admin" && owner.user_id !== input.by) throw ADMINS_ONLY();
     await tx.query(`UPDATE ${table} SET revoked_at = now() WHERE ${idColumn} = $1 AND acting_for = $2 AND revoked_at IS NULL`, [input.id, org.id]);
+    if (input.kind === "mcp_client") {
+      await tx.query(
+        `UPDATE oauth_tokens SET may_act_for = array_remove(may_act_for, $2::uuid) WHERE grant_id = $1 AND $2::uuid = ANY (may_act_for)`,
+        [input.id, org.id]
+      );
+    }
     await log(tx, {
       organizationId: org.id,
       actorId: input.by,

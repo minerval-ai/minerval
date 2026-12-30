@@ -107,6 +107,7 @@ export function WholeGraph({
   edges,
   tags,
   atColour,
+  atName,
   found,
   embed = false,
 }: {
@@ -115,6 +116,8 @@ export function WholeGraph({
   tags: GraphTags | null;
   /** The colour of the label read at, as the deployment's pages draw it. */
   atColour?: string;
+  /** What the label read at is called, where its name says nothing: a private graph's owner. */
+  atName?: string;
   /** The nodes a search found, in its order; absent where nothing was searched. */
   found?: string[];
   /** The map alone, set into another page (the home page): no topic list, panel or summary. */
@@ -123,6 +126,7 @@ export function WholeGraph({
   const router = useRouter();
   const n = layout.nodes.id.length;
   const at = layout.at ?? null;
+  const called = atName ?? at;
   const tagHref = useCallback((slug: string) => graphTagHref(slug, { at }), [at]);
   const allTags = useMemo(() => tags?.tags ?? [], [tags]);
   const bySlug = useMemo(() => new Map(allTags.map((t) => [t.slug, t])), [allTags]);
@@ -685,7 +689,7 @@ export function WholeGraph({
         {at && (
           <>
             <br />
-            Read at {at}: {summary.own.toLocaleString()} of its own · {summary.judged.toLocaleString()} below that it
+            Read at {called}: {summary.own.toLocaleString()} of its own · {summary.judged.toLocaleString()} below that it
             also judges, {summary.differs.toLocaleString()} of them differently
           </>
         )}
@@ -720,7 +724,7 @@ export function WholeGraph({
                   <span className={styles.railMeta}>
                     {at && (t.own ?? 0) > 0 && (
                       <span className={styles.railOwn}>
-                        {t.own!.toLocaleString()} {at}&rsquo;s own
+                        {t.own!.toLocaleString()} {called}&rsquo;s own
                         <br />
                       </span>
                     )}
@@ -745,7 +749,7 @@ export function WholeGraph({
             tabIndex={0}
             role="application"
             aria-roledescription="map"
-            aria-label={`The whole graph${at ? `, read at ${at}` : ""}. Arrow keys move from node to node along edges, Enter opens a node's map, plus and minus zoom.`}
+            aria-label={`The whole graph${at ? `, read at ${called}` : ""}. Arrow keys move from node to node along edges, Enter opens a node's map, plus and minus zoom.`}
             onKeyDown={onKey}
           />
           <p className={styles.sr} aria-live="polite">
@@ -767,7 +771,7 @@ export function WholeGraph({
             >
               {tipCard?.text ?? "…"}
               <span className={styles.tipMeta}>
-                {layout.nodes.kind[tip.node]} · <TipVerdict layout={layout} i={tip.node} />
+                {layout.nodes.kind[tip.node]} · <TipVerdict layout={layout} i={tip.node} called={called} />
                 {layout.nodes.work[tip.node] && " · work under way"} · click for its map
               </span>
             </div>
@@ -777,12 +781,12 @@ export function WholeGraph({
             <button type="button" aria-label="Zoom out" onClick={() => zoomAt(sizeRef.current.w / 2, sizeRef.current.h / 2, 1 / 1.5)}>−</button>
             <button type="button" aria-label="Fit the whole graph" onClick={() => fit(true)}>⤢</button>
           </div>
-          <Legend at={at} atColour={atColour} />
+          <Legend at={called} atColour={atColour} />
         </div>
 
         {!embed && <aside className={styles.panel} aria-label="Topic">
           {panelTag ? (
-            <TagPanel tag={panelTag} tags={tags} bySlug={bySlug} at={at} tagHref={tagHref} />
+            <TagPanel tag={panelTag} tags={tags} bySlug={bySlug} at={at} called={called} tagHref={tagHref} />
           ) : found ? (
             <>
               <h2>{found.length.toLocaleString()} found</h2>
@@ -797,7 +801,7 @@ export function WholeGraph({
             </>
           ) : (
             <>
-              <h2>{at ? `The graph at ${at}` : "The whole graph"}</h2>
+              <h2>{at ? `The graph at ${called}` : "The whole graph"}</h2>
               <p className={styles.panelFacts}>Largest topics</p>
               <ul className={styles.panelList}>
                 {allTags.slice(0, 8).map((t) => (
@@ -816,17 +820,17 @@ export function WholeGraph({
 }
 
 /** A node's verdict, and read at a label where the label judges a node below, the verdict beneath beside it. */
-function TipVerdict({ layout, i }: { layout: GraphLayout; i: number }) {
+function TipVerdict({ layout, i, called }: { layout: GraphLayout; i: number; called: string | null }) {
   const word = (s: string | null) => (s ? STATUS_WORD[s] ?? s : "not yet assessed");
   const status = layout.nodes.status[i] ?? null;
   const mark = layout.nodes.layer?.[i] ?? null;
   if (!layout.at || mark !== "judged") {
-    return <>{mark === "own" ? `${layout.at}'s own · ` : ""}{word(status)}</>;
+    return <>{mark === "own" ? `${called}'s own · ` : ""}{word(status)}</>;
   }
   const beneath = layout.nodes.below?.[i] ?? null;
   return (
     <>
-      at {layout.at}: {word(status)} · beneath: {word(beneath)}
+      at {called}: {word(status)} · beneath: {word(beneath)}
       {beneath !== status ? " (judged differently)" : ""}
     </>
   );
@@ -837,12 +841,14 @@ function TagPanel({
   tags,
   bySlug,
   at,
+  called,
   tagHref,
 }: {
   tag: GraphTagArea;
   tags: GraphTags | null;
   bySlug: Map<string, GraphTagArea>;
   at: string | null;
+  called: string | null;
   tagHref: (slug: string) => string;
 }) {
   const joined = (tags?.bundles ?? [])
@@ -858,7 +864,7 @@ function TagPanel({
         {at && (
           <>
             {" "}
-            · {(tag.own ?? 0).toLocaleString()} {at}&rsquo;s own
+            · {(tag.own ?? 0).toLocaleString()} {called}&rsquo;s own
           </>
         )}
         <br />
