@@ -170,6 +170,7 @@ export async function handleUrlExtraction(
           // A grant-funded ingestion meters against the grant's budget job so
           // the spend draws down the escrow, not the submitter's balance.
           jobId: message.meterJobId ?? message.jobId,
+          actionId: job?.actionId ?? null,
         },
         () =>
           withProgressListener(hold.heartbeat, () =>

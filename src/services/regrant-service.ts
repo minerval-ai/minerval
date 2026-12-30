@@ -41,16 +41,19 @@ export async function regrantsOutMicroUsd(grantId: string): Promise<number> {
  */
 export interface GrantEscrowBreakdown {
   /** Consumed allocation shares plus metered spend on the job that no
-   * share accounts for. Ledger runs metered to the job are in both
-   * llm_usage and the shares, and count once. */
+   * share accounts for, what runs still going have spent among it. Ledger
+   * runs metered to the job are in both llm_usage and the shares, and
+   * count once. */
   spent: number;
   /** The part of `spent` that no allocation share accounts for: metered
    * to the mandate's job outside the ledger (the Grantmaker's chat with
-   * the funder, a run's overage on a row no mandate allocation covered).
+   * the funder, a run's overage on a row no mandate allocation covered),
+   * without what runs still going have spent of their holds.
    * It draws on the escrow and is not held to the pace. */
   outsideLedger: number;
   /** Unspent remainders of allocations not yet released: money held by
-   * commissioned work that is waiting or running. */
+   * commissioned work that is waiting or running, less what a running one
+   * has already spent of it. */
   held: number;
   /** Regranted to other mandates, net of returned shares. */
   regrants: number;
@@ -82,6 +85,30 @@ export async function grantCommittedMicroUsd(
 }
 
 /**
+ * What a mandate's runs still going have metered to its job out of the
+ * money held for them, as one scalar expression in micro-USD. A call is
+ * metered as it is made and an allocation's share is written only when the
+ * run settles, so until then the same owls are in the job's metered total
+ * and in the hold; committed money takes them off once (#1815). Never more
+ * than the row's hold: a run past its hold has spent escrow no hold covers.
+ * A run counts from when it claimed the row (actions.run_started_at), so an
+ * attempt that died and was tried again is still spend of its own.
+ */
+export function runningMeteredSql(grantIdExpr: string, jobIdExpr: string): string {
+  return `COALESCE((
+      SELECT SUM(LEAST(run.hold, run.metered))
+        FROM (SELECT SUM(ral.amount_micro_usd - ral.spent_micro_usd) AS hold,
+                     COALESCE((SELECT SUM(ru.cost_micro_usd) FROM llm_usage ru
+                                WHERE ru.action_id = ra.id AND ru.job_id = ${jobIdExpr}
+                                  AND ru.created_at >= ra.run_started_at), 0) AS metered
+                FROM minerval_whole.allocation_money ral
+                JOIN actions ra ON ra.exclusion_group = ral.exclusion_group AND ra.status = 'running'
+                               AND (ral.action_id IS NULL OR ral.action_id = ra.id)
+               WHERE ral.grant_id = ${grantIdExpr} AND ral.released_at IS NULL
+               GROUP BY ra.id, ra.run_started_at) run), 0)::bigint`;
+}
+
+/**
  * The escrow's terms for a list of mandates (`$1` their grant ids, `$2`
  * their budget jobs, in the same order), one row each: one statement for one
  * mandate or for a page of them, so a list of mandates and a mandate's own
@@ -102,6 +129,8 @@ const ESCROW_TERMS_SQL = `
          -- on the General mandate's first epoch, invisible to its own escrow).
          -- Subtracting shares means anything spent and not shared counts here.
          GREATEST(0, COALESCE(u.metered, 0) - COALESCE(al.shares, 0))::bigint AS nonledger,
+         -- The part of that total a run still going has spent of its hold.
+         ${runningMeteredSql("ge.grant_id", "ge.job_id")} AS running,
          COALESCE(rg.total, 0)::bigint AS regrants,
          -- Bounties held against this escrow, prizes paid from it, and the
          -- prize-review reserve: one fragment, shared with the settlement
@@ -133,16 +162,22 @@ interface EscrowTermsRow {
   shares: number | string;
   outstanding: number | string;
   nonledger: number | string;
+  running: number | string;
   regrants: number | string;
   prizes: number | string;
 }
 
 function breakdownOf(row: EscrowTermsRow | undefined): GrantEscrowBreakdown {
-  const spent = Number(row?.shares ?? 0) + Number(row?.nonledger ?? 0);
-  const held = Number(row?.outstanding ?? 0);
+  const nonledger = Number(row?.nonledger ?? 0);
+  const spent = Number(row?.shares ?? 0) + nonledger;
+  // Spent as it is metered, so it leaves the hold as it does: the two terms
+  // never hold the same owls. No more than the metered part of `spent`, so
+  // what comes off the hold is always counted there.
+  const running = Math.min(Number(row?.running ?? 0), nonledger);
+  const held = Number(row?.outstanding ?? 0) - running;
   const regrants = Number(row?.regrants ?? 0);
   const prizes = Number(row?.prizes ?? 0);
-  const outsideLedger = Number(row?.nonledger ?? 0);
+  const outsideLedger = nonledger - running;
   return { spent, outsideLedger, held, regrants, prizes, committed: spent + held + regrants + prizes };
 }
 

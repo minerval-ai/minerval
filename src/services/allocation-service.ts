@@ -31,6 +31,7 @@ import {
 } from "./allocation-policy-service.js";
 import { sweepYieldByVariant } from "./consistency-service.js";
 import { prizeCommitmentSql } from "./prize-commitment.js";
+import { runningMeteredSql } from "./regrant-service.js";
 
 export type AllocateResult =
   | {
@@ -462,7 +463,9 @@ export async function fundGrantSelfActions(): Promise<number> {
             -- a self-funded run isn't counted twice — and so a run that cost
             -- more than it was allocated has its overage counted here rather
             -- than cancelled out, which is what subtracting the full
-            -- actions.metered_cost used to do) + regrants + the prize term
+            -- actions.metered_cost used to do; less what a run still going
+            -- has spent of its hold, which the hold above already counts)
+            -- + regrants + the prize term
             -- (bounties held against the escrow, prizes paid, the review
             -- reserve; prize-commitment.ts).
             (j.budget_micro_usd
@@ -478,7 +481,8 @@ export async function fundGrantSelfActions(): Promise<number> {
                              WHERE u.job_id = g.budget_job_id), 0)
                   - COALESCE((SELECT SUM(al.spent_micro_usd)
                                 FROM minerval_whole.allocation_money al
-                               WHERE al.grant_id = g.id), 0))
+                               WHERE al.grant_id = g.id), 0)
+                  - ${runningMeteredSql("g.id", "g.budget_job_id")})
               - COALESCE((SELECT SUM(r.amount_micro_usd - r.refunded_micro_usd)
                             FROM minerval_whole.regrant_money r
                            WHERE r.from_grant_id = g.id), 0)

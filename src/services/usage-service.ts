@@ -84,6 +84,7 @@ export async function meterLlmUsage(call: LlmCallUsage): Promise<void> {
       jobId: ctx.jobId ?? null,
       claimId: ctx.claimId ?? null,
       runId: ctx.runId ?? null,
+      actionId: ctx.actionId ?? null,
       requestId: ctx.requestId ?? null,
       // The label of the run or request the spend was for (src/labels.ts).
       sensitivityLabel: currentLabel(),
@@ -162,7 +163,7 @@ export interface UsageOnBehalfOf {
 
 export async function meterExternalUsage(usage: ExternalUsage, onBehalfOf?: UsageOnBehalfOf): Promise<void> {
   const ctx = onBehalfOf
-    ? { ...onBehalfOf, agent: onBehalfOf.agent ?? undefined, requestId: null, meter: undefined, onProgress: undefined }
+    ? { ...onBehalfOf, agent: onBehalfOf.agent ?? undefined, actionId: null, requestId: null, meter: undefined, onProgress: undefined }
     : getUsageContext();
   const billedMicroUsd = Math.max(0, Math.round(usage.costMicroUsd));
   if (ctx.meter) ctx.meter.billedMicroUsd += billedMicroUsd;
@@ -187,6 +188,7 @@ export async function meterExternalUsage(usage: ExternalUsage, onBehalfOf?: Usag
       jobId: ctx.jobId ?? null,
       claimId: ctx.claimId ?? null,
       runId: ctx.runId ?? null,
+      actionId: ctx.actionId ?? null,
       requestId: ctx.requestId ?? null,
       // The label of the run or request the spend was for (src/labels.ts).
       sensitivityLabel: currentLabel(),

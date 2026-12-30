@@ -48,6 +48,13 @@ export interface UsageContext {
   /** The agent_runs row this work belongs to (#334 L0) — stamped onto every
    *  llm_usage row so per-run cost is a join. Set by withAgent. */
   runId?: string | null;
+  /**
+   * The ledger row this work is the run of: stamped onto every llm_usage
+   * row, so what a run still going has spent is a sum. Set by withPassBudget
+   * from the budget's funding, and by the runs that have a row and no such
+   * budget; a nested budget that names no row leaves it as it was.
+   */
+  actionId?: string | null;
   /** Live trace handle for step recording (toolUseLoop). Set by withAgent
    *  when tracing is enabled; absent = don't record steps. */
   trace?: AgentTrace;
@@ -456,6 +463,7 @@ export async function withPassBudget<T>(
       passBudget: budget
         ? { microUsd: Math.max(0, Math.round(budget.microUsd)), source: budget.source, meter, funding: budget.funding }
         : undefined,
+      ...(budget?.funding?.actionId ? { actionId: budget.funding.actionId } : {}),
     },
     fn
   );

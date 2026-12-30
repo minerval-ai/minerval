@@ -3063,7 +3063,7 @@ export async function nextRunnableAction(
  */
 export async function claimAction(actionId: string, atLabel?: string): Promise<boolean> {
   const rows = await rawQuery<{ id: string }>(
-    `UPDATE actions SET status = 'running', updated_at = now()
+    `UPDATE actions SET status = 'running', run_started_at = now(), updated_at = now()
       WHERE id = $1 AND status = 'open'${atLabel === undefined ? "" : " AND sensitivity_label = $2"}
       RETURNING id`,
     atLabel === undefined ? [actionId] : [actionId, atLabel]
