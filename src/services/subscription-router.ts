@@ -192,7 +192,13 @@ function render(s: SubscriptionRow, e: EventRow | null, text: string | undefined
   if (!e) return `${head}: ${text ?? "it has come due."}`;
   const body =
     `${e.kind} — ${e.summary}` +
-    [e.action_id ? ` (run ${e.action_id})` : "", e.node_id ? ` (node ${e.node_id})` : ""].join("");
+    [
+      e.action_id ? ` (run ${e.action_id})` : "",
+      e.node_id ? ` (node ${e.node_id})` : "",
+      // By these a mandate's agents name it to the tools that decide it (#1816).
+      e.refs?.petition ? ` (petition ${String(e.refs.petition)})` : "",
+      e.refs?.item ? ` (inbox item ${String(e.refs.item)})` : "",
+    ].join("");
   return `${head}: ${body} [event ${e.seq}, ${e.at.slice(0, 16).replace("T", " ")} UTC]`;
 }
 
