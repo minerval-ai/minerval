@@ -16,6 +16,7 @@ import { rawQuery } from "../../src/db/client.js";
 import { seedAction, seedAllocation, seedClaim, seedGrantWithJob, seedUser } from "./helpers.js";
 import { listGraphChanges, runGraphChanges } from "../../src/services/graph-change-service.js";
 import {
+  changesAfterWindow,
   computeNotCovered,
   correspondentWindow,
   createCorrespondent,
@@ -192,6 +193,62 @@ describe("Correspondents", () => {
     await queueCorrespondentEvent({ correspondentId: id, kind: "manual", payload: { note: "now please" } });
     await reconcileActions();
     expect((await row())?.status).toBe("open");
+  });
+
+  it("lets an update cite a change that landed during its run, and accounts for it once", async () => {
+    const grantId = await mandate();
+    const root = await seedClaim("late root");
+    const cited = await child(root, "late cited");
+    const other = await child(root, "late other");
+    const outside = await seedClaim("late outside scope");
+    const res = await createCorrespondent({
+      grantId, title: "Late", brief, audience: "followers", scopeClaimIds: [root],
+      heartbeatHours: 0, triggers: ["graph_change"], createdBy: "test",
+    });
+    if (!res.ok) throw new Error(res.message);
+    const id = res.correspondentId;
+    const wakes = async () =>
+      (await rawQuery(`SELECT id FROM correspondent_events WHERE correspondent_id = $1 AND consumed_at IS NULL`, [id])).length;
+    clock = Date.now();
+    const before = await assess(cited, "supported", 0.8);
+    const window = await correspondentWindow((await getCorrespondent(id))!);
+    expect(window.changes.map((x) => x.change_id)).toEqual([before]);
+
+    // While the run works, two nodes move, one of them outside its scope.
+    const late = await assess(cited, "doubtful", 0.3);
+    const beside = await assess(outside, "supported", 0.8);
+    const found = await changesAfterWindow(window.to, [cited, outside]);
+    expect([...found]).toEqual([[late, cited], [beside, outside]]);
+
+    const items = [
+      { claim_id: cited, reason: "The fresh pass moved it to doubtful.", change_ids: [late] },
+      { claim_id: outside, reason: "Its neighbour got a first verdict.", change_ids: [beside] },
+    ];
+    await publishCorrespondentUpdate({
+      correspondentId: id, grantId, title: "It moved", body: "The claim moved to doubtful.",
+      items, notCovered: computeNotCovered(window.changes, items, window.more, ""),
+      changesFrom: window.from, changesTo: window.to,
+    });
+    await recordCorrespondentRun({ correspondentId: id, note: "published", cursorTo: window.to });
+
+    // The cited change is accounted for: it wakes nothing and is not news again.
+    await graphChangeScanTick();
+    expect(await wakes()).toBe(0);
+    expect((await correspondentWindow((await getCorrespondent(id))!)).changes).toEqual([]);
+
+    // One that landed during the run and was not cited is the next update's,
+    // even on a node this update was about.
+    const missed = await assess(cited, "contradicted", 0.05);
+    const unread = await assess(other, "supported", 0.7);
+    await graphChangeScanTick();
+    expect(await wakes()).toBe(1);
+    const next = await correspondentWindow((await getCorrespondent(id))!);
+    expect(next.fresh.map((x) => x.change_id)).toEqual([missed, unread]);
+
+    // A quiet run reads on past the cited change; it stays out of "seen" too.
+    await recordCorrespondentRun({ correspondentId: id, note: "quiet", cursorTo: next.to });
+    const after = await correspondentWindow((await getCorrespondent(id))!);
+    expect(after.seen.map((x) => x.change_id)).toEqual([missed, unread]);
   });
 
   it("accounts for every change since the last published update, even ones a quiet run read", async () => {
