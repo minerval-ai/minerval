@@ -33,7 +33,7 @@ let app: FastifyInstance;
 let baseUrl: string;
 
 const OAUTH_USER = {
-  token: { id: "tok-1", userId: "contrib-1", scope: "mcp" },
+  token: { id: "tok-1", userId: "contrib-1", scope: "mcp", mayActFor: [] },
   user: {
     id: "contrib-1",
     externalId: "github:42",

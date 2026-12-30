@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { pageOf, type WorkIcon, type WorkSignal } from "../../lib/work-sections";
 import type { WorkCounts } from "../../lib/work-counts";
 import { Mark } from "../../app/Mark";
@@ -22,16 +22,7 @@ export interface SidebarSection {
   pages: Array<{ href: string; name: string; icon: WorkIcon; also?: string[]; signal?: WorkSignal }>;
 }
 
-export function Sidebar({
-  sections,
-  person,
-  role,
-  initials,
-  tools,
-  notice,
-  home = "/inbox",
-  countsHref = "/api/work/counts",
-}: {
+interface SidebarProps {
   sections: SidebarSection[];
   person: string;
   role: string;
@@ -43,10 +34,35 @@ export function Sidebar({
   home?: string;
   /** The address the counts beside the entries are read from. */
   countsHref?: string;
-}) {
+}
+
+export function Sidebar(props: SidebarProps) {
+  // The address's query is known only in the browser on a page served from a cache, so there it is read after the page.
+  return (
+    <Suspense fallback={<SidebarAt {...props} at={null} />}>
+      <SidebarHere {...props} />
+    </Suspense>
+  );
+}
+
+function SidebarHere(props: SidebarProps) {
+  return <SidebarAt {...props} at={useSearchParams()?.get("at") ?? null} />;
+}
+
+function SidebarAt({
+  sections,
+  person,
+  role,
+  initials,
+  tools,
+  notice,
+  home = "/inbox",
+  countsHref = "/api/work/counts",
+  at,
+}: SidebarProps & { at: string | null }) {
   const path = usePathname() ?? "";
   const router = useRouter();
-  const here = pageOf(sections, path);
+  const here = pageOf(sections, path, at);
   const [counts, setCounts] = useState<WorkCounts | null>(null);
 
   useEffect(() => {

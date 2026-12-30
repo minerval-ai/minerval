@@ -1730,6 +1730,8 @@ html { scroll-behavior: smooth; }
 }
 .consent-acting legend { margin-bottom: 0.3rem; color: var(--ink-soft); }
 .consent-acting label { display: flex; gap: 0.45rem; align-items: baseline; }
+/* the organizations a client that acts as you may also act as */
+.consent-also { display: grid; gap: 0.3rem; margin-left: 1.5rem; }
 /* the key form when it asks for a label: the choice above, name and button below */
 .key-create-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; max-width: 30rem; margin: 0.8rem 0; }
 .key-create-stack > .key-create { margin: 0; max-width: none; }

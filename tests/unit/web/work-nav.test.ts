@@ -82,6 +82,29 @@ describe("the pages of a person's own graph on the public site", () => {
     expect(hrefs(true, false).some((h) => h.startsWith("/gate"))).toBe(false);
   });
 
+  it("lists each private graph under its owner's name, and marks it where the graph is read at its label", async () => {
+    const { graphSections } = await import("../../../web/lib/graph-sections");
+    const { graphReadAt, graphName } = await import("../../../web/lib/graph-names");
+    const { graphHref } = await import("../../../web/lib/graph");
+    const graphs = [
+      { owner: { display_name: "Acme", kind: "organization" as const }, labels: [{ name: "g1-0", local_name: "base", is_base: true }, { name: "g1-ab", local_name: "finance", is_base: false }] },
+      { owner: { display_name: "Dana", kind: "person" as const }, labels: [{ name: "g2-0", local_name: "base", is_base: true }] },
+    ];
+    const sections = graphSections({
+      belongsToAGraph: true,
+      administersAGraph: false,
+      graphs: graphs.map((g) => ({ name: graphName(g), href: graphHref(g.labels[0]!.name) })),
+    });
+    expect(sections[1]).toMatchObject({ name: "Private graphs", pages: [{ name: "Acme", href: "/graph?at=g1-0" }, { name: "Only you", href: "/graph?at=g2-0" }] });
+    expect(pageOf(sections, "/graph", "g1-0")).toBe("/graph?at=g1-0");
+    // A label with no entry of its own, and the graph read at none.
+    expect(pageOf(sections, "/graph", "g1-ab")).toBe("/graph");
+    expect(pageOf(sections, "/graph")).toBe("/graph");
+    expect(graphReadAt(graphs, "g1-ab")).toMatchObject({ title: "Acme’s private graph · finance", name: "Acme · finance" });
+    expect(graphReadAt(graphs, "g2-0")?.title).toBe("Your private graph");
+    expect(graphReadAt(graphs, "elsewhere")).toBeNull();
+  });
+
   it("marks the page being read, a graph's page before the home it sits under", async () => {
     const { graphSections } = await import("../../../web/lib/graph-sections");
     const sections = graphSections({ belongsToAGraph: true, administersAGraph: true });

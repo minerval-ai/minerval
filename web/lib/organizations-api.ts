@@ -229,6 +229,8 @@ export interface CredentialRow {
   account_id: string;
   made_at: string;
   last_used_at: string | null;
+  /** The person's own client, which may act as the organization on the calls that name it. Revoking it ends that alone. */
+  on_named_calls?: boolean;
 }
 
 export async function listOrganizationCredentials(me: string, id: string): Promise<CredentialRow[]> {

@@ -64,7 +64,9 @@ import {
   defineGraphLabel,
   getGraph,
   graphLog,
+  graphReaderOf,
   listGraphs,
+  readerOfGraph,
   removeGraphLabelRead,
   requireGraph,
   setGraphLabelProviders,
@@ -131,11 +133,13 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       summary: "The private graphs you belong to: your own, and that of each organization you are a member of",
       description:
         "Each with the labels of it you read. `name` is what a row carries and what a tool's `label` takes; " +
-        "`local_name` is what the graph's people call it.",
+        "`local_name` is what the graph's people call it. Asked as an organization, the list is that organization's graph alone.",
     },
     preHandler: signedIn,
-    handler: async (request, reply) =>
-      reply.send({ graphs: await listGraphs(request.auth!.userId!, standingOf(request.auth).clearance) }),
+    handler: async (request, reply) => {
+      const { accountId, ownedBy } = graphReaderOf(request.auth!);
+      return reply.send({ graphs: await listGraphs(accountId, standingOf(request.auth).clearance, ownedBy) });
+    },
   });
 
   app.post<{ Body: { owner_id?: string; gate_mode?: string; gate_wait_hours?: number } & ActingBody }>("/private-graphs", {
@@ -177,7 +181,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     preHandler: signedIn,
     handler: async (request, reply) => {
       try {
-        return reply.send({ graph: await getGraph(request.params.graph_id, request.auth!.userId!, standingOf(request.auth).clearance) });
+        return reply.send({ graph: await getGraph(request.params.graph_id, await readerOfGraph(request.auth!, request.params.graph_id), standingOf(request.auth).clearance) });
       } catch (err) {
         return refused(reply, err);
       }
@@ -323,7 +327,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     preHandler: signedIn,
     handler: async (request, reply) => {
       try {
-        const graph = await requireGraph(request.params.graph_id, request.auth!.userId!, "administer");
+        const graph = await requireGraph(request.params.graph_id, await readerOfGraph(request.auth!, request.params.graph_id), "administer");
         return reply.send({ grants: await listLiveGrants(graph.id) });
       } catch (err) {
         return refused(reply, err);
@@ -406,7 +410,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     preHandler: signedIn,
     handler: async (request, reply) => {
       try {
-        return reply.send({ entries: await graphLog(request.params.graph_id, request.auth!.userId!, request.query.limit) });
+        return reply.send({ entries: await graphLog(request.params.graph_id, await readerOfGraph(request.auth!, request.params.graph_id), request.query.limit) });
       } catch (err) {
         return refused(reply, err);
       }
@@ -434,7 +438,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     preHandler: signedIn,
     handler: async (request, reply) => {
       try {
-        return reply.send({ gate: await graphGate(request.params.graph_id, request.auth!.userId!) });
+        return reply.send({ gate: await graphGate(request.params.graph_id, await readerOfGraph(request.auth!, request.params.graph_id)) });
       } catch (err) {
         return refused(reply, err);
       }
@@ -666,7 +670,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
     preHandler: signedIn,
     handler: async (request, reply) => {
       try {
-        return reply.send({ upkeep: await graphUpkeep(request.params.graph_id, request.auth!.userId!) });
+        return reply.send({ upkeep: await graphUpkeep(request.params.graph_id, await readerOfGraph(request.auth!, request.params.graph_id)) });
       } catch (err) {
         return refused(reply, err);
       }
@@ -742,7 +746,7 @@ export async function privateGraphRoutes(app: FastifyInstance): Promise<void> {
       try {
         prepared = await prepareGraphExport({
           graphId: request.params.graph_id,
-          accountId: request.auth!.userId!,
+          accountId: await readerOfGraph(request.auth!, request.params.graph_id),
           clearance: standingOf(request.auth).clearance,
         });
       } catch (err) {

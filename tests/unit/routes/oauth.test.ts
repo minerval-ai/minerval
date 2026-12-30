@@ -545,7 +545,7 @@ describe("consent back-channel", () => {
 
   it("OAuth access tokens authenticate /mcp but are refused elsewhere (audience binding)", async () => {
     mocks.resolveAccessToken.mockResolvedValue({
-      token: { id: "tok-1", userId: "user-1", scope: "mcp" },
+      token: { id: "tok-1", userId: "user-1", scope: "mcp", mayActFor: [] },
       user: {
         id: "user-1",
         externalId: "github:42",
