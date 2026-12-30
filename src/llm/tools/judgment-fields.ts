@@ -20,3 +20,13 @@ export const QUESTION_CONFIDENCE_DESCRIPTION =
   "Confidence (0.0-1.0): how sure you are that the standing and the " +
   "answers you favor are the right reading of the evidence, as a claim " +
   "assessment's confidence is. Not the probability that any answer is true.";
+
+/**
+ * Said of an artifact's and a question's reasoning_trace. The page shows the
+ * trace under "Full reasoning", so it is reader-facing (§IV.5), and what
+ * occasioned the pass is already on the record: the judgment's trigger, the
+ * node's messages, the ledger.
+ */
+export const TRACE_IS_READER_FACING =
+  "Reader-facing (§IV.5), shown on the page under the assessment as \"Full reasoning\". What prompted the pass, " +
+  "the messages it read and how it was paid for are recorded by the system, apart from this text (§VI.3).";

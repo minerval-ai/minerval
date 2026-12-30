@@ -87,7 +87,7 @@ import {
   type QuantityDefinitionInput,
 } from "../../schemas/kinds.js";
 import { currentLabel, getUsageContext } from "../usage-context.js";
-import { MARGINAL_YIELD_DESCRIPTION, QUESTION_CONFIDENCE_DESCRIPTION } from "./judgment-fields.js";
+import { MARGINAL_YIELD_DESCRIPTION, QUESTION_CONFIDENCE_DESCRIPTION, TRACE_IS_READER_FACING } from "./judgment-fields.js";
 import { instanceRecorder, instanceSetRefusal, ownershipRefusal } from "./steward-ownership.js";
 import { markClaimInstancesReviewed, noteInstanceRecorded, reviewOnRecord } from "../../services/instance-review-service.js";
 
@@ -466,7 +466,7 @@ export function getQuestionToolDefinitions(): Tool[] {
         "for), or unknown (too little is known to say). favored_answer_ids go with answered and " +
         "leaning only; open, ill_posed and unknown take none, so name the answers an open question " +
         "leaves level in the assessment itself. assessment is the reader-facing account; " +
-        "reasoning_trace the audit record. incomplete: your note when the answer set is missing " +
+        "reasoning_trace the full reasoning behind it. incomplete: your note when the answer set is missing " +
         "a serious answer you could not yet add.",
       input_schema: {
         type: "object" as const,
@@ -475,7 +475,7 @@ export function getQuestionToolDefinitions(): Tool[] {
           standing: { type: "string", enum: [...QUESTION_STANDINGS] },
           favored_answer_ids: { type: "array", items: { type: "string" } },
           assessment: { type: "string" },
-          reasoning_trace: { type: "string" },
+          reasoning_trace: { type: "string", description: TRACE_IS_READER_FACING },
           incomplete: { type: "string" },
           confidence: { type: "number", description: QUESTION_CONFIDENCE_DESCRIPTION },
           marginal_yield: { type: "number", description: MARGINAL_YIELD_DESCRIPTION },

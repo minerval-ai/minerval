@@ -163,7 +163,7 @@ Every admin judgment is accompanied by its reasoning: what evidence was consider
 Assessments address two audiences, and the system stores both:
 
 - A reader-facing summary, written in the voice of the graph (§IV.5): plain encyclopedic English that walks through the evidence and states the verdict, with the machinery invisible.
-- The full reasoning behind the verdict (the `reasoning_trace` field), preserved as the audit record: it may discuss tools used, subclaims consulted, and the weighing itself, and it is what the Audit agent checks reasoning against.
+- The full reasoning behind the verdict (the `reasoning_trace` field), shown under the summary as "Full reasoning" and in the same voice: the evidence read, the subclaims consulted, and the weighing itself. It is what the Audit agent checks reasoning against. What prompted the pass, the messages it read and how it was paid for are recorded with the run and the ledger, not here.
 
 ---
 
