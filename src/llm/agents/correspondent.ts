@@ -69,6 +69,7 @@ import { graphChangeDefinition, runGraphChanges, type GraphChange } from "../../
 import {
   computeNotCovered,
   consumeCorrespondentEvents,
+  correspondentUpdateUrl,
   correspondentWindow,
   mandateRoom,
   pendingCorrespondentEvents,
@@ -277,7 +278,8 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
         "judge. Every change in your window that no item cites, by change id or by its node, " +
         "is listed on the output as not covered. Readers are shown each item's judgment as the " +
         "graph holds it when you publish, and as it holds it whenever they read, marked as the " +
-        "graph's; the rest is shown as yours. The output is public and says which mandate funded it.",
+        "graph's; the rest is shown as yours. The output is public and says which mandate funded it. " +
+        "Returns its page_url.",
       input_schema: {
         type: "object" as const,
         properties: {
@@ -338,7 +340,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
     {
       name: "list_my_updates",
       description:
-        "Your own published updates, newest first, in full: items, prose, and what each did " +
+        "Your own published updates, newest first, in full: page_url, items, prose, and what each did " +
         "not cover. Your briefing lists the most recent; read further back here.",
       input_schema: {
         type: "object" as const,
@@ -398,7 +400,8 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
 
   const briefing =
     `## Correspondent run\n\n` +
-    `You are "${c.title}", a Correspondent posted by the mandate "${c.mandate_title ?? ""}". ` +
+    `You are "${c.title}", a Correspondent posted by the mandate "${c.mandate_title ?? ""}" ` +
+    `(${config.publicWebBaseUrl.replace(/\/$/, "")}/mandates/${c.grant_id}). ` +
     `Nobody is watching this run; act with the judgment of a careful person paid to do ` +
     `this work well for these readers.\n\n` +
     `### Your readers\n\n${c.audience}\n\n` +
@@ -439,7 +442,8 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
             (u) =>
               `- ${new Date(u.created_at).toISOString().slice(0, 10)} "${u.title}": ${u.items.length} item` +
               `${u.items.length === 1 ? "" : "s"}, ${u.not_covered?.changes_total ?? 0} change` +
-              `${(u.not_covered?.changes_total ?? 0) === 1 ? "" : "s"} not covered`
+              `${(u.not_covered?.changes_total ?? 0) === 1 ? "" : "s"} not covered; ` +
+              correspondentUpdateUrl(c.id, u.id)
           )
           .join("\n") +
         (updatesTotal > recent.length ? `\n(list_my_updates reads them in full and further back)` : "") +
@@ -564,6 +568,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
           return JSON.stringify({
             ok: true,
             update_id: published.updateId,
+            page_url: correspondentUpdateUrl(c.id, published.updateId),
             items: checked.items.length,
             not_covered: { changes_total: notCovered.changes_total, more_after_window: notCovered.more_after_window },
           });
@@ -586,6 +591,7 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
             updates: page.updates.map((u) => ({
               id: u.id,
               at: new Date(u.created_at).toISOString(),
+              page_url: correspondentUpdateUrl(c.id, u.id),
               title: u.title,
               body: u.body,
               items: u.items,

@@ -29,6 +29,7 @@ import {
   listPlanItems,
 } from "../../src/services/correspondent-service.js";
 import { reconcileActions, CORRESPONDENT_GROUP } from "../../src/services/action-service.js";
+import { executeCorrespondentManagementTool } from "../../src/llm/tools/correspondent-management-tools.js";
 import { fundGrantSelfActions } from "../../src/services/allocation-service.js";
 
 let clock = Date.now() - 3_600_000;
@@ -233,6 +234,39 @@ describe("Correspondents", () => {
     const after = await correspondentWindow(c);
     expect(after.changes).toEqual([]);
     expect(c.updates).toBe(1);
+  });
+
+  it("shows its Grantmaker its brief, and each update's page and text", async () => {
+    const grantId = await mandate();
+    const make = async (title: string) => {
+      const r = await createCorrespondent({ grantId, title, brief, audience: "followers", createdBy: "test" });
+      if (!r.ok) throw new Error(r.message);
+      return r.correspondentId;
+    };
+    const id = await make("Read back");
+    const other = await make("Another");
+    const { updateId } = await publishCorrespondentUpdate({
+      correspondentId: id, grantId, title: "It moved", summary: "In short: doubtful.", body: "The claim moved to doubtful.",
+      items: [], notCovered: computeNotCovered([], [], false, "The arguments."), changesFrom: "a", changesTo: "b",
+    });
+    const tool = async (name: string, input: Record<string, unknown>) =>
+      JSON.parse((await executeCorrespondentManagementTool(grantId, name, input, { createdBy: "test" }))!);
+
+    expect((await tool("list_correspondents", {})).rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id, brief })])
+    );
+    const report = await tool("correspondent_report", { correspondent_id: id });
+    expect(report.rows).toMatchObject([{ id: updateId, summary: "In short: doubtful." }]);
+    expect(report.rows[0].page_url).toMatch(new RegExp(`/correspondents/${id}/updates/${updateId}$`));
+    // The list leaves the text out; one update is read by its id.
+    expect(report.rows[0]).not.toHaveProperty("body");
+    expect((await tool("correspondent_report", { correspondent_id: id, update_id: updateId })).update).toMatchObject({
+      id: updateId, page_url: report.rows[0].page_url, body: "The claim moved to doubtful.", items: [],
+      not_covered: { unexamined: "The arguments." },
+    });
+    for (const [correspondent_id, update_id] of [[other, updateId], [id, "not-an-id"]]) {
+      expect(await tool("correspondent_report", { correspondent_id, update_id })).toMatchObject({ success: false });
+    }
   });
 
   it("keeps a plan that is its own", async () => {
