@@ -1005,7 +1005,11 @@ mechanism lists every change in the window that no item cites, by change id
 or by its node; the correspondent cannot leave one out silently. It adds
 the other half in `unexamined`: what in scope it has not looked at. A
 window is capped at 500 changes; past that the update says more followed,
-and the next one starts there.
+and the next one starts there. The window is read when the run starts,
+and again when a paused run resumes. A change that lands on a node while the run works (a reassessment it asked
+for) can still be cited, by its id, on an item for that node: it is then
+accounted for, and left out of the next window. One the update does not cite
+is the next update's to account for.
 
 **It keeps track.** A correspondent keeps its own records across runs. Its
 **workspace** (`update_workspace`) holds its notes and any standing

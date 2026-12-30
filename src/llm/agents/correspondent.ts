@@ -67,6 +67,7 @@ import { createCommonNotesTools } from "../tools/common-notes-tools.js";
 import { commonNotesUnavailable } from "../../services/common-notes-service.js";
 import { graphChangeDefinition, runGraphChanges, type GraphChange } from "../../services/graph-change-service.js";
 import {
+  changesAfterWindow,
   computeNotCovered,
   consumeCorrespondentEvents,
   correspondentWindow,
@@ -272,10 +273,12 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
         "what people read; the reading room shows a short body whole and a long one by its " +
         "summary or opening, so a long output reads better with a summary. `items` are the " +
         "nodes it draws on, for agents and for the record: each with why it is there and the " +
-        "change ids from your window behind it, if any; leave it empty when the form has no " +
+        "change ids behind it, if any, from your window or, for a material change that landed on that " +
+        "node after your window ended, from list_graph_changes; leave it empty when the form has no " +
         "use for it. `unexamined` is what in your scope you have not looked at or could not " +
         "judge. Every change in your window that no item cites, by change id or by its node, " +
-        "is listed on the output as not covered. Readers are shown each item's judgment as the " +
+        "is listed on the output as not covered; a later change counts for your next output unless " +
+        "this one cites its id. Readers are shown each item's judgment as the " +
         "graph holds it when you publish, and as it holds it whenever they read, marked as the " +
         "graph's; the rest is shown as yours. The output is public and says which mandate funded it.",
       input_schema: {
@@ -542,7 +545,14 @@ async function runCorrespondentImpl(input: { correspondentId: string; model?: st
                   ).map((r) => r.id)
                 )
               : new Set<string>();
-          const checked = validateUpdateItems(rawItems, windowIds, known);
+          // What it cites from outside its window may have landed since its
+          // briefing: a reassessment it asked for and waited on, say.
+          const cites = rawItems.flatMap((i) => {
+            const ids = (i as Record<string, unknown>)?.change_ids;
+            return Array.isArray(ids) ? ids.map(String) : [];
+          });
+          const late = cites.some((id) => !windowIds.has(id)) ? await changesAfterWindow(window.to, [...known]) : undefined;
+          const checked = validateUpdateItems(rawItems, windowIds, known, late);
           if ("problem" in checked) return JSON.stringify({ ok: false, problem: checked.problem });
           const notCovered = computeNotCovered(
             window.changes,
