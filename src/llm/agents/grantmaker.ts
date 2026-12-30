@@ -99,6 +99,7 @@ import {
   getLiveBountyForClaim,
   formatOwls,
 } from "../../services/bounty-service.js";
+import { describeIdShape } from "../seen-ids.js";
 import { executeLookoutTool, getLookoutToolDefinitions } from "../tools/lookout-tools.js";
 import { executeFeedItemsTool, getFeedItemsToolDefinition } from "../tools/feed-items-tool.js";
 import { executeSessionFilesTool, getSessionFilesToolDefinition } from "../tools/session-files-tool.js";
@@ -1031,7 +1032,7 @@ export function getConfirmBountyToolDefinition(): Tool {
 /**
  * The read tools both the management chat and the autonomous review pass
  * carry (#683): what the mandate's money bought (list_funded_assessments),
- * what one ingested source carries (claims_from_source), and the mandate's
+ * what one source carries (claims_from_source), and the mandate's
  * operations: its policy, commissions and decisions (allocation_report). One definition and
  * one handler (executeManagementTool), so the two paths read the same.
  */
@@ -1057,8 +1058,8 @@ export function getManagementReadToolDefinitions(): Tool[] {
     {
       name: "claims_from_source",
       description:
-        "The nodes linked to one ingested source (by the source_id the " +
-        "ingestion report gives), with kind, importance, contestation, stance, " +
+        "The nodes linked to one source by its source_id, whichever mandate or " +
+        "person had it ingested, with kind, importance, contestation, stance, " +
         "when each was last assessed, and `since_assessed` (" +
         SINCE_ASSESSED_ROW_DESCRIPTION +
         "; get_claim has every count, and with include " +
@@ -1370,6 +1371,14 @@ export async function executeManagementTool(
     return JSON.stringify({ sources: pipeline.length, pipeline });
   }
   if (name === "claims_from_source") {
+    // Any source, not only this mandate's ingests: every agent's
+    // get_source_nodes reads the same, and an empty list for a source
+    // another mandate ingested read as a source that states nothing.
+    const sourceId = String(toolInput.source_id ?? "").trim();
+    const malformed = describeIdShape(sourceId);
+    if (malformed) return JSON.stringify({ error: `source_id ${JSON.stringify(sourceId)} is not a well-formed id: ${malformed}.` });
+    const [source] = await rawQuery(`SELECT 1 FROM sources WHERE id = $1`, [sourceId]);
+    if (!source) return JSON.stringify({ error: `No source ${sourceId} exists.` });
     const limit = Math.min(100, Math.max(1, Math.floor(Number(toolInput.limit ?? 40)) || 40));
     const offset = Math.max(0, Math.floor(Number(toolInput.offset ?? 0)) || 0);
     const assessed = ["assessed", "unassessed"].includes(String(toolInput.assessed))
@@ -1396,20 +1405,18 @@ export async function executeManagementTool(
                     WHERE qa.claim_id = cl.id)
                 ) AS assessed_at
            FROM claim_instances ci
-           JOIN grant_sources gs
-             ON gs.source_id = ci.source_id AND gs.grant_id = $1 AND ci.detached_at IS NULL
            JOIN claims cl ON cl.id = ci.claim_id AND cl.state = 'active'
            LEFT JOIN assessments_in_force a
              ON a.claim_id = ci.claim_id
-          WHERE ci.source_id = $2
+          WHERE ci.source_id = $1 AND ci.detached_at IS NULL
        )
        SELECT *, COUNT(*) OVER()::int AS total FROM linked
-        WHERE ($3 = 'any'
-               OR ($3 = 'assessed' AND assessed_at IS NOT NULL)
-               OR ($3 = 'unassessed' AND assessed_at IS NULL))
+        WHERE ($2 = 'any'
+               OR ($2 = 'assessed' AND assessed_at IS NOT NULL)
+               OR ($2 = 'unassessed' AND assessed_at IS NULL))
         ORDER BY ${orderBy}
-        LIMIT $4 OFFSET $5`,
-        [grantId, String(toolInput.source_id ?? ""), assessed, lim, off]
+        LIMIT $3 OFFSET $4`,
+        [sourceId, assessed, lim, off]
       );
     const rows = await page(limit, offset);
     // An offset past the end returns no rows to carry the window count.
