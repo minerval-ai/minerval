@@ -44,7 +44,11 @@ unknown.
   speaker, publication, source_date, verbatim_head, created_at, detached_at
 - `ledger`: every piece of graph work. action_id, kind, variant,
   target_node_id, target_ref, label, status (open, running, finished,
-  cancelled), spent_owls, opened_at, updated_at, waiting_on (null unless
+  cancelled), spent_owls, opened_at, updated_at, commissioned (on an open
+  row, true when someone has paid for it, among the commissions you may
+  read; null on any other row). An open row is work the system could do,
+  and it runs only once someone commissions it: open with commissioned
+  false, nothing is on its way. waiting_on (null unless
   the row is open, a platform fault stopped its last attempt and the
   platform's next attempt is still ahead: one of
   credits_fault, the platform's account with a model provider is out of

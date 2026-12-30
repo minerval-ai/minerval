@@ -211,6 +211,12 @@ export async function liveNodeCommission(claimId: string): Promise<LiveRow | nul
   return groupLive(rawQuery, ASSESS_GROUP(claimId));
 }
 
+/** The work of a ledger row's group that already has money behind it, or is running. */
+export async function liveRowCommission(actionId: string): Promise<LiveRow | null> {
+  const [row] = await rawQuery<{ exclusion_group: string }>(`SELECT exclusion_group FROM actions WHERE id::text = $1`, [actionId]);
+  return row ? groupLive(rawQuery, row.exclusion_group) : null;
+}
+
 /** The variant row a commission pins to. */
 async function variantRow(claimId: string, tier: CommissionTier): Promise<{ id: string; variant: CommissionTier } | null> {
   const rows = await rawQuery<{ id: string; variant: string }>(
@@ -360,6 +366,8 @@ export async function commissionAction(input: {
       status: "commissioned";
       allocationId: string;
       kind: string;
+      /** For a Steward pass, its node; null for any other work. */
+      nodeId: string | null;
       /**
        * For the full work on a request (#885): what it is quoted at, and
        * what the payer is told about its budget against that quote. Every
@@ -372,7 +380,7 @@ export async function commissionAction(input: {
        */
       waiting?: CommissionedWait | ResearcherPausedWait;
     }
-  | { ok: true; status: "already_commissioned"; kind: string }
+  | { ok: true; status: "already_commissioned"; kind: string; nodeId: string | null }
   | Extract<CommissionResult, { ok: false }>
 > {
   const budget = Math.round(input.budgetMicroUsd);
@@ -422,9 +430,10 @@ export async function commissionAction(input: {
           status: "commissioned",
           allocationId: res.allocationId,
           kind: row.kind,
+          nodeId: row.claim_id,
           ...(res.waiting ? { waiting: res.waiting } : {}),
         }
-      : { ok: true, status: "already_commissioned", kind: row.kind };
+      : { ok: true, status: "already_commissioned", kind: row.kind, nodeId: row.claim_id };
   }
   // No mandate pays for an audit of itself (§VI.3), whoever places the
   // money: the mandate, a run its money pays for, or a node's fund holding
@@ -434,7 +443,7 @@ export async function commissionAction(input: {
     if (recused) return { ok: false, code: "RECUSED", message: recused };
   }
   if (await groupLive(rawQuery, row.exclusion_group)) {
-    return { ok: true, status: "already_commissioned", kind: row.kind };
+    return { ok: true, status: "already_commissioned", kind: row.kind, nodeId: null };
   }
   if (row.status !== "open") {
     return { ok: false, code: "NOT_FOUND", message: `That row is ${row.status}; only open work can be commissioned.` };
@@ -450,7 +459,7 @@ export async function commissionAction(input: {
     reason: input.reason ?? null,
     lookoutId: input.lookoutId,
   });
-  if ("live" in placed) return { ok: true, status: "already_commissioned", kind: row.kind };
+  if ("live" in placed) return { ok: true, status: "already_commissioned", kind: row.kind, nodeId: null };
   if (!placed.ok) return placed;
   // A request's full row costs the request's budget, its quote. The budget
   // stays the payer's choice (action-service.ts actionBudgetMicroUsd), so a
@@ -466,6 +475,7 @@ export async function commissionAction(input: {
     status: "commissioned",
     allocationId: placed.allocationId,
     kind: row.kind,
+    nodeId: null,
     ...(quote ? { quote } : {}),
     ...(wait ? { waiting: wait } : {}),
   };

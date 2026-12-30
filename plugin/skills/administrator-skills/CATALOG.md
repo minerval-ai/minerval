@@ -29,7 +29,7 @@ How to search for evidence on a claim or question so that what the search did no
 
 Sections: For every administrator.
 
-### Sql (`skills/sql.md`, version 22, method skill)
+### Sql (`skills/sql.md`, version 23, method skill)
 
 How to query the graph and the action ledger with read-only SQL: what each view holds, how they join, what is fast, and queries for the questions readers and agents most often ask.
 
@@ -48,6 +48,10 @@ The single decider of claim identity: does this proposition already exist (as it
 ### Request Matcher (`roles/request-matcher.md`)
 
 Reads a newly filed request and names the accounts and mandates, if any, well placed to supply it, each with the reason, from what they have done in the graph and what they say they can supply. It judges nothing about the request and writes nothing to the graph but the matches; naming no one is a legitimate outcome.
+
+### Domain Checker (`roles/domain-checker.md`)
+
+Judges whether a domain an organization's admin controls is the domain of the organization its account is named for, so that nobody can register a domain, put a site on it, and be shown as someone else. It says yes or no with a reason, and writes nothing to the graph.
 
 ### Contribution Reviewer (`roles/contribution-reviewer.md`)
 

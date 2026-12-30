@@ -195,6 +195,23 @@ describe("2. a commission's text carries the label of the run that wrote it, and
     expect((await briefs(B)).rows).toEqual([]);
     expect((await briefs(A)).rows).toHaveLength(1);
     expect((await briefs(C)).rows).toHaveLength(1);
+
+    // An open row a reader does read says it is paid for only where they
+    // read the commission that pays (#1819).
+    await system(() =>
+      rawQuery(
+        `INSERT INTO actions (kind, exclusion_group, variant, claim_id, label, cost_est_micro_usd, sensitivity_label)
+         VALUES ('assess', $1, 'standard', $2, 'an open row everyone reads', 1000000, 'public')`,
+        [group, claimIds.public]
+      )
+    );
+    const paidFor = (label: string | null) => {
+      const read = () =>
+        runReadOnlyQuery(`SELECT commissioned FROM ledger WHERE label = 'an open row everyone reads'`, [], { audience: "agent" });
+      return label ? at(label, read) : read();
+    };
+    expect((await paidFor(null)).rows).toEqual([[false]]);
+    expect((await paidFor(A)).rows).toEqual([[true]]);
     const changes = await runReadOnlyQuery(
       `SELECT node_id FROM changes WHERE kind = 'work_commissioned' AND node_id = $1`,
       [claimIds[A]],

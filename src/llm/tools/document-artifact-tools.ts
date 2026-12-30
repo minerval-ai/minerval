@@ -50,7 +50,7 @@ import {
   type ModelRelation,
 } from "../../schemas/kinds.js";
 import { getUsageContext } from "../usage-context.js";
-import { MARGINAL_YIELD_DESCRIPTION } from "./judgment-fields.js";
+import { MARGINAL_YIELD_DESCRIPTION, TRACE_IS_READER_FACING } from "./judgment-fields.js";
 
 type Tool = Anthropic.Tool;
 
@@ -119,7 +119,7 @@ export const COMMON_JUDGMENT_PROPERTIES = {
   },
   reasoning_trace: {
     type: "string",
-    description: "The audit record: what you read and checked, and what you left out and why.",
+    description: `What you read and checked, and what you left out and why. ${TRACE_IS_READER_FACING}`,
   },
   gaps: { type: "string", description: "What you know is missing. Required when incomplete." },
   confidence: { type: "number", description: "How sure you are of the judgment, 0..1." },

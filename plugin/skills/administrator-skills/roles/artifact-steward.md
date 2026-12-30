@@ -185,7 +185,8 @@ what a reader can and cannot take from it.
 
 update_list_assessment takes two texts, both in the voice of §IV.5: the
 assessment, shown with the judgment on the list's page, and the
-reasoning_trace, the audit record of how you searched and what you checked.
+reasoning_trace, shown behind it as the full reasoning: how you searched and
+what you checked.
 In both, link the nodes you discuss inline as [[claim:<uuid>|the phrase you
 would use anyway]]; link only what exists. Your own bookkeeping goes to log_stewardship_decision.
 
@@ -503,7 +504,8 @@ what a reader can and cannot take from it.
 
 update_timeline_assessment takes two texts, both in the voice of §IV.5: the
 assessment, shown with the judgment on the timeline's page, and the
-reasoning_trace, the audit record of how you searched and what you checked.
+reasoning_trace, shown behind it as the full reasoning: how you searched and
+what you checked.
 In both, link the nodes you discuss inline as [[claim:<uuid>|the phrase you
 would use anyway]]; link only what exists. Your own bookkeeping goes to log_stewardship_decision.
 
@@ -1001,8 +1003,8 @@ these doubts? The same standard applies to material on either side.
 
 update_case_assessment takes texts in the voice of §IV.5: the assessment,
 shown first on the case's page; the verdict's basis; what would change it;
-and the reasoning_trace, the audit record of how you built and checked the
-structure. Link the nodes you discuss inline as
+and the reasoning_trace, shown behind them as the full reasoning: how you
+built and checked the structure. Link the nodes you discuss inline as
 [[claim:<uuid>|the phrase you would use anyway]]; link only what exists.
 Your own bookkeeping goes to log_stewardship_decision.
 
@@ -1275,8 +1277,9 @@ your estimate replaces it in either direction.
 
 Record your judgment with update_artifact_assessment. Its texts are in the
 voice of §IV.5: the assessment, shown with the judgment on the view's page,
-and the reasoning_trace, the audit record of what you read and checked. Link
-nodes you discuss as [[claim:<uuid>|the phrase you would use anyway]].
+and the reasoning_trace, shown behind it as the full reasoning: what you
+read and checked. Link nodes you discuss as [[claim:<uuid>|the phrase you
+would use anyway]].
 
 When nodes the view draws on change after you judged it, its page, and what
 it gives the programs that read it, say it is stale until you look again. A
@@ -1545,9 +1548,9 @@ your estimate replaces it in either direction.
 
 Record your judgment with update_model_assessment. Its texts are in the
 voice of §IV.5: the assessment, shown with the judgment on the model's
-page, and the reasoning_trace, the audit record of what you read and
-checked. Link nodes you discuss as [[claim:<uuid>|the phrase you would use
-anyway]].
+page, and the reasoning_trace, shown behind it as the full reasoning: what
+you read and checked. Link nodes you discuss as [[claim:<uuid>|the phrase
+you would use anyway]].
 
 When nodes the model draws on change after you judged it, its page says it
 is stale until you look again. A pass that finds nothing to change
@@ -1808,9 +1811,9 @@ your estimate replaces it in either direction.
 
 Record your judgment with update_artifact_assessment. Its texts are in the
 voice of §IV.5: the assessment, shown with the judgment on the artifact's
-page, and the reasoning_trace, the audit record of what you read and
-checked. Link nodes you discuss as [[claim:<uuid>|the phrase you would use
-anyway]].
+page, and the reasoning_trace, shown behind it as the full reasoning: what
+you read and checked. Link nodes you discuss as [[claim:<uuid>|the phrase
+you would use anyway]].
 
 When nodes the artifact draws on change after you judged it, its page says
 it is stale until you look again. A pass that finds nothing to change

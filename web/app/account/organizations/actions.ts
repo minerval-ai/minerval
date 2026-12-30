@@ -465,7 +465,7 @@ export async function checkDomainAction(_prev: FormState, form: FormData): Promi
   try {
     const d = await checkDomain(who, organizationId, field(form, "domain_id"));
     revalidatePath(page(organizationId));
-    return d.state === "confirmed" ? { notice: d.in_words } : { error: d.last_error ?? d.in_words };
+    return d.state === "confirmed" || d.state === "looking" ? { notice: d.in_words } : { error: d.last_error ?? d.in_words };
   } catch (err) {
     return said(err, "The domain could not be checked.");
   }

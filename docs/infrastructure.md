@@ -470,6 +470,13 @@ Grantmaker's `ingestion_report`, a review pass's `pipeline_report`) gives
 each source `extraction_stage` (queued, extracting, done, failed),
 `extraction_started_at` and `extraction_queued_ahead`, computed the same way.
 
+The Extractor reads a web page as its text (`htmlToText`), the text the
+source page shows and quotations are checked against, with the title and the
+date where they are known; `sources.raw_content` keeps the page as fetched.
+A comment thread is part of a page's text, and is read. A document too long
+even so is cancelled with its length and the model's limit in the reason
+(#1821).
+
 **The sweep** (`sweepStalledIngests` in `src/workers/recovery-sweep.ts`, in
 the recovery sweep that runs every minute) gives up on an extraction whose
 ledger row is still `running` and whose job has shown no progress for twice

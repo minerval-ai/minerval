@@ -341,11 +341,12 @@ are (their meanings are set in constitution §III.1):
 An **assessment** is a verdict on a claim at a point in time, and it is written
 for two audiences at once. The `summary` is the reader-facing verdict: a short
 paragraph, shown at the top of a claim page, saying what the evidence
-establishes and where the weight rests. The `reasoning_trace` is the audit
-record: how the evidence and decomposition were weighed, kept so the judgment
-can be reviewed, not so it can be read. Splitting them means neither has to
-compromise; a trace written to be skimmable makes a worse audit record, and an
-audit record shown to readers makes a worse summary.
+establishes and where the weight rests. The `reasoning_trace` is the full
+reasoning: how the evidence and decomposition were weighed, in the detail a
+review of the judgment needs, and shown under the summary for a reader who
+opens it. Splitting them means neither has to compromise on length. Both are
+in the voice of the graph (§IV.5); what prompted a pass is in `trigger`, not
+in either.
 
 Alongside these sit the `status` and `confidence`, and the `trigger` (and
 `trigger_context`) that prompted the assessment. Assessments are append-only

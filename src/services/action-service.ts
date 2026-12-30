@@ -51,7 +51,7 @@ import { getMandateAllocationPolicy } from "./allocation-policy-service.js";
 import { reviewPassBudget, type OperatingPolicy } from "./operating-policy-service.js";
 import { capMicroUsd, microUsdToOwls, owlsToMicroUsd } from "./owl.js";
 import { cancelActions, cancelActionsWhere, settleDeadGroups, settleGroupMoney } from "./action-settlement.js";
-import { groupAtLabel, ingestCoverage, ingestGroup, INGEST_ON_CONFLICT_SQL, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
+import { groupAtLabel, ingestCoverage, ingestGroup, PLAN_INGEST_ON_CONFLICT_SQL, normalizeFocus, recordIngestFocus } from "./ingest-focus-service.js";
 import { oneLabelOnly } from "./judgment-version-service.js";
 import { slotColumnSql } from "./steward-lease.js";
 import {
@@ -192,17 +192,20 @@ export const ASSESS_GROUP_SQL = (idSql: string, labelSql: string) =>
   oneLabelOnly() ? `'assess:' || ${idSql}::text` : `minerval_group_at('assess:' || ${idSql}::text, ${labelSql})`;
 export const PLANNING_GROUP = (grantId: string) => `plan:${grantId}`;
 /**
- * Whether a fresh ask for an ingest whose row is done reads the document
- * again: the graph holds the source, but no reading of it on record covers
- * it (ingestCoverage: a proposal left undecided, a problem with the
- * document, an arXiv abstract read in place of the paper). False when the
- * row is not done, or when nothing at the address was read.
+ * Whether a plan item met for the first time runs an ingest again whose row
+ * is closed. A cancelled row, always: it did not finish, and its reason was
+ * on the ledger for whoever planned it again (#1817). A done row, when the
+ * graph holds the source but no reading of it on record covers it
+ * (ingestCoverage: a proposal left undecided, a problem with the document,
+ * an arXiv abstract read in place of the paper). False when the row is
+ * open or running, or when nothing at the address was read.
  */
 export async function ingestReadsAgain(url: string, focus: string | null): Promise<boolean> {
   const [row] = await rawQuery<{ status: string }>(
     `SELECT status FROM actions WHERE exclusion_group = $1 AND variant = 'standard' LIMIT 1`,
     [INGEST_GROUP(url, focus)]
   );
+  if (row?.status === "cancelled") return true;
   if (row?.status !== "done") return false;
   const coverage = await ingestCoverage(url, focus);
   return !coverage.covered && coverage.sourceId !== undefined;
@@ -1807,8 +1810,9 @@ export async function materializeGrantPlan(
       [INGEST_GROUP(item.url, normalizeFocus(item.focus))]
     );
     if (!closed && !(await ingestDoneAtALabelRead(item.url, normalizeFocus(item.focus)))) break;
-    // An item not yet materialized whose document was read without being
-    // covered is a fresh ask: it reads the document again (materializePlanItem).
+    // An item not yet materialized whose ingest was cancelled, or read the
+    // document without covering it, is a fresh ask: it runs the ingest again
+    // (materializePlanItem).
     if (closed && !item.ledger?.action_id && (await ingestReadsAgain(item.url, normalizeFocus(item.focus)))) break;
     cursor++;
   }
@@ -2125,15 +2129,18 @@ async function materializePlanItem(
     // own escrow (fundGrantSelfActions). The focus is recorded first, so the
     // executor never runs a scoped row without it.
     if (focus) await recordIngestFocus(group, item.url, focus);
-    // An item this sweep meets for the first time, for a document read
-    // without being covered, reads it again (ingestReadsAgain). Once the
-    // item carries its row, its standing is the row's, so it asks once.
+    // An item this sweep meets for the first time, for an ingest that was
+    // cancelled or that read the document without covering it, runs it again
+    // (ingestReadsAgain). Once the item carries its row, its standing is the
+    // row's, so it asks once. The row's reason is cleared as it reopens, so
+    // the item says here what the last attempt was cancelled for.
     const again = !item.ledger?.action_id && (await ingestReadsAgain(item.url, focus));
+    const before = again ? await groupLedger({ group }) : null;
     await rawQuery(
       `INSERT INTO actions
          (kind, exclusion_group, variant, target_ref, label, cost_est_micro_usd, sensitivity_label)
        VALUES ('ingest', $1, 'standard', $2, $3, $4, $5)
-       ${INGEST_ON_CONFLICT_SQL}`,
+       ${PLAN_INGEST_ON_CONFLICT_SQL}`,
       [
         group,
         item.url,
@@ -2144,7 +2151,13 @@ async function materializePlanItem(
       ]
     );
     const row = await groupLedger({ group });
-    return row ? fromRow(row) : blocked("no ingest row could be opened for this url");
+    if (!row) return blocked("no ingest row could be opened for this url");
+    return fromRow(
+      row,
+      before?.status === "cancelled" && row.status === "open"
+        ? `trying again an ingest that was cancelled${before.closed_reason ? `. The last attempt: ${before.closed_reason}` : ""}`
+        : undefined
+    );
   }
 
   if (kind === "sweep") return materializeSweepItem(item, o);

@@ -537,9 +537,12 @@ export async function graphChangeScanTick(opts: { max?: number } = {}): Promise<
       const page = await listGraphChanges({
         after: c.changes_cursor && decodeChangeCursor(c.changes_cursor) ? c.changes_cursor : cursorAt(new Date(c.created_at)),
         scope: { under: c.scope_claim_ids ?? [], tagIds: c.scope_tag_ids ?? [] },
-        limit: 1,
+        limit: 20,
       });
-      const first = page.changes[0];
+      // A change its last update already cited is no news to wake it for.
+      // Where a whole page is, the first stands for what follows it.
+      const cited = await citedChangeIds(c.id, page.changes.map((x) => x.change_id));
+      const first = page.changes.find((x) => !cited.has(x.change_id)) ?? (page.has_more ? page.changes[0] : undefined);
       if (!first) return { queued: false };
       return queueCorrespondentEvent({
         correspondentId: c.id,
@@ -597,10 +600,44 @@ async function readChanges(
   return { changes, to: cursor, more };
 }
 
+/** Which of these changes one of the correspondent's published updates cites by id. */
+async function citedChangeIds(correspondentId: string, changeIds: string[]): Promise<Set<string>> {
+  if (changeIds.length === 0) return new Set();
+  const rows = await rawQuery<{ id: string }>(
+    `SELECT DISTINCT x.id
+       FROM correspondent_updates u
+       CROSS JOIN LATERAL jsonb_array_elements(u.items) AS i(item)
+       CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(i.item->'change_ids', '[]'::jsonb)) AS x(id)
+      WHERE u.correspondent_id = $1 AND x.id = ANY($2::text[])`,
+    [correspondentId, changeIds]
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * The material changes on these nodes after the end of a run's window: what
+ * landed while it worked, a reassessment it asked for among them. An update
+ * may cite them on the node they moved (validateUpdateItems). They stay out of
+ * its window, so one it does not cite is the next update's to account for.
+ */
+export async function changesAfterWindow(windowTo: string, claimIds: string[]): Promise<Map<string, string>> {
+  const nodes = new Set(claimIds);
+  const late = new Map<string, string>();
+  let after = windowTo;
+  while (nodes.size > 0) {
+    const page = await listGraphChanges({ after, scope: { under: [...nodes] }, limit: 200 });
+    for (const ch of page.changes) if (nodes.has(ch.claim_id)) late.set(ch.change_id, ch.claim_id);
+    if (!page.has_more || !page.next_cursor) break;
+    after = page.next_cursor;
+  }
+  return late;
+}
+
 /**
  * The window a run is briefed with and an update accounts for: every
  * material change in scope since the last PUBLISHED update (or since the
- * correspondent was posted), up to windowChanges.
+ * correspondent was posted), up to windowChanges, less those an earlier
+ * update already cited (one that landed while that update's run worked).
  *
  *   - `seen`: changes an earlier run read without publishing (between the
  *     last update and the read cursor). A quiet run moves the read cursor
@@ -623,19 +660,25 @@ export async function correspondentWindow(
   );
   const from = last?.changes_to && decodeChangeCursor(last.changes_to) ? last.changes_to : posted;
   const cap = CORRESPONDENT_BOUNDS.windowChanges;
+  const uncited = async (changes: GraphChange[]) => {
+    const cited = await citedChangeIds(c.id, changes.map((x) => x.change_id));
+    return changes.filter((x) => !cited.has(x.change_id));
+  };
   const seen =
     from === readCursor ? { changes: [], to: readCursor, more: false } : await readChanges(c, from, cap, readCursor);
   if (seen.more) {
-    return { from, to: seen.to, seen: seen.changes, fresh: [], changes: seen.changes, more: true };
+    const changes = await uncited(seen.changes);
+    return { from, to: seen.to, seen: changes, fresh: [], changes, more: true };
   }
-  const fresh = await readChanges(c, readCursor, cap - seen.changes.length);
+  const read = await readChanges(c, readCursor, cap - seen.changes.length);
+  const [old, fresh] = [await uncited(seen.changes), await uncited(read.changes)];
   return {
     from,
-    to: fresh.to,
-    seen: seen.changes,
-    fresh: fresh.changes,
-    changes: [...seen.changes, ...fresh.changes],
-    more: fresh.more,
+    to: read.to,
+    seen: old,
+    fresh,
+    changes: [...old, ...fresh],
+    more: read.more,
   };
 }
 
@@ -822,32 +865,44 @@ export interface NotCovered {
 }
 
 /**
- * Validate an update's items against the run's window (pure): every claim id
- * must be a real one the caller checked, every change id one in the window.
- * Returns the cleaned items or the first problem.
+ * Validate an update's items (pure): every claim id must be a real one the
+ * caller checked, every change id one in the run's window, or one that
+ * landed after it on the item's own node (`late`, change id to node).
+ * Returns the cleaned items, or everything wrong with them at once.
  */
 export function validateUpdateItems(
   raw: unknown,
   windowChangeIds: Set<string>,
-  knownClaimIds: Set<string>
+  knownClaimIds: Set<string>,
+  late: Map<string, string> = new Map()
 ): { items: UpdateItem[] } | { problem: string } {
   if (!Array.isArray(raw)) return { problem: "items must be a list" };
   if (raw.length > CORRESPONDENT_BOUNDS.updateItems) {
     return { problem: `At most ${CORRESPONDENT_BOUNDS.updateItems} items; an update that long is not a selection` };
   }
   const items: UpdateItem[] = [];
+  const problems: string[] = [];
   for (const [i, r] of raw.entries()) {
     const o = (r ?? {}) as Record<string, unknown>;
     const claimId = String(o.claim_id ?? "");
-    if (!knownClaimIds.has(claimId)) return { problem: `items[${i}].claim_id "${claimId}" is not an active claim` };
+    if (!knownClaimIds.has(claimId)) {
+      // Its change ids are judged against its node, so they wait for a real one.
+      problems.push(`items[${i}].claim_id "${claimId}" is not an active claim`);
+      continue;
+    }
     const reason = String(o.reason ?? "").trim();
-    if (reason.length < 10) return { problem: `items[${i}].reason: say why this node is in the output` };
+    if (reason.length < 10) problems.push(`items[${i}].reason: say why this node is in the output`);
     const changeIds = Array.isArray(o.change_ids) ? [...new Set(o.change_ids.map(String))] : [];
-    const notInWindow = changeIds.find((id) => !windowChangeIds.has(id));
-    if (notInWindow) return { problem: `items[${i}].change_ids: "${notInWindow}" is not a change in this run's window` };
+    const refused = changeIds.filter((id) => !windowChangeIds.has(id) && late.get(id) !== claimId);
+    if (refused.length > 0) {
+      problems.push(
+        `items[${i}].change_ids: ${refused.map((id) => `"${id}"`).join(", ")} ` +
+          `${refused.length === 1 ? "is" : "are"} neither in this run's window nor a later material change on this node`
+      );
+    }
     items.push({ claim_id: claimId, reason: reason.slice(0, CORRESPONDENT_BOUNDS.itemReasonChars), change_ids: changeIds });
   }
-  return { items };
+  return problems.length > 0 ? { problem: problems.join("\n") } : { items };
 }
 
 /**

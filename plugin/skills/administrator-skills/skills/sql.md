@@ -6,10 +6,11 @@ description: >-
   readers and agents most often ask.
 metadata:
   minerval:
-    version: 22
+    version: 23
     since_epoch: 2026-11-responsive-funding
     changelog:
-      22: "ledger (#1822): waiting_on may be request_fault"
+      23: "ledger (#1822): waiting_on may be request_fault"
+      22: "ledger carries commissioned (#1819): whether anyone has paid for an open row, as open_actions says it on a node; null on any other row"
       21: "views (#1807): artifacts has subtype view; view_versions holds each JSON Schema a view has carried with the content that matched it"
       20: "accounts (#1330): the accounts a request may be matched with, people and organizations, each with its capability note; mandates carries capability_note"
       19: "safety cases (#1441): case_elements has element types assumption, case and model, and regime (a model element's regime, in the words of the model's judgment); case_successions records that one case succeeds another, with what changed"
@@ -71,7 +72,12 @@ unknown.
   speaker, publication, source_date, verbatim_head, created_at, detached_at
 - `ledger`: every piece of graph work. action_id, kind, variant,
   target_node_id, target_ref, label, status (open, running, finished,
-  cancelled), spent_owls, opened_at, updated_at, waiting_on (null unless
+  cancelled), spent_owls, opened_at, updated_at, commissioned (on an open
+  row, true when someone has paid for it, among the commissions you may
+  read; null on any other row; the same as on a node's open_actions). An
+  open row is work the system could do, and it runs only once someone
+  commissions it: open with commissioned false, nothing is on its way.
+  waiting_on (null unless
   the row is open, a platform fault stopped its last attempt and the
   platform's next attempt is still ahead: one of
   credits_fault, the platform's account with a model provider is out of

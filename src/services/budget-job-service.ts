@@ -11,7 +11,7 @@
  * top-up — it never silently dies mid-run (src/workers/budget-job-pipeline.ts).
  */
 import { and, desc, eq } from "drizzle-orm";
-import { getDb, rawQuery } from "../db/client.js";
+import { getDb, rawQuery, type TxQuery } from "../db/client.js";
 import { budgetJobs, type BudgetJob } from "../db/schema.js";
 import { owlsToMicroUsd, microUsdToOwls } from "./owl.js";
 import {
@@ -19,7 +19,7 @@ import {
   OWL_REASONS,
   withOwlBalanceLock,
 } from "./owl-ledger-service.js";
-import { prizeCommitmentSql } from "./prize-commitment.js";
+import { grantEscrowBreakdown } from "./regrant-service.js";
 import { mergedAliasRefusal } from "./claim-alias-service.js";
 import { currentLabel } from "../llm/usage-context.js";
 
@@ -238,9 +238,10 @@ export async function contributeToBudgetJob(input: {
 
 /** Per-contributor escrowed totals for a job (positive micro-USD). */
 export async function getJobContributions(
-  jobId: string
+  jobId: string,
+  tx?: TxQuery
 ): Promise<Array<{ userId: string; heldMicroUsd: number }>> {
-  const rows = await rawQuery<{ user_id: string; held: number }>(
+  const rows = await (tx ? tx.query : rawQuery)<{ user_id: string; held: number }>(
     `SELECT user_id, -SUM(amount_micro_usd)::bigint AS held
        FROM owl_ledger
       WHERE job_id = $1 AND reason = 'escrow_hold'
@@ -303,84 +304,26 @@ export async function jobSpentTodayMicroUsd(jobId: string): Promise<number> {
   return Number(row?.total ?? 0);
 }
 
-/**
- * Refund a settled job's unspent budget, exactly once per contributor.
- * A job can carry several funders' escrow — people (owl_ledger holds) and
- * other MANDATES (regrants, when the job backs a grant) — so the unspent
- * remainder is split pro rata by what each put in. A person's share
- * returns to their owl balance; a mandate's share returns to its own
- * escrow (its budget job grows back), or to its funder's balance when the
- * source mandate is no longer live. Rounding dust goes to the job's
- * owner. Idempotent per job × contributor (regrant rows carry their own
- * refunded stamp).
- */
-export async function refundUnspentBudget(job: {
-  id: string;
-  userId: string;
-  budgetMicroUsd: number;
-}): Promise<number> {
-  // A job backing a GRANT accounts its escrow through the action ledger:
-  // spend = consumed pro-rata shares + non-ledger metering (management
-  // conversations etc. — llm_usage minus what ledger runs already consumed
-  // as shares, so a self-funded run isn't double-counted). Regrants still
-  // out live in their targets' budgets and are NOT refundable here; if a
-  // target later settles, the source is closed by then and its share
-  // returns via the dead-source path below. The prize term (bounties held
-  // against this escrow, prizes paid from it, the prize-review reserve) is
-  // excluded the same way: a held bounty is a public offer the escrow
-  // backs, and a paid prize was consumed. A plain job (deep decomposition)
-  // is just its metered llm_usage, as before.
-  const [grant] = await rawQuery<{ id: string }>(
-    `SELECT id FROM grants WHERE budget_job_id = $1`,
-    [job.id]
-  );
-  let spent: number;
-  let regrantsOut = 0;
-  let prizes = 0;
-  if (grant) {
-    // The mandate is closing: money still riding on open actions returns
-    // to the escrow first, so it can neither fund runs after the refund
-    // nor be refunded twice. (Only unspent remainders release; consumed
-    // shares stay counted as spend.)
-    await rawQuery(
-      `UPDATE minerval_whole.allocation_money SET released_at = now()
-        WHERE grant_id = $1 AND released_at IS NULL
-          AND spent_micro_usd < amount_micro_usd`,
-      [grant.id]
-    );
-    const [row] = await rawQuery<{
-      shares: number;
-      nonledger: number;
-      regrants: number;
-      prizes: number;
-    }>(
-      `SELECT
-         COALESCE((SELECT SUM(spent_micro_usd) FROM minerval_whole.allocation_money
-                    WHERE grant_id = $1), 0)::bigint AS shares,
-         GREATEST(0,
-           COALESCE((SELECT SUM(cost_micro_usd) FROM llm_usage
-                      WHERE job_id = $2), 0)
-           - COALESCE((SELECT SUM(metered_cost_micro_usd) FROM actions
-                        WHERE metered_job_id = $2), 0))::bigint AS nonledger,
-         COALESCE((SELECT SUM(amount_micro_usd - refunded_micro_usd)
-                     FROM minerval_whole.regrant_money WHERE from_grant_id = $1), 0)::bigint
-           AS regrants,
-         ${prizeCommitmentSql("$1")} AS prizes`,
-      [grant.id, job.id]
-    );
-    spent = Number(row?.shares ?? 0) + Number(row?.nonledger ?? 0);
-    regrantsOut = Number(row?.regrants ?? 0);
-    prizes = Number(row?.prizes ?? 0);
-  } else {
-    spent = await getJobSpentMicroUsd(job.id);
-  }
-  const unspent = Math.max(
-    0,
-    Number(job.budgetMicroUsd) - spent - regrantsOut - prizes
-  );
-  if (unspent <= 0) return 0;
+export interface SettlementShares {
+  /** What returns to each person who put owls in. */
+  shares: Array<{ userId: string; amount: number }>;
+  /** What returns on each regrant into the mandate. */
+  grantShares: Array<{ regrantId: string; fromGrantId: string; amount: number }>;
+}
 
-  const contributions = await getJobContributions(job.id);
+/**
+ * How a settled job's unspent budget divides among everyone who funded it:
+ * pro rata by what each put in, with rounding dust to the job's owner. A
+ * read: refundUnspentBudget pays these shares, and scripts/refund-audit.ts
+ * compares them with what was paid.
+ */
+export async function settlementShares(
+  job: { id: string; userId: string },
+  unspent: number,
+  tx?: TxQuery
+): Promise<SettlementShares> {
+  const q = <T,>(text: string, params: unknown[]) => (tx ? tx.query<T>(text, params) : rawQuery<T>(text, params));
+  const contributions = await getJobContributions(job.id, tx);
   // Mandate funders: regrants into the grant this job backs (if any). The
   // basis is each regrant's ORIGINAL amount, refunded or not: filtering to
   // the remaining amount made a re-run see totalHeld = 0 after a full
@@ -388,7 +331,7 @@ export async function refundUnspentBudget(job: {
   // sum to the owner on the second call. Shares derived from original
   // amounts are deterministic per settlement, and the set-to-target stamp
   // below makes replays no-ops.
-  const regrantsIn = await rawQuery<{
+  const regrantsIn = await q<{
     id: string;
     from_grant_id: string;
     amount: number;
@@ -427,6 +370,58 @@ export async function refundUnspentBudget(job: {
     if (owner) owner.amount += dust;
     else shares.push({ userId: job.userId, amount: dust });
   }
+  return { shares, grantShares };
+}
+
+/**
+ * Refund a settled job's unspent budget, exactly once per contributor.
+ * A job can carry several funders' escrow — people (owl_ledger holds) and
+ * other MANDATES (regrants, when the job backs a grant) — so the unspent
+ * remainder is split pro rata by what each put in. A person's share
+ * returns to their owl balance; a mandate's share returns to its own
+ * escrow (its budget job grows back), or to its funder's balance when the
+ * source mandate is no longer live. Rounding dust goes to the job's
+ * owner. Idempotent per job × contributor (regrant rows carry their own
+ * refunded stamp).
+ */
+export async function refundUnspentBudget(job: {
+  id: string;
+  userId: string;
+  budgetMicroUsd: number;
+}): Promise<number> {
+  // A job backing a GRANT has spent and committed what every report of the
+  // mandate's money says (regrant-service.ts, grantEscrowBreakdown): the
+  // refund is the escrow less that figure, read from the same statement, so
+  // a mandate cannot show money unspent and return less of it. Regrants
+  // still out live in their targets' budgets and are NOT refundable here; if
+  // a target later settles, the source is closed by then and its share
+  // returns via the dead-source path below. The prize term is excluded the
+  // same way: a held bounty is a public offer the escrow backs, and a paid
+  // prize was consumed. A plain job (deep decomposition) is just its metered
+  // llm_usage.
+  const [grant] = await rawQuery<{ id: string }>(
+    `SELECT id FROM grants WHERE budget_job_id = $1`,
+    [job.id]
+  );
+  let committed: number;
+  if (grant) {
+    // The mandate is closing: money still riding on open actions returns
+    // to the escrow first, so it can neither fund runs after the refund
+    // nor be refunded twice. (Only unspent remainders release; consumed
+    // shares stay counted as spend.)
+    await rawQuery(
+      `UPDATE minerval_whole.allocation_money SET released_at = now()
+        WHERE grant_id = $1 AND released_at IS NULL
+          AND spent_micro_usd < amount_micro_usd`,
+      [grant.id]
+    );
+    committed = (await grantEscrowBreakdown({ id: grant.id, budgetJobId: job.id })).committed;
+  } else {
+    committed = await getJobSpentMicroUsd(job.id);
+  }
+  const unspent = Math.max(0, Number(job.budgetMicroUsd) - committed);
+  if (unspent <= 0) return 0;
+  const { shares, grantShares } = await settlementShares(job, unspent);
 
   let refunded = 0;
   for (const share of shares) {
