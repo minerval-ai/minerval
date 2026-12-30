@@ -89,7 +89,10 @@ const DECIDE_PETITIONS: Tool = {
   description:
     "Answer petitions in your inbox. For each: grant (all or part, in owls), " +
     "refuse, or follow_up (fund a fresh pass with the petitioner's plan as its " +
-    "brief, at the budget you set). reason is shown to the petitioner and on " +
+    "brief, at the budget you set). A run that was on no node has no fresh pass: " +
+    "either way the money goes to the run itself, or for a lookout into the " +
+    "budget in its charge, and is refused here when that run has ended with " +
+    "nothing left to resume. reason is shown to the petitioner and on " +
     "the mandate's public record: say what about the work made the " +
     "difference. What you grant or fund is paid from the mandate's escrow, " +
     "not this run's own budget. Officers: a decision above the limit your " +

@@ -1967,8 +1967,9 @@ mandate's lookout or officers reading the stream.
 Any agent with a budget carries `petition_mandate` (src/llm/tools/
 spend-tools.ts). It asks the mandate paying for the run for more, in two
 forms: `more_budget` (add to this run's budget, to spend directly or to
-commission work) and `follow_up` (a fresh pass after this run ends, with
-the agent's plan as its brief). The agent says what it has established so
+commission work) and `follow_up` (a fresh Steward pass on the run's node
+after this run ends, with the agent's plan as its brief; "Applying", below,
+says what it is for a run on no node). The agent says what it has established so
 far (`done_so_far`, required), what it would do with the money, why its
 budget cannot cover it, and what it will conclude if the answer is no.
 
@@ -2025,11 +2026,18 @@ money it held; the run's ceiling rises when it reads the decision. A grant
 decided after the asking session paused is held on the session
 (`agent_sessions.extra_funding`) and placed, from the deciding mandate, on
 the pass that resumes it, beside what the paused run had left. A follow-up is
-commissioned once the petitioner's run has ended (`commissionFollowUps`,
-with `sweepFollowUps` on the scheduler for any the lanes' settle hooks
-missed). Asking costs the petitioner nothing: the mandate pays for its own
-decision. The answer is a judgment about money, never about the
-conclusion.
+a Steward pass on the node the petitioner's run was on, commissioned once
+that run has ended (`commissionFollowUps`, with `sweepFollowUps` on the
+scheduler for any the lanes' settle hooks missed). A run on no node (a
+Correspondent, the Consistency Checker, the Audit Agent, the Curator on a
+request it keeps) goes on itself: `petition_mandate` files its `follow_up`
+as `more_budget` waited on by its session, and a decision to fund a
+follow-up adds to its budget or resumes its paused session. When such a run
+has ended with no session waiting, a grant is refused to whoever decides it,
+since nothing would run. A lookout has no session: what it is granted, in
+either form, goes into the budget in its charge and pays for its next run.
+Asking costs the petitioner nothing: the mandate pays for its own decision.
+The answer is a judgment about money, never about the conclusion.
 
 A pass that does not petition and ends without a conclusion is still told
 to its payer, in `run_settled`, the briefing and the officers' inbox ("What

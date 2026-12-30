@@ -632,7 +632,9 @@ export const BUDGET_WRAP_UP_FRACTION = 0.7;
 export function budgetWrapUpNotice(
   spentMicroUsd: number,
   ceilingMicroUsd: number,
-  canPetition = false
+  canPetition = false,
+  /** What more money would fund once this run ends: a pass on its node, its own paused session, or its next run. */
+  goesOnAs: "pass" | "session" | "next_run" = "pass"
 ): string {
   const over = spentMicroUsd >= ceilingMicroUsd;
   if (over) {
@@ -641,8 +643,13 @@ export function budgetWrapUpNotice(
       `tool call(s) now, and record what you could and couldn't establish; ` +
       `whatever is not recorded is lost.` +
       (canPetition
-        ? ` If the work needs another pass, petition for a follow-up ` +
-          `(petition_mandate, kind follow_up) so it can start where you stop.`
+        ? goesOnAs === "pass"
+          ? ` If the work needs another pass, petition for a follow-up ` +
+            `(petition_mandate, kind follow_up) so it can start where you stop.`
+          : goesOnAs === "session"
+            ? ` If the work needs more, petition for it (petition_mandate, kind more_budget) and end your turn: ` +
+              `your session pauses, and a grant funds the run that resumes it where you stop.`
+            : ` If the work needs more, petition for it (petition_mandate): a grant goes to your next run.`
         : "")
     );
   }
@@ -656,6 +663,12 @@ export function budgetWrapUpNotice(
       : `Finish the work in hand and record it.`) +
     ` Whatever is not recorded when the run ends is lost.`
   );
+}
+
+/** What a grant to the run in hand would fund after it ends (petition-service.ts). */
+function runGoesOnAs(): "pass" | "session" | "next_run" {
+  const ctx = getUsageContext();
+  return ctx.claimId ? "pass" : ctx.session ? "session" : "next_run";
 }
 
 /**
@@ -1052,7 +1065,8 @@ export async function toolUseLoop(options: {
           text: budgetWrapUpNotice(
             budget.spentMicroUsd,
             budget.ceilingMicroUsd,
-            options.tools.some((t) => "name" in t && t.name === "petition_mandate")
+            options.tools.some((t) => "name" in t && t.name === "petition_mandate"),
+            runGoesOnAs()
           ),
         });
       }

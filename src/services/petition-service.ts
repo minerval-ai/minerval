@@ -20,12 +20,17 @@
  * from the deciding mandate on the running row (the run settles it like any
  * other money it held); the waiting run's ceiling rises when it reads the
  * answer. A follow-up is commissioned once the petitioner's run has ended,
- * with its plan as the new pass's brief.
+ * with its plan as the new pass's brief: a Steward pass on the node the run
+ * was on. A run on no node (a Correspondent, a consistency sweep, an audit,
+ * a Curator on a request) has no such pass, so what is granted goes to the
+ * run itself, resuming its session if it has paused; a lookout's goes into
+ * the budget in its charge, which pays for its next run.
  */
 import { loadConfig } from "../config.js";
 import { rawQuery } from "../db/client.js";
 import { getGeneralMandate } from "./allocation-policy-service.js";
 import { commissionNodePass, placeCommission } from "./commission-service.js";
+import { LOOKOUT_BUDGET_COMMISSIONER, LOOKOUT_BUDGET_GROUP } from "./lookout-budget-service.js";
 import { microUsdToOwls } from "./owl.js";
 import type { RunFunding } from "../llm/usage-context.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
@@ -343,6 +348,8 @@ export async function decidePetition(input: {
   const askerPaused = asker === "waiting" || asker === "ready";
   let granted = 0;
   let placedOnRun = false;
+  /** Where the money went, when that is not what the decision's name says. */
+  let whereItWent = "";
   let status: PetitionStatus;
   if (input.decision === "refuse") {
     status = "refused";
@@ -362,37 +369,65 @@ export async function decidePetition(input: {
         message: room ? `Nothing was decided. ${paceRefusal(room, granted)}` : "The mandate is not active.",
       };
     }
-    if (input.decision === "follow_up") {
-      status = "follow_up";
-    } else {
-      status = "granted";
-      if (p.kind === "follow_up") status = "follow_up";
-      if (status === "granted" && askerPaused) {
-        // Placed on the resuming pass when the session resumes.
-      } else if (status === "granted" && p.requester_action_id) {
-        const [row] = await rawQuery<{ exclusion_group: string; claim_id: string | null; status: string }>(
-          `SELECT exclusion_group, claim_id, status FROM actions WHERE id = $1`,
+    const place = (
+      where: { group: string; actionId: string | null; claimId: string | null; lookoutId?: string },
+      commissionedBy = "petition"
+    ) =>
+      placeCommission({
+        ...where,
+        payer: { kind: "grant", grantId: p.grant_id },
+        budget: granted,
+        commissionedBy,
+        committer: "grantmaker",
+        brief: p.plan,
+        reason,
+      });
+    const [row] = p.requester_action_id
+      ? await rawQuery<{ exclusion_group: string; claim_id: string | null; status: string; lookout_id: string | null; lookout_status: string | null }>(
+          `SELECT a.exclusion_group, a.claim_id, a.status, l.id AS lookout_id, l.status AS lookout_status
+             FROM actions a LEFT JOIN lookouts l ON a.kind = 'lookout_run' AND l.id::text = a.target_ref
+            WHERE a.id = $1`,
           [p.requester_action_id]
-        );
-        if (row && row.status === "running") {
-          const placed = await placeCommission({
-            group: row.exclusion_group,
-            actionId: p.requester_action_id,
-            claimId: row.claim_id,
-            payer: { kind: "grant", grantId: p.grant_id },
-            budget: granted,
-            commissionedBy: "petition",
-            committer: "grantmaker",
-            brief: p.plan,
-            reason,
-          });
-          if (!placed.ok) return { ok: false, message: `The grant could not be placed: ${placed.message}` };
-          placedOnRun = true;
-        } else {
-          // The run has ended: what it asked for can only be a follow-up now.
-          status = "follow_up";
-        }
+        )
+      : [];
+    const onNode = Boolean(p.requester_node_id);
+    const asksForPass = input.decision === "follow_up" || p.kind === "follow_up";
+    if (row?.lookout_id) {
+      // A lookout's run has no session to answer into, and is paid from the
+      // budget in the lookout's charge: that is what a grant adds to.
+      if (row.lookout_status === "retired") {
+        return { ok: false, message: "Nothing was decided: the lookout that asked is retired, so there is no run to fund. Refuse it." };
       }
+      const placed = await place(
+        { group: LOOKOUT_BUDGET_GROUP(row.lookout_id), actionId: null, claimId: null, lookoutId: row.lookout_id },
+        LOOKOUT_BUDGET_COMMISSIONER
+      );
+      if (!placed.ok) return { ok: false, message: `The grant could not be placed: ${placed.message}` };
+      status = "granted";
+      whereItWent = " It is in the budget in the lookout's charge, which pays for its next run.";
+    } else if (onNode && asksForPass) {
+      status = "follow_up";
+    } else if (askerPaused) {
+      // Placed on the resuming pass when the session resumes.
+      status = "granted";
+      if (asksForPass) whereItWent = " The run is on no node, so this resumes its paused session instead of opening a fresh pass.";
+    } else if (row?.status === "running") {
+      const placed = await place({ group: row.exclusion_group, actionId: p.requester_action_id, claimId: row.claim_id });
+      if (!placed.ok) return { ok: false, message: `The grant could not be placed: ${placed.message}` };
+      placedOnRun = true;
+      status = "granted";
+      if (asksForPass) whereItWent = " The run is on no node and still working, so this is added to its budget instead of opening a fresh pass.";
+    } else if (onNode) {
+      // The run has ended: what it asked for can only be a follow-up now.
+      status = p.requester_action_id ? "follow_up" : "granted";
+    } else {
+      return {
+        ok: false,
+        message:
+          "Nothing was decided: the petitioner was on no node, and has neither a run still working that this mandate " +
+          "pays for nor a paused session, so there is nothing the money could fund. Refuse it, or commission the work " +
+          "it describes.",
+      };
     }
   }
   await rawQuery(
@@ -430,7 +465,9 @@ export async function decidePetition(input: {
         ? `Refused by the mandate's ${who}. Reason: ${reason}. Work with the budget you have and record what you ` +
           `could and couldn't establish. The refusal is about money, not your conclusion.`
         : status === "granted"
-          ? `Granted by the mandate's ${who}: ${owl(granted)} of ${owl(Number(p.asked_micro_usd))} owls. Reason: ${reason}. ` +
+          ? `Granted by the mandate's ${who}: ${owl(granted)} ` +
+            (granted > Number(p.asked_micro_usd) ? `owls (you asked for ${owl(Number(p.asked_micro_usd))})` : `of ${owl(Number(p.asked_micro_usd))} owls`) +
+            `. Reason: ${reason}. ` +
             (askerPaused ? `It is added to the budget of the pass that resumes you.` : `Your budget is raised by ${owl(granted)} owls.`)
           : `The mandate's ${who} funded a follow-up pass of ${owl(granted)} owls with your plan as its brief, ` +
             `to run after this one. Reason: ${reason}. Record what you have now; the follow-up starts from it.`;
@@ -445,9 +482,19 @@ export async function decidePetition(input: {
     });
     if (routed !== "session" && status === "granted" && askerPaused) {
       // The session went away between looking and delivering: the money
-      // becomes a follow-up pass instead.
-      status = "follow_up";
-      await rawQuery(`UPDATE petitions SET status = 'follow_up' WHERE id = $1`, [p.id]);
+      // becomes a follow-up pass instead, or, for a run on no node, funds
+      // nothing, and the record says so.
+      if (p.requester_node_id) {
+        status = "follow_up";
+        await rawQuery(`UPDATE petitions SET status = 'follow_up' WHERE id = $1`, [p.id]);
+      } else {
+        const lost = "The session that asked ended before the grant reached it, so nothing was funded.";
+        await rawQuery(
+          `UPDATE petitions SET status = 'refused', granted_micro_usd = NULL, reason = reason || ' ' || $2 WHERE id = $1`,
+          [p.id, lost]
+        );
+        return { ok: true, message: lost };
+      }
     }
   }
   if (status === "follow_up" && p.requester_action_id) {
@@ -461,7 +508,7 @@ export async function decidePetition(input: {
       status === "refused"
         ? "Refused."
         : status === "granted"
-          ? `Granted ${microUsdToOwls(granted)} owls.`
+          ? `Granted ${microUsdToOwls(granted)} owls.${whereItWent}`
           : `A follow-up pass of ${microUsdToOwls(granted)} owls, once the petitioner's run has ended.`,
   };
 }
@@ -520,6 +567,7 @@ export async function sweepFollowUps(): Promise<number> {
     `SELECT DISTINCT p.requester_action_id
        FROM petitions p JOIN actions a ON a.id = p.requester_action_id
       WHERE p.status = 'follow_up' AND p.follow_up_commissioned_at IS NULL
+        AND p.requester_node_id IS NOT NULL
         AND a.status <> 'running'
       LIMIT 100`
   );
