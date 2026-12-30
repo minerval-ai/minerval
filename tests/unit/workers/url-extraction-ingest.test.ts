@@ -23,6 +23,9 @@ const h = vi.hoisted(() => ({
   holdsFor: Infinity,
   // The source's stored text; null has the job fetch it.
   rawContent: "the text" as string | null,
+  publishedDate: null as string | null,
+  // What the Extractor throws, when it fails.
+  extractError: null as Error | null,
 }));
 
 vi.mock("../../../src/db/client.js", () => ({
@@ -46,12 +49,14 @@ vi.mock("../../../src/db/client.js", () => ({
   rawQuery: vi.fn(async (sql: string, params: unknown[] = []) => {
     h.rawCalls.push({ sql, params });
     if (/SELECT kind FROM claims/.test(sql)) return [{ kind: "claim" }];
+    if (/SELECT published_date FROM sources/.test(sql)) return [{ published_date: h.publishedDate }];
     return [];
   }),
 }));
 vi.mock("../../../src/llm/agents/extractor.js", () => ({
   extractClaims: vi.fn(async (input: Record<string, unknown>) => {
     h.extractInput = input;
+    if (h.extractError) throw h.extractError;
     if (h.problem) (input.onDocumentProblem as (p: unknown) => void)(h.problem);
     if (h.kind) (input.onDocumentKind as (k: unknown) => void)(h.kind);
     return h.extracted;
@@ -90,13 +95,15 @@ vi.mock("../../../src/services/ingest-focus-service.js", () => ({
   normalizeFocus: () => null,
   recordExtraction: vi.fn(async () => undefined),
 }));
+vi.mock("../../../src/services/action-service.js", () => ({ cancelActionGroup: vi.fn(async () => []) }));
 vi.mock("../../../src/config.js", () => ({
   loadConfig: () => ({ pipelineEpoch: 1 }),
 }));
 
-import { fetchUrlContent, handleUrlExtraction, statedFigures } from "../../../src/workers/url-extraction.js";
+import { fetchUrlContent, handleUrlExtraction, ingestFailureReason, statedFigures } from "../../../src/workers/url-extraction.js";
 import { claims, claimInstances } from "../../../src/db/schema.js";
 import { recordExtraction } from "../../../src/services/ingest-focus-service.js";
+import { cancelActionGroup } from "../../../src/services/action-service.js";
 import { requestCuration } from "../../../src/services/curation-service.js";
 import { requestAudit } from "../../../src/services/queue-service.js";
 import { updateJob } from "../../../src/services/job-service.js";
@@ -155,6 +162,8 @@ beforeEach(() => {
   h.attempt = 1;
   h.holdsFor = Infinity;
   h.rawContent = "the text";
+  h.publishedDate = null;
+  h.extractError = null;
 });
 
 describe("fetching an arXiv paper from its abstract address (#1394)", () => {
@@ -238,6 +247,39 @@ describe("the run's hold on its job (docs/infrastructure.md, \"The extraction la
     await handleUrlExtraction(MESSAGE, { signal: controller.signal });
     expect(vi.mocked(matchClaim)).not.toHaveBeenCalled();
     expect(vi.mocked(updateJob)).not.toHaveBeenCalled();
+  });
+});
+
+describe("what the Extractor is given to read (#1821)", () => {
+  it("is the document's text, with the date its head carried, not the page's markup, scripts and styles", async () => {
+    h.publishedDate = "2026-03-02";
+    h.rawContent =
+      `<!DOCTYPE html><html><head><title>T</title><style>.a{color:red}</style></head><body>` +
+      `<script>window.__STATE__=${JSON.stringify({ blob: "x".repeat(50_000) })}</script>` +
+      `<article class="post"><h1>On tides</h1><p>Tides are <em>mostly</em> lunar.</p></article>` +
+      `<section class="comments"><p>A reader disagrees.</p></section></body></html>`;
+    await handleUrlExtraction(MESSAGE);
+    expect(h.extractInput!.content).toBe("# On tides\n\nTides are mostly lunar.\n\nA reader disagrees.");
+    expect(h.extractInput!.additionalContext).toBe("T, published 2026-03-02");
+  });
+
+  it("is a page as stored when it has no text outside its markup", async () => {
+    h.rawContent = `<!DOCTYPE html><html><body><script>render("Tides are lunar.")</script></body></html>`;
+    await handleUrlExtraction(MESSAGE);
+    expect(h.extractInput!.content).toBe(h.rawContent);
+  });
+
+  it("says how long a document too long to read is, and the model's limit, in the platform's words", async () => {
+    h.rawContent = `<!DOCTYPE html><html><body><p>${"word ".repeat(2_000)}</p></body></html>`;
+    h.extractError = new Error("400 prompt is too long: 1204511 tokens > 1000000 maximum (request req_secret)");
+    await expect(handleUrlExtraction(MESSAGE)).rejects.toThrow();
+    const reason = vi.mocked(cancelActionGroup).mock.calls.at(-1)![1];
+    expect(reason).toMatch(/its text is 9,999 characters; the reading came to 1,204,511 tokens, and the model reads at most 1,000,000/);
+    expect(reason).not.toMatch(/req_secret/);
+    expect(ingestFailureReason(new Error("maximum context length is 200000 tokens"), MESSAGE.url)).toMatch(
+      /\(the model reads at most 200,000 tokens\)/
+    );
+    expect(ingestFailureReason(new Error("prompt is too long"), MESSAGE.url)).toMatch(/in one pass\. Its parts/);
   });
 });
 

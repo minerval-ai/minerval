@@ -86,7 +86,7 @@ describe("the statements that read it", () => {
   it("refundUnspentBudget's settlement statement carries the same fragment and excludes the term", async () => {
     await refundUnspentBudget({ id: "job-1", userId: "u-1", budgetMicroUsd: 100 });
     const sql = state.statements.find((s) => s.includes("AS nonledger"))!;
-    expect(sql).toContain(`${prizeCommitmentSql("$1")} AS prizes`);
+    expect(sql).toContain(`${prizeCommitmentSql("ge.grant_id")} AS prizes`);
   });
 
   it("fundGrantSelfActions' inline headroom subtracts the same fragment, correlated on the grant", async () => {
