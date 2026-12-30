@@ -306,7 +306,9 @@ export const PLAN_KIND_RULES =
   "them. Give an assess, reassess or deepen item after: the urls of the " +
   "plan's ingest items its node should be judged with. The item then waits, " +
   "placing nothing and holding no money, until every ingest it names has " +
-  "been read, and is placed at the next look after (within minutes); its " +
+  "been read, and is placed at the next look after (within minutes). after " +
+  "names a url, not one ingest of it: the item waits for every ingest of " +
+  "that url in progress, whole or for a focus. Its " +
   "standing says which ingests it is waiting for and until when. It waits " +
   `at most ${AFTER_INGESTS_MAX_WAIT_HOURS} hours from when it could first ` +
   "have been placed, so a stuck extraction cannot hold it forever: past " +
