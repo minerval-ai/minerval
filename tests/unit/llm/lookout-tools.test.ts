@@ -84,6 +84,7 @@ vi.mock("../../../src/services/lookout-service.js", () => ({
   }),
   summarizeLookouts: vi.fn(async () => [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title: "Watch" }]),
   summarizeNodeLookouts: vi.fn(async () => [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title: "Node watch" }]),
+  nodeLookoutsPaidBy: vi.fn(async () => []),
   listNodeLookouts: vi.fn(async () => []),
   lookoutPrecision: vi.fn(async () => ({ flagged: 0, ran: 0, moved: 0, ingests: 0, notes: 0 })),
   listLookoutFlags: vi.fn(async () => [{ id: "f-1" }]),

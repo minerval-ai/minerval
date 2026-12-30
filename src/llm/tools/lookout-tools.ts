@@ -50,6 +50,7 @@ import {
   updateLookout,
   summarizeLookouts,
   summarizeNodeLookouts,
+  nodeLookoutsPaidBy,
   listLookoutFlags,
   listNodeLookouts,
   lookoutPrecision,
@@ -323,7 +324,10 @@ export function getLookoutToolDefinitions(): Tool[] {
         "triggers, its budget and guidance, whether it paused because its budget cannot pay for a run " +
         "(paused_for_fund), runs so far, pending inputs, feeds, the last note, and " +
         "each one's precision: of the passes it asked for, how many ran and how many changed a verdict or " +
-        "moved credence.",
+        "moved credence. On a mandate's run, on_nodes lists the lookouts that nodes' Stewards posted and that run " +
+        "on the mandate's money, through a node's fund: the node, the brief, cadence, runs and last note, what " +
+        "its budget and the node's fund hold, and how much of it was and is the mandate's. Those are their node's " +
+        "Steward's to change or retire.",
       input_schema: { type: "object" as const, properties: {}, required: [] },
     },
     {
@@ -493,7 +497,8 @@ export async function executeLookoutTool(
 
   if (name === "list_lookouts") {
     const rows = p.kind === "mandate" ? await summarizeLookouts(p.grantId) : await summarizeNodeLookouts(p.nodeId);
-    return JSON.stringify({ lookouts: rows.length, rows });
+    const onNodes = p.kind === "mandate" ? await nodeLookoutsPaidBy(p.grantId) : [];
+    return JSON.stringify({ lookouts: rows.length, rows, ...(onNodes.length > 0 ? { on_nodes: onNodes } : {}) });
   }
 
   // Every other tool acts on one of the poster's own lookouts.
