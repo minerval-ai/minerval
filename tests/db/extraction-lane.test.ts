@@ -148,6 +148,16 @@ describe("the recovery sweep's ingest pass", () => {
     const j = await job(first.jobId);
     expect(j.error).toMatch(/does not submit it again/);
     expect(j.result).not.toHaveProperty("retried_by_platform");
+
+    // Planned again, the row has its three tries again (#1817).
+    await rawQuery(`UPDATE actions SET status = 'running' WHERE id = $1`, [first.actionId]);
+    const next = await createJob("url_extraction", { url: first.url }, undefined, first.actionId);
+    await rawQuery(
+      `UPDATE jobs SET status = 'processing', heartbeat_at = now() - make_interval(mins => $2::int) WHERE id = $1`,
+      [next.id, ingestStallMinutes() + 5]
+    );
+    await sweepStalledIngests();
+    expect(await actionStatus(first.actionId)).toBe("open");
   });
 });
 

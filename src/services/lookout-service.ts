@@ -30,6 +30,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { rawQuery } from "../db/client.js";
+import { ALLOCATION_MONEY } from "../db/money.js";
 import { resolveProvider, unresolvableModelIdMessage } from "../llm/providers/routing.js";
 import { ensureAssessActions, ASSESS_GROUP, INGEST_GROUP } from "./action-service.js";
 import { currentLabel, runAtLabel } from "../llm/usage-context.js";
@@ -1237,6 +1238,75 @@ export async function summarizeLookouts(grantId: string): Promise<LookoutSummary
 /** list_lookouts on a pass on a node: the lookouts its Steward posted, retired ones left out. */
 export async function summarizeNodeLookouts(nodeId: string): Promise<LookoutSummary[]> {
   return summarizeRows((await listNodeLookouts(nodeId)).filter((l) => l.status !== "retired"));
+}
+
+/** A lookout a node's Steward posted whose budget holds, or whose runs spent, some of a mandate's money. */
+export interface PaidNodeLookout {
+  id: string;
+  title: string;
+  brief: string;
+  status: LookoutStatus;
+  heartbeat_hours: number;
+  triggers: LookoutTriggerKind[];
+  /** The node whose Steward posted it, and whose Steward alone changes it. */
+  node_id: string;
+  node_text: string;
+  posted_at: string;
+  runs: number;
+  last_run_at: string | null;
+  last_note: string | null;
+  /** What its budget holds, whoever's money it is, and its guidance. */
+  budget: { held_owls: number; guidance: string | null };
+  /** What its node's fund holds, where a further budget for it would come from. */
+  fund_owls: number;
+  /** This mandate's money: spent on its runs so far, and still in its budget or out with a run. */
+  from_this_mandate: { spent_on_runs_owls: number; unspent_owls: number };
+}
+
+/**
+ * list_lookouts on a mandate's run, beside the lookouts it posted: those on
+ * nodes that run on its money. A node's fund keeps what each funder put in
+ * it, and a budget drawn from the fund keeps its payer, so a mandate can be
+ * charged for the runs of a lookout it did not post. Retired ones are left
+ * out, as they spend nothing more.
+ */
+export async function nodeLookoutsPaidBy(grantId: string): Promise<PaidNodeLookout[]> {
+  const rows = await rawQuery<LookoutRow & { node_text: string; spent: string; unspent: string }>(
+    `SELECT l.*, n.text AS node_text, paid.spent, paid.unspent
+       FROM lookouts l
+       JOIN claims n ON n.id = l.node_id
+       JOIN LATERAL (
+         SELECT COALESCE(SUM(al.spent_micro_usd) FILTER (WHERE al.exclusion_group = 'lookout:' || l.id::text), 0)::text AS spent,
+                COALESCE(SUM(al.amount_micro_usd - al.spent_micro_usd) FILTER (WHERE al.released_at IS NULL), 0)::text AS unspent
+           FROM ${ALLOCATION_MONEY} al
+          WHERE al.grant_id = $1
+            AND al.exclusion_group IN ('lookout:' || l.id::text, 'lookout-budget:' || l.id::text)
+       ) paid ON paid.spent::bigint > 0 OR paid.unspent::bigint > 0
+      WHERE l.status <> 'retired'
+      ORDER BY l.created_at`,
+    [grantId]
+  );
+  const out: PaidNodeLookout[] = [];
+  for (const l of rows) {
+    out.push({
+      id: l.id,
+      title: l.title,
+      brief: l.brief,
+      status: l.status,
+      heartbeat_hours: l.heartbeat_hours,
+      triggers: l.triggers ?? [],
+      node_id: l.node_id!,
+      node_text: l.node_text,
+      posted_at: new Date(l.created_at).toISOString(),
+      runs: l.runs,
+      last_run_at: l.last_run_at ? new Date(l.last_run_at).toISOString() : null,
+      last_note: l.last_note,
+      budget: { held_owls: microUsdToOwls((await lookoutBudgetState(l.id)).heldMicroUsd), guidance: l.budget_guidance },
+      fund_owls: microUsdToOwls((await nodeLookoutFundLeftMicroUsd(l.id)) ?? 0),
+      from_this_mandate: { spent_on_runs_owls: microUsdToOwls(Number(l.spent)), unspent_owls: microUsdToOwls(Number(l.unspent)) },
+    });
+  }
+  return out;
 }
 
 async function summarizeRows(rows: LookoutRow[]): Promise<LookoutSummary[]> {
