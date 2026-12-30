@@ -300,6 +300,46 @@ describe("a plan item is a standing order (#849)", () => {
     expect((await grantEscrowBreakdown({ id: m.grantId, budgetJobId: m.jobId })).committed).toBe(0);
   });
 
+  it("sends an item's brief to the node's Steward once, never its rationale, and not to a deepen's children", async () => {
+    const m = await mandate({ budget: 50 * OWL });
+    const a = await seedClaim("briefed");
+    const paid = await seedClaim("briefed and already paid");
+    const parent = await seedClaim("briefed deepen");
+    const stub = await seedClaim("deepen's child");
+    await rawQuery(`UPDATE claims SET steward_state = 'deferred' WHERE id = $1`, [stub]);
+    await rawQuery(
+      `INSERT INTO claim_relationships (parent_claim_id, child_claim_id, relation_type, reasoning)
+       VALUES ($1, $2, 'requires', 'db test')`,
+      [parent, stub]
+    );
+    await commissionNodePass({
+      payer: { kind: "user", userId: await richUser() },
+      claimId: paid,
+      budgetMicroUsd: 2 * OWL,
+      brief: "a reader's",
+      commissionedBy: "person",
+    });
+    const brief = "Does the second trial's control group match the first's?";
+    await setPlan(m.grantId, [
+      { action: "assess", claim_id: a, rationale: "the reason", budget_owls: 2, brief },
+      { action: "assess", claim_id: paid, rationale: "the reason", budget_owls: 2, brief },
+      { action: "deepen", claim_id: parent, rationale: "the reason", budget_owls: 2, brief },
+    ]);
+    await materializePlanItems(m.grantId);
+    await materializePlanItems(m.grantId);
+    await materializeStandingOrders();
+    const inbox = async (id: string) =>
+      (await rawQuery<{ body: string }>(`SELECT body FROM node_messages WHERE node_id = $1 ORDER BY created_at`, [id])).map(
+        (r) => r.body
+      );
+    expect(await inbox(a)).toEqual([brief]);
+    // Someone else's pass meets the item: nothing is paid, and the brief joins the inbox.
+    expect(await orders(m.grantId, paid)).toHaveLength(0);
+    expect(await inbox(paid)).toEqual(["a reader's", brief]);
+    expect(await inbox(parent)).toEqual([`${brief}\n\nThe node's deferred children were released into the queue.`]);
+    expect(await inbox(stub)).toEqual(["A funded mandate scheduled a pass on this claim."]);
+  });
+
   it("gives the budget back when the Steward parks the node, and when the pass runs on another lane", async () => {
     const m = await mandate({ budget: 20 * OWL });
     const parked = await seedClaim("parked");

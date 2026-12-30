@@ -1797,6 +1797,15 @@ this, an item only queued the node and opened its rows; nothing placed
 money on them, so an item read "open" for weeks and ran only if someone
 else happened to pay (#849).
 
+**An order can carry a brief.** An item's optional `brief` says what the
+Steward should look at, under the rule every brief is under (the question,
+never the answer wanted, and never the mandate or its mission, §VI.3). It
+reaches the node's inbox once: with the commission, or, where someone
+else's pass already meets the item, on the look that finds that pass. An
+item with none sends the kind of pass and nothing more. The `rationale` is
+the mandate's public reason for paying and is never sent to the Steward. A
+deepen item's brief goes to the node; its children are ordered without one.
+
 **An order names its tier.** Every stewarding item is stored with a
 variant: the one its author names, or standard when it names none
 (`normalizePlanItems`). The strong model costs several times the

@@ -183,6 +183,12 @@ export interface PlanItem {
    * bought for it rather than running before they land.
    */
   after?: string[];
+  /**
+   * assess/reassess/deepen: what the node's Steward should look at, sent to
+   * it as a commission's brief is. Apart from `rationale`, which is the
+   * mandate's reason for paying and never reaches the Steward (§VI.3).
+   */
+  brief?: string;
   is_calibration?: boolean;
   lifetime_cap_owls?: number;
   /**
@@ -461,6 +467,17 @@ export const PLAN_ITEM_SCHEMA = {
         `or for at most ${AFTER_INGESTS_MAX_WAIT_HOURS} hours, before its ` +
         "pass is placed.",
     },
+    brief: {
+      type: "string",
+      description:
+        "assess, reassess, deepen, optional: what the Steward should look " +
+        "at: the question, never the answer wanted, and never the mandate " +
+        "or its mission. It reaches the node's Steward as a message, as a " +
+        "commission's brief does, and joins the node's inbox where a pass " +
+        "is already paid for. It is public with the plan. A deepen item's " +
+        "goes to the node, not to the children it orders. The rationale is " +
+        "the plan's public reason and is not sent to the Steward.",
+    },
     budget_owls: {
       type: "number",
       description:
@@ -621,8 +638,13 @@ export function validatePlanItems(
           }
         }
       }
+      if (item.brief !== undefined && item.brief !== null && typeof item.brief !== "string") {
+        return `${item.action === "assess" ? "an" : "a"} ${item.action} item's brief must be text`;
+      }
     } else if (item.after !== undefined && item.after !== null) {
       return `after is for assess, reassess and deepen items: a ${item.action} item does not wait for ingests`;
+    } else if (item.brief !== undefined && item.brief !== null) {
+      return `brief is for assess, reassess and deepen items: a ${item.action} item sends no message to a Steward`;
     }
     if (item.action === "propose" || item.action === "ingest" || item.action === "sweep") {
       // Checked above.
@@ -765,6 +787,9 @@ export function normalizePlanItems(items: readonly PlanItem[], stamp?: PlanItemS
         : {}),
       ...(["assess", "reassess", "deepen"].includes(it.action) && Array.isArray(it.after) && it.after.length > 0
         ? { after: [...new Set(it.after.map((u) => String(u).trim()).filter(Boolean))] }
+        : {}),
+      ...(["assess", "reassess", "deepen"].includes(it.action) && typeof it.brief === "string" && it.brief.trim()
+        ? { brief: it.brief.trim() }
         : {}),
       ...(it.is_calibration !== undefined ? { is_calibration: !!it.is_calibration } : {}),
       ...(it.lifetime_cap_owls !== undefined ? { lifetime_cap_owls: Number(it.lifetime_cap_owls) } : {}),

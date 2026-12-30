@@ -1479,6 +1479,8 @@ export interface MaterializablePlanItem {
   budget_owls?: number;
   /** assess/reassess/deepen: the plan's ingest urls its pass waits for (grant-service.ts, PlanItem.after). */
   after?: string[];
+  /** assess/reassess/deepen: what the node's Steward should look at (grant-service.ts, PlanItem.brief). */
+  brief?: string;
   /** ingest only: read the document for this subject (ingest-focus-service.ts). */
   focus?: string;
   /** sweep only: a topic tag's slug, or "residual". */
@@ -2274,6 +2276,7 @@ async function materializePlanItem(
     const tier = orders.orderTier(item.variant);
     const budgetMicroUsd =
       Number(item.budget_owls) > 0 ? Math.round(Number(item.budget_owls) * loadConfig().owlCostMicroUsd) : null;
+    const itemBrief = typeof item.brief === "string" ? item.brief.trim() : "";
     let own: PlanItemLedger;
     if (ran) {
       own = ran;
@@ -2283,12 +2286,17 @@ async function materializePlanItem(
         claimId: claim.id,
         tier,
         budgetMicroUsd,
-        // The kind of pass and nothing else: a Steward serves the graph, so
-        // neither which mandate paid nor the Grantmaker's reasons reach it.
-        // What a mandate's agents find goes in as a contribution (§VI.3).
+        // The item's brief, written for the Steward, or else the kind of
+        // pass and nothing more. A Steward serves the graph, so neither which
+        // mandate paid nor the Grantmaker's reasons (the item's rationale)
+        // reach it. What a mandate's agents find goes in as a contribution
+        // (§VI.3).
         brief:
-          `A funded mandate scheduled a ${kind} pass on this claim.` +
-          (kind === "deepen" ? " Its deferred subclaims were released into the queue." : ""),
+          (itemBrief || `A funded mandate scheduled a ${kind} pass on this claim.`) +
+          (kind === "deepen" ? `${itemBrief ? "\n\n" : " "}The node's deferred children were released into the queue.` : ""),
+        // Met by a pass someone else paid for, the item still delivers a
+        // brief of its own, on the look that finds that pass and no later one.
+        briefIfLive: itemBrief !== "" && !item.ledger?.action_id,
         queue: o.orderQueue,
       });
       if (res.state === "blocked") {
