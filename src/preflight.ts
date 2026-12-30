@@ -832,6 +832,7 @@ export const WEB_SEARCH_AGENT_MODELS: Readonly<Record<string, readonly string[]>
   "correspondent.ts": ["correspondentModel"],
   "curator.ts": ["curatorModel"],
   "dispute-arbitrator.ts": ["arbitrationModel"],
+  "domain-checker.ts": ["governanceModel"],
   "grantmaker.ts": ["grantmakerModel"],
   "grantor.ts": ["grantmakerModel"],
   "mandate-review.ts": ["grantmakerModel"],
